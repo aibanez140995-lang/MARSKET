@@ -378,19 +378,34 @@ Object.assign(ui, {
             ${regulatoryFrameworkHtml}
         </div>`;
 
+        const openPendingVoteCount = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length;
+        const sortedMotions = [...(co.votingMotions || [])].sort((a, b) => {
+            const aNeed = (a.status === 'ABIERTA' && (!a.votes || !a.votes[state.user.role])) ? 0 : (a.status === 'ABIERTA' ? 1 : 2);
+            const bNeed = (b.status === 'ABIERTA' && (!b.votes || !b.votes[state.user.role])) ? 0 : (b.status === 'ABIERTA' ? 1 : 2);
+            return aNeed - bNeed;
+        });
+
         wrapper.innerHTML = `
         <div class="space-y-6">
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
+            <div class="bg-slate-950/90 border border-mars-cyan/40 p-2.5 rounded flex flex-wrap items-center gap-2 text-xs font-mono">
+                <span class="text-mars-cyan font-black uppercase mr-1">⚡ Tu turno aquí:</span>
+                <button type="button" onclick="document.getElementById('resolutions-motions-panel')?.scrollIntoView({behavior:'smooth'})" class="min-h-[44px] px-3 py-1.5 rounded-sm border ${openPendingVoteCount > 0 ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-slate-900 border-slate-700 text-slate-300 font-bold'}">
+                    🗳️ ${openPendingVoteCount > 0 ? `${openPendingVoteCount} Moción(es) por votar` : 'Votaciones al día'}
+                </button>
+                <button type="button" onclick="document.getElementById('aesa-license-tramite-panel')?.scrollIntoView({behavior:'smooth'})" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan rounded-sm font-bold">🚀 Licencia AESA</button>
+                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/50 border border-red-500/50 text-red-200 hover:bg-red-800 rounded-sm font-bold">🔒 Buzón HR Confidencial</button>
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- Columna Izquierda: Asamblea, Votaciones y Actas DOC_16 -->
             <div class="lg:col-span-7 space-y-6">
-                <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
+                <div id="resolutions-motions-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 border-b border-mars-border pb-3">
                         <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Asamblea y Votaciones</h2>
                         ${headerActions}
                     </div>
                     <div class="space-y-4">
-                        ${co.votingMotions.map(m => {
+                        ${sortedMotions.map(m => {
                             const votes = Object.values(m.votes || {});
                             const y = votes.filter(v => v === 'A_FAVOR' || v === 'A FAVOR').length;
                             const n = votes.filter(v => v === 'EN_CONTRA' || v === 'EN CONTRA').length;
@@ -439,7 +454,7 @@ Object.assign(ui, {
                                     <div class="bg-mars-yellow h-full transition-all" style="width: ${totalRoles>0?(abst/totalRoles)*100:0}%"></div>
                                     <div class="bg-red-600 h-full transition-all" style="width: ${totalRoles>0?(n/totalRoles)*100:0}%"></div>
                                 </div>
-                                <div class="flex justify-between text-xs font-bold text-slate-300 uppercase">
+                                <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-bold text-slate-300 uppercase">
                                     <span class="text-mars-cyan">✓ ${y} A Favor</span>
                                     <span class="text-mars-yellow">? ${abst} No seguro</span>
                                     <span>Quórum: ${total}/${totalRoles}</span>
@@ -773,7 +788,7 @@ Object.assign(ui, {
                         <input type="url" id="meeting-minute-drive-url" placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
                         ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('meeting-minute-drive-url') : ''}
                     </div>
-                    <p class="text-[10px] text-slate-400 mt-1 font-sans">El documento debe compartirse con permisos de lectura abiertos.</p>
+                    <p class="text-[10px] text-slate-400 mt-1 font-sans">El documento debe compartirse con acceso «Fomento centros de enseñanza (Lector)».</p>
                 </div>
             </div>
         `;
@@ -903,7 +918,7 @@ Object.assign(ui, {
                 <input type="url" id="inactivity-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
                 ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('inactivity-drive-url') : ''}
             </div>
-            <p class="text-[10px] text-slate-400 mb-2">Adjunta tu copia del expediente completado con las evidencias (acceso lector en Drive).</p>
+            <p class="text-[10px] text-slate-400 mb-2">Adjunta tu copia del expediente completado con las evidencias (acceso «Fomento centros de enseñanza (Lector)» en Drive).</p>
         `;
         const actions = `<button type="button" onclick="ui.submitInactivityReport()" class="min-h-[44px] w-full sm:w-auto bg-mars-magenta text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Enviar Reporte Confidencial al Claustro</button>`;
         this.showModal("Buzón HR Confidencial (Docente)", html, actions);
@@ -983,7 +998,7 @@ Object.assign(ui, {
                 <input type="url" id="motion-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow font-mono" required>
                 ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('motion-drive-url') : ''}
             </div>
-            <p class="text-[10px] text-slate-400 mb-2">La memoria y argumentario de la moción se desarrolla en tu copia del Google Doc con permisos de lectura.</p>
+            <p class="text-[10px] text-slate-400 mb-2">La memoria y argumentario de la moción se desarrolla en tu copia del Google Doc con acceso «Fomento centros de enseñanza (Lector)».</p>
         `;
         const actions = `<button type="button" onclick="ui.submitMotion()" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2.5 text-xs font-bold uppercase hover:bg-white transition-colors">Registrar Moción</button>`;
         this.showModal("Proponer Moción de Gobernanza", html, actions);
@@ -1282,22 +1297,9 @@ Object.assign(ui, {
         }).join('') || '<p class="text-slate-300 italic text-xs">No hay paquetes ni campañas contratadas todavía.</p>';
 
         const wrapper = document.createElement('div');
-        wrapper.className = 'w-full';
-        wrapper.innerHTML = `
-            <div id="mkt-campaigns-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
-                <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                    <div>
-                        <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Contratación de Paquetes Publicitarios</h2>
-                        <p class="text-xs text-slate-300 mt-1 uppercase leading-relaxed">Selecciona un paquete para solicitar presupuesto a Finanzas. Una vez aprobado, podrás registrar tus acciones promocionales con enlaces verificados de Google Drive.</p>
-                    </div>
-                    <span class="text-xs bg-mars-yellow/10 text-mars-yellow border border-mars-yellow px-2.5 py-1 font-bold uppercase">Requiere Aprobación Finanzas</span>
-                </div>
-                
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-6">
-                    ${packagesGridHtml}
-                </div>
-
-                <div class="border-t border-mars-border pt-4">
+        const hasCampaigns = Array.isArray(co.marketingCampaigns) && co.marketingCampaigns.length > 0;
+        const activeCampaignsSectionHtml = `
+                <div class="${hasCampaigns ? 'mb-6 pb-6 border-b' : 'border-t pt-4'} border-mars-border">
                     <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider mb-3 border-b border-mars-border pb-1.5">Mis Paquetes y Acciones Ejecutadas</h3>
                     <div>
                         ${(!co.marketingCampaigns || !co.marketingCampaigns.some(c => c.status === 'ACTIVO')) ? `
@@ -1306,17 +1308,36 @@ Object.assign(ui, {
                                 <span class="text-mars-yellow font-bold uppercase">⚡ Circuito Oficial de Acciones Publicitarias (DOC_12):</span>
                             </div>
                             <p class="text-slate-200 leading-relaxed mb-2">
-                                Para publicar acciones comerciales y registrar la Ficha Técnica oficial (<strong class="text-white">DOC_12</strong>), tu empresa debe contratar previamente un <strong class="text-mars-yellow">Paquete de Campaña</strong> arriba y solicitar la aprobación presupuestaria a <strong class="text-mars-cyan">Finanzas</strong>.
+                                Para publicar acciones comerciales y registrar la Ficha Técnica oficial (<strong class="text-white">DOC_12</strong>), tu empresa debe contratar previamente un <strong class="text-mars-yellow">Paquete de Campaña</strong> y solicitar la aprobación presupuestaria a <strong class="text-mars-cyan">Finanzas</strong>.
                             </p>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300">
-                                <div><strong>1.</strong> Contrata paquete arriba</div>
-                                <div><strong>2.</strong> Finanzas audita en Bóveda</div>
-                                <div><strong>3.</strong> Publica acción con DOC_12</div>
+                                <div><strong>1.</strong> Contrata paquete</div>
+                                <div><strong>2.</strong> Finanzas audita</div>
+                                <div><strong>3.</strong> Publica acción DOC_12</div>
                             </div>
                         </div>` : ''}
                         ${campaignsHtml}
                     </div>
+                </div>`;
+        const packagesShowcaseHtml = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-4">
+                    ${packagesGridHtml}
+                </div>`;
+
+        wrapper.className = 'w-full';
+        wrapper.innerHTML = `
+            <div id="mkt-campaigns-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div>
+                        <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Campañas y Paquetes Publicitarios</h2>
+                        <p class="text-xs text-slate-300 mt-1 uppercase leading-relaxed">Contrata un paquete (con visto bueno de Finanzas) y registra tus acciones promocionales DOC_12.</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="ui.navigate('brand')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded-sm">← Volver a Marca</button>
+                        <span class="text-xs bg-mars-yellow/10 text-mars-yellow border border-mars-yellow px-2.5 py-1 font-bold uppercase">Requiere Finanzas</span>
+                    </div>
                 </div>
+                ${hasCampaigns ? (activeCampaignsSectionHtml + packagesShowcaseHtml) : (packagesShowcaseHtml + activeCampaignsSectionHtml)}
             </div>
         `;
         el.appendChild(wrapper);
@@ -1484,16 +1505,21 @@ Object.assign(ui, {
 
                     ${brandApprovalAlert}
 
-                    <!-- Instrucciones del Flujo de Trámite Oficial -->
-                    <div class="bg-black/60 border border-slate-800 p-3 mb-4 text-xs text-slate-300 space-y-2">
-                        <span class="text-mars-yellow font-bold uppercase block tracking-wider text-[11px]">📋 Instrucciones del Flujo de Trámite:</span>
-                        <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
-                            <li><strong class="text-white">Marketing ➔ CEO:</strong> Marketing formula la propuesta conceptual del slogan en el modelo oficial de Google Docs y la presenta a la Dirección General.</li>
-                            <li><strong class="text-white">CEO ➔ Coordinación:</strong> El CEO revisa, avala la propuesta y la eleva a Coordinación Docente para su resolución final.</li>
-                            <li><strong class="text-white">Coordinación Docente:</strong> Emite la resolución oficial (Aprobado/Denegado) y registra el slogan oficial en el expediente de la empresa.</li>
-                        </ol>
-                        <p class="text-[11px] text-cyan-300 font-sans pt-1 border-t border-slate-800/80">ℹ️ <strong>Diferencia clave:</strong> DOC_11 sirve para inscribir vuestro Slogan y Logo en la cabecera del HUD; el entregable evaluable de Liderazgo y Emprendimiento (LyE) (<strong>1A. Marca Dic</strong>) se sube aparte en <button type="button" onclick="ui.navigate('role_deliverables')" class="underline font-bold text-white hover:text-mars-cyan">Mis Entregables ➔</button>.</p>
-                    </div>
+                    <!-- Instrucciones del Flujo de Trámite Oficial (Plegable) -->
+                    <details class="bg-black/60 border border-slate-800 mb-4 text-xs text-slate-300 rounded">
+                        <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-mars-yellow font-bold uppercase tracking-wider text-[11px] flex items-center justify-between select-none">
+                            <span>📋 Instrucciones del Flujo de Trámite (DOC_11 vs 1A. Marca)</span>
+                            <span class="text-mars-cyan">▼ Ver</span>
+                        </summary>
+                        <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-800/80">
+                            <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
+                                <li><strong class="text-white">Marketing ➔ CEO:</strong> Marketing formula la propuesta conceptual del slogan en el modelo oficial de Google Docs y la presenta a la Dirección General.</li>
+                                <li><strong class="text-white">CEO ➔ Coordinación:</strong> El CEO revisa, avala la propuesta y la eleva a Coordinación Docente para su resolución final.</li>
+                                <li><strong class="text-white">Coordinación Docente:</strong> Emite la resolución oficial (Aprobado/Denegado) y registra el slogan oficial en el expediente de la empresa.</li>
+                            </ol>
+                            <p class="text-[11px] text-cyan-300 font-sans pt-1 border-t border-slate-800/80">ℹ️ <strong>Diferencia clave:</strong> DOC_11 sirve para inscribir vuestro Slogan y Logo en la cabecera del HUD; el entregable evaluable de Liderazgo y Emprendimiento (LyE) (<strong>1A. Marca Dic</strong>) se sube aparte en <button type="button" onclick="ui.navigate('role_deliverables')" class="underline font-bold text-white hover:text-mars-cyan">Mis Entregables ➔</button>.</p>
+                        </div>
+                    </details>
 
                     ${co.slogan ? `
                     <div class="bg-mars-green/10 border border-mars-green/50 p-3 mb-4 text-xs">
@@ -1699,7 +1725,7 @@ Object.assign(ui, {
                         <input type="url" id="campaign-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-black border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
                         ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('campaign-drive-url') : ''}
                     </div>
-                    <p class="text-[10px] text-slate-400 mt-1">Usa primero [📋 Hacer Copia en Drive] y pega el enlace de vuestra copia con permisos de lectura.</p>
+                    <p class="text-[10px] text-slate-400 mt-1">Usa primero [📋 Hacer Copia en Drive] y pega el enlace de vuestra copia con acceso «Fomento centros de enseñanza (Lector)».</p>
                 </div>
             </div>
         `;
@@ -2031,7 +2057,7 @@ Object.assign(ui, {
                         <input type="url" id="resubmit-mkt-drive-url" value="${this.escapeHTML(currentUrl)}" placeholder="https://docs.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
                         ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('resubmit-mkt-drive-url') : ''}
                     </div>
-                    <p class="text-[10px] text-slate-400 mt-1">Verifica que tu copia del documento tenga permisos de lectura abiertos.</p>
+                    <p class="text-[10px] text-slate-400 mt-1">Verifica que tu copia del documento tenga acceso «Fomento centros de enseñanza (Lector)».</p>
                 </div>
             </div>
         `;
@@ -2178,7 +2204,7 @@ Object.assign(ui, {
         const reasons = [
             { id: "SLOGAN_LONGITUD", label: "El slogan excede la longitud o impacto comercial recomendado" },
             { id: "DISCREPANCIA_VALORES", label: "No representa fielmente la misión o identidad de la startup" },
-            { id: "DOC_11_INCOMPLETO", label: "El Modelo DOC_11 en Google Docs está incompleto o sin permisos públicos" },
+            { id: "DOC_11_INCOMPLETO", label: "El Modelo DOC_11 en Google Docs está incompleto o sin acceso «Fomento centros de enseñanza (Lector)»" },
             { id: "FALTA_JUSTIFICACION", label: "Falta justificación lingüística y de posicionamiento de mercado" },
             { id: "REVISION_INTERNA", label: "Marketing debe revisar la propuesta antes de elevarla al Claustro" }
         ];

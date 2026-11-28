@@ -135,7 +135,7 @@ const auth = (function() {
                 ui.current = 'admin';
             } else {
                 const landingByRole = {
-                    'TECNICO': 'tech',
+                    'TECNICO': 'tech_workshop',
                     'FINANZAS': 'finance',
                     'OPERACIONES_IA': 'cart',
                     'OPERACIONES': 'cart',

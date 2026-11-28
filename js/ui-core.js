@@ -1316,17 +1316,17 @@ const ui = {
         const isCalm = mode === 'calm';
         const btn = document.getElementById('hud-btn-calm');
         if (btn) {
-            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? 'Calma ON' : 'Calma'}</span>`;
+            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? '🌙 Calma ON' : '🌙 Calma'}</span>`;
             btn.title = isCalm ? 'Modo Calma activo (pulsa para volver al modo visual completo)' : 'Activar Modo Calma (detiene parpadeos y avisos sonoros)';
             if (isCalm) {
-                btn.className = 'min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-all rounded-sm active:scale-95';
+                btn.className = 'min-h-[44px] min-w-[44px] px-2 py-1 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm active:scale-95';
             } else {
-                btn.className = 'min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-all rounded-sm shadow-sm active:scale-95';
+                btn.className = 'min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95';
             }
         }
         const loginBtn = document.getElementById('login-btn-calm');
         if (loginBtn) {
-            loginBtn.innerText = isCalm ? 'Calma ON' : 'Calma';
+            loginBtn.innerText = isCalm ? '🌙 Calma ON' : '🌙 Calma';
             loginBtn.className = isCalm
                 ? 'min-h-[44px] px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all'
                 : 'min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all';
@@ -2088,11 +2088,11 @@ const ui = {
                     </div>
                 </details>`;
                 roleButtons = `
-                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables &amp; Dossier</button>
-                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Bóveda de Órdenes</button>
+                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Supervisión Entregas</button>
+                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
                     <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites &amp; Slogan</button>
                 `;
-                roleWarning = 'Nunca apruebes un documento o acción sin abrir su enlace de Google Drive para comprobar que la plantilla oficial está completa y con permisos de lectura abiertos.';
+                roleWarning = 'Nunca apruebes un documento o acción sin abrir su enlace de Google Drive para comprobar que la plantilla oficial está completa y con acceso «Fomento centros de enseñanza (Lector)».';
                 break;
 
             case 'TECNICO':
@@ -2123,14 +2123,14 @@ const ui = {
 
             case 'FINANZAS':
                 roleTitle = 'DPTO. FINANCIERO // TESORERÍA';
-                roleDesc = 'Administrar el capital en euros virtuales (€v), auditar órdenes en la Bóveda y vigilar el balance presupuestario.';
+                roleDesc = 'Administrar el capital en euros virtuales (€v), auditar órdenes en Seguimiento de Órdenes y vigilar el balance presupuestario.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1">
                     <li>[ ] <strong>1. Controla tesorería:</strong> En <strong>[💰 Finanzas & ECO]</strong>, audita el saldo y comprueba los fondos disponibles.</li>
-                    <li>[ ] <strong>2. Audita pedidos:</strong> En <strong>[🔐 Bóveda Órdenes]</strong>, revisa las solicitudes de Técnico y Marketing.</li>
+                    <li>[ ] <strong>2. Audita pedidos:</strong> En <strong>[📡 Seguimiento de Órdenes]</strong>, revisa las solicitudes de Técnico y Marketing.</li>
                     <li>[ ] <strong>3. Decide liberación:</strong> Pulsa <strong>[Aprobar]</strong> si la startup tiene fondos o <strong>[Rechazar]</strong> si excede el presupuesto.</li>
                 </ul>`;
-                teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en la Bóveda ➔ Se descuenta del saldo líquido.`;
+                teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en Finanzas o Seguimiento de Órdenes ➔ Se descuenta del saldo líquido.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Patrocinios y Números Rojos)</summary>
@@ -2141,7 +2141,7 @@ const ui = {
                     </div>
                 </details>`;
                 roleButtons = `
-                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Bóveda de Órdenes</button>
+                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
                     <button type="button" onclick="ui.navigate('finance'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Finanzas & ECO</button>
                     <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
                 `;
@@ -2171,7 +2171,7 @@ const ui = {
                     <button type="button" onclick="ui.navigate('campaigns'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Campañas</button>
                     <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
                 `;
-                roleWarning = 'Cada acción publicitaria requiere adjuntar la Ficha Técnica oficial (DOC_12) en Google Drive con permisos de lectura antes de entregarla al CEO.';
+                roleWarning = 'Cada acción publicitaria requiere adjuntar la Ficha Técnica oficial (DOC_12) en Google Drive con acceso «Fomento centros de enseñanza (Lector)» antes de entregarla al CEO.';
                 break;
 
             case 'OPERACIONES_IA':
@@ -2205,7 +2205,7 @@ const ui = {
                 roleDesc = 'Apoyar operativamente a los departamentos de la empresa, auditar permisos de Google Drive y ejercer derecho a voto propio en las asambleas de socios.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Auditoría Drive:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> (pestaña Toda la Startup), abre los enlaces del equipo en incógnito para comprobar acceso público.</li>
+                    <li>[ ] <strong>1. Auditoría Drive:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> (pestaña Toda la Startup), abre los enlaces del equipo en incógnito para comprobar el acceso «Fomento centros de enseñanza (Lector)».</li>
                     <li>[ ] <strong>2. Voto Asambleario:</strong> En <strong>[⚖️ Trámites]</strong>, vota con tu propio usuario en las mociones de socios.</li>
                     <li>[ ] <strong>3. Apoyo departamental:</strong> Si Coordinación te vincula a un departamento, heredas todas sus herramientas operativas manteniendo tu PIN y voto propio.</li>
                 </ul>`;
@@ -2271,7 +2271,7 @@ const ui = {
             <div class="bg-slate-900/80 border border-amber-400/40 p-3.5 text-xs text-slate-300 space-y-1">
                 <p class="text-amber-400 font-bold uppercase text-xs mb-1">⚠️ Aviso Clave:</p>
                 <p>${roleWarning}</p>
-                <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">Recuerda: Prohibido usar nombres reales (política Zero-PII). Todos los documentos deben ir en enlaces públicos de Google Drive.</p>
+                <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">Recuerda: Prohibido usar nombres reales (política Zero-PII). Todos los documentos deben ir en enlaces de Google Drive con acceso «Fomento centros de enseñanza (Lector)».</p>
             </div>
         </div>`;
     },
@@ -2366,90 +2366,9 @@ const ui = {
             </div>`;
         } else if (state.user && !state.user.admin) {
             co = co || state.data.companies?.[state.user.coId];
-            const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-            const isUnassignedAux = (rawRole === 'AUXILIAR' && !co?.auxRoleDept);
-            const effectiveRole = isUnassignedAux ? 'AUXILIAR' : role;
-            const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
-            const getPhaseFor = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
-            const getDlTs = (d) => {
-                if (typeof this.getDeliverableDeadlineTs === 'function') return this.getDeliverableDeadlineTs(d.key);
-                const rawDl = state.data.config?.deadlines?.[d.key] || d.defaultDate || '2099-12-31';
-                return new Date(rawDl).getTime() || Number.MAX_SAFE_INTEGER;
-            };
-
-            const activePhaseDefs = defs.filter(d => getPhaseFor(d) === curPhaseKey);
-            const phaseDoneCount = activePhaseDefs.filter(d => co?.deliverables?.[d.key]?.status === 'DELIVERED_TO_TEACHER').length;
-
-            const roleDefs = (effectiveRole === 'CEO' || isUnassignedAux)
-                ? activePhaseDefs
-                : defs.filter(d => (d.role === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && d.role === 'OPERACIONES')) && !this.isDeliverableLocked(d.key, co));
-
-            const pendingDocs = roleDefs
-                .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO')
-                .sort((a, b) => getDlTs(a) - getDlTs(b));
-
-            const nextPending = pendingDocs[0];
-            const dlDate = nextPending ? (state.data.config?.deadlines?.[nextPending.key] || nextPending.defaultDate) : null;
-            const dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
-            const coName = co?.name || 'TU EMPRESA';
-
-            let missionLabel = `Próximo Entregable (${effectiveRole.replace('_', ' ')})`;
-            let missionValue = nextPending ? this.escapeHTML(nextPending.shortName || nextPending.name) : '¡Todos los entregables de tu departamento están al día!';
-            let directActionView = nextPending ? 'role_deliverables' : (effectiveRole === 'CEO' ? 'dashboard' : (effectiveRole === 'FINANZAS' ? 'finance' : (effectiveRole === 'TECNICO' ? 'tech' : (effectiveRole === 'MARKETING' ? 'brand' : 'ailog'))));
-            let directActionLabel = nextPending ? `⚡ Ir a entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)} ➔` : '⚡ Ir a mi Panel de Trabajo ➔';
-            let directScope = 'MY_ROLE';
-
-            if (effectiveRole === 'CEO') {
-                const submittedToCeo = defs.filter(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
-                if (submittedToCeo.length > 0) {
-                    missionLabel = `Tienes ${submittedToCeo.length} documento(s) esperando tu Visado CEO`;
-                    missionValue = this.escapeHTML(submittedToCeo[0].shortName || submittedToCeo[0].name);
-                    directActionView = 'dashboard';
-                    directActionLabel = `⚡ Ir a Bandeja de Visado (${submittedToCeo.length}) ➔`;
-                } else if (nextPending) {
-                    missionLabel = `Próximo Hito del Equipo (Fase ${curPhaseKey} · Resp: ${(nextPending.role || '').replace('_', ' ')})`;
-                    directActionView = 'dashboard';
-                    directActionLabel = '⚡ Abrir Sala de Mando (Fase ' + curPhaseKey + ') ➔';
-                }
-            } else if (isUnassignedAux) {
-                const req = co?.auxRoleRequest;
-                missionLabel = 'Estado de Rol Auxiliar (Comodín)';
-                if (req && req.status === 'PENDIENTE') {
-                    missionValue = `⏳ Vinculación solicitada por el CEO para apoyar a ${this.escapeHTML(req.dept)} (pendiente de aprobación docente).`;
-                } else {
-                    missionValue = 'Aún sin departamento asignado: puedes auditar enlaces Drive del equipo, votar en Trámites y registrar uso de IA.';
-                }
-                directActionView = 'role_deliverables';
-                directScope = 'ALL';
-                directActionLabel = '⚡ Auditar Entregables del Equipo ➔';
-            } else if (effectiveRole === 'FINANZAS') {
-                const pendingOrders = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
-                if (pendingOrders > 0) {
-                    missionLabel = `Autorizaciones Pendientes (${pendingOrders})`;
-                    missionValue = `Tienes ${pendingOrders} pedido(s) esperando tu visto bueno financiero.`;
-                    directActionView = 'orders';
-                    directActionLabel = `⚡ Ir a Bóveda de Órdenes (${pendingOrders}) ➔`;
-                }
-            } else if (effectiveRole === 'MARKETING') {
-                const brandSt = co?.brandApproval?.status;
-                const returnedBrand = (brandSt === 'DEVUELTO_CEO' || brandSt === 'RECHAZADO');
-                const rejectedAction = (co?.marketingCampaigns || []).some(c => (c.executedActions || []).some(a => a.status === 'RECHAZADO_CEO'));
-                const rejectedPack = (co?.marketingCampaigns || []).some(c => c.status === 'DENEGADO');
-                if (returnedBrand) {
-                    missionLabel = brandSt === 'RECHAZADO' ? 'Propuesta de Marca Rechazada' : 'Slogan DOC_11 Devuelto por CEO';
-                    missionValue = 'Revisa las observaciones sobre el Slogan/Logo en DOC_11 y vuelve a presentar la propuesta.';
-                    directActionView = 'brand';
-                    directActionLabel = '⚡ Subsanar Slogan DOC_11 ➔';
-                } else if (rejectedAction || rejectedPack) {
-                    missionLabel = 'Acción o Pack de Campaña por Subsanar';
-                    missionValue = rejectedAction ? 'El CEO ha devuelto una acción DOC_12 con observaciones.' : 'Finanzas ha denegado un paquete de campaña; consulta el motivo.';
-                    directActionView = 'campaigns';
-                    directActionLabel = '⚡ Revisar en Campañas ➔';
-                }
-            }
-
-            const sessionBadgeText = (!state.user?.admin && rawRole === 'AUXILIAR' && !isUnassignedAux)
-                ? `AUXILIAR (${effectiveRole.replace('_', ' ')})`
+            const step = this.getStudentNextStep(co);
+            const sessionBadgeText = (!state.user?.admin && rawRole === 'AUXILIAR' && !step.isUnassignedAux)
+                ? `AUXILIAR (${step.effectiveRole.replace('_', ' ')})`
                 : rawRole.replace('_', ' ');
 
             content = `
@@ -2457,24 +2376,24 @@ const ui = {
                 <!-- Estado Activo + Progreso de Fase -->
                 <div class="bg-slate-950 border border-mars-cyan/60 p-3 space-y-2">
                     <div class="flex justify-between items-center border-b border-slate-800 pb-1.5 flex-wrap gap-1.5">
-                        <span class="font-orbitron font-black text-mars-cyan uppercase tracking-wider">${this.escapeHTML(coName)}</span>
+                        <span class="font-orbitron font-black text-mars-cyan uppercase tracking-wider">${this.escapeHTML(step.coName)}</span>
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[10px] font-mono px-2 py-0.5 bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 rounded">Fase ${this.escapeHTML(curPhaseKey)}: ${phaseDoneCount}/${activePhaseDefs.length} Hitos</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 rounded">Fase ${this.escapeHTML(step.curPhaseKey)}: ${step.phaseDoneCount}/${step.activePhaseDefsLength} Hitos</span>
                             <span class="text-mars-green font-mono font-bold uppercase text-[11px]">[${this.escapeHTML(sessionBadgeText)}]</span>
                         </div>
                     </div>
                     <div class="bg-slate-900 border border-slate-800 p-2.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                         <div class="min-w-0 flex-1">
-                            <span class="text-mars-yellow font-bold uppercase block text-[11px] font-mono">${this.escapeHTML(missionLabel)}:</span>
-                            <span class="text-slate-100 font-medium">${missionValue}</span>
+                            <span class="text-mars-yellow font-bold uppercase block text-[11px] font-mono">${this.escapeHTML(step.missionLabel)}:</span>
+                            <span class="text-slate-100 font-medium">${step.missionValue}</span>
                         </div>
-                        ${dlBadge ? `<span class="px-2 py-1 font-black uppercase text-xs shrink-0 font-mono ${dlBadge.class}">${this.escapeHTML(dlBadge.text)}</span>` : ''}
+                        ${step.dlBadge ? `<span class="px-2 py-1 font-black uppercase text-xs shrink-0 font-mono ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
                     </div>
                 </div>
 
                 <!-- Botón Directo de Acción Única -->
-                <button type="button" onclick="ui.roleDeliverablesScope='${directScope}'; ui.closeOnboarding(); ui.navigate('${directActionView}');" class="min-h-[44px] w-full bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs py-2.5 px-4 tracking-wider transition-all text-center shadow-[0_0_12px_rgba(0,240,255,0.3)] rounded-sm">
-                    ${directActionLabel}
+                <button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.closeOnboarding(); ui.navigate('${step.directActionView}');" class="min-h-[44px] w-full bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs py-2.5 px-4 tracking-wider transition-all text-center shadow-[0_0_12px_rgba(0,240,255,0.3)] rounded-sm">
+                    ${step.directActionLabel}
                 </button>
 
                 <!-- 3 Reglas Básicas -->
@@ -2980,54 +2899,138 @@ const ui = {
         return clean;
     },
 
-    generateHeroBanner() {
-        if (!state.user || state.user.admin || state.user.isVip) return '';
-        const co = state.data.companies[state.user.coId];
-        if (!co) { auth.logout(); return ''; }
+    getStudentNextStep(co) {
+        const rawRole = state.user ? state.user.role : '';
+        const eff = this.getEffectiveRole(co);
+        const role = (rawRole === 'AUXILIAR' && eff && eff !== 'AUXILIAR') ? eff : rawRole;
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const isUnassignedAux = (rawRole === 'AUXILIAR' && !co?.auxRoleDept);
+        const effectiveRole = isUnassignedAux ? 'AUXILIAR' : role;
+        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const getPhaseFor = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+        const getDlTs = (d) => {
+            if (typeof this.getDeliverableDeadlineTs === 'function') return this.getDeliverableDeadlineTs(d.key);
+            const rawDl = state.data.config?.deadlines?.[d.key] || d.defaultDate || '2099-12-31';
+            return new Date(rawDl).getTime() || Number.MAX_SAFE_INTEGER;
+        };
 
-        const isBrandPending = co.brandApproval && co.brandApproval.status === 'PENDIENTE';
-        const hasApprovedLogo = co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
-        const activeLogoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl(co.logo)) : 'logo.png';
-        const rawRole = state.user.role || '';
-        const effRole = this.getEffectiveRole ? this.getEffectiveRole(co) : rawRole;
-        let roleLabel = this.escapeHTML(rawRole.replace('_', ' '));
-        if (rawRole === 'AUXILIAR' && effRole && effRole !== 'AUXILIAR') {
-            roleLabel = `AUXILIAR (${this.escapeHTML(effRole.replace('_', ' '))})`;
+        const activePhaseDefs = defs.filter(d => getPhaseFor(d) === curPhaseKey);
+        const phaseDoneCount = activePhaseDefs.filter(d => co?.deliverables?.[d.key]?.status === 'DELIVERED_TO_TEACHER').length;
+
+        const roleDefs = (effectiveRole === 'CEO' || isUnassignedAux)
+            ? activePhaseDefs
+            : defs.filter(d => (d.role === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && d.role === 'OPERACIONES')) && !this.isDeliverableLocked(d.key, co));
+
+        const pendingDocs = roleDefs
+            .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO')
+            .sort((a, b) => getDlTs(a) - getDlTs(b));
+
+        const nextPending = pendingDocs[0];
+        const dlDate = nextPending ? (state.data.config?.deadlines?.[nextPending.key] || nextPending.defaultDate) : null;
+        const dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
+        const coName = co?.name || 'TU EMPRESA';
+
+        let missionLabel = `Próximo Entregable (${effectiveRole.replace('_', ' ')})`;
+        let missionValue = nextPending ? this.escapeHTML(nextPending.shortName || nextPending.name) : '¡Entregables del departamento al día!';
+        let directActionView = nextPending ? 'role_deliverables' : (effectiveRole === 'CEO' ? 'dashboard' : (effectiveRole === 'FINANZAS' ? 'finance' : (effectiveRole === 'TECNICO' ? 'tech_workshop' : (effectiveRole === 'MARKETING' ? 'brand' : 'ailog'))));
+        let directActionLabel = nextPending ? `⚡ Ir a entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)} ➔` : '⚡ Ir a mi Panel ➔';
+        let directScope = 'MY_ROLE';
+
+        if (effectiveRole === 'CEO') {
+            const submittedToCeo = defs.filter(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
+            if (submittedToCeo.length > 0) {
+                missionLabel = `Visado CEO pendiente (${submittedToCeo.length})`;
+                missionValue = this.escapeHTML(submittedToCeo[0].shortName || submittedToCeo[0].name);
+                directActionView = 'dashboard';
+                directActionLabel = `⚡ Visar (${submittedToCeo.length}) ➔`;
+            } else if (nextPending) {
+                missionLabel = `Próximo hito Fase ${curPhaseKey} (${(nextPending.role || '').replace('_', ' ')})`;
+                directActionView = 'dashboard';
+                directActionLabel = '⚡ Sala de Mando ➔';
+            }
+        } else if (isUnassignedAux) {
+            const req = co?.auxRoleRequest;
+            missionLabel = 'Rol Auxiliar (Comodín)';
+            if (req && req.status === 'PENDIENTE') {
+                missionValue = `⏳ Vinculación a ${this.escapeHTML(req.dept)} solicitada (pendiente docente).`;
+            } else {
+                missionValue = 'Audita enlaces Drive del equipo, vota en Trámites o registra IA.';
+            }
+            directActionView = 'role_deliverables';
+            directScope = 'ALL';
+            directActionLabel = '⚡ Auditar Entregables ➔';
+        } else if (effectiveRole === 'FINANZAS') {
+            const pendingOrders = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
+            if (pendingOrders > 0) {
+                missionLabel = `Autorizaciones pendientes (${pendingOrders})`;
+                missionValue = `${pendingOrders} pedido(s) esperando tu visto bueno financiero.`;
+                directActionView = 'orders';
+                directActionLabel = `⚡ Aprobar Órdenes (${pendingOrders}) ➔`;
+            }
+        } else if (effectiveRole === 'MARKETING') {
+            const brandSt = co?.brandApproval?.status;
+            const returnedBrand = (brandSt === 'DEVUELTO_CEO' || brandSt === 'RECHAZADO');
+            const rejectedAction = (co?.marketingCampaigns || []).some(c => (c.executedActions || []).some(a => a.status === 'RECHAZADO_CEO'));
+            const rejectedPack = (co?.marketingCampaigns || []).some(c => c.status === 'DENEGADO');
+            if (returnedBrand) {
+                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : 'Slogan DOC_11 devuelto';
+                missionValue = 'Corrige el Slogan/Logo en DOC_11 y vuelve a enviarlo.';
+                directActionView = 'brand';
+                directActionLabel = '⚡ Subsanar DOC_11 ➔';
+            } else if (rejectedAction || rejectedPack) {
+                missionLabel = 'Campaña por subsanar';
+                missionValue = rejectedAction ? 'El CEO ha devuelto una acción DOC_12.' : 'Finanzas ha denegado un paquete de campaña.';
+                directActionView = 'campaigns';
+                directActionLabel = '⚡ Revisar Campañas ➔';
+            }
         }
-        const coName = this.escapeHTML(co.name);
-        const numBalance = Number(co.balance || 0);
-        const balanceStr = numBalance.toFixed(2);
-        const isDebt = numBalance < 0;
 
+        return {
+            rawRole,
+            effectiveRole,
+            isUnassignedAux,
+            curPhaseKey,
+            phaseDoneCount,
+            activePhaseDefsLength: activePhaseDefs.length,
+            coName,
+            missionLabel,
+            missionValue,
+            dlBadge,
+            directActionView,
+            directActionLabel,
+            directScope
+        };
+    },
+
+    renderNextStepCompass(co) {
+        if (!co || !state.user || state.user.admin || state.user.isVip) return '';
+        const step = this.getStudentNextStep(co);
+        const alreadyThere = this.current === step.directActionView;
         return `
-        <div class="min-h-16 flex items-center justify-between gap-2 px-2.5 sm:px-4 py-2 bg-[#07090E]/90 border-b border-cyan-500/20 backdrop-blur relative z-10 w-full mb-4 terminal-border">
-            <!-- Izquierda: Miniatura del logotipo (40x40px) + Nombre Orbitron + Badge Rol Activo -->
-            <div class="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
-                <div class="relative w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 p-0.5 hex-clip bg-mars-bg ${isBrandPending ? 'border border-mars-magenta shadow-[0_0_10px_rgba(255,0,85,0.4)]' : 'border border-mars-cyan shadow-neon-cyan'}">
-                    <div class="w-full h-full hex-clip overflow-hidden">
-                        <img src="${activeLogoSrc}" alt="Logo de ${coName}" width="40" height="40" onerror="this.onerror=null;this.src='logo.png';" class="w-full h-full ${hasApprovedLogo ? 'object-cover' : 'object-contain p-1 bg-black'}">
-                    </div>
-                </div>
-                <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-                    <span class="company-header-title font-orbitron font-black text-xs sm:text-base text-mars-cyan tracking-wider uppercase truncate" title="${coName}">${coName}</span>
-                    <span class="bg-mars-cyan/10 border border-mars-cyan/40 text-mars-cyan text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 uppercase tracking-wider whitespace-nowrap shrink-0 hidden xs:inline-block sm:inline-block">${roleLabel}</span>
-                </div>
+        <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
+            <div class="flex items-center gap-2 min-w-0 flex-1 text-xs font-sans">
+                <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
+                <span class="text-slate-100 font-semibold truncate" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
+                ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-[10px] shrink-0 hidden md:inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
             </div>
-
-            <!-- Centro: Saldo corporativo disponible en verde neón (o rojo en deuda) font-mono -->
-            <div class="flex items-center justify-center px-1 sm:px-2 shrink-0">
-                <span id="hud-balance" class="${isDebt ? 'text-mars-red bg-mars-red/10 border-mars-red/30 shadow-[0_0_10px_rgba(255,0,85,0.2)]' : 'text-mars-green bg-mars-green/10 border-mars-green/30 shadow-[0_0_10px_rgba(0,255,150,0.2)]'} font-mono font-bold text-xs sm:text-sm md:text-base tracking-wider whitespace-nowrap border px-2 sm:px-3 py-1 rounded-sm shrink-0">
-                    ${balanceStr} €v
-                </span>
-            </div>
-
-            <!-- Derecha: Acceso directo a la declaración de IA [ 🤖 IA ] para todos los roles de la empresa -->
-            <div class="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                <button type="button" onclick="ui.modalReportAI()" class="bg-cyan-950/40 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-2.5 sm:px-3 py-1.5 text-xs font-bold uppercase transition-all shadow-[0_0_10px_rgba(0,240,255,0.25)] min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 shrink-0 active:scale-95" title="Declaración y Registro Oficial de Uso de IA">
-                    <span>🤖</span> <span class="hidden sm:inline">IA</span>
-                </button>
-            </div>
+            ${alreadyThere
+                ? `<span class="shrink-0 text-[11px] font-mono font-bold text-mars-green uppercase px-2 py-1 border border-mars-green/40 bg-mars-green/10 rounded-sm">✓ Estás aquí</span>`
+                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}');" class="shrink-0 min-h-[44px] sm:min-h-[36px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
+            }
         </div>`;
+    },
+
+    updateNavScrollHint() {
+        if (typeof document === 'undefined') return;
+        const nav = document.getElementById('hud-nav');
+        const hint = document.getElementById('hud-nav-scroll-hint');
+        if (!nav || !hint) return;
+        const hasOverflow = (nav.scrollWidth - nav.clientWidth) > 8 && (nav.scrollLeft + nav.clientWidth) < (nav.scrollWidth - 8);
+        hint.classList.toggle('hidden', !hasOverflow);
+    },
+
+    generateHeroBanner() {
+        return '';
     },
 
     updateBadges() {
@@ -3088,7 +3091,6 @@ const ui = {
                 const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
                 const docs = co.deliverables || {};
                 const submittedCeoDefs = defs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO').length;
-                const pendingPhaseBalances = Object.values(co.phaseBalances || {}).filter(b => b && b.status === 'PENDIENTE_CEO').length;
                 let pendingMktActions = 0;
                 (co.marketingCampaigns || []).forEach(c => {
                     (c.executedActions || []).forEach(a => {
@@ -3097,7 +3099,7 @@ const ui = {
                 });
                 const pendingSlogan = (co.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO') ? 1 : 0;
                 const pendingSpecialItems = (co.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO').length;
-                pendingDash = submittedCeoDefs + pendingPhaseBalances + pendingMktActions + pendingSlogan + pendingSpecialItems;
+                pendingDash = submittedCeoDefs + pendingMktActions + pendingSlogan + pendingSpecialItems;
             }
             if (pendingDash > 0) { elDash.innerText = pendingDash; elDash.classList.remove('hidden'); }
             else { elDash.classList.add('hidden'); }
@@ -3137,8 +3139,7 @@ const ui = {
                 const pendingOrdersList = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
                 const pendingB2BSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user.coId && o.status === 'PENDIENTE_FINANZAS').length;
                 const pendingMktPacks = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
-                const returnedBalances = Object.values(co.phaseBalances || {}).filter(b => b && b.status === 'RETURNED_BY_CEO').length;
-                pendingFin = pendingOrdersList + pendingB2BSales + pendingMktPacks + returnedBalances;
+                pendingFin = pendingOrdersList + pendingB2BSales + pendingMktPacks;
             }
             if (pendingFin > 0) { elFinance.innerText = pendingFin; elFinance.classList.remove('hidden'); }
             else { elFinance.classList.add('hidden'); }
@@ -3360,6 +3361,7 @@ const ui = {
         const miniLogo = document.getElementById('hud-mini-logo');
         const tacticalRow = document.getElementById('hud-tactical-row');
         const sandboxBadgeEl = document.getElementById('hud-sandbox-badge');
+        const btnIaEl = document.getElementById('hud-btn-ia');
         
         if (state.user.isVip) {
             if(tacticalRow) tacticalRow.classList.add('hidden');
@@ -3367,7 +3369,8 @@ const ui = {
                 sandboxBadgeEl.classList.add('hidden');
                 sandboxBadgeEl.innerText = '';
             }
-            if(balEl) balEl.innerText = 'VIP';
+            if(balEl) balEl.classList.add('hidden');
+            if(btnIaEl) btnIaEl.classList.add('hidden');
             if(infoEl) {
                 infoEl.innerText = 'Órbita. · LECTOR INVITADO';
                 infoEl.title = 'Acceso de lectura pública al periódico digital';
@@ -3382,9 +3385,10 @@ const ui = {
                 sandboxBadgeEl.classList.add('hidden');
                 sandboxBadgeEl.innerText = '';
             }
-            if(balEl) balEl.innerText = '∞ €v';
+            if(balEl) balEl.classList.add('hidden');
+            if(btnIaEl) btnIaEl.classList.add('hidden');
             if(infoEl) {
-                const teacherInfo = `ENTITY: CLAUSTRO | ROLE: ${state.data.config.teachers[state.user.role]?.name.toUpperCase() || 'ROOT'}`;
+                const teacherInfo = `Claustro · ${state.data.config.teachers[state.user.role]?.name.toUpperCase() || 'ROOT'}`;
                 infoEl.innerText = teacherInfo;
                 infoEl.title = teacherInfo;
             }
@@ -3395,13 +3399,15 @@ const ui = {
         } else {
             const co = state.data.companies[state.user.coId];
             if(tacticalRow) tacticalRow.classList.remove('hidden');
+            if(btnIaEl) btnIaEl.classList.remove('hidden');
             if(co && balEl) {
+                balEl.classList.remove('hidden');
                 const balVal = Number(co.balance) || 0;
                 if (balVal <= 0) {
-                    balEl.className = 'text-red-300 font-mono font-bold text-xs sm:text-sm md:text-base tracking-wider whitespace-nowrap bg-red-950/80 border border-red-500 px-2 sm:px-3 py-1 rounded-sm shadow-[0_0_12px_rgba(255,0,0,0.4)] shrink-0 animate-pulse';
+                    balEl.className = 'text-red-300 font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-red-950/80 border border-red-500 px-2 py-1 rounded-sm shadow-[0_0_12px_rgba(255,0,0,0.4)] shrink-0 animate-pulse';
                     balEl.innerText = `${balVal.toFixed(2)} €v (BLOQUEADO)`;
                 } else {
-                    balEl.className = 'text-mars-green font-mono font-bold text-xs sm:text-sm md:text-base tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 sm:px-3 py-1 rounded-sm shadow-[0_0_10px_rgba(0,255,150,0.2)] shrink-0';
+                    balEl.className = 'text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(0,255,150,0.2)] shrink-0';
                     balEl.innerText = `${balVal.toFixed(2)} €v`;
                 }
             }
@@ -3410,9 +3416,9 @@ const ui = {
                 const roleHudLabel = (state.user.role === 'AUXILIAR' && co.auxRoleDept)
                     ? `AUXILIAR (${effRole.replace('_',' ')})`
                     : state.user.role.replace('_',' ');
-                const entityInfo = `ENTITY: ${co.name.toUpperCase()} | ROLE: ${roleHudLabel}`;
+                const entityInfo = `${co.name.toUpperCase()} · ${roleHudLabel}`;
                 infoEl.innerText = entityInfo;
-                infoEl.title = entityInfo;
+                infoEl.title = `Startup: ${co.name.toUpperCase()} · Puesto: ${roleHudLabel}`;
             }
             if (sandboxBadgeEl) {
                 if (co && co.isTestCompany && co.unlockAllContracts === true) {
@@ -3510,8 +3516,8 @@ const ui = {
             if (btnGuide) btnGuide.classList.toggle('hidden', isVip);
             if (actionBar) {
                 actionBar.classList.toggle('grid-cols-1', isVip);
-                actionBar.classList.toggle('grid-cols-2', !isVip);
-                actionBar.classList.toggle('sm:grid-cols-4', !isVip);
+                actionBar.classList.toggle('grid-cols-4', !isVip);
+                actionBar.classList.toggle('sm:flex', !isVip);
                 actionBar.style.visibility = 'visible';
             }
             if (navContainer) navContainer.style.visibility = 'visible';
@@ -3524,13 +3530,14 @@ const ui = {
             if (appContainer) appContainer.classList.add('hidden');
             const infoEl = document.getElementById('hud-info');
             const balEl = document.getElementById('hud-balance');
+            const btnIaEl = document.getElementById('hud-btn-ia');
             const miniLogo = document.getElementById('hud-mini-logo');
-        const tacticalRow = document.getElementById('hud-tactical-row');
             if (infoEl) {
-                infoEl.innerText = 'ENTITY: -- | ROLE: --';
-                infoEl.title = 'ENTITY: -- | ROLE: --';
+                infoEl.innerText = 'Startup: -- · Puesto: --';
+                infoEl.title = 'Startup: -- · Puesto: --';
             }
-            if (balEl) balEl.innerText = '-- €v';
+            if (balEl) { balEl.innerText = '-- €v'; balEl.classList.add('hidden'); }
+            if (btnIaEl) btnIaEl.classList.add('hidden');
             if (miniLogo) {
                 miniLogo.classList.add('hidden');
                 miniLogo.innerHTML = '';
@@ -3620,13 +3627,13 @@ const ui = {
             }
         }
         
-        const hero = state.user.isVip ? '' : this.generateHeroBanner();
+        const compass = (!state.user.admin && !state.user.isVip && co) ? this.renderNextStepCompass(co) : '';
         const notifs = (state.user.admin || state.user.isVip) ? '' : (this.renderNotifications ? this.renderNotifications() : '');
         const overdueAlert = (state.user.admin || state.user.isVip) ? '' : (this.renderOverdueDeliverablesAlertBanner ? this.renderOverdueDeliverablesAlertBanner() : '');
         const bankruptBanner = (!state.user.admin && !state.user.isVip && co && typeof this.renderBankruptcyAlertBanner === 'function')
             ? this.renderBankruptcyAlertBanner(co)
             : '';
-        const topContext = hero + notifs + overdueAlert + bankruptBanner;
+        const topContext = compass + notifs + overdueAlert + bankruptBanner;
         
         switch(this.current) {
             case 'dashboard': vp.innerHTML = topContext; this.viewDashboard(vp); break;
@@ -3653,6 +3660,7 @@ const ui = {
             }
         }
         this.updateHUD();
+        this.updateNavScrollHint();
 
         if (activeId) {
             const restoredEl = document.getElementById(activeId);

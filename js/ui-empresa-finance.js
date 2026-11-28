@@ -1539,43 +1539,35 @@ Object.assign(ui, {
             </div>`;
         }).join('');
 
-        const anyBalancePhaseUnlocked = phaseDefs.some(p => (typeof this.isPhaseBalanceUnlocked === 'function') ? this.isPhaseBalanceUnlocked(p.phase, co) : true);
-        const isMasterOrAdminFin = Boolean((state.user && state.user.admin) || co.unlockAllContracts === true);
-        const rawPhaseBalancesBlockHtml = `
-        <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400">
-            <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 flex-wrap gap-2">
-                <div>
-                    <h3 class="font-orbitron text-amber-400 text-sm uppercase tracking-tighter font-black">📊 Balances de Cierre de Fase (DOC_17)</h3>
-                    <p class="text-xs text-slate-300 uppercase mt-0.5">Control de tesorería y dictamen contable al final de cada fase.</p>
-                    <p class="text-[11px] text-cyan-300 font-sans mt-1">ℹ️ Cierre contable interno de caja (alimenta Prensa DOC_15); las entregas evaluables de Economía (20% ECO) van aparte en <button type="button" onclick="ui.navigate('role_deliverables')" class="underline font-bold text-white hover:text-mars-cyan">Mis Entregables ➔</button>.</p>
-                </div>
-                <span class="text-xs bg-amber-950/40 text-amber-300 font-mono px-2 py-0.5 border border-amber-500/40">
-                    ${Object.keys(co.phaseBalances || {}).length}/4 Fases
-                </span>
-            </div>
-            <div class="space-y-2.5">
-                ${phaseBalancesCardsHtml}
-            </div>
-        </div>`;
-        const phaseBalancesBlockHtml = (!isMasterOrAdminFin && !anyBalancePhaseUnlocked && Object.keys(co.phaseBalances || {}).length === 0) ? `
-        <details class="terminal-border bg-mars-card/80 border border-slate-800 rounded">
-            <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-white select-none">
-                <span>🔒 Próximas Fases: Balances de Cierre DOC_17 (Se abren el 15/12)</span>
-                <span class="text-mars-cyan shrink-0">▼ Ver</span>
-            </summary>
-            <div class="p-2 pt-0">${rawPhaseBalancesBlockHtml}</div>
-        </details>` : rawPhaseBalancesBlockHtml;
-
         const pendingOrdersList = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS');
         const pendingB2BSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user.coId && o.status === 'PENDIENTE_FINANZAS');
         const pendingMktPacks = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS');
         const totalPendingFinCount = pendingOrdersList.length + pendingB2BSales.length + pendingMktPacks.length;
 
+        const isAssignedAuxFin = (state.user.role === 'AUXILIAR' && co.auxRoleDept === 'FINANZAS');
+        const auxFinPillHtml = isAssignedAuxFin ? `
+            <div class="mb-4 bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">
+                🤝 <strong>Actuando como Socio Auxiliar en Finanzas</strong> · Tienes paridad operativa para autorizar presupuestos (tu voto en Trámites es propio).
+            </div>` : '';
+
+        const defsFin = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const curPhaseFin = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const getPhaseFin = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+        const hasPendingEcoDeliverable = defsFin.some(d => d.role === 'FINANZAS' && getPhaseFin(d) === curPhaseFin && !this.isDeliverableLocked(d.key, co) && (!co.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION'));
+        const isCeoViewingFin = (this.getEffectiveRole(co) === 'CEO');
+
         const isFinBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
-        const finStatusBannerHtml = isFinanzas ? (totalPendingFinCount > 0 ? `
+        const finStatusBannerHtml = auxFinPillHtml + (isFinanzas ? (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-amber-950/50 border border-amber-500/60 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <span class="font-bold text-mars-yellow uppercase">👉 Tienes ${totalPendingFinCount} solicitud(es) pendiente(s) de tu firma en la Bandeja inferior.</span>
                 <span class="text-[11px] text-slate-300 font-sans">Revisa las partidas o aprueba con 1 clic para desbloquear al equipo.</span>
+            </div>` : (hasPendingEcoDeliverable ? `
+            <div class="mb-4 p-3.5 bg-cyan-950/30 border border-mars-cyan/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                <div>
+                    <span class="font-bold text-mars-cyan uppercase block">📋 Sin compras pendientes · Tienes entregables de Economía en curso</span>
+                    <span class="text-[11px] text-slate-300 font-sans">Revisa el entregable de esta fase en Mis Entregables o controla el Libro Mayor inferior.</span>
+                </div>
+                <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase rounded">📤 Ir a Entregables ➔</button>
             </div>` : `
             <div class="mb-4 p-3.5 bg-emerald-950/30 border border-emerald-500/40 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
@@ -1583,14 +1575,17 @@ Object.assign(ui, {
                     <span class="text-[11px] text-slate-300 font-sans">Cuando Técnico o Marketing envíen compras o packs de campaña, aparecerán aquí para tu visto bueno.</span>
                 </div>
                 <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500 hover:text-black font-bold text-xs uppercase rounded">📤 Mis Entregables ➔</button>
-            </div>`) : (totalPendingFinCount > 0 ? `
+            </div>`)) : (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-slate-900/90 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-mars-yellow uppercase block">⏳ Turno de Finanzas: ${totalPendingFinCount} solicitud(es) pendiente(s) de autorización</span>
-                    <span class="text-[11px] text-slate-300 font-sans">Solo el Dpto. Financiero puede autorizarlas. Si el titular ha faltado hoy, el CEO puede vincular al Socio Auxiliar o consultar en Bóveda de Órdenes.</span>
+                    <span class="text-[11px] text-slate-300 font-sans">Solo el Dpto. Financiero puede autorizarlas. Si el titular ha faltado hoy, el CEO puede solicitar vincular al Socio Auxiliar (requiere validación docente).</span>
                 </div>
-                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-slate-950 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">📡 Ver en Bóveda ➔</button>
-            </div>` : '');
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    ${(isCeoViewingFin && !co.auxRoleDept) ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] px-3 py-2 bg-mars-yellow text-black hover:bg-white font-black text-xs uppercase rounded">👥 Solicitar Auxiliar</button>` : ''}
+                    <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] px-3.5 py-2 bg-slate-950 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">📡 Ver Órdenes ➔</button>
+                </div>
+            </div>` : ''));
 
         let pendingAuthorizationsHtml = '';
         if (isFinanzas && totalPendingFinCount > 0) {
@@ -1659,7 +1654,10 @@ Object.assign(ui, {
                                     </span>
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(offer.itemName)} (x${Number(offer.qty) || 1})</h4>
-                                <span class="text-mars-green font-mono font-bold text-sm mt-1 block">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="text-mars-green font-mono font-bold text-sm">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
+                                    ${offer.driveUrl ? `<a href="${encodeURI(offer.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''}
+                                </div>
                             </div>
                             <div class="flex items-center gap-2 shrink-0 w-full md:w-auto">
                                 <button type="button" onclick="ui.approveB2BSell('${this.escapeHTML(offer.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">
@@ -1681,7 +1679,10 @@ Object.assign(ui, {
                                     </span>
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(camp.packageName || camp.type || 'Campaña')}</h4>
-                                <span class="text-mars-green font-mono font-bold text-sm mt-1 block">${Number(camp.price || camp.cost || 0).toFixed(2)} €v</span>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="text-mars-green font-mono font-bold text-sm">${Number(camp.price || camp.cost || 0).toFixed(2)} €v</span>
+                                    ${camp.driveUrl ? `<a href="${encodeURI(camp.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ROI ↗]</a>` : ''}
+                                </div>
                             </div>
                             <div class="flex items-center gap-2 shrink-0 w-full md:w-auto">
                                 ${isFinBankrupt
@@ -1698,13 +1699,13 @@ Object.assign(ui, {
             </div>`;
         }
 
-        const debtAlertHtml = co.balance < 0 ? `
+        const debtAlertHtml = co.balance <= 0 ? `
         <div class="terminal-border bg-red-950/40 border-2 border-red-500/80 p-4 mb-6 text-red-200 shadow-[0_0_15px_rgba(255,0,0,0.2)] animate-pulse">
             <div class="flex items-center gap-3">
                 <span class="text-2xl">🚨</span>
                 <div>
-                    <h4 class="font-orbitron font-bold text-red-400 text-xs sm:text-sm uppercase tracking-wide">DESCUBIERTO EN TESORERÍA // DEUDA CORPORATIVA VIRTUAL</h4>
-                    <p class="text-xs text-red-200 mt-0.5">La startup presenta un saldo contable negativo de <strong class="text-white font-mono">${Number(co.balance).toFixed(2)} €v</strong> debido a penalizaciones de contratos comerciales o compromisos financieros no cubiertos. Computa como pasivo exigible en el Balance de Situación.</p>
+                    <h4 class="font-orbitron font-bold text-red-400 text-xs sm:text-sm uppercase tracking-wide">${co.balance < 0 ? 'DESCUBIERTO EN TESORERÍA // DEUDA CORPORATIVA VIRTUAL' : 'TESORERÍA A CERO (0.00 €v) // GASTOS BLOQUEADOS'}</h4>
+                    <p class="text-xs text-red-200 mt-0.5">La startup presenta un saldo de <strong class="text-white font-mono">${Number(co.balance).toFixed(2)} €v</strong>. Las compras, órdenes, I+D y campañas están bloqueadas hasta recuperar liquidez (&gt; 0 €v) mediante <strong>Contratos</strong>, <strong>Patrocinios</strong> o ventas en el <strong>Mercado B2B</strong>.</p>
                 </div>
             </div>
         </div>` : '';
@@ -1729,8 +1730,8 @@ Object.assign(ui, {
         ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
         ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- Columna Izquierda: Balance, KPIs y Ledger Inmutable -->
-            <div class="lg:col-span-7 space-y-6">
+            <!-- Columna Principal: Balance, KPIs y Ledger Inmutable -->
+            <div class="lg:col-span-12 space-y-6">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="terminal-border bg-mars-card p-4 border-t-2 ${co.balance < 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
                         <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">${co.balance < 0 ? 'Deuda Virtual' : 'Saldo Disponible'}</span>
@@ -1786,11 +1787,6 @@ Object.assign(ui, {
                     </div>
                     ${filteredLedger.length > maxVisibleLedger ? `<p class="text-xs text-slate-300 uppercase font-mono mt-2 pt-2 border-t border-slate-800 text-center">Mostrando los ${visibleLedger.length} movimientos más recientes de ${filteredLedger.length}.</p>` : ''}
                 </div>
-            </div>
-
-            <!-- Columna Derecha: Balances de Cierre de Fase (DOC_17) -->
-            <div class="lg:col-span-5 space-y-6">
-                ${phaseBalancesBlockHtml}
             </div>
         </div>`;
 

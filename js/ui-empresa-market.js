@@ -36,8 +36,33 @@ Object.assign(ui, {
         const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
         const canBuy = this.getEffectiveRole() === 'TECNICO' && !state.user?.admin;
         
+        const freeBalMkt = (co && state.getFreeVirtualBalance) ? state.getFreeVirtualBalance(co) : Number(co?.balance || 0);
+        const cartArrMkt = co?.cart || [];
+        const cartTotalEurV = cartArrMkt.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+        const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS').length;
+        const stickyMarketBarHtml = co ? `
+        <div class="sticky top-0 z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
+            <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
+                <span class="px-2 py-1 rounded-sm border ${freeBalMkt <= 0 ? 'bg-red-950/70 border-red-500 text-red-300 font-bold' : 'bg-mars-green/10 border-mars-green/40 text-mars-green font-bold'}">
+                    Saldo libre: ${freeBalMkt.toFixed(2)} €v
+                </span>
+                ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">💡 Conseguir fondos ➔</button>` : ''}
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-1.5 font-bold uppercase text-xs rounded-sm transition-all whitespace-nowrap">
+                    📡 Mis Órdenes (${pendingOrdersMktCount})
+                </button>
+                ${canBuy ? `
+                <button type="button" id="btn-cart-toggle" onclick="ui.modalCheckout()" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-1.5 font-black uppercase text-xs rounded-sm shadow-[0_0_12px_rgba(0,240,255,0.35)] hover:bg-white transition-all whitespace-nowrap">
+                    🛒 Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)
+                </button>` : ''}
+            </div>
+        </div>` : '';
+
         let tabsHtml = `
+        ${canBuy && this.renderTechOpsFlowMap ? this.renderTechOpsFlowMap(co, 1) : ''}
         ${(co && this.renderRoleActivePhaseDeliverableBanner) ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
+        ${stickyMarketBarHtml}
         ${canBuy ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
             <div role="tablist" aria-label="Mercados de suministro" class="flex flex-wrap gap-2">
@@ -159,20 +184,11 @@ Object.assign(ui, {
         }).join('');
 
         let header = `
-        <div class="terminal-border bg-mars-card p-4 sm:p-6 mb-6 border-t-4 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="terminal-border bg-mars-card p-4 sm:p-5 mb-4 border-t-4 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
                 <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Catálogo Aeroespacial (B2C)</h2>
                 <p class="text-xs text-slate-300 uppercase mt-1">Suministro oficial regulado en €v.</p>
             </div>
-            ${canBuy ? `
-            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3.5 py-2.5 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap shadow-sm">
-                    Mis Órdenes (${((state.data.companies[state.user.coId]?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS')).length})
-                </button>
-                <button type="button" id="btn-cart-toggle" onclick="ui.modalCheckout()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 font-black uppercase text-xs tracking-wider shadow-[0_0_15px_#00f0ff] hover:bg-white transition-all w-full sm:w-auto text-center shrink-0">
-                    🛒 Carrito (${(state.data.companies[state.user.coId]?.cart || []).length})
-                </button>
-            </div>` : ''}
         </div>`;
 
         const searchBarHtml = `
@@ -254,7 +270,7 @@ Object.assign(ui, {
                             </button>
                         </div>`;
                     } else {
-                        btn = `<span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-2.5 text-xs uppercase border border-slate-700 min-h-[44px] flex items-center justify-center">Tu Oferta Activa</span>`;
+                        btn = `<div class="text-center space-y-1"><span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-2 text-xs uppercase border border-slate-700 min-h-[44px] flex items-center justify-center">Tu Oferta Activa</span><span class="block text-[10px] text-slate-400 font-sans">Pide a Finanzas retirarla si ya no la vendes</span></div>`;
                     }
                 } else if (pendingBuyOrder) {
                     if (pendingBuyOrder.status === 'PENDIENTE_DOCENTE') {
@@ -295,11 +311,12 @@ Object.assign(ui, {
 
         return `
         <div class="terminal-border bg-mars-card p-4 sm:p-6 mb-6 border-t-4 border-t-mars-yellow">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
                 <div>
                     <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Mercado Secundario (B2B)</h2>
                     <p class="text-xs text-slate-300 uppercase mt-1">Compra y venta entre startups. Toda transacción requiere validación en la Aduana Docente.</p>
                 </div>
+                ${canSell ? `<button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded-sm transition-colors">📦 ¿Vender excedentes? ➔ Ir al Taller</button>` : ''}
             </div>
             ${offersHtml}
         </div>`;

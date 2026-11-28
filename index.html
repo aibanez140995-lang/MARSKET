@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.0.76">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.0.76">
-    <link rel="shortcut icon" href="logo.jpg?v=2.0.76">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.0.76">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.0.76">
+    <link rel="manifest" href="manifest.json?v=2.0.77">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.0.77">
+    <link rel="shortcut icon" href="logo.jpg?v=2.0.77">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.0.77">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.0.77">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -31,7 +31,7 @@
     </script>
 
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.0.76">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.0.77">
     <style>
         :root {
             color-scheme: dark;
@@ -517,63 +517,68 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden p-2 sm:p-4 flex-grow flex flex-col">
         
-        <!-- HEADER HUD (FASE 1 v1.0.17: LÍNEA ÚNICA RESPONSIVA COMPACTA - DIMENSIÓN CONSTANTE) -->
-        <header id="hud-header" class="hidden terminal-border bg-mars-card/95 backdrop-blur-md p-3 sm:p-4 mb-3 sm:mb-4 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
-            <!-- Fila 1: Logo, Versión, Avatar de Marca y Estado de Nube CDMON -->
+        <!-- HEADER HUD COMPACTO (v2.0.77: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
+        <header id="hud-header" class="hidden terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
+            <!-- Fila 1: Logo, Versión, Saldo, IA, Calma, Zoom y Estado de Nube CDMON -->
             <div class="flex justify-between items-center gap-1.5 sm:gap-2">
-                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="36" height="36" onerror="this.onerror=null;this.src='logo.png';" class="w-8 h-8 sm:w-9 sm:h-9 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
-                    <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-mars-green shadow-[0_0_8px_#00ff66] animate-pulse shrink-0" aria-hidden="true"></span>
-                    <div class="min-w-0">
-                        <h1 class="font-orbitron font-black text-xs sm:text-lg text-white tracking-wider sm:tracking-widest leading-none flex items-center gap-1 sm:gap-1.5 whitespace-nowrap">
+                <div class="flex items-center gap-2 min-w-0">
+                    <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-mars-green shadow-[0_0_8px_#00ff66] animate-pulse shrink-0" aria-hidden="true"></span>
+                    <div class="min-w-0 flex items-baseline gap-1.5">
+                        <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-xs text-slate-300 font-mono tracking-widest block mt-0.5">v2.0.76</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden xs:inline">v2.0.77</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <button type="button" id="hud-btn-calm" onclick="ui.toggleFocusMode()" title="Activar Modo Calma (detiene parpadeos y avisos sonoros)" class="min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-all rounded-sm shadow-sm active:scale-95">
-                        <span id="hud-calm-label" class="text-xs font-bold">Calma</span>
+                <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    <span id="hud-balance" class="hidden text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shrink-0">-- €v</span>
+                    <button type="button" id="hud-btn-ia" onclick="ui.modalReportAI()" title="Declaración y Registro Oficial de Uso de IA" class="hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-cyan-950/50 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
+                        <span>🤖</span> <span class="hidden sm:inline">IA</span>
                     </button>
-                    <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" title="Ajustar tamaño de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-all rounded-sm shadow-sm active:scale-95">
-                        <span class="text-sm">🔠</span> <span id="hud-zoom-label" class="hidden sm:inline text-xs font-bold">100%</span>
+                    <button type="button" id="hud-btn-calm" onclick="ui.toggleFocusMode()" title="Activar Modo Calma (detiene parpadeos y avisos sonoros)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
+                        <span id="hud-calm-label" class="text-xs font-bold">🌙 Calma</span>
                     </button>
-                    <div id="hud-mini-logo" class="w-8 h-8 sm:w-9 sm:h-9 hex-clip border border-mars-cyan bg-black overflow-hidden flex items-center justify-center hidden" title="Emblema de Entidad Activa"></div>
-                    <span id="hud-cloud-status" role="status" aria-live="polite" class="text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span></span>
+                    <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" title="Ajustar tamaño de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
+                        <span class="text-sm">🔠</span> <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
+                    </button>
+                    <span id="hud-cloud-status" role="status" aria-live="polite" class="text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span></span>
                 </div>
             </div>
 
-            <!-- Fila 2: Barra de Utilidades Táctica (44px Touch Targets, 2x2 en móvil, 4 cols en sm+) -->
-            <div id="hud-action-bar" style="visibility: hidden;" class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full mt-3">
-                <button type="button" id="hud-btn-changelog" onclick="ui.modalChangelog()" class="min-h-[44px] bg-mars-green/10 border border-mars-green text-mars-green py-2 px-2 text-xs font-bold uppercase tracking-wider hover:bg-mars-green hover:text-black transition-all flex items-center justify-center text-center">
-                    [ 🚀 NOVEDADES ]
-                </button>
-                <button type="button" id="hud-btn-suggs" onclick="ui.handleHudSuggClick()" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow py-2 px-2 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center">
-                    [ 💡 SUGERENCIA ]
-                </button>
-                <button type="button" id="hud-btn-guide" onclick="ui.showGuide()" class="min-h-[44px] bg-mars-cyan/10 border border-mars-cyan text-mars-cyan py-2 px-2 text-xs font-bold uppercase tracking-wider hover:bg-mars-cyan hover:text-black transition-all flex items-center justify-center text-center">
-                    [ ❓ GUÍA ]
-                </button>
-                <button type="button" onclick="auth.logout()" class="min-h-[44px] bg-mars-magenta/10 border border-mars-magenta text-mars-magenta py-2 px-2 text-xs font-black uppercase tracking-wider hover:bg-mars-magenta hover:text-white transition-all flex items-center justify-center text-center">
-                    [ SALIR ]
-                </button>
-            </div>
-
-            <!-- Fila 3: Información Táctica (Entidad, Rol y Reloj) -->
-            <div id="hud-tactical-row" class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-300 border-t border-mars-border/60 mt-3 pt-2 uppercase font-mono">
-                <div class="flex flex-wrap items-center gap-2 max-w-full sm:max-w-[75%] min-w-0">
-                    <span id="hud-info" class="font-bold text-slate-200 truncate min-w-0" title="ENTITY: -- | ROLE: --">ENTITY: -- | ROLE: --</span>
-                    <span id="hud-phase-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-mars-cyan/15 border border-mars-cyan text-mars-cyan whitespace-nowrap shrink-0 shadow-[0_0_8px_rgba(0,240,255,0.25)]">FASE I</span>
+            <!-- Fila 2: Información de Startup/Puesto + Utilidades Compactas -->
+            <div id="hud-tactical-row" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-mars-border/50 mt-2 pt-2 font-mono">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div id="hud-mini-logo" class="w-7 h-7 hex-clip border border-mars-cyan bg-black overflow-hidden flex items-center justify-center hidden shrink-0" title="Emblema de Startup Activa"></div>
+                    <span id="hud-info" class="text-xs font-bold text-slate-100 truncate min-w-0 uppercase" title="Startup: -- · Puesto: --">Startup: -- · Puesto: --</span>
+                    <span id="hud-phase-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-mars-cyan/15 border border-mars-cyan text-mars-cyan whitespace-nowrap shrink-0">FASE I</span>
                     <span id="hud-sandbox-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded whitespace-nowrap shrink-0"></span>
+                    <span id="hud-clock" class="hidden md:inline shrink-0 text-xs text-slate-400 font-bold">--:--:--</span>
                 </div>
-                <span id="hud-clock" class="shrink-0 text-mars-cyan font-bold">TIME: --:--:--</span>
+                <div id="hud-action-bar" style="visibility: hidden;" class="grid grid-cols-4 sm:flex sm:items-center gap-1.5 shrink-0">
+                    <button type="button" id="hud-btn-changelog" onclick="ui.modalChangelog()" title="Ver Novedades de la versión" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-green text-slate-200 hover:text-mars-green px-2 sm:px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide transition-all flex items-center justify-center gap-1 text-center rounded-sm">
+                        <span>🚀</span><span class="hidden sm:inline">Novedades</span>
+                    </button>
+                    <button type="button" id="hud-btn-suggs" onclick="ui.handleHudSuggClick()" title="Enviar sugerencia o incidencia" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-2 sm:px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide transition-all flex items-center justify-center gap-1 text-center rounded-sm">
+                        <span>💡</span><span class="hidden sm:inline">Sugerir</span>
+                    </button>
+                    <button type="button" id="hud-btn-guide" onclick="ui.showGuide()" title="Abrir Guía de mi puesto" class="min-h-[44px] bg-slate-900/90 border border-cyan-500/50 hover:border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-2 sm:px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide transition-all flex items-center justify-center gap-1 text-center rounded-sm">
+                        <span>❓</span><span class="hidden sm:inline">Guía</span>
+                    </button>
+                    <button type="button" onclick="auth.logout()" title="Cerrar sesión" class="min-h-[44px] bg-slate-900/90 border border-mars-magenta/50 text-mars-magenta hover:bg-mars-magenta hover:text-white px-2 sm:px-2.5 py-1 text-[11px] font-black uppercase tracking-wide transition-all flex items-center justify-center gap-1 text-center rounded-sm">
+                        <span>🚪</span><span class="hidden sm:inline">Salir</span>
+                    </button>
+                </div>
             </div>
         </header>
 
-        <!-- NAVEGACIÓN DINÁMICA POR ROL (DIMENSIÓN CONSTANTE) -->
-        <nav id="hud-nav" aria-label="Navegación principal por departamento" class="hidden mb-4 overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50">
-            <div id="nav-container" role="tablist" style="visibility: hidden;" class="flex gap-1 min-w-max"></div>
-        </nav>
+        <!-- NAVEGACIÓN DINÁMICA POR ROL CON PISTA DE SCROLL -->
+        <div class="relative mb-3">
+            <nav id="hud-nav" aria-label="Navegación principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-8">
+                <div id="nav-container" role="tablist" style="visibility: hidden;" class="flex gap-1 min-w-max"></div>
+            </nav>
+            <button type="button" id="hud-nav-scroll-hint" onclick="document.getElementById('hud-nav')?.scrollBy({left:180,behavior:'smooth'})" aria-label="Ver más pestañas a la derecha" class="hidden absolute right-0 top-0 bottom-0 min-w-[44px] px-2 bg-gradient-to-l from-[#07090E] via-[#07090E]/90 to-transparent text-mars-cyan font-black text-base flex items-center justify-end z-10">›</button>
+        </div>
 
         <!-- VIEWPORT PRINCIPAL DINÁMICO -->
         <main id="viewport" class="w-full min-w-0 overflow-x-hidden flex-grow flex flex-col justify-start"></main>
@@ -593,7 +598,7 @@
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.0.76</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.0.77</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -677,23 +682,23 @@
     <div id="credentials-print-area" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=2.0.76"></script>
-    <script src="js/config.js?v=2.0.76"></script>
-    <script src="js/state.js?v=2.0.76"></script>
-    <script src="js/auth.js?v=2.0.76"></script>
-    <script src="js/ui-core.js?v=2.0.76"></script>
-    <script src="js/ui-empresa-core.js?v=2.0.76"></script>
-    <script src="js/ui-orbita.js?v=2.0.76"></script>
-    <script src="js/ui-print-newspaper.js?v=2.0.76"></script>
-    <script src="js/ui-empresa-market.js?v=2.0.76"></script>
-    <script src="js/ui-empresa-tech.js?v=2.0.76"></script>
-    <script src="js/ui-empresa-finance.js?v=2.0.76"></script>
-    <script src="js/ui-empresa-ops.js?v=2.0.76"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=2.0.76"></script>
-    <script src="js/ui-docente-core.js?v=2.0.76"></script>
-    <script src="js/ui-docente-eval.js?v=2.0.76"></script>
-    <script src="js/ui-docente-management.js?v=2.0.76"></script>
-    <script src="js/ui-docente-contest.js?v=2.0.76"></script>
+    <script src="js/lexicon-data.js?v=2.0.77"></script>
+    <script src="js/config.js?v=2.0.77"></script>
+    <script src="js/state.js?v=2.0.77"></script>
+    <script src="js/auth.js?v=2.0.77"></script>
+    <script src="js/ui-core.js?v=2.0.77"></script>
+    <script src="js/ui-empresa-core.js?v=2.0.77"></script>
+    <script src="js/ui-orbita.js?v=2.0.77"></script>
+    <script src="js/ui-print-newspaper.js?v=2.0.77"></script>
+    <script src="js/ui-empresa-market.js?v=2.0.77"></script>
+    <script src="js/ui-empresa-tech.js?v=2.0.77"></script>
+    <script src="js/ui-empresa-finance.js?v=2.0.77"></script>
+    <script src="js/ui-empresa-ops.js?v=2.0.77"></script>
+    <script src="js/ui-empresa-gov-brand.js?v=2.0.77"></script>
+    <script src="js/ui-docente-core.js?v=2.0.77"></script>
+    <script src="js/ui-docente-eval.js?v=2.0.77"></script>
+    <script src="js/ui-docente-management.js?v=2.0.77"></script>
+    <script src="js/ui-docente-contest.js?v=2.0.77"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {
@@ -733,7 +738,7 @@
                 }).observe(loginScreenEl, { childList: true, subtree: true });
             }
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-                navigator.serviceWorker.register('sw.js?v=2.0.76').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=2.0.77').then(reg => {
                     reg.update().catch(() => {});
                 }).catch(() => {});
                 navigator.serviceWorker.addEventListener('controllerchange', () => {

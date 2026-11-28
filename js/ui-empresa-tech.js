@@ -2,6 +2,26 @@
 // --- MÓDULO I+D: BANCO DE PRUEBAS (en mm), MATEMÁTICAS, ENTREGABLES CIENTÍFICOS Y TALLER BOM (v1.1.44) ---
 
 Object.assign(ui, {
+    renderTechOpsFlowMap(co, activeStep = 1) {
+        const steps = [
+            { num: 1, label: '1. Comprar', view: 'market', desc: 'SUPER-MARSKET' },
+            { num: 2, label: '2. Recepcionar', view: 'cart', desc: 'Taller Ensamble (Ops)' },
+            { num: 3, label: '3. Montar BOM', view: 'tech_workshop', desc: 'Lista piezas y Hoja' },
+            { num: 4, label: '4. Volar', view: 'tech', desc: 'Banco Pruebas' }
+        ];
+        return `
+        <div class="bg-slate-950/90 border border-slate-800 p-2 rounded grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-4">
+            ${steps.map(s => {
+                const isCur = s.num === activeStep;
+                return `
+                <button type="button" onclick="ui.navigate('${s.view}')" class="min-h-[44px] px-2.5 py-1.5 rounded-sm text-left transition-all border ${isCur ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'}">
+                    <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
+                    <span class="block text-[10px] text-slate-400 truncate">${s.desc}</span>
+                </button>`;
+            }).join('')}
+        </div>`;
+    },
+
     previewFlightEfficiency() {
         const elCost = document.getElementById('ft-cost');
         const elHeight = document.getElementById('ft-height-mm');
@@ -188,6 +208,7 @@ Object.assign(ui, {
 
         wrapper.innerHTML = `
         <div class="space-y-6">
+            ${this.renderTechOpsFlowMap(co, 4)}
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -583,6 +604,7 @@ Object.assign(ui, {
                     <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." class="flex-1 bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px]">
                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url') : ''}
                 </div>
+                <p class="text-[11px] text-amber-300/90 font-sans">⚠️ Pega el enlace de <strong>vuestra copia</strong> (no pegues la URL con <code>/copy</code>) y comprueba que tenga acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                 <div class="flex justify-end pt-1">
                     ${canEditWorkshop
                         ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🚀 ENVIAR ITERACIÓN A TALLER ]</button>`
@@ -593,7 +615,7 @@ Object.assign(ui, {
             hojaInnerHtml = `
             <div class="bg-slate-900 border border-blue-500/50 p-4 space-y-3 rounded">
                 <div class="flex justify-between items-center flex-wrap gap-2">
-                    <span class="text-xs font-bold uppercase text-blue-400">[FASE 2: EN TALLER FÍSICO]</span>
+                    <span class="text-xs font-bold uppercase text-blue-400">[PASO 2/4: EN TALLER FÍSICO]</span>
                     <span class="text-xs font-mono font-bold text-blue-300 bg-blue-900/40 border border-blue-500 px-2 py-0.5 rounded">EN TALLER (OPERARIO)</span>
                 </div>
                 ${faseIIILockNotice}
@@ -625,6 +647,7 @@ Object.assign(ui, {
                     <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" class="flex-1 bg-black border border-amber-500/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-amber-400 min-h-[44px]">
                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url') : ''}
                 </div>
+                <p class="text-[11px] text-amber-300/90 font-sans">⚠️ Pega el enlace de <strong>vuestra copia</strong> (no <code>/copy</code>) con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                 <div class="flex justify-end pt-1">
                     ${canEditWorkshop
                         ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR A TALLER ]</button>`
@@ -635,7 +658,7 @@ Object.assign(ui, {
             hojaInnerHtml = `
             <div class="bg-slate-900 border border-purple-500/50 p-4 space-y-3 rounded">
                 <div class="flex justify-between items-center flex-wrap gap-2">
-                    <span class="text-xs font-bold uppercase text-purple-400">[FASE 4: SUPERVISIÓN CEO]</span>
+                    <span class="text-xs font-bold uppercase text-purple-400">[PASO 3/4: SUPERVISIÓN CEO]</span>
                     <span class="text-xs font-mono font-bold text-purple-300 bg-purple-900/40 border border-purple-500 px-2 py-0.5 rounded">VALIDADO EN TALLER // EN REVISIÓN CEO</span>
                 </div>
                 <p class="text-xs text-slate-300 font-sans">Operaciones ha validado el montaje físico definitivo. La Hoja de Taller está pendiente del visado final del CEO hacia el profesor de FyQ.</p>
@@ -690,16 +713,17 @@ Object.assign(ui, {
 
         wrapper.innerHTML = `
         <div class="space-y-6">
+            ${this.renderTechOpsFlowMap(co, 3)}
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             ${!canEditWorkshop ? `<div class="bg-slate-950 border border-slate-700 p-3 text-xs font-mono text-slate-300 rounded">🔒 Vista de solo lectura: La edición del BOM, ventas B2B y envíos de Hoja de Taller corresponden al Dpto. Técnico (I+D).</div>` : ''}
             <!-- Cabecera Taller -->
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
                     <h2 class="font-orbitron text-mars-yellow text-lg sm:text-xl uppercase tracking-tighter flex items-center gap-2">
-                        <span>🔧 Taller de Ensamble y Desglose BOM</span>
+                        <span>🔧 Taller y Lista de Piezas del Cohete (BOM)</span>
                         <span class="text-[10px] font-mono text-mars-yellow bg-mars-yellow/10 px-2 py-0.5 border border-mars-yellow/40 uppercase">Dpto. Técnico</span>
                     </h2>
-                    <p class="text-xs text-slate-300 uppercase mt-1">Configuración del escandallo de materiales (BOM), desinversión de excedentes en el mercado secundario B2B y workflow de Hoja de Taller.</p>
+                    <p class="text-xs text-slate-300 uppercase mt-1">Selecciona las piezas que integran el cohete final (BOM), vende excedentes en Mercado B2B y envía la Hoja de Taller.</p>
                 </div>
                 <div class="flex items-center gap-2 text-xs font-mono font-bold flex-wrap">
                     <span class="px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300">📦 Stock: ${stockCount}</span>
@@ -734,6 +758,7 @@ Object.assign(ui, {
                             <div class="text-center">
                                 <p class="text-xs text-slate-300 uppercase font-bold">Coste Prototipo Final (BOM)</p>
                                 <p class="text-mars-green font-mono font-bold text-lg mt-1">${bomTotal.toFixed(2)} €v</p>
+                                <p class="text-[10px] text-slate-400 font-sans mt-0.5">Este es el coste usado en Banco de Pruebas (E = H / C)</p>
                             </div>
                         </div>
 

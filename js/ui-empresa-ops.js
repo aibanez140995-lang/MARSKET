@@ -34,7 +34,7 @@ Object.assign(ui, {
                 const isB2B = order.type === 'B2B_BUY_REQUEST' || !!order.offerId;
                 const tracker = isB2B
                     ? ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Aduana Docente', 'Taller (Ejecuta)'], 3)
-                    : ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], 1);
+                    : ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], 2);
                 const statusBadge = isB2B
                     ? `<span class="text-xs font-bold uppercase text-mars-cyan bg-cyan-950/60 border border-cyan-500/50 px-2.5 py-1 tracking-wider">[AUTORIZADO POR ADUANA DOCENTE]</span>`
                     : `<span class="text-xs font-bold uppercase text-mars-green bg-mars-green/10 border border-mars-green/40 px-2.5 py-1 tracking-wider">[APROBADO POR FINANZAS]</span>`;
@@ -60,7 +60,7 @@ Object.assign(ui, {
                     </div>
                     ${(itemsArr.length > 0 && typeof this.renderShoppingExportBar === 'function') ? `<div class="mb-3">${this.renderShoppingExportBar(order.id, true)}</div>` : ''}
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
-                        <p class="text-xs text-mars-yellow uppercase font-bold">${isB2B ? 'Registra la recepción física de la pieza B2B de segunda mano en taller:' : 'Registra el coste real físico (€) y el comercio oficial de adquisición (desmarca si algún componente aún no se ha comprado):'}</p>
+                        <p class="text-xs text-mars-yellow uppercase font-bold">${isB2B ? 'Pieza de segunda mano B2B (coste en € = 0.00): registra la recepción física en taller.' : 'Registra el precio real pagado en comercio (> 0.00 €, aunque sea material traído de casa) y la tienda:'}</p>
                         ${(!isB2B && isOperario && pendingItemsCount >= 2) ? `
                             <div class="flex items-center gap-2 w-full sm:w-auto">
                                 <label for="master-shop-${this.escapeHTML(order.id)}" class="text-[11px] font-mono text-mars-cyan uppercase whitespace-nowrap">Comercio común:</label>
@@ -99,7 +99,6 @@ Object.assign(ui, {
                                         <span class="mars-checkbox-visual"></span>
                                         <span class="break-words">${this.escapeHTML(item.name)} (x${Number(item.qty)||1}) - <span class="text-mars-cyan font-mono">${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)} €v</span>${(Number(item.qty) || 1) > 1 ? ` <span class="text-[11px] text-slate-400 font-mono">(${Number(item.price).toFixed(2)} c/u)</span>` : ''}</span>
                                     </label>
-                                    <p class="text-[11px] text-slate-300 font-sans mt-0.5 ml-7">${isB2B ? 'Pieza adquirida en mercado secundario B2B (coste en € = 0.00)' : 'Registra el precio real pagado en comercio (> 0.00 €), aunque el material se haya traído de casa.'}</p>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                                     <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? 'Coste Real (€) 0.00' : 'Precio real (€ > 0)'}" value="${isB2B ? '0.00' : ''}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full sm:w-48 outline-none font-mono">
@@ -235,7 +234,7 @@ Object.assign(ui, {
             <div id="ops-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-l-4 border-l-cyan-400 mb-6 w-full">
                 <div class="flex flex-col sm:flex-row justify-between items-start mb-2 gap-2">
                     <div>
-                        <span class="text-xs font-bold uppercase text-cyan-400 bg-cyan-950/40 border border-cyan-500/40 px-2.5 py-1 tracking-wider">[FASE 2: EN TALLER FÍSICO // FYQ 10%]</span>
+                        <span class="text-xs font-bold uppercase text-cyan-400 bg-cyan-950/40 border border-cyan-500/40 px-2.5 py-1 tracking-wider">[PASO 2/4: EN TALLER FÍSICO // FYQ 10%]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
                     <span class="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 border border-cyan-500 px-2.5 py-1 rounded">⚙️ EN TALLER (OPERARIO)</span>
@@ -259,7 +258,7 @@ Object.assign(ui, {
             <div id="ops-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-l-4 border-l-purple-500 mb-6 w-full">
                 <div class="flex flex-col sm:flex-row justify-between items-start mb-2 gap-2">
                     <div>
-                        <span class="text-xs font-bold uppercase text-purple-400 bg-purple-950/40 border border-purple-500/40 px-2.5 py-1 tracking-wider">[FASE 4: VISADO CEO // FYQ 10%]</span>
+                        <span class="text-xs font-bold uppercase text-purple-400 bg-purple-950/40 border border-purple-500/40 px-2.5 py-1 tracking-wider">[PASO 3/4: VISADO CEO // FYQ 10%]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
                     <span class="text-xs font-mono font-bold text-purple-300 bg-purple-950/60 border border-purple-500 px-2.5 py-1 rounded">⏳ REMITIDO AL CEO</span>
@@ -327,6 +326,7 @@ Object.assign(ui, {
         `;
 
         wrapper.innerHTML = `
+            ${this.renderTechOpsFlowMap ? this.renderTechOpsFlowMap(co, 2) : ''}
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
@@ -578,9 +578,9 @@ Object.assign(ui, {
                         <span class="text-xs text-mars-yellow font-bold uppercase font-mono">Liderazgo (LYE • 10%)</span>
                         ${bitacoraBadge}
                     </div>
-                    <h3 class="text-white font-orbitron text-sm sm:text-base font-bold uppercase">Cuaderno de Bitácora y Auditoría Ética de IA (DOC_4)</h3>
+                    <h3 class="text-white font-orbitron text-sm sm:text-base font-bold uppercase">${bitacoraDocKey === 'decisionDiary_apr' ? '4B. Cuaderno de Bitácora — ABRIL' : '4A. Cuaderno de Bitácora — DICIEMBRE'}</h3>
                     <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                        Documento oficial donde se recopila el proceso de toma de decisiones, resolución de crisis departamentales y la justificación ética de los prompts y herramientas IA utilizadas.
+                        <strong>1º</strong> Registra cada prompt IA usado día a día abajo ➔ <strong>2º</strong> Al cierre del trimestre, entrega la Bitácora oficial recopilando decisiones y uso ético de IA.
                     </p>
                 </div>
             </div>
@@ -597,7 +597,13 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     ${isOps ? (
                         this.isDeliverableLocked(bitacoraDocKey, co)
-                        ? `<button type="button" disabled class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs cursor-not-allowed text-center">[ 🔒 Bloqueada por Cronograma ]</button>`
+                        ? (() => {
+                            const schedBit = (state.data?.config?.deliverableSchedule && state.data.config.deliverableSchedule[bitacoraDocKey]) || {};
+                            const defBit = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d.key === bitacoraDocKey) || {};
+                            const rawBitOpenDate = schedBit.openDate || defBit.defaultOpenDate;
+                            const bitOpenLabel = rawBitOpenDate ? new Date(rawBitOpenDate).toLocaleDateString('es-ES') : 'la próxima fase';
+                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeHTML(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">[ 🔒 Bloqueada por Cronograma (Ver fecha) ]</button>`;
+                        })()
                         : `<button type="button" onclick="ui.modalSubmitRoleDeliverable('${bitacoraDocKey}')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)] text-center">[ 📤 Entregar / Subir Bitácora ]</button>`
                     ) : `<span class="min-h-[44px] inline-flex items-center px-3 py-2 bg-black/60 border border-slate-800 text-slate-400 text-[11px] font-mono uppercase">🔒 Subida exclusiva de Operaciones e IA</span>`}
                     <button type="button" onclick="ui.current = 'role_deliverables'; ui.roleDeliverablesPhase = '${curPhaseKey}'; ui.roleDeliverablesScope = 'MY_ROLE'; ui.render();" class="min-h-[44px] flex-1 sm:flex-initial px-3.5 py-2.5 bg-black border border-slate-700 text-slate-300 hover:text-white hover:border-mars-cyan font-bold uppercase text-xs transition-all text-center">
@@ -608,10 +614,11 @@ Object.assign(ui, {
         </div>`;
 
         wrapper.innerHTML = `
+            ${this.renderTechOpsFlowMap ? this.renderTechOpsFlowMap(co, 2) : ''}
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Bitácora y Auditoría de Inteligencia Artificial</h2>
-                <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)]">[🤖 Nuevo Reporte IA]</button>
+                <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)]">[ 🤖 + Registrar Prompt IA (Día a día) ]</button>
             </div>
             ${bitacoraCardHtml}
             ${rejectedAiHtml}
@@ -865,7 +872,7 @@ Object.assign(ui, {
         if (!p) return;
         const reasons = [
             "Falta incluir el prompt exacto o la verificación humana en el Google Doc",
-            "El enlace de Google Drive no tiene permisos públicos de lectura",
+            "El enlace de Google Drive no tiene acceso «Fomento centros de enseñanza (Lector)»",
             "Se ha adjuntado una plantilla sin rellenar (/copy)",
             "Uso de herramienta o respuesta sin contraste científico/técnico"
         ];

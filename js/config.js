@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.76) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.77) ---
 
-const APP_VERSION = "2.0.76";
+const APP_VERSION = "2.0.77";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.77",
+      date: "2026-11-28",
+      title: "Orientación Intuitiva del Alumnado (Auditoría EGM), Brújula Permanente y Retirada de Balances DOC_17",
+      items: [
+        "Cabecera Compacta y Brújula Permanente «🎯 Hoy te toca» (index.html, js/ui-core.js): Unificada la cabecera en 2 filas sin duplicar el HeroBanner, traducido ENTITY/ROLE al español, añadida pista de scroll en pestañas móviles, acordeón de notificaciones y franja fija de 1 línea con el siguiente paso real del alumno.",
+        "Retirada de Balances de Cierre de Fase DOC_17 (js/ui-empresa-finance.js, js/ui-empresa-core.js, js/ui-core.js): Eliminado el módulo de Balances de Cierre (DOC_17) de Finanzas, Visado CEO y Notas de Prensa, manteniendo intactos los 4 entregables curriculares de Economía.",
+        "Circuitos Guiados por Departamento (js/auth.js, js/ui-empresa-tech.js, js/ui-empresa-ops.js, js/ui-empresa-market.js, js/ui-empresa-gov-brand.js): Mapa de 4 pasos en Técnico/Operaciones, separación visual entre Prompts IA y Bitácora 4A/4B, barra sticky con saldo libre y total del carrito en SUPER-MARSKET, píldora de identidad Auxiliar, ordenación de mociones sin votar y ayuda visible cuando falta el CEO."
+      ],
+      highlights: [
+        { type: "UX ALUMNADO", text: "Brújula «Hoy te toca», cabecera compacta Chromebook, circuitos guiados y retirada de DOC_17." }
+      ]
+    },
     {
       version: "2.0.76",
       date: "2026-11-26",

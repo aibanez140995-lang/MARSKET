@@ -193,29 +193,44 @@ Object.assign(ui, {
         });
         if (myNotifs.length === 0) return '';
         
-        return `<div class="mb-6 space-y-2 animate-in fade-in slide-in-from-top-4" role="region" aria-label="Notificaciones operativas">
+        const renderNotifCard = (n) => {
+            let colors = 'border-mars-cyan bg-mars-cyan/10 text-mars-cyan';
+            if (n.type === 'error') colors = 'border-mars-magenta bg-mars-magenta/10 text-mars-magenta';
+            if (n.type === 'success') colors = 'border-mars-green bg-mars-green/10 text-mars-green';
+            if (n.type === 'warning') colors = 'border-mars-yellow bg-mars-yellow/10 text-mars-yellow';
+
+            return `
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-3 border ${colors} shadow-sm">
+                <div class="flex flex-col min-w-0 flex-1">
+                    <span class="text-xs font-bold uppercase leading-relaxed break-words">${this.escapeHTML(n.message)}</span>
+                    <span class="text-xs text-slate-300 mt-1">${this.escapeHTML(n.date)}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+                    <button type="button" onclick="ui.openNotificationTarget('${this.escapeHTML(n.id)}')" class="min-h-[44px] bg-black/70 border border-current text-white font-black px-3.5 py-1.5 text-xs uppercase hover:bg-white hover:text-black transition-all flex items-center gap-1.5 shadow-sm">[ 👁️ Ver Notificación ➔ ]</button>
+                    <button type="button" aria-label="Descartar notificación" onclick="ui.dismissNotification('${this.escapeHTML(n.id)}')" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center font-black hover:text-white transition-colors text-xs border border-current border-opacity-40 shrink-0" title="Descartar">✕</button>
+                </div>
+            </div>`;
+        };
+
+        const latestNotifHtml = renderNotifCard(myNotifs[0]);
+        const extraNotifs = myNotifs.slice(1);
+        const extraAccordionHtml = extraNotifs.length > 0 ? `
+            <details class="bg-slate-950/90 border border-slate-800 rounded">
+                <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-xs font-mono text-amber-300 font-bold uppercase flex items-center justify-between select-none">
+                    <span>🔔 Ver ${extraNotifs.length} aviso${extraNotifs.length > 1 ? 's' : ''} anterior${extraNotifs.length > 1 ? 'es' : ''} ▼</span>
+                </summary>
+                <div class="p-2 pt-0 space-y-2 border-t border-slate-800/80">
+                    ${extraNotifs.map(renderNotifCard).join('')}
+                </div>
+            </details>` : '';
+
+        return `<div class="mb-4 space-y-2 animate-in fade-in slide-in-from-top-4" role="region" aria-label="Notificaciones operativas">
             <div class="flex justify-between items-center mb-1">
                 <span class="text-xs font-mono uppercase text-slate-400">Avisos y Notificaciones (${myNotifs.length})</span>
                 <button type="button" onclick="ui.dismissAllRoleNotifications()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold uppercase transition-all">[ 🧹 Borrar Todos los Avisos ]</button>
             </div>
-            ${myNotifs.map(n => {
-                let colors = 'border-mars-cyan bg-mars-cyan/10 text-mars-cyan';
-                if (n.type === 'error') colors = 'border-mars-magenta bg-mars-magenta/10 text-mars-magenta';
-                if (n.type === 'success') colors = 'border-mars-green bg-mars-green/10 text-mars-green';
-                if (n.type === 'warning') colors = 'border-mars-yellow bg-mars-yellow/10 text-mars-yellow';
-                
-                return `
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-3 border ${colors} shadow-sm">
-                    <div class="flex flex-col min-w-0 flex-1">
-                        <span class="text-xs font-bold uppercase leading-relaxed break-words">${this.escapeHTML(n.message)}</span>
-                        <span class="text-xs text-slate-300 mt-1">${this.escapeHTML(n.date)}</span>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-                        <button type="button" onclick="ui.openNotificationTarget('${this.escapeHTML(n.id)}')" class="min-h-[44px] bg-black/70 border border-current text-white font-black px-3.5 py-1.5 text-xs uppercase hover:bg-white hover:text-black transition-all flex items-center gap-1.5 shadow-sm">[ 👁️ Ver Notificación ➔ ]</button>
-                        <button type="button" aria-label="Descartar notificación" onclick="ui.dismissNotification('${this.escapeHTML(n.id)}')" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center font-black hover:text-white transition-colors text-xs border border-current border-opacity-40 shrink-0" title="Descartar">✕</button>
-                    </div>
-                </div>`;
-            }).join('')}
+            ${latestNotifHtml}
+            ${extraAccordionHtml}
         </div>`;
     },
 
@@ -673,8 +688,7 @@ Object.assign(ui, {
 
         const submittedCeoDefs = defs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO');
         const teacherReturnedDefs = defs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && docs[d.key].returnByTeacher);
-        const pendingPhaseBalances = Object.values(co.phaseBalances || {}).filter(b => b && b.status === 'PENDIENTE_CEO');
-        const pendingCeoDeliverables = Object.values(docs).filter(d => d && (d.status === 'SUBMITTED_TO_CEO' || ((d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO') && d.returnByTeacher))).length + pendingPhaseBalances.length;
+        const pendingCeoDeliverables = Object.values(docs).filter(d => d && (d.status === 'SUBMITTED_TO_CEO' || ((d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO') && d.returnByTeacher))).length;
         const returnedDeliverables = Object.values(docs).filter(d => d && (d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO')).length;
         const deliveredCount = Object.values(docs).filter(d => d && d.status === 'DELIVERED_TO_TEACHER').length;
 
@@ -718,17 +732,16 @@ Object.assign(ui, {
         });
 
         const pendingSpecialItemsCount = (co.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO').length;
-        const totalTrayPendingItems = submittedCeoDefs.length + teacherReturnedDefs.length + pendingPhaseBalances.length + pendingMktActionsList.length + (pendingSlogan ? 1 : 0);
+        const totalTrayPendingItems = submittedCeoDefs.length + teacherReturnedDefs.length + pendingMktActionsList.length + (pendingSlogan ? 1 : 0);
         const totalPendingCeoItems = totalTrayPendingItems + pendingSpecialItemsCount;
-        const urgentCount = teacherReturnedDefs.length + (isSloganUrgent ? 1 : 0) + (isMktUrgent ? pendingMktActionsList.length : 0) + pendingPhaseBalances.length + classifiedCeoDefs.filter(x => x.isUrgent).length;
+        const urgentCount = teacherReturnedDefs.length + (isSloganUrgent ? 1 : 0) + (isMktUrgent ? pendingMktActionsList.length : 0) + classifiedCeoDefs.filter(x => x.isUrgent).length;
         const activeTrayFilter = (this.ceoTrayFilter === 'URGENT') ? 'URGENT' : 'ALL';
 
         const visibleSlogan = (activeTrayFilter === 'ALL' || isSloganUrgent) ? pendingSlogan : null;
         const visibleMktActions = (activeTrayFilter === 'ALL') ? pendingMktActionsList : (isMktUrgent ? pendingMktActionsList : []);
-        const visiblePhaseBalances = pendingPhaseBalances;
         const visibleTeacherReturnedDefs = teacherReturnedDefs;
         const visibleCeoDefs = (activeTrayFilter === 'URGENT') ? classifiedCeoDefs.filter(x => x.isUrgent) : classifiedCeoDefs;
-        const visibleTotalCount = visibleTeacherReturnedDefs.length + (visibleSlogan ? 1 : 0) + visibleMktActions.length + visiblePhaseBalances.length + visibleCeoDefs.length;
+        const visibleTotalCount = visibleTeacherReturnedDefs.length + (visibleSlogan ? 1 : 0) + visibleMktActions.length + visibleCeoDefs.length;
 
         let ceoTrayHtml = '';
         if (isCEO) {
@@ -787,7 +800,9 @@ Object.assign(ui, {
                             return '';
                         })()}
                         ${pendingSpecialItemsCount > 0 ? `
-                            <p class="text-xs font-mono text-mars-magenta pt-1 font-bold">🔬 Tienes ${pendingSpecialItemsCount} solicitud(es) de material especial I+D pendiente(s) en el panel inferior.</p>
+                            <div class="pt-1">
+                                <p class="text-xs font-mono text-mars-magenta font-bold">🔬 Tienes ${pendingSpecialItemsCount} solicitud(es) de material especial I+D pendiente(s) en el panel inferior.</p>
+                            </div>
                         ` : ''}
                     </div>
                 ` : (visibleTotalCount === 0 ? `
@@ -852,33 +867,6 @@ Object.assign(ui, {
                                 </div>
                             </div>`;
                         }).join('')}
-                        ${visiblePhaseBalances.map(b => `
-                            <div id="ceo-balance-approval-panel" class="bg-slate-900/90 border border-red-500/80 p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                                <div class="min-w-0 flex-grow">
-                                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white animate-pulse">⚡ PRIORITARIO · Ventana Cierre</span>
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-amber-400 text-amber-400">FASE ${this.escapeHTML(b.phase)}</span>
-                                        <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Resp: Finanzas</span>
-                                        <span class="text-xs text-slate-400 font-mono">Economía • DOC_17</span>
-                                    </div>
-                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">Balance Contable de Cierre — Fase ${this.escapeHTML(b.phase)}</h4>
-                                    <div class="mt-1 text-[11px] text-emerald-300 font-mono">
-                                        Dictamen: ${this.escapeHTML(b.verdict)} | Saldo: ${Number(b.snapshot?.balance || 0).toFixed(2)} €v
-                                    </div>
-                                    <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                                        ${b.driveUrl ? `
-                                            <a href="${encodeURI(b.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(b.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                                <span>📄 Ver DOC_17 en Docs ↗</span>
-                                            </a>
-                                        ` : ''}
-                                    </div>
-                                </div>
-                                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.approvePhaseBalanceByCEO('${this.escapeHTML(b.phase)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VISAR Y ELEVAR A ECONOMÍA ]</button>
-                                    <button type="button" onclick="ui.modalCeoReturnPhaseBalance('${this.escapeHTML(b.phase)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A FINANZAS ]</button>
-                                </div>
-                            </div>
-                        `).join('')}
                         ${visibleTeacherReturnedDefs.map(d => {
                             const doc = docs[d.key];
                             const tRole = doc?.returnByTeacherRole || 'Claustro';
@@ -1261,7 +1249,6 @@ Object.assign(ui, {
                     <div class="mt-3 space-y-2">
                         ${prPhases.map(p => {
                             const published = coReleases[p.phase];
-                            const phaseBalance = co.phaseBalances ? co.phaseBalances[p.phase] : null;
                             const isPrUnlocked = this.isPressReleaseUnlocked(p.phase, co);
                             return `
                             <div class="p-2.5 bg-black/60 border border-slate-800 rounded text-xs flex justify-between items-center flex-wrap gap-2">
@@ -1271,17 +1258,6 @@ Object.assign(ui, {
                                         ${!isPrUnlocked ? `<span class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 text-[9px] font-mono uppercase font-bold">🔒 Bloqueada hasta Cierre</span>` : ''}
                                     </div>
                                     <span class="text-[10px] text-slate-400 font-mono">Plazo Máximo: ${this.escapeHTML(p.deadlineLabel)}</span>
-                                    ${phaseBalance ? `
-                                        <div class="mt-1">
-                                            <span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-mono">
-                                                📊 Balance Finanzas Listo (${Number(phaseBalance.snapshot?.balance || 0).toFixed(2)} €v)
-                                            </span>
-                                        </div>
-                                    ` : `
-                                        <div class="mt-0.5">
-                                            <span class="text-[10px] text-amber-400/80 font-mono">Balance de Finanzas pendiente</span>
-                                        </div>
-                                    `}
                                 </div>
                                 <div class="shrink-0">
                                     ${published ? (published.status === 'RETURNED' ? `
@@ -1581,10 +1557,19 @@ Object.assign(ui, {
             </div>`;
         }
 
+        const isAssignedAuxDash = (state.user.role === 'AUXILIAR' && Boolean(co.auxRoleDept));
+        const auxLandingByDept = { 'FINANZAS': 'finance', 'TECNICO': 'tech_workshop', 'OPERACIONES_IA': 'cart', 'OPERACIONES': 'cart', 'MARKETING': 'brand', 'CEO': 'dashboard' };
+        const auxAssignedPillHtml = isAssignedAuxDash ? `
+            <div class="bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2.5 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-cyan-200 font-sans">🤝 <strong>Socio Auxiliar vinculado a ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Tienes paridad operativa en ese departamento (tu voto en Trámites es propio).</span>
+                ${co.auxRoleDept !== 'CEO' ? `<button type="button" onclick="ui.navigate('${auxLandingByDept[co.auxRoleDept] || 'dashboard'}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black font-black uppercase text-xs rounded-sm hover:bg-white transition-colors">Ir a mi panel de ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))} ➔</button>` : ''}
+            </div>` : '';
+
         const wrapper = document.createElement('div');
         wrapper.className = 'space-y-6';
         wrapper.innerHTML = `
             ${crisisHtml}
+            ${auxAssignedPillHtml}
             ${auxWelcomeCardHtml}
 
             <!-- CABECERA DE SALA DE MANDO -->
@@ -2145,10 +2130,22 @@ Object.assign(ui, {
                 } else {
                     const submitVerb = (isCEO && def.role === 'CEO') ? 'AL DOCENTE' : 'AL CEO';
                     actionControlsHtml = `
-                    <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800">
-                        <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">
-                            ${isReturned ? `[ ✏️ SUBSANAR ENLACE Y REENVIAR ${submitVerb} ]` : (docObj?.driveUrl ? '[ ✏️ ACTUALIZAR ENLACE DRIVE ]' : `[ 📤 SUBIR ENLACE DRIVE Y ENVIAR ${submitVerb} ]`)}
-                        </button>
+                    <div class="space-y-2 pt-2 border-t border-slate-800">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">
+                                ${isReturned ? `[ ✏️ SUBSANAR ENLACE Y REENVIAR ${submitVerb} ]` : (docObj?.driveUrl ? '[ ✏️ ACTUALIZAR ENLACE DRIVE ]' : `[ 📤 SUBIR ENLACE DRIVE Y ENVIAR ${submitVerb} ]`)}
+                            </button>
+                        </div>
+                        ${(!isCEO && isSubmittedCeo) ? `
+                            <details class="text-left bg-slate-950/80 border border-amber-500/40 p-2 rounded">
+                                <summary class="cursor-pointer text-[11px] font-mono text-amber-300 font-bold select-none">🤝 ¿El CEO ha faltado hoy? Qué puedes adelantar mientras tanto</summary>
+                                <div class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 font-sans space-y-2">
+                                    <p>• Revisa la pestaña <strong>🏢 Toda la Startup</strong> para comprobar en modo incógnito que los enlaces Drive del equipo abren sin pedir permiso.</p>
+                                    <p>• Registra vuestros usos de IA en <strong>🤖 IA</strong> o prepara en Google Docs el borrador de la siguiente entrega.</p>
+                                    <button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] px-3 py-1.5 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">⚠️ Si el bloqueo persiste: Reportar en Buzón HR (DOC_2) ➔</button>
+                                </div>
+                            </details>
+                        ` : ''}
                     </div>`;
                 }
 
