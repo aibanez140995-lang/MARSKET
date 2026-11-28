@@ -1618,13 +1618,6 @@ const ui = {
             return { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' };
         }
 
-        // Balance de Cierre de Fase (DOC_17)
-        if (msg.includes('balance de cierre') || msg.includes('balance de fase') || msg.includes('doc_17')) {
-            if (role === 'CEO') return { view: 'dashboard', anchorId: 'ceo-balance-approval-panel' };
-            if (role === 'FINANZAS') return { view: 'finance' };
-            return { view: 'role_deliverables', section: 'deliverables' };
-        }
-
         // Material I+D Especial fuera de catálogo
         if (msg.includes('i+d especial') || msg.includes('material i+d') || msg.includes('fuera de catálogo')) {
             if (role === 'CEO') return { view: 'dashboard', anchorId: 'ceo-special-items-panel' };
@@ -1867,18 +1860,18 @@ const ui = {
                             <span>⚡ TU RUTINA DE AULA EN 3 MINUTOS (CHECKLIST DE ENTRADA):</span>
                         </p>
                         <ul class="space-y-2 text-xs text-slate-300 pl-1">
-                            <li>[ ] <strong>1. Filtra por clases con entregas pendientes (🟡 N):</strong> En la barra superior de <strong>Rúbricas</strong>, pulsa sobre las clases que muestren un badge amarillo pulsante (ej. <span class="text-amber-300 font-bold bg-amber-950/80 px-1 py-0.5 rounded border border-amber-500/40">🟡 2</span>). Esas clases tienen startups con entregas esperando tu calificación.</li>
-                            <li>[ ] <strong>2. Consulta el Asistente Contextual:</strong> El monitor <em>"¿Qué me toca hacer hoy?"</em> identifica tu materia y fase activa. Pulsa <strong class="text-mars-cyan">[⚡ Evaluar siguiente pendiente ➔]</strong> para saltar en 1 clic a la empresa que te toca revisar.</li>
-                            <li>[ ] <strong>3. Califica o Devuelve en 1 Clic:</strong> Abre el Google Doc del alumno en la columna derecha de evidencias. Califica con notas de <strong>0 a 10</strong> (la ponderación oficial se calcula sola al 100%). Si el enlace está privado o incompleto, pulsa <strong class="text-red-400">[↩ Subsanar]</strong> seleccionando el motivo tipificado.</li>
-                            <li>[ ] <strong>4. Resuelve la Aduana:</strong> En <strong>🛃 Validaciones y Aduana</strong> autoriza licencias de vuelo AESA (FYQ), creatividades publicitarias (LYE) o compraventas de piezas B2B entre startups.</li>
+                            <li>[ ] <strong>1. Filtra por clases con entregas pendientes (🟡 N):</strong> En la barra superior de <strong>Rúbricas</strong>, pulsa sobre las clases que muestren un badge amarillo pulsante (ej. <span class="text-amber-300 font-bold bg-amber-950/80 px-1 py-0.5 rounded border border-amber-500/40">🟡 2</span>).</li>
+                            <li>[ ] <strong>2. Consulta el Asistente Contextual:</strong> El monitor <em>"¿Qué me toca hacer hoy?"</em> identifica tu materia y fase activa. Pulsa <strong class="text-mars-cyan">[⚡ Evaluar siguiente pendiente ➔]</strong> para saltar en 1 clic a la empresa.</li>
+                            <li>[ ] <strong>3. Califica o Devuelve en 1 Clic:</strong> Abre el Google Doc del alumno en la columna derecha. Califica con notas de <strong>0 a 10</strong> o pulsa <strong class="text-red-400">[↩ Subsanar]</strong> si el enlace está privado o incompleto.</li>
+                            ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve la Aduana:</strong> En <strong>🛃 Validaciones y Aduana</strong> autoriza licencias AESA (FYQ), creatividades (LYE), notas DOC_15 (LEN) o compraventas B2B.</li>` : ''}
                         </ul>
                     </div>
 
                     <!-- Botones de Navegación Rápida Docente -->
                     <div class="pt-1 flex flex-wrap gap-2">
-                        <button type="button" onclick="ui.adminTab='eval'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Rúbricas y Entregas</button>
-                        <button type="button" onclick="ui.adminTab='dash'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>
-                        <button type="button" onclick="ui.adminTab='contracts'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-slate-800 border border-slate-600 text-white px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-slate-700 transition-all">Ir a Contratos &amp; Misiones</button>
+                        <button type="button" onclick="ui.adminMode='aula'; ui.adminTab='eval'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Rúbricas y Entregas</button>
+                        ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<button type="button" onclick="ui.adminMode='aula'; ui.adminTab='dash'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>` : ''}
+                        <button type="button" onclick="ui.adminMode='aula'; ui.adminTab='contracts'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-slate-800 border border-slate-600 text-white px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-slate-700 transition-all">Ir a Contratos &amp; Misiones</button>
                         ${isCoord ? `<button type="button" onclick="ui.adminMode='coord'; ui.adminTab='startups'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-amber-400 text-black px-3.5 py-2 font-black font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all">🔑 Llavero de Startups (TIC)</button>` : ''}
                     </div>
                 </div>
@@ -2318,6 +2311,20 @@ const ui = {
             const d1StatusText = state.isCloudOnline ? 'EN LÍNEA' : 'MODO LOCAL';
             const d1StatusColor = state.isCloudOnline ? 'text-mars-green border-mars-green/60 bg-mars-green/10' : 'text-mars-yellow border-mars-yellow/60 bg-mars-yellow/10';
 
+            const teacherRoleUpper = String(state.user?.role || '').toUpperCase();
+            const isCoordOnb = Boolean(state.user?.isCoordinator || teacherRoleUpper.startsWith('COORD'));
+            const canSeeAduanaOnb = isCoordOnb || ['FYQ', 'LYE', 'LEN'].includes(teacherRoleUpper);
+            const subjectPendingTotal = (!isCoordOnb && typeof this.getPendingEvalDocsForSubject === 'function')
+                ? Object.values(state.data.companies || {}).reduce((sum, coItem) => {
+                    if (!coItem) return sum;
+                    if (teacherRoleUpper === 'ING') {
+                        const g = coItem.grades?.ING;
+                        return sum + ((g && g.final !== null && g.final !== undefined) ? 0 : 1);
+                    }
+                    return sum + (this.getPendingEvalDocsForSubject(coItem, teacherRoleUpper).pendingCount || 0);
+                }, 0)
+                : totalCustoms;
+
             content = `
             <div class="space-y-3 font-mono text-xs leading-relaxed text-slate-200">
                 <div class="bg-slate-950 border border-mars-cyan/60 p-3.5 space-y-2.5">
@@ -2331,8 +2338,8 @@ const ui = {
                             <span class="text-slate-300 uppercase text-[10px]">Startups</span>
                         </div>
                         <div class="bg-slate-900 border border-slate-800 p-2">
-                            <span class="block text-mars-magenta font-orbitron font-black text-base">${totalCustoms}</span>
-                            <span class="text-slate-300 uppercase text-[10px]">Aduanas/Trámites</span>
+                            <span class="block text-mars-magenta font-orbitron font-black text-base">${isCoordOnb ? totalCustoms : subjectPendingTotal}</span>
+                            <span class="text-slate-300 uppercase text-[10px]">${isCoordOnb ? 'Aduanas/Trámites' : `Pendientes (${this.escapeHTML(teacherRoleUpper)})`}</span>
                         </div>
                         <div class="bg-slate-900 border border-slate-800 p-2">
                             <span class="block text-mars-yellow font-orbitron font-black text-base">${upcomingCount}/${defs.length}</span>
@@ -2346,19 +2353,19 @@ const ui = {
                         <span>⚡ Rutina de Aula en 3 Clics para Profesores:</span>
                     </p>
                     <ol class="space-y-1.5 text-xs text-slate-300 pl-4 list-decimal">
-                        <li><strong>1. Asistente Contextual:</strong> En <strong class="text-mars-cyan">📝 Rúbricas y Entregas</strong>, el monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa, y te lleva con el botón <strong class="text-mars-cyan">[⚡ Evaluar siguiente pendiente ➔]</strong>.</li>
-                        <li><strong>2. Filtra por Avisos 🟡 N:</strong> Pulsa sobre las clases que muestren un aviso amarillo pulsante (<code>🟡 N</code>) con entregas listas, abre el Google Doc y califica (0 a 10) o pulsa <strong class="text-red-400">[↩ Subsanar]</strong> si faltan apartados.</li>
-                        <li><strong>3. Aduanas y Misiones:</strong> En <strong class="text-mars-cyan">🛃 Validaciones y Aduana</strong> autoriza licencias AESA (FYQ), campañas (LYE) o mercado B2B, y en <strong class="text-mars-cyan">🤝 Contratos</strong> liquida misiones comerciales.</li>
+                        <li><strong>1. Asistente Contextual:</strong> En <strong class="text-mars-cyan">📝 Rúbricas y Entregas</strong>, el monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa, y te lleva con <strong class="text-mars-cyan">[⚡ Evaluar siguiente pendiente ➔]</strong>.</li>
+                        <li><strong>2. Filtra por Avisos 🟡 N:</strong> Pulsa sobre las clases que muestren un aviso amarillo pulsante (<code>🟡 N</code>), abre el Google Doc y califica (0 a 10) o pulsa <strong class="text-red-400">[↩ Subsanar]</strong> si faltan apartados.</li>
+                        ${canSeeAduanaOnb ? `<li><strong>3. Aduanas y Misiones:</strong> En <strong class="text-mars-cyan">🛃 Validaciones y Aduana</strong> autoriza trámites de tu competencia, y en <strong class="text-mars-cyan">🤝 Contratos</strong> liquida misiones comerciales.</li>` : `<li><strong>3. Contratos y HR:</strong> En <strong class="text-mars-cyan">🤝 Contratos</strong> consulta misiones y en <strong class="text-mars-cyan">🕊️ Buzón HR</strong> revisa reportes confidenciales.</li>`}
                     </ol>
                 </div>
 
                 <div class="pt-1 flex flex-col sm:flex-row gap-2">
-                    <button type="button" onclick="ui.closeOnboarding(); ui.adminTab='eval'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-cyan text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
+                    <button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='eval'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-cyan text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
                         [ 📝 EVALUAR Y RÚBRICAS ]
                     </button>
-                    <button type="button" onclick="ui.closeOnboarding(); ui.adminTab='dash'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-yellow text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
+                    ${canSeeAduanaOnb ? `<button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='dash'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-yellow text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
                         [ 🛃 ADUANA &amp; TRÁMITES ]
-                    </button>
+                    </button>` : ''}
                     <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('DOCENTE');" class="min-h-[44px] flex-1 bg-slate-800 border border-slate-600 text-white font-bold uppercase text-xs py-2 px-3 tracking-wider hover:bg-slate-700 transition-all text-center">
                         [ ❓ MANUAL DOCENTE ]
                     </button>

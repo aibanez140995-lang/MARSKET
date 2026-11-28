@@ -114,9 +114,9 @@ Object.assign(ui, {
         const idAttr = this.escapeAttr(textareaId);
         return `
             <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'bold')" class="min-h-[32px] px-2.5 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-bold rounded transition-colors" title="Negrita: **texto**">**B** Negrita</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'italic')" class="min-h-[32px] px-2.5 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] italic rounded transition-colors" title="Cursiva: *texto*">*I* Cursiva</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'list')" class="min-h-[32px] px-2.5 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono rounded transition-colors" title="Lista: - elemento">- Lista</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'bold')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-bold rounded transition-colors" title="Negrita: **texto**">**B** Negrita</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'italic')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] italic rounded transition-colors" title="Cursiva: *texto*">*I* Cursiva</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'list')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono rounded transition-colors" title="Lista: - elemento">- Lista</button>
                 <span class="text-[10px] font-mono text-slate-400 ml-1">**negrita** · *cursiva* · - lista</span>
             </div>
         `;
@@ -770,7 +770,7 @@ Object.assign(ui, {
     },
 
     openOrbitaDraftFromDoc15(coId, phase) {
-        if (!this.isNewsCoordinator()) return this.notify("Solo Coordinación puede redactar noticias en Órbita.", "error");
+        if (!this.canModeratePressReleases()) return this.notify("Solo Lengua o Coordinación pueden redactar borradores DOC_15 en Órbita.", "error");
         const co = state.data.companies?.[coId];
         const pr = co?.pressReleases?.[phase] || null;
         this.modalPublishOfficialNews(null, 'marsket');
@@ -935,14 +935,15 @@ Object.assign(ui, {
         const curSec = articleSections.some(s => s.id === news.section) ? news.section : 'industria';
         const curStatus = news.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
         const curOrigin = news.origin === 'SIMULATION' ? 'SIMULATION' : 'REAL';
+        const curPlacement = news.placement === 'cover' ? 'cover' : (news.placement === 'subcover' ? 'subcover' : 'section');
         const curPreviewSrc = news.imageUrl ? this.getNewsImageSrc(news.imageUrl) : '';
 
         const html = `
             <div class="space-y-3">
                 <div class="px-3 py-2 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-300">
-                    ${curStatus === 'PUBLISHED' ? `Editando artículo publicado en Edición N.º ${news.editionNumber || 0} (corrige in-situ sin cambiar el número).` : `Editando borrador (oculto al alumnado hasta publicar).`}
+                    ${curStatus === 'PUBLISHED' ? `Editando artículo publicado (corrige in-situ sin cambiar de edición).` : `Editando borrador (oculto al alumnado hasta publicar).`}
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                         <label class="text-[11px] font-mono text-amber-300 uppercase block mb-1 font-bold">Sección</label>
                         <select id="offnews-edit-section" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
@@ -950,9 +951,17 @@ Object.assign(ui, {
                         </select>
                     </div>
                     <div>
+                        <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1 font-bold">Ubicación</label>
+                        <select id="offnews-edit-placement" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
+                            <option value="cover" ${curPlacement === 'cover' ? 'selected' : ''}>Portada Principal</option>
+                            <option value="subcover" ${curPlacement === 'subcover' ? 'selected' : ''}>Sub-portada</option>
+                            <option value="section" ${curPlacement === 'section' ? 'selected' : ''}>Solo en su Sección</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado</label>
                         <select id="offnews-edit-status" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
-                            <option value="PUBLISHED" ${curStatus === 'PUBLISHED' ? 'selected' : ''}>PUBLICADO (Ed. N.º ${news.editionNumber || 0})</option>
+                            <option value="PUBLISHED" ${curStatus === 'PUBLISHED' ? 'selected' : ''}>PUBLICADO</option>
                             <option value="DRAFT" ${curStatus === 'DRAFT' ? 'selected' : ''}>BORRADOR (Oculto)</option>
                         </select>
                     </div>
@@ -997,7 +1006,10 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="bg-slate-900 border border-slate-700 p-3 space-y-2 rounded">
-                    <label class="text-[11px] font-mono text-amber-300 uppercase block font-bold">Imagen</label>
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen</label>
+                        ${curPreviewSrc ? `<label class="inline-flex items-center gap-1.5 text-xs text-rose-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="w-4 h-4 accent-rose-500"> Quitar foto</label>` : ''}
+                    </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'offnews-edit-img-data', 'offnews-edit-img-preview', 'offnews-edit-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
                         <input type="url" id="offnews-edit-img-url" value="${this.escapeAttr(news.imageUrl && !String(news.imageUrl).startsWith('data:') ? news.imageUrl : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'offnews-edit-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
@@ -1034,6 +1046,7 @@ Object.assign(ui, {
 
         news.userEdited = true;
         news.section = getVal('offnews-edit-section') || news.section || 'industria';
+        news.placement = getVal('offnews-edit-placement') || news.placement || 'section';
         news.status = getVal('offnews-edit-status') === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
         news.origin = getVal('offnews-edit-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         news.title = title;
@@ -1044,10 +1057,16 @@ Object.assign(ui, {
         news.bodyEn = getVal('offnews-edit-body-en') || news.bodyEn || '';
         news.sourceName = getVal('offnews-edit-source') || news.sourceName || 'Órbita.';
         news.sourceUrl = getVal('offnews-edit-source-url');
+        const clearImg = Boolean(document.getElementById('offnews-edit-clear-img')?.checked);
         const imgUrl = getVal('offnews-edit-img-url');
         const imgData = getVal('offnews-edit-img-data');
-        if (imgUrl) news.imageUrl = imgUrl;
-        else if (imgData) news.imageUrl = imgData;
+        if (clearImg) {
+            news.imageUrl = '';
+        } else if (imgUrl) {
+            news.imageUrl = imgUrl;
+        } else if (imgData) {
+            news.imageUrl = imgData;
+        }
         news.updatedAt = Date.now();
 
         state.data.news = state.resolveFeaturedNews(state.data.news);
@@ -1055,6 +1074,35 @@ Object.assign(ui, {
         this.render();
         state.save();
         this.notify("Artículo actualizado en Órbita.", "success");
+    },
+
+    modalOrbitaDraftsList() {
+        if (!this.isNewsCoordinator()) return;
+        const drafts = (state.data.news || []).filter(n => n && n.status === 'DRAFT');
+        const rows = drafts.map(d => `
+            <div class="bg-slate-900 border border-slate-700 p-3 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <div class="min-w-0 flex-1">
+                    <span class="text-[10px] font-mono uppercase text-amber-300 font-bold">${this.escapeHTML(d.section || 'industria')}</span>
+                    <h4 class="text-white font-bold text-xs sm:text-sm truncate">${this.escapeHTML(d.title || 'Sin titular')}</h4>
+                </div>
+                <div class="flex flex-wrap gap-1.5 shrink-0">
+                    <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">✏️ Editar</button>
+                    <button type="button" onclick="ui.publishSingleOrbitaDraft('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded-sm">✓ Publicar</button>
+                </div>
+            </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
+        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cerrar</button>`);
+    },
+
+    publishSingleOrbitaDraft(newsId) {
+        if (!this.isNewsCoordinator()) return;
+        const n = (state.data.news || []).find(x => String(x.id) === String(newsId));
+        if (!n) return;
+        n.status = 'PUBLISHED';
+        n.updatedAt = Date.now();
+        state.save();
+        this.closeModal();
+        this.notify(`📰 "${n.title}" publicado en Edición Digital.`, "success");
+        this.render();
     },
 
     modalEditNewsImage(newsId) {
@@ -2051,9 +2099,14 @@ Object.assign(ui, {
                     <div class="text-xs font-mono text-amber-950">
                         <strong>BORRADOR EN PREPARACIÓN (Edición Digital):</strong> ${draftsList.length} artículo(s) ocultos para alumnado y VIP-0000.
                     </div>
-                    <button type="button" onclick="ui.publishOrbitaDraftEdition()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
-                        Publicar en Edición Digital
-                    </button>
+                    <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                        <button type="button" onclick="ui.modalOrbitaDraftsList()" class="min-h-[44px] flex-1 sm:flex-initial px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-stone-200 text-xs font-mono font-bold uppercase transition-colors">
+                            📋 Ver Borradores (${draftsList.length})
+                        </button>
+                        <button type="button" onclick="ui.publishOrbitaDraftEdition()" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
+                            Publicar Todos
+                        </button>
+                    </div>
                 </div>
             ` : ''}
 
@@ -2164,7 +2217,7 @@ Object.assign(ui, {
                                         </div>
                                         <div class="flex items-center justify-between gap-2 pt-1">
                                             <span class="text-[10px] font-mono text-stone-500">${this.escapeHTML(sc.publishedDate || '')}</span>
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(sc.id)}')" class="min-h-[36px] min-w-[36px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(sc.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
                                         </div>
                                     </article>`;
                                 }).join('')}
@@ -2187,7 +2240,7 @@ Object.assign(ui, {
                                             <span>${this.escapeHTML(lang === 'EN' ? sm.shortLabelEn : sm.shortLabelEs)}</span>
                                         </span>
                                         <div class="flex items-center gap-1">
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(pick.id)}')" class="min-h-[36px] min-w-[36px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(pick.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
                                             <button type="button" onclick="ui.setNewsSectionTab('${secKey}')" class="min-h-[44px] px-2 text-[11px] font-mono underline text-stone-600 hover:text-[#111111]">
                                                 ${lang === 'EN' ? 'See all' : 'Ver sección'}
                                             </button>

@@ -2362,6 +2362,8 @@ const state = {
                         if (mergedPB) merged.companies[k].phaseBalances = mergedPB;
                         const mergedPR = this.mergePhaseDict(lCo.pressReleases, sCo.pressReleases, true);
                         if (mergedPR) merged.companies[k].pressReleases = mergedPR;
+                        const mergedCWO = this.mergePhaseDict(lCo.contractWindowOverrides, sCo.contractWindowOverrides, true);
+                        if (mergedCWO) merged.companies[k].contractWindowOverrides = mergedCWO;
                         const chosenBrandL = this.mergeBrandApproval(lCo.brandApproval, sCo.brandApproval, lTime, sTime);
                         if (chosenBrandL) merged.companies[k].brandApproval = chosenBrandL;
                         syncWinningBrandIdentity(merged.companies[k], sCo, lCo, lTime, sTime);
@@ -2475,6 +2477,8 @@ const state = {
                         if (mergedPBElse) sCo.phaseBalances = mergedPBElse;
                         const mergedPRElse = this.mergePhaseDict(lCo.pressReleases, sCo.pressReleases, false);
                         if (mergedPRElse) sCo.pressReleases = mergedPRElse;
+                        const mergedCWOElse = this.mergePhaseDict(lCo.contractWindowOverrides, sCo.contractWindowOverrides, false);
+                        if (mergedCWOElse) sCo.contractWindowOverrides = mergedCWOElse;
                     }
                     sCo.balance = this.calculateBalance(sCo);
                 }
@@ -4849,6 +4853,10 @@ const state = {
         if (co.unlockAllContracts === true || (this.user && this.user.admin)) {
             return true;
         }
+        const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
+        if (ov && Number(ov.until) > Date.now()) {
+            return true;
+        }
         const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[phase] : null;
         if (!win) return false;
         return Date.now() >= new Date(win.selectionStart).getTime();
@@ -4865,8 +4873,10 @@ const state = {
         const now = Date.now();
         const start = new Date(win.selectionStart).getTime();
         const end = new Date(win.selectionEnd).getTime();
-        if (now < start || now > end) return false;
-        if (phase === 'I' && !this.isBudgetInitialDelivered(co)) {
+        const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
+        const hasActiveOverride = Boolean(ov && Number(ov.until) > now);
+        if ((now < start || now > end) && !hasActiveOverride) return false;
+        if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !(hasActiveOverride && ov.bypassBudget)) {
             return false;
         }
         return true;

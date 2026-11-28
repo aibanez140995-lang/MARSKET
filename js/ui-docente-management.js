@@ -386,7 +386,7 @@ Object.assign(ui, {
                                             ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono animate-pulse whitespace-nowrap">⏳ AESA Pend.</span>`
                                             : `<span class="text-slate-400 text-[10px] font-mono whitespace-nowrap">🔒 Sin AESA</span>`);
 
-                                    const hasB2B = (state.data.b2bContracts || []).some(ctr => (ctr.buyerId === cid || ctr.sellerId === cid || ctr.buyerCoId === cid || ctr.sellerCoId === cid) && ctr.status === 'CONTRATO_VALIDADO');
+                                    const hasB2B = (state.data.b2bContracts || []).some(ctr => (ctr.buyerId === cid || ctr.sellerId === cid || ctr.buyerCoId === cid || ctr.sellerCoId === cid) && (ctr.status === 'APROBADO' || ctr.status === 'CONTRATO_VALIDADO'));
                                     const b2bBadge = hasB2B
                                         ? `<span class="bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">🤝 B2B</span>`
                                         : '';
@@ -1214,10 +1214,11 @@ Object.assign(ui, {
                 </div>
                 <p class="text-slate-200 italic mb-2 bg-black/50 p-2 border border-slate-800 break-words">"${this.escapeHTML(sugg.text)}"</p>
                 ${sugg.driveUrl ? `
-                <div class="mb-2">
+                <div class="mb-2 flex flex-wrap items-center gap-2">
                     <a href="${this.escapeHTML(sugg.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
                         <span>📄 Abrir Evidencia / Detalle en Google Drive ↗</span>
                     </a>
+                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sugg.driveUrl) : ''}
                 </div>` : ''}
                 <span class="text-xs text-slate-300 block text-right">${this.escapeHTML(sugg.date)}</span>
             </div>`;
@@ -1649,7 +1650,7 @@ Object.assign(ui, {
                     matRows += `<td class="py-3 font-mono ${meta.cls} text-center font-bold px-2" title="${count} accesos · ${meta.pctOfMax}% del máx. rol (${maxRole}) · Percentil P${meta.percentile} (${meta.tierLabel})">${count}</td>`;
                 }
             });
-            matRows += `<td class="py-2 px-2 text-center"><button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeAttr(cid)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase" title="Exportar informe de logins en PDF de ${this.escapeAttr(co.name)}">📄 PDF</button></td>`;
+            matRows += `<td class="py-2 px-2 text-center"><button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeAttr(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase" title="Exportar informe de logins en PDF de ${this.escapeAttr(co.name)}">📄 PDF</button></td>`;
             matRows += `</tr>`;
         });
         return matRows;
@@ -1657,6 +1658,11 @@ Object.assign(ui, {
 
     onTelemetryClassFilterChange(cls) {
         this.telemetryClassFilter = cls;
+        this.currentClassFilter = cls;
+        this.evalClassFilter = cls;
+        this.adminContractsClassFilter = cls;
+        this.selectedKeychainClass = cls;
+        this._snapshotSelectedClass = cls;
         const tbody = document.getElementById('telemetry-matrix-tbody');
         if (tbody) {
             tbody.innerHTML = this.renderTelemetryMatrixRows(cls);
@@ -2129,9 +2135,9 @@ Object.assign(ui, {
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="ui.setAdminNewsTelemetryFilter('all')" class="min-h-[36px] px-3 py-1 text-xs font-mono font-bold uppercase border ${filterMode === 'all' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-white'}">Todas (${rows.length})</button>
-                    <button type="button" onclick="ui.setAdminNewsTelemetryFilter('read')" class="min-h-[36px] px-3 py-1 text-xs font-mono font-bold uppercase border ${filterMode === 'read' ? 'bg-mars-green text-black border-mars-green' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-white'}">Con lecturas (${readArticles})</button>
-                    <button type="button" onclick="ui.setAdminNewsTelemetryFilter('unread')" class="min-h-[36px] px-3 py-1 text-xs font-mono font-bold uppercase border ${filterMode === 'unread' ? 'bg-mars-magenta text-white border-mars-magenta' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-white'}">Sin lecturas (${rows.length - readArticles})</button>
+                    <button type="button" onclick="ui.setAdminNewsTelemetryFilter('all')" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border ${filterMode === 'all' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-white'}">Todas (${rows.length})</button>
+                    <button type="button" onclick="ui.setAdminNewsTelemetryFilter('read')" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border ${filterMode === 'read' ? 'bg-mars-green text-black border-mars-green' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-white'}">Con lecturas (${readArticles})</button>
+                    <button type="button" onclick="ui.setAdminNewsTelemetryFilter('unread')" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border ${filterMode === 'unread' ? 'bg-mars-magenta text-white border-mars-magenta' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-white'}">Sin lecturas (${rows.length - readArticles})</button>
                 </div>
                 <span class="text-[10px] font-mono text-slate-400">Nota: cuenta 1 lectura por artículo y sesión abierta (incluye VIP-0000).</span>
             </div>
@@ -2227,9 +2233,9 @@ Object.assign(ui, {
                     <span class="px-2 py-0.5 bg-orange-950/40 text-orange-400 border border-orange-400/40 font-bold">1–24% (Bajo)</span>
                     <span class="px-2 py-0.5 bg-mars-magenta/10 text-mars-magenta border border-mars-magenta/40 font-bold">0 (Sin accesos)</span>
                 </div>
-                <div class="overflow-x-auto w-full">
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto w-full border border-slate-800/80">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border"><tr><th class="py-2 pr-4">Startup</th><th class="pr-4 text-center border-r border-mars-border/50">Total</th><th class="text-center px-2">CEO</th><th class="text-center px-2">TEC</th><th class="text-center px-2">FIN</th><th class="text-center px-2">MKT</th><th class="text-center px-2">OP_IA</th><th class="text-center px-2">AUX</th><th class="text-center px-2">PDF</th></tr></thead>
+                        <thead class="text-slate-300 uppercase border-b border-mars-border bg-slate-900 sticky top-0 z-10"><tr><th class="py-2 pr-4">Startup</th><th class="pr-4 text-center border-r border-mars-border/50">Total</th><th class="text-center px-2">CEO</th><th class="text-center px-2">TEC</th><th class="text-center px-2">FIN</th><th class="text-center px-2">MKT</th><th class="text-center px-2">OP_IA</th><th class="text-center px-2">AUX</th><th class="text-center px-2">PDF</th></tr></thead>
                         <tbody id="telemetry-matrix-tbody">${matrixRowsHtml}</tbody>
                     </table>
                 </div>
@@ -2390,12 +2396,20 @@ Object.assign(ui, {
 
     renderAdminCatalog() {
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
-        const pendingCustomList = Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : [];
-        const pendingCustomItemsHtml = pendingCustomList.map(p => `
+        const clsFilterCat = this.currentClassFilter || 'ALL';
+        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(p => {
+            if (!p) return false;
+            if (clsFilterCat === 'ALL') return true;
+            const coP = state.data.companies?.[p.company || p.coId];
+            return (coP?.classGroup || 'A') === clsFilterCat;
+        });
+        const pendingCustomItemsHtml = pendingCustomList.map(p => {
+                const coP = state.data.companies?.[p.company || p.coId];
+                return `
                 <div class="bg-slate-900 border border-mars-border p-3 flex justify-between items-center text-xs flex-wrap gap-3">
                     <div class="flex-grow min-w-[220px]">
                         <div class="flex items-center gap-2 mb-1">
-                            <span class="text-mars-yellow font-black uppercase text-xs">${this.escapeHTML(state.data.companies[p.company || p.coId]?.name || 'Desconocida')}</span>
+                            <span class="text-mars-yellow font-black uppercase text-xs">${this.escapeHTML(coP?.name || 'Desconocida')} <span class="text-[10px] text-slate-400">[Clase ${this.escapeHTML(coP?.classGroup || 'A')}]</span></span>
                             <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
                         </div>
                         <p class="text-white font-bold text-xs uppercase mb-1.5">${this.escapeHTML(p.name || 'Componente Especial I+D')}</p>
@@ -2414,7 +2428,8 @@ Object.assign(ui, {
                         <button onclick="ui.teacherValidate('${this.escapeHTML(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
                         <button onclick="ui.modalDenySpecialItem('${this.escapeHTML(p.id)}')" class="min-h-[44px] text-mars-magenta font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
                     </div>
-                </div>`).join('');
+                </div>`;
+        }).join('');
 
         const pendingCustomTopBlockHtml = pendingCustomList.length > 0 ? `
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-blue-500 mb-6 shadow-[0_0_15px_rgba(59,130,246,0.18)]">
@@ -2488,9 +2503,12 @@ Object.assign(ui, {
                         </button>
                     </div>
                 </div>
-                <div class="overflow-x-auto w-full">
+                <div class="mb-3">
+                    <input type="search" id="admin-catalog-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-catalog-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar en catálogo por ID, nombre o categoría..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
+                </div>
+                <div class="overflow-x-auto max-h-[480px] overflow-y-auto w-full border border-slate-800/80">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border">
+                        <thead class="text-slate-300 uppercase border-b border-mars-border bg-slate-900 sticky top-0 z-10">
                             <tr>
                                 <th class="py-2 pr-4">ID</th>
                                 <th class="pr-4">Nombre</th>
@@ -2500,7 +2518,7 @@ Object.assign(ui, {
                                 <th>Acciones</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="admin-catalog-tbody">
                             ${cat.map((item, idx) => `
                             <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
                                 <td class="py-2 text-slate-300 font-mono pr-4">${this.escapeHTML(item.id)}</td>
@@ -3210,6 +3228,7 @@ Object.assign(ui, {
         co.brandUpdatedAt = now;
         co.deliverables = {};
         co.contracts = {};
+        co.contractWindowOverrides = {};
         co.phaseBalances = {};
         co.pressReleases = {};
         delete co.launchLicense;
@@ -3714,9 +3733,10 @@ Object.assign(ui, {
         const co = state.data.companies?.[cid];
         if (!co) return;
         co.realCosts = co.realCosts || [];
-        const totalReal = co.realCosts.reduce((s, i) => s + (Number(i.eur) || 0), 0);
+        const realStoreCosts = co.realCosts.filter(i => i && Number(i.eur) > 0 && String(i.shop || '').trim().toUpperCase() !== 'MERCADO B2B');
+        const totalReal = realStoreCosts.reduce((s, i) => s + (Number(i.eur) || 0), 0);
 
-        const rowsHtml = co.realCosts.map(rc => `
+        const rowsHtml = realStoreCosts.map(rc => `
             <tr class="border-b border-slate-800">
                 <td class="py-2 pr-2 text-slate-300 text-xs">${this.escapeHTML(rc.date || '--')}</td>
                 <td class="py-2 pr-2 text-white font-bold text-xs break-words">${this.escapeHTML(rc.item || '')}</td>
@@ -3725,7 +3745,7 @@ Object.assign(ui, {
                 <td class="py-2 text-right font-mono text-mars-magenta font-bold text-xs pr-3">${Number(rc.eur || 0).toFixed(2)} €</td>
                 <td class="py-2 text-right text-xs">
                     ${(rc.ticketUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(rc.ticketUrl))
-                        ? `<a href="${encodeURI(rc.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[32px] inline-flex items-center gap-1 text-mars-cyan hover:underline font-bold font-mono"><span>Comprobante ↗</span></a>`
+                        ? `<div class="inline-flex items-center justify-end gap-1.5"><a href="${encodeURI(rc.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-mars-cyan hover:underline font-bold font-mono"><span>Comprobante ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(rc.ticketUrl, true) : ''}</div>`
                         : `<span class="text-slate-500 italic">Sin ticket</span>`
                     }
                 </td>

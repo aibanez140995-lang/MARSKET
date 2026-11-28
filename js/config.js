@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.77) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.78) ---
 
-const APP_VERSION = "2.0.77";
+const APP_VERSION = "2.0.78";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.78",
+      date: "2026-11-28",
+      title: "Auditoría Docente y Coordinación (EGM), Reapertura de Contratos y Gala Fase V",
+      items: [
+        "Reapertura Individual de Contratos (js/state.js, js/ui-docente-eval.js, js/ui-empresa-core.js): Coordinación puede reabrir la ventana de elección de contrato a una startup concreta (+24h/+48h/+72h o fecha límite) y filtrar rápidamente las startups sin contrato.",
+        "Evaluación Exprés, Acta General y Radar Adaptativo (js/ui-docente-eval.js, js/ui-docente-core.js): Eliminado el modal bloqueante al guardar notas parciales, criterios futuros plegados en <details>, celdas clicables por materia en Acta (excluyendo TEST en vista global), soporte real para ING en el Asistente, [⬇️ PDF] en DOC_15 y Radar adaptado por materia.",
+        "Modo Aula vs TIC, Gala Fase V y «Órbita.» (js/ui-docente-core.js, js/ui-docente-management.js, js/ui-docente-contest.js, js/ui-orbita.js): Eliminadas pestañas duplicadas en TIC, buscador en Catálogo, autoguardado y Proyector a pantalla completa con revelación paso a paso + 6 Diplomas PDF en Fase V, y lista de borradores + edición completa en Órbita."
+      ],
+      highlights: [
+        { type: "CLAUSTRO", text: "Reapertura de contratos, corrección exprés sin modales, Proyector Gala + 6 Diplomas PDF." }
+      ]
+    },
     {
       version: "2.0.77",
       date: "2026-11-28",

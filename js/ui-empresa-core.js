@@ -3810,13 +3810,16 @@ Object.assign(ui, {
                         </div>`;
                     }
 
+                    const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
+                    const hasActiveOverride = Boolean(ov && Number(ov.until) > Date.now());
+                    const overrideLabel = hasActiveOverride ? new Date(Number(ov.until)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                     return `
                     <div class="terminal-border p-4 bg-slate-950 border ${isOpen ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-amber-500/40 bg-amber-950/10'} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="inline-block w-2.5 h-2.5 rounded-full ${isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span>
                                 <h4 class="font-orbitron font-bold text-xs sm:text-sm uppercase ${isOpen ? 'text-emerald-300' : 'text-amber-300'}">
-                                    ${isOpen ? 'Ventana Oficial de Suscripción Abierta' : 'Ventana Oficial de Suscripción Cerrada / Bloqueada'}
+                                    ${hasActiveOverride ? `🔓 Prórroga Individual Autorizada por Coordinación (hasta ${this.escapeHTML(overrideLabel)})` : (isOpen ? 'Ventana Oficial de Suscripción Abierta' : 'Ventana Oficial de Suscripción Cerrada / Bloqueada')}
                                 </h4>
                             </div>
                             <p class="text-xs text-slate-300 mt-0.5">

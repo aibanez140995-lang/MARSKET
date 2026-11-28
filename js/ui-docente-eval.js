@@ -480,7 +480,12 @@ Object.assign(ui, {
                         </thead>
                         <tbody>
                             ${Object.keys(state.data.companies)
-                                .filter(cid => this.evalClassFilter === 'ALL' || state.data.companies[cid].classGroup === this.evalClassFilter)
+                                .filter(cid => {
+                                    const coItem = state.data.companies[cid];
+                                    if (!coItem) return false;
+                                    if (this.evalClassFilter === 'ALL') return !(coItem.isTestCompany || coItem.classGroup === 'TEST');
+                                    return coItem.classGroup === this.evalClassFilter;
+                                })
                                 .map(cid => {
                                 const co = state.data.companies[cid];
                                 const g = co.grades || {}; 
@@ -496,7 +501,7 @@ Object.assign(ui, {
                                         weightedTotal += val * (weights[s] || 0);
                                         evaluatedWeight += (weights[s] || 0);
                                     }
-                                    return `<td class="py-3 font-mono pr-3 ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}">${val!==null ? val.toFixed(2) : '--'}</td>`;
+                                    return `<td class="py-2 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeHTML(cid)}')" class="min-h-[44px] px-2 py-1 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
                                 }).join('');
 
                                 const pctEval = Math.round(evaluatedWeight * 100);
@@ -574,7 +579,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 ${this.renderClassSnapshotBar(null)}
-                <div class="overflow-x-auto w-full pb-2">
+                <div class="overflow-x-auto max-h-[560px] overflow-y-auto w-full pb-2">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
                         <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
                             <tr>
@@ -612,7 +617,8 @@ Object.assign(ui, {
                                             const prLinks = prPublished.map(ph => {
                                                 const prUrlRaw = prs[ph].driveUrl;
                                                 const prSafe = (typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(prUrlRaw) : encodeURI(String(prUrlRaw)).replace(/"/g, '&quot;');
-                                                return `<a href="${prSafe}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 bg-mars-cyan/15 text-mars-cyan border border-mars-cyan/60 hover:bg-mars-cyan hover:text-black text-[10px] font-mono font-bold">F.${ph} ↗</a>`;
+                                                const prPdf = this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(prUrlRaw, true) : '';
+                                                return `<div class="inline-flex items-center gap-1"><a href="${prSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 bg-mars-cyan/15 text-mars-cyan border border-mars-cyan/60 hover:bg-mars-cyan hover:text-black text-[10px] font-mono font-bold">F.${ph} ↗</a>${prPdf}</div>`;
                                             }).join('');
                                             return `<div class="flex flex-col items-center gap-1"><span class="text-[10px] font-mono text-mars-cyan font-bold">📰 ${prPublished.length}/4</span><div class="flex flex-wrap justify-center gap-1">${prLinks}</div></div>`;
                                         }
@@ -788,22 +794,42 @@ Object.assign(ui, {
                                 <h4 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Criterios Oficiales (${this.escapeHTML(activeSubject)})</h4>
                                 <span class="text-xs bg-mars-yellow/10 text-mars-yellow border border-mars-yellow px-2 py-0.5 font-bold uppercase">Representación Global: ${subWeightPct}%</span>
                             </div>
-                            ${config.criteria.map(c => {
-                                const criterionPhase = this.getCriterionPhase(activeSubject, c.id);
-                                const isCurrentPhase = (criterionPhase === curPhase || criterionPhase === 'I-IV');
-                                const phaseBadgeClass = isCurrentPhase ? 'bg-mars-cyan/20 text-mars-cyan border-mars-cyan/40' : 'bg-slate-800 text-slate-400 border-slate-700';
-                                return `
-                                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-slate-900/50 p-4 border border-mars-border hover:border-mars-cyan transition-colors">
-                                    <div class="flex-grow pr-4">
-                                        <div class="flex items-center gap-2 flex-wrap mb-1">
-                                            <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${phaseBadgeClass} font-bold uppercase">FASE ${criterionPhase}</span>
-                                            <label for="grade-${c.id}" class="text-xs text-white font-bold uppercase leading-tight cursor-pointer">${this.escapeHTML(c.name)}</label>
+                            ${(() => {
+                                const renderCritCard = (c) => {
+                                    const criterionPhase = this.getCriterionPhase(activeSubject, c.id);
+                                    const isCurrentPhase = (criterionPhase === curPhase || criterionPhase === 'I-IV');
+                                    const phaseBadgeClass = isCurrentPhase ? 'bg-mars-cyan/20 text-mars-cyan border-mars-cyan/40' : 'bg-slate-800 text-slate-400 border-slate-700';
+                                    return `
+                                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-slate-900/50 p-4 border border-mars-border hover:border-mars-cyan transition-colors">
+                                        <div class="flex-grow pr-4">
+                                            <div class="flex items-center gap-2 flex-wrap mb-1">
+                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${phaseBadgeClass} font-bold uppercase">FASE ${criterionPhase}</span>
+                                                <label for="grade-${c.id}" class="text-xs text-white font-bold uppercase leading-tight cursor-pointer">${this.escapeHTML(c.name)}</label>
+                                            </div>
+                                            <span class="text-xs bg-mars-cyan text-black px-2 py-0.5 mt-1 inline-block font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
                                         </div>
-                                        <span class="text-xs bg-mars-cyan text-black px-2 py-0.5 mt-1 inline-block font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
-                                    </div>
-                                    <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${pastGrade.scores && pastGrade.scores[c.id] !== undefined ? pastGrade.scores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
-                                </div>`;
-                            }).join('')}
+                                        <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${pastGrade.scores && pastGrade.scores[c.id] !== undefined ? pastGrade.scores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
+                                    </div>`;
+                                };
+                                const curPhaseCriteria = config.criteria.filter(c => {
+                                    const cp = this.getCriterionPhase(activeSubject, c.id);
+                                    return cp === curPhase || cp === 'I-IV';
+                                });
+                                const otherPhaseCriteria = config.criteria.filter(c => {
+                                    const cp = this.getCriterionPhase(activeSubject, c.id);
+                                    return cp !== curPhase && cp !== 'I-IV';
+                                });
+                                const curHtml = curPhaseCriteria.map(renderCritCard).join('');
+                                const otherHtml = otherPhaseCriteria.length > 0 ? `
+                                <details class="bg-slate-950/70 border border-slate-800 rounded">
+                                    <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center justify-between select-none">
+                                        <span>📅 Ver ${otherPhaseCriteria.length} criterio(s) de otras fases</span>
+                                        <span class="text-mars-cyan">▼</span>
+                                    </summary>
+                                    <div class="p-3 pt-1 space-y-3 border-t border-slate-800/80">${otherPhaseCriteria.map(renderCritCard).join('')}</div>
+                                </details>` : '';
+                                return curHtml + otherHtml;
+                            })()}
                             
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
                                 <textarea id="eval-feedback" aria-label="Observaciones cualitativas y feedback" class="w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white h-full min-h-[100px] outline-none focus:border-mars-cyan leading-relaxed" placeholder="Observaciones cualitativas y feedback para la startup...">${this.escapeHTML(pastGrade.feedback||'')}</textarea>
@@ -865,13 +891,15 @@ Object.assign(ui, {
                 const badgeHtml = isReturned
                     ? `<span class="text-[10px] bg-red-950/80 text-red-300 border border-red-500/60 px-2 py-0.5 rounded font-mono font-bold">[⚠️ SUBSANACIÓN DOCENTE]</span>`
                     : (isPendingReview
-                        ? `<span class="text-[10px] bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-mono font-bold">[⏳ PENDIENTE PUBLICACIÓN]</span>`
+                        ? (item.resubmittedAfterTeacherReturn
+                            ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400 px-2 py-0.5 rounded font-mono font-bold animate-pulse">[🔄 SUBSANADO (REVISAR)]</span>`
+                            : `<span class="text-[10px] bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-mono font-bold">[⏳ PENDIENTE PUBLICACIÓN]</span>`)
                         : `<span class="text-[10px] bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold">[✓ REVISADA / EN ÓRBITA.]</span>`);
                 const isCoordPr = typeof this.isNewsCoordinator === 'function' ? this.isNewsCoordinator() : false;
                 const approvePrBtnHtml = (isCoordPr && isPendingReview && targetCid)
                     ? `<button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeHTML(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-mars-green text-black hover:bg-white rounded transition-colors font-black uppercase min-h-[44px]" title="Redactar noticia en Órbita. a partir de este DOC_15">📰 Redactar en Órbita.</button>`
                     : '';
-                const returnBtnHtml = (state.user?.admin && targetCid)
+                const returnBtnHtml = (state.user?.admin && targetCid && !isReturned)
                     ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeHTML(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación de nota de prensa">↩ Subsanar</button>`
                     : '';
                 return `
@@ -949,7 +977,7 @@ Object.assign(ui, {
             const isGraded = g && g.final !== null && g.final !== undefined;
             const { pendingCount, readyTotal } = this.getPendingEvalDocsForSubject(co, activeSubject);
 
-            if (pendingCount > 0) {
+            if (pendingCount > 0 || (activeSubject === 'ING' && !isGraded)) {
                 pendingEvalCids.push(cid);
             } else if (isGraded || readyTotal > 0) {
                 gradedCount++;
@@ -1430,12 +1458,8 @@ Object.assign(ui, {
 
         if (!allFilled) {
             const evalPct = Math.round(evaluatedWeight * 100);
-            this.confirmAction(
-                "Registro de Calificación Parcial",
-                `Hay criterios de otras fases sin calificar todavía (se ha evaluado un ${evalPct}% de la materia). Se registrará la nota de los criterios completados (${total.toFixed(2)} / 10). ¿Deseas guardar esta calificación?`,
-                commitGrade,
-                "Registrar Calificación"
-            );
+            commitGrade();
+            this.notify(`✅ Calificación parcial guardada (${evalPct}% evaluado: ${total.toFixed(2)} / 10).`, "info");
             return;
         }
         
@@ -1450,6 +1474,7 @@ Object.assign(ui, {
         
         Object.values(state.data.companies).forEach(co => {
             if (!co) return;
+            if (classFilter === 'ALL' && (co.isTestCompany || co.classGroup === 'TEST')) return;
             if (classFilter !== 'ALL' && (co.classGroup || 'A') !== classFilter) return;
             const g = co.grades || {};
             let weightedTotal = 0;
@@ -1542,6 +1567,7 @@ Object.assign(ui, {
         const nowTs = Math.max(Date.now(), prevPrTs + 1);
         const teacherName = state.user?.role || 'DOCENTE';
         pr.status = 'RETURNED';
+        pr.resubmittedAfterTeacherReturn = false;
         pr.returnReason = reason;
         pr.returnDriveUrl = validatedUrl || null;
         pr.returnedByTeacher = teacherName;
@@ -1552,6 +1578,7 @@ Object.assign(ui, {
             const globalPr = state.data.pressReleases.find(p => p.coId === coId && p.phase === phaseKey);
             if (globalPr) {
                 globalPr.status = 'RETURNED';
+                globalPr.resubmittedAfterTeacherReturn = false;
                 globalPr.returnReason = reason;
                 globalPr.returnDriveUrl = validatedUrl || null;
                 globalPr.updatedAt = nowTs;
@@ -1613,7 +1640,7 @@ Object.assign(ui, {
                 } else {
                     unsignedCount++;
                 }
-                if (!onlySigned || isSigned) {
+                if (onlySigned ? isSigned : (this.adminContractsOnlyUnsigned ? !isSigned : true)) {
                     contractRows.push({ cid, co, ph, c, isSigned });
                 }
             });
@@ -1648,10 +1675,12 @@ Object.assign(ui, {
                         </select>
                     </div>
 
-                    <!-- Conmutador Solo con contrato activo -->
-                    <button type="button" onclick="ui.adminContractsOnlySigned = !ui.adminContractsOnlySigned; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${onlySigned ? 'bg-amber-400 text-black border-amber-300 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-amber-400 hover:text-amber-300'}" title="Mostrar u ocultar startups sin contrato firmado en la fase seleccionada">
-                        <span>⚡ Solo con contrato activo</span>
-                        ${unsignedCount > 0 ? `<span class="text-[10px] font-mono ${onlySigned ? 'text-black/80' : 'text-slate-400'}">(${onlySigned ? `${unsignedCount} ocultas` : `${unsignedCount} sin contrato`})</span>` : ''}
+                    <!-- Conmutador Solo con contrato activo / Sin contrato -->
+                    <button type="button" onclick="ui.adminContractsOnlySigned = !ui.adminContractsOnlySigned; if(ui.adminContractsOnlySigned) ui.adminContractsOnlyUnsigned = false; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${onlySigned ? 'bg-amber-400 text-black border-amber-300 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-amber-400 hover:text-amber-300'}" title="Mostrar u ocultar startups sin contrato firmado en la fase seleccionada">
+                        <span>⚡ Solo con contrato</span>
+                    </button>
+                    <button type="button" onclick="ui.adminContractsOnlyUnsigned = !ui.adminContractsOnlyUnsigned; if(ui.adminContractsOnlyUnsigned) ui.adminContractsOnlySigned = false; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${this.adminContractsOnlyUnsigned ? 'bg-rose-500 text-white border-rose-400 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-rose-400 hover:text-rose-300'}" title="Ver solo startups que aún no han elegido contrato">
+                        <span>⏳ Sin contrato (${unsignedCount})</span>
                     </button>
                 </div>
             </div>
@@ -1739,7 +1768,15 @@ Object.assign(ui, {
                                                     : (c.status === 'NO_CUMPLIDO'
                                                         ? `<span class="px-2 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 font-mono text-xs font-bold rounded-sm">❌ NO CUMPLIDO</span>`
                                                         : `<span class="px-2 py-1 bg-cyan-950/60 border border-cyan-400 text-cyan-300 font-mono text-xs animate-pulse rounded-sm">⏳ EN CURSO</span>`)
-                                            ) : `<span class="text-slate-600 text-xs font-mono">SIN CONTRATO</span>`}
+                                            ) : (() => {
+                                                const ov = co.contractWindowOverrides && co.contractWindowOverrides[ph];
+                                                const hasOv = Boolean(ov && Number(ov.until) > Date.now());
+                                                if (hasOv) {
+                                                    const untilStr = new Date(Number(ov.until)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                                                    return `<span class="px-2 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 font-mono text-[11px] font-bold rounded-sm">🔓 Prórroga hasta ${this.escapeHTML(untilStr)}</span>`;
+                                                }
+                                                return `<span class="text-slate-500 text-xs font-mono">SIN CONTRATO</span>`;
+                                            })()}
                                         </td>
                                         <td class="p-3 text-right align-top">
                                             ${isSigned ? (
@@ -1760,7 +1797,16 @@ Object.assign(ui, {
                                                         </button>
                                                     </div>
                                                 `
-                                            ) : `<span class="text-slate-600 text-xs">--</span>`}
+                                            ) : (() => {
+                                                const isCoordCtr = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+                                                if (!isCoordCtr) return `<span class="text-slate-600 text-xs">--</span>`;
+                                                const ov = co.contractWindowOverrides && co.contractWindowOverrides[ph];
+                                                const hasOv = Boolean(ov && Number(ov.until) > Date.now());
+                                                if (hasOv) {
+                                                    return `<button type="button" onclick="ui.revokeContractWindowOverride('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white font-bold uppercase text-xs rounded-sm">🔒 Cerrar Prórroga</button>`;
+                                                }
+                                                return `<button type="button" onclick="ui.modalReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded-sm">🔓 Reabrir Ventana</button>`;
+                                            })()}
                                         </td>
                                     </tr>`).join('') : `<tr><td colspan="8" class="p-6 text-center text-slate-400 italic">${onlySigned ? `Ninguna startup tiene contrato activo en este filtro (${unsignedCount} fila(s) sin contrato ocultas).` : 'No hay empresas registradas en este filtro.'}</td></tr>`}
                         </tbody>
@@ -1768,6 +1814,82 @@ Object.assign(ui, {
                 </div>
             </div>
         </div>`;
+    },
+
+    modalReopenContractWindow(cid, ph) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        if (!co) return;
+        const defaultUntil = new Date(Date.now() + 48 * 3600 * 1000);
+        const pad = (n) => String(n).padStart(2, '0');
+        const defaultDtLocal = `${defaultUntil.getFullYear()}-${pad(defaultUntil.getMonth() + 1)}-${pad(defaultUntil.getDate())}T${pad(defaultUntil.getHours())}:${pad(defaultUntil.getMinutes())}`;
+        const html = `
+        <div class="space-y-3 text-xs font-sans">
+            <p class="text-slate-200">Reabrir individualmente la ventana de elección de contrato de <strong>Fase ${this.escapeHTML(ph)}</strong> para <strong>${this.escapeHTML(co.name)}</strong> (p. ej. si el CEO estaba ausente o enfermo).</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="ui.confirmReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}', 24)" class="min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black uppercase rounded-sm hover:bg-white">+24 horas</button>
+                <button type="button" onclick="ui.confirmReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}', 48)" class="min-h-[44px] px-3 py-2 bg-mars-yellow text-black font-black uppercase rounded-sm hover:bg-white">+48 horas</button>
+                <button type="button" onclick="ui.confirmReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}', 72)" class="min-h-[44px] px-3 py-2 bg-emerald-400 text-black font-black uppercase rounded-sm hover:bg-white">+72 horas</button>
+            </div>
+            <div class="border-t border-slate-800 pt-3 space-y-2">
+                <label for="reopen-contract-until" class="block text-mars-cyan font-mono font-bold uppercase">O elige fecha/hora límite exacta:</label>
+                <input type="datetime-local" id="reopen-contract-until" value="${defaultDtLocal}" class="w-full min-h-[44px] bg-black border border-slate-700 p-2 text-white font-mono">
+                <label class="flex items-center gap-2 text-slate-300 min-h-[44px] cursor-pointer">
+                    <input type="checkbox" id="reopen-contract-bypass-budget" class="w-5 h-5 accent-amber-400">
+                    <span>Permitir firmar aunque falte Presupuesto Inicial (solo excepción Fase I)</span>
+                </label>
+            </div>
+        </div>`;
+        const actions = `<button type="button" onclick="ui.confirmReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}', null)" class="min-h-[44px] bg-mars-green text-black px-5 py-2 text-xs font-black uppercase rounded-sm hover:bg-white">🔓 Confirmar Reapertura</button>`;
+        this.showModal(`Reabrir Ventana de Contratos — ${this.escapeHTML(co.name)}`, html, actions);
+    },
+
+    confirmReopenContractWindow(cid, ph, presetHours = null) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        if (!co) return;
+        const now = Date.now();
+        let untilTs = now + 48 * 3600 * 1000;
+        if (presetHours) {
+            untilTs = now + Number(presetHours) * 3600 * 1000;
+        } else {
+            const dtVal = document.getElementById('reopen-contract-until')?.value;
+            const parsed = dtVal ? new Date(dtVal).getTime() : NaN;
+            if (isNaN(parsed) || parsed <= now) {
+                return this.notify("Selecciona una fecha y hora futura válida.", "warning");
+            }
+            untilTs = parsed;
+        }
+        const bypassBudget = Boolean(document.getElementById('reopen-contract-bypass-budget')?.checked);
+        co.contractWindowOverrides = co.contractWindowOverrides || {};
+        co.contractWindowOverrides[ph] = {
+            until: untilTs,
+            bypassBudget,
+            reopenedAt: now,
+            reopenedBy: state.user?.role || 'COORD',
+            updatedAt: now
+        };
+        co.updatedAt = now;
+        const untilStr = new Date(untilTs).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        this.pushNotification(cid, 'CEO', `🔓 Coordinación ha reabierto individualmente vuestra ventana de Contratos (Fase ${ph}) hasta ${untilStr}.`, 'success', { view: 'contracts' });
+        state.save(cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.closeModal();
+        this.notify(`🔓 Ventana de Contratos Fase ${ph} reabierta para ${co.name} hasta ${untilStr}.`, "success");
+        this.render();
+    },
+
+    revokeContractWindowOverride(cid, ph) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        if (!co || !co.contractWindowOverrides?.[ph]) return;
+        const now = Date.now();
+        co.contractWindowOverrides[ph] = { until: 0, updatedAt: now, revokedBy: state.user?.role || 'COORD' };
+        co.updatedAt = now;
+        state.save(cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.notify(`🔒 Prórroga de contratos cerrada para ${co.name} (Fase ${ph}).`, "info");
+        this.render();
     },
 
     modalInspectContractEvidences(cid, ph) {
@@ -1785,6 +1907,7 @@ Object.assign(ui, {
         const committed = typeof state.getCommittedB2CBalance === 'function' ? Number(state.getCommittedB2CBalance(co) || 0) : 0;
         const freeBalance = balance - committed;
 
+        const bomList = Array.isArray(co.bom) ? co.bom : [];
         const bomCostEv = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
 
         const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).map(f => {

@@ -316,6 +316,48 @@ Object.assign(ui, {
         };
     },
 
+    _captureStep2And3FromDOM(fc) {
+        if (!fc) return false;
+        let changed = false;
+        const companies = state.data?.companies || {};
+        const finalists = this.getContestActiveFinalistsList(fc);
+        finalists.forEach(f => {
+            const parsed = this._readLaunchInputsForCompany(f.cid, companies);
+            if (!parsed.empty && !parsed.error && parsed.launch) {
+                fc.launches = fc.launches || {};
+                fc.launches[f.cid] = parsed.launch;
+                changed = true;
+            }
+        });
+        this._captureStep3SelectionsFromDOM(fc);
+        return changed;
+    },
+
+    prefillContestCost(cid) {
+        const co = state.data?.companies?.[cid];
+        if (!co) return;
+        const flights = Array.isArray(co.flightTests) ? co.flightTests : [];
+        let cost = null;
+        if (flights.length > 0) {
+            const lastF = flights[flights.length - 1];
+            const cVal = Number(lastF.costEurV ?? lastF.cost);
+            if (!isNaN(cVal) && cVal > 0) cost = cVal;
+        }
+        if (cost === null && typeof state.calculateBomCost === 'function') {
+            const bomC = Number(state.calculateBomCost(co));
+            if (!isNaN(bomC) && bomC > 0) cost = bomC;
+        }
+        if (cost === null) {
+            return this.notify("Esta startup no tiene coste de vuelo ni BOM registrado todavía.", "info");
+        }
+        const el = document.getElementById(`contest-cost-${cid}`);
+        if (el) {
+            el.value = cost.toFixed(2);
+            this.previewContestEfficiency(cid);
+            this.notify(`↩ Coste precargado (${cost.toFixed(2)} €v).`, "info");
+        }
+    },
+
     saveContestLaunch(cid) {
         if (!this.checkCoordinatorAccess()) return false;
         const fc = this.getContestState();
@@ -335,7 +377,7 @@ Object.assign(ui, {
             return false;
         }
 
-        this._captureStep3SelectionsFromDOM(fc);
+        this._captureStep2And3FromDOM(fc);
         fc.launches[cid] = parsed.launch;
         this.persistContestState(fc);
         if (typeof telemetry !== 'undefined' && telemetry.log) {
@@ -374,6 +416,7 @@ Object.assign(ui, {
             return false;
         }
 
+        this._captureStep3SelectionsFromDOM(fc);
         Object.assign(fc.launches, updates);
         this.persistContestState(fc);
         this.notify(`🚀 ${count} lanzamiento(s) oficiales guardados y calculados.`, "success");
@@ -562,10 +605,15 @@ Object.assign(ui, {
         }
     },
 
-    openContestProjectorModal(tab = 'launches') {
+    openContestProjectorModal(tab = 'launches', revealStep = null) {
         if (!this.isCoordinatorUser()) return;
-        this.contestProjectorTab = tab || 'launches';
         const fc = this.getContestState();
+        if (this._captureStep2And3FromDOM(fc)) {
+            this.persistContestState(fc);
+        }
+        this.contestProjectorTab = tab || 'launches';
+        if (revealStep !== null) this.contestRevealStep = revealStep;
+        else if (this.contestRevealStep === undefined) this.contestRevealStep = 0;
         const finalists = this.getContestActiveFinalistsList(fc);
         const ranked = this.getContestRankedLaunches(fc);
         const companies = state.data?.companies || {};
@@ -577,11 +625,13 @@ Object.assign(ui, {
         };
 
         const draftWarning = !fc.published
-            ? `<div class="bg-amber-400/15 border border-amber-400 p-3 text-xs text-amber-300 font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
-                    <span>🔒 MODO BORRADOR PRIVADO DE GALA: visible únicamente en esta pantalla docente/proyector; oculto para el alumnado.</span>
+            ? `<div class="bg-amber-400/15 border border-amber-400 px-3 py-1.5 text-[11px] text-amber-300 font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
+                    <span>🔒 Borrador privado (oculto al alumnado hasta publicar)</span>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen();}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">🖥️ Pantalla Completa</button>
                </div>`
-            : `<div class="bg-mars-green/15 border border-mars-green p-3 text-xs text-mars-green font-bold uppercase">
+            : `<div class="bg-mars-green/15 border border-mars-green px-3 py-1.5 text-xs text-mars-green font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
                     <span>🟢 VEREDICTO OFICIAL PROCLAMADO AL CENTRO (19/05/2027)</span>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen();}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">🖥️ Pantalla Completa</button>
                </div>`;
 
         let bodyContent = '';
@@ -609,23 +659,35 @@ Object.assign(ui, {
             const l2 = p2 ? fc.launches?.[p2.id] : null;
             const l3 = p3 ? fc.launches?.[p3.id] : null;
 
-            const podiumCard = (rankLabel, co, launch, hex) => `
-                <div class="bg-slate-950 p-5 border-2 rounded text-center" style="border-color: ${hex};">
+            const rev = Number(this.contestRevealStep || 0);
+            const podiumCard = (rankLabel, co, launch, hex, visible) => `
+                <div class="bg-slate-950 p-5 border-2 rounded text-center transition-all" style="border-color: ${visible ? hex : '#1e293b'};">
                     <span class="text-xs font-black uppercase tracking-widest block mb-2" style="color: ${hex};">${rankLabel}</span>
-                    <div class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase break-words">
-                        ${co ? this.escapeHTML(co.name) : 'Pendiente'}
+                    <div class="text-xl sm:text-3xl font-orbitron font-black text-white uppercase break-words">
+                        ${visible ? (co ? this.escapeHTML(co.name) : 'Pendiente') : '🔒 ???'}
                     </div>
-                    ${co ? `<span class="text-xs font-mono text-slate-300 block mt-1">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>` : ''}
-                    ${launch && launch.efficiency !== null && launch.efficiency !== undefined
+                    ${(visible && co) ? `<span class="text-xs font-mono text-slate-300 block mt-1">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>` : ''}
+                    ${(visible && launch && launch.efficiency !== null && launch.efficiency !== undefined)
                         ? `<div class="mt-3 pt-2 border-t border-slate-800 font-mono text-sm font-black tabular-nums" style="color: ${hex};">E = ${Number(launch.efficiency).toFixed(4)} mm/€v</div>`
                         : ''}
                 </div>`;
 
+            const revealControls = `
+            <div class="flex flex-wrap items-center gap-2 bg-slate-900/90 border border-slate-700 p-2.5 rounded">
+                <span class="text-[11px] font-mono text-slate-300 uppercase mr-1">🎬 Suspense Gala:</span>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 1)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=1?'bg-amber-700 text-white':'bg-slate-800 text-amber-300 border border-amber-500/40'}">🥉 Revelar 3º</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 2)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=2?'bg-slate-300 text-black':'bg-slate-800 text-slate-200 border border-slate-600'}">🥈 Revelar 2º</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 3)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=3?'bg-amber-400 text-black':'bg-slate-800 text-amber-400 border border-amber-400/60'}">🏆 Revelar 1º Gold</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 4)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=4?'bg-mars-green text-black':'bg-slate-800 text-mars-cyan border border-mars-cyan/50'}">🎖️ Revelar 5 Roles</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 0)" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase bg-black border border-slate-700 text-slate-400 hover:text-white rounded-sm">🔒 Ocultar</button>
+            </div>`;
+
             bodyContent = `
+                ${revealControls}
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-                    ${podiumCard('🏆 1º TROFEO «MARSKET GOLD»', p1, l1, '#FFD700')}
-                    ${podiumCard('🥈 2º PUESTO ABSOLUTO', p2, l2, '#E2E8F0')}
-                    ${podiumCard('🥉 3º PUESTO ABSOLUTO', p3, l3, '#CD7F32')}
+                    ${podiumCard('🏆 1º TROFEO «MARSKET GOLD»', p1, l1, '#FFD700', rev >= 3)}
+                    ${podiumCard('🥈 2º PUESTO ABSOLUTO', p2, l2, '#E2E8F0', rev >= 2)}
+                    ${podiumCard('🥉 3º PUESTO ABSOLUTO', p3, l3, '#CD7F32', rev >= 1)}
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-5">
                     ${awardsDef.ROLE_AWARDS.map(item => {
@@ -635,8 +697,8 @@ Object.assign(ui, {
                         <div class="bg-slate-950 border border-slate-700 p-4 rounded" style="border-left: 4px solid ${item.colorHex};">
                             <span class="text-xs font-mono font-bold uppercase block mb-1" style="color: ${item.colorHex};">${item.emoji} ${this.escapeHTML(item.roleLabel)}</span>
                             <div class="text-xs text-slate-300 font-bold uppercase mb-2">${this.escapeHTML(item.title)}</div>
-                            <div class="text-base font-orbitron font-black ${wCo ? 'text-white' : 'text-slate-500'} uppercase">
-                                ${wCo ? `${this.escapeHTML(wCo.name)} (Clase ${this.escapeHTML(wCo.classGroup || 'A')})` : 'Pendiente de asignación'}
+                            <div class="text-base font-orbitron font-black ${rev >= 4 && wCo ? 'text-white' : 'text-slate-500'} uppercase">
+                                ${rev >= 4 ? (wCo ? `${this.escapeHTML(wCo.name)} (Clase ${this.escapeHTML(wCo.classGroup || 'A')})` : 'Pendiente de asignación') : '🔒 ???'}
                             </div>
                         </div>`;
                     }).join('')}
@@ -712,6 +774,9 @@ Object.assign(ui, {
     exportContestAwardsPDF() {
         if (!this.checkCoordinatorAccess()) return;
         const fc = this.getContestState();
+        if (this._captureStep2And3FromDOM(fc)) {
+            this.persistContestState(fc);
+        }
         const companies = state.data?.companies || {};
         const awardsDef = this.getContestAwardsDef();
         const ranked = this.getContestRankedLaunches(fc);
@@ -898,6 +963,59 @@ Object.assign(ui, {
         }
     },
 
+    exportContestDiplomasPDF() {
+        if (!this.checkCoordinatorAccess()) return;
+        const fc = this.getContestState();
+        if (this._captureStep2And3FromDOM(fc)) {
+            this.persistContestState(fc);
+        }
+        const companies = state.data?.companies || {};
+        const awardsDef = this.getContestAwardsDef();
+        const pages = [];
+        const goldCo = fc.podium?.first ? companies[fc.podium.first] : null;
+        pages.push({
+            badge: '🏆 CAMPEÓN ABSOLUTO · FASE V',
+            title: 'Trofeo «MarsKet Gold»',
+            subtitle: 'Campeón Absoluto del Concurso Final Aeroespacial',
+            winner: goldCo ? `${goldCo.name} (Clase ${goldCo.classGroup || 'A'})` : 'Por designar',
+            color: '#b45309'
+        });
+        awardsDef.ROLE_AWARDS.forEach(a => {
+            const wCo = fc.roleAwards?.[a.id] ? companies[fc.roleAwards[a.id]] : null;
+            pages.push({
+                badge: `${a.emoji} GALARDÓN DE EXCELENCIA · ${a.roleLabel}`,
+                title: a.title,
+                subtitle: 'Concurso Final MARS-KET 2.0 (19/05/2027)',
+                winner: wCo ? `${wCo.name} (Clase ${wCo.classGroup || 'A'})` : 'Por designar',
+                color: '#0f172a'
+            });
+        });
+
+        const pagesHtml = pages.map((p, idx) => `
+            <div style="page-break-after:${idx < pages.length - 1 ? 'always' : 'auto'}; border:4px double #0f172a; padding:26mm 20mm; text-align:center; min-height:170mm; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">
+                <div>
+                    <p style="font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#475569; margin:0 0 8px;">Colegio Miravalles-El Redín · Proyecto MARS-KET 2.0</p>
+                    <span style="display:inline-block; padding:4px 12px; border:1px solid ${p.color}; color:${p.color}; font-size:11px; font-weight:800; text-transform:uppercase;">${this.escapeHTML(p.badge)}</span>
+                    <h1 style="font-size:28px; font-weight:900; margin:18px 0 6px; color:#0f172a; text-transform:uppercase;">${this.escapeHTML(p.title)}</h1>
+                    <p style="font-size:13px; color:#475569; margin:0;">${this.escapeHTML(p.subtitle)}</p>
+                </div>
+                <div style="margin:24px 0; padding:18px; border-top:2px solid #cbd5e1; border-bottom:2px solid #cbd5e1;">
+                    <p style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#64748b; margin:0 0 8px;">Se otorga a la startup:</p>
+                    <p style="font-size:30px; font-weight:900; color:${p.color}; margin:0; text-transform:uppercase;">${this.escapeHTML(p.winner)}</p>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:11px; color:#334155; padding-top:10px;">
+                    <span>Pamplona, 19 de mayo de 2027</span>
+                    <span style="border-top:1px solid #334155; padding-top:4px; min-width:55mm;">Coordinación General MARS-KET</span>
+                </div>
+            </div>`).join('');
+
+        const docHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Diplomas Fase V — MARS-KET 2.0</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Arial,sans-serif;background:#fff;color:#0f172a;margin:0;}</style></head><body>${pagesHtml}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script></body></html>`;
+        this._lastContestDocHtml = docHtml;
+        const win = window.open('', '_blank');
+        if (win) { win.document.open(); win.document.write(docHtml); win.document.close(); }
+        else { this.openPrintContestWindow(); }
+    },
+
     renderAdminContest() {
         if (!this.isCoordinatorUser()) {
             const summaryHtml = typeof this.renderContestNewsShowcase === 'function'
@@ -998,9 +1116,12 @@ Object.assign(ui, {
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
                     <label for="contest-cost-${this.escapeAttr(item.cid)}" class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste (€v)</label>
-                    <input type="number" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" min="0.01" step="0.01" placeholder="Ej: 450"
-                        oninput="ui.previewContestEfficiency('${this.escapeAttr(item.cid)}')"
-                        class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
+                    <div class="flex flex-col gap-1">
+                        <input type="number" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" min="0.01" step="0.01" placeholder="Ej: 450"
+                            oninput="ui.previewContestEfficiency('${this.escapeAttr(item.cid)}')"
+                            class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
+                        <button type="button" onclick="ui.prefillContestCost('${this.escapeAttr(item.cid)}')" class="min-h-[44px] md:min-h-[28px] px-2 py-0.5 text-[10px] font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o BOM">↩ Traer BOM/Vuelo</button>
+                    </div>
                 </td>
                 <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0">
                     <span class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold">Eficiencia E (mm/€v):</span>
@@ -1067,7 +1188,11 @@ Object.assign(ui, {
                         </button>
                         <button type="button" onclick="ui.exportContestAwardsPDF()"
                             class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-slate-600 text-white hover:border-white font-bold text-xs uppercase transition-all">
-                            🖨️ Imprimir Podio / Galardones
+                            🖨️ Imprimir Acta
+                        </button>
+                        <button type="button" onclick="ui.exportContestDiplomasPDF()"
+                            class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase transition-all">
+                            🏅 6 Diplomas
                         </button>
                         ${fc.published ? `
                             <button type="button" onclick="ui.confirmToggleContestPublished(false)"

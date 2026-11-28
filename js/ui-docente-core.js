@@ -137,10 +137,14 @@ Object.assign(ui, {
         const teacherRole = String(state.user?.role || '');
         const isCoord = teacherRole.startsWith('COORD');
         const isFyq = teacherRole === 'FYQ';
+        const isLen = teacherRole === 'LEN';
+        const isLye = teacherRole === 'LYE';
         const getScopedPending = (s) => {
             if (!s) return 0;
             if (isCoord) return Number(s.totalPending || 0);
             if (isFyq) return Number(s.pendingAesa || 0);
+            if (isLen) return Number(s.pendingPressReleases || 0);
+            if (isLye) return Number(s.pendingMkt || 0);
             return 0;
         };
         const classes = [
@@ -156,10 +160,25 @@ Object.assign(ui, {
 
         const global = stats['ALL'] || { companyCount: 0, totalPending: 0, deliveredDeliverables: 0, criticalBalanceCount: 0 };
         const globalPending = getScopedPending(global);
+        const companiesMap = state.data.companies || {};
+        const getSubjectPendingForClass = (clsKey) => {
+            if (isCoord || typeof this.getPendingEvalDocsForSubject !== 'function') return null;
+            return Object.values(companiesMap).reduce((sum, coItem) => {
+                if (!coItem || (clsKey !== 'ALL' && (coItem.classGroup || 'A') !== clsKey)) return sum;
+                if (teacherRole === 'ING') {
+                    const g = coItem.grades?.ING;
+                    return sum + ((g && g.final !== null && g.final !== undefined) ? 0 : 1);
+                }
+                return sum + (this.getPendingEvalDocsForSubject(coItem, teacherRole).pendingCount || 0);
+            }, 0);
+        };
 
         const pillsHtml = classes.map(c => {
             const s = stats[c.key] || { companyCount: 0, totalPending: 0, deliveredDeliverables: 0, criticalBalanceCount: 0 };
             const scopedPend = getScopedPending(s);
+            const subjPend = getSubjectPendingForClass(c.key);
+            const docCountDisplay = subjPend !== null ? subjPend : s.deliveredDeliverables;
+            const docCountTitle = subjPend !== null ? `${subjPend} entrega(s) pendiente(s) de calificar en ${teacherRole}` : `${s.deliveredDeliverables} entregas realizadas`;
             const isSelected = (currentCls === c.key);
             
             const borderBg = isSelected
@@ -181,7 +200,7 @@ Object.assign(ui, {
                 </div>
                 <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
                     ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1.5 py-0.5 rounded text-[10px] font-black font-mono animate-pulse" title="${scopedPend} trámite(s) pendiente(s) de tu competencia">⚠️ ${scopedPend}</span>` : ''}
-                    <span class="text-[10px] text-cyan-300 font-mono" title="${s.deliveredDeliverables} entregas realizadas">📄 ${s.deliveredDeliverables}</span>
+                    <span class="text-[10px] text-cyan-300 font-mono" title="${docCountTitle}">📄 ${docCountDisplay}</span>
                     ${isCoord && s.criticalBalanceCount > 0 ? `<span class="bg-red-950/80 text-red-400 border border-red-500/50 px-1 py-0.5 rounded text-[10px] font-mono font-bold" title="${s.criticalBalanceCount} empresa(s) con saldo crítico <300€v">💸 ${s.criticalBalanceCount}</span>` : ''}
                     ${s.bottleneckCount > 0 ? `<span class="bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1 py-0.5 rounded text-[10px] font-mono font-bold animate-pulse" title="${s.bottleneckCount} empresa(s) en riesgo de plazo (<50% fase a ≤3d)">⏰ ${s.bottleneckCount}</span>` : ''}
                 </div>
@@ -215,6 +234,7 @@ Object.assign(ui, {
         this.adminContractsClassFilter = cls;
         this.selectedKeychainClass = cls;
         this.telemetryClassFilter = cls;
+        this._snapshotSelectedClass = cls;
         this.revealedPinCompanyIds = {};
         this.render();
     },
@@ -229,6 +249,10 @@ Object.assign(ui, {
         }
         this.currentClassFilter = coClass;
         this.evalClassFilter = coClass;
+        this.adminContractsClassFilter = coClass;
+        this.selectedKeychainClass = coClass;
+        this.telemetryClassFilter = coClass;
+        this._snapshotSelectedClass = coClass;
         this.evalSelectedCo = cid;
         this.render();
     },
@@ -273,15 +297,17 @@ Object.assign(ui, {
             : (isFyqTeacher
                 ? Number(activeStats?.pendingAesa || 0)
                 : (isLenTeacher ? Number(activeStats?.pendingPressReleases || 0) : 0));
-        const pendingAuxAll = stats.ALL?.pendingAux || 0;
-        const pendingHrAll = stats.ALL?.pendingHR || 0;
+        const pendingAuxAll = activeStats?.pendingAux ?? stats.ALL?.pendingAux ?? 0;
+        const pendingHrAll = activeStats?.pendingHR ?? stats.ALL?.pendingHR ?? 0;
 
         let modeSwitchHtml = '';
         if (isCoord) {
+            if (this.adminMode === 'aula') this._lastAulaTab = currentTab;
+            else this._lastCoordTab = currentTab;
             modeSwitchHtml = `
             <div class="flex flex-wrap gap-2 mb-4 border-b border-cyan-500/30 pb-3" role="tablist">
                 <button type="button" role="tab" aria-selected="${this.adminMode === 'aula'}"
-                    onclick="ui.adminMode = 'aula'; ui.adminTab = 'eval'; ui.render();"
+                    onclick="ui.adminMode = 'aula'; ui.adminTab = ui._lastAulaTab || 'eval'; ui.render();"
                     class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
                         this.adminMode === 'aula'
                             ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.4)]'
@@ -290,7 +316,7 @@ Object.assign(ui, {
                     🏫 MODO AULA // CALIFICACIÓN DIARIA
                 </button>
                 <button type="button" role="tab" aria-selected="${this.adminMode === 'coord'}"
-                    onclick="ui.adminMode = 'coord'; ui.adminTab = 'startups'; ui.render();"
+                    onclick="ui.adminMode = 'coord'; ui.adminTab = ui._lastCoordTab || 'startups'; ui.render();"
                     class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
                         this.adminMode === 'coord'
                             ? 'bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.4)]'
@@ -395,16 +421,6 @@ Object.assign(ui, {
                     }">
                     💾 Copias de Seguridad (CDMON)
                 </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'hr'}"
-                    onclick="ui.adminTab = 'hr'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'hr'
-                            ? 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,85,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🕊️ Buzón HR Confidencial (DOC_2)</span>
-                    ${pendingHrAll > 0 ? `<span class="bg-white text-mars-magenta px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${pendingHrAll}</span>` : ''}
-                </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'telemetry'}"
                     onclick="ui.adminTab = 'telemetry'; ui.render();"
                     class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${
@@ -423,29 +439,12 @@ Object.assign(ui, {
                     }">
                     🛒 Gestión Catálogo
                 </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
-                    onclick="ui.adminTab = 'contracts'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${
-                        currentTab === 'contracts'
-                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    🤝 Auditoría de Contratos
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'contest'}"
-                    onclick="ui.adminTab = 'contest'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${
-                        currentTab === 'contest'
-                            ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    🏆 Concurso Final (Fase V)
-                </button>
             </div>
             `;
         }
 
-        wrapper.innerHTML = modeSwitchHtml + radarBarHtml + tabsHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
+        const hideRadar = (this.adminMode === 'coord' && ['settings', 'backups', 'catalog'].includes(currentTab));
+        wrapper.innerHTML = modeSwitchHtml + (hideRadar ? '' : radarBarHtml) + tabsHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
         try {
@@ -586,13 +585,16 @@ Object.assign(ui, {
                         <td class="p-2.5 text-white font-mono">Fase ${this.escapeHTML(ph)}${pr.resubmittedAfterTeacherReturn ? ' <span class="ml-1 px-1.5 py-0.5 bg-amber-500/20 border border-amber-400 text-amber-300 text-[10px] font-bold">REENVIADA</span>' : ''}</td>
                         <td class="p-2.5 text-slate-300 font-mono">${this.escapeHTML(dateFormatted)}</td>
                         <td class="p-2.5">
-                            <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
-                                📄 Abrir DOC_15 ↗
-                            </a>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
+                                    📄 Abrir DOC_15 ↗
+                                </a>
+                                ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}
+                            </div>
                         </td>
                         <td class="p-2.5">
                             <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="ui.adminTab='eval'; ui.coordEvalView='LEN'; ui.evalSelectedCo='${this.escapeAttr(cid)}'; ui.render();" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
+                                <button type="button" onclick="ui.coordEvalView='LEN'; ui.goToCompanyEval('${this.escapeAttr(cid)}');" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
                                     📝 Evaluar en LEN
                                 </button>
                                 ${isCoord ? `
@@ -619,9 +621,9 @@ Object.assign(ui, {
             ${count === 0 ? `
                 <p class="text-xs text-slate-400 font-mono">No hay Notas de Prensa (DOC_15) pendientes de revisión en el filtro actual.</p>
             ` : `
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800/80">
                     <table class="w-full text-left border-collapse">
-                        <thead>
+                        <thead class="sticky top-0 bg-slate-950 z-10">
                             <tr class="border-b border-slate-700 text-[10px] font-mono text-slate-400 uppercase">
                                 <th class="p-2.5">Empresa</th>
                                 <th class="p-2.5">Fase</th>
