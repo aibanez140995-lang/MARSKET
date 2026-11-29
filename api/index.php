@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.79
+// Versión: v2.0.80
 
 declare(strict_types=1);
 
@@ -164,13 +164,57 @@ function normalizeCompanyDictsForJson(&$co): void {
     }
 }
 
+function stripDangerousUrlsRecursive(&$node): void {
+    if (!is_array($node)) return;
+    foreach ($node as $k => &$v) {
+        if (is_array($v)) {
+            stripDangerousUrlsRecursive($v);
+        } elseif (is_string($v) && is_string($k) && preg_match('/url$/i', $k)) {
+            $trimmed = ltrim($v);
+            if (preg_match('/^(javascript|vbscript|data\s*:\s*text\/html)/i', $trimmed)) {
+                $v = '';
+            }
+        }
+    }
+    unset($v);
+}
+
+function checkLoginRateLimit(PDO $pdo, string $key): bool {
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (k TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, reset_at INTEGER NOT NULL)");
+        $stmt = $pdo->prepare("SELECT fails, reset_at FROM login_attempts WHERE k = :k");
+        $stmt->execute([':k' => $key]);
+        $r = $stmt->fetch();
+        if ($r && (int)$r['reset_at'] > time() && (int)$r['fails'] >= 8) {
+            return false;
+        }
+    } catch (\Exception $e) {}
+    return true;
+}
+
+function recordLoginAttempt(PDO $pdo, string $key, bool $success): void {
+    try {
+        $now = time();
+        if ($success) {
+            $pdo->prepare("DELETE FROM login_attempts WHERE k = :k")->execute([':k' => $key]);
+            return;
+        }
+        $stmt = $pdo->prepare("SELECT fails, reset_at FROM login_attempts WHERE k = :k");
+        $stmt->execute([':k' => $key]);
+        $r = $stmt->fetch();
+        $fails = ($r && (int)$r['reset_at'] > $now) ? ((int)$r['fails'] + 1) : 1;
+        $resetAt = ($r && (int)$r['reset_at'] > $now) ? (int)$r['reset_at'] : ($now + 300);
+        $pdo->prepare("INSERT OR REPLACE INTO login_attempts (k, fails, reset_at) VALUES (:k, :f, :r)")->execute([':k' => $key, ':f' => $fails, ':r' => $resetAt]);
+    } catch (\Exception $e) {}
+}
+
 function verifySession(?PDO $pdo = null): array {
     $token = getAuthorizationToken();
     if (!$token) {
         return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
     }
 
-    if (hash_equals(MARS_TEACHER_MASTER_CODE, $token) || hash_equals('MASTER_MARS_2026', $token)) {
+    if (hash_equals(MARS_TEACHER_MASTER_CODE, $token)) {
         return ['authorized' => true, 'isCoordinator' => true, 'isTeacher' => true, 'role' => 'coordinador', 'isAdmin' => true];
     }
 
@@ -518,7 +562,7 @@ try {
             $serverETag = 'W/"v-' . $version . '-' . $cu . '-' . $readerScope . '"';
             $clientETag = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
 
-            if (!$isVipReader && $clientETag === $serverETag) {
+            if ($clientETag === $serverETag) {
                 http_response_code(304);
                 header('ETag: ' . $serverETag);
                 header('Cache-Control: private, no-cache');
@@ -851,6 +895,12 @@ try {
                     echo json_encode(['verified' => false, 'error' => 'INVALID_CREDENTIALS_PARAMS'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                $rlKey = 'S:' . $coId . ':' . $role . ':' . ($_SERVER['REMOTE_ADDR'] ?? '');
+                if (!checkLoginRateLimit($pdo, $rlKey)) {
+                    http_response_code(429);
+                    echo json_encode(['verified' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
 
                 $stmt = $pdo->prepare("
                     SELECT 
@@ -895,7 +945,8 @@ try {
                         $expectedPin = '1234';
                     }
                     $authStamp = (int)($row['auth_stamp'] ?? 0);
-                    $verified = ($expectedPin !== '' && $expectedPin === $pinAttempt);
+                    $verified = ($expectedPin !== '' && hash_equals($expectedPin, $pinAttempt));
+                    recordLoginAttempt($pdo, $rlKey, $verified);
 
                     if ($verified) {
                         try {
@@ -962,6 +1013,12 @@ try {
                     echo json_encode(['verified' => false, 'error' => 'INVALID_TEACHER_ROLE'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                $rlKeyT = 'T:' . $role . ':' . ($_SERVER['REMOTE_ADDR'] ?? '');
+                if (!checkLoginRateLimit($pdo, $rlKeyT)) {
+                    http_response_code(429);
+                    echo json_encode(['verified' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
 
                 $stmt = $pdo->prepare("
                     SELECT 
@@ -986,7 +1043,8 @@ try {
                 $dbPin = $row ? $row['pin'] : null;
                 $expectedPin = !empty($dbPin) ? trim((string)$dbPin) : ($defaultTeacherPins[$role] ?? '');
                 $pinStamp = (int)($row['pin_stamp'] ?? 0);
-                $verified = ($expectedPin !== '' && $expectedPin === $pinAttempt);
+                $verified = ($expectedPin !== '' && hash_equals($expectedPin, $pinAttempt));
+                recordLoginAttempt($pdo, $rlKeyT, $verified);
 
                 http_response_code($verified ? 200 : 401);
                 echo json_encode([
@@ -1022,6 +1080,72 @@ try {
                 exit;
             }
 
+            // Acción: Restaurar backup nativo directamente en SQLite (preserva authVault y PINs)
+            if ($action === 'restore_server_backup') {
+                $authBackup = verifySession($pdo);
+                if (empty($authBackup['isCoordinator'])) {
+                    http_response_code(403);
+                    echo json_encode(['error' => 'UNAUTHORIZED_BACKUP', 'message' => 'Solo Coordinación puede restaurar backups del servidor.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $backupId = (string)($payload['backupId'] ?? 'backup_daily');
+                if (!preg_match('/^backup_(daily|weekly_\d{4}-\d{2}-\d{2})$/', $backupId)) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_BACKUP_ID', 'message' => 'Identificador de backup no válido.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                beginImmediateTx($pdo);
+                $bkStmt = $pdo->prepare("SELECT data FROM state WHERE id = :id");
+                $bkStmt->execute([':id' => $backupId]);
+                $bkRow = $bkStmt->fetch();
+                if (!$bkRow || empty($bkRow['data'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'BACKUP_NOT_FOUND', 'message' => 'No existe esa copia de seguridad en el servidor.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $bkData = json_decode($bkRow['data'], true);
+                $currRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                $currData = ($currRow && !empty($currRow['data'])) ? json_decode($currRow['data'], true) : [];
+                if (!is_array($bkData)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(500);
+                    echo json_encode(['error' => 'CORRUPT_BACKUP', 'message' => 'El backup está dañado.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $nowMs = round(microtime(true) * 1000);
+                $newVersion = max((int)($currData['version'] ?? 1), (int)($bkData['version'] ?? 1)) + 1;
+                $newEpoch = max((int)($currData['resetEpoch'] ?? 0), (int)($bkData['resetEpoch'] ?? 0)) + 1;
+                $bkData['version'] = $newVersion;
+                $bkData['resetEpoch'] = $newEpoch;
+                $bkData['lastUpdated'] = $nowMs;
+                $bkData['sharedUpdatedAt'] = $nowMs;
+                $saveBkStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
+                $saveBkStmt->execute([':data' => json_encode($bkData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                $pdo->exec("DELETE FROM company_state");
+                if (!empty($bkData['companies']) && is_array($bkData['companies'])) {
+                    $coStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :version, :updated_at)");
+                    foreach ($bkData['companies'] as $bCid => $bCo) {
+                        if (!is_array($bCo)) continue;
+                        $coStmt->execute([
+                            ':cid' => $bCid,
+                            ':data' => json_encode($bCo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                            ':version' => $newVersion,
+                            ':updated_at' => (int)($bCo['updatedAt'] ?? $nowMs)
+                        ]);
+                    }
+                }
+                commitTx($pdo);
+                echo json_encode([
+                    'success' => true,
+                    'version' => $newVersion,
+                    'resetEpoch' => $newEpoch,
+                    'sharedUpdatedAt' => $nowMs,
+                    'message' => 'Backup restaurado en servidor con éxito.'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
             // Guardado de Estado: Autorización y Particionado Zero-Trust (v1.1.25)
             $auth = verifySession($pdo);
             if (!empty($auth['isVip'])) {
@@ -1054,6 +1178,18 @@ try {
                 $currentState = [];
             }
             ensureTestCompaniesInState($currentState);
+
+            // Época de sesión obsoleta (ej. tras restauración de backup o reset en Coordinación) -> 409 EPOCH_MISMATCH
+            if (($payload['action'] ?? '') !== 'restore_backup' && isset($payload['resetEpoch']) && is_numeric($payload['resetEpoch']) && !empty($currentState['resetEpoch']) && (int)$payload['resetEpoch'] < (int)$currentState['resetEpoch']) {
+                rollbackQuietly($pdo);
+                http_response_code(409);
+                echo json_encode([
+                    'error' => 'EPOCH_MISMATCH',
+                    'serverEpoch' => (int)$currentState['resetEpoch'],
+                    'message' => 'El servidor ha restaurado una nueva época. Sincronizando datos...'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
 
             // Reseteo destructivo reservado exclusivamente a roles COORD_*
             if ((($payload['action'] ?? '') === 'reset' || (!empty($payload['resetEpoch']) && !empty($currentState['resetEpoch']) && (int)$payload['resetEpoch'] !== (int)$currentState['resetEpoch'])) && !$isCoord) {
@@ -1231,22 +1367,22 @@ try {
                     $payload['pendingCustom'] = array_values(array_merge($otherPc, $ownPc));
                 }
                 if ($studentCoId && isset($currentState['companies']) && is_array($currentState['companies'])) {
+                    foreach (array_keys($payload['companies'] ?? []) as $pCid) {
+                        if (!isset($currentState['companies'][$pCid])) {
+                            unset($payload['companies'][$pCid]);
+                        }
+                    }
                     foreach ($currentState['companies'] as $otherCid => $otherCo) {
                         if ($otherCid !== $studentCoId) {
                             $payload['companies'][$otherCid] = $otherCo;
                         } elseif (is_array($otherCo) && isset($payload['companies'][$studentCoId]) && is_array($payload['companies'][$studentCoId])) {
                             $incCo = &$payload['companies'][$studentCoId];
-                            foreach (['grades', 'sanctions', 'unlockAllContracts'] as $docField) {
+                            foreach (['grades', 'sanctions', 'unlockAllContracts', 'initialBalance', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt'] as $docField) {
                                 if (array_key_exists($docField, $otherCo)) {
                                     $incCo[$docField] = $otherCo[$docField];
+                                } else {
+                                    unset($incCo[$docField]);
                                 }
-                            }
-                            $sSpTs = (int)($otherCo['sponsorUpdatedAt'] ?? $otherCo['sponsorData']['updatedAt'] ?? 0);
-                            $lSpTs = (int)($incCo['sponsorUpdatedAt'] ?? $incCo['sponsorData']['updatedAt'] ?? 0);
-                            if (($sSpTs > 0 && $sSpTs >= $lSpTs) || (!empty($otherCo['sponsorAwarded']) && $lSpTs === 0)) {
-                                $incCo['sponsorAwarded'] = $otherCo['sponsorAwarded'] ?? null;
-                                if (array_key_exists('sponsorData', $otherCo)) $incCo['sponsorData'] = $otherCo['sponsorData'];
-                                if ($sSpTs > 0) $incCo['sponsorUpdatedAt'] = $sSpTs;
                             }
                             if (isset($otherCo['launchLicense']) && is_array($otherCo['launchLicense'])) {
                                 $sLic = $otherCo['launchLicense'];
@@ -1549,30 +1685,32 @@ try {
                 $payload['config'] = $incCfg;
             }
 
-            // Manejo de deletedCompanyIds (Lista negra persistente de startups eliminadas)
-            $allDeletedCompanyIds = array_values(array_unique(array_map('strval', array_merge(
-                is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : [],
-                is_array($payload['deletedCompanyIds'] ?? null) ? $payload['deletedCompanyIds'] : []
-            ))));
-            $payload['deletedCompanyIds'] = $allDeletedCompanyIds;
-            $currentState['deletedCompanyIds'] = $allDeletedCompanyIds;
+            // Manejo de deletedCompanyIds (Lista negra persistente de startups eliminadas; no aplicar al restaurar backup)
+            if (!$isRestoreBackup) {
+                $allDeletedCompanyIds = array_values(array_unique(array_map('strval', array_merge(
+                    is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : [],
+                    is_array($payload['deletedCompanyIds'] ?? null) ? $payload['deletedCompanyIds'] : []
+                ))));
+                $payload['deletedCompanyIds'] = $allDeletedCompanyIds;
+                $currentState['deletedCompanyIds'] = $allDeletedCompanyIds;
 
-            foreach ($allDeletedCompanyIds as $delCid) {
-                if (isset($currentState['companies'][$delCid])) {
-                    unset($currentState['companies'][$delCid]);
+                foreach ($allDeletedCompanyIds as $delCid) {
+                    if (isset($currentState['companies'][$delCid])) {
+                        unset($currentState['companies'][$delCid]);
+                    }
+                    if (isset($payload['companies'][$delCid])) {
+                        unset($payload['companies'][$delCid]);
+                    }
+                    if (isset($currentState['finalContest']) && is_array($currentState['finalContest'])) {
+                        purgeCompanyFromFinalContest($currentState['finalContest'], (string)$delCid);
+                    }
+                    if (isset($payload['finalContest']) && is_array($payload['finalContest'])) {
+                        purgeCompanyFromFinalContest($payload['finalContest'], (string)$delCid);
+                    }
+                    try {
+                        $pdo->prepare("DELETE FROM company_state WHERE company_id = :cid")->execute([':cid' => $delCid]);
+                    } catch (\Exception $e) {}
                 }
-                if (isset($payload['companies'][$delCid])) {
-                    unset($payload['companies'][$delCid]);
-                }
-                if (isset($currentState['finalContest']) && is_array($currentState['finalContest'])) {
-                    purgeCompanyFromFinalContest($currentState['finalContest'], (string)$delCid);
-                }
-                if (isset($payload['finalContest']) && is_array($payload['finalContest'])) {
-                    purgeCompanyFromFinalContest($payload['finalContest'], (string)$delCid);
-                }
-                try {
-                    $pdo->prepare("DELETE FROM company_state WHERE company_id = :cid")->execute([':cid' => $delCid]);
-                } catch (\Exception $e) {}
             }
 
             if (!$isRestoreBackup && isset($payload['companies']) && is_array($payload['companies'])) {
@@ -1630,26 +1768,45 @@ try {
             }
             ensureTestCompaniesInState($payload);
 
-            // Control Optimista Estricto de Concurrencia
+            // Control Optimista de Concurrencia: por empresa para alumnos (evita tormenta 409 entre 30 startups), global para docentes
             $serverVersion = isset($currentState['version']) ? (int)$currentState['version'] : 0;
             $incomingVersion = $payload['version'] ?? null;
+            $incomingCompanyVersion = $payload['companyVersion'] ?? null;
 
-            if (!$isRestoreBackup && (!is_numeric($incomingVersion) || (int)$incomingVersion <= $serverVersion)) {
-                rollbackQuietly($pdo);
-                http_response_code(409);
-                echo json_encode([
-                    'error' => 'CONFLICT',
-                    'serverVersion' => $serverVersion,
-                    'message' => 'Versión obsoleta o ausente. Conflicto de concurrencia detectado.'
-                ], JSON_UNESCAPED_UNICODE);
-                exit;
+            if (!$isRestoreBackup) {
+                $hasConflict = false;
+                if (!$isTeacher && !empty($studentCoId) && is_numeric($incomingCompanyVersion) && (int)$incomingCompanyVersion > 0) {
+                    $coVerStmt = $pdo->prepare("SELECT version FROM company_state WHERE company_id = :cid");
+                    $coVerStmt->execute([':cid' => (string)$studentCoId]);
+                    $coVerRow = $coVerStmt->fetch();
+                    $serverCoVer = $coVerRow ? (int)$coVerRow['version'] : 0;
+                    if ($serverCoVer > 0 && (int)$incomingCompanyVersion < $serverCoVer) {
+                        $hasConflict = true;
+                    }
+                } elseif (!is_numeric($incomingVersion) || (int)$incomingVersion <= $serverVersion) {
+                    $hasConflict = true;
+                }
+                if ($hasConflict) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode([
+                        'error' => 'CONFLICT',
+                        'serverVersion' => $serverVersion,
+                        'message' => 'Versión obsoleta o ausente. Conflicto de concurrencia detectado.'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
             }
+            unset($payload['companyVersion']);
 
             $nowMs = round(microtime(true) * 1000);
             $prevSharedUpdatedAt = (int)($currentState['sharedUpdatedAt'] ?? $currentState['lastUpdated'] ?? 0);
-            $sharedChanged = ($isTeacher || $isRestoreBackup);
+            $sharedChanged = $isRestoreBackup;
             if (!$sharedChanged) {
-                foreach (['b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents'] as $sharedKey) {
+                $sharedKeysToCheck = $isTeacher
+                    ? ['config', 'catalog', 'news', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents', 'finalContest', 'realCompanyLogos']
+                    : ['b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents'];
+                foreach ($sharedKeysToCheck as $sharedKey) {
                     $prevJson = json_encode($currentState[$sharedKey] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     $nextJson = json_encode($payload[$sharedKey] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     if ($prevJson !== $nextJson) {
@@ -1661,6 +1818,7 @@ try {
             $payload['sharedUpdatedAt'] = $sharedChanged ? $nowMs : $prevSharedUpdatedAt;
             $payload['version'] = $serverVersion + 1;
             $payload['lastUpdated'] = $nowMs;
+            stripDangerousUrlsRecursive($payload);
             $jsonString = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
             $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
@@ -1692,16 +1850,38 @@ try {
             }
             commitTx($pdo);
 
+            // Auto-backup diario lazy + retención de últimos 4 backups semanales
+            if (!$isRestoreBackup) {
+                try {
+                    $bkCheck = $pdo->query("SELECT updated_at FROM state WHERE id = 'backup_daily'")->fetch();
+                    $bkAgeSec = $bkCheck && !empty($bkCheck['updated_at']) ? (time() - strtotime((string)$bkCheck['updated_at'])) : 999999;
+                    if ($bkAgeSec >= 86400) {
+                        $bkIns = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES (:id, :data, CURRENT_TIMESTAMP)");
+                        $bkIns->execute([':id' => 'backup_daily', ':data' => $jsonString]);
+                        $weeklyId = 'backup_weekly_' . date('Y-m-d', strtotime('monday this week'));
+                        $hasWeekly = $pdo->prepare("SELECT 1 FROM state WHERE id = :id");
+                        $hasWeekly->execute([':id' => $weeklyId]);
+                        if (!$hasWeekly->fetch()) {
+                            $bkIns->execute([':id' => $weeklyId, ':data' => $jsonString]);
+                            $pdo->exec("DELETE FROM state WHERE id LIKE 'backup_weekly_%' AND id NOT IN (SELECT id FROM state WHERE id LIKE 'backup_weekly_%' ORDER BY id DESC LIMIT 4)");
+                        }
+                    }
+                } catch (\Exception $e) {}
+            }
+
             $savedCfgUpdated = (int)($payload['config']['updatedAt'] ?? 0);
-            $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-' . ($isCoord ? 'coord' : 'pub') . '"';
+            $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : 'pub');
+            $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-' . $savedScope . '"';
             header('ETag: ' . $savedETag);
             header('Cache-Control: private, no-cache');
             header('Vary: X-Marsket-Auth');
             echo json_encode([
                 'success' => true,
                 'version' => $payload['version'],
+                'companyVersion' => (!$isTeacher && !empty($studentCoId)) ? (int)$payload['version'] : null,
                 'configUpdatedAt' => $savedCfgUpdated,
                 'sharedUpdatedAt' => $payload['sharedUpdatedAt'],
+                'serverTimeMs' => $nowMs,
                 'etag' => $savedETag
             ]);
             exit;
@@ -1823,6 +2003,18 @@ try {
         }
 
         $action = strtoupper((string)$payload['action']);
+        if (isset($payload['resetEpoch']) && is_numeric($payload['resetEpoch'])) {
+            $serverEpoch = (int)($pdo->query("SELECT COALESCE(json_extract(data, '$.resetEpoch'), 0) FROM state WHERE id = 'current'")->fetchColumn() ?: 0);
+            if ($serverEpoch > (int)$payload['resetEpoch']) {
+                http_response_code(409);
+                echo json_encode([
+                    'error' => 'EPOCH_MISMATCH',
+                    'serverEpoch' => $serverEpoch,
+                    'message' => 'El servidor ha restaurado una nueva época. Sincronizando datos...'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
         $inner = (isset($payload['payload']) && is_array($payload['payload'])) ? $payload['payload'] : $payload;
 
         $pdo->exec("
@@ -2208,7 +2400,7 @@ try {
                         }
                     }
                     unset($ord);
-                    if ($chargeEurV > 0 && empty($inner['skipLedger'])) {
+                    if ($chargeEurV > 0 && (!$isTeacherAdmin || empty($inner['skipLedger']))) {
                         $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
                         $txId = 'TX-' . $now . '-' . substr(md5((string)$inner['orderId'] . $now), 0, 5);
                         array_unshift($co['ledger'], [
@@ -2685,7 +2877,7 @@ try {
                 break;
 
             case 'GENERIC_PATCH':
-                $allowed = ['slogan', 'valueProposition', 'cart', 'votingMotions', 'flightTests', 'bom', 'brandApproval', 'pendingSlogan', 'pendingMission', 'brandStatus', 'executiveResolutions'];
+                $allowed = ['slogan', 'valueProposition', 'cart', 'votingMotions', 'flightTests', 'bom', 'pendingSlogan', 'pendingMission', 'executiveResolutions'];
                 foreach ($allowed as $k) {
                     if (isset($inner[$k])) {
                         $co[$k] = $inner[$k];
@@ -2730,13 +2922,14 @@ try {
             ':co_json' => json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ':lu' => $now
         ]);
-        $stmtGlobalMeta = $pdo->query("SELECT json_extract(data, '$.version') AS gv, json_extract(data, '$.config.updatedAt') AS cu FROM state WHERE id = 'current'");
+        $stmtGlobalMeta = $pdo->query("SELECT json_extract(data, '$.version') AS gv, json_extract(data, '$.config.updatedAt') AS cu, json_extract(data, '$.sharedUpdatedAt') AS su FROM state WHERE id = 'current'");
         $gMeta = $stmtGlobalMeta ? $stmtGlobalMeta->fetch() : null;
         $newGlobalVersion = (int)($gMeta['gv'] ?? 1);
         $cfgUpdAct = (int)($gMeta['cu'] ?? 0);
+        $sharedUpdAct = (int)($gMeta['su'] ?? 0);
         commitTx($pdo);
 
-        $coETag = 'W/"co-' . $cid . '-' . $newVersion . '-' . $now . '-' . $cfgUpdAct . '-g' . $newGlobalVersion . '"';
+        $coETag = 'W/"co-' . $cid . '-' . $newVersion . '-' . $now . '-' . $cfgUpdAct . '-s' . $sharedUpdAct . '"';
         header('Content-Type: application/json; charset=utf-8');
         header('ETag: ' . $coETag);
         echo json_encode([
@@ -3495,7 +3688,7 @@ try {
                 $ch = curl_init($url);
                 curl_setopt_array($ch, [
                     CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_FOLLOWLOCATION => false,
                     CURLOPT_MAXREDIRS => 4,
                     CURLOPT_TIMEOUT => $timeout,
                     CURLOPT_CONNECTTIMEOUT => 5,

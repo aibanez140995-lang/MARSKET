@@ -61,7 +61,15 @@ Object.assign(ui, {
         };
         lines.forEach(line => {
             const trimmed = line.trim();
-            if (/^[-•]\s+/.test(trimmed)) {
+            if (/^##\s+/.test(trimmed)) {
+                flushPara();
+                flushList();
+                blocks.push(`<h3 class="font-orbita-serif font-bold text-lg text-[#111111] mt-4 mb-1.5 border-b border-stone-200 pb-1">${formatInline(trimmed.replace(/^##\s+/, ''))}</h3>`);
+            } else if (/^>\s+/.test(trimmed)) {
+                flushPara();
+                flushList();
+                blocks.push(`<blockquote class="border-l-4 border-[#8B0000] bg-stone-100/80 pl-3.5 pr-3 py-2 italic text-stone-700 my-2.5 text-sm">${formatInline(trimmed.replace(/^>\s+/, ''))}</blockquote>`);
+            } else if (/^[-•]\s+/.test(trimmed)) {
                 flushPara();
                 listItems.push(formatInline(trimmed.replace(/^[-•]\s+/, '')));
             } else if (trimmed === '') {
@@ -94,6 +102,16 @@ Object.assign(ui, {
             const inner = selected || 'texto en cursiva';
             insert = `*${inner}*`;
             cursorOffset = selected ? insert.length : 1;
+        } else if (mode === 'heading') {
+            const prefix = (start > 0 && val[start - 1] !== '\n') ? '\n## ' : '## ';
+            const inner = selected || 'Subtítulo de sección';
+            insert = `${prefix}${inner}`;
+            cursorOffset = insert.length;
+        } else if (mode === 'quote') {
+            const prefix = (start > 0 && val[start - 1] !== '\n') ? '\n> ' : '> ';
+            const inner = selected || 'Cita destacada';
+            insert = `${prefix}${inner}`;
+            cursorOffset = insert.length;
         } else if (mode === 'list') {
             if (selected) {
                 insert = selected.split('\n').map(l => l.trim() ? (l.trim().startsWith('- ') ? l.trim() : `- ${l.trim()}`) : '').join('\n');
@@ -108,16 +126,19 @@ Object.assign(ui, {
         ta.focus();
         const pos = start + cursorOffset;
         ta.setSelectionRange(pos, pos);
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
     },
 
     renderOrbitaFormatToolbar(textareaId) {
         const idAttr = this.escapeAttr(textareaId);
         return `
             <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'bold')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-bold rounded transition-colors" title="Negrita: **texto**">**B** Negrita</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'italic')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] italic rounded transition-colors" title="Cursiva: *texto*">*I* Cursiva</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'bold')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-bold rounded transition-colors" title="Negrita (Ctrl+B): **texto**">**B** Negrita</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'italic')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] italic rounded transition-colors" title="Cursiva (Ctrl+I): *texto*">*I* Cursiva</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'heading')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono font-bold rounded transition-colors" title="Subtítulo: ## texto">H2 Subtítulo</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'quote')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-serif rounded transition-colors" title="Cita destacada: > texto">❝ Cita</button>
                 <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'list')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono rounded transition-colors" title="Lista: - elemento">- Lista</button>
-                <span class="text-[10px] font-mono text-slate-400 ml-1">**negrita** · *cursiva* · - lista</span>
+                <span class="text-[10px] font-mono text-slate-400 ml-1 hidden sm:inline">Ctrl+B · Ctrl+I · ## subtítulo · &gt; cita · - lista</span>
             </div>
         `;
     },
@@ -285,20 +306,174 @@ Object.assign(ui, {
     async autoTranslateText(text, from = 'es', to = 'en') {
         const clean = String(text || '').trim();
         if (!clean || from === to) return clean;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
         try {
             const resp = await fetch('/api/news/translate', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: clean, from, to })
+                body: JSON.stringify({ text: clean, from, to }),
+                signal: controller ? controller.signal : undefined
             });
             if (resp.ok) {
                 const data = await resp.json();
                 if (data && typeof data.translatedText === 'string' && data.translatedText.trim() !== '') {
+                    this._lastTranslateFailed = false;
                     return data.translatedText.trim();
                 }
             }
-        } catch (e) {}
+        } catch (e) {} finally {
+            if (timeoutId) clearTimeout(timeoutId);
+        }
+        this._lastTranslateFailed = true;
         return clean;
+    },
+
+    async translateOrbitaEditorToEnglish(prefix) {
+        if (this.acquireActionLock && !this.acquireActionLock(`orbita-translate-${prefix}`, 2000)) return;
+        const title = (document.getElementById(`${prefix}-title`)?.value || '').trim();
+        const subtitle = (document.getElementById(`${prefix}-subtitle`)?.value || '').trim();
+        const body = (document.getElementById(`${prefix}-body`)?.value || '').trim();
+        if (!title && !body) return this.notify("Escribe primero el titular o cuerpo en español para traducir.", "warning");
+        const btn = document.getElementById(`${prefix}-btn-translate`);
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Traduciendo ES → EN...'; }
+        try {
+            this._lastTranslateFailed = false;
+            const [tEn, sEn, bEn] = await Promise.all([
+                title ? this.autoTranslateText(title, 'es', 'en') : Promise.resolve(''),
+                subtitle ? this.autoTranslateText(subtitle, 'es', 'en') : Promise.resolve(''),
+                body ? this.autoTranslateText(body, 'es', 'en') : Promise.resolve('')
+            ]);
+            const elT = document.getElementById(`${prefix}-title-en`);
+            const elS = document.getElementById(`${prefix}-subtitle-en`);
+            const elB = document.getElementById(`${prefix}-body-en`);
+            if (elT && tEn) elT.value = tEn;
+            if (elS && sEn) elS.value = sEn;
+            if (elB && bEn) elB.value = bEn;
+            this.updateOrbitaEditorMetrics(prefix);
+            if (this._lastTranslateFailed) {
+                this.notify("⚠️ La traducción automática falló o expiró. Revisa la pestaña English antes de publicar.", "warning");
+            } else {
+                this.notify("✅ Traducción ES → EN completada. Puedes revisarla en la pestaña English.", "success");
+            }
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '🌐 Traducir ES → EN'; }
+        }
+    },
+
+    switchOrbitaEditorTab(prefix, tab) {
+        ['es', 'en', 'preview'].forEach(t => {
+            const pane = document.getElementById(`${prefix}-tab-${t}`);
+            const btn = document.getElementById(`${prefix}-tabbtn-${t}`);
+            if (pane) pane.classList.toggle('hidden', t !== tab);
+            if (btn) {
+                btn.className = t === tab
+                    ? 'min-h-[44px] px-4 py-1.5 bg-amber-400 text-black font-black text-xs uppercase rounded-t'
+                    : 'min-h-[44px] px-4 py-1.5 bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs uppercase rounded-t hover:text-white';
+            }
+        });
+        if (tab === 'preview') {
+            const prevEl = document.getElementById(`${prefix}-tab-preview`);
+            if (!prevEl) return;
+            const cat = (document.getElementById(`${prefix}-category`)?.value || 'ÓRBITA.').trim();
+            const title = (document.getElementById(`${prefix}-title`)?.value || '').trim() || 'Sin titular';
+            const sub = (document.getElementById(`${prefix}-subtitle`)?.value || '').trim();
+            const body = (document.getElementById(`${prefix}-body`)?.value || '').trim();
+            const imgData = (document.getElementById(`${prefix}-img-data`)?.value || '').trim();
+            const imgUrl = (document.getElementById(`${prefix}-img-url`)?.value || '').trim();
+            const clearChk = Boolean(document.getElementById(`${prefix}-clear-img`)?.checked);
+            const rawImg = clearChk ? '' : (imgData || imgUrl);
+            const imgSrc = rawImg ? this.getNewsImageSrc(rawImg) : '';
+            prevEl.innerHTML = `
+                <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto space-y-3">
+                    <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${this.escapeHTML(cat)}</span>
+                    <h2 class="font-orbita-serif font-black text-2xl sm:text-3xl leading-tight text-[#111111]">${this.escapeHTML(title)}</h2>
+                    ${sub ? `<p class="font-orbita-serif italic text-base text-stone-700 leading-snug border-l-2 border-stone-400 pl-3">${this.escapeHTML(sub)}</p>` : ''}
+                    ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="" class="w-full max-h-64 object-cover border border-stone-300 my-2">` : ''}
+                    <div class="font-orbita-serif text-[15px] leading-relaxed text-stone-800 space-y-3">
+                        ${this.formatOrbitaParagraphs(body, 'text-stone-800') || '<p class="italic text-stone-400">Escribe el cuerpo del artículo para ver la vista previa...</p>'}
+                    </div>
+                </article>
+            `;
+        }
+    },
+
+    updateOrbitaEditorMetrics(prefix) {
+        const title = (document.getElementById(`${prefix}-title`)?.value || '').trim();
+        const sub = (document.getElementById(`${prefix}-subtitle`)?.value || '').trim();
+        const body = (document.getElementById(`${prefix}-body`)?.value || '').trim();
+        const words = body ? body.split(/\s+/).filter(Boolean).length : 0;
+        const mins = Math.max(1, Math.round(words / 200));
+        const el = document.getElementById(`${prefix}-metrics`);
+        if (el) {
+            el.textContent = `Titular: ${title.length} car. · Entradilla: ${sub.length} car. · Cuerpo: ${words} palabras (${body.length} car., ~${mins} min lectura)`;
+        }
+        if (prefix === 'offnews') {
+            try {
+                if (title || sub || body) {
+                    sessionStorage.setItem('orbita_editor_autosave_offnews', JSON.stringify({
+                        title, subtitle: sub, body,
+                        titleEn: document.getElementById('offnews-title-en')?.value || '',
+                        subtitleEn: document.getElementById('offnews-subtitle-en')?.value || '',
+                        bodyEn: document.getElementById('offnews-body-en')?.value || '',
+                        savedAt: Date.now()
+                    }));
+                }
+            } catch (e) {}
+        }
+    },
+
+    restoreOrbitaAutosave() {
+        try {
+            const raw = sessionStorage.getItem('orbita_editor_autosave_offnews');
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            if (!d) return;
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+            setVal('offnews-title', d.title);
+            setVal('offnews-subtitle', d.subtitle);
+            setVal('offnews-body', d.body);
+            setVal('offnews-title-en', d.titleEn);
+            setVal('offnews-subtitle-en', d.subtitleEn);
+            setVal('offnews-body-en', d.bodyEn);
+            this.updateOrbitaEditorMetrics('offnews');
+            const banner = document.getElementById('offnews-autosave-banner');
+            if (banner) banner.classList.add('hidden');
+            this.notify("💾 Borrador temporal restaurado.", "success");
+        } catch (e) {}
+    },
+
+    discardOrbitaAutosave() {
+        try { sessionStorage.removeItem('orbita_editor_autosave_offnews'); } catch (e) {}
+        const banner = document.getElementById('offnews-autosave-banner');
+        if (banner) banner.classList.add('hidden');
+    },
+
+    handleOrbitaEditorKeydown(e, textareaId) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+            const k = String(e.key || '').toLowerCase();
+            if (k === 'b') { e.preventDefault(); this.insertOrbitaBodyFormat(textareaId, 'bold'); }
+            else if (k === 'i') { e.preventDefault(); this.insertOrbitaBodyFormat(textareaId, 'italic'); }
+        }
+    },
+
+    syncOrbitaSectionKicker(sectionId, prefix) {
+        const meta = this.getOrbitaSectionMeta(sectionId);
+        const catEl = document.getElementById(`${prefix}-category`);
+        const catEnEl = document.getElementById(`${prefix}-category-en`);
+        if (catEl && meta?.titleEs) catEl.value = meta.titleEs.toUpperCase();
+        if (catEnEl && meta?.titleEn) catEnEl.value = meta.titleEn.toUpperCase();
+    },
+
+    clearOrbitaEditorImage(prefix) {
+        const d = document.getElementById(`${prefix}-img-data`);
+        const u = document.getElementById(`${prefix}-img-url`);
+        const p = document.getElementById(`${prefix}-img-preview`);
+        const c = document.getElementById(`${prefix}-clear-img`);
+        if (d) d.value = '';
+        if (u) u.value = '';
+        if (p) { p.innerHTML = ''; p.classList.add('hidden'); }
+        if (c) c.checked = true;
     },
 
     async fetchSpaceflightWire(section = 'lanzamientos', force = false) {
@@ -622,11 +797,14 @@ Object.assign(ui, {
 
     modalPublishOfficialNews(prefillSnapi = null, defaultSection = null) {
         if (!this.canModeratePressReleases()) return this.notify("Acceso restringido a Coordinación y Lengua.", "error");
+        const isCoordOnly = this.isNewsCoordinator();
         const curEd = this.getOrbitaEditionNumber();
         const articleSections = this.getOrbitaSections().filter(s => s.kind === 'articles');
-        const initSec = articleSections.some(s => s.id === defaultSection)
-            ? defaultSection
-            : (articleSections.some(s => s.id === this.newsSectionTab) ? this.newsSectionTab : 'industria');
+        const initSec = isCoordOnly
+            ? (articleSections.some(s => s.id === defaultSection)
+                ? defaultSection
+                : (articleSections.some(s => s.id === this.newsSectionTab) ? this.newsSectionTab : 'industria'))
+            : 'marsket';
 
         const pTitleEs = prefillSnapi ? (prefillSnapi.titleEs || prefillSnapi.title || '') : '';
         const pTitleEn = prefillSnapi ? (prefillSnapi.title || '') : '';
@@ -635,44 +813,57 @@ Object.assign(ui, {
         const pSrcName = prefillSnapi ? (prefillSnapi.news_site || 'Spaceflight News') : 'Consejo Editorial AEE';
         const pSrcUrl = prefillSnapi ? (prefillSnapi.url || '') : '';
         const pImgUrl = prefillSnapi ? (prefillSnapi.image_url || '') : '';
+        let hasAutosave = false;
+        try { hasAutosave = Boolean(sessionStorage.getItem('orbita_editor_autosave_offnews')); } catch (e) {}
 
         const html = `
             <div class="space-y-4">
-                <div class="bg-slate-900/90 border border-slate-700 p-3 rounded">
-                    <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                        <span class="text-[11px] font-mono text-mars-cyan font-bold uppercase">Importador de Noticias Reales (Spaceflight News API v4)</span>
-                        <button type="button" onclick="ui.loadSnapiImporterList()" class="min-h-[44px] px-3 py-1 bg-cyan-950 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold uppercase hover:bg-cyan-900">Buscar en API</button>
+                ${hasAutosave && !prefillSnapi ? `
+                    <div id="offnews-autosave-banner" class="p-2.5 bg-amber-950/60 border border-amber-400 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="text-amber-200 font-bold">💾 Tienes un borrador temporal guardado de tu última redacción.</span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="ui.restoreOrbitaAutosave()" class="min-h-[44px] px-3 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded">Restaurar</button>
+                            <button type="button" onclick="ui.discardOrbitaAutosave()" class="min-h-[44px] px-3 py-1 bg-slate-800 text-slate-300 font-bold uppercase text-[11px] rounded">Descartar</button>
+                        </div>
                     </div>
-                    <input type="text" id="snapi-importer-query" value="rocket" placeholder="Ej: SpaceX, Artemis, NASA, ESA..." class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-xs text-white font-mono">
-                    <div id="snapi-importer-results" class="mt-2 space-y-1.5 max-h-40 overflow-y-auto"></div>
-                </div>
+                ` : ''}
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <details class="bg-slate-900/90 border border-slate-700 p-3 rounded">
+                    <summary class="cursor-pointer text-[11px] font-mono text-mars-cyan font-bold uppercase select-none">🌐 Importador de Noticias Reales (Spaceflight News API v4)</summary>
+                    <div class="mt-2.5 space-y-2">
+                        <div class="flex gap-2">
+                            <input type="text" id="snapi-importer-query" value="rocket" placeholder="Ej: SpaceX, Artemis, NASA, ESA..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
+                            <button type="button" onclick="ui.loadSnapiImporterList()" class="min-h-[44px] px-4 py-1 bg-cyan-950 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold uppercase hover:bg-cyan-900 shrink-0">Buscar en API</button>
+                        </div>
+                        <div id="snapi-importer-results" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                    </div>
+                </details>
+
+                ${!isCoordOnly ? `<div class="px-3 py-2 bg-cyan-950/40 border border-cyan-500/40 text-xs text-cyan-200">✍️ Como docente de <strong>Lengua (LEN)</strong>, tus artículos se envían a <strong>MARS-KET 2.0</strong> en modo <strong>Borrador</strong> para revisión editorial de Coordinación.</div>` : ''}
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                         <label class="text-[11px] font-mono text-amber-300 uppercase block mb-1 font-bold">Sección de Órbita *</label>
-                        <select id="offnews-section" class="min-h-[44px] w-full bg-slate-950 border border-amber-500/40 p-2.5 text-sm text-white">
+                        <select id="offnews-section" ${!isCoordOnly ? 'disabled' : ''} onchange="ui.syncOrbitaSectionKicker(this.value, 'offnews')" class="min-h-[44px] w-full bg-slate-950 border border-amber-500/40 p-2.5 text-sm text-white disabled:opacity-60">
                             ${articleSections.map(s => `<option value="${this.escapeAttr(s.id)}" ${initSec === s.id ? 'selected' : ''}>${this.escapeHTML(s.titleEs)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado y Edición de Salida *</label>
-                        <select id="offnews-publish-mode" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white">
-                            <option value="DRAFT" selected>Guardar como BORRADOR (Edición N.º ${curEd + 1} · Oculto)</option>
-                            <option value="PUBLISHED">Publicar ahora en Edición N.º ${curEd} (Visible)</option>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado y Edición *</label>
+                        <select id="offnews-publish-mode" ${!isCoordOnly ? 'disabled' : ''} class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white disabled:opacity-60">
+                            <option value="DRAFT" selected>BORRADOR (Oculto · Ed. N.º ${curEd + 1})</option>
+                            ${isCoordOnly ? `<option value="PUBLISHED">PUBLICAR AHORA (Visible · Ed. N.º ${curEd})</option>` : ''}
                         </select>
                     </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Origen del Contenido *</label>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Origen *</label>
                         <select id="offnews-origin" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white">
-                            <option value="REAL" selected>ACTUALIDAD REAL (Periodismo / Ciencia)</option>
-                            <option value="SIMULATION">SIMULACIÓN MARS-KET (Aula / DOC_15)</option>
+                            <option value="REAL" selected>ACTUALIDAD REAL</option>
+                            <option value="SIMULATION">SIMULACIÓN MARS-KET</option>
                         </select>
                     </div>
                     <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Ubicación en Portada (si se publica)</label>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Ubicación en Portada</label>
                         <select id="offnews-placement" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white">
                             <option value="archive" selected>Artículo de su sección</option>
                             <option value="front">Noticia Principal de Portada</option>
@@ -681,57 +872,72 @@ Object.assign(ui, {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Antetítulo (ES)</label>
-                        <input type="text" id="offnews-category" value="${this.escapeAttr(this.getOrbitaSectionMeta(initSec).titleEs.toUpperCase())}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-amber-300 uppercase font-mono">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pt-1">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="offnews-tabbtn-es" onclick="ui.switchOrbitaEditorTab('offnews', 'es')" class="min-h-[44px] px-4 py-1.5 bg-amber-400 text-black font-black text-xs uppercase rounded-t">🇪🇸 Español</button>
+                        <button type="button" id="offnews-tabbtn-en" onclick="ui.switchOrbitaEditorTab('offnews', 'en')" class="min-h-[44px] px-4 py-1.5 bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs uppercase rounded-t hover:text-white">🇬🇧 English</button>
+                        <button type="button" id="offnews-tabbtn-preview" onclick="ui.switchOrbitaEditorTab('offnews', 'preview')" class="min-h-[44px] px-4 py-1.5 bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs uppercase rounded-t hover:text-white">👁️ Vista Previa</button>
                     </div>
-                    <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Kicker (EN)</label>
-                        <input type="text" id="offnews-category-en" value="${this.escapeAttr(this.getOrbitaSectionMeta(initSec).titleEn.toUpperCase())}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-cyan-300 uppercase font-mono">
-                    </div>
+                    <button type="button" id="offnews-btn-translate" onclick="ui.translateOrbitaEditorToEnglish('offnews')" class="min-h-[44px] px-3 py-1 bg-cyan-950 border border-cyan-500/60 text-cyan-200 hover:bg-cyan-800 text-xs font-bold uppercase rounded mb-1">🌐 Traducir ES → EN</button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Titular (Español) *</label>
-                        <input type="text" id="offnews-title" value="${this.escapeAttr(pTitleEs)}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white">
+                <div id="offnews-tab-es" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Antetítulo (ES)</label>
+                            <input type="text" id="offnews-category" value="${this.escapeAttr(this.getOrbitaSectionMeta(initSec).titleEs.toUpperCase())}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-amber-300 uppercase font-mono">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Titular (Español) *</label>
+                            <input type="text" id="offnews-title" value="${this.escapeAttr(pTitleEs)}" oninput="ui.updateOrbitaEditorMetrics('offnews')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white font-bold">
+                        </div>
                     </div>
-                    <div>
-                        <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Headline (English)</label>
-                        <input type="text" id="offnews-title-en" value="${this.escapeAttr(pTitleEn)}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Entradilla (Español)</label>
-                        <textarea id="offnews-subtitle" rows="2" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-slate-200">${this.escapeHTML(pSubEs)}</textarea>
+                        <textarea id="offnews-subtitle" rows="2" oninput="ui.updateOrbitaEditorMetrics('offnews')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-slate-200">${this.escapeHTML(pSubEs)}</textarea>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
+                            <label class="text-[11px] font-mono text-slate-300 uppercase font-bold">Cuerpo del Artículo (Español) *</label>
+                            <span id="offnews-metrics" class="text-[11px] font-mono text-slate-400"></span>
+                        </div>
+                        ${this.renderOrbitaFormatToolbar('offnews-body')}
+                        <textarea id="offnews-body" rows="11" oninput="ui.updateOrbitaEditorMetrics('offnews')" onkeydown="ui.handleOrbitaEditorKeydown(event, 'offnews-body')" class="min-h-[240px] resize-y w-full bg-slate-950 border border-slate-700 p-3 text-sm text-white leading-relaxed">${this.escapeHTML(pSubEs)}</textarea>
+                    </div>
+                </div>
+
+                <div id="offnews-tab-en" class="hidden space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Kicker (EN)</label>
+                            <input type="text" id="offnews-category-en" value="${this.escapeAttr(this.getOrbitaSectionMeta(initSec).titleEn.toUpperCase())}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-cyan-300 uppercase font-mono">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Headline (English)</label>
+                            <input type="text" id="offnews-title-en" value="${this.escapeAttr(pTitleEn)}" oninput="ui.updateOrbitaEditorMetrics('offnews')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white font-bold">
+                        </div>
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Subheadline (English)</label>
-                        <textarea id="offnews-subtitle-en" rows="2" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-slate-200">${this.escapeHTML(pSubEn)}</textarea>
+                        <textarea id="offnews-subtitle-en" rows="2" oninput="ui.updateOrbitaEditorMetrics('offnews')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-slate-200">${this.escapeHTML(pSubEn)}</textarea>
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Article Body (English — auto si queda vacío al guardar)</label>
+                        ${this.renderOrbitaFormatToolbar('offnews-body-en')}
+                        <textarea id="offnews-body-en" rows="11" oninput="ui.updateOrbitaEditorMetrics('offnews')" onkeydown="ui.handleOrbitaEditorKeydown(event, 'offnews-body-en')" class="min-h-[240px] resize-y w-full bg-slate-950 border border-slate-700 p-3 text-sm text-white leading-relaxed">${this.escapeHTML(pSubEn)}</textarea>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Cuerpo del Artículo (Español) *</label>
-                        ${this.renderOrbitaFormatToolbar('offnews-body')}
-                        <textarea id="offnews-body" rows="5" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white leading-relaxed">${this.escapeHTML(pSubEs)}</textarea>
-                    </div>
-                    <div>
-                        <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Article Body (English — auto si vacío)</label>
-                        ${this.renderOrbitaFormatToolbar('offnews-body-en')}
-                        <textarea id="offnews-body-en" rows="5" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white leading-relaxed">${this.escapeHTML(pSubEn)}</textarea>
-                    </div>
-                </div>
+                <div id="offnews-tab-preview" class="hidden"></div>
 
                 <div class="bg-slate-900 border border-slate-700 p-3 space-y-2 rounded">
-                    <label class="text-[11px] font-mono text-amber-300 uppercase block font-bold">Imagen / Portada</label>
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen / Portada</label>
+                        <button type="button" onclick="ui.clearOrbitaEditorImage('offnews')" class="px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Quitar foto</button>
+                    </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'offnews-img-data', 'offnews-img-preview', 'offnews-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
-                        <input type="url" id="offnews-img-url" value="${this.escapeAttr(pImgUrl)}" oninput="ui.previewNanoBananaUrl(this.value, 'offnews-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <input type="url" id="offnews-img-url" value="${this.escapeAttr(pImgUrl)}" oninput="if(this.value.trim()){const d=document.getElementById('offnews-img-data');if(d)d.value='';} ui.previewNanoBananaUrl(this.value, 'offnews-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
                     </div>
                     <input type="hidden" id="offnews-img-data" value="">
                     <div id="offnews-img-preview" class="hidden"></div>
@@ -761,9 +967,10 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.submitOfficialNews()" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black hover:bg-white text-xs font-black uppercase transition-colors">Guardar Artículo en Órbita</button>
+            <button type="button" id="offnews-submit-btn" onclick="ui.submitOfficialNews()" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black hover:bg-white text-xs font-black uppercase transition-colors">Guardar Artículo en Órbita</button>
         `;
-        this.showModal("Redacción «Órbita.» // Nuevo Artículo", html, actions);
+        this.showModal("Redacción «Órbita.» // Nuevo Artículo", html, actions, 'max-w-5xl');
+        this.updateOrbitaEditorMetrics('offnews');
         if (pImgUrl) {
             setTimeout(() => this.previewNanoBananaUrl(pImgUrl, 'offnews-img-preview'), 30);
         }
@@ -793,6 +1000,7 @@ Object.assign(ui, {
 
     async submitOfficialNews() {
         if (!this.canModeratePressReleases()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('submit-orbita-news', 3000)) return;
         const getVal = (id) => (document.getElementById(id)?.value || '').trim();
         const title = getVal('offnews-title');
         const body = getVal('offnews-body');
@@ -812,10 +1020,25 @@ Object.assign(ui, {
         let subtitleEn = getVal('offnews-subtitle-en');
         let bodyEn = getVal('offnews-body-en');
         if (!titleEn || !bodyEn) {
+            const btn = document.getElementById('offnews-submit-btn');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Traduciendo y guardando...'; }
             this.notify("Generando traducción automática al inglés...", "info");
-            if (!titleEn) titleEn = await this.autoTranslateText(title, 'es', 'en');
-            if (!subtitleEn && subtitle) subtitleEn = await this.autoTranslateText(subtitle, 'es', 'en');
-            if (!bodyEn) bodyEn = await this.autoTranslateText(body, 'es', 'en');
+            this._lastTranslateFailed = false;
+            try {
+                const [tEn, sEn, bEn] = await Promise.all([
+                    !titleEn ? this.autoTranslateText(title, 'es', 'en') : Promise.resolve(titleEn),
+                    (!subtitleEn && subtitle) ? this.autoTranslateText(subtitle, 'es', 'en') : Promise.resolve(subtitleEn),
+                    !bodyEn ? this.autoTranslateText(body, 'es', 'en') : Promise.resolve(bodyEn)
+                ]);
+                titleEn = tEn;
+                subtitleEn = sEn;
+                bodyEn = bEn;
+                if (this._lastTranslateFailed) {
+                    this.notify("⚠️ No se pudo completar la traducción automática al inglés; se guardó el borrador con el texto base.", "warning");
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Guardar Artículo en Órbita'; }
+            }
         }
 
         const curEd = this.getOrbitaEditionNumber();
@@ -844,7 +1067,7 @@ Object.assign(ui, {
             updatedAt: nowTs,
             placementUpdatedAt: nowTs,
             publishedDate: new Date(nowTs).toLocaleDateString('es-ES'),
-            placement: publishMode === 'PUBLISHED' ? placementChoice : 'archive',
+            placement: placementChoice,
             featured: publishMode === 'PUBLISHED' && placementChoice === 'front',
             phase: 'ALL',
             classGroup: 'ALL',
@@ -856,6 +1079,7 @@ Object.assign(ui, {
             state.data.news.unshift(item);
             state.data.news = state.resolveFeaturedNews(state.data.news);
         }
+        try { sessionStorage.removeItem('orbita_editor_autosave_offnews'); } catch (e) {}
         this.newsSectionTab = section;
         this.closeModal();
         this.render();
@@ -947,7 +1171,7 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                         <label class="text-[11px] font-mono text-amber-300 uppercase block mb-1 font-bold">Sección</label>
-                        <select id="offnews-edit-section" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
+                        <select id="offnews-edit-section" onchange="ui.syncOrbitaSectionKicker(this.value, 'offnews-edit')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
                             ${articleSections.map(s => `<option value="${this.escapeAttr(s.id)}" ${curSec === s.id ? 'selected' : ''}>${this.escapeHTML(s.titleEs)}</option>`).join('')}
                         </select>
                     </div>
@@ -974,50 +1198,76 @@ Object.assign(ui, {
                         </select>
                     </div>
                 </div>
-                <div>
-                    <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Antetítulo / Categoría</label>
-                    <input type="text" id="offnews-edit-category" value="${this.escapeAttr(news.category || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white uppercase">
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Titular (ES) *</label>
-                        <input type="text" id="offnews-edit-title" value="${this.escapeAttr(news.title || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
+
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pt-1">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="offnews-edit-tabbtn-es" onclick="ui.switchOrbitaEditorTab('offnews-edit', 'es')" class="min-h-[44px] px-4 py-1.5 bg-amber-400 text-black font-black text-xs uppercase rounded-t">🇪🇸 Español</button>
+                        <button type="button" id="offnews-edit-tabbtn-en" onclick="ui.switchOrbitaEditorTab('offnews-edit', 'en')" class="min-h-[44px] px-4 py-1.5 bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs uppercase rounded-t hover:text-white">🇬🇧 English</button>
+                        <button type="button" id="offnews-edit-tabbtn-preview" onclick="ui.switchOrbitaEditorTab('offnews-edit', 'preview')" class="min-h-[44px] px-4 py-1.5 bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs uppercase rounded-t hover:text-white">👁️ Vista Previa</button>
                     </div>
-                    <div>
-                        <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Headline (EN)</label>
-                        <input type="text" id="offnews-edit-title-en" value="${this.escapeAttr(news.titleEn || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
-                    </div>
+                    <button type="button" id="offnews-edit-btn-translate" onclick="ui.translateOrbitaEditorToEnglish('offnews-edit')" class="min-h-[44px] px-3 py-1 bg-cyan-950 border border-cyan-500/60 text-cyan-200 hover:bg-cyan-800 text-xs font-bold uppercase rounded mb-1">🌐 Traducir ES → EN</button>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                <div id="offnews-edit-tab-es" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Antetítulo (ES)</label>
+                            <input type="text" id="offnews-edit-category" value="${this.escapeAttr(news.category || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-amber-300 uppercase font-mono">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Titular (ES) *</label>
+                            <input type="text" id="offnews-edit-title" value="${this.escapeAttr(news.title || '')}" oninput="ui.updateOrbitaEditorMetrics('offnews-edit')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white font-bold">
+                        </div>
+                    </div>
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Entradilla (ES)</label>
-                        <textarea id="offnews-edit-subtitle" rows="2" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-slate-200">${this.escapeHTML(news.subtitle || '')}</textarea>
+                        <textarea id="offnews-edit-subtitle" rows="2" oninput="ui.updateOrbitaEditorMetrics('offnews-edit')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-slate-200">${this.escapeHTML(news.subtitle || '')}</textarea>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
+                            <label class="text-[11px] font-mono text-slate-300 uppercase font-bold">Cuerpo (ES) *</label>
+                            <span id="offnews-edit-metrics" class="text-[11px] font-mono text-slate-400"></span>
+                        </div>
+                        ${this.renderOrbitaFormatToolbar('offnews-edit-body')}
+                        <textarea id="offnews-edit-body" rows="11" oninput="ui.updateOrbitaEditorMetrics('offnews-edit')" onkeydown="ui.handleOrbitaEditorKeydown(event, 'offnews-edit-body')" class="min-h-[240px] resize-y w-full bg-slate-950 border border-slate-700 p-3 text-sm text-white leading-relaxed">${this.escapeHTML(news.body || '')}</textarea>
+                    </div>
+                </div>
+
+                <div id="offnews-edit-tab-en" class="hidden space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Kicker (EN)</label>
+                            <input type="text" id="offnews-edit-category-en" value="${this.escapeAttr(news.categoryEn || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-cyan-300 uppercase font-mono">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Headline (EN)</label>
+                            <input type="text" id="offnews-edit-title-en" value="${this.escapeAttr(news.titleEn || '')}" oninput="ui.updateOrbitaEditorMetrics('offnews-edit')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white font-bold">
+                        </div>
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Subheadline (EN)</label>
-                        <textarea id="offnews-edit-subtitle-en" rows="2" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-slate-200">${this.escapeHTML(news.subtitleEn || '')}</textarea>
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Cuerpo (ES) *</label>
-                        ${this.renderOrbitaFormatToolbar('offnews-edit-body')}
-                        <textarea id="offnews-edit-body" rows="5" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">${this.escapeHTML(news.body || '')}</textarea>
+                        <textarea id="offnews-edit-subtitle-en" rows="2" oninput="ui.updateOrbitaEditorMetrics('offnews-edit')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-slate-200">${this.escapeHTML(news.subtitleEn || '')}</textarea>
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1">Body (EN)</label>
                         ${this.renderOrbitaFormatToolbar('offnews-edit-body-en')}
-                        <textarea id="offnews-edit-body-en" rows="5" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">${this.escapeHTML(news.bodyEn || '')}</textarea>
+                        <textarea id="offnews-edit-body-en" rows="11" oninput="ui.updateOrbitaEditorMetrics('offnews-edit')" onkeydown="ui.handleOrbitaEditorKeydown(event, 'offnews-edit-body-en')" class="min-h-[240px] resize-y w-full bg-slate-950 border border-slate-700 p-3 text-sm text-white leading-relaxed">${this.escapeHTML(news.bodyEn || '')}</textarea>
                     </div>
                 </div>
+
+                <div id="offnews-edit-tab-preview" class="hidden"></div>
+
                 <div class="bg-slate-900 border border-slate-700 p-3 space-y-2 rounded">
                     <div class="flex items-center justify-between gap-2">
                         <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen</label>
-                        ${curPreviewSrc ? `<label class="inline-flex items-center gap-1.5 text-xs text-rose-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="w-4 h-4 accent-rose-500"> Quitar foto</label>` : ''}
+                        <div class="flex items-center gap-3">
+                            ${curPreviewSrc ? `<label class="inline-flex items-center gap-1.5 text-xs text-rose-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="w-4 h-4 accent-rose-500"> Quitar foto</label>` : ''}
+                            <button type="button" onclick="ui.clearOrbitaEditorImage('offnews-edit')" class="px-2 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Limpiar</button>
+                        </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'offnews-edit-img-data', 'offnews-edit-img-preview', 'offnews-edit-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
-                        <input type="url" id="offnews-edit-img-url" value="${this.escapeAttr(news.imageUrl && !String(news.imageUrl).startsWith('data:') ? news.imageUrl : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'offnews-edit-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <input type="file" accept="image/*" onchange="const c=document.getElementById('offnews-edit-clear-img'); if(c) c.checked=false; ui.processNanoBananaImageFile(this, 'offnews-edit-img-data', 'offnews-edit-img-preview', 'offnews-edit-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
+                        <input type="url" id="offnews-edit-img-url" value="${this.escapeAttr(news.imageUrl && !String(news.imageUrl).startsWith('data:') ? news.imageUrl : '')}" oninput="const c=document.getElementById('offnews-edit-clear-img'); if(c) c.checked=false; if(this.value.trim()){const d=document.getElementById('offnews-edit-img-data');if(d)d.value='';} ui.previewNanoBananaUrl(this.value, 'offnews-edit-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
                     </div>
                     <input type="hidden" id="offnews-edit-img-data" value="${this.escapeAttr(news.imageUrl && String(news.imageUrl).startsWith('data:') ? news.imageUrl : '')}">
                     <div id="offnews-edit-img-preview" class="${curPreviewSrc ? '' : 'hidden'}">
@@ -1027,11 +1277,11 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Conexión MARS-KET (Opcional)</label>
-                        <input type="text" id="offnews-edit-impact" value="${this.escapeAttr(news.marsketImpact || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white">
+                        <textarea id="offnews-edit-impact" rows="2" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-slate-200">${this.escapeHTML(news.marsketImpact || '')}</textarea>
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Pregunta Debate (Opcional)</label>
-                        <input type="text" id="offnews-edit-debate" value="${this.escapeAttr(news.debateQuestion || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white">
+                        <textarea id="offnews-edit-debate" rows="2" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-slate-200">${this.escapeHTML(news.debateQuestion || '')}</textarea>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1047,7 +1297,8 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `<button type="button" onclick="ui.submitEditOfficialNews('${this.escapeAttr(newsId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black hover:bg-white text-xs font-black uppercase">Guardar Cambios</button>`;
-        this.showModal("Corregir Artículo // Órbita.", html, actions);
+        this.showModal("Corregir Artículo // Órbita.", html, actions, 'max-w-5xl');
+        this.updateOrbitaEditorMetrics('offnews-edit');
     },
 
     submitEditOfficialNews(newsId) {
@@ -1066,16 +1317,17 @@ Object.assign(ui, {
         news.featured = (nextPlacement === 'front');
         news.placementUpdatedAt = Date.now();
         news.category = getVal('offnews-edit-category') || news.category || '';
+        news.categoryEn = getVal('offnews-edit-category-en');
         news.marsketImpact = getVal('offnews-edit-impact');
         news.debateQuestion = getVal('offnews-edit-debate');
         news.status = getVal('offnews-edit-status') === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
         news.origin = getVal('offnews-edit-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         news.title = title;
-        news.titleEn = getVal('offnews-edit-title-en') || news.titleEn || '';
+        news.titleEn = getVal('offnews-edit-title-en');
         news.subtitle = getVal('offnews-edit-subtitle');
-        news.subtitleEn = getVal('offnews-edit-subtitle-en') || news.subtitleEn || '';
+        news.subtitleEn = getVal('offnews-edit-subtitle-en');
         news.body = body;
-        news.bodyEn = getVal('offnews-edit-body-en') || news.bodyEn || '';
+        news.bodyEn = getVal('offnews-edit-body-en');
         news.sourceName = getVal('offnews-edit-source') || news.sourceName || 'Órbita.';
         news.sourceUrl = getVal('offnews-edit-source-url');
         const clearImg = Boolean(document.getElementById('offnews-edit-clear-img')?.checked);
@@ -1109,9 +1361,10 @@ Object.assign(ui, {
                 <div class="flex flex-wrap gap-1.5 shrink-0">
                     <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">✏️ Editar</button>
                     <button type="button" onclick="ui.publishSingleOrbitaDraft('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded-sm">✓ Publicar</button>
+                    <button type="button" onclick="ui.deleteOfficialNews('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950 border border-rose-600 text-rose-200 hover:bg-rose-700 text-xs font-bold uppercase rounded-sm" title="Eliminar borrador">🗑️</button>
                 </div>
             </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
-        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cerrar</button>`);
+        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, '', 'max-w-3xl');
     },
 
     publishSingleOrbitaDraft(newsId) {
@@ -1123,12 +1376,10 @@ Object.assign(ui, {
         n.publishedAt = nowTs;
         n.updatedAt = nowTs;
         n.publishedDate = new Date(nowTs).toLocaleDateString('es-ES');
-        n.publishedIsoDate = new Date(nowTs).toISOString().slice(0, 10);
+        n.publishedIsoDate = (typeof state._toMadridIsoDate === 'function') ? state._toMadridIsoDate(nowTs) : new Date(nowTs).toISOString().slice(0, 10);
         state.data.news = state.resolveFeaturedNews(state.data.news);
         if (typeof ui.pushNotification === 'function') {
-            Object.keys(state.data.companies || {}).forEach(cid => {
-                ui.pushNotification(cid, 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news' });
-            });
+            ui.pushNotification('ALL', 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
         }
         state.save();
         this.closeModal();

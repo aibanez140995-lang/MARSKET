@@ -160,7 +160,8 @@ function getDatabaseConnection(): PDO {
 
     // Concurrencia crítica: Pragmas para soporte de 180 alumnos concurrentes en CDMON
     $pdo->exec("PRAGMA busy_timeout = 10000;");
-    if ($isNewDb) { $pdo->exec("PRAGMA journal_mode = WAL;"); $pdo->exec("PRAGMA wal_autocheckpoint = 1000;"); }
+    $curJournalMode = strtolower((string)($pdo->query("PRAGMA journal_mode;")->fetchColumn() ?: ''));
+    if ($isNewDb || $curJournalMode !== 'wal') { $pdo->exec("PRAGMA journal_mode = WAL;"); $pdo->exec("PRAGMA wal_autocheckpoint = 1000;"); }
     $pdo->exec("PRAGMA synchronous = NORMAL;");
     $pdo->exec("PRAGMA foreign_keys = ON;");
     $pdo->exec("PRAGMA temp_store = MEMORY;");
@@ -190,6 +191,8 @@ function getDatabaseConnection(): PDO {
         ");
     }
 
+    $userVersion = (int)($pdo->query("PRAGMA user_version;")->fetchColumn() ?: 0);
+    if ($isNewDb || $userVersion < 1131) {
     // Tabla analítica independiente para «Las 10 más leídas» de Órbita. (idempotente fuera de $isNewDb; no toca state.version)
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS news_views (
@@ -219,6 +222,9 @@ function getDatabaseConnection(): PDO {
                 }
             }
         }
+    }
+
+        $pdo->exec("PRAGMA user_version = 1131;");
     }
 
     return $pdo;

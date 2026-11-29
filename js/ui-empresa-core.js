@@ -185,9 +185,10 @@ Object.assign(ui, {
             if (!isForMe) return false;
             const isSharedDeptWithAux = Boolean(co.auxRoleDept) && (nRole === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES'));
             if (nRole === 'ALL' || isSharedDeptWithAux) {
+                if (nRole !== 'ALL' && n.read) return false;
                 if (n.readBy && n.readBy[rawRole]) return false;
                 if (n.readBy && n.readBy[effectiveRole] && !co.auxRoleDept) return false;
-                return !n.read || Boolean(co.auxRoleDept && (!n.readBy || !n.readBy[rawRole]));
+                return !n.read || (nRole === 'ALL' && Boolean(co.auxRoleDept && (!n.readBy || !n.readBy[rawRole])));
             }
             return !n.read;
         });
@@ -259,7 +260,7 @@ Object.assign(ui, {
             notif.updatedAt = Date.now();
         }
         co.updatedAt = Date.now();
-        state.save();
+        state.save(state.user.coId);
         this.render();
     },
 
@@ -286,13 +287,14 @@ Object.assign(ui, {
                 }
             } else if (!n.read) {
                 n.read = true;
+                n.updatedAt = Date.now();
                 if (n.id && !state.data.dismissedNotificationIds.includes(String(n.id))) {
                     state.data.dismissedNotificationIds.push(String(n.id));
                 }
             }
         });
         co.updatedAt = Date.now();
-        state.save();
+        state.save(state.user.coId);
         this.notify("🧹 Todos los avisos han sido descartados.", "info");
         this.render();
     },
@@ -2588,6 +2590,10 @@ Object.assign(ui, {
                 history: prevHistory,
                 updatedAt: new Date().toISOString()
             };
+            if (prev.returnByTeacher || prev.wasTeacherReturned) {
+                newDoc.wasTeacherReturned = true;
+                if (prev.returnByTeacherRole) newDoc.returnByTeacherRole = prev.returnByTeacherRole;
+            }
             delete newDoc.returnReasonId;
             delete newDoc.returnReason;
             delete newDoc.returnDriveUrl;
@@ -2933,22 +2939,6 @@ Object.assign(ui, {
             { phase: 'IV', title: 'Nota de Prensa Oficial — Cierre Fase IV', deadlineLabel: '30/04/2027 (Corte: 23/04 + 7 días)', requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.' }
         ];
         const phaseDef = prPhases.find(p => p.phase === phaseKey) || prPhases[0];
-        const phaseBalance = co && co.phaseBalances ? co.phaseBalances[phaseDef.phase] : null;
-
-        const balanceIntegrationHtml = phaseBalance ? `
-            <div class="p-3 bg-emerald-950/40 border border-emerald-500/40 text-slate-200 space-y-1">
-                <div class="flex justify-between items-center flex-wrap gap-1">
-                    <span class="text-emerald-400 font-bold uppercase text-[11px]">📊 Balance Financiero de Fase Registrado por Finanzas:</span>
-                    <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(phaseBalance.date || '')}</span>
-                </div>
-                <p class="font-sans text-[11px]">Dictamen: <strong class="text-white">${this.escapeHTML(phaseBalance.verdict || 'Auditado')}</strong> | Saldo: <span class="font-mono text-emerald-300 font-bold">${Number(phaseBalance.snapshot?.balance || 0).toFixed(2)} €v</span></p>
-                ${phaseBalance.driveUrl ? `<a href="${encodeURI(phaseBalance.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline font-mono text-[11px] block mt-0.5">📄 Consultar Balance DOC_17 en Drive para citar en la nota ↗</a>` : ''}
-            </div>
-        ` : `
-            <div class="p-2.5 bg-black/60 border border-amber-500/30 text-amber-300/80 text-[11px] font-sans">
-                ⚠️ Finanzas aún no ha registrado el Balance de Cierre de esta fase (DOC_17). Puedes publicar igualmente o coordinarte con Finanzas.
-            </div>
-        `;
 
         const html = `
             <div class="space-y-4 font-mono text-xs">
@@ -2958,7 +2948,6 @@ Object.assign(ui, {
                         Fecha límite de emisión: <strong>${this.escapeHTML(phaseDef.deadlineLabel)}</strong> (7 días de cortesía tras corte de fase). Sintetiza los avances de todas las áreas antes de su publicación en el Órbita..
                     </p>
                 </div>
-                ${balanceIntegrationHtml}
                 <div class="p-3 bg-black/60 border border-slate-800 text-slate-300 space-y-1">
                     <span class="text-mars-yellow font-bold uppercase text-[11px] block">Estructura Obligatoria:</span>
                     <p class="font-sans text-[11px]">${this.escapeHTML(phaseDef.requiredContent)}</p>
@@ -3131,9 +3120,9 @@ Object.assign(ui, {
         if (!file.type.startsWith('image/')) {
             return this.notify("Por favor, selecciona un archivo de imagen válido (PNG, JPG, WEBP).", "warning");
         }
-        const maxDim = Number(opts?.maxDim) || 1000;
-        const quality = Number(opts?.quality) || 0.85;
-        const keepOrigBytes = Number(opts?.keepOriginalUnderBytes) || (220 * 1024);
+        const maxDim = Number(opts?.maxDim) || 900;
+        const quality = Number(opts?.quality) || 0.78;
+        const keepOrigBytes = Number(opts?.keepOriginalUnderBytes) || (90 * 1024);
 
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -3176,17 +3165,20 @@ Object.assign(ui, {
 
                 const previewEl = document.getElementById(previewContainerId);
                 if (previewEl) {
+                    const kb = Math.max(1, Math.round((String(outDataUrl).length * 0.75) / 1024));
                     previewEl.innerHTML = `
                         <div class="relative group mt-2 border border-amber-400/50 rounded overflow-hidden max-h-48 bg-black flex items-center justify-center">
                             <img src="${outDataUrl}" alt="Vista previa Nano Banana 3" class="max-h-48 w-full object-contain">
-                            <span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-amber-300 font-mono px-1.5 py-0.5 rounded border border-amber-500/40">✓ ${w}×${h} px · Alta calidad</span>
+                            <span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-amber-300 font-mono px-1.5 py-0.5 rounded border border-amber-500/40">✓ ${w}×${h} px · ${kb} KB</span>
                         </div>
                     `;
                     previewEl.classList.remove('hidden');
                 }
             };
+            img.onerror = () => this.notify("❌ No se pudo leer esa imagen (prueba JPG, PNG o WebP).", "error");
             img.src = e.target.result;
         };
+        reader.onerror = () => this.notify("❌ Error al cargar el archivo de imagen.", "error");
         reader.readAsDataURL(file);
     },
 
@@ -4060,6 +4052,7 @@ Object.assign(ui, {
 
     executeSignContract(contractId) {
         if (!state.user || !state.user.coId) return;
+        if (this.acquireActionLock && !this.acquireActionLock('sign-contract-' + state.user.coId, 1500)) return;
         const res = state.signCommercialContract(state.user.coId, contractId);
         if (res && res.ok) {
             this.closeModal();

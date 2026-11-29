@@ -383,16 +383,17 @@ Object.assign(ui, {
 
             if (cb && cb.checked) {
                 const rawEur = eurInput ? String(eurInput.value || '').trim().replace(',', '.') : '';
-                const valEur = isB2B ? (rawEur === '' ? 0 : parseFloat(rawEur)) : parseFloat(rawEur);
+                const parsedEur = isB2B ? (rawEur === '' ? 0 : parseFloat(rawEur)) : parseFloat(rawEur);
+                const valEur = Number.isFinite(parsedEur) ? Math.round(parsedEur * 100) / 100 : NaN;
                 const valShop = shopInput ? this.cleanInput(shopInput.value) : '';
 
                 if (rawEur === '' && !isB2B) {
                     if (this.highlightInvalidField && eurInput) this.highlightInvalidField('', eurInput);
                     return this.notify(`Indica el precio real pagado en tienda (> 0.00 €) para: ${origItem.name}`, "warning");
                 }
-                if (isNaN(valEur) || (!isB2B && valEur <= 0) || valEur < 0) {
+                if (!Number.isFinite(valEur) || (!isB2B && valEur < 0.01) || valEur < 0 || valEur > 10000) {
                     if (this.highlightInvalidField && eurInput) this.highlightInvalidField('', eurInput);
-                    return this.notify(isB2B ? `Coste inválido en B2B para: ${origItem.name}` : `El coste real en tienda de "${origItem.name}" debe ser mayor que 0.00 € (aunque sea material de casa).`, "warning");
+                    return this.notify(isB2B ? `Coste inválido en B2B (0–10.000 €) para: ${origItem.name}` : `El coste real en tienda de "${origItem.name}" debe estar entre 0.01 € y 10.000 € (aunque sea material de casa).`, "warning");
                 }
                 if (!valShop) {
                     return this.notify(`Indica el comercio de adquisición para: ${origItem.name}`, "warning");
@@ -665,13 +666,21 @@ Object.assign(ui, {
             return this.notify("Acceso restringido: Solo Operaciones/Operario puede visar el ensamble en taller.", "error");
         }
         if (this.acquireActionLock && !this.acquireActionLock('ops-validate-hoja-' + state.user.coId, 1500)) return;
-        const result = await state.validateHojaTallerByOperator();
-        if (result === 'CHECKPOINT_SAVED') {
-            this.notify("✅ Montaje verificado en Taller y guardado en el Histórico de Montaje (elevación al CEO en Fase III).", "success");
-        } else {
-            this.notify("✅ Ensamble físico definitivo validado. Remitido al CEO para visado docente.", "success");
+        try {
+            const result = await state.validateHojaTallerByOperator();
+            if (!result) {
+                this.notify("⚠️ No se pudo validar la Hoja de Taller (verifica que exista una hoja enviada a taller).", "warning");
+                return;
+            }
+            if (result === 'CHECKPOINT_SAVED') {
+                this.notify("✅ Montaje verificado en Taller y guardado en el Histórico de Montaje (elevación al CEO en Fase III).", "success");
+            } else {
+                this.notify("✅ Ensamble físico definitivo validado. Remitido al CEO para visado docente.", "success");
+            }
+            this.render();
+        } catch (err) {
+            this.notify("❌ Error al validar la Hoja de Taller. Inténtalo de nuevo.", "error");
         }
-        this.render();
     },
 
     modalTallerReturnReason() {

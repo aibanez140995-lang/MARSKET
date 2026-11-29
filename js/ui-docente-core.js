@@ -960,10 +960,9 @@ Object.assign(ui, {
                         
                         const liveVer = Number(state.data?.version) || 1;
                         const liveEpoch = Number(state.data?.resetEpoch) || 0;
-                        state.data = state.migrate(parsedData);
-                        state.data.version = Math.max(liveVer, Number(parsedData.version) || 1) + 1;
-                        state.data.resetEpoch = Math.max(liveEpoch, Number(parsedData.resetEpoch) || 0) + 1;
-                        state.saveLocalOnly();
+                        const candidateData = state.migrate(parsedData);
+                        candidateData.version = Math.max(liveVer, Number(parsedData.version) || 1) + 1;
+                        candidateData.resetEpoch = Math.max(liveEpoch, Number(parsedData.resetEpoch) || 0) + 1;
                         
                         const token = state.getAuthToken(state.user, state.data);
                         const res = await fetch('/api/state', {
@@ -972,12 +971,15 @@ Object.assign(ui, {
                                 'Content-Type': 'application/json',
                                 'X-Marsket-Auth': token
                             },
-                            body: JSON.stringify({ ...state.data, action: 'restore_backup' })
+                            body: JSON.stringify({ ...candidateData, action: 'restore_backup' })
                         });
                         if (!res.ok) {
                             const errJson = await res.json().catch(() => ({}));
                             throw new Error(errJson.message || errJson.error || `HTTP ${res.status}`);
                         }
+                        state.data = candidateData;
+                        try { localStorage.setItem('marsket_reset_epoch', String(candidateData.resetEpoch || 0)); } catch(e) {}
+                        state.saveLocalOnly();
                         
                         this.notify("Restauración completada. El servidor CDMON y el almacenamiento local han vuelto al estado del backup.", "success");
                         location.reload(true);
@@ -1301,7 +1303,7 @@ Object.assign(ui, {
         const reasons = [
             "Protocolos de seguridad física en zona de lanzamiento incompletos",
             "Cálculos estequiométricos de propelente o proporciones de masa no coherentes",
-            "El enlace de Google Drive no cuenta con permisos de lectura abiertos",
+            "El enlace de Google Drive no tiene acceso para «Fomento centros de enseñanza (Lector)»",
             "Fuselaje o materiales no conformes a las directrices de la misión AEE",
             "Requiere subsanación técnica y nueva justificación por el CEO"
         ];

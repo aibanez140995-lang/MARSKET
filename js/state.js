@@ -3298,6 +3298,9 @@ const state = {
                     const ok = await this.fetchFromCloud(true);
                     if (ok && this.verifySessionIntegrity(this.data)) {
                         this.setOfflineContainment(false);
+                        if (this._hasUnsyncedChanges) {
+                            this.pushToCloud(false);
+                        }
                     }
                 });
 
@@ -4687,6 +4690,8 @@ const state = {
             const co = this.data.companies?.[cid];
             return JSON.parse(JSON.stringify({
                 version: nextVersion,
+                companyVersion: Number(this.lastCompanyVersion) || 0,
+                resetEpoch: Number(this.data.resetEpoch) || 0,
                 coId: cid,
                 lastUpdated: this.data.lastUpdated || Date.now(),
                 companies: co ? { [cid]: co } : {},
@@ -4704,6 +4709,7 @@ const state = {
         if (this.user?.coId) {
             fullPayload.coId = this.user.coId;
         }
+        fullPayload.resetEpoch = Number(this.data.resetEpoch) || 0;
         fullPayload.version = nextVersion;
         return fullPayload;
     },
@@ -4715,11 +4721,19 @@ const state = {
             'Content-Type': 'application/json',
             'X-Marsket-Auth': token
         };
-        const res = await fetch('/api/state', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(payload)
-        });
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 20000) : null;
+        let res;
+        try {
+            res = await fetch('/api/state', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload),
+                signal: controller ? controller.signal : undefined
+            });
+        } finally {
+            if (timeoutId) clearTimeout(timeoutId);
+        }
 
         if (res.status === 409 && attempt < MAX_RETRIES) {
             // Backoff exponencial con jitter: t = min(1500, 75 * 2^attempt) + random(0, 150) ms
@@ -4778,9 +4792,14 @@ const state = {
                             this.lastETag = etag;
                         } else if (json && json.version) {
                             const cfgUpd = this.data?.config?.updatedAt || 0;
-                            const roleSuffix = (this.user?.admin && String(this.user?.role || '').startsWith('COORD')) ? 'coord' : 'pub';
+                            const isCoordUser = Boolean(this.user?.admin && String(this.user?.role || '').startsWith('COORD'));
+                            const roleSuffix = isCoordUser ? 'coord' : (this.user?.admin ? 'teacher' : 'pub');
                             this.lastETag = 'W/"v-' + json.version + '-' + cfgUpd + '-' + roleSuffix + '"';
                         }
+                        if (json && json.companyVersion) {
+                            this.lastCompanyVersion = Number(json.companyVersion) || this.lastCompanyVersion;
+                        }
+                        this._hasUnsyncedChanges = false;
                         this.isCloudOnline = true;
                         this.consecutiveNetworkFailures = 0;
                         if (this.isOfflineContained) this.setOfflineContainment(false);
@@ -4793,9 +4812,14 @@ const state = {
                         }
                     } else if (res.status === 409) {
                         this._pushDirty = false;
+                        const errPayload = await res.json().catch(() => ({}));
+                        const isEpochMismatch = errPayload && errPayload.error === 'EPOCH_MISMATCH';
+                        this._hasUnsyncedChanges = !isEpochMismatch;
                         shouldRenderConflict = true;
                         if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
-                            ui.notify("⚠️ Conflicto de concurrencia detectado. Se ha sincronizado el registro más reciente de la nube sin sobrescribir datos ajenos.", "warning");
+                            ui.notify(isEpochMismatch
+                                ? "🔄 Se ha restaurado una copia en el servidor. Sincronizando la sesión..."
+                                : "⚠️ Conflicto de concurrencia detectado. Se ha sincronizado el registro más reciente de la nube sin sobrescribir datos ajenos.", "warning");
                         }
                         await this.fetchFromCloud(true);
                         this.isCloudOnline = true;
@@ -4818,6 +4842,7 @@ const state = {
                 } while (this._pushDirty);
             } catch(err) {
                 this._pushDirty = false;
+                this._hasUnsyncedChanges = true;
                 if (!this._hasWarnedCloudNetwork) {
                     this._hasWarnedCloudNetwork = true;
                     if (typeof telemetry !== 'undefined' && typeof telemetry.log === 'function') {
@@ -4975,8 +5000,10 @@ const state = {
         }
         const phase = contract.phase;
 
-        // Validar entrega de Presupuesto Inicial en Fase I
-        if (phase === 'I' && !this.isBudgetInitialDelivered(co)) {
+        // Validar entrega de Presupuesto Inicial en Fase I (salvo reapertura con bypassBudget)
+        const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
+        const hasBypassBudget = Boolean(ov && Number(ov.until) > Date.now() && ov.bypassBudget);
+        if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !hasBypassBudget) {
             return { ok: false, error: 'Para suscribir un contrato comercial de la Fase I es imprescindible haber entregado previamente el Presupuesto Inicial de Economía (DOC_4).' };
         }
 
@@ -5216,6 +5243,6 @@ const telemetry = {
         if(!state.sessionData) return;
         state.sessionData.events = state.sessionData.events || [];
         state.sessionData.events.push({ time: new Date().toLocaleTimeString(), action, details });
-        state.save('__GLOBAL__');
+        if (state.sessionData.events.length > 40) state.sessionData.events.shift();
     }
 };

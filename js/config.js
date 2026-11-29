@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.79) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.80) ---
 
-const APP_VERSION = "2.0.79";
+const APP_VERSION = "2.0.80";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.80",
+      date: "2026-11-29",
+      title: "Auditoría EGM Oleadas 1 y 2: Multiusuario CDMON, Anti-Caos y Editor «Órbita.» + A3",
+      items: [
+        "Concurrencia Multiusuario, SQLite y Backups (api/db.php, api/index.php, js/state.js, js/ui-docente-core.js, js/ui-docente-management.js): Control optimista por empresa para evitar conflictos 409 en clase; sharedUpdatedAt selectivo sin descargas masivas al calificar; ETag unificado; WAL garantizado y migración por user_version; restauración de backups sin re-borrar startups + restore_server_backup nativo + EPOCH_MISMATCH; timeout 20s y reintento Wi-Fi automático; compresión canvas en logos de patrocinio.",
+        "Blindaje de Flujos, Alertas y Notificaciones (js/state.js, js/ui-core.js, js/ui-empresa-*.js, js/ui-docente-*.js): Firma Fase I respetando bypassBudget; preservación de subsanación docente en Hoja de Taller; tope de 3 toasts; resolución de confirmModal al cerrar; notificaciones Auxiliar sin resurrección ni bloqueo de Órbita; candados anti-doble clic, rangos numéricos estrictos en E y costes reales, validación de estado en B2B/xN y votaciones cerradas, y retirada de residuos DOC_17.",
+        "Editor Digital «Órbita.» y Estudio A3 Impreso (js/ui-orbita.js, js/ui-print-newspaper.js, js/ui-empresa-core.js): Modales panorámicos (max-w-5xl / max-w-4xl) con pestañas Español/English/Vista Previa, contador en vivo, subtítulos (##), citas (>), Ctrl+B/I, traducción ES→EN con timeout y borrador temporal recuperable; continuaciones compactas en 1 línea (↪ Continuación de pág. X) sin repetir titular en A3, ciclo real 2 Col / 1 Col Izq / 1 Col Der, protección de negritas al cortar y barra sticky P1…PN."
+      ],
+      highlights: [
+        { type: "AULA & ÓRBITA", text: "Multiusuario sin embudos 409, editor «Órbita.» panorámico y continuaciones compactas en A3." }
+      ]
+    },
     {
       version: "2.0.79",
       date: "2026-11-29",

@@ -1532,18 +1532,24 @@ Object.assign(ui, {
             if (!/^\d{4}$/.test(finalPin)) return this.notify("El PIN debe tener exactamente 4 dígitos numéricos.", "error");
 
             if (pinInput) pinInput.disabled = true;
-            co.auxRoleDept = co.auxRoleRequest.dept;
-            co.auxRoleRequest.status = 'APROBADO';
-            co.auxRoleRequest.pin = finalPin;
-            co.auxRoleRequest.updatedAt = now;
-            co.updatedAt = now;
+            try {
+                co.auxRoleDept = co.auxRoleRequest.dept;
+                co.auxRoleRequest.status = 'APROBADO';
+                co.auxRoleRequest.pin = finalPin;
+                co.auxRoleRequest.updatedAt = now;
+                co.updatedAt = now;
 
-            ui.pushNotification(cid, 'CEO', `Coordinación ha APROBADO el Rol Auxiliar vinculado a ${co.auxRoleDept}. PIN de acceso activado: ${finalPin}`, 'success', { view: 'resolutions' });
-            await state.updatePin(cid, 'AUXILIAR', finalPin, { auxRoleDept: co.auxRoleDept, auxRoleRequest: co.auxRoleRequest, skipAuthStamp: true });
-            state.save(cid);
-            clearTimeout(state.syncTimer);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            this.notify(`✅ Rol Auxiliar activado en ${co.name} con PIN ${finalPin}.`, "success");
+                ui.pushNotification(cid, 'CEO', `Coordinación ha APROBADO el Rol Auxiliar vinculado a ${co.auxRoleDept}. PIN de acceso activado: ${finalPin}`, 'success', { view: 'resolutions' });
+                await state.updatePin(cid, 'AUXILIAR', finalPin, { auxRoleDept: co.auxRoleDept, auxRoleRequest: co.auxRoleRequest, skipAuthStamp: true });
+                state.save(cid);
+                clearTimeout(state.syncTimer);
+                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+                this.notify(`✅ Rol Auxiliar activado en ${co.name} con PIN ${finalPin}.`, "success");
+            } catch (err) {
+                this.notify("❌ Error al activar el PIN del Rol Auxiliar. Inténtalo de nuevo.", "error");
+            } finally {
+                if (pinInput) pinInput.disabled = false;
+            }
         } else {
             co.auxRoleRequest.status = 'RECHAZADO';
             co.auxRoleRequest.updatedAt = now;
@@ -3508,6 +3514,7 @@ Object.assign(ui, {
 
     resolveB2BContract(contractId, isApproved, customReason = '') {
         if (!state.user || !state.user.role.startsWith('COORD')) return this.notify("Solo Coordinación puede operar la Aduana B2B.", "error");
+        if (this.acquireActionLock && !this.acquireActionLock('coord-b2b-' + contractId, 1500)) return;
         state.data.b2bContracts = state.data.b2bContracts || [];
         
         const c = state.data.b2bContracts.find(x => x.id === contractId);
@@ -4038,7 +4045,12 @@ Object.assign(ui, {
         if (!elTier || !elAmount || !elName) return;
 
         const tier = elTier.value;
-        const amount = parseFloat(elAmount.value) || 0;
+        const amountRaw = parseFloat(String(elAmount.value || '0').trim().replace(',', '.'));
+        if (!Number.isFinite(amountRaw) || amountRaw < 0 || amountRaw > 1000000) {
+            return this.notify("El importe del patrocinio debe ser un número válido (>= 0 €v).", "error");
+        }
+        const amount = Math.round(amountRaw * 100) / 100;
+        if (this.acquireActionLock && !this.acquireActionLock('assign-sponsor-' + cid, 1500)) return;
         const spName = this.cleanInput(elName.value) || 'Inversor Institucional';
         const file = elLogo && elLogo.files ? elLogo.files[0] : null;
 
@@ -4092,9 +4104,42 @@ Object.assign(ui, {
         };
 
         if (file) {
-            if (file.size > 1024 * 1024) return this.notify("El logo no debe superar 1MB.", "error");
+            if (file.size > 2 * 1024 * 1024) return this.notify("El logo no debe superar 2MB.", "error");
             const reader = new FileReader();
-            reader.onload = (ev) => finalizeSponsor(ev.target.result);
+            reader.onload = (ev) => {
+                const rawUrl = ev.target.result;
+                if (typeof rawUrl !== 'string' || file.size <= 60 * 1024) {
+                    finalizeSponsor(rawUrl);
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        let w = img.naturalWidth || img.width || 420;
+                        let h = img.naturalHeight || img.height || 420;
+                        const maxDim = 420;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) { h = Math.max(1, Math.round((h * maxDim) / w)); w = maxDim; }
+                            else { w = Math.max(1, Math.round((w * maxDim) / h)); h = maxDim; }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (ctx) {
+                            ctx.imageSmoothingEnabled = true;
+                            ctx.imageSmoothingQuality = 'high';
+                            ctx.drawImage(img, 0, 0, w, h);
+                        }
+                        const outUrl = canvas.toDataURL('image/webp', 0.78) || canvas.toDataURL('image/jpeg', 0.78);
+                        finalizeSponsor(outUrl || rawUrl);
+                    } catch (e) {
+                        finalizeSponsor(rawUrl);
+                    }
+                };
+                img.onerror = () => finalizeSponsor(rawUrl);
+                img.src = rawUrl;
+            };
             reader.readAsDataURL(file);
         } else {
             finalizeSponsor(undefined);

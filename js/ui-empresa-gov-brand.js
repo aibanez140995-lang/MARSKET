@@ -1057,6 +1057,7 @@ Object.assign(ui, {
 
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
+            if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
             const nowTs = Date.now();
             m.votes = m.votes || {};
             m.votes[state.user.role] = vote;
@@ -1080,6 +1081,8 @@ Object.assign(ui, {
         
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
+            if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
+            if (this.acquireActionLock && !this.acquireActionLock('resolve-motion-' + id, 1500)) return;
             const votes = Object.values(m.votes || {});
             const y = votes.filter(v => v === 'A_FAVOR' || v === 'A FAVOR').length;
             const n = votes.filter(v => v === 'EN_CONTRA' || v === 'EN CONTRA').length;
@@ -1118,6 +1121,8 @@ Object.assign(ui, {
         
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
+            if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
+            if (this.acquireActionLock && !this.acquireActionLock('tiebreak-motion-' + id, 1500)) return;
             const nowTs = Date.now();
             m.result = result;
             m.status = 'CERRADA';

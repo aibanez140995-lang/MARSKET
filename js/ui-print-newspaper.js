@@ -818,8 +818,17 @@ Object.assign(ui, {
         const initContChecked = Boolean(linkedLoc || opts?.focusContinuation);
         const nextPageHasSpecialMode = Boolean(nextPage && (nextPage.pageMode === 'who_is_who' || nextPage.pageMode === 'beyond_rocket'));
 
+        const isContSlot = Boolean(slot.continuationOfSlotId);
+        const contOriginLoc = isContSlot ? this.findPrintSlotLocation(ed, slot.continuationOfSlotId) : null;
+
         const html = `
             <div class="space-y-3 text-xs font-sans">
+                ${contOriginLoc ? `
+                    <div class="p-2.5 bg-amber-950/60 border border-amber-400 rounded flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-amber-200 font-mono text-[11px] font-bold">↪ Hueco de continuación de la Pág. ${contOriginLoc.page.pageNumber} («${this.escapeHTML((contOriginLoc.slot.title || '').slice(0, 55))}»). En A3 se oculta el titular repetido arriba para ganar espacio.</span>
+                        <button type="button" onclick="ui.modalEditPrintSlot(${contOriginLoc.pageIdx}, ${contOriginLoc.slotIdx})" class="min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white shrink-0">↗ Editar desde Pág. ${contOriginLoc.page.pageNumber} (origen)</button>
+                    </div>
+                ` : ''}
                 <div class="p-3 bg-cyan-950/40 border border-mars-cyan/50 rounded space-y-2">
                     <label for="print-slot-source-pick" class="text-xs text-mars-cyan font-bold uppercase block font-mono">📥 Cargar desde Periódico Digital o Teletipo Real (Opcional)</label>
                     <select id="print-slot-source-pick" data-page-idx="${pageIdx}" data-page-num="${page.pageNumber}" data-slot-idx="${slotIdx}" onchange="ui.applySourceToPrintSlotEditor(this.value, this)" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white">
@@ -829,7 +838,7 @@ Object.assign(ui, {
                     </select>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 ${contOriginLoc ? 'hidden' : ''}">
                     <div>
                         <label for="print-slot-kicker" class="text-[11px] text-amber-300 font-bold uppercase block mb-1">Antetítulo / Sección</label>
                         <input type="text" id="print-slot-kicker" list="print-kicker-presets" value="${this.escapeAttr(slot.kicker || '')}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white">
@@ -854,26 +863,29 @@ Object.assign(ui, {
                     </div>
                 </div>
 
-                <div>
+                <div class="${contOriginLoc ? 'hidden' : ''}">
                     <label for="print-slot-title" class="text-[11px] text-amber-300 font-bold uppercase block mb-1">Titular</label>
-                    <input type="text" id="print-slot-title" value="${this.escapeAttr(slot.title || '')}" oninput="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-bold">
+                    <input type="text" id="print-slot-title" value="${this.escapeAttr(slot.title || '')}" oninput="ui.schedulePrintSlotFitCheck(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-sm text-white font-bold">
                 </div>
-                <div>
+                <div class="${contOriginLoc ? 'hidden' : ''}">
                     <label for="print-slot-subtitle" class="text-[11px] text-slate-300 font-bold uppercase block mb-1">Entradilla (Opcional)</label>
-                    <input type="text" id="print-slot-subtitle" value="${this.escapeAttr(slot.subtitle || '')}" oninput="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white">
+                    <input type="text" id="print-slot-subtitle" value="${this.escapeAttr(slot.subtitle || '')}" oninput="ui.schedulePrintSlotFitCheck(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-sm text-white">
                 </div>
                 <div>
                     <div id="print-slot-fit-live-status" class="mb-2 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-300 rounded">
                         Midiendo espacio real en Página ${page.pageNumber}...
                     </div>
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-                        <label for="print-slot-body" class="text-[11px] text-amber-300 font-bold uppercase">Cuerpo de la Noticia (Castellano)</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="print-slot-body" class="text-[11px] text-amber-300 font-bold uppercase">Cuerpo de la Noticia (Castellano)</label>
+                            <span id="print-slot-word-count" class="text-[11px] font-mono text-slate-400"></span>
+                        </div>
                         <select id="print-slot-fontsize" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] text-cyan-300 font-mono">
                             ${[7.5, 8, 8.5, 9, 9.5, 10, 10.5].map(pt => `<option value="${pt}" ${Number(slot.fontSizePt || 9.5) === pt ? 'selected' : ''}>Letra ${pt} pt</option>`).join('')}
                         </select>
                     </div>
                     ${this.renderOrbitaFormatToolbar('print-slot-body')}
-                    <textarea id="print-slot-body" rows="6" oninput="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full bg-slate-900 border border-slate-700 p-2.5 text-xs text-white font-sans">${this.escapeHTML(slot.body || '')}</textarea>
+                    <textarea id="print-slot-body" rows="10" oninput="ui.schedulePrintSlotFitCheck(${pageIdx}, ${slotIdx})" class="w-full min-h-[210px] resize-y bg-slate-900 border border-slate-700 p-3 text-sm leading-relaxed text-white font-sans">${this.escapeHTML(slot.body || '')}</textarea>
                 </div>
 
                 ${hasNextPage ? (() => {
@@ -897,7 +909,7 @@ Object.assign(ui, {
                                 <button type="button" onclick="ui.splitPrintSlotBodyForContinuation(${pageIdx}, ${slotIdx}, false)" class="min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white">📐 Ajustar corte a límites A3</button>
                             </div>
                             <span class="block text-[11px] text-slate-300">Texto de continuación (Pág. ${nextPage.pageNumber}):</span>
-                            <textarea id="print-slot-cont-body" rows="5" placeholder="Texto que aparecerá en la Página ${nextPage.pageNumber} bajo «← Viene de la pág. ${page.pageNumber}»..." class="w-full bg-slate-900 border border-slate-700 p-2.5 text-xs text-white font-sans">${this.escapeHTML(linkedLoc?.slot?.body || '')}</textarea>
+                            <textarea id="print-slot-cont-body" rows="7" placeholder="Texto que aparecerá en la Página ${nextPage.pageNumber} bajo «↪ Continuación de pág. ${page.pageNumber}»..." class="w-full min-h-[150px] resize-y bg-slate-900 border border-slate-700 p-3 text-sm leading-relaxed text-white font-sans">${this.escapeHTML(linkedLoc?.slot?.body || '')}</textarea>
                         </div>
                     </div>`;
                 })() : ''}
@@ -942,7 +954,7 @@ Object.assign(ui, {
                     </div>
                     <div>
                         <label for="print-slot-img" class="text-[11px] text-slate-300 font-bold uppercase block mb-1">O URL de Imagen / Google Drive</label>
-                        <input type="text" id="print-slot-img" value="${this.escapeAttr(slot.imageUrl || linkedLoc?.slot?.imageUrl || '')}" oninput="ui.previewNanoBananaUrl(this.value, 'print-slot-img-preview'); const h=document.getElementById('print-slot-img-height'); if(this.value.trim() && h && h.value==='0') h.value='35'; ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx});" placeholder="/api/news/image?url=... o https://..." class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <input type="text" id="print-slot-img" value="${this.escapeAttr(slot.imageUrl || linkedLoc?.slot?.imageUrl || '')}" oninput="ui.previewNanoBananaUrl(this.value, 'print-slot-img-preview'); const h=document.getElementById('print-slot-img-height'); if(this.value.trim() && h && h.value==='0') h.value='35'; ui.schedulePrintSlotFitCheck(${pageIdx}, ${slotIdx});" placeholder="/api/news/image?url=... o https://..." class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
                     </div>
                     <div id="print-slot-img-preview" class="${(curImgPreview || linkedLoc?.slot?.imageUrl) ? '' : 'hidden'} bg-black border border-slate-700 p-1.5 flex items-center justify-center rounded">
                         ${(curImgPreview || linkedLoc?.slot?.imageUrl) ? `<img src="${this.escapeAttr(curImgPreview || this.resolvePrintImageUrl(linkedLoc.slot.imageUrl, false))}" alt="Vista previa" class="max-h-32 w-full object-contain">` : ''}
@@ -951,10 +963,9 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
             <button type="button" onclick="ui.savePrintSlot(${pageIdx}, ${slotIdx})" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Aplicar a Página ${page.pageNumber}</button>
         `;
-        this.showModal(`✏️ Editar Hueco // Página ${page.pageNumber} (${page.label})`, html, actions);
+        this.showModal(`✏️ Editar Hueco // Página ${page.pageNumber} (${page.label})`, html, actions, 'max-w-4xl');
         if (opts?.focusContinuation && !linkedLoc && hasNextPage) {
             setTimeout(() => this.splitPrintSlotBodyForContinuation(pageIdx, slotIdx, false), 40);
         } else {
@@ -1055,8 +1066,21 @@ Object.assign(ui, {
         };
     },
 
+    schedulePrintSlotFitCheck(pageIdx, slotIdx) {
+        clearTimeout(this._printSlotFitTimer);
+        this._printSlotFitTimer = setTimeout(() => {
+            this.updatePrintSlotModalFitIndicator(pageIdx, slotIdx);
+        }, 160);
+    },
+
     updatePrintSlotModalFitIndicator(pageIdx, slotIdx) {
         const statusEl = document.getElementById('print-slot-fit-live-status');
+        const wcEl = document.getElementById('print-slot-word-count');
+        const bodyTxt = (document.getElementById('print-slot-body')?.value || '').trim();
+        if (wcEl) {
+            const words = bodyTxt ? bodyTxt.split(/\s+/).filter(Boolean).length : 0;
+            wcEl.textContent = `(${words} palabras · ${bodyTxt.length} car.)`;
+        }
         if (!statusEl) return;
         const ed = this.getActivePrintEdition();
         const page = ed?.pages?.[pageIdx];
@@ -1079,8 +1103,9 @@ Object.assign(ui, {
         if (!bodyEl || !contEl) return;
         const part1Cur = bodyEl.value.trim();
         const part2Cur = contEl.value.trim();
+        const joiner = /[.!?…:»"]$/.test(part1Cur) ? '\n\n' : ' ';
         const combined = part2Cur && part2Cur !== '(Escribe aquí la continuación de la noticia...)'
-            ? (part1Cur ? `${part1Cur}\n\n${part2Cur}` : part2Cur)
+            ? (part1Cur ? `${part1Cur}${joiner}${part2Cur}` : part2Cur)
             : part1Cur;
         if (!combined) {
             if (!silent) this.notify("Escribe primero el cuerpo de la noticia para poder dividirlo.", "info");
@@ -1156,6 +1181,12 @@ Object.assign(ui, {
 
         if (bestWords > 6 && bestWords < totalWords) {
             bestWords = Math.max(0, bestWords - 2);
+        }
+        while (bestWords > 0 && bestWords < totalWords) {
+            const { part1: chkBold } = this._splitWordsPreservingParagraphs(combined, bestWords);
+            const boldTokens = (chkBold.match(/\*\*/g) || []).length;
+            if (boldTokens % 2 === 0) break;
+            bestWords--;
         }
 
         const { part1, part2 } = this._splitWordsPreservingParagraphs(combined, bestWords);
@@ -2144,7 +2175,11 @@ Object.assign(ui, {
     async fetchWireForPrintPicker(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
         if (typeof this.fetchSpaceflightWire === 'function') {
-            await this.fetchSpaceflightWire(true);
+            try {
+                await this.fetchSpaceflightWire('lanzamientos', true);
+            } catch (err) {
+                this.notify("⚠️ No se pudo actualizar el teletipo espacial.", "warning");
+            }
         }
         this.modalPickPrintSlotNews(pageIdx, slotIdx);
     },
@@ -2174,7 +2209,7 @@ Object.assign(ui, {
         const slot = ed?.pages?.[pageIdx]?.slots?.[slotIdx];
         if (!slot) return;
         const cur = slot.imgLayout || 'full';
-        slot.imgLayout = (cur === 'full') ? 'col' : 'full';
+        slot.imgLayout = (cur === 'full') ? 'col' : (cur === 'col' ? 'col-right' : 'full');
         ed.updatedAt = Date.now();
         state.save();
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
@@ -2366,7 +2401,13 @@ Object.assign(ui, {
         };
         lines.forEach(line => {
             const trimmed = line.trim();
-            if (/^[-•]\s+/.test(trimmed)) {
+            if (/^##\s+/.test(trimmed)) {
+                flushList();
+                blocks.push(`<h4 style="margin:2mm 0 1mm 0;font-weight:900;font-size:10.5pt;line-height:1.18;color:#111111;border-bottom:0.5pt solid #d6d3d1;padding-bottom:0.4mm;">${formatInline(trimmed.replace(/^##\s+/, ''))}</h4>`);
+            } else if (/^>\s+/.test(trimmed)) {
+                flushList();
+                blocks.push(`<blockquote style="margin:1.2mm 0;padding:0.8mm 2mm;border-left:2px solid #8B0000;background:#f5f5f4;font-style:italic;color:#44403c;">${formatInline(trimmed.replace(/^>\s+/, ''))}</blockquote>`);
+            } else if (/^[-•]\s+/.test(trimmed)) {
                 listItems.push(formatInline(trimmed.replace(/^[-•]\s+/, '')));
             } else {
                 flushList();
@@ -2761,7 +2802,7 @@ Object.assign(ui, {
                         ${imgSrc ? `
                             <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, -5)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Reducir altura de foto (-5 mm)">Img-</button>
                             <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, 5)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Aumentar altura de foto (+5 mm)">Img+</button>
-                            <button type="button" onclick="ui.togglePrintSlotImageLayout(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 ${imgLayout !== 'full' ? 'bg-cyan-700 text-white border-cyan-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Alternar ancho de foto (1 columna / 2 columnas)">${imgLayout !== 'full' ? '1 Col' : '2 Col'}</button>
+                            <button type="button" onclick="ui.togglePrintSlotImageLayout(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 ${imgLayout !== 'full' ? 'bg-cyan-700 text-white border-cyan-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Alternar ancho de foto (2 Col / 1 Col Izq / 1 Col Der)">${imgLayout === 'col-right' ? '1 Col Der' : (imgLayout === 'col' ? '1 Col Izq' : '2 Col')}</button>
                         ` : ''}
                         ${contToolbarBtn}
                         <button type="button" onclick="ui.modalPickPrintSlotNews(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-bold uppercase">Elegir</button>
@@ -2774,8 +2815,9 @@ Object.assign(ui, {
                 const h3Style = (isCover && sIdx === 0)
                     ? `margin:0 0 1mm 0;font-family:${serifFont};font-weight:900;color:#111111;font-size:21pt;line-height:1.08;`
                     : `margin:0 0 1mm 0;font-family:${serifFont};font-weight:900;color:#111111;font-size:13pt;line-height:1.14;`;
-                const originRibbonHtml = contOrigin
-                    ? `<div style="margin-bottom:0.8mm;padding:0.5mm 1.4mm;background:#EFECE4;border-left:2px solid #8B0000;font-family:${monoFont};font-size:7pt;font-weight:700;text-transform:uppercase;color:#8B0000;">&#8592; Viene de la pág. ${contOrigin.page.pageNumber} (continuación)</div>`
+                const isContinuation = Boolean(contOrigin);
+                const originRibbonHtml = isContinuation
+                    ? `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:2mm;margin-bottom:1.2mm;padding-bottom:0.5mm;border-bottom:0.5pt solid #d6d3d1;"><span style="font-family:${monoFont};font-size:6.8pt;line-height:1.1;font-weight:900;text-transform:uppercase;letter-spacing:0.04em;color:#8B0000;white-space:nowrap;flex-shrink:0;">&#8618; Continuación de pág. ${contOrigin.page.pageNumber}</span><span style="font-family:${serifFont};font-style:italic;font-size:7pt;line-height:1.1;color:#57534e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:right;">${this.escapeHTML(contOrigin.slot.title || slot.title || '')}</span></div>`
                     : '';
                 const continueFooterHtml = contTarget
                     ? `<div style="margin-top:1.4mm;padding-top:0.8mm;border-top:0.6pt dashed #a8a29e;text-align:right;font-family:${serifFont};font-style:italic;font-weight:700;font-size:8.5pt;color:#8B0000;">Sigue en la pág. ${contTarget.page.pageNumber} &#8594;</div>`
@@ -2790,7 +2832,10 @@ Object.assign(ui, {
                 const formattedBodyHtml = this.formatPrintEditorialText(slot.body || '');
                 let mediaAndBodyHtml = '';
                 if (!hasPhoto) {
-                    mediaAndBodyHtml = `<p style="margin:0 0 1mm 0;font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;">Fuente: ${this.escapeHTML(slot.mediaSource || 'Órbita.')}</p><div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>`;
+                    const sourceLineHtml = isContinuation ? '' : `<p style="margin:0 0 1mm 0;font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;">Fuente: ${this.escapeHTML(slot.mediaSource || 'Órbita.')}</p>`;
+                    mediaAndBodyHtml = `${sourceLineHtml}<div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>`;
+                } else if (useTwoCols && imgLayout === 'col-right') {
+                    mediaAndBodyHtml = `<div style="display:flow-root;">${buildFigureHtml('float:right;width:48%;margin:0 0 1.5mm 3mm;')}<div style="font-family:${serifFont};font-size:${fontPt}pt;line-height:1.38;color:#1f2937;">${formattedBodyHtml}</div></div>`;
                 } else if (useTwoCols && imgLayout !== 'full') {
                     mediaAndBodyHtml = `<div${bodyColClass} style="${bodyColStyle}">${buildFigureHtml('margin:0 0 1.4mm 0;')}${formattedBodyHtml}</div>`;
                 } else if (!useTwoCols && imgLayout !== 'full') {
@@ -2805,11 +2850,13 @@ Object.assign(ui, {
                 <article style="position:relative;${borderStyle}">
                     ${editBtn}
                     ${originRibbonHtml}
-                    <div style="margin-bottom:0.8mm;">
-                        <span style="font-family:${monoFont};font-size:8.5pt;line-height:1.2;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#8B0000;">${this.escapeHTML(slot.kicker || '')}</span>
-                    </div>
-                    <h3 style="${h3Style}">${this.escapeHTML(slot.title || '')}</h3>
-                    ${slot.subtitle ? `<p style="margin:0 0 1.4mm 0;font-family:${serifFont};font-style:italic;font-size:9.5pt;line-height:1.25;color:#44403c;">${this.escapeHTML(slot.subtitle)}</p>` : ''}
+                    ${!isContinuation ? `
+                        <div style="margin-bottom:0.8mm;">
+                            <span style="font-family:${monoFont};font-size:8.5pt;line-height:1.2;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#8B0000;">${this.escapeHTML(slot.kicker || '')}</span>
+                        </div>
+                        <h3 style="${h3Style}">${this.escapeHTML(slot.title || '')}</h3>
+                        ${slot.subtitle ? `<p style="margin:0 0 1.4mm 0;font-family:${serifFont};font-style:italic;font-size:9.5pt;line-height:1.25;color:#44403c;">${this.escapeHTML(slot.subtitle)}</p>` : ''}
+                    ` : ''}
                     ${mediaAndBodyHtml}
                     ${continueFooterHtml}
                 </article>`;
@@ -2823,10 +2870,13 @@ Object.assign(ui, {
                     <div style="display:grid;grid-template-columns:${summaryCols};gap:1mm 3mm;font-size:${summaryFontPt};line-height:1.25;">
                         ${(ed.pages || []).slice(1).map((p, pSliceIdx) => {
                             let summaryTitle = p.label || '';
+                            const ownSlot = (p.slots || []).find(s => s && !s.continuationOfSlotId && s.title);
                             if ((p.pageMode || '') === 'who_is_who') {
                                 summaryTitle = 'Quién es quién: Sector Real y Startups Navarras';
                             } else if (pSliceIdx === totalPages - 2 && (p.pageMode || '') === 'beyond_rocket') {
                                 summaryTitle = 'Más allá del cohete y Acceso QR';
+                            } else if (ownSlot?.title) {
+                                summaryTitle = ownSlot.title;
                             } else if (p.slots && p.slots[0]?.title) {
                                 summaryTitle = p.slots[0].title;
                             }
@@ -3036,6 +3086,17 @@ Object.assign(ui, {
                         ${pendingAds.map(a => `${this.escapeHTML(a.companyName)} [Clase ${this.escapeHTML(a.classGroup)}]`).join(', ')}. Configúralas en cualquier hueco publicitario abajo.
                     </div>
                 ` : ''}
+            </div>
+
+            <div class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <div class="flex flex-wrap items-center gap-1">
+                    <span class="text-[10px] font-mono text-slate-400 uppercase mr-1">Ir a:</span>
+                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[34px] px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="ui.saveActivePrintEditionDraft()" class="min-h-[34px] px-2.5 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase rounded hover:bg-white">💾 Guardar</button>
+                    <button type="button" onclick="ui.printA3NewspaperPDF()" class="min-h-[34px] px-2.5 py-1 bg-mars-green text-black font-black text-[11px] uppercase rounded hover:bg-white">🖨️ PDF A3</button>
+                </div>
             </div>
 
             ${bodyContentHtml}

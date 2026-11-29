@@ -1159,8 +1159,10 @@ Object.assign(ui, {
         offer.updatedAt = Date.now();
 
         if (co.orders && offer.sourceOrderKey) {
-            const [ordId, itemIdx] = offer.sourceOrderKey.split('-');
-            const ord = co.orders.find(o => String(o.id) === String(ordId));
+            const dashPos = String(offer.sourceOrderKey).lastIndexOf('-');
+            const ordId = dashPos >= 0 ? String(offer.sourceOrderKey).slice(0, dashPos) : String(offer.sourceOrderKey);
+            const itemIdx = dashPos >= 0 ? String(offer.sourceOrderKey).slice(dashPos + 1) : '';
+            const ord = co.orders.find(o => String(o.id) === ordId);
             if (ord && ord.items && ord.items[Number(itemIdx)]) {
                 ord.items[Number(itemIdx)].b2bStatus = 'EN_VENTA';
             }
@@ -1216,8 +1218,11 @@ Object.assign(ui, {
         if (!elReason || !elPrice) return;
 
         const reason = this.cleanInput(elReason.value);
-        const counterPrice = parseFloat(elPrice.value);
-        if (isNaN(counterPrice) || counterPrice <= 0) return this.notify("Introduce un precio sugerido válido.", "warning");
+        const counterRaw = parseFloat(String(elPrice.value || '').trim().replace(',', '.'));
+        if (!Number.isFinite(counterRaw) || counterRaw < 0.10 || counterRaw > 1000000) {
+            return this.notify("Introduce un precio sugerido válido entre 0.10 y 1.000.000 €v.", "warning");
+        }
+        const counterPrice = Math.round(counterRaw * 100) / 100;
 
         const co = state.data.companies[state.user.coId];
         if (!co) return;
@@ -1225,6 +1230,10 @@ Object.assign(ui, {
         state.data.b2bMarket = state.data.b2bMarket || [];
         const offer = state.data.b2bMarket.find(o => o.id === offerId && o.sellerCoId === state.user.coId);
         if (!offer) return this.notify("Oferta B2B no localizada.", "error");
+        if (offer.status !== 'PENDIENTE_FINANZAS') {
+            return this.notify("Esta propuesta B2B ya ha sido tramitada.", "warning");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('fin-reject-b2bsell-' + offerId, 1500)) return;
 
         offer.status = 'RECHAZADO_FINANZAS';
         offer.rejectReason = reason;
@@ -1232,8 +1241,10 @@ Object.assign(ui, {
         offer.updatedAt = Date.now();
 
         if (co.orders && offer.sourceOrderKey) {
-            const [ordId, itemIdx] = offer.sourceOrderKey.split('-');
-            const ord = co.orders.find(o => String(o.id) === String(ordId));
+            const dashPos = String(offer.sourceOrderKey).lastIndexOf('-');
+            const ordId = dashPos >= 0 ? String(offer.sourceOrderKey).slice(0, dashPos) : String(offer.sourceOrderKey);
+            const itemIdx = dashPos >= 0 ? String(offer.sourceOrderKey).slice(dashPos + 1) : '';
+            const ord = co.orders.find(o => String(o.id) === ordId);
             if (ord && ord.items && ord.items[Number(itemIdx)]) {
                 const it = ord.items[Number(itemIdx)];
                 it.b2bStatus = 'RECHAZADO_FINANZAS';
@@ -1448,97 +1459,6 @@ Object.assign(ui, {
         const visibleLedger = filteredLedger.slice(0, maxVisibleLedger);
 
         const wrapper = document.createElement('div');
-
-        const phaseDefs = typeof FINANCIAL_PHASE_BALANCES_DEF !== 'undefined' ? FINANCIAL_PHASE_BALANCES_DEF : [
-            { phase: 'I', title: 'Balance de Cierre — Fase I', cutoffLabel: '15/12/2026', docKey: 'DOC_17_BALANCE_FASE' },
-            { phase: 'II', title: 'Balance de Cierre — Fase II', cutoffLabel: '15/02/2027', docKey: 'DOC_17_BALANCE_FASE' },
-            { phase: 'III', title: 'Balance de Cierre — Fase III', cutoffLabel: '31/03/2027', docKey: 'DOC_17_BALANCE_FASE' },
-            { phase: 'IV', title: 'Balance de Cierre — Fase IV', cutoffLabel: '23/04/2027', docKey: 'DOC_17_BALANCE_FASE' }
-        ];
-        co.phaseBalances = co.phaseBalances || {};
-
-        const phaseBalancesCardsHtml = phaseDefs.map(p => {
-            const b = co.phaseBalances[p.phase];
-            const isPhaseUnlocked = (typeof this.isPhaseBalanceUnlocked === 'function') ? this.isPhaseBalanceUnlocked(p.phase, co) : true;
-            const isInWindow = (typeof this.isPhaseBalanceInWindow === 'function') ? this.isPhaseBalanceInWindow(p.phase, co) : true;
-            const isMasterOrAdmin = Boolean((state.user && state.user.admin) || co.unlockAllContracts === true);
-            const canRegister = isFinanzas && (isPhaseUnlocked || isMasterOrAdmin);
-
-            const bStatus = b ? (b.status || 'DELIVERED_TO_TEACHER') : null;
-            let statusBadge = '';
-            if (b) {
-                if (bStatus === 'PENDIENTE_CEO') {
-                    statusBadge = '<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-400 animate-pulse">🟡 EN REVISIÓN CEO</span>';
-                } else if (bStatus === 'RETURNED_BY_CEO') {
-                    statusBadge = '<span style="background-color: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055;" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded animate-pulse">🔴 DEVUELTO POR CEO</span>';
-                } else {
-                    statusBadge = '<span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded">🟢 ENTREGADO A ECONOMÍA</span>';
-                }
-            }
-
-            return `
-            <div class="p-3.5 bg-black/70 border border-slate-800 rounded flex flex-col gap-2.5">
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-xs font-black uppercase text-amber-400 font-orbitron">${this.escapeHTML(p.title)}</span>
-                        <span class="text-[10px] text-slate-400 font-mono">Corte: ${this.escapeHTML(p.cutoffLabel)} • Plazo: ${this.escapeHTML(p.windowEndLabel || '14 días tras corte')}</span>
-                        ${statusBadge}
-                    </div>
-                    ${b ? `
-                        <div class="mt-1.5 space-y-0.5">
-                            <span class="inline-block text-[11px] text-emerald-300 font-semibold">✓ Dictamen: ${this.escapeHTML(b.verdict || 'Auditado')}</span>
-                            <div class="text-[10px] text-slate-400 font-mono">
-                                Saldo congelado: <span class="text-white font-bold">${Number(b.snapshot?.balance || 0).toFixed(2)} €v</span> | Gasto: <span class="text-mars-yellow font-bold">${Number(b.snapshot?.virtualSpend || 0).toFixed(2)} €v</span> (${this.escapeHTML(b.date || '')})
-                            </div>
-                            ${b.returnReason ? `<p class="text-[10px] text-rose-300 font-sans italic mt-1">⚠️ Observaciones CEO: "${this.escapeHTML(b.returnReason)}"</p>` : ''}
-                        </div>
-                    ` : `
-                        <p class="text-[11px] text-slate-400 italic mt-1">Pendiente de cierre y entrega formal por el Dpto. Financiero tras el corte de fase.</p>
-                    `}
-                </div>
-                <div class="w-full flex items-center justify-end flex-wrap gap-2 pt-2 border-t border-slate-800/70">
-                    ${b ? `
-                        <a href="${encodeURI(b.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(b.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/60 transition-colors">
-                            <span>DOC_17 ↗</span>
-                        </a>
-                        ${(bStatus === 'RETURNED_BY_CEO' && b.returnDriveUrl) ? `
-                            <a href="${encodeURI(b.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-xs bg-red-950/60 text-red-200 border border-red-400 rounded font-mono hover:bg-red-900/60 transition-colors font-bold">
-                                <span>📄 Ver Informe Devolución CEO ↗</span>
-                            </a>
-                        ` : ''}
-                        ${(isCEO && bStatus === 'PENDIENTE_CEO') ? `
-                            <button type="button" onclick="ui.approvePhaseBalanceByCEO('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-[11px] px-3 py-1 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">
-                                [ ✓ Visar ]
-                            </button>
-                            <button type="button" onclick="ui.modalCeoReturnPhaseBalance('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-[11px] px-3 py-1 hover:bg-mars-magenta hover:text-white transition-all">
-                                [ ↩ Devolver ]
-                            </button>
-                        ` : ''}
-                        ${(isFinanzas && (bStatus === 'PENDIENTE_CEO' || bStatus === 'RETURNED_BY_CEO')) ? `
-                            <button type="button" onclick="ui.modalRegisterPhaseBalance('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-slate-800 border border-slate-700 text-slate-200 hover:text-white px-2 py-1 text-[11px] uppercase font-bold transition-all">
-                                ✏️ Modificar
-                            </button>
-                        ` : ''}
-                    ` : `
-                        ${canRegister ? `
-                            <div class="flex items-center gap-1.5 w-full">
-                                ${isMasterOrAdmin && !isPhaseUnlocked ? `<span class="px-1.5 py-0.5 bg-amber-400 text-black text-[9px] font-mono font-bold uppercase rounded shrink-0">🧪 Sandbox</span>` : ''}
-                                <button type="button" onclick="ui.modalRegisterPhaseBalance('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-[11px] px-3 py-1 hover:bg-white transition-all shadow-sm w-full">
-                                    [ + Registrar Balance Fase ${this.escapeHTML(p.phase)} ]
-                                </button>
-                            </div>
-                        ` : (!isPhaseUnlocked ? `
-                            <button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-slate-800 text-slate-500 font-bold uppercase text-[11px] px-2.5 py-1 cursor-not-allowed text-center" title="Se abrirá al cerrar la fase (${p.cutoffLabel})">
-                                🔒 Bloqueado hasta cierre (${this.escapeHTML(p.cutoffLabel)})
-                            </button>
-                        ` : `
-                            <span class="text-[10px] text-slate-500 font-mono uppercase">En espera</span>
-                        `)}
-                    `}
-                </div>
-            </div>`;
-        }).join('');
-
         const pendingOrdersList = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS');
         const pendingB2BSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user.coId && o.status === 'PENDIENTE_FINANZAS');
         const pendingMktPacks = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS');

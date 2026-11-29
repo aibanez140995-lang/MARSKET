@@ -855,6 +855,9 @@ Object.assign(ui, {
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         const item = ord?.items?.[itemIdx];
         if (!item) return;
+        if (['EN_VENTA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(item.b2bStatus)) {
+            return this.notify("No puedes dividir este lote porque ya está en trámite o vendido en B2B.", "error");
+        }
         const totalQty = Number(item.qty) || 1;
         const elQty = document.getElementById('split-item-qty');
         const splitQty = parseInt(elQty ? elQty.value : '0', 10);
@@ -975,12 +978,18 @@ Object.assign(ui, {
         const elDriveUrl = document.getElementById('b2b-drive-url');
         if (!elPrice) return;
 
-        const price = parseFloat(String(elPrice.value).replace(',', '.'));
-        if (isNaN(price) || price <= 0) return this.notify("Introduce un precio en €v válido mayor que cero.", "warning");
+        const priceRaw = parseFloat(String(elPrice.value).replace(',', '.'));
+        if (!Number.isFinite(priceRaw) || priceRaw < 0.10 || priceRaw > 1000000) {
+            return this.notify("Introduce un precio en €v válido entre 0.10 y 1.000.000.", "warning");
+        }
+        const price = Math.round(priceRaw * 100) / 100;
 
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         if (!ord || !ord.items || !ord.items[itemIdx]) return;
         const origItem = ord.items[itemIdx];
+        if (['EN_VENTA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(origItem.b2bStatus)) {
+            return this.notify("Este lote ya tiene una operación B2B activa o vendida.", "error");
+        }
         const totalQty = Number(origItem.qty) || 1;
         const sellQty = elQty ? parseInt(elQty.value, 10) : totalQty;
         if (isNaN(sellQty) || sellQty < 1 || sellQty > totalQty) {
@@ -1106,21 +1115,30 @@ Object.assign(ui, {
             return this.notify("El volumen de vinagre (CH3COOH) debe ser un valor numérico estrictamente positivo (punto o coma decimal).", "error");
         }
 
+        if (!strictNumPattern.test(rawCost)) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
+            return this.notify("El coste del ensayo debe ser un valor numérico positivo (sin notación científica).", "error");
+        }
+        if (!strictNumPattern.test(rawHeight)) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', elHeightMm);
+            return this.notify("La altura alcanzada debe ser un valor numérico positivo en milímetros.", "error");
+        }
+
         const naHCO3 = parseFloat(rawNahco3);
         const vinegar = parseFloat(rawVinegar);
         const costEurV = parseFloat(rawCost);
         const heightMm = parseFloat(rawHeight); // <--- v1.0.16: Se registra en milímetros
 
-        if(!bottle || isNaN(naHCO3) || isNaN(vinegar) || isNaN(costEurV) || isNaN(heightMm)) return this.notify("Rellene todos los datos numéricos del ensayo.", "warning");
+        if(!bottle || !Number.isFinite(naHCO3) || !Number.isFinite(vinegar) || !Number.isFinite(costEurV) || !Number.isFinite(heightMm)) return this.notify("Rellene todos los datos numéricos del ensayo.", "warning");
         if(naHCO3 <= 0 || vinegar <= 0) return this.notify("La masa y el volumen de reactivos deben ser mayores a cero.", "warning");
         if(this.hasForbiddenWords(bottle, 'Banco de Pruebas (Fuselaje)', elBottle)) return;
-        if(costEurV <= 0) {
+        if(costEurV < 0.01 || costEurV > 1000000) {
             if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
-            return this.notify("El coste del ensayo debe ser mayor a cero (€v).", "warning");
+            return this.notify("El coste del ensayo debe estar entre 0.01 y 1.000.000 €v.", "warning");
         }
-        if(heightMm <= 0) {
+        if(heightMm <= 0 || heightMm > 500000) {
             if (this.highlightInvalidField) this.highlightInvalidField('', elHeightMm);
-            return this.notify("La altura alcanzada debe ser estrictamente mayor que 0 mm.", "warning");
+            return this.notify("La altura alcanzada debe ser mayor que 0 mm y como máximo 500.000 mm.", "warning");
         }
 
         if (rawVideoUrl) {

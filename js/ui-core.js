@@ -386,12 +386,14 @@ const ui = {
     notify(message, type = 'info', duration = 5000) {
         const cleanMsg = String(message || '').replace(/[\u200B-\u200D\uFEFF]/g, '');
         let tone = type;
-        if (cleanMsg.startsWith('❌') || cleanMsg.startsWith('🚨') || cleanMsg.includes('ALERTA LOPD') || cleanMsg.toLowerCase().includes('error') || cleanMsg.toLowerCase().includes('incorrecto') || cleanMsg.toLowerCase().includes('insuficientes') || cleanMsg.toLowerCase().includes('denegad') || cleanMsg.toLowerCase().includes('rechazad')) {
-            tone = 'error';
-        } else if (cleanMsg.startsWith('⚠️') || cleanMsg.startsWith('⏳') || cleanMsg.startsWith('⚠')) {
-            tone = 'warning';
-        } else if (cleanMsg.startsWith('✅') || cleanMsg.startsWith('✓')) {
-            tone = 'success';
+        if (type === 'info') {
+            if (cleanMsg.startsWith('❌') || cleanMsg.startsWith('🚨') || cleanMsg.includes('ALERTA LOPD') || cleanMsg.toLowerCase().includes('error') || cleanMsg.toLowerCase().includes('incorrecto') || cleanMsg.toLowerCase().includes('insuficientes') || cleanMsg.toLowerCase().includes('denegad') || cleanMsg.toLowerCase().includes('rechazad')) {
+                tone = 'error';
+            } else if (cleanMsg.startsWith('⚠️') || cleanMsg.startsWith('⏳') || cleanMsg.startsWith('⚠')) {
+                tone = 'warning';
+            } else if (cleanMsg.startsWith('✅') || cleanMsg.startsWith('✓')) {
+                tone = 'success';
+            }
         }
 
         let container = document.getElementById('hud-toast-container');
@@ -402,6 +404,9 @@ const ui = {
             container.setAttribute('role', 'status');
             container.setAttribute('aria-live', 'polite');
             document.body.appendChild(container);
+        }
+        while (container.children.length >= 3 && container.firstElementChild) {
+            container.firstElementChild.remove();
         }
 
         const toast = document.createElement('div');
@@ -424,6 +429,7 @@ const ui = {
 
     confirmAction(title, message, onConfirm, confirmLabel = 'Confirmar Operación', isDanger = false) {
         this._pendingConfirmFn = onConfirm;
+        this._pendingConfirmCancelFn = null;
         const btnClass = isDanger
             ? 'bg-mars-magenta text-white hover:bg-white hover:text-mars-magenta border border-mars-magenta'
             : 'bg-mars-cyan text-black hover:bg-white border border-mars-cyan';
@@ -435,6 +441,7 @@ const ui = {
     executeConfirmAction() {
         const fn = this._pendingConfirmFn;
         this._pendingConfirmFn = null;
+        this._pendingConfirmCancelFn = null;
         this.closeModal();
         if (typeof fn === 'function') fn();
     },
@@ -445,6 +452,7 @@ const ui = {
                 if (typeof onConfirm === 'function') onConfirm();
                 resolve(true);
             }, confirmLabel, isDanger);
+            this._pendingConfirmCancelFn = () => resolve(false);
         });
     },
 
@@ -1525,6 +1533,7 @@ const ui = {
                     existing.message = `📰 Órbita: ${nextCount} ${nextCount === 1 ? 'nueva noticia publicada' : 'nuevas noticias publicadas'} en el periódico.`;
                     existing.date = dateStr;
                     existing.updatedAt = now;
+                    existing.readBy = {};
                     return;
                 }
             }
@@ -1540,7 +1549,7 @@ const ui = {
             });
         });
 
-        while (co.notifications.length > 150) {
+        while (co.notifications.length > 60) {
             const lastReadIdx = co.notifications.map(n => !!n.read).lastIndexOf(true);
             if (lastReadIdx !== -1) co.notifications.splice(lastReadIdx, 1);
             else co.notifications.pop();
@@ -4617,6 +4626,12 @@ const ui = {
     },
 
     closeModal() { 
+        this._pendingConfirmFn = null;
+        if (typeof this._pendingConfirmCancelFn === 'function') {
+            const cancelFn = this._pendingConfirmCancelFn;
+            this._pendingConfirmCancelFn = null;
+            cancelFn();
+        }
         const elOverlay = document.getElementById('modal-overlay');
         if(elOverlay) elOverlay.classList.add('hidden');
         const modalBox = document.querySelector('#modal-overlay > div');

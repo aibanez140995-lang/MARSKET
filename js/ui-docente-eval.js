@@ -1338,6 +1338,7 @@ Object.assign(ui, {
 
     saveGrade(subject, goNext = false) {
         if (!this.evalSelectedCo) return this.notify("Seleccione una startup primero.", "warning");
+        if (this.acquireActionLock && !this.acquireActionLock(`save-grade-${subject}-${this.evalSelectedCo}`, 1200)) return;
         const config = RUBRIC_CONFIG[subject];
         const co = state.data.companies[this.evalSelectedCo];
         if (!co) return;
@@ -2124,6 +2125,7 @@ Object.assign(ui, {
     },
 
     confirmSettleContract(coId, phase, isCompleted) {
+        if (this.acquireActionLock && !this.acquireActionLock(`settle-contract-${coId}-${phase}`, 1500)) return;
         const selectEl = document.getElementById('settle-contract-reason');
         const reason = selectEl ? selectEl.value : '';
 
