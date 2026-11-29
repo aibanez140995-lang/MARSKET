@@ -1316,7 +1316,7 @@ const ui = {
         const isCalm = mode === 'calm';
         const btn = document.getElementById('hud-btn-calm');
         if (btn) {
-            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? '🌙 Calma ON' : '🌙 Calma'}</span>`;
+            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? '🌙✓<span class="hidden sm:inline"> Calma ON</span>' : '🌙<span class="hidden sm:inline"> Calma</span>'}</span>`;
             btn.title = isCalm ? 'Modo Calma activo (pulsa para volver al modo visual completo)' : 'Activar Modo Calma (detiene parpadeos y avisos sonoros)';
             if (isCalm) {
                 btn.className = 'min-h-[44px] min-w-[44px] px-2 py-1 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm active:scale-95';
@@ -3018,7 +3018,7 @@ const ui = {
             <div class="flex items-center gap-2 min-w-0 flex-1 text-xs font-sans">
                 <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
                 <span class="text-slate-100 font-semibold truncate" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
-                ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-[10px] shrink-0 hidden md:inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
+                ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-[10px] shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
             </div>
             ${alreadyThere
                 ? `<span class="shrink-0 text-[11px] font-mono font-bold text-mars-green uppercase px-2 py-1 border border-mars-green/40 bg-mars-green/10 rounded-sm">✓ Estás aquí</span>`
@@ -3053,16 +3053,16 @@ const ui = {
             const btnSugg = document.getElementById('hud-btn-suggs');
             if (btnSugg) {
                 if (isCoord && pendingCount > 0) {
-                    btnSugg.innerHTML = `[ 📬 BUZÓN <span class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-black animate-pulse ml-1">${pendingCount}</span> ]`;
-                    btnSugg.className = 'min-h-[44px] bg-mars-yellow/20 border-2 border-mars-yellow text-mars-yellow py-2 px-2 text-xs font-black uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center shadow-[0_0_12px_rgba(255,200,0,0.4)]';
+                    btnSugg.innerHTML = `<span>📬</span><span class="inline-flex items-center gap-1">Buzón <span class="bg-mars-yellow text-black px-1 py-0.5 rounded text-[10px] font-black animate-pulse">${pendingCount}</span></span>`;
+                    btnSugg.className = 'min-h-[44px] bg-mars-yellow/20 border-2 border-mars-yellow text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wide hover:bg-mars-yellow hover:text-black transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm shadow-[0_0_10px_rgba(255,200,0,0.35)]';
                     btnSugg.title = `${pendingCount} reporte(s) de mejora o bugs pendientes en Buzón`;
                 } else if (isCoord) {
-                    btnSugg.innerHTML = `[ 📬 BUZÓN DEV ]`;
-                    btnSugg.className = 'min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow py-2 px-2 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center';
+                    btnSugg.innerHTML = `<span>📬</span><span>Buzón</span>`;
+                    btnSugg.className = 'min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm';
                     btnSugg.title = 'Buzón de Desarrollo y Consultas de Alumnos';
                 } else {
-                    btnSugg.innerHTML = `[ 💡 SUGERENCIA ]`;
-                    btnSugg.className = 'min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow py-2 px-2 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center';
+                    btnSugg.innerHTML = `<span>💡</span><span>Sugerir</span>`;
+                    btnSugg.className = 'min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm';
                 }
             }
 
@@ -3370,8 +3370,10 @@ const ui = {
         const sandboxBadgeEl = document.getElementById('hud-sandbox-badge');
         const btnIaEl = document.getElementById('hud-btn-ia');
         
+        const phaseBadgeEl = document.getElementById('hud-phase-badge');
         if (state.user.isVip) {
-            if(tacticalRow) tacticalRow.classList.add('hidden');
+            if(tacticalRow) tacticalRow.classList.remove('hidden');
+            if(phaseBadgeEl) phaseBadgeEl.classList.add('hidden');
             if(sandboxBadgeEl) {
                 sandboxBadgeEl.classList.add('hidden');
                 sandboxBadgeEl.innerText = '';
@@ -3412,7 +3414,7 @@ const ui = {
                 const balVal = Number(co.balance) || 0;
                 if (balVal <= 0) {
                     balEl.className = 'text-red-300 font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-red-950/80 border border-red-500 px-2 py-1 rounded-sm shadow-[0_0_12px_rgba(255,0,0,0.4)] shrink-0 animate-pulse';
-                    balEl.innerText = `${balVal.toFixed(2)} €v (BLOQUEADO)`;
+                    balEl.innerHTML = `${balVal.toFixed(2)} €v <span class="sm:hidden">🔒</span><span class="hidden sm:inline">(BLOQUEADO)</span>`;
                 } else {
                     balEl.className = 'text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(0,255,150,0.2)] shrink-0';
                     balEl.innerText = `${balVal.toFixed(2)} €v`;

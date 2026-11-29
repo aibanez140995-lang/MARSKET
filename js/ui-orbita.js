@@ -302,7 +302,7 @@ Object.assign(ui, {
     },
 
     async fetchSpaceflightWire(section = 'lanzamientos', force = false) {
-        const sec = ['nasa', 'lanzamientos', 'tecnologia', 'industria'].includes(section) ? section : 'lanzamientos';
+        const sec = ['nasa', 'lanzamientos', 'tecnologia', 'industria', 'juguetes'].includes(section) ? section : 'lanzamientos';
         const cacheKey = `orbita_snapi_wire_v3_${sec}`;
         const TTL_MS = 15 * 60 * 1000;
         this._snapiWireBySection = this._snapiWireBySection || {};
@@ -542,9 +542,9 @@ Object.assign(ui, {
             if (!art || !art.url) {
                 return this.notify("Artículo sin enlace de origen válido.", "error");
             }
-            const targetSection = ['nasa', 'lanzamientos', 'tecnologia', 'industria'].includes(sourceType)
+            const targetSection = ['nasa', 'lanzamientos', 'tecnologia', 'industria', 'juguetes'].includes(sourceType)
                 ? sourceType
-                : (['nasa', 'lanzamientos', 'tecnologia', 'industria'].includes(this.newsSectionTab) ? this.newsSectionTab : 'lanzamientos');
+                : (['nasa', 'lanzamientos', 'tecnologia', 'industria', 'juguetes'].includes(this.newsSectionTab) ? this.newsSectionTab : 'lanzamientos');
 
             const existingList = Array.isArray(state.data.news) ? state.data.news : [];
             const alreadySaved = existingList.find(n => n && n.sourceUrl && n.sourceUrl === art.url);
@@ -621,7 +621,7 @@ Object.assign(ui, {
     },
 
     modalPublishOfficialNews(prefillSnapi = null, defaultSection = null) {
-        if (!this.isNewsCoordinator()) return this.notify("Acceso restringido a Coordinación.", "error");
+        if (!this.canModeratePressReleases()) return this.notify("Acceso restringido a Coordinación y Lengua.", "error");
         const curEd = this.getOrbitaEditionNumber();
         const articleSections = this.getOrbitaSections().filter(s => s.kind === 'articles');
         const initSec = articleSections.some(s => s.id === defaultSection)
@@ -792,14 +792,15 @@ Object.assign(ui, {
     },
 
     async submitOfficialNews() {
-        if (!this.isNewsCoordinator()) return;
+        if (!this.canModeratePressReleases()) return;
         const getVal = (id) => (document.getElementById(id)?.value || '').trim();
         const title = getVal('offnews-title');
         const body = getVal('offnews-body');
         if (!title || !body) return this.notify("El titular y el cuerpo del artículo en español son obligatorios.", "error");
 
-        const section = getVal('offnews-section') || 'industria';
-        const publishMode = getVal('offnews-publish-mode') === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
+        const isCoordOnly = this.isNewsCoordinator();
+        const section = isCoordOnly ? (getVal('offnews-section') || 'industria') : 'marsket';
+        const publishMode = isCoordOnly ? (getVal('offnews-publish-mode') === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT') : 'DRAFT';
         const origin = getVal('offnews-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         const placementChoice = getVal('offnews-placement') || 'archive';
         const subtitle = getVal('offnews-subtitle');
@@ -935,7 +936,7 @@ Object.assign(ui, {
         const curSec = articleSections.some(s => s.id === news.section) ? news.section : 'industria';
         const curStatus = news.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
         const curOrigin = news.origin === 'SIMULATION' ? 'SIMULATION' : 'REAL';
-        const curPlacement = news.placement === 'cover' ? 'cover' : (news.placement === 'subcover' ? 'subcover' : 'section');
+        const curPlacement = news.placement === 'front' ? 'front' : (news.placement === 'sub' ? 'sub' : 'archive');
         const curPreviewSrc = news.imageUrl ? this.getNewsImageSrc(news.imageUrl) : '';
 
         const html = `
@@ -953,9 +954,9 @@ Object.assign(ui, {
                     <div>
                         <label class="text-[11px] font-mono text-cyan-300 uppercase block mb-1 font-bold">Ubicación</label>
                         <select id="offnews-edit-placement" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
-                            <option value="cover" ${curPlacement === 'cover' ? 'selected' : ''}>Portada Principal</option>
-                            <option value="subcover" ${curPlacement === 'subcover' ? 'selected' : ''}>Sub-portada</option>
-                            <option value="section" ${curPlacement === 'section' ? 'selected' : ''}>Solo en su Sección</option>
+                            <option value="front" ${curPlacement === 'front' ? 'selected' : ''}>Portada Principal</option>
+                            <option value="sub" ${curPlacement === 'sub' ? 'selected' : ''}>Sub-portada</option>
+                            <option value="archive" ${curPlacement === 'archive' ? 'selected' : ''}>Solo en su Sección</option>
                         </select>
                     </div>
                     <div>
@@ -972,6 +973,10 @@ Object.assign(ui, {
                             <option value="SIMULATION" ${curOrigin === 'SIMULATION' ? 'selected' : ''}>SIMULACIÓN MARS-KET</option>
                         </select>
                     </div>
+                </div>
+                <div>
+                    <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Antetítulo / Categoría</label>
+                    <input type="text" id="offnews-edit-category" value="${this.escapeAttr(news.category || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white uppercase">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -1021,6 +1026,16 @@ Object.assign(ui, {
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Conexión MARS-KET (Opcional)</label>
+                        <input type="text" id="offnews-edit-impact" value="${this.escapeAttr(news.marsketImpact || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Pregunta Debate (Opcional)</label>
+                        <input type="text" id="offnews-edit-debate" value="${this.escapeAttr(news.debateQuestion || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Fuente</label>
                         <input type="text" id="offnews-edit-source" value="${this.escapeAttr(news.sourceName || '')}" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white">
                     </div>
@@ -1046,7 +1061,13 @@ Object.assign(ui, {
 
         news.userEdited = true;
         news.section = getVal('offnews-edit-section') || news.section || 'industria';
-        news.placement = getVal('offnews-edit-placement') || news.placement || 'section';
+        const nextPlacement = getVal('offnews-edit-placement') || 'archive';
+        news.placement = nextPlacement;
+        news.featured = (nextPlacement === 'front');
+        news.placementUpdatedAt = Date.now();
+        news.category = getVal('offnews-edit-category') || news.category || '';
+        news.marsketImpact = getVal('offnews-edit-impact');
+        news.debateQuestion = getVal('offnews-edit-debate');
         news.status = getVal('offnews-edit-status') === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
         news.origin = getVal('offnews-edit-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         news.title = title;
@@ -1097,8 +1118,18 @@ Object.assign(ui, {
         if (!this.isNewsCoordinator()) return;
         const n = (state.data.news || []).find(x => String(x.id) === String(newsId));
         if (!n) return;
+        const nowTs = Date.now();
         n.status = 'PUBLISHED';
-        n.updatedAt = Date.now();
+        n.publishedAt = nowTs;
+        n.updatedAt = nowTs;
+        n.publishedDate = new Date(nowTs).toLocaleDateString('es-ES');
+        n.publishedIsoDate = new Date(nowTs).toISOString().slice(0, 10);
+        state.data.news = state.resolveFeaturedNews(state.data.news);
+        if (typeof ui.pushNotification === 'function') {
+            Object.keys(state.data.companies || {}).forEach(cid => {
+                ui.pushNotification(cid, 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news' });
+            });
+        }
         state.save();
         this.closeModal();
         this.notify(`📰 "${n.title}" publicado en Edición Digital.`, "success");
@@ -1351,6 +1382,7 @@ Object.assign(ui, {
     openSavedArticleFullReader(newsId) {
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news) return;
+        this._orbitaLastScrollTop = window.scrollY || document.documentElement.scrollTop || 0;
         if (news.status !== 'DRAFT') {
             this.recordOrbitaArticleView(news.id);
         }
@@ -1433,8 +1465,12 @@ Object.assign(ui, {
     },
 
     closeFullArticleReader() {
+        const prevScroll = Number(this._orbitaLastScrollTop || 0);
         this.activeFullArticleReader = null;
         this.viewNewsBoard();
+        if (prevScroll > 0 && typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => window.scrollTo({ top: prevScroll, behavior: 'instant' }));
+        }
     },
 
     renderFullArticleReaderHtml(lang) {
@@ -1494,8 +1530,8 @@ Object.assign(ui, {
             : `<span class="px-2 py-0.5 border border-[#111111] text-[#111111] text-[10px] font-mono font-bold uppercase">${lang === 'EN' ? 'REAL JOURNALISM' : 'ACTUALIDAD REAL'}</span>`;
 
         return `
-            <article class="bg-white border border-stone-300 p-3.5 sm:p-10 max-w-4xl mx-auto shadow-sm overflow-x-hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-stone-300 pb-3 sm:pb-4 mb-4 sm:mb-6">
+            <article class="bg-white border border-stone-300 p-3.5 sm:p-10 max-w-4xl mx-auto shadow-sm">
+                <div class="sticky top-0 z-20 bg-white/95 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-stone-300 py-2.5 sm:pb-4 mb-4 sm:mb-6">
                     <button type="button" onclick="ui.closeFullArticleReader()" class="min-h-[44px] px-3 sm:px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
                         &larr; ${lang === 'EN' ? 'Back to Órbita' : 'Volver a Órbita'}
                     </button>
@@ -1737,7 +1773,7 @@ Object.assign(ui, {
                             <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-3">
                                 <div class="flex items-start gap-3">
                                     ${customUrl
-                                        ? `<img src="${this.escapeAttr(customUrl)}" alt="${this.escapeAttr(p.name)}" class="w-12 h-12 object-contain border border-stone-200 bg-white p-1 shrink-0">`
+                                        ? `<img src="${this.escapeAttr(customUrl)}" alt="${this.escapeAttr(p.name)}" onerror="this.style.display='none';" class="w-12 h-12 object-contain border border-stone-200 bg-white p-1 shrink-0">`
                                         : `<div class="w-12 h-12 border border-[#111111] bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-sm text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
                                     <div class="min-w-0 flex-1">
                                         <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(countryLabel)}</span>
@@ -1746,7 +1782,7 @@ Object.assign(ui, {
                                 </div>
                                 <p class="text-xs font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(descLabel)}</p>
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-200">
-                                    <a href="https://${this.escapeAttr(p.domain)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-mono text-stone-600 hover:text-[#8B0000] underline">${this.escapeHTML(p.domain)}</a>
+                                    <a href="https://${this.escapeAttr(p.domain)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-[11px] font-mono text-stone-600 hover:text-[#8B0000] underline">${this.escapeHTML(p.domain)}</a>
                                     ${isCoord ? `<button type="button" onclick="ui.modalEditRealCompanyLogo('${this.escapeAttr(p.id)}')" class="min-h-[44px] px-2.5 py-1 border border-stone-400 text-[11px] font-mono font-bold text-[#111111] hover:bg-[#111111] hover:text-white uppercase">Logo</button>` : ''}
                                 </div>
                             </article>`;
@@ -1772,7 +1808,7 @@ Object.assign(ui, {
                                 <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-2.5">
                                     <div class="flex items-start gap-3">
                                         ${logoSrc
-                                            ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0">`
+                                            ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" onerror="this.style.display='none';" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0">`
                                             : `<div class="w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
                                         <div class="min-w-0 flex-1">
                                             <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">&middot; Navarra</span>
@@ -1991,7 +2027,7 @@ Object.assign(ui, {
                             <article class="bg-white border border-stone-300 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                                 <div class="min-w-0 flex-1">
                                     <div class="text-[10px] font-mono text-[#8B0000] font-bold uppercase mb-1">
-                                        ${this.escapeHTML(lang === 'EN' ? secMeta.shortLabelEn : secMeta.shortLabelEs)} &bull; Ed. N.º ${art.editionNumber || 0} &bull; ${this.escapeHTML(art.publishedDate || '')}
+                                        ${this.escapeHTML(lang === 'EN' ? secMeta.shortLabelEn : secMeta.shortLabelEs)} &bull; ${art.origin === 'SIMULATION' ? (lang === 'EN' ? 'MARS-KET' : 'SIMULACIÓN') : (lang === 'EN' ? 'REAL' : 'ACTUALIDAD')} &bull; ${this.escapeHTML(art.publishedDate || '')}
                                     </div>
                                     <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
                                         ${this.escapeHTML(title)}
@@ -2225,7 +2261,7 @@ Object.assign(ui, {
                         ` : ''}
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            ${['nasa', 'lanzamientos', 'tecnologia', 'juguetes'].map(secKey => {
+                            ${['marsket', 'lanzamientos', 'nasa', 'juguetes'].map(secKey => {
                                 const pool = (articlesBySec[secKey] || []).filter(a => !usedFrontIds.has(String(a.id)) && a.status !== 'DRAFT');
                                 if (pool.length === 0) return '';
                                 const pick = pool[0];

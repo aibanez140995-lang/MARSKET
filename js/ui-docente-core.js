@@ -190,7 +190,7 @@ Object.assign(ui, {
                 : `<span class="text-xs shrink-0">${c.icon}</span>`;
 
             return `
-            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="min-h-[48px] p-2 border rounded transition-all text-left flex flex-col justify-between ${borderBg}">
+            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="min-w-[125px] sm:min-w-0 shrink-0 min-h-[48px] p-2 border rounded transition-all text-left flex flex-col justify-between ${borderBg}">
                 <div class="flex items-center justify-between gap-1 w-full">
                     <span class="font-orbitron font-bold text-xs uppercase tracking-tight flex items-center gap-1.5">
                         ${badgeHtml}
@@ -222,7 +222,7 @@ Object.assign(ui, {
                     ${(isCoord || isFyq) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-bold uppercase animate-pulse">Aduana: ${globalPending} pendiente(s)</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Aduana al día</span>') : ''}
                 </div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+            <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-2">
                 ${pillsHtml}
             </div>
         </div>`;

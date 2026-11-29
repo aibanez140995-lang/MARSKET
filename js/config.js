@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.78) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.79) ---
 
-const APP_VERSION = "2.0.78";
+const APP_VERSION = "2.0.79";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.79",
+      date: "2026-11-29",
+      title: "Móvil BYOD, Salida en Lector VIP-0000, «Órbita.» Digital y Fotos a 1 Columna en A3",
+      items: [
+        "HUD Móvil, Salida VIP-0000 y Ocultación de Saldo Docente/Lector (index.html, js/ui-core.js, js/ui-docente-core.js): Corregido CSS de #hud-balance y #hud-clock para ocultar la cajetilla verde €v a docentes, coordinadores y lectores VIP-0000; restaurado el botón Salir en el Lector VIP-0000; evitado el recorte horizontal en móvil 360px; añadidas micro-etiquetas en utilidades, plazo en la Brújula móvil y Radar docente en tira horizontal en móvil.",
+        "«Órbita.» Digital (js/ui-orbita.js): Reparada la edición de ubicación (front/sub/archive), el teletipo de Juguetes en el espacio, el flujo DOC_15 para Lengua y la publicación individual de borradores; añadida barra de lectura sticky con memoria de scroll, MARS-KET 2.0 en portada y limpieza de Edición N.º 0 en Hemeroteca.",
+        "Estudio A3 Impreso (js/ui-print-newspaper.js): Soporte para fotos de 1 columna (izquierda/derecha) además de ancho completo (2 cols) con botón rápido 1 Col / 2 Col, reordenación ↑/↓ de noticias, refresco automático del semáforo A3 al importar, actualización de secciones en auto-maquetación y altura unificada a 296.5 mm."
+      ],
+      highlights: [
+        { type: "MÓVIL & ÓRBITA", text: "Salida en VIP-0000, sin €v en docentes/lectores, móvil 360px limpio y fotos a 1 columna en A3." }
+      ]
+    },
     {
       version: "2.0.78",
       date: "2026-11-28",
