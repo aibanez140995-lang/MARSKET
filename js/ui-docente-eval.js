@@ -47,22 +47,22 @@ Object.assign(ui, {
         return `
         <div class="mb-4 p-3 bg-slate-950/90 border border-mars-cyan/40 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
-                <span class="text-xs font-orbitron font-bold text-mars-cyan uppercase">📸 Foto de Clase por Entregable</span>
-                <span class="hidden sm:inline text-[11px] text-slate-400">Genera un PDF de control o descarga los Docs de una clase completa</span>
+                <span class="text-xs font-orbitron font-bold text-mars-cyan uppercase">📋 Resumen de Entregas de una Clase</span>
+                <span class="hidden sm:inline text-[11px] text-slate-400">Exporta un listado PDF de control o descarga los trabajos en PDF</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <select id="snapshot-doc-select" aria-label="Entregable para foto de clase" onchange="ui._snapshotSelectedDocKey = this.value" class="min-h-[44px] w-full sm:w-auto max-w-full bg-black border border-slate-700 text-white text-xs p-2 font-bold outline-none focus:border-mars-cyan">
+                <select id="snapshot-doc-select" aria-label="Entregable para resumen de entregas" onchange="ui._snapshotSelectedDocKey = this.value" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto max-w-full bg-black border border-slate-700 text-white text-xs p-2 font-bold outline-none focus:border-mars-cyan">
                     ${options.map(o => `<option value="${this.escapeAttr(o.key)}" ${o.key === selectedDoc ? 'selected' : ''}>${this.escapeHTML(o.label)}</option>`).join('')}
                 </select>
-                <select id="snapshot-class-select" aria-label="Clase para foto de entregable" onchange="ui._snapshotSelectedClass = this.value" class="min-h-[44px] w-full sm:w-auto bg-black border border-mars-yellow/70 text-mars-yellow text-xs p-2 font-bold uppercase outline-none focus:border-mars-cyan">
+                <select id="snapshot-class-select" aria-label="Clase para resumen de entregas" onchange="ui._snapshotSelectedClass = this.value" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-black border border-mars-yellow/70 text-mars-yellow text-xs p-2 font-bold uppercase outline-none focus:border-mars-cyan">
                     ${['A', 'B', 'C', 'D', 'E', 'F', 'TEST'].map(c => `<option value="${c}" ${activeCls === c ? 'selected' : ''}>Clase ${c}</option>`).join('')}
                     <option value="ALL" ${activeCls === 'ALL' ? 'selected' : ''}>Todas las Clases (A–F)</option>
                 </select>
-                <button type="button" onclick="ui.exportClassDeliverableSnapshotPDF()" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">
-                    📄 PDF Foto de Clase
+                <button type="button" onclick="ui.exportClassDeliverableSnapshotPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">
+                    📄 Exportar Listado (PDF)
                 </button>
-                <button type="button" onclick="ui.downloadClassDeliverableDocsPDF()" class="min-h-[44px] w-full sm:w-auto bg-emerald-950/70 text-emerald-300 border border-emerald-500/60 px-3.5 py-2 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">
-                    📥 Descargar PDFs Docs
+                <button type="button" onclick="ui.downloadClassDeliverableDocsPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-emerald-950/70 text-emerald-300 border border-emerald-500/60 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">
+                    📥 Descargar Trabajos PDF
                 </button>
             </div>
         </div>`;
@@ -430,44 +430,82 @@ Object.assign(ui, {
         const activeSubject = isCoord ? (this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE' ? null : this.coordEvalView) : state.user.role;
         const weights = typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
         
-        let adminHtml = `<div class="mb-6 flex flex-wrap gap-3 items-center bg-slate-900 p-3 border border-mars-border">`;
+        let adminHtml = `<div class="mb-4 flex flex-wrap gap-2.5 items-center justify-between bg-slate-900 p-3 border border-mars-border">`;
         if(isCoord) {
             adminHtml += `
-            <select aria-label="Vista de evaluación de coordinación" onchange="ui.coordEvalView=this.value; ui.evalSelectedCo=''; ui.evalOnlyResubmitted=false; ui.render()" class="min-h-[44px] w-full sm:w-auto max-w-full bg-black border border-mars-cyan text-mars-cyan text-xs p-2.5 uppercase font-bold outline-none cursor-pointer">
-                <option value="ACTA" ${this.coordEvalView==='ACTA'?'selected':''}>📊 Acta General Calificaciones (100% Ponderada)</option>
-                <option value="ARCHIVE" ${this.coordEvalView==='ARCHIVE'?'selected':''}>📁 Archivo Documental Central (Entregables Drive)</option>
-                ${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `<option value="${s}" ${this.coordEvalView===s?'selected':''}>Evaluar: ${this.escapeHTML(RUBRIC_CONFIG[s]?.name || s)} (${Math.round((weights[s]||0)*100)}%)</option>`).join('')}
-            </select>
-            ${this.coordEvalView === 'ACTA' ? `<button onclick="ui.exportActaCSV()" class="min-h-[44px] w-full sm:w-auto bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Exportar Acta Ponderada CSV</button>` : ''}
-            `;
+            <div class="flex flex-wrap gap-2 items-center w-full sm:w-auto">
+                <select aria-label="Vista de evaluación de coordinación" onchange="ui.coordEvalView=this.value; ui.evalSelectedCo=''; ui.evalStatusFilter='ALL'; ui.evalOnlyResubmitted=false; ui.render()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto max-w-full bg-black border border-mars-cyan text-mars-cyan text-xs p-2 uppercase font-bold outline-none cursor-pointer">
+                    <option value="ACTA" ${this.coordEvalView==='ACTA'?'selected':''}>📊 Acta General Calificaciones (100% Ponderada)</option>
+                    <option value="ARCHIVE" ${this.coordEvalView==='ARCHIVE'?'selected':''}>📁 Archivo Documental Central (Entregables Drive)</option>
+                    ${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `<option value="${s}" ${this.coordEvalView===s?'selected':''}>Evaluar: ${this.escapeHTML(RUBRIC_CONFIG[s]?.name || s)} (${Math.round((weights[s]||0)*100)}%)</option>`).join('')}
+                </select>
+                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>` : ''}
+                ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${activeSubject}</button>` : ''}
+            </div>`;
         } else {
             const wPct = Math.round((weights[activeSubject] || 0) * 100);
-            adminHtml += `<h3 class="font-orbitron text-mars-cyan text-sm uppercase px-4 py-2">Módulo Calificador: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> <span class="text-mars-yellow text-xs ml-2">[PESO PROYECTO: ${wPct}%]</span></h3>`;
-        }
-        
-        if (isCoord && (this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE')) {
+            const subView = this.teacherEvalSubView || 'CARDS';
             adminHtml += `
-            <select aria-label="Filtrar por clase" onchange="ui.setClassFilter(this.value); ui.evalSelectedCo='';" class="min-h-[44px] w-full sm:w-auto bg-black border border-mars-yellow text-mars-yellow text-xs p-2.5 uppercase font-bold outline-none cursor-pointer sm:ml-auto">
-                <option value="ALL" ${this.evalClassFilter==='ALL'?'selected':''}>Todas las Clases</option>
-                ${['A','B','C','D','E','F','TEST'].map(c => `<option value="${c}" ${this.evalClassFilter===c?'selected':''}>Clase ${c}</option>`).join('')}
-            </select>`;
+            <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> <span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span></h3>
+            <div class="flex flex-wrap gap-2 items-center">
+                <div class="flex border border-slate-700 bg-black p-0.5 rounded">
+                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.render();" class="min-h-[40px] lg:min-h-[32px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.render();" class="min-h-[40px] lg:min-h-[32px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
+                </div>
+                <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[40px] lg:min-h-[32px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>
+            </div>`;
         }
         adminHtml += `</div>`;
 
         if(isCoord && this.coordEvalView === 'ACTA') {
+            const actaCids = Object.keys(state.data.companies || {})
+                .filter(cid => {
+                    const coItem = state.data.companies[cid];
+                    if (!coItem) return false;
+                    if (this.evalClassFilter === 'ALL') return !(coItem.isTestCompany || coItem.classGroup === 'TEST');
+                    return coItem.classGroup === this.evalClassFilter;
+                })
+                .sort((a, b) => {
+                    const ca = state.data.companies[a], cb = state.data.companies[b];
+                    const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                    return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+                });
+            const onlyIncActa = Boolean(this.actaOnlyIncomplete);
+            const subOrder = ['FYQ','LYE','LEN','ECO','MAT','ING'];
+            const actaRowsData = actaCids.map(cid => {
+                const co = state.data.companies[cid];
+                const g = co.grades || {};
+                let weightedTotal = 0;
+                let evaluatedWeight = 0;
+                subOrder.forEach(s => {
+                    const hasG = g[s] && g[s].final !== null && g[s].final !== undefined;
+                    if (hasG) {
+                        weightedTotal += Number(g[s].final) * (weights[s] || 0);
+                        evaluatedWeight += (weights[s] || 0);
+                    }
+                });
+                const pctEval = Math.round(evaluatedWeight * 100);
+                return { cid, co, g, weightedTotal, evaluatedWeight, pctEval };
+            });
+            const completeCount = actaRowsData.filter(r => r.pctEval >= 100).length;
+            const visibleActaRows = onlyIncActa ? actaRowsData.filter(r => r.pctEval < 100) : actaRowsData;
+
             adminHtml += `
-            <div class="terminal-border bg-mars-card p-6 w-full overflow-hidden">
-                <div class="mb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-mars-border pb-3 gap-2">
+            <div class="terminal-border bg-mars-card p-4 w-full overflow-hidden">
+                <div class="mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-mars-border pb-2.5 gap-2">
                     <div>
-                        <h4 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Matriz Oficial de Calificaciones Ponderadas</h4>
-                        <p class="text-xs text-slate-300 uppercase mt-0.5">Fórmula: 25% FYQ + 40% LYE + 15% LEN + 10% ECO + 5% MAT + 5% ING · Pulsa cualquier fila para abrir su evaluación</p>
+                        <h4 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Matriz Oficial de Calificaciones Ponderadas · <span class="text-emerald-300">${completeCount}/${actaRowsData.length} al 100%</span></h4>
+                        <p class="text-xs text-slate-300 mt-0.5">25% FYQ + 40% LYE + 15% LEN + 10% ECO + 5% MAT + 5% ING · Pulsa cualquier celda para calificar esa materia.</p>
                     </div>
+                    <button type="button" onclick="ui.actaOnlyIncomplete = !ui.actaOnlyIncomplete; ui.render();" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border shrink-0 ${onlyIncActa ? 'bg-amber-400 text-black border-amber-400' : 'bg-black text-amber-300 border-amber-500/50 hover:bg-amber-950'}">
+                        🔍 Solo incompletas (${actaRowsData.length - completeCount})
+                    </button>
                 </div>
-                <div class="overflow-x-auto max-h-[560px] overflow-y-auto w-full">
+                <div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[320px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
                         <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
                             <tr>
-                                <th class="py-3 px-2 sticky left-0 bg-slate-900 z-10 border-r border-mars-border">Startups</th>
+                                <th class="py-2.5 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Startups</th>
                                 <th class="pr-3">FYQ <span class="text-mars-cyan">(25%)</span></th>
                                 <th class="pr-3">LYE <span class="text-mars-cyan">(40%)</span></th>
                                 <th class="pr-3">LEN <span class="text-mars-cyan">(15%)</span></th>
@@ -475,42 +513,22 @@ Object.assign(ui, {
                                 <th class="pr-3">MAT <span class="text-mars-cyan">(5%)</span></th>
                                 <th class="pr-3">ING <span class="text-mars-cyan">(5%)</span></th>
                                 <th class="pr-3 text-slate-300">% Eval.</th>
-                                <th class="text-mars-yellow">Nota Global ( sobre 10 )</th>
+                                <th class="text-mars-yellow">Nota Global (sobre 10)</th>
                             </tr>
                         </thead>
                         <tbody>
-                            ${Object.keys(state.data.companies)
-                                .filter(cid => {
-                                    const coItem = state.data.companies[cid];
-                                    if (!coItem) return false;
-                                    if (this.evalClassFilter === 'ALL') return !(coItem.isTestCompany || coItem.classGroup === 'TEST');
-                                    return coItem.classGroup === this.evalClassFilter;
-                                })
-                                .map(cid => {
-                                const co = state.data.companies[cid];
-                                const g = co.grades || {}; 
-                                const subOrder = ['FYQ','LYE','LEN','ECO','MAT','ING'];
-                                
-                                let weightedTotal = 0;
-                                let evaluatedWeight = 0;
-
+                            ${visibleActaRows.map(({ cid, co, g, weightedTotal, evaluatedWeight, pctEval }) => {
                                 const cellsHtml = subOrder.map(s => {
                                     const hasGrade = g[s] && g[s].final !== null && g[s].final !== undefined;
                                     const val = hasGrade ? Number(g[s].final) : null;
-                                    if (val !== null) {
-                                        weightedTotal += val * (weights[s] || 0);
-                                        evaluatedWeight += (weights[s] || 0);
-                                    }
-                                    return `<td class="py-2 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeHTML(cid)}')" class="min-h-[44px] px-2 py-1 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
+                                    return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeHTML(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2 py-0.5 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
                                 }).join('');
-
-                                const pctEval = Math.round(evaluatedWeight * 100);
                                 const finalDisplay = evaluatedWeight > 0 ? weightedTotal.toFixed(2) : '-';
-                                
+                                const partialAvg = (evaluatedWeight > 0 && evaluatedWeight < 0.999) ? ` <span class="text-[10px] text-slate-400 font-normal">(${(weightedTotal / evaluatedWeight).toFixed(2)} media)</span>` : '';
                                 return `
                                 <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">
-                                    <td class="py-2.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="ui.coordEvalView='FYQ'; ui.goToCompanyEval('${this.escapeHTML(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[260px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
-                                    <td class="py-3 font-mono pr-3 text-xs">
+                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="ui.coordEvalView='FYQ'; ui.goToCompanyEval('${this.escapeHTML(cid)}')" class="min-h-[40px] lg:min-h-[32px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[260px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
+                                    <td class="py-2 font-mono pr-3 text-xs">
                                         <div class="flex items-center gap-2">
                                             <div class="w-12 bg-black h-1.5 rounded-sm overflow-hidden border border-slate-700 shrink-0">
                                                 <div class="${pctEval === 100 ? 'bg-mars-green' : 'bg-mars-cyan'} h-full transition-all" style="width: ${pctEval}%"></div>
@@ -518,7 +536,7 @@ Object.assign(ui, {
                                             <span class="${pctEval === 100 ? 'text-mars-green font-bold' : 'text-slate-300'}">${pctEval}%</span>
                                         </div>
                                     </td>
-                                    <td class="py-3 font-mono text-mars-yellow font-black text-sm">${finalDisplay}</td>
+                                    <td class="py-2 font-mono text-mars-yellow font-black text-sm">${finalDisplay}${partialAvg}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -674,37 +692,45 @@ Object.assign(ui, {
             const curPhase = (typeof this.getCurrentPhaseKey === 'function' ? this.getCurrentPhaseKey() : 'I');
 
             // 1. Asistente Docente Inteligente ("¿Qué me toca hacer hoy?")
+            if (!isCoord && (this.teacherEvalSubView || 'CARDS') === 'TABLE') {
+                adminHtml += this.renderSubjectDeliverablesTable(activeSubject);
+                return adminHtml;
+            }
+
             adminHtml += this.renderTeacherAssistantBanner(activeSubject, curPhase);
 
             // 2. Guía Visual Desplegable de las 5 Fases
             adminHtml += this.renderTeacherPhaseGuide(activeSubject, curPhase);
 
-            // 3. Selector Visual de Startups en Cascada (1º Clase ➔ 2º Tarjetas)
-            adminHtml += `
-            <div class="terminal-border bg-mars-card p-4 sm:p-6 mb-6">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 border-b border-slate-800 pb-3">
+            // 3. Selector Visual de Startups (plegable cuando ya hay una startup abierta para ahorrar scroll)
+            const hasSel = Boolean(this.evalSelectedCo && state.data.companies?.[this.evalSelectedCo]);
+            const selCardInner = `
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3 border-b border-slate-800 pb-2.5">
                     <div>
                         <h4 class="font-orbitron text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
                             🎯 Selección de Startups a Evaluar
                         </h4>
-                        <p class="text-[11px] text-slate-300 mt-0.5">
-                            Filtra por clase y pulsa sobre cualquier empresa para abrir su ficha de calificación y evidencias Drive.
-                        </p>
                     </div>
                     <div class="flex items-center gap-2 w-full sm:w-auto">
                         <label for="eval-co-select" class="sr-only">Buscador Rápido de Startup</label>
-                        <select id="eval-co-select" onchange="ui.selectEvalCo(this.value)" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-border text-white text-xs p-2 uppercase font-bold outline-none focus:border-mars-cyan">
+                        <select id="eval-co-select" onchange="ui.selectEvalCo(this.value)" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-slate-900 border border-mars-border text-white text-xs p-2 uppercase font-bold outline-none focus:border-mars-cyan">
                             <option value="">-- Buscar por Nombre --</option>
                             ${Object.keys(state.data.companies)
-                                .filter(cid => this.evalClassFilter === 'ALL' || state.data.companies[cid].classGroup === this.evalClassFilter)
+                                .filter(cid => {
+                                    const cItem = state.data.companies[cid];
+                                    if (!cItem) return false;
+                                    if (this.evalClassFilter === 'ALL') return !(cItem.isTestCompany || cItem.classGroup === 'TEST');
+                                    return cItem.classGroup === this.evalClassFilter;
+                                })
                                 .map(cid => `<option value="${this.escapeHTML(cid)}" ${this.evalSelectedCo===cid?'selected':''}>${this.escapeHTML(state.data.companies[cid].name)} [Clase ${this.escapeHTML(state.data.companies[cid].classGroup)}]</option>`).join('')}
                         </select>
                     </div>
                 </div>
-
                 ${this.renderClassStartupCards(activeSubject, this.evalClassFilter)}
-            </div>
-            ${this.renderClassSnapshotBar(activeSubject)}`;
+            `;
+            adminHtml += hasSel
+                ? `<details class="terminal-border bg-mars-card mb-3"><summary class="min-h-[44px] px-4 py-2.5 cursor-pointer text-xs font-mono text-mars-cyan font-bold uppercase flex items-center justify-between select-none"><span>🎯 Cambiar de empresa (lista de startups)</span><span class="text-slate-400">▼ Desplegar</span></summary><div class="p-4 pt-2 border-t border-slate-800">${selCardInner}</div></details>`
+                : `<div class="terminal-border bg-mars-card p-4 mb-4">${selCardInner}</div>${this.renderClassSnapshotBar(activeSubject)}`;
 
             if (this.evalSelectedCo && !state.data.companies?.[this.evalSelectedCo]) {
                 this.evalSelectedCo = '';
@@ -744,11 +770,10 @@ Object.assign(ui, {
                         evidenceHtml += `</div></div>`;
                     }
                 } else if (activeSubject === 'ECO') {
-                    evidenceHtml += `<p class="text-xs text-mars-yellow uppercase font-bold mb-2">Nota: El criterio 1 corresponde al Test Evaluativo (20%).</p>`;
-                    evidenceHtml += this.renderDocBadge('Presupuesto inicial (20% - Fase I)', docs.budgetInitial, false, this.evalSelectedCo, 'budgetInitial');
-                    evidenceHtml += this.renderDocBadge('Presupuesto post-prototipo (20% - Fase II)', docs.budgetPostProto, false, this.evalSelectedCo, 'budgetPostProto');
-                    evidenceHtml += this.renderDocBadge('Ingresos-gastos reales (20% - Fase III)', docs.balanceSheet, false, this.evalSelectedCo, 'balanceSheet');
-                    evidenceHtml += this.renderDocBadge('Estudio de Variaciones Previsión vs Realidad (20% - Fase IV)', docs.incomeStatement, false, this.evalSelectedCo, 'incomeStatement');
+                    evidenceHtml += this.renderDocBadge('Presupuesto inicial (25% - Fase I)', docs.budgetInitial, false, this.evalSelectedCo, 'budgetInitial');
+                    evidenceHtml += this.renderDocBadge('Presupuesto post-prototipo (25% - Fase II)', docs.budgetPostProto, false, this.evalSelectedCo, 'budgetPostProto');
+                    evidenceHtml += this.renderDocBadge('Ingresos-gastos reales (25% - Fase III)', docs.balanceSheet, false, this.evalSelectedCo, 'balanceSheet');
+                    evidenceHtml += this.renderDocBadge('Estudio de Variaciones Previsión vs Realidad (25% - Fase IV)', docs.incomeStatement, false, this.evalSelectedCo, 'incomeStatement');
                 } else if (activeSubject === 'LYE') {
                     evidenceHtml += this.renderDocBadge('1A. Identidad y Misión (Diciembre)', docs.brandIdentity_dec, false, this.evalSelectedCo, 'brandIdentity_dec');
                     evidenceHtml += this.renderDocBadge('1B. Identidad y Misión (Abril)', docs.brandIdentity_apr, false, this.evalSelectedCo, 'brandIdentity_apr');
@@ -774,8 +799,8 @@ Object.assign(ui, {
                 }
 
                 adminHtml += `
-                <div id="eval-company-panel" class="terminal-border bg-mars-card p-6 animate-in fade-in duration-300">
-                    <div class="flex justify-between items-center border-b border-mars-border pb-3 mb-6 flex-wrap gap-2">
+                <div id="eval-company-panel" class="scroll-mt-28 terminal-border bg-mars-card p-5 animate-in fade-in duration-300">
+                    <div class="flex justify-between items-center border-b border-mars-border pb-3 mb-5 flex-wrap gap-2">
                         <div>
                             <span class="text-[10px] font-mono text-mars-cyan uppercase tracking-wider font-bold">Ficha de Calificación Activa</span>
                             <h3 class="font-orbitron text-white text-base font-bold uppercase flex items-center gap-2">
@@ -783,32 +808,83 @@ Object.assign(ui, {
                                 <span class="text-xs font-mono px-2 py-0.5 bg-slate-800 text-slate-300 rounded border border-slate-700">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
                             </h3>
                         </div>
-                        <button type="button" onclick="ui.evalSelectedCo=''; ui.render();" class="min-h-[44px] inline-flex items-center text-xs text-slate-400 hover:text-white font-mono uppercase px-3 py-1.5 border border-slate-700 hover:border-slate-500 rounded">
-                            ✕ Cambiar Empresa
-                        </button>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="ui.navigateEvalCompany(-1, '${activeSubject}', false)" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center text-xs text-slate-200 hover:text-white font-mono uppercase px-3 py-1 bg-slate-900 border border-slate-700 hover:border-mars-cyan rounded" title="Empresa anterior">◀ Anterior</button>
+                            <button type="button" onclick="ui.navigateEvalCompany(1, '${activeSubject}', true)" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center text-xs text-black font-black font-mono uppercase px-3 py-1 bg-mars-green hover:bg-white rounded" title="Saltar a la siguiente pendiente">Siguiente Pendiente ▶</button>
+                            <button type="button" onclick="ui.evalSelectedCo=''; ui.render();" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center text-xs text-slate-400 hover:text-white font-mono uppercase px-2.5 py-1 border border-slate-700 hover:border-slate-500 rounded">✕ Lista</button>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
                         <div class="lg:col-span-2 space-y-4">
                             <div class="flex justify-between items-center border-b border-mars-border pb-2 mb-4 flex-wrap gap-2">
                                 <h4 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Criterios Oficiales (${this.escapeHTML(activeSubject)})</h4>
-                                <span class="text-xs bg-mars-yellow/10 text-mars-yellow border border-mars-yellow px-2 py-0.5 font-bold uppercase">Representación Global: ${subWeightPct}%</span>
+                                <span class="text-xs bg-mars-yellow/10 text-mars-yellow border border-mars-yellow px-2 py-0.5 font-bold uppercase">Peso en la nota global: ${subWeightPct}%</span>
                             </div>
                             ${(() => {
+                                const critDocMap = {
+                                    FYQ: { c1: 'preliminaryReport', c_ws: 'hoja_taller_fyq', c2: 'technicalReport' },
+                                    ECO: { c2: 'budgetInitial', c4: 'budgetPostProto', c3: 'balanceSheet', c5: 'incomeStatement' },
+                                    LYE: { c1: 'brandIdentity_dec', c2: 'brandIdentity_apr', c3: 'businessModelDoc', c4: 'businessModelCanvas', c5: 'decisionDiary_dec', c6: 'decisionDiary_apr' },
+                                    LEN: { c2: 'investorDossier', c3: 'PR:I', c4: 'PR:II', c5: 'PR:III', c6: 'PR:IV' },
+                                    MAT: { c1: 'goniometerEvidence', c2: 'mathReportDist', c3: 'mathReportUnknown', c4: 'mathBudgetSheet' }
+                                };
+                                const renderInlineDocActions = (critId) => {
+                                    const mapKey = critDocMap[activeSubject]?.[critId];
+                                    if (!mapKey) return '';
+                                    if (mapKey.startsWith('PR:')) {
+                                        const ph = mapKey.slice(3);
+                                        const pr = co.pressReleases?.[ph];
+                                        const prUrl = pr?.driveUrl || '';
+                                        const validPr = prUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(prUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(prUrl));
+                                        const prPdf = validPr && typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(prUrl) : '';
+                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400">⚪ Nota de Prensa Fase ${ph}: sin entregar</div>`;
+                                        const stBadge = pr.status === 'RETURNED_BY_TEACHER'
+                                            ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
+                                            : (pr.wasTeacherReturned && pr.status === 'PENDING_REVIEW' ? '<span class="text-cyan-300 font-bold">🔄 Reenviado</span>' : '<span class="text-emerald-300 font-bold">✅ Entregada</span>');
+                                        return `
+                                        <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                                            ${stBadge}
+                                            <a href="${encodeURI(prUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">📄 Abrir Drive ↗</a>
+                                            ${prPdf ? `<a href="${encodeURI(prPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                            ${pr.status !== 'RETURNED_BY_TEACHER' ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeAttr(this.evalSelectedCo)}', '${ph}')" class="min-h-[34px] inline-flex items-center px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-600 hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
+                                        </div>`;
+                                    }
+                                    const dObj = docs[mapKey];
+                                    const dUrl = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
+                                    const validUrl = dUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(dUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(dUrl));
+                                    if (!validUrl) return `<div class="mt-2 text-[11px] font-mono text-slate-400">⚪ Sin entrega en Drive</div>`;
+                                    const dStatus = typeof dObj === 'object' ? (dObj.status || 'DELIVERED_TO_TEACHER') : 'DELIVERED_TO_TEACHER';
+                                    const isReturned = Boolean(typeof dObj === 'object' && dObj.returnByTeacher);
+                                    const isResub = Boolean(typeof dObj === 'object' && dObj.wasTeacherReturned && !isReturned && dStatus === 'DELIVERED_TO_TEACHER');
+                                    const isCeoPending = dStatus === 'PENDIENTE_CEO' || dStatus === 'EN_TALLER_OPERARIO' || dStatus === 'PENDIENTE_REVISION_CEO';
+                                    const stBadge = isReturned
+                                        ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
+                                        : (isResub ? '<span class="text-cyan-300 font-bold">🔄 Reenviado</span>' : (isCeoPending ? '<span class="text-amber-300 font-bold">⏳ En CEO/Taller</span>' : '<span class="text-emerald-300 font-bold">✅ Entregado</span>'));
+                                    const dPdf = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(dUrl) : '';
+                                    return `
+                                    <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                                        ${stBadge}
+                                        <a href="${encodeURI(dUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">📄 Abrir Drive ↗</a>
+                                        ${dPdf ? `<a href="${encodeURI(dPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                        ${!isReturned && !isCeoPending ? `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(mapKey)}')" class="min-h-[34px] inline-flex items-center px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-600 hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
+                                    </div>`;
+                                };
                                 const renderCritCard = (c) => {
                                     const criterionPhase = this.getCriterionPhase(activeSubject, c.id);
                                     const isCurrentPhase = (criterionPhase === curPhase || criterionPhase === 'I-IV');
                                     const phaseBadgeClass = isCurrentPhase ? 'bg-mars-cyan/20 text-mars-cyan border-mars-cyan/40' : 'bg-slate-800 text-slate-400 border-slate-700';
                                     return `
-                                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-slate-900/50 p-4 border border-mars-border hover:border-mars-cyan transition-colors">
-                                        <div class="flex-grow pr-4">
+                                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 bg-slate-900/50 p-3.5 border border-mars-border hover:border-mars-cyan transition-colors">
+                                        <div class="flex-grow min-w-0 pr-2">
                                             <div class="flex items-center gap-2 flex-wrap mb-1">
                                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${phaseBadgeClass} font-bold uppercase">FASE ${criterionPhase}</span>
                                                 <label for="grade-${c.id}" class="text-xs text-white font-bold uppercase leading-tight cursor-pointer">${this.escapeHTML(c.name)}</label>
                                             </div>
-                                            <span class="text-xs bg-mars-cyan text-black px-2 py-0.5 mt-1 inline-block font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
+                                            <span class="text-[11px] bg-mars-cyan text-black px-2 py-0.5 mt-0.5 inline-block font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
+                                            ${renderInlineDocActions(c.id)}
                                         </div>
-                                        <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${pastGrade.scores && pastGrade.scores[c.id] !== undefined ? pastGrade.scores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
+                                        <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${pastGrade.scores && pastGrade.scores[c.id] !== undefined ? pastGrade.scores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" onkeydown="ui.handleGradeInputKeydown(event, '${activeSubject}', '${c.id}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
                                     </div>`;
                                 };
                                 const curPhaseCriteria = config.criteria.filter(c => {
@@ -840,8 +916,9 @@ Object.assign(ui, {
                                         <p id="realtime-grade-pct" class="text-[11px] text-slate-400 font-mono mt-1">${pastGrade.final !== undefined && pastGrade.final !== null ? '(Nota Registrada)' : '(0% Evaluado)'}</p>
                                     </div>
                                     <div class="flex flex-col gap-2">
-                                        <button type="button" onclick="ui.saveGrade('${activeSubject}', false)" class="min-h-[44px] bg-mars-cyan text-black font-black py-3.5 text-xs uppercase tracking-widest hover:shadow-neon-cyan hover:bg-white transition-all">[ 💾 REGISTRAR CALIFICACIÓN ]</button>
-                                        <button type="button" onclick="ui.saveGrade('${activeSubject}', true)" class="min-h-[44px] bg-mars-green/20 border border-mars-green text-mars-green font-black py-2.5 text-xs uppercase tracking-wider hover:bg-mars-green hover:text-black transition-all">[ 💾 Guardar y Siguiente Pendiente ➔ ]</button>
+                                        <p class="text-[10px] text-slate-400 font-sans leading-snug">Solo guardas tu asignatura. Dejar fases futuras vacías no penaliza; al guardar se avisa al equipo.</p>
+                                        <button type="button" onclick="ui.saveGrade('${activeSubject}', false)" class="min-h-[44px] bg-mars-cyan text-black font-black py-3 text-xs uppercase tracking-widest hover:shadow-neon-cyan hover:bg-white transition-all">💾 Guardar nota de esta empresa</button>
+                                        <button type="button" onclick="ui.saveGrade('${activeSubject}', true)" class="min-h-[44px] bg-mars-green/20 border border-mars-green text-mars-green font-black py-2.5 text-xs uppercase tracking-wider hover:bg-mars-green hover:text-black transition-all">💾 Guardar e ir a siguiente pendiente ➔</button>
                                     </div>
                                 </div>
                             </div>
@@ -860,9 +937,9 @@ Object.assign(ui, {
     getCriterionPhase(subject, criterionId) {
         const map = {
             FYQ: { c1: 'I', c_ws: 'III', c2: 'IV', c3: 'II', c4: 'V' },
-            ECO: { c1: 'I-IV', c2: 'I', c3: 'IV', c4: 'II', c5: 'III' },
+            ECO: { c2: 'I', c4: 'II', c3: 'III', c5: 'IV' },
             LYE: { c1: 'I', c2: 'III', c3: 'III', c4: 'IV', c5: 'I', c6: 'IV', c7: 'V' },
-            LEN: { c1: 'V', c2: 'IV', c3: 'I-IV' },
+            LEN: { c1: 'V', c2: 'IV', c3: 'I', c4: 'II', c5: 'III', c6: 'IV' },
             MAT: { c1: 'II', c2: 'II', c3: 'II', c4: 'II' },
             ING: { c1: 'I-IV', c2: 'V' }
         };
@@ -995,11 +1072,11 @@ Object.assign(ui, {
                 V: "En la Fase V evalúa la <strong>Media de Tests de Rol y Defensa Q&A</strong> (20% de tu materia)."
             },
             ECO: {
-                I: "En la Fase I te corresponde calificar el <strong>Presupuesto inicial</strong> (20%) y el <strong>Test Evaluativo</strong> (20%).",
-                II: "En la Fase II evalúa el <strong>Presupuesto post-prototipo</strong> (20% de tu materia) tras los ensayos de apogeo y taller.",
-                III: "En la Fase III evalúa <strong>Ingresos-gastos reales</strong> (20% de tu materia) al cierre de fase.",
-                IV: "En la Fase IV evalúa el <strong>Estudio de Variaciones Previsión vs Realidad</strong> (20% de tu materia).",
-                V: "En la Fase V se audita el balance definitivo y la solvencia contable para la liquidación final."
+                I: "En la Fase I te corresponde calificar el <strong>Presupuesto inicial</strong> (25% de tu materia).",
+                II: "En la Fase II evalúa el <strong>Presupuesto post-prototipo</strong> (25% de tu materia) tras los ensayos de apogeo y taller.",
+                III: "En la Fase III evalúa <strong>Ingresos-gastos reales</strong> (25% de tu materia) al cierre de fase.",
+                IV: "En la Fase IV evalúa el <strong>Estudio de Variaciones Previsión vs Realidad</strong> (25% de tu materia).",
+                V: "En la Fase V se revisa la solvencia final de las empresas participantes en el concurso."
             },
             LYE: {
                 I: "En la Fase I te corresponde calificar la <strong>Identidad y Misión Dic</strong> (10%) y el <strong>Diario de Decisiones e IA Dic</strong> (10%).",
@@ -1167,58 +1244,63 @@ Object.assign(ui, {
 
         const filteredCids = Object.keys(companies).filter(cid => {
             const co = companies[cid];
-            return co && (currentCls === 'ALL' || co.classGroup === currentCls);
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (currentCls === 'ALL' && isT) return false;
+            return currentCls === 'ALL' || co.classGroup === currentCls;
         });
 
-        // Conteo de startups con entregas pendientes de evaluar por clase (multi-fase)
-        const pendingCounts = {};
-        classes.forEach(c => { pendingCounts[c] = 0; });
-        Object.keys(companies).forEach(cid => {
+        const getCoBucket = (cid) => {
             const co = companies[cid];
-            if (!co) return;
-            const coCls = (co.classGroup || 'A').toUpperCase();
-            const { pendingCount } = this.getPendingEvalDocsForSubject(co, activeSubject);
-
-            if (pendingCount > 0) {
-                pendingCounts['ALL'] = (pendingCounts['ALL'] || 0) + 1;
-                if (classes.includes(coCls)) {
-                    pendingCounts[coCls] = (pendingCounts[coCls] || 0) + 1;
-                }
+            const g = co?.grades?.[activeSubject];
+            const hasGrade = Boolean(g && g.final !== null && g.final !== undefined);
+            if (activeSubject === 'ING') {
+                return hasGrade ? 'GRADED' : 'PENDING';
             }
+            const { pendingCount, resubmittedCount, awaitingSubsanacionCount } = this.getPendingEvalDocsForSubject(co, activeSubject);
+            if (resubmittedCount > 0) return 'RESUBMITTED';
+            if (pendingCount > 0) return 'PENDING';
+            if (awaitingSubsanacionCount > 0) return 'AWAITING';
+            if (hasGrade) return 'GRADED';
+            return 'EMPTY';
+        };
+        const bucketOrder = { RESUBMITTED: 0, PENDING: 1, AWAITING: 2, GRADED: 3, EMPTY: 4 };
+        const countsByBucket = { ALL: filteredCids.length, RESUBMITTED: 0, PENDING: 0, AWAITING: 0, GRADED: 0, EMPTY: 0 };
+        const bucketMap = {};
+        filteredCids.forEach(cid => {
+            const b = getCoBucket(cid);
+            bucketMap[cid] = b;
+            countsByBucket[b] = (countsByBucket[b] || 0) + 1;
         });
+        const statusFilter = this.evalOnlyResubmitted ? 'RESUBMITTED' : (this.evalStatusFilter || 'ALL');
+        const displayCids = (statusFilter === 'ALL' ? filteredCids : filteredCids.filter(cid => bucketMap[cid] === statusFilter))
+            .slice()
+            .sort((a, b) => {
+                const oa = bucketOrder[bucketMap[a]] ?? 9;
+                const ob = bucketOrder[bucketMap[b]] ?? 9;
+                if (oa !== ob) return oa - ob;
+                const ca = companies[a], cb = companies[b];
+                const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+            });
 
-        const totalResubmittedCos = filteredCids.filter(cid => this.getPendingEvalDocsForSubject(companies[cid], activeSubject).resubmittedCount > 0).length;
-        const onlyResubmitted = Boolean(this.evalOnlyResubmitted);
-        const displayCids = onlyResubmitted
-            ? filteredCids.filter(cid => this.getPendingEvalDocsForSubject(companies[cid], activeSubject).resubmittedCount > 0)
-            : filteredCids;
-
+        const statusBtns = [
+            { key: 'ALL', label: `Todas (${countsByBucket.ALL})` },
+            { key: 'RESUBMITTED', label: `🔄 Reenviados (${countsByBucket.RESUBMITTED})` },
+            { key: 'PENDING', label: `🟡 Pendientes (${countsByBucket.PENDING})` },
+            { key: 'AWAITING', label: `↩️ En corrección (${countsByBucket.AWAITING})` },
+            { key: 'GRADED', label: `🟢 Calificadas (${countsByBucket.GRADED})` },
+            { key: 'EMPTY', label: `⚪ Sin entrega (${countsByBucket.EMPTY})` }
+        ];
         const classTabsHtml = `
-        <div class="flex flex-wrap gap-1.5 mb-3 items-center">
-            <span class="text-[10px] font-mono text-slate-400 uppercase mr-1">Filtrar Clase:</span>
-            ${classes.map(cls => {
-                const isCur = (currentCls === cls);
-                const count = pendingCounts[cls] || 0;
-                const badge = count > 0 
-                    ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${isCur ? 'bg-black text-amber-300' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'} animate-pulse">🟡 ${count}</span>` 
-                    : '';
-                return `
-                <button type="button" onclick="ui.setClassFilter('${cls}'); ui.evalSelectedCo='';" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-xs font-mono font-bold uppercase transition-all rounded ${
-                    isCur 
-                        ? 'bg-mars-yellow text-black shadow-sm font-black' 
-                        : 'bg-black text-slate-300 border border-slate-800 hover:text-white hover:border-slate-700'
-                }">
-                    <span>${cls === 'ALL' ? 'Todas' : `Clase ${cls}`}</span>
-                    ${badge}
-                </button>`;
+        <div class="flex flex-wrap gap-1.5 mb-2.5 items-center">
+            ${statusBtns.map(sb => {
+                const active = statusFilter === sb.key;
+                const clsBtn = active
+                    ? 'bg-mars-cyan text-black border-mars-cyan font-black'
+                    : 'bg-black text-slate-300 border-slate-800 hover:text-white hover:border-slate-600';
+                return `<button type="button" onclick="ui.setEvalStatusFilter('${sb.key}')" class="min-h-[38px] lg:min-h-[32px] px-2.5 py-1 text-[11px] font-mono font-bold uppercase rounded border transition-colors ${clsBtn}">${sb.label}</button>`;
             }).join('')}
-            <button type="button" onclick="ui.toggleEvalOnlyResubmitted()" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-xs font-mono font-bold uppercase transition-all rounded border ${
-                onlyResubmitted
-                    ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_10px_rgba(0,240,255,0.3)]'
-                    : (totalResubmittedCos > 0 ? 'bg-cyan-950/70 text-mars-cyan border-mars-cyan/60 hover:bg-mars-cyan hover:text-black animate-pulse' : 'bg-black text-slate-400 border-slate-800 hover:text-white hover:border-slate-700')
-            }">
-                <span>🔄 Solo Subsanados (${totalResubmittedCos})</span>
-            </button>
         </div>`;
 
         if (displayCids.length === 0) {
@@ -1226,9 +1308,7 @@ Object.assign(ui, {
             <div class="mb-4">
                 ${classTabsHtml}
                 <div class="bg-black/50 border border-slate-800 p-4 text-center text-xs text-slate-400 italic">
-                    ${onlyResubmitted
-                        ? 'No hay startups con documentos subsanados pendientes de revisar en esta clase y materia.'
-                        : `No se encontraron startups registradas para la clase seleccionada (${currentCls}).`}
+                    No hay startups en este estado para la clase y materia seleccionadas.
                 </div>
             </div>`;
         }
@@ -1242,23 +1322,23 @@ Object.assign(ui, {
 
             let statusPill = '';
             if (hasGrade && pendingCount > 0) {
-                statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold animate-pulse">🟢 ${Number(g.final).toFixed(2)} · 🟡 +${pendingCount} nuevos</span>`;
+                statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟢 ${Number(g.final).toFixed(2)} · 🟡 +${pendingCount} nuevos</span>`;
             } else if (hasGrade) {
                 statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold">🟢 Nota: ${Number(g.final).toFixed(2)}</span>`;
             } else if (pendingCount > 0) {
-                statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold animate-pulse">🟡 ${pendingCount} doc(s) listos</span>`;
+                statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟡 ${pendingCount} doc(s) listos</span>`;
             } else if (awaitingSubsanacionCount > 0) {
-                statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ Esperando subsanación</span>`;
+                statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ En corrección</span>`;
             } else {
                 statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">⚪ Sin entregas</span>`;
             }
             const resubmittedPill = resubmittedCount > 0
-                ? `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black animate-pulse">🔄 ${resubmittedCount} Subsanado${resubmittedCount > 1 ? 's' : ''} (Revisar)</span>`
+                ? `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black">🔄 ${resubmittedCount} Reenviado${resubmittedCount > 1 ? 's' : ''}</span>`
                 : '';
 
             const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(co) : { isTeacherBottleneck: false };
             const bottleneckBadge = phaseClock.isTeacherBottleneck
-                ? `<span class="text-[10px] font-mono bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1.5 py-0.5 rounded font-bold animate-pulse whitespace-nowrap" title="Cuello de botella Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Riesgo Plazo</span>`
+                ? `<span class="text-[10px] font-mono bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
                 : '';
 
             return `
@@ -1330,10 +1410,232 @@ Object.assign(ui, {
         if (display) display.innerText = hasInvalid ? 'ERR' : total.toFixed(2);
         const pctDisplay = document.getElementById('realtime-grade-pct');
         if (pctDisplay) {
-            pctDisplay.innerText = hasInvalid
-                ? '⚠️ Solo notas entre 0 y 10'
-                : `(${Math.round(evalWeight * 100)}% de la rúbrica evaluado)`;
+            if (hasInvalid) {
+                pctDisplay.innerText = '⚠️ Solo notas entre 0 y 10';
+            } else if (evalWeight > 0 && evalWeight < 0.999) {
+                pctDisplay.innerText = `(${Math.round(evalWeight * 100)}% eval. · Media parcial: ${(total / evalWeight).toFixed(2)})`;
+            } else {
+                pctDisplay.innerText = `(${Math.round(evalWeight * 100)}% de la rúbrica evaluado)`;
+            }
         }
+    },
+
+    setEvalStatusFilter(status) {
+        this.evalStatusFilter = status || 'ALL';
+        this.evalOnlyResubmitted = (this.evalStatusFilter === 'RESUBMITTED');
+        this.render();
+    },
+
+    handleGradeInputKeydown(e, subject, critId) {
+        if (!e || e.key !== 'Enter') return;
+        e.preventDefault();
+        const inputs = Array.from(document.querySelectorAll('#eval-company-panel input[id^="grade-"]')).filter(el => el.offsetParent !== null);
+        const idx = inputs.findIndex(el => el.id === `grade-${critId}`);
+        if (idx >= 0 && idx < inputs.length - 1) {
+            inputs[idx + 1].focus();
+            inputs[idx + 1].select?.();
+        } else {
+            this.saveGrade(subject, true);
+        }
+    },
+
+    navigateEvalCompany(delta, subject, onlyPending = false) {
+        const cls = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const companies = state.data?.companies || {};
+        const cids = Object.keys(companies)
+            .filter(cid => {
+                const c = companies[cid];
+                if (!c) return false;
+                if (cls === 'ALL') return !(c.isTestCompany || c.classGroup === 'TEST');
+                return (c.classGroup || 'A') === cls;
+            })
+            .sort((a, b) => {
+                const ca = companies[a], cb = companies[b];
+                const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+            });
+        if (cids.length === 0) return;
+        const curIdx = cids.indexOf(this.evalSelectedCo);
+        if (onlyPending) {
+            for (let step = 1; step <= cids.length; step++) {
+                const candCid = cids[(Math.max(0, curIdx) + step) % cids.length];
+                if (candCid === this.evalSelectedCo) continue;
+                const cand = companies[candCid];
+                const isPend = subject === 'ING'
+                    ? !(cand?.grades?.ING && cand.grades.ING.final !== null && cand.grades.ING.final !== undefined)
+                    : (this.getPendingEvalDocsForSubject(cand, subject).pendingCount > 0);
+                if (isPend) {
+                    this.selectEvalCo(candCid);
+                    return;
+                }
+            }
+            return this.notify("¡Sin más entregas pendientes en este filtro de clase!", "success");
+        }
+        const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + cids.length) % cids.length;
+        this.selectEvalCo(cids[nextIdx]);
+    },
+
+    renderSubjectDeliverablesTable(subject) {
+        const colsBySubject = {
+            FYQ: [
+                { key: 'preliminaryReport', label: 'Inf. Preliminar' },
+                { key: 'hoja_taller_fyq', label: 'Hoja Taller' },
+                { key: 'technicalReport', label: 'Inf. Final' }
+            ],
+            ECO: [
+                { key: 'budgetInitial', label: 'Pres. Inicial' },
+                { key: 'budgetPostProto', label: 'Pres. Post-Proto' },
+                { key: 'balanceSheet', label: 'Ing-Gas Reales' },
+                { key: 'incomeStatement', label: 'Variaciones' }
+            ],
+            LYE: [
+                { key: 'brandIdentity_dec', label: 'Identidad Dic' },
+                { key: 'brandIdentity_apr', label: 'Identidad Abr' },
+                { key: 'businessModelDoc', label: 'BM Escrito' },
+                { key: 'businessModelCanvas', label: 'BM Canvas' },
+                { key: 'decisionDiary_dec', label: 'Bitácora Dic' },
+                { key: 'decisionDiary_apr', label: 'Bitácora Abr' }
+            ],
+            LEN: [
+                { key: 'investorDossier', label: 'Dossier Inversores' },
+                { key: 'PR:I', label: 'Prensa I' },
+                { key: 'PR:II', label: 'Prensa II' },
+                { key: 'PR:III', label: 'Prensa III' },
+                { key: 'PR:IV', label: 'Prensa IV' }
+            ],
+            MAT: [
+                { key: 'goniometerEvidence', label: 'Goniómetro' },
+                { key: 'mathReportDist', label: 'Dist. Conocida' },
+                { key: 'mathReportUnknown', label: 'Alt. Desconocida' },
+                { key: 'mathBudgetSheet', label: 'Hoja Cálculo' }
+            ],
+            ING: []
+        };
+        const cols = colsBySubject[subject] || [];
+        const cls = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const companies = state.data?.companies || {};
+        const cids = Object.keys(companies)
+            .filter(cid => {
+                const c = companies[cid];
+                if (!c) return false;
+                if (cls === 'ALL') return !(c.isTestCompany || c.classGroup === 'TEST');
+                return (c.classGroup || 'A') === cls;
+            })
+            .sort((a, b) => {
+                const ca = companies[a], cb = companies[b];
+                const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+            });
+
+        const rowsHtml = cids.map(cid => {
+            const co = companies[cid];
+            const g = co.grades?.[subject];
+            const gradeStr = (g && g.final !== null && g.final !== undefined) ? Number(g.final).toFixed(2) : '--';
+            const cells = cols.map(col => {
+                let rawUrl = '';
+                let returned = false;
+                let ceoPending = false;
+                if (col.key.startsWith('PR:')) {
+                    const pr = co.pressReleases?.[col.key.slice(3)];
+                    rawUrl = pr?.driveUrl || '';
+                    returned = pr?.status === 'RETURNED_BY_TEACHER';
+                } else {
+                    const d = co.deliverables?.[col.key];
+                    rawUrl = typeof d === 'string' ? d : (d?.driveUrl || d?.url || '');
+                    returned = Boolean(typeof d === 'object' && d?.returnByTeacher);
+                    const st = typeof d === 'object' ? (d?.status || '') : '';
+                    ceoPending = st === 'PENDIENTE_CEO' || st === 'EN_TALLER_OPERARIO' || st === 'PENDIENTE_REVISION_CEO';
+                }
+                const valid = rawUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(rawUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(rawUrl));
+                if (!valid) return `<td class="py-2 px-2 text-slate-500 font-mono text-center">—</td>`;
+                const pdfUrl = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(rawUrl) : '';
+                const badgeCls = returned ? 'text-red-300 border-red-500/50 bg-red-950/40' : (ceoPending ? 'text-amber-300 border-amber-500/40 bg-amber-950/30' : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30');
+                return `<td class="py-1.5 px-2 text-center"><div class="inline-flex items-center gap-1"><a href="${encodeURI(rawUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border text-[11px] font-mono font-bold ${badgeCls}">${returned ? '↩️' : (ceoPending ? '⏳' : '🔗')} Doc ↗</a>${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px] font-mono">PDF</a>` : ''}</div></td>`;
+            }).join('');
+            return `
+            <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">
+                <td class="py-1.5 px-2 sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60">
+                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.selectEvalCo('${this.escapeAttr(cid)}');" class="text-left text-mars-cyan hover:text-white font-orbitron font-bold underline decoration-dashed underline-offset-4 max-w-[230px] truncate">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup || 'A')}]</button>
+                </td>
+                ${cells}
+                <td class="py-1.5 px-2 font-mono font-black text-center ${gradeStr === '--' ? 'text-slate-500' : 'text-mars-green'}">${gradeStr}</td>
+            </tr>`;
+        }).join('');
+
+        return `
+        <div class="terminal-border bg-mars-card p-4 w-full overflow-hidden">
+            <div class="mb-3 flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-2">
+                <div>
+                    <h4 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Tabla de Entregas · ${this.escapeHTML(RUBRIC_CONFIG[subject]?.name || subject)}</h4>
+                    <p class="text-[11px] text-slate-300">Pulsa cualquier nombre de empresa para abrir su rúbrica y poner nota.</p>
+                </div>
+            </div>
+            ${cols.length === 0
+                ? `<p class="text-xs text-slate-300 py-4">Esta asignatura es de evaluación directa en aula (sin enlaces Drive). Cambia a «📝 Calificar» para puntuar.</p>`
+                : `<div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[300px] overflow-y-auto w-full">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
+                        <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
+                            <tr>
+                                <th class="py-2.5 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Startup (${cids.length})</th>
+                                ${cols.map(c => `<th class="px-2 text-center">${this.escapeHTML(c.label)}</th>`).join('')}
+                                <th class="px-2 text-center text-mars-yellow">Nota ${this.escapeHTML(subject)}</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>`}
+        </div>
+        ${this.renderClassSnapshotBar(subject)}`;
+    },
+
+    exportSubjectGradesCSV(subject) {
+        const config = RUBRIC_CONFIG[subject];
+        if (!config) return;
+        const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const esc = (v) => {
+            const s = String(v ?? '').replace(/"/g, '""');
+            return `"${s}"`;
+        };
+        const headers = ['Empresa', 'Clase', ...config.criteria.map(c => `${c.name} (${Math.round(c.weight * 100)}%)`), '% Evaluado', `Nota ${subject}`, 'Media Parcial', 'Observaciones'];
+        let csv = '\uFEFF' + headers.map(esc).join(';') + '\n';
+        const cids = Object.keys(state.data.companies || {})
+            .filter(cid => {
+                const co = state.data.companies[cid];
+                if (!co) return false;
+                if (classFilter === 'ALL') return !(co.isTestCompany || co.classGroup === 'TEST');
+                return co.classGroup === classFilter;
+            })
+            .sort((a, b) => {
+                const ca = state.data.companies[a], cb = state.data.companies[b];
+                const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+            });
+
+        cids.forEach(cid => {
+            const co = state.data.companies[cid];
+            const g = co.grades?.[subject] || {};
+            let total = 0;
+            let evalW = 0;
+            const critVals = config.criteria.map(c => {
+                const v = g.scores?.[c.id];
+                if (v !== undefined && v !== null && v !== '') {
+                    const num = Number(v);
+                    if (!isNaN(num)) {
+                        total += num * c.weight;
+                        evalW += c.weight;
+                        return num.toFixed(2);
+                    }
+                }
+                return '';
+            });
+            const pct = Math.round(evalW * 100) + '%';
+            const finalStr = (g.final !== undefined && g.final !== null) ? Number(g.final).toFixed(2) : (evalW > 0 ? total.toFixed(2) : '');
+            const partialStr = evalW > 0 ? (total / evalW).toFixed(2) : '';
+            const row = [co.name || cid, co.classGroup || 'A', ...critVals, pct, finalStr, partialStr, g.feedback || ''];
+            csv += row.map(esc).join(';') + '\n';
+        });
+        const suffix = classFilter === 'ALL' ? 'todas' : `clase_${classFilter}`;
+        this.downloadFile(csv, 'csv', `marsket_notas_${subject.toLowerCase()}_${suffix}.csv`);
     },
 
     saveGrade(subject, goNext = false) {
@@ -1444,7 +1746,13 @@ Object.assign(ui, {
                     if (cid === targetCid) return false;
                     const candidate = state.data.companies[cid];
                     if (!candidate) return false;
+                    const isT = Boolean(candidate.isTestCompany || candidate.classGroup === 'TEST');
+                    if (classFilter === 'ALL' && isT) return false;
                     if (classFilter !== 'ALL' && (candidate.classGroup || 'A') !== classFilter) return false;
+                    if (subject === 'ING') {
+                        const g = candidate.grades?.ING;
+                        return !(g && g.final !== null && g.final !== undefined);
+                    }
                     return this.getPendingEvalDocsForSubject(candidate, subject).pendingCount > 0;
                 });
                 if (nextPendingCid) {
@@ -1471,12 +1779,19 @@ Object.assign(ui, {
         const weights = typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
         const subOrder = ['FYQ','LYE','LEN','ECO','MAT','ING'];
         const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
-        let csv = "Empresa,Clase,FYQ_25%,LYE_40%,LEN_15%,ECO_10%,MAT_5%,ING_5%,Peso_Evaluado_%,Nota_Global_Ponderada\n";
+        let csv = "\uFEFFEmpresa;Clase;FYQ_25%;LYE_40%;LEN_15%;ECO_10%;MAT_5%;ING_5%;Peso_Evaluado_%;Nota_Global_Ponderada\n";
         
-        Object.values(state.data.companies).forEach(co => {
-            if (!co) return;
-            if (classFilter === 'ALL' && (co.isTestCompany || co.classGroup === 'TEST')) return;
-            if (classFilter !== 'ALL' && (co.classGroup || 'A') !== classFilter) return;
+        Object.values(state.data.companies || {})
+            .filter(co => {
+                if (!co) return false;
+                if (classFilter === 'ALL' && (co.isTestCompany || co.classGroup === 'TEST')) return false;
+                return classFilter === 'ALL' || (co.classGroup || 'A') === classFilter;
+            })
+            .sort((a, b) => {
+                const cmp = String(a.classGroup || 'A').localeCompare(String(b.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(a.name || '').localeCompare(String(b.name || ''));
+            })
+            .forEach(co => {
             const g = co.grades || {};
             let weightedTotal = 0;
             let evaluatedWeight = 0;
@@ -1496,7 +1811,7 @@ Object.assign(ui, {
             const finalNote = evaluatedWeight > 0 ? weightedTotal.toFixed(2) : '';
             const safeName = typeof this.escapeCSVCell === 'function' ? this.escapeCSVCell(co.name || '') : `"${(co.name || '').replace(/"/g, '""')}"`;
             const safeClass = typeof this.escapeCSVCell === 'function' ? this.escapeCSVCell(co.classGroup || 'A') : `"${co.classGroup || 'A'}"`;
-            csv += `${safeName},${safeClass},${vals.join(',')},${pctEval}%,${finalNote}\n`;
+            csv += `${safeName};${safeClass};${vals.join(';')};${pctEval}%;${finalNote}\n`;
         });
         const suffix = classFilter === 'ALL' ? 'oficial' : `clase_${classFilter}`;
         this.downloadFile(csv, 'csv', `marsket_acta_ponderada_${suffix}.csv`);
@@ -1653,10 +1968,10 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-amber-400 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
                     <h3 class="font-orbitron font-bold text-white text-sm uppercase tracking-wider">
-                        🤝 Auditoría Docente de Contratos Comerciales
+                        🤝 Retos y Contratos Comerciales de Fase
                     </h3>
                     <p class="text-xs text-slate-300 mt-0.5">
-                        Supervisión de compromisos corporativos suscritos por los CEOs. Pulsa el nombre de una startup para inspeccionar sus evidencias sin salir de esta vista.
+                        Retos voluntarios que firman los equipos para ganar o perder saldo (€v). <strong>Solo marca Cumplido / No cumplido si el reto corresponde a tu asignatura o Coordinación.</strong> Pulsa el nombre de un equipo para revisar sus pruebas.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">

@@ -1869,10 +1869,10 @@ const ui = {
                             <span>⚡ TU RUTINA DE AULA EN 3 MINUTOS (CHECKLIST DE ENTRADA):</span>
                         </p>
                         <ul class="space-y-2 text-xs text-slate-300 pl-1">
-                            <li>[ ] <strong>1. Filtra por clases con entregas pendientes (🟡 N):</strong> En la barra superior de <strong>Rúbricas</strong>, pulsa sobre las clases que muestren un badge amarillo pulsante (ej. <span class="text-amber-300 font-bold bg-amber-950/80 px-1 py-0.5 rounded border border-amber-500/40">🟡 2</span>).</li>
-                            <li>[ ] <strong>2. Consulta el Asistente Contextual:</strong> El monitor <em>"¿Qué me toca hacer hoy?"</em> identifica tu materia y fase activa. Pulsa <strong class="text-mars-cyan">[⚡ Evaluar siguiente pendiente ➔]</strong> para saltar en 1 clic a la empresa.</li>
-                            <li>[ ] <strong>3. Califica o Devuelve en 1 Clic:</strong> Abre el Google Doc del alumno en la columna derecha. Califica con notas de <strong>0 a 10</strong> o pulsa <strong class="text-red-400">[↩ Subsanar]</strong> si el enlace está privado o incompleto.</li>
-                            ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve la Aduana:</strong> En <strong>🛃 Validaciones y Aduana</strong> autoriza licencias AESA (FYQ), creatividades (LYE), notas DOC_15 (LEN) o compraventas B2B.</li>` : ''}
+                            <li>[ ] <strong>1. Filtra por clases con entregas pendientes (🟡 N):</strong> En el <strong>Filtro de Clases</strong> superior, pulsa sobre la clase que quieras revisar (A–F).</li>
+                            <li>[ ] <strong>2. Consulta el Asistente Contextual:</strong> El monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa. Pulsa <strong class="text-mars-cyan">[👉 Calificar siguiente pendiente ➔]</strong> para abrir la empresa directa.</li>
+                            <li>[ ] <strong>3. Califica o Devuelve en 1 Clic:</strong> Abre el Google Doc del alumno en la columna derecha. Califica con notas de <strong>0 a 10</strong> o pulsa <strong class="text-red-400">[↩ Pedir corrección]</strong> si el enlace está privado o incompleto.</li>
+                            ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve Validaciones:</strong> En tu pestaña de trámites autoriza licencias AESA (FYQ), acciones de marketing (LYE), notas de prensa (LEN) o compraventas (Coordinación).</li>` : ''}
                         </ul>
                     </div>
 
@@ -1946,14 +1946,13 @@ const ui = {
                         <div class="bg-black/60 border border-emerald-500/40 p-2.5 rounded">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1.5">
                                 <span class="text-emerald-400 font-bold uppercase text-xs">📈 Economía (10% del Proyecto)</span>
-                                <span class="text-[10px] font-mono text-emerald-300">5 Criterios</span>
+                                <span class="text-[10px] font-mono text-emerald-300">4 Criterios · 25% c/u</span>
                             </div>
                             <ul class="text-[11px] text-slate-300 space-y-1 pl-1">
-                                <li>• <strong>Presupuesto inicial (20%):</strong> Fase I (Dpto. Financiero).</li>
-                                <li>• <strong>Presupuesto post-prototipo (20%):</strong> Fase II (Dpto. Financiero).</li>
-                                <li>• <strong>Ingresos-gastos reales (20%):</strong> Fase III (Dpto. Financiero).</li>
-                                <li>• <strong>Estudio de Variaciones Previsión vs Realidad (20%):</strong> Fase IV (Dpto. Financiero).</li>
-                                <li>• <strong>Test Evaluativo de Economía (20%):</strong> Fases I a IV (Evaluación directa en aula).</li>
+                                <li>• <strong>Presupuesto inicial (25%):</strong> Fase I (Dpto. Financiero).</li>
+                                <li>• <strong>Presupuesto post-prototipo (25%):</strong> Fase II (Dpto. Financiero).</li>
+                                <li>• <strong>Ingresos-gastos reales (25%):</strong> Fase III (Dpto. Financiero).</li>
+                                <li>• <strong>Estudio de Variaciones Previsión vs Realidad (25%):</strong> Fase IV (Dpto. Financiero).</li>
                             </ul>
                         </div>
 
@@ -2362,9 +2361,9 @@ const ui = {
                         <span>⚡ Rutina de Aula en 3 Clics para Profesores:</span>
                     </p>
                     <ol class="space-y-1.5 text-xs text-slate-300 pl-4 list-decimal">
-                        <li><strong>1. Asistente Contextual:</strong> En <strong class="text-mars-cyan">📝 Rúbricas y Entregas</strong>, el monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa, y te lleva con <strong class="text-mars-cyan">[⚡ Evaluar siguiente pendiente ➔]</strong>.</li>
-                        <li><strong>2. Filtra por Avisos 🟡 N:</strong> Pulsa sobre las clases que muestren un aviso amarillo pulsante (<code>🟡 N</code>), abre el Google Doc y califica (0 a 10) o pulsa <strong class="text-red-400">[↩ Subsanar]</strong> si faltan apartados.</li>
-                        ${canSeeAduanaOnb ? `<li><strong>3. Aduanas y Misiones:</strong> En <strong class="text-mars-cyan">🛃 Validaciones y Aduana</strong> autoriza trámites de tu competencia, y en <strong class="text-mars-cyan">🤝 Contratos</strong> liquida misiones comerciales.</li>` : `<li><strong>3. Contratos y HR:</strong> En <strong class="text-mars-cyan">🤝 Contratos</strong> consulta misiones y en <strong class="text-mars-cyan">🕊️ Buzón HR</strong> revisa reportes confidenciales.</li>`}
+                        <li><strong>1. Asistente Contextual:</strong> En <strong class="text-mars-cyan">📝 Rúbricas y Entregas</strong>, el monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa, y te lleva con <strong class="text-mars-cyan">[👉 Calificar siguiente pendiente ➔]</strong>.</li>
+                        <li><strong>2. Filtra por Clase:</strong> Pulsa sobre cualquier clase (A–F) en el Filtro superior, abre el Google Doc y califica (0 a 10) o pulsa <strong class="text-red-400">[↩ Pedir corrección]</strong> si faltan apartados.</li>
+                        ${canSeeAduanaOnb ? `<li><strong>3. Trámites y Retos:</strong> En tu pestaña de trámites autoriza las solicitudes de tu competencia, y en <strong class="text-mars-cyan">🤝 Retos y Contratos</strong> liquida los retos de fase.</li>` : `<li><strong>3. Contratos y Participación:</strong> En <strong class="text-mars-cyan">🤝 Retos y Contratos</strong> consulta los retos elegidos y en <strong class="text-mars-cyan">🕊️ Avisos de Participación</strong> revisa los avisos confidenciales del alumnado.</li>`}
                     </ol>
                 </div>
 
@@ -2593,7 +2592,12 @@ const ui = {
             { key: 'DOCENTE', label: '🎓 DOCENTE' }
         ];
 
-        if (state.user && !state.user.admin) {
+        if (state.user && state.user.admin) {
+            rolesList = [
+                { key: 'DOCENTE', label: '🎓 MI GUÍA DOCENTE' },
+                ...rolesList.filter(r => r.key !== 'DOCENTE')
+            ];
+        } else if (state.user && !state.user.admin) {
             rolesList = rolesList.filter(r => r.key !== 'DOCENTE');
             if (initialRole === 'DOCENTE') {
                 initialRole = state.user.role || 'CEO';

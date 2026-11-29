@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.81) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.82) ---
 
-const APP_VERSION = "2.0.81";
+const APP_VERSION = "2.0.82";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1340,6 +1340,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.82",
+      date: "2026-11-29",
+      title: "Rediseño UX Docente y Coordinación (Modo Corrección Rápida, Mesa de Mando TIC y 1366×768)",
+      items: [
+        "Radar de Clases en 1 Fila y Corrección de Bugs Docentes (js/ui-docente-core.js, js/ui-docente-eval.js, js/ui-docente-management.js, js/ui-core.js): Radar compacto en 1 línea adaptado a pantallas 1366×768 sin filtros duplicados ni parpadeos (animate-pulse); oculta TEST a profesores de materia; corregidas fases de Economía (c3→III, c5→IV, 4×25% sin Test) y Lengua (c4→II, c5→III, c6→IV), contador pendingMkt en LYE, botón Siguiente Pendiente en ING, acceso directo a Avisos de Participación (HR), lista completa de solicitudes I+D en Catálogo, confirmaciones de seguridad en HR y prioridad de «MI GUÍA DOCENTE» para profesorado.",
+        "Modo Corrección Rápida y Actas Exportables (js/ui-docente-eval.js): Botones directos de Drive, [⬇️ PDF] y [↩ Pedir corrección] dentro de cada criterio de rúbrica; navegación ◀ Anterior / Siguiente Pendiente ▶ y salto con tecla Enter al guardar notas; filtros por estado (Reenviadas, Pendientes, Calificadas, Sin entregar) con ordenación automática por prioridad; media parcial visible; nueva vista «Tabla de Entregas» por materia, exportación CSV por asignatura y Acta General CSV con codificación UTF-8 BOM + separador «;» para Excel + filtro «Solo incompletas (<100%)».",
+        "Mesa de Mando de Coordinación y TIC (js/ui-docente-core.js, js/ui-docente-management.js): Contador unificado en «Administración del Centro (TIC)», traslado de Fase V: Concurso Final a TIC, Llavero Maestro y Catálogo Global a ancho completo con formularios de alta plegados y buscador instantáneo en el Llavero, filtro por fase en Cronograma Maestro, y secciones de Sesiones y Reset de Fábrica plegadas por seguridad."
+      ],
+      highlights: [
+        { type: "UX DOCENTE", text: "Corrección en línea sin saltos (Drive + PDF + Subsanar + Enter), CSV directo para Excel y Mesa TIC a ancho completo." }
+      ]
+    },
     {
       version: "2.0.81",
       date: "2026-11-29",

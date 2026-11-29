@@ -20,6 +20,7 @@ Object.assign(ui, {
                 pendingIncidents: 0,
                 pendingHR: 0,
                 pendingPressReleases: 0,
+                pendingMkt: 0,
                 pendingCustom: 0,
                 totalPending: 0,
                 deliveredDeliverables: 0,
@@ -32,7 +33,8 @@ Object.assign(ui, {
             const co = companies[cid];
             if (!co) continue;
             const cls = co.classGroup || 'A';
-            const targetClasses = ['ALL'];
+            const isTestCo = Boolean(co.isTestCompany || cls === 'TEST');
+            const targetClasses = isTestCo ? [] : ['ALL'];
             if (classes.includes(cls)) targetClasses.push(cls);
             const phaseMetrics = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(co) : { isTeacherBottleneck: false };
 
@@ -70,6 +72,14 @@ Object.assign(ui, {
                 if (prPend > 0) {
                     s.pendingPressReleases += prPend;
                     s.totalPending += prPend;
+                }
+                const mktPend = (co.marketingCampaigns || []).reduce((acc, camp) => {
+                    const acts = Array.isArray(camp?.actions) ? camp.actions : [];
+                    return acc + acts.filter(a => a && a.status === 'VALIDADO_CEO').length;
+                }, 0);
+                if (mktPend > 0) {
+                    s.pendingMkt += mktPend;
+                    s.totalPending += mktPend;
                 }
 
                 const delivs = co.deliverables || {};
@@ -149,14 +159,15 @@ Object.assign(ui, {
         };
         const classes = [
             { key: 'ALL', label: 'TODAS', icon: '🌐' },
-            { key: 'A', label: 'CLASE A', badgeLetter: 'A' },
-            { key: 'B', label: 'CLASE B', badgeLetter: 'B' },
-            { key: 'C', label: 'CLASE C', badgeLetter: 'C' },
-            { key: 'D', label: 'CLASE D', badgeLetter: 'D' },
-            { key: 'E', label: 'CLASE E', badgeLetter: 'E' },
-            { key: 'F', label: 'CLASE F', badgeLetter: 'F' },
-            { key: 'TEST', label: 'TEST', icon: '🧪' }
+            { key: 'A', label: 'A', badgeLetter: 'A' },
+            { key: 'B', label: 'B', badgeLetter: 'B' },
+            { key: 'C', label: 'C', badgeLetter: 'C' },
+            { key: 'D', label: 'D', badgeLetter: 'D' },
+            { key: 'E', label: 'E', badgeLetter: 'E' },
+            { key: 'F', label: 'F', badgeLetter: 'F' },
+            { key: 'TEST', label: 'PRUEBAS', icon: '🧪' }
         ];
+        const visibleClasses = isCoord ? classes : classes.filter(c => c.key !== 'TEST');
 
         const global = stats['ALL'] || { companyCount: 0, totalPending: 0, deliveredDeliverables: 0, criticalBalanceCount: 0 };
         const globalPending = getScopedPending(global);
@@ -164,7 +175,10 @@ Object.assign(ui, {
         const getSubjectPendingForClass = (clsKey) => {
             if (isCoord || typeof this.getPendingEvalDocsForSubject !== 'function') return null;
             return Object.values(companiesMap).reduce((sum, coItem) => {
-                if (!coItem || (clsKey !== 'ALL' && (coItem.classGroup || 'A') !== clsKey)) return sum;
+                if (!coItem) return sum;
+                const isT = Boolean(coItem.isTestCompany || coItem.classGroup === 'TEST');
+                if (clsKey === 'ALL' && isT) return sum;
+                if (clsKey !== 'ALL' && (coItem.classGroup || 'A') !== clsKey) return sum;
                 if (teacherRole === 'ING') {
                     const g = coItem.grades?.ING;
                     return sum + ((g && g.final !== null && g.final !== undefined) ? 0 : 1);
@@ -173,7 +187,7 @@ Object.assign(ui, {
             }, 0);
         };
 
-        const pillsHtml = classes.map(c => {
+        const pillsHtml = visibleClasses.map(c => {
             const s = stats[c.key] || { companyCount: 0, totalPending: 0, deliveredDeliverables: 0, criticalBalanceCount: 0 };
             const scopedPend = getScopedPending(s);
             const subjPend = getSubjectPendingForClass(c.key);
@@ -182,7 +196,7 @@ Object.assign(ui, {
             const isSelected = (currentCls === c.key);
             
             const borderBg = isSelected
-                ? (c.key === 'TEST' ? 'bg-amber-950/70 border-amber-400 text-white shadow-[0_0_12px_rgba(251,191,36,0.35)]' : 'bg-cyan-950/70 border-mars-cyan text-white shadow-[0_0_12px_rgba(0,240,255,0.35)]')
+                ? (c.key === 'TEST' ? 'bg-amber-950/70 border-amber-400 text-white shadow-[0_0_10px_rgba(251,191,36,0.3)]' : 'bg-cyan-950/70 border-mars-cyan text-white shadow-[0_0_10px_rgba(0,240,255,0.3)]')
                 : 'bg-slate-900/80 border-slate-800 hover:border-slate-600 text-slate-300 hover:text-white';
 
             const badgeHtml = c.badgeLetter
@@ -190,39 +204,31 @@ Object.assign(ui, {
                 : `<span class="text-xs shrink-0">${c.icon}</span>`;
 
             return `
-            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="min-w-[125px] sm:min-w-0 shrink-0 min-h-[48px] p-2 border rounded transition-all text-left flex flex-col justify-between ${borderBg}">
-                <div class="flex items-center justify-between gap-1 w-full">
-                    <span class="font-orbitron font-bold text-xs uppercase tracking-tight flex items-center gap-1.5">
-                        ${badgeHtml}
-                        <span>${c.label}</span>
-                    </span>
-                    <span class="font-mono text-[10px] text-slate-400 font-bold">${s.companyCount} emp</span>
-                </div>
-                <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                    ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1.5 py-0.5 rounded text-[10px] font-black font-mono animate-pulse" title="${scopedPend} trámite(s) pendiente(s) de tu competencia">⚠️ ${scopedPend}</span>` : ''}
-                    <span class="text-[10px] text-cyan-300 font-mono" title="${docCountTitle}">📄 ${docCountDisplay}</span>
-                    ${isCoord && s.criticalBalanceCount > 0 ? `<span class="bg-red-950/80 text-red-400 border border-red-500/50 px-1 py-0.5 rounded text-[10px] font-mono font-bold" title="${s.criticalBalanceCount} empresa(s) con saldo crítico <300€v">💸 ${s.criticalBalanceCount}</span>` : ''}
-                    ${s.bottleneckCount > 0 ? `<span class="bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1 py-0.5 rounded text-[10px] font-mono font-bold animate-pulse" title="${s.bottleneckCount} empresa(s) en riesgo de plazo (<50% fase a ≤3d)">⏰ ${s.bottleneckCount}</span>` : ''}
-                </div>
+            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="min-w-[104px] sm:min-w-0 shrink-0 min-h-[44px] lg:min-h-[38px] px-2 py-1.5 border rounded transition-all text-left flex items-center justify-between gap-1.5 ${borderBg}">
+                <span class="font-orbitron font-bold text-xs uppercase tracking-tight flex items-center gap-1.5">
+                    ${badgeHtml}
+                    <span>${c.label}</span>
+                </span>
+                <span class="flex items-center gap-1 shrink-0 font-mono text-[10px]">
+                    ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
+                    <span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>
+                    ${isCoord && s.criticalBalanceCount > 0 ? `<span class="text-red-400 font-bold" title="${s.criticalBalanceCount} empresa(s) <300€v">💸${s.criticalBalanceCount}</span>` : ''}
+                    ${isCoord && s.bottleneckCount > 0 ? `<span class="text-orange-300 font-bold" title="${s.bottleneckCount} en riesgo plazo">⏰${s.bottleneckCount}</span>` : ''}
+                </span>
             </button>`;
         }).join('');
 
         return `
-        <div class="mb-5 bg-slate-950 border border-slate-800/90 rounded p-3.5 shadow-md">
-            <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-3 border-b border-slate-800/80 pb-2.5">
-                <div class="flex items-center gap-2">
-                    <span class="text-base">📡</span>
-                    <div>
-                        <h3 class="font-orbitron font-black text-xs sm:text-sm text-mars-cyan uppercase tracking-wider">Radar de Misión por Clases</h3>
-                        <p class="text-[10px] text-slate-400 font-mono">Filtra instantáneamente todas las vistas, aduanas, rúbricas y startups</p>
-                    </div>
+        <div class="mb-3 bg-slate-950 border border-slate-800/90 rounded p-2.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                <div class="flex items-center gap-2 text-xs font-mono">
+                    <span>📡</span>
+                    <span class="font-orbitron font-black text-mars-cyan uppercase">Filtro de Clases</span>
+                    <span class="text-slate-400 hidden sm:inline">· Activo: <strong class="text-mars-yellow uppercase">${currentCls === 'ALL' ? 'Todas (A–F)' : (currentCls === 'TEST' ? 'Pruebas' : 'Clase ' + currentCls)}</strong></span>
                 </div>
-                <div class="flex items-center gap-3 text-xs font-mono shrink-0">
-                    <span class="text-slate-400">Filtro Activo: <strong class="text-mars-yellow uppercase font-bold">${currentCls === 'ALL' ? 'Todas las Clases' : 'Clase ' + currentCls}</strong></span>
-                    ${(isCoord || isFyq) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-bold uppercase animate-pulse">Aduana: ${globalPending} pendiente(s)</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Aduana al día</span>') : ''}
-                </div>
+                ${(isCoord || isFyq || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
             </div>
-            <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-2">
+            <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:grid ${isCoord ? 'sm:grid-cols-4 lg:grid-cols-8' : 'sm:grid-cols-4 lg:grid-cols-7'} gap-1.5">
                 ${pillsHtml}
             </div>
         </div>`;
@@ -236,6 +242,12 @@ Object.assign(ui, {
         this.telemetryClassFilter = cls;
         this._snapshotSelectedClass = cls;
         this.revealedPinCompanyIds = {};
+        if (this.evalSelectedCo && cls !== 'ALL') {
+            const selCo = state.data?.companies?.[this.evalSelectedCo];
+            if (!selCo || (selCo.classGroup || 'A') !== cls) {
+                this.evalSelectedCo = '';
+            }
+        }
         this.render();
     },
 
@@ -287,8 +299,16 @@ Object.assign(ui, {
         let deliveredCount = activeStats?.deliveredDeliverables ?? stats.ALL.deliveredDeliverables;
         if (!isCoord && typeof this.getPendingEvalDocsForSubject === 'function') {
             const clsFilter = this.currentClassFilter || 'ALL';
+            const subRole = String(state.user.role || '').toUpperCase();
             deliveredCount = Object.values(state.data.companies || {}).reduce((sum, coItem) => {
-                if (!coItem || (clsFilter !== 'ALL' && (coItem.classGroup || 'A') !== clsFilter)) return sum;
+                if (!coItem) return sum;
+                const isT = Boolean(coItem.isTestCompany || coItem.classGroup === 'TEST');
+                if (clsFilter === 'ALL' && isT) return sum;
+                if (clsFilter !== 'ALL' && (coItem.classGroup || 'A') !== clsFilter) return sum;
+                if (subRole === 'ING') {
+                    const g = coItem.grades?.ING;
+                    return sum + ((g && g.final !== null && g.final !== undefined) ? 0 : 1);
+                }
                 return sum + (this.getPendingEvalDocsForSubject(coItem, state.user.role).pendingCount || 0);
             }, 0);
         }
@@ -296,9 +316,11 @@ Object.assign(ui, {
             ? (activeStats?.totalPending ?? 0)
             : (isFyqTeacher
                 ? Number(activeStats?.pendingAesa || 0)
-                : (isLenTeacher ? Number(activeStats?.pendingPressReleases || 0) : 0));
+                : (isLenTeacher ? Number(activeStats?.pendingPressReleases || 0) : (isLyeTeacher ? Number(activeStats?.pendingMkt || 0) : 0)));
         const pendingAuxAll = activeStats?.pendingAux ?? stats.ALL?.pendingAux ?? 0;
         const pendingHrAll = activeStats?.pendingHR ?? stats.ALL?.pendingHR ?? 0;
+        const pendingCustomCount = (state.data.pendingCustom || []).length;
+        const ticBadgeCount = pendingAuxAll + activeSuggsCount + pendingCustomCount;
 
         let modeSwitchHtml = '';
         if (isCoord) {
@@ -322,7 +344,8 @@ Object.assign(ui, {
                             ? 'bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.4)]'
                             : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'
                     }">
-                    ⚙️ ADMINISTRACIÓN DEL CENTRO (TIC)
+                    <span>⚙️ ADMINISTRACIÓN DEL CENTRO (TIC)</span>
+                    ${ticBadgeCount > 0 ? `<span class="bg-mars-magenta text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${ticBadgeCount}</span>` : ''}
                 </button>
             </div>
             `;
@@ -333,12 +356,11 @@ Object.assign(ui, {
             // MODO AULA / CALIFICACIÓN DIARIA (Visible para todo profesor)
             const isEval = (currentTab === 'eval');
             const isDash = (currentTab === 'dash');
-            const isContest = (currentTab === 'contest');
             tabsHtml = `
-            <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap gap-3 mb-6 border-b border-mars-border pb-3">
+            <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap gap-2.5 mb-4 border-b border-mars-border pb-2.5">
                 <button type="button" role="tab" aria-selected="${isEval}"
                     onclick="ui.adminTab = 'eval'; ui.render();"
-                    class="min-h-[44px] px-5 py-2.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
                         isEval
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
@@ -349,47 +371,38 @@ Object.assign(ui, {
                 ${canSeeAduanaTab ? `
                 <button type="button" role="tab" aria-selected="${isDash}"
                     onclick="ui.adminTab = 'dash'; ui.render();"
-                    class="min-h-[44px] px-5 py-2.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
                         isDash
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>🛃 ${isCoord ? 'Validaciones y Aduana' : (isFyqTeacher ? 'AESA, I+D y Recepción FyQ' : (isLenTeacher ? 'Notas de Prensa (DOC_15)' : 'Supervisión Acciones MKT'))}</span>
-                    ${customsPendingCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${customsPendingCount}</span>` : ''}
+                    <span>${isCoord ? '🛃 Validaciones y Aduana' : (isFyqTeacher ? '🚀 AESA, I+D y Recepción FyQ' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
+                    ${customsPendingCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
                     onclick="ui.adminTab = 'contracts'; ui.render();"
-                    class="min-h-[44px] px-5 py-2.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
                         currentTab === 'contracts'
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>🤝 Contratos & Misiones</span>
+                    <span>🤝 Retos y Contratos</span>
                 </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'hr'}"
                     onclick="ui.adminTab = 'hr'; ui.render();"
-                    class="min-h-[44px] px-5 py-2.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
                         currentTab === 'hr'
                             ? 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,102,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>🕊️ Buzón HR (DOC_2)</span>
+                    <span>🕊️ Avisos de Participación</span>
                     ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white px-2 py-0.5 text-xs font-black rounded-full">${pendingHrAll}</span>` : ''}
                 </button>
-                ${isCoord ? `
-                <button type="button" role="tab" aria-selected="${isContest}"
-                    onclick="ui.adminTab = 'contest'; ui.render();"
-                    class="min-h-[44px] px-5 py-2.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
-                        isContest
-                            ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🏆 Fase V: Concurso Final</span>
-                </button>` : ''}
             </div>
             `;
         } else {
             // MODO COORDINACIÓN Y TIC
+            const isContest = (currentTab === 'contest');
             tabsHtml = `
             <div role="tablist" aria-label="Administración del Centro TIC" class="flex flex-wrap gap-2 mb-6 border-b border-mars-border pb-3">
                 <button type="button" role="tab" aria-selected="${currentTab === 'startups'}"
@@ -400,7 +413,7 @@ Object.assign(ui, {
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>🚀 Startups & Llavero Maestro (PINs)</span>
-                    ${pendingAuxAll > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${pendingAuxAll}</span>` : ''}
+                    ${pendingAuxAll > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : ''}
                 </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'settings'}"
                     onclick="ui.adminTab = 'settings'; ui.render();"
@@ -410,7 +423,7 @@ Object.assign(ui, {
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>⏳ Cronograma Maestro (Plazos)</span>
-                    ${activeSuggsCount > 0 ? `<span id="tab-badge-settings" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${activeSuggsCount}</span>` : `<span id="tab-badge-settings" class="hidden"></span>`}
+                    ${activeSuggsCount > 0 ? `<span id="tab-badge-settings" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-settings" class="hidden"></span>`}
                 </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'backups'}"
                     onclick="ui.adminTab = 'backups'; ui.render();"
@@ -432,18 +445,28 @@ Object.assign(ui, {
                 </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'catalog'}"
                     onclick="ui.adminTab = 'catalog'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
                         currentTab === 'catalog'
                             ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    🛒 Gestión Catálogo
+                    <span>🛒 Gestión Catálogo</span>
+                    ${pendingCustomCount > 0 ? `<span class="bg-blue-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : ''}
+                </button>
+                <button type="button" role="tab" aria-selected="${isContest}"
+                    onclick="ui.adminTab = 'contest'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        isContest
+                            ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>🏆 Fase V: Concurso Final</span>
                 </button>
             </div>
             `;
         }
 
-        const hideRadar = (this.adminMode === 'coord' && ['settings', 'backups', 'catalog'].includes(currentTab));
+        const hideRadar = (this.adminMode === 'coord' && ['settings', 'backups', 'catalog', 'contest'].includes(currentTab));
         wrapper.innerHTML = modeSwitchHtml + (hideRadar ? '' : radarBarHtml) + tabsHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
@@ -798,25 +821,27 @@ Object.assign(ui, {
             </div>
         </div>
 
-        <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-red-600 mt-6 shadow-[0_0_20px_rgba(255,0,0,0.2)]">
-            <div class="flex justify-between items-center mb-4 border-b border-red-900/50 pb-2 flex-wrap gap-2">
+        <details class="terminal-border bg-mars-card border-t-4 border-t-red-600 mt-6 shadow-[0_0_20px_rgba(255,0,0,0.15)]">
+            <summary class="cursor-pointer p-4 sm:p-5 flex justify-between items-center flex-wrap gap-2 hover:bg-red-950/30 transition-colors select-none">
                 <div>
-                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">🚨 RESET GENERAL DE FÁBRICA (2400 €v · 18 Entregables)</h3>
+                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">⚠️ ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 18 Entregables)</h3>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Inicialización limpia de toda la simulación para un nuevo arranque oficial del curso.</p>
                 </div>
                 <span class="bg-red-950/80 border border-red-500 text-red-400 px-3 py-1 text-xs font-black uppercase">ACCIÓN DESTRUCTIVA PROTEGIDA</span>
+            </summary>
+            <div class="p-6 pt-2 border-t border-red-900/50">
+                <p class="text-xs text-slate-200 mb-4 leading-relaxed">
+                    Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 18 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
+                </p>
+                <div class="bg-red-950/40 border border-red-600/40 p-4 mb-4 text-xs font-mono text-red-300 space-y-1">
+                    <p>⚠️ Requiere clave de autorización docente maestra y confirmación doble.</p>
+                    <p>🔒 Incrementa la versión de sincronización en servidor (+50) para forzar replicación inmediata.</p>
+                </div>
+                <button type="button" onclick="ui.promptFactoryResetLaunch()" class="min-h-[44px] bg-red-600 hover:bg-red-500 text-white font-black px-6 py-2.5 text-xs uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(255,0,0,0.5)] border border-red-400">
+                    [ 🚨 INICIALIZAR RESET GENERAL DE FÁBRICA ]
+                </button>
             </div>
-            <p class="text-xs text-slate-200 mb-4 leading-relaxed">
-                Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 18 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
-            </p>
-            <div class="bg-red-950/40 border border-red-600/40 p-4 mb-4 text-xs font-mono text-red-300 space-y-1">
-                <p>⚠️ Requiere clave de autorización docente maestra y confirmación doble.</p>
-                <p>🔒 Incrementa la versión de sincronización en servidor (+50) para forzar replicación inmediata.</p>
-            </div>
-            <button type="button" onclick="ui.promptFactoryResetLaunch()" class="min-h-[44px] bg-red-600 hover:bg-red-500 text-white font-black px-6 py-2.5 text-xs uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(255,0,0,0.5)] border border-red-400">
-                [ 🚨 INICIALIZAR RESET GENERAL DE FÁBRICA ]
-            </button>
-        </div>`;
+        </details>`;
     },
 
     saveDeadlines() {

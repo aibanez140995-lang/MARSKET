@@ -95,7 +95,7 @@ Object.assign(ui, {
                     <h4 class="font-orbitron text-mars-magenta text-xs uppercase font-bold tracking-wider">🕊️ Reportes HR Confidenciales · DOC_2 (${pendingHrDashCount})</h4>
                     <p class="text-[11px] text-slate-300 mt-0.5">Avisos confidenciales de inactividad pendientes de revisión por el Claustro Docente.</p>
                 </div>
-                <button type="button" onclick="${isCoord ? "ui.adminMode='coord'; " : ''}ui.adminTab='hr'; ui.render();" class="min-h-[44px] bg-mars-magenta text-white px-4 py-2 text-xs font-black uppercase hover:bg-white hover:text-black transition-colors shrink-0">Abrir Buzón HR ➔</button>
+                <button type="button" onclick="${isCoord ? "ui.adminMode='aula'; " : ''}ui.adminTab='hr'; ui.render();" class="min-h-[44px] bg-mars-magenta text-white px-4 py-2 text-xs font-black uppercase hover:bg-white hover:text-black transition-colors shrink-0">Abrir Avisos HR ➔</button>
             </div>`;
         }
 
@@ -131,7 +131,7 @@ Object.assign(ui, {
         let incidentsHtml = '';
         if (incidents.length > 0 && isCoord) {
             incidentsHtml = `
-            <div class="terminal-border bg-red-900/20 p-6 mb-6 border-t-4 border-t-red-600 animate-pulse shadow-[0_0_15px_rgba(255,0,0,0.2)]">
+            <div class="terminal-border bg-red-900/20 p-5 mb-5 border-t-4 border-t-red-600 shadow-[0_0_15px_rgba(255,0,0,0.2)]">
                 <div class="flex justify-between items-center mb-4 border-b border-red-900/50 pb-2 flex-wrap gap-2">
                     <div>
                         <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest">🚨 Alertas Disciplinarias (Filtro Léxico)</h3>
@@ -307,10 +307,7 @@ Object.assign(ui, {
         ${pendingB2B.length > 0 ? b2bCustomsHtml : ''}
         `;
 
-        const bottomAduanasHtml = `
-        ${pendingBrands.length === 0 ? brandCustomsHtml : ''}
-        ${pendingB2B.length === 0 ? b2bCustomsHtml : ''}
-        `;
+        const bottomAduanasHtml = '';
 
         const financialPanelHtml = isCoord ? `
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
@@ -383,7 +380,7 @@ Object.assign(ui, {
                                     const aesaBadge = (c.launchLicense && (c.launchLicense.status === 'APROBADA' || c.launchLicense.status === 'APROBADA_DOCENTE'))
                                         ? `<span class="bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">🚀 AESA OK</span>`
                                         : ((c.launchLicense && c.launchLicense.status === 'PENDIENTE_DOCENTE')
-                                            ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono animate-pulse whitespace-nowrap">⏳ AESA Pend.</span>`
+                                            ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">⏳ AESA Pend.</span>`
                                             : `<span class="text-slate-400 text-[10px] font-mono whitespace-nowrap">🔒 Sin AESA</span>`);
 
                                     const hasB2B = (state.data.b2bContracts || []).some(ctr => (ctr.buyerId === cid || ctr.sellerId === cid || ctr.buyerCoId === cid || ctr.sellerCoId === cid) && (ctr.status === 'APROBADO' || ctr.status === 'CONTRATO_VALIDADO'));
@@ -547,58 +544,71 @@ Object.assign(ui, {
 
         return `
         ${auxRequestsHtml}
-        <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
-            <div class="xl:col-span-1 terminal-border bg-mars-card p-6 h-fit border-t-4 border-t-mars-cyan">
-                <h3 class="font-orbitron text-mars-cyan text-xs mb-4 uppercase tracking-widest">Crear Startup</h3>
-                <label for="new-co-name" class="text-xs text-slate-300 uppercase font-bold block mb-1">Nombre Corporativo</label>
-                <input type="text" id="new-co-name" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-cyan" placeholder="Nombre Corporativo">
-                <label for="new-co-cap" class="text-xs text-slate-300 uppercase font-bold block mb-1">Capital Inicial (€v)</label>
-                <input type="number" id="new-co-cap" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-cyan" placeholder="Capital (€v)" value="2400">
-                <label for="new-co-class" class="text-xs text-slate-300 uppercase font-bold block mb-1">Grupo de Clase</label>
-                <select id="new-co-class" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white mb-4 outline-none focus:border-mars-cyan">
-                    ${['A','B','C','D','E','F'].map(c => `<option value="${c}">Clase ${c}</option>`).join('')}
-                </select>
+        <details class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan mb-6">
+            <summary class="cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors select-none">
+                <span class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold">➕ Registrar Nueva Startup (2400 €v)</span>
+                <span class="text-[11px] font-mono text-slate-300">Desplegar formulario ▼</span>
+            </summary>
+            <div class="p-5 pt-2 border-t border-mars-border/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                <div>
+                    <label for="new-co-name" class="text-xs text-slate-300 uppercase font-bold block mb-1">Nombre Corporativo</label>
+                    <input type="text" id="new-co-name" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white outline-none focus:border-mars-cyan" placeholder="Nombre Corporativo">
+                </div>
+                <div>
+                    <label for="new-co-cap" class="text-xs text-slate-300 uppercase font-bold block mb-1">Capital Inicial (€v)</label>
+                    <input type="number" id="new-co-cap" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white outline-none focus:border-mars-cyan" placeholder="Capital (€v)" value="2400">
+                </div>
+                <div>
+                    <label for="new-co-class" class="text-xs text-slate-300 uppercase font-bold block mb-1">Grupo de Clase</label>
+                    <select id="new-co-class" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                        ${['A','B','C','D','E','F'].map(c => `<option value="${c}">Clase ${c}</option>`).join('')}
+                    </select>
+                </div>
                 <button onclick="ui.createStartup()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black py-3 text-xs uppercase tracking-widest hover:shadow-[0_0_10px_#00f0ff] transition-shadow">Registrar (2400 €v)</button>
             </div>
-            <div class="xl:col-span-3 terminal-border bg-mars-card p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
-                    <div>
-                        <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">🔑 Llavero Maestro: Códigos de Empresa y PINs</h3>
-                        <p class="text-xs text-slate-300 uppercase mt-0.5">Credenciales desencriptadas para soporte directo al alumnado en el aula.</p>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        ${isCoord ? `<button id="toggle-pins-btn" onclick="ui.togglePinsVisibility()" class="min-h-[44px] bg-slate-800 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors shrink-0">${this.pinsVisible ? '[ 🔒 Ocultar PINs ]' : '[ 👁️ Revelar PINs ]'}</button>` : ''}
-                        ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeHTML(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a todas las empresas de la Clase ${this.escapeHTML(currentKeychainClass)}" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1.5 shadow-[0_0_10px_rgba(251,191,36,0.2)]">🎲 PINs Aleatorios (Clase ${this.escapeHTML(currentKeychainClass)})</button>` : ''}
-                        ${isCoord ? `<button onclick="ui.exportTeacherBadgesPDF()" class="min-h-[44px] bg-[#00F0FF] text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[🪪 Claustro PDF]</button>` : ''}
-                        ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[🪪 CREDENCIALES CLASE ${this.escapeHTML(currentKeychainClass)} (PDF)]</button>` : ''}
-                        ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (Clase ${this.escapeHTML(currentKeychainClass)})]</button>` : ''}
-                    </div>
+        </details>
+        <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                <div>
+                    <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">🔑 Llavero Maestro: Códigos de Empresa y PINs</h3>
+                    <p class="text-xs text-slate-300 uppercase mt-0.5">Credenciales desencriptadas para soporte directo al alumnado en el aula.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 mb-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                    ${isCoord ? `<button id="toggle-pins-btn" onclick="ui.togglePinsVisibility()" class="min-h-[44px] bg-slate-800 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors shrink-0">${this.pinsVisible ? '[ 🔒 Ocultar PINs ]' : '[ 👁️ Revelar PINs ]'}</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeHTML(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a todas las empresas de la Clase ${this.escapeHTML(currentKeychainClass)}" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1.5 shadow-[0_0_10px_rgba(251,191,36,0.2)]">🎲 PINs Aleatorios (Clase ${this.escapeHTML(currentKeychainClass)})</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.exportTeacherBadgesPDF()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[🪪 Claustro PDF]</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[🪪 CREDENCIALES CLASE ${this.escapeHTML(currentKeychainClass)} (PDF)]</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (Clase ${this.escapeHTML(currentKeychainClass)})]</button>` : ''}
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs text-slate-300 font-bold uppercase shrink-0">Filtrar por Clase:</span>
                     ${uniqueClasses.map(cls => `
-                        <button type="button" onclick="ui.filterKeychainClass('${this.escapeHTML(cls)}')" class="min-h-[44px] px-3.5 py-1.5 text-xs font-bold uppercase transition-colors ${currentKeychainClass === cls ? 'bg-mars-yellow text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        <button type="button" onclick="ui.filterKeychainClass('${this.escapeHTML(cls)}')" class="min-h-[44px] lg:min-h-[38px] px-3.5 py-1.5 text-xs font-bold uppercase transition-colors ${currentKeychainClass === cls ? 'bg-mars-yellow text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                             Clase ${this.escapeHTML(cls)}
                         </button>
                     `).join('')}
                 </div>
-                <div class="overflow-x-auto w-full max-h-[580px] overflow-y-auto border border-mars-border/40">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-950 z-10 shadow-sm">
-                            <tr>
-                                <th class="py-2 pr-3">Empresa</th>
-                                <th class="pr-2">Clase</th>
-                                <th class="pr-3 text-mars-yellow">Código Empresa</th>
-                                <th class="pr-2">CEO</th>
-                                <th class="pr-2">TEC</th>
-                                <th class="pr-2">FIN</th>
-                                <th class="pr-2">MKT</th>
-                                <th class="pr-2">OP_IA</th>
-                                <th class="pr-3 text-mars-green">AUX (DPTO)</th>
-                                <th>Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <input type="search" id="admin-keychain-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-keychain-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
+            </div>
+            <div class="overflow-x-auto w-full max-h-[580px] overflow-y-auto border border-mars-border/40">
+                <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
+                    <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-950 z-10 shadow-sm">
+                        <tr>
+                            <th class="py-2 pr-3">Empresa</th>
+                            <th class="pr-2">Clase</th>
+                            <th class="pr-3 text-mars-yellow">Código Empresa</th>
+                            <th class="pr-2">CEO</th>
+                            <th class="pr-2">TEC</th>
+                            <th class="pr-2">FIN</th>
+                            <th class="pr-2">MKT</th>
+                            <th class="pr-2">OP_IA</th>
+                            <th class="pr-3 text-mars-green">AUX (DPTO)</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-keychain-tbody">
                             ${Object.keys(state.data.companies)
                                 .filter(cid => currentKeychainClass === 'ALL' || (state.data.companies[cid] && state.data.companies[cid].classGroup === currentKeychainClass))
                                 .map(cid => {
@@ -665,7 +675,6 @@ Object.assign(ui, {
                 </div>
                 ${isCoord ? `<p class="text-xs text-slate-300 mt-4 uppercase">* El alumno debe introducir primero el <strong>Código de Empresa</strong> y después el <strong>PIN de 4 dígitos</strong> de su rol. Todas las claves se almacenan cifradas en el navegador.</p>` : `<p class="text-xs text-mars-magenta mt-4 uppercase">Solo Coordinación puede visualizar/modificar el Llavero Maestro o eliminar startups.</p>`}
             </div>
-        </div>
         ${coordSettingsHtml}`;
     },
 
@@ -1236,8 +1245,10 @@ Object.assign(ui, {
 
         const templatesCount = sortedDefs.filter(d => Boolean(this.getDeliverableTemplateUrl ? this.getDeliverableTemplateUrl(d.key) : (schedule[d.key]?.guideDocUrl || d.defaultGuideDocUrl))).length;
 
+        const activePhaseFilter = this.settingsPhaseFilter || 'ALL';
         const scheduleCards = sortedDefs.map(d => {
             const currPhase = this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+            const isHiddenPhase = (activePhaseFilter !== 'ALL' && currPhase !== activePhaseFilter);
             const sched = schedule[d.key] || {};
             const openVal = sched.openDate || d.defaultOpenDate || '';
             const deadVal = sched.deadline || dl[d.key] || d.defaultDate || '';
@@ -1246,7 +1257,7 @@ Object.assign(ui, {
             const canEdit = isCoord || (state.user && state.user.admin && (d.subject === (state.user.role || '') || state.user.role === 'DOCENTE'));
 
             return `
-            <div class="bg-slate-900 border ${canEdit ? 'border-mars-cyan/40 bg-slate-900/90' : 'border-slate-800 opacity-90'} p-3.5 flex flex-col justify-between space-y-2.5 rounded">
+            <div data-phase="${this.escapeHTML(currPhase)}" class="${isHiddenPhase ? 'hidden ' : ''}bg-slate-900 border ${canEdit ? 'border-mars-cyan/40 bg-slate-900/90' : 'border-slate-800 opacity-90'} p-3.5 flex flex-col justify-between space-y-2.5 rounded">
                 <div>
                     <div class="flex justify-between items-center gap-1.5 flex-wrap mb-1">
                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-cyan/10 text-mars-cyan border border-mars-cyan/40">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
@@ -1309,6 +1320,14 @@ Object.assign(ui, {
                         <span class="min-h-[44px] inline-flex items-center bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase font-mono">📄 ${templatesCount}/${defs.length} con Plantilla</span>
                         <span class="min-h-[44px] inline-flex items-center bg-mars-cyan/10 border border-mars-cyan text-mars-cyan px-3 py-1 text-xs font-black uppercase font-mono">${defs.length} Entregables</span>
                     </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mb-3">
+                    <span class="text-xs text-slate-300 font-bold uppercase shrink-0">Filtrar por Fase:</span>
+                    ${['ALL', 'I', 'II', 'III', 'IV'].map(p => `
+                        <button type="button" onclick="ui.settingsPhaseFilter='${p}'; ui.render();" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-bold uppercase border transition-colors ${activePhaseFilter === p ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                            ${p === 'ALL' ? 'Todas' : `Fase ${p}`}
+                        </button>
+                    `).join('')}
                 </div>
                 <div id="cronograma-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[700px] overflow-y-auto pr-2">
                     ${scheduleCards}
@@ -2267,24 +2286,29 @@ Object.assign(ui, {
             </div>
             <div id="telemetry-news-reads-container">${this.renderAdminNewsTelemetryContent()}</div>
         </div>
-        <div class="terminal-border bg-mars-card p-6 overflow-y-auto max-h-[400px]">
-            <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
-                <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Registro Táctico de Sesiones (Últimas 100)</h3>
-                ${allSessions.length > 100 ? `<span class="text-xs text-slate-300 font-mono">Mostrando 100 de ${allSessions.length} sesiones</span>` : ''}
+        <details class="terminal-border bg-mars-card">
+            <summary class="cursor-pointer p-4 sm:p-5 flex justify-between items-center flex-wrap gap-2 hover:bg-slate-900/60 transition-colors select-none">
+                <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold">📜 Registro Táctico de Sesiones (Últimas 100)</h3>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-300 font-mono">${allSessions.length > 100 ? `Mostrando 100 de ${allSessions.length} sesiones` : `${allSessions.length} sesiones`}</span>
+                    <span class="text-[11px] font-mono text-mars-cyan">Desplegar ▼</span>
+                </div>
+            </summary>
+            <div class="p-5 pt-2 border-t border-mars-border/40 overflow-y-auto max-h-[420px]">
+                <div class="space-y-4">
+                    ${visibleSessions.map(sess => `
+                    <div class="border border-mars-border/50 bg-slate-900/30 p-3 text-xs">
+                        <div class="flex justify-between items-center border-b border-mars-border/30 pb-2 mb-2 flex-wrap gap-2">
+                            <span class="text-mars-cyan font-bold uppercase break-words">${this.escapeHTML(sess.entity)} | ${this.escapeHTML((sess.role || '').replace('_',' '))}</span>
+                            <span class="text-xs text-slate-300 bg-black px-2 py-0.5">${this.escapeHTML((sess.timestamp || '').replace('T',' ').slice(0,19))}</span>
+                        </div>
+                        <ul class="text-slate-200 space-y-1">
+                            ${(sess.events || []).map(ev => `<li class="flex gap-2 flex-wrap"><span class="text-mars-yellow shrink-0">[${this.escapeHTML(ev.time)}]</span><span class="font-bold text-white shrink-0">${this.escapeHTML(ev.action)}:</span><span class="text-slate-300 break-words">${this.escapeHTML(ev.details)}</span></li>`).join('') || '<li class="text-slate-300 italic">Sesión sin eventos clave.</li>'}
+                        </ul>
+                    </div>`).join('') || '<p class="text-slate-300 text-xs italic">No hay datos de telemetría.</p>'}
+                </div>
             </div>
-            <div class="space-y-4">
-                ${visibleSessions.map(sess => `
-                <div class="border border-mars-border/50 bg-slate-900/30 p-3 text-xs">
-                    <div class="flex justify-between items-center border-b border-mars-border/30 pb-2 mb-2 flex-wrap gap-2">
-                        <span class="text-mars-cyan font-bold uppercase break-words">${this.escapeHTML(sess.entity)} | ${this.escapeHTML((sess.role || '').replace('_',' '))}</span>
-                        <span class="text-xs text-slate-300 bg-black px-2 py-0.5">${this.escapeHTML((sess.timestamp || '').replace('T',' ').slice(0,19))}</span>
-                    </div>
-                    <ul class="text-slate-200 space-y-1">
-                        ${(sess.events || []).map(ev => `<li class="flex gap-2 flex-wrap"><span class="text-mars-yellow shrink-0">[${this.escapeHTML(ev.time)}]</span><span class="font-bold text-white shrink-0">${this.escapeHTML(ev.action)}:</span><span class="text-slate-300 break-words">${this.escapeHTML(ev.details)}</span></li>`).join('') || '<li class="text-slate-300 italic">Sesión sin eventos clave.</li>'}
-                    </ul>
-                </div>`).join('') || '<p class="text-slate-300 text-xs italic">No hay datos de telemetría.</p>'}
-            </div>
-        </div>`;
+        </details>`;
     },
 
     renderAdminHR() {
@@ -2325,14 +2349,14 @@ Object.assign(ui, {
                     </div>` : ''}
                     <div class="flex justify-between items-center mt-2 border-t border-slate-800 pt-3 flex-wrap gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-xs font-bold uppercase ${r.status === 'PENDIENTE' ? 'text-mars-magenta animate-pulse' : 'text-mars-green'}">[ESTADO: ${this.escapeHTML(r.status)}]</span>
+                            <span class="text-xs font-bold uppercase ${r.status === 'PENDIENTE' ? 'text-mars-magenta' : 'text-mars-green'}">[ESTADO: ${this.escapeHTML(r.status)}]</span>
                             ${r.warnedAt ? `<span class="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded">✓ Aviso enviado</span>` : ''}
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="ui.showCompanyLogins('${this.escapeHTML(r.cid)}')" class="min-h-[44px] bg-slate-800 text-cyan-300 border border-cyan-500/40 px-3 py-2 font-bold uppercase hover:bg-cyan-950 transition-colors">📊 Ver Logins</button>
+                            <button type="button" onclick="ui.showCompanyLogins('${this.escapeHTML(r.cid)}')" class="min-h-[44px] bg-slate-800 text-cyan-300 border border-cyan-500/40 px-3 py-2 font-bold uppercase hover:bg-cyan-950 transition-colors">📊 Ver accesos del equipo</button>
                             ${r.status === 'PENDIENTE' ? `
-                                <button type="button" onclick="ui.sendHrWarningToDept('${this.escapeHTML(r.cid)}', '${this.escapeHTML(r.reportedDept)}', '${this.escapeHTML(r.id)}')" class="min-h-[44px] bg-amber-950/60 text-amber-300 border border-amber-500/60 px-3 py-2 font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors">⚠️ Toque de Atención</button>
-                                <button type="button" onclick="ui.resolveInactivityReport('${this.escapeHTML(r.cid)}', '${this.escapeHTML(r.id)}')" class="min-h-[44px] bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-4 py-2 font-bold uppercase hover:bg-mars-magenta hover:text-white transition-colors">Marcar Resuelto por Claustro</button>
+                                <button type="button" onclick="ui.sendHrWarningToDept('${this.escapeHTML(r.cid)}', '${this.escapeHTML(r.reportedDept)}', '${this.escapeHTML(r.id)}')" class="min-h-[44px] bg-amber-950/60 text-amber-300 border border-amber-500/60 px-3 py-2 font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors">⚠️ Enviar aviso de participación</button>
+                                <button type="button" onclick="ui.resolveInactivityReport('${this.escapeHTML(r.cid)}', '${this.escapeHTML(r.id)}')" class="min-h-[44px] bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-4 py-2 font-bold uppercase hover:bg-mars-magenta hover:text-white transition-colors">✅ Cerrar aviso (Claustro)</button>
                             ` : ''}
                         </div>
                     </div>
@@ -2341,25 +2365,34 @@ Object.assign(ui, {
         }
 
         return `
-        <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-magenta">
-            <div class="flex justify-between items-center mb-6 border-b border-mars-border/50 pb-4 flex-wrap gap-2">
-                <h3 class="font-orbitron text-mars-magenta text-lg uppercase tracking-widest">Buzón Confidencial HR (DOC_2) · ${activeFilter === 'ALL' ? 'Todas las Clases' : 'Clase ' + this.escapeHTML(activeFilter)}</h3>
+        <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-magenta">
+            <div class="flex justify-between items-center mb-4 border-b border-mars-border/50 pb-3 flex-wrap gap-2">
+                <h3 class="font-orbitron text-mars-magenta text-lg uppercase tracking-widest">🕊️ Avisos Confidenciales de Participación · ${activeFilter === 'ALL' ? 'Todas las Clases' : 'Clase ' + this.escapeHTML(activeFilter)}</h3>
                 <span class="bg-mars-magenta/10 text-mars-magenta border border-mars-magenta px-3 py-1 font-bold text-xs">${pendingHR} Pendientes</span>
             </div>
-            <p class="text-xs text-slate-300 mb-6 uppercase leading-relaxed">Canal 100% confidencial hacia el Claustro Docente. La identidad del emisor está protegida por defecto frente al proyector.</p>
+            <p class="text-xs text-slate-300 mb-5 leading-relaxed">Aquí llegan los avisos cuando un alumno reporta falta de participación en su equipo. El CEO y los demás alumnos nunca ven estos mensajes; puedes revisar sus accesos, enviar un aviso o cerrar el caso tras hablar con el grupo.</p>
             <div class="space-y-2">
                 ${reportsHtml}
             </div>
         </div>`;
     },
 
-    sendHrWarningToDept(cid, dept, repId) {
+    sendHrWarningToDept(cid, dept, repId, confirmed = false) {
         const co = state.data.companies[cid];
         if (!co) return;
         const cleanDept = (dept || '').trim().split(/\s+/)[0].toUpperCase();
         const normalizedDept = cleanDept === 'OPERACIONES' ? 'OPERACIONES_IA' : cleanDept;
         const validDepts = ['CEO', 'FINANZAS', 'TECNICO', 'OPERACIONES_IA', 'MARKETING'];
         const targetRole = validDepts.includes(normalizedDept) ? normalizedDept : 'CEO';
+
+        if (!confirmed && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                'Confirmar aviso de participación',
+                `¿Enviar un aviso confidencial al departamento ${targetRole} de "${co.name || cid}" recordando que ponga al día sus tareas?`,
+                () => this.sendHrWarningToDept(cid, dept, repId, true),
+                'Enviar aviso'
+            );
+        }
 
         const rep = Array.isArray(co.inactivityReports) ? co.inactivityReports.find(r => r.id === repId) : null;
         if (rep) {
@@ -2377,38 +2410,41 @@ Object.assign(ui, {
         );
         state.save(cid);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`Toque de atención confidencial enviado a ${targetRole} de ${co.name || cid}.`, "success");
+        this.notify(`Aviso de participación enviado a ${targetRole} de ${co.name || cid}.`, "success");
         this.render();
     },
 
-    resolveInactivityReport(cid, repId) {
-        return this.resolveHRReport(cid, repId);
+    resolveInactivityReport(cid, repId, confirmed = false) {
+        return this.resolveHRReport(cid, repId, confirmed);
     },
 
-    resolveHRReport(cid, repId) {
+    resolveHRReport(cid, repId, confirmed = false) {
         const co = state.data.companies[cid];
         if (!co || !Array.isArray(co.inactivityReports)) return;
         const rep = co.inactivityReports.find(r => r.id === repId);
-        if (rep) {
-            rep.status = 'RESUELTO';
-            rep.updatedAt = Date.now();
-            co.updatedAt = Date.now();
-            state.save(cid);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            this.notify("Reporte HR marcado como resuelto por el Claustro.", "success");
-            this.render();
+        if (!rep) return;
+
+        if (!confirmed && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                'Cerrar aviso de participación',
+                `¿Marcar como resuelto este aviso de "${co.name || cid}" para todo el claustro?`,
+                () => this.resolveHRReport(cid, repId, true),
+                'Cerrar aviso'
+            );
         }
+
+        rep.status = 'RESUELTO';
+        rep.updatedAt = Date.now();
+        co.updatedAt = Date.now();
+        state.save(cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.notify("Aviso de participación cerrado por el Claustro.", "success");
+        this.render();
     },
 
     renderAdminCatalog() {
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
-        const clsFilterCat = this.currentClassFilter || 'ALL';
-        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(p => {
-            if (!p) return false;
-            if (clsFilterCat === 'ALL') return true;
-            const coP = state.data.companies?.[p.company || p.coId];
-            return (coP?.classGroup || 'A') === clsFilterCat;
-        });
+        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(Boolean);
         const pendingCustomItemsHtml = pendingCustomList.map(p => {
                 const coP = state.data.companies?.[p.company || p.coId];
                 return `
@@ -2459,42 +2495,62 @@ Object.assign(ui, {
 
         return `
         ${pendingCustomTopBlockHtml}
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-1 terminal-border bg-mars-card p-6 h-fit border-t-4 border-t-mars-cyan">
-                <h3 class="font-orbitron text-mars-cyan text-xs mb-4 uppercase tracking-widest">Añadir Nuevo Artículo</h3>
-                <label for="new-cat-id" class="text-xs text-slate-300 uppercase font-bold block mb-1">ID Artículo</label>
-                <input type="text" id="new-cat-id" placeholder="ID (Ej: F06)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white mb-2 outline-none focus:border-mars-cyan">
-                <label for="new-cat-name" class="text-xs text-slate-300 uppercase font-bold block mb-1">Nombre Completo</label>
-                <input type="text" id="new-cat-name" placeholder="Nombre completo" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white mb-2 outline-none focus:border-mars-cyan">
-                <label for="new-cat-price" class="text-xs text-slate-300 uppercase font-bold block mb-1">Precio (€v)</label>
-                <input type="number" id="new-cat-price" placeholder="Precio (€v)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white mb-2 outline-none focus:border-mars-cyan">
-                <label for="new-cat-unit" class="text-xs text-slate-300 uppercase font-bold block mb-1">Unidad de Medida</label>
-                <input type="text" id="new-cat-unit" placeholder="Unidad (Ej: Unidad, Gramo)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white mb-2 outline-none focus:border-mars-cyan">
-                <label for="new-cat-category" class="text-xs text-slate-300 uppercase font-bold block mb-1">Categoría</label>
-                <select id="new-cat-category" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white mb-2 outline-none focus:border-mars-cyan">
-                    <option value="Cuerpo del Cohete (Estructura Principal)">Cuerpo del Cohete (Estructura Principal)</option>
-                    <option value="Propulsión y Reactivos">Propulsión y Reactivos</option>
-                    <option value="Aerodinámica">Aerodinámica</option>
-                    <option value="Sistema de Reacción">Sistema de Reacción</option>
-                    <option value="Sellado y Unión (Estanquidad y Montaje)">Sellado y Unión (Estanquidad y Montaje)</option>
-                    <option value="Elementos Extra">Elementos Extra</option>
-                    <option value="Fuselaje">Fuselaje</option>
-                    <option value="Propulsión">Propulsión</option>
-                    <option value="Sellado">Sellado</option>
-                    <option value="Externo">Externo</option>
-                </select>
-                <label for="new-cat-origin" class="text-xs text-slate-300 uppercase font-bold block mb-1">Origen</label>
-                <input type="text" id="new-cat-origin" placeholder="Origen (Ej: España)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-cyan">
-                <div class="p-2.5 bg-black/50 border border-slate-800 rounded mb-4 space-y-2">
+        <details class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan mb-6">
+            <summary class="cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors select-none">
+                <span class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold">➕ Añadir Nuevo Artículo al Catálogo Oficial</span>
+                <span class="text-[11px] font-mono text-slate-300">Desplegar formulario ▼</span>
+            </summary>
+            <div class="p-5 pt-2 border-t border-mars-border/40">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                        <label for="new-cat-id" class="text-xs text-slate-300 uppercase font-bold block mb-1">ID Artículo</label>
+                        <input type="text" id="new-cat-id" placeholder="ID (Ej: F06)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="new-cat-name" class="text-xs text-slate-300 uppercase font-bold block mb-1">Nombre Completo</label>
+                        <input type="text" id="new-cat-name" placeholder="Nombre completo" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="new-cat-price" class="text-xs text-slate-300 uppercase font-bold block mb-1">Precio (€v)</label>
+                        <input type="number" id="new-cat-price" placeholder="Precio (€v)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="new-cat-unit" class="text-xs text-slate-300 uppercase font-bold block mb-1">Unidad de Medida</label>
+                        <input type="text" id="new-cat-unit" placeholder="Unidad (Ej: Unidad, Gramo)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="new-cat-category" class="text-xs text-slate-300 uppercase font-bold block mb-1">Categoría</label>
+                        <select id="new-cat-category" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                            <option value="Cuerpo del Cohete (Estructura Principal)">Cuerpo del Cohete (Estructura Principal)</option>
+                            <option value="Propulsión y Reactivos">Propulsión y Reactivos</option>
+                            <option value="Aerodinámica">Aerodinámica</option>
+                            <option value="Sistema de Reacción">Sistema de Reacción</option>
+                            <option value="Sellado y Unión (Estanquidad y Montaje)">Sellado y Unión (Estanquidad y Montaje)</option>
+                            <option value="Elementos Extra">Elementos Extra</option>
+                            <option value="Fuselaje">Fuselaje</option>
+                            <option value="Propulsión">Propulsión</option>
+                            <option value="Sellado">Sellado</option>
+                            <option value="Externo">Externo</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="new-cat-origin" class="text-xs text-slate-300 uppercase font-bold block mb-1">Origen</label>
+                        <input type="text" id="new-cat-origin" placeholder="Origen (Ej: España)" class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                </div>
+                <div class="p-2.5 bg-black/50 border border-slate-800 rounded mt-3 mb-3 space-y-2">
                     <label class="text-[11px] text-mars-cyan uppercase font-bold block font-mono">🖼️ Imagen del Componente (Opcional)</label>
-                    <input type="file" id="new-cat-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'new-cat-img-data', 'new-cat-img-preview')" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
-                    <input type="url" id="new-cat-img-url" oninput="ui.previewNanoBananaUrl(this.value, 'new-cat-img-preview')" placeholder="O pega enlace URL de imagen..." class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2 text-xs text-white outline-none font-mono">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 items-center">
+                        <input type="file" id="new-cat-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'new-cat-img-data', 'new-cat-img-preview')" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
+                        <input type="url" id="new-cat-img-url" oninput="ui.previewNanoBananaUrl(this.value, 'new-cat-img-preview')" placeholder="O pega enlace URL de imagen..." class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2 text-xs text-white outline-none font-mono">
+                    </div>
                     <input type="hidden" id="new-cat-img-data" value="">
                     <div id="new-cat-img-preview" class="hidden"></div>
                 </div>
-                <button onclick="ui.addCatalogItem()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black py-3 text-xs uppercase tracking-widest hover:shadow-[0_0_10px_#00f0ff] transition-shadow">Añadir al Catálogo</button>
+                <button onclick="ui.addCatalogItem()" class="min-h-[44px] w-full sm:w-auto px-6 bg-mars-cyan text-black font-black py-3 text-xs uppercase tracking-widest hover:shadow-[0_0_10px_#00f0ff] transition-shadow">Añadir al Catálogo</button>
             </div>
-            <div class="lg:col-span-2 terminal-border bg-mars-card p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
+        </details>
+        <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
                 <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <div>
                         <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Gestión de Precios y Catálogo Global</h3>
@@ -2546,8 +2602,7 @@ Object.assign(ui, {
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </div>`;
+            </div>`;
     },
 
     async saveCatalogPrice(itemId, idx) {
