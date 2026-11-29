@@ -363,7 +363,7 @@ Object.assign(ui, {
         if (!co || !subject) return { pendingCount: 0, readyTotal: 0, resubmittedCount: 0, awaitingSubsanacionCount: 0 };
         const docToCrit = {
             FYQ: { preliminaryReport: 'c1', hoja_taller_fyq: 'c_ws', technicalReport: 'c2' },
-            ECO: { budgetInitial: 'c2', incomeStatement: 'c3', budgetPostProto: 'c4', balanceSheet: 'c5' },
+            ECO: { budgetInitial: 'c2', budgetPostProto: 'c4', balanceSheet: 'c3', incomeStatement: 'c5' },
             LYE: { brandIdentity_dec: 'c1', brandIdentity_apr: 'c2', businessModelDoc: 'c3', businessModelCanvas: 'c4', decisionDiary_dec: 'c5', decisionDiary_apr: 'c6' },
             LEN: { investorDossier: 'c2' },
             MAT: { goniometerEvidence: 'c1', mathReportDist: 'c2', mathReportTwoPoints: 'c3', mathReportFinal: 'c4' },

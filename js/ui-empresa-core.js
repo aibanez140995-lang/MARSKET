@@ -3164,15 +3164,40 @@ Object.assign(ui, {
                 }
 
                 const previewEl = document.getElementById(previewContainerId);
-                if (previewEl) {
-                    const kb = Math.max(1, Math.round((String(outDataUrl).length * 0.75) / 1024));
+                const kb = Math.max(1, Math.round((String(outDataUrl).length * 0.75) / 1024));
+                const renderPreview = (srcUrl, labelExtra = '') => {
+                    if (!previewEl) return;
                     previewEl.innerHTML = `
                         <div class="relative group mt-2 border border-amber-400/50 rounded overflow-hidden max-h-48 bg-black flex items-center justify-center">
-                            <img src="${outDataUrl}" alt="Vista previa Nano Banana 3" class="max-h-48 w-full object-contain">
-                            <span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-amber-300 font-mono px-1.5 py-0.5 rounded border border-amber-500/40">✓ ${w}×${h} px · ${kb} KB</span>
+                            <img src="${this.escapeAttr(srcUrl)}" alt="Vista previa Nano Banana 3" class="max-h-48 w-full object-contain">
+                            <span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-amber-300 font-mono px-1.5 py-0.5 rounded border border-amber-500/40">✓ ${w}×${h} px · ${kb} KB${labelExtra}</span>
                         </div>
                     `;
                     previewEl.classList.remove('hidden');
+                };
+                renderPreview(outDataUrl);
+
+                if (state.user?.admin && typeof outDataUrl === 'string' && outDataUrl.startsWith('data:image/')) {
+                    const token = typeof state.getAuthToken === 'function' ? state.getAuthToken(state.user, state.data) : '';
+                    if (token) {
+                        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                        const tId = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+                        fetch('/api/media/upload', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                            body: JSON.stringify({ dataUrl: outDataUrl }),
+                            signal: ctrl ? ctrl.signal : undefined
+                        })
+                            .then(r => r.ok ? r.json() : null)
+                            .then(res => {
+                                if (res && res.success && res.url && hiddenInput) {
+                                    hiddenInput.value = res.url;
+                                    renderPreview(res.url, ' · Servidor');
+                                }
+                            })
+                            .catch(() => {})
+                            .finally(() => { if (tId) clearTimeout(tId); });
+                    }
                 }
             };
             img.onerror = () => this.notify("❌ No se pudo leer esa imagen (prueba JPG, PNG o WebP).", "error");

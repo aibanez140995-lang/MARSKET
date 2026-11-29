@@ -918,7 +918,7 @@ Object.assign(ui, {
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                             <label for="print-slot-img-file" class="text-[11px] text-amber-300 font-bold uppercase block mb-1">Subir Imagen desde Equipo (Opcional)</label>
-                            <input type="file" id="print-slot-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-slot-img', 'print-slot-img-preview', null, { maxDim: 1600, quality: 0.92, keepOriginalUnderBytes: 420 * 1024 }); const h=document.getElementById('print-slot-img-height'); if(h && h.value==='0') h.value='35'; setTimeout(() => ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx}), 120);" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
+                            <input type="file" id="print-slot-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-slot-img', 'print-slot-img-preview', null, { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 }); const h=document.getElementById('print-slot-img-height'); if(h && h.value==='0') h.value='35'; setTimeout(() => ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx}), 200);" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <div>
@@ -960,6 +960,68 @@ Object.assign(ui, {
                         ${(curImgPreview || linkedLoc?.slot?.imageUrl) ? `<img src="${this.escapeAttr(curImgPreview || this.resolvePrintImageUrl(linkedLoc.slot.imageUrl, false))}" alt="Vista previa" class="max-h-32 w-full object-contain">` : ''}
                     </div>
                 </div>
+
+                ${(() => {
+                    const curImg2Url = slot.imageUrl2 || '';
+                    const curImg2Prev = curImg2Url ? this.resolvePrintImageUrl(curImg2Url, false) : '';
+                    const curImg2H = (slot.imgHeightMm2 !== undefined && slot.imgHeightMm2 !== null) ? Number(slot.imgHeightMm2) : 28;
+                    const curImg2Fit = slot.imgFit2 || 'cover';
+                    const curImg2Layout = slot.imgLayout2 || 'col-right';
+                    return `
+                    <details ${curImg2Url ? 'open' : ''} class="p-2.5 bg-slate-950/70 border border-slate-700 rounded space-y-2">
+                        <summary class="cursor-pointer text-[11px] font-mono font-bold text-cyan-300 uppercase select-none flex items-center justify-between gap-2">
+                            <span>🖼️ Segunda Imagen de la Noticia (Opcional · al pie del artículo)</span>
+                            ${curImg2Url ? `<span class="text-[10px] text-emerald-300">● Activa</span>` : `<span class="text-[10px] text-slate-400">Pulsa para añadir</span>`}
+                        </summary>
+                        <div class="pt-2 space-y-2 border-t border-slate-800">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label for="print-slot-img2-file" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Subir 2ª Imagen desde Equipo</label>
+                                    <input type="file" id="print-slot-img2-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-slot-img2', 'print-slot-img2-preview', null, { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 }); const h=document.getElementById('print-slot-img2-height'); if(h && h.value==='0') h.value='28'; setTimeout(() => ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx}), 200);" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-cyan-400 file:text-black cursor-pointer">
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                        <label for="print-slot-img2-height" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Alto 2ª Img</label>
+                                        <select id="print-slot-img2-height" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                                            ${[0, 15, 20, 25, 28, 32, 35, 40, 50, 60, 70].map(mm => `<option value="${mm}" ${curImg2H === mm ? 'selected' : ''}>${mm === 0 ? 'Ocultar' : mm + ' mm'}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="print-slot-img2-fit" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Encuadre</label>
+                                        <select id="print-slot-img2-fit" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                                            <option value="cover" ${curImg2Fit === 'cover' ? 'selected' : ''}>Recortar (Cover)</option>
+                                            <option value="contain" ${curImg2Fit === 'contain' ? 'selected' : ''}>Completa (Contain)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="print-slot-img2-layout" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Ancho</label>
+                                        <select id="print-slot-img2-layout" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                                            <option value="full" ${curImg2Layout === 'full' ? 'selected' : ''}>Ancho completo (2 cols)</option>
+                                            <option value="col" ${curImg2Layout === 'col' ? 'selected' : ''}>1 Columna (Izquierda)</option>
+                                            <option value="col-right" ${curImg2Layout === 'col-right' ? 'selected' : ''}>1 Columna (Derecha)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label for="print-slot-img2" class="text-[11px] text-slate-300 font-bold uppercase block mb-1">O URL de 2ª Imagen</label>
+                                    <input type="text" id="print-slot-img2" value="${this.escapeAttr(curImg2Url)}" oninput="ui.previewNanoBananaUrl(this.value, 'print-slot-img2-preview'); const h=document.getElementById('print-slot-img2-height'); if(this.value.trim() && h && h.value==='0') h.value='28'; ui.schedulePrintSlotFitCheck(${pageIdx}, ${slotIdx});" placeholder="/api/media/... o https://..." class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                                </div>
+                                <div>
+                                    <label for="print-slot-img2-caption" class="text-[11px] text-slate-300 font-bold uppercase block mb-1">Pie de foto 2 (Opcional)</label>
+                                    <input type="text" id="print-slot-img2-caption" value="${this.escapeAttr(slot.imgCaption2 || '')}" placeholder="Ej: Detalle del prototipo / Fuente AEE" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white">
+                                </div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="const i=document.getElementById('print-slot-img2'),p=document.getElementById('print-slot-img2-preview'); if(i)i.value=''; if(p){p.innerHTML='';p.classList.add('hidden');} ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx});" class="px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[10px] font-bold uppercase rounded">🗑️ Quitar 2ª imagen</button>
+                            </div>
+                            <div id="print-slot-img2-preview" class="${curImg2Prev ? '' : 'hidden'} bg-black border border-slate-700 p-1.5 flex items-center justify-center rounded">
+                                ${curImg2Prev ? `<img src="${this.escapeAttr(curImg2Prev)}" alt="Vista previa 2ª imagen" class="max-h-28 w-full object-contain">` : ''}
+                            </div>
+                        </div>
+                    </details>`;
+                })()}
             </div>
         `;
         const actions = `
@@ -1049,6 +1111,8 @@ Object.assign(ui, {
         const imgPlacement = getVal('print-slot-img-placement') || 'origin';
         const rawImg = getVal('print-slot-img');
         const imgH = parseInt(getVal('print-slot-img-height'), 10);
+        const rawImg2 = getVal('print-slot-img2');
+        const imgH2 = parseInt(getVal('print-slot-img2-height'), 10);
         return {
             kicker: getVal('print-slot-kicker') || 'ACTUALIDAD',
             mediaSource: getVal('print-slot-source') || 'Órbita.',
@@ -1061,6 +1125,11 @@ Object.assign(ui, {
             imgHeightMm: !isNaN(imgH) ? imgH : 32,
             imgFit: getVal('print-slot-img-fit') || 'cover',
             imgLayout: getVal('print-slot-img-layout') || 'full',
+            imageUrl2: rawImg2,
+            imgHeightMm2: !isNaN(imgH2) ? imgH2 : 28,
+            imgFit2: getVal('print-slot-img2-fit') || 'cover',
+            imgLayout2: getVal('print-slot-img2-layout') || 'col-right',
+            imgCaption2: getVal('print-slot-img2-caption'),
             simulateContinuation: contChecked,
             imgPlacement
         };
@@ -1226,6 +1295,12 @@ Object.assign(ui, {
         const finalImgFit = getVal('print-slot-img-fit') || 'cover';
         const finalImgLayout = getVal('print-slot-img-layout') || 'full';
         const imgPlacement = getVal('print-slot-img-placement') || 'origin';
+        slot.imageUrl2 = getVal('print-slot-img2');
+        const imgH2 = parseInt(getVal('print-slot-img2-height'), 10);
+        slot.imgHeightMm2 = !isNaN(imgH2) ? imgH2 : (slot.imgHeightMm2 ?? 28);
+        slot.imgFit2 = getVal('print-slot-img2-fit') || 'cover';
+        slot.imgLayout2 = getVal('print-slot-img2-layout') || 'col-right';
+        slot.imgCaption2 = getVal('print-slot-img2-caption');
 
         const contChk = document.getElementById('print-slot-continue-next');
         const contBody = getVal('print-slot-cont-body');
@@ -1404,7 +1479,7 @@ Object.assign(ui, {
                     <p class="text-[11px] text-cyan-300 font-mono bg-cyan-950/35 border border-cyan-500/30 px-2 py-1 rounded">
                         📐 Papel A3: ancho completo hasta <strong>192 mm</strong> y alto hasta <strong>160 mm</strong> · Subida en alta definición (hasta 1600 px).
                     </p>
-                    <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-ad-img-data', 'print-ad-img-preview', 'print-ad-img-url', { maxDim: 1600, quality: 0.92, keepOriginalUnderBytes: 420 * 1024 })" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
+                    <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-ad-img-data', 'print-ad-img-preview', 'print-ad-img-url', { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 })" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
                     <input type="url" id="print-ad-img-url" value="${(ad.imageUrl && /^https?:\/\//i.test(ad.imageUrl)) ? this.escapeAttr(ad.imageUrl) : ''}" oninput="const h=document.getElementById('print-ad-img-data'); if(h) h.value=''; ui.previewNanoBananaUrl(this.value, 'print-ad-img-preview')" placeholder="O pega URL de imagen / Google Drive..." class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
                     <input type="hidden" id="print-ad-img-data" value="${this.escapeAttr(ad.imageUrl || '')}">
                     <div id="print-ad-img-preview" class="${ad.imageUrl ? '' : 'hidden'}">
@@ -2846,6 +2921,21 @@ Object.assign(ui, {
                     mediaAndBodyHtml = `${buildFigureHtml('margin:0 0 1.4mm 0;')}<div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>`;
                 }
 
+                const imgSrc2 = slot.imageUrl2 ? this.resolvePrintImageUrl(slot.imageUrl2, forPrint) : '';
+                const imgHeightMm2 = (slot.imgHeightMm2 !== undefined && slot.imgHeightMm2 !== null) ? Number(slot.imgHeightMm2) : 28;
+                const imgFitVal2 = (slot.imgFit2 === 'contain') ? 'contain' : 'cover';
+                const imgBgStyle2 = (slot.imgFit2 === 'contain') ? 'background:#f5f5f4;' : '';
+                const imgLayout2 = slot.imgLayout2 || 'col-right';
+                const fig2Style = imgLayout2 === 'full'
+                    ? 'width:100%;margin:1.6mm 0 0 0;'
+                    : (imgLayout2 === 'col-right' ? 'width:48%;margin:1.6mm 0 0 auto;' : 'width:48%;margin:1.6mm auto 0 0;');
+                const caption2 = String(slot.imgCaption2 || '').trim() || ('Fuente: ' + (slot.mediaSource || 'Órbita.'));
+                const secondPhotoHtml = (imgSrc2 && imgHeightMm2 > 0) ? `
+                    <figure style="${fig2Style}break-inside:avoid;page-break-inside:avoid;">
+                        <img src="${this.escapeAttr(imgSrc2)}" alt="" style="width:100%;height:${imgHeightMm2}mm;object-fit:${imgFitVal2};${imgBgStyle2}display:block;border:1px solid #d6d3d1;">
+                        <figcaption style="font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;font-style:italic;margin-top:0.6mm;">${this.escapeHTML(caption2)}</figcaption>
+                    </figure>` : '';
+
                 return `
                 <article style="position:relative;${borderStyle}">
                     ${editBtn}
@@ -2858,6 +2948,7 @@ Object.assign(ui, {
                         ${slot.subtitle ? `<p style="margin:0 0 1.4mm 0;font-family:${serifFont};font-style:italic;font-size:9.5pt;line-height:1.25;color:#44403c;">${this.escapeHTML(slot.subtitle)}</p>` : ''}
                     ` : ''}
                     ${mediaAndBodyHtml}
+                    ${secondPhotoHtml}
                     ${continueFooterHtml}
                 </article>`;
             }).join('');

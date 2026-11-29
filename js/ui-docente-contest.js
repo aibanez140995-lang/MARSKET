@@ -1358,18 +1358,7 @@ Object.assign(ui, {
         const phaseFilter = this.newsPhaseFilter || 'ALL';
 
         if (!hasAnyFinalist && !fc.published) {
-            if (phaseFilter !== 'V') return '';
-            return stripEmojis(`
-            <div class="terminal-border bg-mars-card p-6 border-l-4 border-mars-green mb-6">
-                <div class="flex items-center gap-2 mb-2">
-                    <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-green text-mars-green">FASE V // 19/05/2027</span>
-                    <span class="text-xs font-mono text-mars-green font-bold uppercase">🏆 CONCURSO FINAL</span>
-                </div>
-                <h3 class="text-base font-orbitron font-black text-white uppercase">Concurso Final — Pendiente de Designación de Finalistas</h3>
-                <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    Al término de la Fase IV, Coordinación proclamará aquí a la <strong>1 startup finalista por cada clase (A–F)</strong> que volará su cohete en directo el <strong>19/05/2027</strong>.
-                </p>
-            </div>`);
+            return '';
         }
 
         // Si NO está publicado: estricto Sugg 1 = NO -> mostrar SOLO Finalistas A-F + estado pendiente, CERO alturas/costes/E/premios

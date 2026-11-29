@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.80) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.81) ---
 
-const APP_VERSION = "2.0.80";
+const APP_VERSION = "2.0.81";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -957,11 +957,10 @@ const RUBRIC_CONFIG = {
         {id: 'c4', name: '5. Media de Test Rol y Defensa Q&A', weight: 0.20}
     ] },
     ECO: { name: "Economía", criteria: [
-        {id: 'c1', name: 'Test Evaluación', weight: 0.20}, 
-        {id: 'c2', name: 'Presupuesto inicial', weight: 0.20}, 
-        {id: 'c3', name: 'Ingresos-gastos reales', weight: 0.20}, 
-        {id: 'c4', name: 'Presupuesto post-prototipo', weight: 0.20}, 
-        {id: 'c5', name: 'Estudio de Variaciones Previsión vs Realidad', weight: 0.20}
+        {id: 'c2', name: 'Presupuesto inicial', weight: 0.25}, 
+        {id: 'c4', name: 'Presupuesto post-prototipo', weight: 0.25}, 
+        {id: 'c3', name: 'Ingresos-gastos reales', weight: 0.25}, 
+        {id: 'c5', name: 'Estudio de Variaciones Previsión vs Realidad', weight: 0.25}
     ] },
     LYE: { name: "Liderazgo y Emprend.", criteria: [
         {id: 'c1', name: 'Identidad y Misión Dic', weight: 0.10}, 
@@ -1341,6 +1340,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.81",
+      date: "2026-11-29",
+      title: "«Órbita.» sin Concurso Final anticipado, Economía 4×25%, 2ª Foto en A3 y Subida de Medios",
+      items: [
+        "Concurso Final oculto en «Órbita.» hasta proclamación (js/ui-docente-contest.js): Eliminado el aviso «Pendiente de designación de finalistas» cuando aún no hay finalistas ni resultados publicados.",
+        "Nueva Rúbrica de Economía 4×25% sin Test (js/config.js, js/ui-docente-eval.js): Retirado el criterio Test Evaluación; los 4 entregables curriculares (Presupuesto inicial, Presupuesto post-prototipo, Ingresos-gastos reales y Estudio de Variaciones) pasan a valer un 25% cada uno.",
+        "Segunda Imagen Opcional en Estudio A3 y Subida al Servidor (api/index.php, js/ui-empresa-core.js, js/ui-print-newspaper.js): Nuevo endpoint /api/media/upload para guardar fotos y anuncios de gran tamaño en disco (adiós al error 413); añadido bloque desplegable de 2ª imagen opcional en noticias A3 con alto, encuadre, ancho (2 Col / 1 Col Izq / 1 Col Der) y pie de foto."
+      ],
+      highlights: [
+        { type: "RÚBRICA & A3", text: "Economía 4×25% sin Test, «Órbita.» sin bloque de Concurso Final, 2ª imagen en A3 y subida directa sin límite 413." }
+      ]
+    },
     {
       version: "2.0.80",
       date: "2026-11-29",

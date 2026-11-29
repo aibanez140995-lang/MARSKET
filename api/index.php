@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.80
+// Versión: v2.0.81
 
 declare(strict_types=1);
 
@@ -494,6 +494,79 @@ function ensureTestCompaniesInState(array &$state): bool {
 // 5. Despacho Atómico de Endpoints
 try {
     $pdo = getDatabaseConnection();
+
+    // -------------------------------------------------------------------------
+    // 0. ENDPOINT MEDIA ESTÁTICA EN DISCO (/api/media/upload y /api/media/<file>)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'media/upload') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authMedia = verifySession($pdo);
+        if (empty($authMedia['isTeacher']) && empty($authMedia['isCoordinator']) && empty($authMedia['isAdmin'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'UNAUTHORIZED_MEDIA_UPLOAD', 'message' => 'Solo profesorado y coordinación pueden subir imágenes.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $mediaPayload = json_decode($rawInput, true);
+        $dataUrl = is_array($mediaPayload) ? (string)($mediaPayload['dataUrl'] ?? '') : '';
+        if (!preg_match('#^data:image/(webp|jpeg|jpg|png|gif);base64,([A-Za-z0-9+/=\s]+)$#i', $dataUrl, $m)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_IMAGE_DATAURL', 'message' => 'Formato de imagen no válido.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+        $bytes = base64_decode(preg_replace('/\s+/', '', $m[2]), true);
+        if ($bytes === false || strlen($bytes) === 0 || strlen($bytes) > 4 * 1024 * 1024) {
+            http_response_code(413);
+            echo json_encode(['error' => 'MEDIA_TOO_LARGE', 'message' => 'La imagen supera los 4 MB tras compresión.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $mediaDir = dirname(__DIR__) . '/data/media';
+        if (!is_dir($mediaDir)) {
+            @mkdir($mediaDir, 0755, true);
+        }
+        $fileName = substr(sha1($bytes), 0, 24) . '.' . $ext;
+        $fullPath = $mediaDir . '/' . $fileName;
+        if (!file_exists($fullPath)) {
+            if (@file_put_contents($fullPath, $bytes, LOCK_EX) === false) {
+                http_response_code(500);
+                echo json_encode(['error' => 'MEDIA_WRITE_FAILED', 'message' => 'No se pudo guardar la imagen en disco.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'url' => '/api/media/' . $fileName,
+            'bytes' => strlen($bytes)
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if (preg_match('#^media/([a-f0-9]{16,40}\.(webp|jpg|jpeg|png|gif))$#i', $endpoint, $m)) {
+        if ($method !== 'GET' && $method !== 'HEAD') {
+            http_response_code(405);
+            exit;
+        }
+        $safeFile = $m[1];
+        $ext = strtolower($m[2]);
+        $mimeMap = ['webp' => 'image/webp', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif'];
+        $fullPath = dirname(__DIR__) . '/data/media/' . $safeFile;
+        if (!is_file($fullPath)) {
+            http_response_code(404);
+            exit;
+        }
+        header('Content-Type: ' . ($mimeMap[$ext] ?? 'application/octet-stream'));
+        header('Cache-Control: public, max-age=31536000, immutable');
+        header('Content-Length: ' . filesize($fullPath));
+        if ($method === 'HEAD') { exit; }
+        readfile($fullPath);
+        exit;
+    }
 
     // -------------------------------------------------------------------------
     // A. ENDPOINT: /api/state
