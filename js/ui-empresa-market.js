@@ -152,7 +152,7 @@ Object.assign(ui, {
                             : `<button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}')" class="w-full min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>`)) 
                     : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : `<span class="block text-center text-slate-300 text-xs uppercase font-bold border border-slate-700 p-2.5 bg-black/40">Solo Dpto. Técnico</span>`);
 
-                const hasCatImg = Boolean(item.imageUrl && /^(https?:\/\/|data:image\/)/i.test(item.imageUrl));
+                const hasCatImg = Boolean(item.imageUrl && /^(https?:\/\/|data:image\/|\/api\/media\/)/i.test(item.imageUrl));
                 const catImgSrc = hasCatImg ? (this.getNewsImageSrc ? this.getNewsImageSrc(item.imageUrl) : item.imageUrl) : '';
                 return `
                 <div class="catalog-item bg-slate-900 border border-slate-700 p-4 hover:border-mars-cyan/60 transition-colors h-full flex flex-col justify-between" data-search="${this.escapeHTML((item.name + ' ' + item.id + ' ' + (item.category || '')).toLowerCase())}">

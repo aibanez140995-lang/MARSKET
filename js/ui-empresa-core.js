@@ -3180,6 +3180,8 @@ Object.assign(ui, {
                 if (state.user?.admin && typeof outDataUrl === 'string' && outDataUrl.startsWith('data:image/')) {
                     const token = typeof state.getAuthToken === 'function' ? state.getAuthToken(state.user, state.data) : '';
                     if (token) {
+                        if (hiddenInput) hiddenInput.dataset.uploading = '1';
+                        renderPreview(outDataUrl, ' · ⏳ Subiendo al servidor...');
                         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
                         const tId = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
                         fetch('/api/media/upload', {
@@ -3192,11 +3194,14 @@ Object.assign(ui, {
                             .then(res => {
                                 if (res && res.success && res.url && hiddenInput) {
                                     hiddenInput.value = res.url;
-                                    renderPreview(res.url, ' · Servidor');
+                                    renderPreview(res.url, ' · ☁️ Servidor OK');
                                 }
                             })
                             .catch(() => {})
-                            .finally(() => { if (tId) clearTimeout(tId); });
+                            .finally(() => {
+                                if (hiddenInput) delete hiddenInput.dataset.uploading;
+                                if (tId) clearTimeout(tId);
+                            });
                     }
                 }
             };
@@ -3747,8 +3752,16 @@ Object.assign(ui, {
             <!-- Rendimiento y Estadísticas de Contratos -->
             ${contractsPerformanceBarHtml}
 
-            <!-- Patrocinio Oficial tras Fase I -->
-            ${sponsorHtml}
+            ${sponsorAwarded ? `
+            <div class="terminal-border px-3.5 py-2.5 bg-slate-950/90 border border-amber-400/50 flex flex-wrap items-center justify-between gap-2 rounded">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 text-[10px] font-orbitron font-black uppercase rounded border" ${sponsorStyle}>🏆 Patrocinio ${this.escapeHTML(sponsorAwarded)}</span>
+                    <span class="text-mars-green font-mono font-bold">+${sponsorAmount} €v concedidos</span>
+                </div>
+                <button type="button" onclick="document.getElementById('contracts-sponsor-section')?.scrollIntoView({behavior:'smooth'})" class="min-h-[36px] px-3 py-1 bg-slate-900 border border-amber-400/50 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase rounded transition-colors">
+                    Ver detalle ↓
+                </button>
+            </div>` : ''}
 
             ${!hasAnyUnlocked ? `
                 <!-- Catálogo Clasificado / Anti-spoilers -->
@@ -4027,6 +4040,7 @@ Object.assign(ui, {
                 </div>
                 `}
             `}
+            <div id="contracts-sponsor-section">${sponsorHtml}</div>
         </div>`;
 
         el.appendChild(wrapper);

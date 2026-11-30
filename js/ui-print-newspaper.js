@@ -920,7 +920,7 @@ Object.assign(ui, {
                             <label for="print-slot-img-file" class="text-[11px] text-amber-300 font-bold uppercase block mb-1">Subir Imagen desde Equipo (Opcional)</label>
                             <input type="file" id="print-slot-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-slot-img', 'print-slot-img-preview', null, { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 }); const h=document.getElementById('print-slot-img-height'); if(h && h.value==='0') h.value='35'; setTimeout(() => ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx}), 200);" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                             <div>
                                 <label for="print-slot-img-height" class="text-[11px] text-amber-300 font-bold uppercase block mb-1">Alto Imagen</label>
                                 <select id="print-slot-img-height" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
@@ -947,6 +947,18 @@ Object.assign(ui, {
                                         <option value="full" ${curLayout === 'full' ? 'selected' : ''}>Ancho completo (2 cols)</option>
                                         <option value="col" ${curLayout === 'col' ? 'selected' : ''}>1 Columna (Izquierda)</option>
                                         <option value="col-right" ${curLayout === 'col-right' ? 'selected' : ''}>1 Columna (Derecha)</option>
+                                    </select>`;
+                                })()}
+                            </div>
+                            <div>
+                                <label for="print-slot-img-pos" class="text-[11px] text-amber-300 font-bold uppercase block mb-1">Posición Vertical</label>
+                                ${(() => {
+                                    const curPos = ((!slot.imageUrl && linkedLoc?.slot?.imageUrl) ? linkedLoc.slot.imgPos : slot.imgPos) || 'top';
+                                    return `
+                                    <select id="print-slot-img-pos" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                                        <option value="top" ${curPos === 'top' ? 'selected' : ''}>Arriba (Inicio)</option>
+                                        <option value="middle" ${curPos === 'middle' ? 'selected' : ''}>En medio del texto</option>
+                                        <option value="bottom" ${curPos === 'bottom' ? 'selected' : ''}>Abajo (Al pie)</option>
                                     </select>`;
                                 })()}
                             </div>
@@ -979,7 +991,7 @@ Object.assign(ui, {
                                     <label for="print-slot-img2-file" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Subir 2ª Imagen desde Equipo</label>
                                     <input type="file" id="print-slot-img2-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-slot-img2', 'print-slot-img2-preview', null, { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 }); const h=document.getElementById('print-slot-img2-height'); if(h && h.value==='0') h.value='28'; setTimeout(() => ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx}), 200);" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-cyan-400 file:text-black cursor-pointer">
                                 </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                                     <div>
                                         <label for="print-slot-img2-height" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Alto 2ª Img</label>
                                         <select id="print-slot-img2-height" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
@@ -999,6 +1011,14 @@ Object.assign(ui, {
                                             <option value="full" ${curImg2Layout === 'full' ? 'selected' : ''}>Ancho completo (2 cols)</option>
                                             <option value="col" ${curImg2Layout === 'col' ? 'selected' : ''}>1 Columna (Izquierda)</option>
                                             <option value="col-right" ${curImg2Layout === 'col-right' ? 'selected' : ''}>1 Columna (Derecha)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="print-slot-img2-pos" class="text-[11px] text-cyan-300 font-bold uppercase block mb-1">Posición</label>
+                                        <select id="print-slot-img2-pos" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                                            <option value="bottom" ${(slot.imgPos2 || 'bottom') === 'bottom' ? 'selected' : ''}>Abajo (Al pie)</option>
+                                            <option value="middle" ${slot.imgPos2 === 'middle' ? 'selected' : ''}>En medio del texto</option>
+                                            <option value="top" ${slot.imgPos2 === 'top' ? 'selected' : ''}>Arriba (Inicio)</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1125,10 +1145,12 @@ Object.assign(ui, {
             imgHeightMm: !isNaN(imgH) ? imgH : 32,
             imgFit: getVal('print-slot-img-fit') || 'cover',
             imgLayout: getVal('print-slot-img-layout') || 'full',
+            imgPos: getVal('print-slot-img-pos') || 'top',
             imageUrl2: rawImg2,
             imgHeightMm2: !isNaN(imgH2) ? imgH2 : 28,
             imgFit2: getVal('print-slot-img2-fit') || 'cover',
             imgLayout2: getVal('print-slot-img2-layout') || 'col-right',
+            imgPos2: getVal('print-slot-img2-pos') || 'bottom',
             imgCaption2: getVal('print-slot-img2-caption'),
             simulateContinuation: contChecked,
             imgPlacement
@@ -1294,12 +1316,14 @@ Object.assign(ui, {
         const finalImgH = !isNaN(imgH) ? imgH : (slot.imgHeightMm ?? 32);
         const finalImgFit = getVal('print-slot-img-fit') || 'cover';
         const finalImgLayout = getVal('print-slot-img-layout') || 'full';
+        const finalImgPos = getVal('print-slot-img-pos') || 'top';
         const imgPlacement = getVal('print-slot-img-placement') || 'origin';
         slot.imageUrl2 = getVal('print-slot-img2');
         const imgH2 = parseInt(getVal('print-slot-img2-height'), 10);
         slot.imgHeightMm2 = !isNaN(imgH2) ? imgH2 : (slot.imgHeightMm2 ?? 28);
         slot.imgFit2 = getVal('print-slot-img2-fit') || 'cover';
         slot.imgLayout2 = getVal('print-slot-img2-layout') || 'col-right';
+        slot.imgPos2 = getVal('print-slot-img2-pos') || 'bottom';
         slot.imgCaption2 = getVal('print-slot-img2-caption');
 
         const contChk = document.getElementById('print-slot-continue-next');
@@ -1316,6 +1340,7 @@ Object.assign(ui, {
             slot.imgHeightMm = finalImgH;
             slot.imgFit = finalImgFit;
             slot.imgLayout = finalImgLayout;
+            slot.imgPos = finalImgPos;
 
             if (existingLoc) {
                 existingLoc.slot.kicker = slot.kicker;
@@ -1329,6 +1354,7 @@ Object.assign(ui, {
                     existingLoc.slot.imgHeightMm = finalImgH;
                     existingLoc.slot.imgFit = finalImgFit;
                     existingLoc.slot.imgLayout = finalImgLayout;
+                    existingLoc.slot.imgPos = finalImgPos;
                 } else if (existingLoc.slot.imageUrl === finalImgUrl) {
                     existingLoc.slot.imageUrl = '';
                 }
@@ -1346,6 +1372,7 @@ Object.assign(ui, {
                     imgHeightMm: finalImgH,
                     imgFit: finalImgFit,
                     imgLayout: finalImgLayout,
+                    imgPos: finalImgPos,
                     mediaSource: slot.mediaSource,
                     fontSizePt: slot.fontSizePt,
                     continuationOfSlotId: slot.id
@@ -1357,6 +1384,7 @@ Object.assign(ui, {
             slot.imgHeightMm = finalImgH;
             slot.imgFit = finalImgFit;
             slot.imgLayout = finalImgLayout;
+            slot.imgPos = finalImgPos;
             if (slot.continuesToSlotId) {
                 if (existingLoc) {
                     existingLoc.slot.continuationOfSlotId = '';
@@ -2291,6 +2319,89 @@ Object.assign(ui, {
         this.render();
     },
 
+    cyclePrintSlotImagePos(pageIdx, slotIdx) {
+        if (!this.isNewsCoordinator()) return;
+        const ed = this.getActivePrintEdition();
+        const slot = ed?.pages?.[pageIdx]?.slots?.[slotIdx];
+        if (!slot) return;
+        const cur = slot.imgPos || 'top';
+        slot.imgPos = (cur === 'top') ? 'middle' : (cur === 'middle' ? 'bottom' : 'top');
+        ed.updatedAt = Date.now();
+        state.save();
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.render();
+    },
+
+    cyclePrintSlotImage2Pos(pageIdx, slotIdx) {
+        if (!this.isNewsCoordinator()) return;
+        const ed = this.getActivePrintEdition();
+        const slot = ed?.pages?.[pageIdx]?.slots?.[slotIdx];
+        if (!slot) return;
+        const cur = slot.imgPos2 || 'bottom';
+        slot.imgPos2 = (cur === 'bottom') ? 'middle' : (cur === 'middle' ? 'top' : 'bottom');
+        ed.updatedAt = Date.now();
+        state.save();
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.render();
+    },
+
+    splitPrintBodyBalanced(bodyText, leftPenaltyChars = 0, rightPenaltyChars = 0) {
+        const raw = String(bodyText || '').replace(/\r\n/g, '\n').trim();
+        if (!raw) return { leftText: '', rightText: '' };
+        let chunks = raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+        if (chunks.length < 2) {
+            chunks = raw.split('\n').map(s => s.trim()).filter(Boolean);
+        }
+        if (chunks.length < 2) {
+            const sentences = raw.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g)?.map(s => s.trim()).filter(Boolean) || [raw];
+            if (sentences.length >= 2) {
+                chunks = sentences;
+            } else {
+                const words = raw.split(/\s+/).filter(Boolean);
+                const midW = Math.max(1, Math.ceil(words.length / 2));
+                return { leftText: words.slice(0, midW).join(' '), rightText: words.slice(midW).join(' ') };
+            }
+        }
+        const totalChars = chunks.reduce((acc, c) => acc + c.length, 0);
+        const totalWeight = totalChars + leftPenaltyChars + rightPenaltyChars;
+        const targetLeftText = Math.max(0, (totalWeight / 2) - leftPenaltyChars);
+        let acc = 0;
+        let splitIdx = 1;
+        let bestDiff = Infinity;
+        for (let i = 1; i < chunks.length; i++) {
+            acc += chunks[i - 1].length;
+            const diff = Math.abs(acc - targetLeftText);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                splitIdx = i;
+            }
+        }
+        return {
+            leftText: chunks.slice(0, splitIdx).join('\n\n'),
+            rightText: chunks.slice(splitIdx).join('\n\n')
+        };
+    },
+
+    renderPrintColumnWithFigures(colText, topFigs = [], midFigs = [], botFigs = []) {
+        const raw = String(colText || '').replace(/\r\n/g, '\n').trim();
+        const topHtml = topFigs.join('');
+        const midHtml = midFigs.join('');
+        const botHtml = botFigs.join('');
+        if (!midHtml || !raw) {
+            const bodyHtml = raw ? this.formatPrintEditorialText(raw) : '';
+            return `${topHtml}${bodyHtml}${midHtml}${botHtml}`;
+        }
+        let paras = raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+        if (paras.length < 2) paras = raw.split('\n').map(s => s.trim()).filter(Boolean);
+        if (paras.length < 2) {
+            return `${topHtml}${this.formatPrintEditorialText(raw)}${midHtml}${botHtml}`;
+        }
+        const midIdx = Math.max(1, Math.floor(paras.length / 2));
+        const part1 = this.formatPrintEditorialText(paras.slice(0, midIdx).join('\n\n'));
+        const part2 = this.formatPrintEditorialText(paras.slice(midIdx).join('\n\n'));
+        return `${topHtml}${part1}${midHtml}${part2}${botHtml}`;
+    },
+
     movePrintSlot(pageIdx, slotIdx, delta) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
@@ -2685,7 +2796,7 @@ Object.assign(ui, {
                 const r = realMap.get(id);
                 if (!r) return null;
                 const rawCustom = String(realLogos[r.id] || '').trim();
-                const customLogo = (rawCustom && (/^https?:\/\//i.test(rawCustom) || rawCustom.startsWith('data:image/')))
+                const customLogo = (rawCustom && (/^https?:\/\//i.test(rawCustom) || rawCustom.startsWith('data:image/') || rawCustom.startsWith('/api/media/')))
                     ? this.resolvePrintImageUrl(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(rawCustom) : rawCustom, forPrint)
                     : '';
                 const favicon = r.domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(r.domain)}&sz=64` : '';
@@ -2704,7 +2815,7 @@ Object.assign(ui, {
                 const co = companies[s.coId];
                 if (!co) return null;
                 const isLogoAllowed = !co.brandStatus || co.brandStatus === 'APROBADO' || co.brandApproval?.status === 'APROBADO';
-                const rawCoLogo = (isLogoAllowed && co.logo && (/^https?:\/\//i.test(co.logo) || co.logo.startsWith('data:image/')))
+                const rawCoLogo = (isLogoAllowed && co.logo && (/^https?:\/\//i.test(co.logo) || co.logo.startsWith('data:image/') || co.logo.startsWith('/api/media/')))
                     ? this.resolvePrintImageUrl(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo, forPrint)
                     : '';
                 const protoTxt = String(s.prototypeName || '').trim();
@@ -2857,6 +2968,17 @@ Object.assign(ui, {
                 const imgFitVal = (slot.imgFit === 'contain') ? 'contain' : 'cover';
                 const imgBgStyle = (slot.imgFit === 'contain') ? 'background:#f5f5f4;' : '';
                 const imgLayout = slot.imgLayout || 'full';
+                const imgPos = slot.imgPos || 'top';
+                const imgSrc2 = slot.imageUrl2 ? this.resolvePrintImageUrl(slot.imageUrl2, forPrint) : '';
+                const imgHeightMm2 = (slot.imgHeightMm2 !== undefined && slot.imgHeightMm2 !== null) ? Number(slot.imgHeightMm2) : 28;
+                const imgFitVal2 = (slot.imgFit2 === 'contain') ? 'contain' : 'cover';
+                const imgBgStyle2 = (slot.imgFit2 === 'contain') ? 'background:#f5f5f4;' : '';
+                const imgLayout2 = slot.imgLayout2 || 'col-right';
+                const imgPos2 = slot.imgPos2 || 'bottom';
+                const hasPhoto = Boolean(imgSrc && imgHeightMm > 0);
+                const hasPhoto2 = Boolean(imgSrc2 && imgHeightMm2 > 0);
+                const posLabel1 = imgPos === 'middle' ? 'Medio' : (imgPos === 'bottom' ? 'Abajo' : 'Arriba');
+                const posLabel2 = imgPos2 === 'top' ? 'Arriba' : (imgPos2 === 'middle' ? 'Medio' : 'Abajo');
                 const plainLen = String(slot.body || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().length;
                 const useTwoCols = (slot.role === 'lead') || (plainLen >= 450);
                 const bodyColStyle = useTwoCols
@@ -2878,6 +3000,10 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, -5)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Reducir altura de foto (-5 mm)">Img-</button>
                             <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, 5)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Aumentar altura de foto (+5 mm)">Img+</button>
                             <button type="button" onclick="ui.togglePrintSlotImageLayout(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 ${imgLayout !== 'full' ? 'bg-cyan-700 text-white border-cyan-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Alternar ancho de foto (2 Col / 1 Col Izq / 1 Col Der)">${imgLayout === 'col-right' ? '1 Col Der' : (imgLayout === 'col' ? '1 Col Izq' : '2 Col')}</button>
+                            <button type="button" onclick="ui.cyclePrintSlotImagePos(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 ${imgPos !== 'top' ? 'bg-amber-700 text-white border-amber-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Mover foto 1 (Arriba / Medio / Abajo)">↕ ${posLabel1}</button>
+                        ` : ''}
+                        ${hasPhoto2 ? `
+                            <button type="button" onclick="ui.cyclePrintSlotImage2Pos(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 bg-stone-200 text-[#111111] border border-stone-400 hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Mover foto 2 (Abajo / Medio / Arriba)">↕2 ${posLabel2}</button>
                         ` : ''}
                         ${contToolbarBtn}
                         <button type="button" onclick="ui.modalPickPrintSlotNews(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-bold uppercase">Elegir</button>
@@ -2898,43 +3024,94 @@ Object.assign(ui, {
                     ? `<div style="margin-top:1.4mm;padding-top:0.8mm;border-top:0.6pt dashed #a8a29e;text-align:right;font-family:${serifFont};font-style:italic;font-weight:700;font-size:8.5pt;color:#8B0000;">Sigue en la pág. ${contTarget.page.pageNumber} &#8594;</div>`
                     : '';
 
-                const hasPhoto = Boolean(imgSrc && imgHeightMm > 0);
                 const buildFigureHtml = (extraFigStyle) => `
                     <figure style="${extraFigStyle}break-inside:avoid;page-break-inside:avoid;">
                         <img src="${this.escapeAttr(imgSrc)}" alt="" style="width:100%;height:${imgHeightMm}mm;object-fit:${imgFitVal};${imgBgStyle}display:block;border:1px solid #d6d3d1;">
                         <figcaption style="font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;font-style:italic;margin-top:0.6mm;">Fuente: ${this.escapeHTML(slot.mediaSource || 'Órbita.')}</figcaption>
                     </figure>`;
-                const formattedBodyHtml = this.formatPrintEditorialText(slot.body || '');
-                let mediaAndBodyHtml = '';
-                if (!hasPhoto) {
-                    const sourceLineHtml = isContinuation ? '' : `<p style="margin:0 0 1mm 0;font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;">Fuente: ${this.escapeHTML(slot.mediaSource || 'Órbita.')}</p>`;
-                    mediaAndBodyHtml = `${sourceLineHtml}<div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>`;
-                } else if (useTwoCols && imgLayout === 'col-right') {
-                    mediaAndBodyHtml = `<div style="display:flow-root;">${buildFigureHtml('float:right;width:48%;margin:0 0 1.5mm 3mm;')}<div style="font-family:${serifFont};font-size:${fontPt}pt;line-height:1.38;color:#1f2937;">${formattedBodyHtml}</div></div>`;
-                } else if (useTwoCols && imgLayout !== 'full') {
-                    mediaAndBodyHtml = `<div${bodyColClass} style="${bodyColStyle}">${buildFigureHtml('margin:0 0 1.4mm 0;')}${formattedBodyHtml}</div>`;
-                } else if (!useTwoCols && imgLayout !== 'full') {
-                    const floatSide = imgLayout === 'col-right' ? 'right' : 'left';
-                    const floatMargin = imgLayout === 'col-right' ? '0 0 1.5mm 3mm' : '0 3mm 1.5mm 0';
-                    mediaAndBodyHtml = `<div style="display:flow-root;">${buildFigureHtml(`float:${floatSide};width:48%;margin:${floatMargin};`)}<div style="${bodyColStyle}">${formattedBodyHtml}</div></div>`;
-                } else {
-                    mediaAndBodyHtml = `${buildFigureHtml('margin:0 0 1.4mm 0;')}<div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>`;
-                }
-
-                const imgSrc2 = slot.imageUrl2 ? this.resolvePrintImageUrl(slot.imageUrl2, forPrint) : '';
-                const imgHeightMm2 = (slot.imgHeightMm2 !== undefined && slot.imgHeightMm2 !== null) ? Number(slot.imgHeightMm2) : 28;
-                const imgFitVal2 = (slot.imgFit2 === 'contain') ? 'contain' : 'cover';
-                const imgBgStyle2 = (slot.imgFit2 === 'contain') ? 'background:#f5f5f4;' : '';
-                const imgLayout2 = slot.imgLayout2 || 'col-right';
-                const fig2Style = imgLayout2 === 'full'
-                    ? 'width:100%;margin:1.6mm 0 0 0;'
-                    : (imgLayout2 === 'col-right' ? 'width:48%;margin:1.6mm 0 0 auto;' : 'width:48%;margin:1.6mm auto 0 0;');
                 const caption2 = String(slot.imgCaption2 || '').trim() || ('Fuente: ' + (slot.mediaSource || 'Órbita.'));
-                const secondPhotoHtml = (imgSrc2 && imgHeightMm2 > 0) ? `
-                    <figure style="${fig2Style}break-inside:avoid;page-break-inside:avoid;">
+                const buildFigure2Html = (extraFigStyle) => `
+                    <figure style="${extraFigStyle}break-inside:avoid;page-break-inside:avoid;">
                         <img src="${this.escapeAttr(imgSrc2)}" alt="" style="width:100%;height:${imgHeightMm2}mm;object-fit:${imgFitVal2};${imgBgStyle2}display:block;border:1px solid #d6d3d1;">
                         <figcaption style="font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;font-style:italic;margin-top:0.6mm;">${this.escapeHTML(caption2)}</figcaption>
-                    </figure>` : '';
+                    </figure>`;
+                const formattedBodyHtml = this.formatPrintEditorialText(slot.body || '');
+                let mediaAndBodyHtml = '';
+                let secondPhotoHtml = '';
+
+                const hasSingleColPhoto = (hasPhoto && imgLayout !== 'full') || (hasPhoto2 && imgLayout2 !== 'full');
+                if (!hasPhoto && !hasPhoto2) {
+                    const sourceLineHtml = isContinuation ? '' : `<p style="margin:0 0 1mm 0;font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;">Fuente: ${this.escapeHTML(slot.mediaSource || 'Órbita.')}</p>`;
+                    mediaAndBodyHtml = `${sourceLineHtml}<div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>`;
+                } else if (useTwoCols && hasSingleColPhoto) {
+                    // Rejilla real de 2 columnas para mantener ambas columnas vivas incluso con foto en columna derecha/izquierda
+                    const leftTop = [], leftMid = [], leftBot = [];
+                    const rightTop = [], rightMid = [], rightBot = [];
+                    const fullTop = [], fullMid = [], fullBot = [];
+                    let leftPenalty = 0;
+                    let rightPenalty = 0;
+
+                    if (hasPhoto) {
+                        const f1 = buildFigureHtml('margin:0 0 1.4mm 0;');
+                        if (imgLayout === 'col-right') {
+                            rightPenalty += imgHeightMm * 14;
+                            (imgPos === 'middle' ? rightMid : (imgPos === 'bottom' ? rightBot : rightTop)).push(f1);
+                        } else if (imgLayout === 'col') {
+                            leftPenalty += imgHeightMm * 14;
+                            (imgPos === 'middle' ? leftMid : (imgPos === 'bottom' ? leftBot : leftTop)).push(f1);
+                        } else {
+                            (imgPos === 'middle' ? fullMid : (imgPos === 'bottom' ? fullBot : fullTop)).push(buildFigureHtml('width:100%;margin:0 0 1.4mm 0;'));
+                        }
+                    }
+                    if (hasPhoto2) {
+                        const f2 = buildFigure2Html('margin:1.2mm 0 1.2mm 0;');
+                        if (imgLayout2 === 'col-right') {
+                            rightPenalty += imgHeightMm2 * 14;
+                            (imgPos2 === 'top' ? rightTop : (imgPos2 === 'middle' ? rightMid : rightBot)).push(f2);
+                        } else if (imgLayout2 === 'col') {
+                            leftPenalty += imgHeightMm2 * 14;
+                            (imgPos2 === 'top' ? leftTop : (imgPos2 === 'middle' ? leftMid : leftBot)).push(f2);
+                        } else {
+                            (imgPos2 === 'top' ? fullTop : (imgPos2 === 'middle' ? fullMid : fullBot)).push(buildFigure2Html('width:100%;margin:1.4mm 0;'));
+                        }
+                    }
+
+                    const { leftText, rightText } = this.splitPrintBodyBalanced(slot.body || '', leftPenalty, rightPenalty);
+                    const leftColHtml = this.renderPrintColumnWithFigures(leftText, leftTop, leftMid, leftBot);
+                    const rightColHtml = this.renderPrintColumnWithFigures(rightText, rightTop, rightMid, rightBot);
+                    const gridStyle = `display:grid;grid-template-columns:1fr 1fr;column-gap:4.5mm;align-items:start;font-family:${serifFont};font-size:${fontPt}pt;line-height:1.38;color:#1f2937;`;
+                    mediaAndBodyHtml = `${fullTop.join('')}<div style="${gridStyle}"><div style="min-width:0;">${leftColHtml}</div><div style="min-width:0;border-left:0.4pt solid #d6d3d1;padding-left:4.5mm;">${rightColHtml}</div></div>${fullMid.join('')}${fullBot.join('')}`;
+                } else if (!useTwoCols) {
+                    // Artículo corto (1 columna): respeta posición arriba/medio/abajo y flotado izq/der
+                    const figsTop = [], figsMid = [], figsBot = [];
+                    if (hasPhoto) {
+                        const st1 = imgLayout === 'full'
+                            ? 'width:100%;margin:0 0 1.4mm 0;'
+                            : (imgLayout === 'col-right' ? 'float:right;width:48%;margin:0 0 1.5mm 3mm;' : 'float:left;width:48%;margin:0 3mm 1.5mm 0;');
+                        (imgPos === 'middle' ? figsMid : (imgPos === 'bottom' ? figsBot : figsTop)).push(buildFigureHtml(st1));
+                    }
+                    if (hasPhoto2) {
+                        const st2 = imgLayout2 === 'full'
+                            ? 'width:100%;margin:1.4mm 0;'
+                            : (imgLayout2 === 'col-right' ? 'float:right;width:48%;margin:1mm 0 1.5mm 3mm;' : 'float:left;width:48%;margin:1mm 3mm 1.5mm 0;');
+                        (imgPos2 === 'top' ? figsTop : (imgPos2 === 'middle' ? figsMid : figsBot)).push(buildFigure2Html(st2));
+                    }
+                    mediaAndBodyHtml = `<div style="display:flow-root;${bodyColStyle}">${this.renderPrintColumnWithFigures(slot.body || '', figsTop, figsMid, figsBot)}</div>`;
+                } else {
+                    // 2 columnas con fotos a ancho completo (full) en arriba / medio / abajo
+                    const fullTop = [], fullMid = [], fullBot = [];
+                    if (hasPhoto) (imgPos === 'middle' ? fullMid : (imgPos === 'bottom' ? fullBot : fullTop)).push(buildFigureHtml('width:100%;margin:0 0 1.4mm 0;'));
+                    if (hasPhoto2) (imgPos2 === 'top' ? fullTop : (imgPos2 === 'middle' ? fullMid : fullBot)).push(buildFigure2Html('width:100%;margin:1.4mm 0;'));
+
+                    if (fullMid.length > 0) {
+                        const { leftText: firstHalf, rightText: secondHalf } = this.splitPrintBodyBalanced(slot.body || '', 0, 0);
+                        const part1Html = firstHalf ? `<div${bodyColClass} style="${bodyColStyle}margin-bottom:1.4mm;">${this.formatPrintEditorialText(firstHalf)}</div>` : '';
+                        const part2Html = secondHalf ? `<div${bodyColClass} style="${bodyColStyle}margin-top:1.4mm;">${this.formatPrintEditorialText(secondHalf)}</div>` : '';
+                        mediaAndBodyHtml = `${fullTop.join('')}${part1Html}${fullMid.join('')}${part2Html}${fullBot.join('')}`;
+                    } else {
+                        mediaAndBodyHtml = `${fullTop.join('')}<div${bodyColClass} style="${bodyColStyle}">${formattedBodyHtml}</div>${fullBot.join('')}`;
+                    }
+                }
 
                 return `
                 <article style="position:relative;${borderStyle}">

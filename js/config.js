@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.82) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.83) ---
 
-const APP_VERSION = "2.0.82";
+const APP_VERSION = "2.0.83";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1340,6 +1340,21 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.83",
+      date: "2026-11-30",
+      title: "Contratos Arriba, Móvil Vertical, Fotos Catálogo /api/media/, Órbita Digital/A3 y Buzón TIC",
+      items: [
+        "Contratos y Patrocinios (js/ui-empresa-core.js): Las fases y licitaciones de contratos aparecen ahora arriba nada más entrar, moviendo el bloque de patrocinadores debajo (con acceso rápido «Ver detalle ↓» si ya existe patrocinio concedido).",
+        "Móvil en Vertical sin Cifras Partidas (index.html): Ajustado overflow-wrap a break-word y protegidos #hud-balance, .font-orbitron y tabular-nums para evitar que los importes en €v se rompan dígito a dígito en pantallas estrechas.",
+        "Fotos del Catálogo y Rutas /api/media/ (js/ui-empresa-market.js, js/ui-docente-management.js, js/ui-empresa-core.js, js/ui-orbita.js, js/ui-print-newspaper.js): Aceptadas rutas /api/media/... en la tienda del catálogo y en logos de «Quién es quién»; aviso «⏳ Subiendo al servidor...» → «☁️ Servidor OK» y espera automática antes de guardar la foto de componente.",
+        "«Órbita.» Digital y Estudio A3 (js/ui-orbita.js, js/ui-print-newspaper.js): Añadido selector de encuadre real («Rellenar / Recortar» vs «Imagen real completa») en noticias digitales; en Estudio A3, posición vertical de Foto 1 y Foto 2 (Arriba / Medio / Abajo) con botones rápidos ↕ y rejilla real de 2 columnas para imágenes en columna derecha (col-right).",
+        "Buzón de Consultas y Bugs como Pestaña Propia (js/ui-docente-core.js, js/ui-docente-management.js, js/ui-core.js): Separado el buzón de Cronograma Maestro en su propia pestaña «💡 Buzón de Consultas y Bugs» dentro de Administración TIC con filtros por categoría (Todas, Bugs, Mejoras, Reglas)."
+      ],
+      highlights: [
+        { type: "AULA & ÓRBITA", text: "Contratos arriba, cifras intactas en móvil, fotos del catálogo sincronizadas en /api/media/, encuadre real en Órbita Digital, 2 columnas reales en A3 y Buzón TIC propio." }
+      ]
+    },
     {
       version: "2.0.82",
       date: "2026-11-29",

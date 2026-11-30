@@ -2787,7 +2787,11 @@ const ui = {
     handleHudSuggClick() {
         if (state.user && state.user.isVip) return;
         if (state.user && state.user.admin && state.user.role && String(state.user.role).startsWith('COORD')) {
-            this.modalCoordinatorInbox();
+            this.current = 'admin';
+            this.adminMode = 'coord';
+            this.adminTab = 'inbox';
+            this.render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             this.modalSuggestion();
         }
@@ -3079,13 +3083,13 @@ const ui = {
                 }
             }
 
-            const tabSettingsBadge = document.getElementById('tab-badge-settings');
-            if (tabSettingsBadge) {
+            const tabInboxBadge = document.getElementById('tab-badge-inbox');
+            if (tabInboxBadge) {
                 if (pendingCount > 0) {
-                    tabSettingsBadge.innerText = pendingCount;
-                    tabSettingsBadge.classList.remove('hidden');
+                    tabInboxBadge.innerText = pendingCount;
+                    tabInboxBadge.classList.remove('hidden');
                 } else {
-                    tabSettingsBadge.classList.add('hidden');
+                    tabInboxBadge.classList.add('hidden');
                 }
             }
 

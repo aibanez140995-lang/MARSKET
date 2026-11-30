@@ -1195,46 +1195,6 @@ Object.assign(ui, {
         const dl = state.data.config.deadlines || {};
         const schedule = state.data.config?.deliverableSchedule || {};
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-        const suggestions = state.data.suggestionsToAlex || [];
-        const isResolvedStatus = (s) => s.status === 'IMPLEMENTADO' || s.status === 'RESUELTO' || s.resolved === true;
-        const activeSuggs = suggestions.filter(s => !isResolvedStatus(s));
-        const resolvedSuggs = suggestions.filter(s => isResolvedStatus(s));
-
-        const renderSuggItem = (sugg) => {
-            const cat = sugg.category || 'MEJORA';
-            const status = sugg.status || 'RECIBIDO';
-            const catBadge = cat === 'BUG' ? 'text-mars-magenta border-mars-magenta bg-mars-magenta/10' : (cat === 'REGLAS' ? 'text-mars-cyan border-mars-cyan bg-mars-cyan/10' : 'text-mars-yellow border-mars-yellow bg-mars-yellow/10');
-            
-            return `
-            <div class="bg-slate-900 border border-mars-border p-4 text-xs mb-2">
-                <div class="flex justify-between items-center mb-2 flex-wrap gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-black uppercase px-2 py-0.5 border ${catBadge}">${this.escapeHTML(cat)}</span>
-                        <span class="text-white font-bold uppercase break-words">${this.escapeHTML(sugg.author)}</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <select aria-label="Estado de sugerencia" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value)" class="min-h-[44px] bg-black border border-slate-700 text-white p-1.5 text-xs uppercase font-bold outline-none">
-                            <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
-                            <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
-                            <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
-                        </select>
-                        <button onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'), 'Eliminar', true)" aria-label="Eliminar sugerencia" class="min-h-[44px] min-w-[44px] text-mars-magenta hover:text-white font-bold px-2 border border-mars-magenta/40">X</button>
-                    </div>
-                </div>
-                <p class="text-slate-200 italic mb-2 bg-black/50 p-2 border border-slate-800 break-words">"${this.escapeHTML(sugg.text)}"</p>
-                ${sugg.driveUrl ? `
-                <div class="mb-2 flex flex-wrap items-center gap-2">
-                    <a href="${this.escapeHTML(sugg.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
-                        <span>📄 Abrir Evidencia / Detalle en Google Drive ↗</span>
-                    </a>
-                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sugg.driveUrl) : ''}
-                </div>` : ''}
-                <span class="text-xs text-slate-300 block text-right">${this.escapeHTML(sugg.date)}</span>
-            </div>`;
-        };
-
-        const activeHtml = activeSuggs.map(renderSuggItem).join('') || '<p class="text-slate-300 italic text-xs">No hay consultas activas pendientes en el buzón.</p>';
-        const resolvedHtml = resolvedSuggs.map(renderSuggItem).join('') || '<p class="text-slate-400 italic text-xs">No hay consultas resueltas registradas.</p>';
 
         const phaseOrder = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4 };
         const sortedDefs = [...defs].sort((a, b) => {
@@ -1333,31 +1293,95 @@ Object.assign(ui, {
                     ${scheduleCards}
                 </div>
             </div>
+        </div>`;
+    },
 
-            <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-yellow">
-                <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
-                    <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Buzón de Consultas & Feedback</h3>
+    renderAdminInbox() {
+        const suggestions = state.data.suggestionsToAlex || [];
+        const isResolvedStatus = (s) => s.status === 'IMPLEMENTADO' || s.status === 'RESUELTO' || s.resolved === true;
+        const activeSuggs = suggestions.filter(s => !isResolvedStatus(s));
+        const resolvedSuggs = suggestions.filter(s => isResolvedStatus(s));
+        const activeFilter = this.inboxCategoryFilter || 'ALL';
+
+        const bugsCount = activeSuggs.filter(s => (s.category || 'MEJORA') === 'BUG').length;
+        const mejorasCount = activeSuggs.filter(s => (s.category || 'MEJORA') === 'MEJORA').length;
+        const reglasCount = activeSuggs.filter(s => (s.category || 'MEJORA') === 'REGLAS').length;
+
+        const filteredActive = activeFilter === 'ALL'
+            ? activeSuggs
+            : activeSuggs.filter(s => (s.category || 'MEJORA') === activeFilter);
+
+        const renderSuggItem = (sugg) => {
+            const cat = sugg.category || 'MEJORA';
+            const status = sugg.status || 'RECIBIDO';
+            const catBadge = cat === 'BUG' ? 'text-mars-magenta border-mars-magenta bg-mars-magenta/10' : (cat === 'REGLAS' ? 'text-mars-cyan border-mars-cyan bg-mars-cyan/10' : 'text-mars-yellow border-mars-yellow bg-mars-yellow/10');
+            return `
+            <div class="bg-slate-900 border border-mars-border p-4 text-xs mb-2">
+                <div class="flex justify-between items-center mb-2 flex-wrap gap-2">
                     <div class="flex items-center gap-2">
-                        <span class="text-xs text-mars-cyan font-bold font-mono">${activeSuggs.length} Activas</span>
-                        <span class="text-xs text-slate-400 font-mono">/ ${suggestions.length} Total</span>
+                        <span class="text-xs font-black uppercase px-2 py-0.5 border ${catBadge}">${this.escapeHTML(cat)}</span>
+                        <span class="text-white font-bold uppercase break-words">${this.escapeHTML(sugg.author)}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select aria-label="Estado de sugerencia" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value)" class="min-h-[44px] bg-black border border-slate-700 text-white p-1.5 text-xs uppercase font-bold outline-none">
+                            <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
+                            <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
+                            <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
+                        </select>
+                        <button onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'), 'Eliminar', true)" aria-label="Eliminar sugerencia" class="min-h-[44px] min-w-[44px] text-mars-magenta hover:text-white font-bold px-2 border border-mars-magenta/40">X</button>
                     </div>
                 </div>
-                <div class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
-                    <div class="space-y-2">
-                        ${activeHtml}
-                    </div>
+                <p class="text-slate-200 italic mb-2 bg-black/50 p-2 border border-slate-800 break-words">"${this.escapeHTML(sugg.text)}"</p>
+                ${sugg.driveUrl ? `
+                <div class="mb-2 flex flex-wrap items-center gap-2">
+                    <a href="${this.escapeHTML(sugg.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
+                        <span>📄 Abrir Evidencia / Detalle en Google Drive ↗</span>
+                    </a>
+                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sugg.driveUrl) : ''}
+                </div>` : ''}
+                <span class="text-xs text-slate-300 block text-right">${this.escapeHTML(sugg.date)}</span>
+            </div>`;
+        };
 
-                    <details class="border border-cyan-500/20 bg-mars-card rounded-lg mt-4 p-3">
-                        <summary class="cursor-pointer font-orbitron text-xs text-mars-cyan uppercase tracking-wider font-bold select-none flex items-center justify-between">
-                            <span>CONSULTAS Y SUGERENCIAS RESUELTAS</span>
-                            <span class="bg-cyan-950/80 text-mars-cyan border border-cyan-500/30 px-2 py-0.5 rounded text-[11px] font-mono">[${resolvedSuggs.length} RESUELTAS]</span>
-                        </summary>
-                        <div class="space-y-2 mt-3 pt-2 border-t border-cyan-500/20">
-                            ${resolvedHtml}
-                        </div>
-                    </details>
+        const activeHtml = filteredActive.map(renderSuggItem).join('') || `<p class="text-slate-300 italic text-xs">No hay consultas activas pendientes${activeFilter !== 'ALL' ? ` en la categoría ${this.escapeHTML(activeFilter)}` : ' en el buzón'}.</p>`;
+        const resolvedHtml = resolvedSuggs.map(renderSuggItem).join('') || '<p class="text-slate-400 italic text-xs">No hay consultas resueltas registradas.</p>';
+
+        return `
+        <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-yellow">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
+                <div>
+                    <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold">💡 Buzón de Consultas, Bugs y Sugerencias</h3>
+                    <p class="text-xs text-slate-300 uppercase mt-0.5">Incidencias técnicas, dudas de reglamento y propuestas de mejora enviadas desde el aula.</p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs bg-mars-yellow/15 border border-mars-yellow/50 text-mars-yellow px-2.5 py-1 font-bold font-mono">${activeSuggs.length} Activas</span>
+                    <span class="text-xs text-slate-400 font-mono">/ ${suggestions.length} Total</span>
                 </div>
             </div>
+            <div class="flex flex-wrap items-center gap-2 mb-4">
+                ${[
+                    { id: 'ALL', label: `Todas (${activeSuggs.length})` },
+                    { id: 'BUG', label: `🐛 Bugs (${bugsCount})` },
+                    { id: 'MEJORA', label: `✨ Mejoras (${mejorasCount})` },
+                    { id: 'REGLAS', label: `📜 Reglas (${reglasCount})` }
+                ].map(f => `
+                    <button type="button" onclick="ui.inboxCategoryFilter='${f.id}'; ui.render();" class="min-h-[44px] lg:min-h-[38px] px-3.5 py-1.5 text-xs font-bold uppercase border transition-colors ${activeFilter === f.id ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                        ${f.label}
+                    </button>
+                `).join('')}
+            </div>
+            <div class="space-y-2 max-h-[600px] overflow-y-auto pr-2">
+                ${activeHtml}
+            </div>
+            <details class="border border-cyan-500/20 bg-mars-card rounded-lg mt-4 p-3">
+                <summary class="cursor-pointer font-orbitron text-xs text-mars-cyan uppercase tracking-wider font-bold select-none flex items-center justify-between">
+                    <span>CONSULTAS Y SUGERENCIAS RESUELTAS</span>
+                    <span class="bg-cyan-950/80 text-mars-cyan border border-cyan-500/30 px-2 py-0.5 rounded text-[11px] font-mono">[${resolvedSuggs.length} RESUELTAS]</span>
+                </summary>
+                <div class="space-y-2 mt-3 pt-2 border-t border-cyan-500/20">
+                    ${resolvedHtml}
+                </div>
+            </details>
         </div>`;
     },
 
@@ -2854,7 +2878,7 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label for="edit-cat-img-url" class="text-xs text-slate-300 uppercase font-bold block mb-1 font-mono">O Pegar Enlace URL de Imagen</label>
-                    <input type="url" id="edit-cat-img-url" value="${curImg.startsWith('http') ? this.escapeAttr(curImg) : ''}" oninput="ui.previewNanoBananaUrl(this.value, 'edit-cat-img-preview')" placeholder="https://..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-xs text-white font-mono outline-none focus:border-mars-cyan">
+                    <input type="url" id="edit-cat-img-url" value="${curImg && !String(curImg).startsWith('data:') ? this.escapeAttr(curImg) : ''}" oninput="if(this.value.trim()){const d=document.getElementById('edit-cat-img-data');if(d)d.value='';} ui.previewNanoBananaUrl(this.value, 'edit-cat-img-preview')" placeholder="https://..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-xs text-white font-mono outline-none focus:border-mars-cyan">
                 </div>
                 <input type="hidden" id="edit-cat-img-data" value="${this.escapeAttr(curImg)}">
                 <div id="edit-cat-img-preview" class="hidden"></div>
@@ -2867,20 +2891,26 @@ Object.assign(ui, {
         this.showModal(`🖼️ Imagen de Componente // ${this.escapeHTML(item.name)}`, html, actions);
     },
 
-    saveCatalogItemImage(itemId) {
+    async saveCatalogItemImage(itemId) {
         if (!this.checkCoordinatorAccess()) return;
         const item = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
         if (!item) return;
         const elData = document.getElementById('edit-cat-img-data');
         const elUrl = document.getElementById('edit-cat-img-url');
+        if (elData && elData.dataset.uploading === '1') {
+            this.notify("⏳ Esperando a que termine la subida al servidor...", "info");
+            for (let i = 0; i < 50 && elData.dataset.uploading === '1'; i++) {
+                await new Promise(r => setTimeout(r, 200));
+            }
+        }
         const nextImg = (elData && elData.value) ? elData.value : (elUrl ? elUrl.value.trim() : '');
         item.imageUrl = nextImg || null;
         item.updatedAt = Date.now();
         state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
         this.closeModal();
         this.render();
-        this.notify(nextImg ? "✅ Imagen del componente guardada." : "🗑️ Imagen retirada del componente.", "success");
+        this.notify(nextImg ? "✅ Imagen del componente guardada y sincronizada." : "🗑️ Imagen retirada del componente.", "success");
     },
 
     modalDenySpecialItem(pid) {

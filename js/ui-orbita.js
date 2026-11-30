@@ -381,15 +381,17 @@ Object.assign(ui, {
             const body = (document.getElementById(`${prefix}-body`)?.value || '').trim();
             const imgData = (document.getElementById(`${prefix}-img-data`)?.value || '').trim();
             const imgUrl = (document.getElementById(`${prefix}-img-url`)?.value || '').trim();
+            const imgFit = (document.getElementById(`${prefix}-img-fit`)?.value || 'cover') === 'contain' ? 'contain' : 'cover';
             const clearChk = Boolean(document.getElementById(`${prefix}-clear-img`)?.checked);
             const rawImg = clearChk ? '' : (imgData || imgUrl);
             const imgSrc = rawImg ? this.getNewsImageSrc(rawImg) : '';
+            const fitCls = imgFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover';
             prevEl.innerHTML = `
                 <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto space-y-3">
                     <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${this.escapeHTML(cat)}</span>
                     <h2 class="font-orbita-serif font-black text-2xl sm:text-3xl leading-tight text-[#111111]">${this.escapeHTML(title)}</h2>
                     ${sub ? `<p class="font-orbita-serif italic text-base text-stone-700 leading-snug border-l-2 border-stone-400 pl-3">${this.escapeHTML(sub)}</p>` : ''}
-                    ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="" class="w-full max-h-64 object-cover border border-stone-300 my-2">` : ''}
+                    ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="" class="w-full max-h-64 ${fitCls} border border-stone-300 my-2">` : ''}
                     <div class="font-orbita-serif text-[15px] leading-relaxed text-stone-800 space-y-3">
                         ${this.formatOrbitaParagraphs(body, 'text-stone-800') || '<p class="italic text-stone-400">Escribe el cuerpo del artículo para ver la vista previa...</p>'}
                     </div>
@@ -935,9 +937,13 @@ Object.assign(ui, {
                         <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen / Portada</label>
                         <button type="button" onclick="ui.clearOrbitaEditorImage('offnews')" class="px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Quitar foto</button>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'offnews-img-data', 'offnews-img-preview', 'offnews-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
                         <input type="url" id="offnews-img-url" value="${this.escapeAttr(pImgUrl)}" oninput="if(this.value.trim()){const d=document.getElementById('offnews-img-data');if(d)d.value='';} ui.previewNanoBananaUrl(this.value, 'offnews-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <select id="offnews-img-fit" aria-label="Encuadre de imagen" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                            <option value="cover">Encuadre: Rellenar / Recortar</option>
+                            <option value="contain">Encuadre: Imagen real completa</option>
+                        </select>
                     </div>
                     <input type="hidden" id="offnews-img-data" value="">
                     <div id="offnews-img-preview" class="hidden"></div>
@@ -1059,6 +1065,7 @@ Object.assign(ui, {
             subtitleEn,
             bodyEn,
             imageUrl: finalImg,
+            imageFit: getVal('offnews-img-fit') === 'contain' ? 'contain' : 'cover',
             sourceName: getVal('offnews-source-name') || 'Consejo Editorial AEE',
             sourceUrl: getVal('offnews-source-url'),
             marsketImpact: getVal('offnews-impact'),
@@ -1265,9 +1272,13 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.clearOrbitaEditorImage('offnews-edit')" class="px-2 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Limpiar</button>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input type="file" accept="image/*" onchange="const c=document.getElementById('offnews-edit-clear-img'); if(c) c.checked=false; ui.processNanoBananaImageFile(this, 'offnews-edit-img-data', 'offnews-edit-img-preview', 'offnews-edit-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
                         <input type="url" id="offnews-edit-img-url" value="${this.escapeAttr(news.imageUrl && !String(news.imageUrl).startsWith('data:') ? news.imageUrl : '')}" oninput="const c=document.getElementById('offnews-edit-clear-img'); if(c) c.checked=false; if(this.value.trim()){const d=document.getElementById('offnews-edit-img-data');if(d)d.value='';} ui.previewNanoBananaUrl(this.value, 'offnews-edit-img-preview')" placeholder="O pega enlace https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <select id="offnews-edit-img-fit" aria-label="Encuadre de imagen" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                            <option value="cover" ${(news.imageFit || 'cover') === 'cover' ? 'selected' : ''}>Encuadre: Rellenar / Recortar</option>
+                            <option value="contain" ${news.imageFit === 'contain' ? 'selected' : ''}>Encuadre: Imagen real completa</option>
+                        </select>
                     </div>
                     <input type="hidden" id="offnews-edit-img-data" value="${this.escapeAttr(news.imageUrl && String(news.imageUrl).startsWith('data:') ? news.imageUrl : '')}">
                     <div id="offnews-edit-img-preview" class="${curPreviewSrc ? '' : 'hidden'}">
@@ -1340,6 +1351,7 @@ Object.assign(ui, {
         } else if (imgData) {
             news.imageUrl = imgData;
         }
+        news.imageFit = getVal('offnews-edit-img-fit') === 'contain' ? 'contain' : 'cover';
         news.updatedAt = Date.now();
 
         state.data.news = state.resolveFeaturedNews(state.data.news);
@@ -1733,6 +1745,7 @@ Object.assign(ui, {
         let body = '';
         let category = '';
         let imageUrl = '';
+        let imageFit = 'cover';
         let sourceName = '';
         let sourceUrl = '';
         let dateStr = '';
@@ -1760,6 +1773,7 @@ Object.assign(ui, {
             subtitle = this.getLocalizedNewsField(art, 'subtitle');
             body = this.getLocalizedNewsField(art, 'body') || subtitle;
             imageUrl = art.imageUrl ? this.getNewsImageSrc(art.imageUrl) : '';
+            imageFit = art.imageFit === 'contain' ? 'contain' : 'cover';
             sourceName = art.sourceName || art.author || 'Órbita.';
             sourceUrl = art.sourceUrl || '';
             dateStr = art.publishedDate || '--';
@@ -1817,7 +1831,7 @@ Object.assign(ui, {
 
                 ${imageUrl ? `
                     <figure class="mb-7 border border-stone-300 bg-stone-100">
-                        <img src="${this.escapeAttr(imageUrl)}" alt="${this.escapeAttr(title)}" class="w-full max-h-[460px] object-cover cursor-pointer" onclick="ui.modalViewNewsImage('${this.escapeAttr(imageUrl)}', '${this.escapeAttr(title)}', '${this.escapeAttr(sourceName)}')">
+                        <img src="${this.escapeAttr(imageUrl)}" alt="${this.escapeAttr(title)}" class="w-full max-h-[460px] ${imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} cursor-pointer" onclick="ui.modalViewNewsImage('${this.escapeAttr(imageUrl)}', '${this.escapeAttr(title)}', '${this.escapeAttr(sourceName)}')">
                         <figcaption class="px-3 py-1.5 text-[11px] font-mono text-stone-600 border-t border-stone-200">
                             ${lang === 'EN' ? 'Source:' : 'Fuente:'} ${this.escapeHTML(sourceName)}
                         </figcaption>
@@ -1878,7 +1892,7 @@ Object.assign(ui, {
     renderBrandLogoBadge(company, small = false) {
         const sizeCls = small ? 'w-9 h-9 text-[10px]' : 'w-12 h-12 text-xs';
         const customRaw = String(state.data?.realCompanyLogos?.[company?.id] || '').trim();
-        const customLogo = (customRaw && (/^https?:\/\//i.test(customRaw) || customRaw.startsWith('data:image/')))
+        const customLogo = (customRaw && (/^https?:\/\//i.test(customRaw) || customRaw.startsWith('data:image/') || customRaw.startsWith('/api/media/')))
             ? (typeof this.getDirectDriveImageUrl === 'function' ? this.getDirectDriveImageUrl(customRaw) : customRaw)
             : '';
         const monogram = String(company?.monogram || (company?.name || 'SP').slice(0, 3)).toUpperCase();
@@ -2134,7 +2148,7 @@ Object.assign(ui, {
                         return `
                         <article class="bg-white border ${isDraft ? 'border-amber-500 ring-1 ring-amber-400' : 'border-stone-300'} p-4 flex flex-col justify-between gap-3">
                             <div>
-                                ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="w-full h-40 object-cover border border-stone-300 mb-3 cursor-pointer">` : ''}
+                                ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="w-full h-40 ${art.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 mb-3 cursor-pointer">` : ''}
                                 <div class="flex items-center justify-between gap-2 text-[10px] font-mono mb-1.5 flex-wrap">
                                     <span class="text-[#8B0000] font-bold uppercase truncate">${this.escapeHTML(cat)}</span>
                                     <span class="text-stone-500 shrink-0">${this.escapeHTML(art.publishedDate || '--')}</span>
@@ -2473,7 +2487,7 @@ Object.assign(ui, {
                                     ${this.escapeHTML(cTitle)}
                                 </button>
                                 ${cSub ? `<p class="text-base font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(cSub)}</p>` : ''}
-                                ${cImg ? `<img src="${this.escapeAttr(cImg)}" alt="${this.escapeAttr(cTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(coverArticle.id)}')" class="w-full max-h-80 object-cover border border-stone-300 cursor-pointer">` : ''}
+                                ${cImg ? `<img src="${this.escapeAttr(cImg)}" alt="${this.escapeAttr(cTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(coverArticle.id)}')" class="w-full max-h-80 ${coverArticle.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 cursor-pointer">` : ''}
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-200 flex-wrap">
                                     <span class="text-[11px] font-mono text-stone-500">${this.escapeHTML(coverArticle.sourceName || 'Órbita.')} &bull; ${this.escapeHTML(coverArticle.publishedDate || '')}</span>
                                     <div class="flex items-center gap-1.5">
@@ -2496,7 +2510,7 @@ Object.assign(ui, {
                                     return `
                                     <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-2">
                                         <div class="space-y-2">
-                                            ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(sc.id)}')" class="w-full h-28 object-cover border border-stone-200 cursor-pointer">` : ''}
+                                            ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
                                             <span class="block text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(lang === 'EN' ? sSec.shortLabelEn : sSec.shortLabelEs)}</span>
                                             <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(sc.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(sTitle)}
@@ -2534,7 +2548,7 @@ Object.assign(ui, {
                                         </div>
                                     </div>
                                     <div class="flex items-start gap-3">
-                                        ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(pick.id)}')" class="w-20 h-20 object-cover border border-stone-200 shrink-0 cursor-pointer">` : ''}
+                                        ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
                                         <div class="min-w-0 flex-1 space-y-1">
                                             <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(pick.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(pickTitle)}

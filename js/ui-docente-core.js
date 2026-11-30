@@ -280,7 +280,7 @@ Object.assign(ui, {
         const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher;
         this.adminMode = isCoord ? (this.adminMode || 'aula') : 'aula';
         let currentTab = this.adminTab || (this.adminMode === 'coord' ? 'startups' : (isCoord ? 'dash' : 'eval'));
-        const coordOnlyTabs = ['contest', 'startups', 'settings', 'backups', 'telemetry', 'catalog'];
+        const coordOnlyTabs = ['contest', 'startups', 'settings', 'inbox', 'backups', 'telemetry', 'catalog'];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
             currentTab = 'eval';
             this.adminTab = 'eval';
@@ -423,7 +423,16 @@ Object.assign(ui, {
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>⏳ Cronograma Maestro (Plazos)</span>
-                    ${activeSuggsCount > 0 ? `<span id="tab-badge-settings" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-settings" class="hidden"></span>`}
+                </button>
+                <button type="button" role="tab" aria-selected="${currentTab === 'inbox'}"
+                    onclick="ui.adminTab = 'inbox'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        currentTab === 'inbox'
+                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>💡 Buzón de Consultas y Bugs</span>
+                    ${activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>`}
                 </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'backups'}"
                     onclick="ui.adminTab = 'backups'; ui.render();"
@@ -466,7 +475,7 @@ Object.assign(ui, {
             `;
         }
 
-        const hideRadar = (this.adminMode === 'coord' && ['settings', 'backups', 'catalog', 'contest'].includes(currentTab));
+        const hideRadar = (this.adminMode === 'coord' && ['settings', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab));
         wrapper.innerHTML = modeSwitchHtml + (hideRadar ? '' : radarBarHtml) + tabsHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
@@ -491,6 +500,7 @@ Object.assign(ui, {
                 case 'hr': subContainer.innerHTML = this.renderAdminHR(); break;
                 case 'catalog': subContainer.innerHTML = this.renderAdminCatalog(); break;
                 case 'settings': subContainer.innerHTML = this.renderAdminSettings(); break;
+                case 'inbox': subContainer.innerHTML = this.renderAdminInbox(); break;
                 case 'backups': subContainer.innerHTML = this.renderAdminBackups(); break;
             }
         } catch (err) {
