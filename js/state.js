@@ -1590,6 +1590,11 @@ const state = {
                 efficiency: !isNaN(Number(f?.efficiency)) ? Number(f.efficiency) : 0,
                 videoUrl: typeof f?.videoUrl === 'string' ? f.videoUrl.trim() : ''
             }));
+            co.deletedFlightTestIds = Array.isArray(co.deletedFlightTestIds) ? co.deletedFlightTestIds.map(String) : [];
+            if (co.deletedFlightTestIds.length > 0) {
+                const delFtSet = new Set(co.deletedFlightTestIds);
+                co.flightTests = co.flightTests.filter(f => f && !delFtSet.has(String(f.id || '')));
+            }
             co.votingMotions = Array.isArray(co.votingMotions) ? co.votingMotions : [];
             co.aiPrompts = Array.isArray(co.aiPrompts) ? co.aiPrompts : [];
             co.deletedLedgerTxIds = Array.isArray(co.deletedLedgerTxIds) ? co.deletedLedgerTxIds.map(String) : [];
@@ -1899,7 +1904,7 @@ const state = {
             return result;
         };
 
-        const reconcileCompanyArray = (arrServer, arrLocal, arrName = '', localWinsOnTie = false, deletedLedgerTxIds = []) => {
+        const reconcileCompanyArray = (arrServer, arrLocal, arrName = '', localWinsOnTie = false, deletedLedgerTxIds = [], deletedFlightTestIds = []) => {
             if (!Array.isArray(arrServer)) arrServer = [];
             if (!Array.isArray(arrLocal)) arrLocal = [];
 
@@ -2022,6 +2027,10 @@ const state = {
                 const delTxSet = new Set(deletedLedgerTxIds.map(String));
                 combined = combined.filter(tx => tx && !delTxSet.has(String(tx.id || tx.tx_id || '')));
             }
+            if (arrName === 'flightTests' && Array.isArray(deletedFlightTestIds) && deletedFlightTestIds.length > 0) {
+                const delFtSet = new Set(deletedFlightTestIds.map(String));
+                combined = combined.filter(f => f && !delFtSet.has(String(f.id || '')));
+            }
             return combined;
         };
 
@@ -2035,6 +2044,7 @@ const state = {
             target.bom = Array.isArray(winner.bom) ? JSON.parse(JSON.stringify(winner.bom)) : [];
             target.bomUpdatedAt = this._parseSafeTs(winner.bomUpdatedAt);
             target.deletedLedgerTxIds = Array.isArray(winner.deletedLedgerTxIds) ? winner.deletedLedgerTxIds.map(String) : [];
+            target.deletedFlightTestIds = Array.isArray(winner.deletedFlightTestIds) ? winner.deletedFlightTestIds.map(String) : [];
             target.brandUpdatedAt = this._parseSafeTs(winner.brandUpdatedAt);
             target.deliverables = JSON.parse(JSON.stringify(winner.deliverables || {}));
             target.contracts = JSON.parse(JSON.stringify(winner.contracts || {}));
@@ -2249,6 +2259,10 @@ const state = {
                     ...(Array.isArray(sCo.deletedLedgerTxIds) ? sCo.deletedLedgerTxIds.map(String) : []),
                     ...(Array.isArray(lCo.deletedLedgerTxIds) ? lCo.deletedLedgerTxIds.map(String) : [])
                 ]));
+                const mergedDelFlightTestIds = Array.from(new Set([
+                    ...(Array.isArray(sCo.deletedFlightTestIds) ? sCo.deletedFlightTestIds.map(String) : []),
+                    ...(Array.isArray(lCo.deletedFlightTestIds) ? lCo.deletedFlightTestIds.map(String) : [])
+                ]));
 
                 // Protección de memoria local: nunca sobreescribir secretos con nulos de la sanitización
                 if (lCo.authVault && lCo.authVault.code) {
@@ -2346,8 +2360,9 @@ const state = {
                         applyResetWinner(merged.companies[k], lResetAt >= sResetAt ? lCo : sCo);
                     } else {
                         merged.companies[k].deletedLedgerTxIds = mergedDelLedgerTxIds;
+                        merged.companies[k].deletedFlightTestIds = mergedDelFlightTestIds;
                         companyArraysToMerge.forEach(arrName => {
-                            merged.companies[k][arrName] = reconcileCompanyArray(sCo[arrName], lCo[arrName], arrName, true, mergedDelLedgerTxIds);
+                            merged.companies[k][arrName] = reconcileCompanyArray(sCo[arrName], lCo[arrName], arrName, true, mergedDelLedgerTxIds, mergedDelFlightTestIds);
                         });
                         reconcileBomAndCart(merged.companies[k], sCo, lCo, lTime, sTime);
                         if (sCo.launchLicense && typeof sCo.launchLicense === 'object') {
@@ -2461,8 +2476,9 @@ const state = {
                             }
                         }
                         sCo.deletedLedgerTxIds = mergedDelLedgerTxIds;
+                        sCo.deletedFlightTestIds = mergedDelFlightTestIds;
                         companyArraysToMerge.forEach(arrName => {
-                            sCo[arrName] = reconcileCompanyArray(sCo[arrName], lCo[arrName], arrName, false, mergedDelLedgerTxIds);
+                            sCo[arrName] = reconcileCompanyArray(sCo[arrName], lCo[arrName], arrName, false, mergedDelLedgerTxIds, mergedDelFlightTestIds);
                         });
                         reconcileBomAndCart(sCo, sCo, lCo, lTime, sTime);
                         if (lCo.launchLicense && typeof lCo.launchLicense === 'object') {
@@ -3799,14 +3815,14 @@ const state = {
         if (!this.user || !this.user.coId) return;
         const co = this.data.companies?.[this.user.coId];
         if (!co || !co.deliverables?.hoja_taller_fyq) return;
+        const hoja = co.deliverables.hoja_taller_fyq;
+        if (!['EN_TALLER_OPERARIO', 'CEO_REVISION'].includes(hoja.status)) return;
 
         const isHojaLocked = !this.user.admin && typeof ui !== 'undefined' && typeof ui.isDeliverableLocked === 'function' && ui.isDeliverableLocked('hoja_taller_fyq', co);
         if (isHojaLocked) {
             await this.recordHojaWorkshopCheckByOperator();
             return 'CHECKPOINT_SAVED';
         }
-
-        const hoja = co.deliverables.hoja_taller_fyq;
         hoja.status = 'SUBMITTED_TO_CEO';
         delete hoja.returnReasonId;
         delete hoja.returnReason;
@@ -5224,6 +5240,41 @@ const state = {
         co.updatedAt = now;
         this.save(coId);
         return tx;
+    },
+
+    updateFlightTest(coId, flightId, patch) {
+        const co = this.data?.companies?.[coId];
+        if (!co || !Array.isArray(co.flightTests)) return null;
+        const f = co.flightTests.find(x => String(x?.id) === String(flightId));
+        if (!f) return null;
+        const now = Date.now();
+        if (patch.bottle) f.bottle = patch.bottle;
+        f.naHCO3 = Number(patch.naHCO3);
+        f.vinegar = Number(patch.vinegar);
+        f.costEurV = Number(patch.costEurV);
+        f.heightMm = Number(patch.heightMm);
+        f.efficiency = f.costEurV > 0 ? (f.heightMm / f.costEurV) : 0;
+        f.updatedAt = now;
+        co.updatedAt = now;
+        this.save(coId);
+        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        return f;
+    },
+
+    deleteFlightTest(coId, flightId) {
+        const co = this.data?.companies?.[coId];
+        if (!co || !Array.isArray(co.flightTests)) return false;
+        const idx = co.flightTests.findIndex(x => String(x?.id) === String(flightId));
+        if (idx === -1) return false;
+        const now = Date.now();
+        co.flightTests.splice(idx, 1);
+        co.deletedFlightTestIds = Array.isArray(co.deletedFlightTestIds) ? co.deletedFlightTestIds.map(String) : [];
+        const fid = String(flightId);
+        if (fid && !co.deletedFlightTestIds.includes(fid)) co.deletedFlightTestIds.push(fid);
+        co.updatedAt = now;
+        this.save(coId);
+        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        return true;
     }
 };
 

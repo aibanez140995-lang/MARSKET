@@ -3,20 +3,30 @@
 
 Object.assign(ui, {
     renderTechOpsFlowMap(co, activeStep = 1) {
+        const effRole = (typeof this.getEffectiveRole === 'function') ? this.getEffectiveRole(co) : String(state.user?.role || '').toUpperCase();
+        const isOps = (effRole === 'OPERACIONES_IA' || effRole === 'OPERACIONES');
+        const isTech = (effRole === 'TECNICO');
         const steps = [
-            { num: 1, label: '1. Comprar', view: 'market', desc: 'SUPER-MARSKET' },
-            { num: 2, label: '2. Recepcionar', view: 'cart', desc: 'Taller Ensamble (Ops)' },
-            { num: 3, label: '3. Montar BOM', view: 'tech_workshop', desc: 'Lista piezas y Hoja' },
-            { num: 4, label: '4. Volar', view: 'tech', desc: 'Banco Pruebas' }
+            { num: 1, label: '1. Comprar', view: 'market', desc: 'SUPER-MARSKET', enabled: true },
+            { num: 2, label: '2. Recepcionar', view: isTech ? 'orders' : 'cart', desc: isTech ? 'Seguimiento (Ops)' : 'Taller Ensamble', enabled: true },
+            { num: 3, label: '3. Montar BOM', view: 'tech_workshop', desc: isOps ? 'Auditar BOM (Lectura)' : 'Lista piezas y Hoja', enabled: true },
+            { num: 4, label: '4. Volar', view: 'tech', desc: isOps ? 'Solo I+D (Técnico)' : 'Banco Pruebas', enabled: !isOps }
         ];
         return `
         <div class="bg-slate-950/90 border border-slate-800 p-2 rounded grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-4">
             ${steps.map(s => {
                 const isCur = s.num === activeStep;
+                if (!s.enabled) {
+                    return `
+                    <div class="min-h-[44px] px-2.5 py-1.5 rounded-sm text-left border bg-slate-950/60 border-slate-800/70 text-slate-500 opacity-75 cursor-default">
+                        <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
+                        <span class="block text-xs text-slate-500 truncate">${s.desc}</span>
+                    </div>`;
+                }
                 return `
                 <button type="button" onclick="ui.navigate('${s.view}')" class="min-h-[44px] px-2.5 py-1.5 rounded-sm text-left transition-all border ${isCur ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'}">
                     <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
-                    <span class="block text-[10px] text-slate-400 truncate">${s.desc}</span>
+                    <span class="block text-xs text-slate-400 truncate">${s.desc}</span>
                 </button>`;
             }).join('')}
         </div>`;
@@ -47,6 +57,7 @@ Object.assign(ui, {
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
             return this.notify("Solo el Departamento Técnico (I+D) puede enviar iteraciones de la Hoja de Taller.", "warning");
         }
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('tech-hoja-perm-check')) return;
         const el = document.getElementById('tech-hoja-taller-drive-url');
         if (!el) return;
         const urlCheck = this.validateStudentDriveUrl
@@ -70,31 +81,56 @@ Object.assign(ui, {
         let bestE = 0;
         let maxHeightMm = 0;
         let bestRatioLabel = '--';
-        const flightCardsMobileHtml = co.flightTests.map(f => {
+        const getFlightMetrics = (f) => {
             const h_mm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
             const naVal = !isNaN(Number(f.naHCO3)) ? Number(f.naHCO3) : (!isNaN(Number(f.nahco3)) ? Number(f.nahco3) : (!isNaN(Number(f.weightG)) ? Number(f.weightG) : 0));
             const vinVal = !isNaN(Number(f.vinegar)) ? Number(f.vinegar) : (!isNaN(Number(f.waterMl)) ? Number(f.waterMl) : 0);
             const costVal = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
             const effVal = !isNaN(Number(f.efficiency)) ? Number(f.efficiency) : (costVal > 0 ? h_mm / costVal : 0);
+            const ratioTxt = (vinVal > 0 && naVal > 0) ? `${((naVal / vinVal) * 10).toFixed(2)} g/10ml` : `${naVal}g/${vinVal}ml`;
+            return { h_mm, naVal, vinVal, costVal, effVal, ratioTxt };
+        };
+        co.flightTests.forEach(f => {
+            const { h_mm, effVal, ratioTxt } = getFlightMetrics(f);
             if (effVal > bestE) {
                 bestE = effVal;
-                bestRatioLabel = (vinVal > 0 && naVal > 0) ? `${((naVal / vinVal) * 10).toFixed(2)} g/10ml` : `${naVal}g/${vinVal}ml`;
+                bestRatioLabel = ratioTxt;
             }
             if (h_mm > maxHeightMm) maxHeightMm = h_mm;
+        });
+
+        const sortMode = this.flightSortMode === 'best_e' ? 'best_e' : 'recent';
+        const sortedFlights = [...co.flightTests];
+        if (sortMode === 'best_e') {
+            sortedFlights.sort((a, b) => getFlightMetrics(b).effVal - getFlightMetrics(a).effVal);
+        }
+        const canEditFlights = (this.getEffectiveRole(co) === 'TECNICO' || Boolean(state.user?.admin));
+
+        const flightCardsMobileHtml = sortedFlights.map(f => {
+            const { h_mm, naVal, vinVal, costVal, effVal, ratioTxt } = getFlightMetrics(f);
+            const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
             const fid = String(f.id || '');
             const mobileVideoBtn = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5 w-full">
                     <a href="${safeVideoUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase rounded">🎥 Ver Vídeo E ↗</a>
-                    ${fid ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 px-2 rounded">✏️</button>` : ''}
+                    ${fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 px-2 rounded">🎥✏️</button>` : ''}
                    </div>`
-                : (fid ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">📹 + Vídeo E</button>` : '');
+                : (fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">📹 + Vídeo E</button>` : '');
+            const editDelMobile = (fid && canEditFlights) ? `
+                <div class="flex items-center gap-1.5 pt-1">
+                    <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" class="flex-1 min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs font-bold uppercase rounded px-2">✏️ Editar</button>
+                    <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" aria-label="Eliminar ensayo" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/50 text-xs font-bold rounded px-2.5">🗑️</button>
+                </div>` : '';
             return `
-            <div class="bg-slate-900/90 border border-mars-border/70 p-3 rounded space-y-2 text-xs">
+            <div class="bg-slate-900/90 border ${isRecord ? 'border-mars-yellow shadow-[0_0_10px_rgba(250,204,21,0.15)]' : 'border-mars-border/70'} p-3 rounded space-y-2 text-xs">
                 <div class="flex justify-between items-start gap-2">
                     <div class="min-w-0">
-                        <span class="text-white font-bold uppercase block break-words">${this.escapeHTML(f.bottle || 'Prototipo')}</span>
-                        <span class="text-[11px] text-slate-400 font-mono">${this.escapeHTML(f.date || '--')} · Mix ${naVal}g / ${vinVal}ml</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-white font-bold uppercase break-words">${this.escapeHTML(f.bottle || 'Prototipo')}</span>
+                            ${isRecord ? '<span class="px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}
+                        </div>
+                        <span class="text-[11px] text-slate-400 font-mono block">${this.escapeHTML(f.date || '--')} · ${naVal}g / ${vinVal}ml (${this.escapeHTML(ratioTxt)})</span>
                     </div>
                     <span class="font-orbitron font-black text-mars-yellow text-sm shrink-0">E ${effVal.toFixed(2)}</span>
                 </div>
@@ -103,11 +139,12 @@ Object.assign(ui, {
                     <span class="text-mars-magenta">Coste: ${costVal.toFixed(2)} €v</span>
                 </div>
                 ${mobileVideoBtn ? `<div class="pt-1">${mobileVideoBtn}</div>` : ''}
+                ${editDelMobile}
             </div>`;
         }).join('') || `<div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Pruebas sin Ensayos</p><p class="text-[11px] text-slate-400">Introduce los reactivos y la altura arriba para registrar el primer vuelo de tu prototipo.</p></div>`;
 
         const flightMiniKpisHtml = `
-        <div class="grid grid-cols-3 gap-2 mb-4">
+        <div class="grid grid-cols-3 gap-2 mb-3">
             <div class="bg-black/70 border border-mars-yellow/40 p-2.5 rounded text-center">
                 <span class="text-[10px] font-mono text-slate-400 uppercase block">🏆 Mejor E</span>
                 <span class="font-orbitron font-black text-sm sm:text-base text-mars-yellow">${co.flightTests.length > 0 ? bestE.toFixed(2) : '--'}</span>
@@ -120,34 +157,45 @@ Object.assign(ui, {
                 <span class="text-[10px] font-mono text-slate-400 uppercase block">🧪 Ratio Óptimo</span>
                 <span class="font-mono font-bold text-xs sm:text-sm text-mars-cyan">${this.escapeHTML(bestRatioLabel)}</span>
             </div>
-        </div>`;
+        </div>
+        ${co.flightTests.length > 1 ? `
+        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <span class="text-[11px] font-mono text-slate-400 uppercase">${co.flightTests.length} ensayos registrados</span>
+            <div class="inline-flex rounded border border-slate-700 overflow-hidden text-xs font-mono">
+                <button type="button" onclick="ui.flightSortMode='recent'; ui.render()" class="min-h-[44px] px-3 py-1.5 font-bold ${sortMode === 'recent' ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-300 hover:text-white'}">📅 Recientes</button>
+                <button type="button" onclick="ui.flightSortMode='best_e'; ui.render()" class="min-h-[44px] px-3 py-1.5 font-bold ${sortMode === 'best_e' ? 'bg-mars-yellow text-black' : 'bg-slate-900 text-slate-300 hover:text-white'}">🏆 Mejor E</button>
+            </div>
+        </div>` : ''}`;
 
-        let ftHtml = co.flightTests.map(f => {
-            // Retrocompatibilidad: Si el vuelo se guardó en metros o con claves heredadas, normaliza sin producir NaN
-            const h_mm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
-            const naVal = !isNaN(Number(f.naHCO3)) ? Number(f.naHCO3) : (!isNaN(Number(f.nahco3)) ? Number(f.nahco3) : (!isNaN(Number(f.weightG)) ? Number(f.weightG) : 0));
-            const vinVal = !isNaN(Number(f.vinegar)) ? Number(f.vinegar) : (!isNaN(Number(f.waterMl)) ? Number(f.waterMl) : 0);
-            const costVal = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
-            const effVal = !isNaN(Number(f.efficiency)) ? Number(f.efficiency) : (costVal > 0 ? h_mm / costVal : 0);
+        let ftHtml = sortedFlights.map(f => {
+            const { h_mm, naVal, vinVal, costVal, effVal, ratioTxt } = getFlightMetrics(f);
+            const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
             const fid = String(f.id || '');
             const videoCellHtml = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5">
                         <a href="${safeVideoUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">🎥 Ver Vídeo E ↗</a>
-                        ${fid ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" title="Cambiar enlace de vídeo en Drive" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-yellow hover:text-mars-yellow px-2 rounded transition-colors">✏️</button>` : ''}
+                        ${fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" title="Cambiar enlace de vídeo en Drive" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-yellow hover:text-mars-yellow px-2 rounded transition-colors">🎥✏️</button>` : ''}
                    </div>`
-                : (fid ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">📹 + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">Opcional</span>`);
+                : (fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">📹 + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">Opcional</span>`);
+            const actionsCellHtml = (fid && canEditFlights)
+                ? `<div class="flex items-center gap-1">
+                    <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" title="Editar datos del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs rounded">✏️</button>
+                    <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" title="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 text-xs rounded">🗑️</button>
+                   </div>`
+                : `<span class="text-slate-600">--</span>`;
             return `
-            <tr class="border-b border-mars-border/40 hover:bg-slate-900/50">
+            <tr class="border-b border-mars-border/40 hover:bg-slate-900/50 ${isRecord ? 'bg-mars-yellow/5' : ''}">
                 <td class="py-2.5 text-slate-300 pr-3">${this.escapeHTML(f.date || '--')}</td>
-                <td class="py-2.5 font-bold text-white pr-3">${this.escapeHTML(f.bottle || 'Prototipo')}</td>
-                <td class="py-2.5 text-mars-cyan pr-3">${naVal}g / ${vinVal}ml</td>
+                <td class="py-2.5 font-bold text-white pr-3">${this.escapeHTML(f.bottle || 'Prototipo')}${isRecord ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}</td>
+                <td class="py-2.5 text-mars-cyan pr-3">${naVal}g / ${vinVal}ml <span class="text-slate-400 text-[10px]">(${this.escapeHTML(ratioTxt)})</span></td>
                 <td class="py-2.5 font-mono text-mars-magenta pr-3">${costVal.toFixed(2)}</td>
                 <td class="py-2.5 font-mono text-mars-green font-bold text-sm sm:text-base pr-3">${h_mm.toFixed(0)}</td>
                 <td class="py-2.5 font-orbitron font-mono tabular-nums text-mars-yellow font-black pr-3">${effVal.toFixed(2)}</td>
-                <td class="py-2.5">${videoCellHtml}</td>
+                <td class="py-2.5 pr-3">${videoCellHtml}</td>
+                <td class="py-2.5">${actionsCellHtml}</td>
             </tr>`;
-        }).join('') || `<tr><td colspan="7" class="p-4"><div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Pruebas sin Ensayos</p><p class="text-[11px] text-slate-400">Introduce los reactivos y la altura arriba para registrar el primer vuelo de tu prototipo.</p></div></td></tr>`;
+        }).join('') || `<tr><td colspan="8" class="p-4"><div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Pruebas sin Ensayos</p><p class="text-[11px] text-slate-400">Introduce los reactivos y la altura arriba para registrar el primer vuelo de tu prototipo.</p></div></td></tr>`;
 
         // --- Contadores de Órdenes I+D (Técnico) ---
         const techOrders = co.orders || [];
@@ -164,9 +212,9 @@ Object.assign(ui, {
             ? `<div class="p-5 bg-slate-900/50 border border-slate-800 text-center rounded"><span class="text-xs font-mono uppercase text-slate-400 italic">No hay solicitudes de material especial registradas. Si tu diseño requiere componentes fuera de catálogo, pulsa [+ Solicitar Material I+D].</span></div>`
             : `<div class="space-y-3">
                 ${allMyCustom.map(item => {
-                    let stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400 animate-pulse">🟡 PENDIENTE VISADO CEO</span>';
+                    let stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">🟡 PENDIENTE VISADO CEO</span>';
                     if (item.status === 'PENDIENTE_COORDINACION' || item.status === 'PENDIENTE') {
-                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400 animate-pulse">🟠 EN EVALUACIÓN COORDINACIÓN</span>';
+                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400">🟠 EN EVALUACIÓN COORDINACIÓN</span>';
                     } else if (item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') {
                         stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-rose-950/40 border border-rose-500 text-rose-400">↩ DEVUELTO POR CEO</span>';
                     } else if (item.status === 'APROBADA') {
@@ -288,7 +336,7 @@ Object.assign(ui, {
                                     </div>`;
                             }
                             return `
-                                <div class="p-3.5 mb-4 bg-red-950/60 border border-red-500 rounded text-xs space-y-2">
+                                <div class="p-3.5 mb-4 bg-red-950/60 border border-red-500 rounded text-xs space-y-2.5">
                                     ${aesaTracker}
                                     <div class="flex items-center gap-2 text-red-400 font-bold uppercase">
                                         <span>🔒 BANCO DE PRUEBAS BLOQUEADO // LICENCIA AESA REQUERIDA (FASE II)</span>
@@ -298,8 +346,20 @@ Object.assign(ui, {
                                             ? '¡Informe Técnico Preliminar ya entregado! Ahora el <strong>CEO</strong> debe tramitar la <strong>Licencia Oficial AESA (DOC_14, 50 €v)</strong> en su Sala de Mando.'
                                             : (isPrelimAtCeo
                                                 ? 'Tu <strong>Informe Técnico Preliminar</strong> está pendiente de visado en la Sala de Mando del <strong>CEO</strong> para desbloquear la Licencia AESA.'
-                                                : 'Para desbloquear los lanzamientos, primero sube el <strong>Informe Técnico Preliminar (FYQ)</strong> desde <em>Mis Entregables</em> y luego el CEO tramitará la Licencia AESA (50 €v).')}
+                                                : 'Para desbloquear los lanzamientos, primero sube el <strong>Informe Técnico Preliminar (FYQ)</strong> desde <em>Entregables &amp; Dossier</em> y luego el CEO tramitará la Licencia AESA (50 €v).')}
                                     </p>
+                                    ${(!isPrelimDelivered && !isPrelimAtCeo) ? `
+                                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">[ 📤 Subir Informe Preliminar ➔ ]</button>
+                                    ` : `
+                                        <details class="bg-black/60 border border-red-500/30 p-2.5 rounded">
+                                            <summary class="cursor-pointer text-amber-300 font-mono font-bold text-xs select-none">🤝 ¿El CEO ha faltado hoy? Qué puedes adelantar mientras tanto</summary>
+                                            <div class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 space-y-2">
+                                                <p>• Prepara o revisa la <strong>Lista de piezas (BOM)</strong> en <strong>Taller</strong> y vende excedentes en <strong>Mercado B2B</strong>.</p>
+                                                <p>• Avanza el borrador de tu siguiente entrega en Google Docs o registra usos de IA.</p>
+                                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
+                                            </div>
+                                        </details>
+                                    `}
                                 </div>`;
                         })()}
 
@@ -324,34 +384,33 @@ Object.assign(ui, {
                                 </select>
                             </div>
                             <div>
-                                <label for="ft-nahco3" class="text-xs text-slate-300 uppercase block mb-1">NaHCO3 (g)</label>
-                                <input type="number" id="ft-nahco3" placeholder="NaHCO3 (g)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="0.1">
+                                <label for="ft-nahco3" class="text-xs text-slate-300 uppercase block mb-1">Bicarbonato · NaHCO3 (g)</label>
+                                <input type="number" inputmode="decimal" min="0.1" id="ft-nahco3" placeholder="Ej: 15.0" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="0.1">
                             </div>
                             <div>
                                 <label for="ft-vinegar" class="text-xs text-slate-300 uppercase block mb-1">Vinagre (ml)</label>
-                                <input type="number" id="ft-vinegar" placeholder="Vinagre (ml)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="1">
+                                <input type="number" inputmode="numeric" min="1" id="ft-vinegar" placeholder="Ej: 150" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="1">
                             </div>
                             <div>
-                                <div class="flex justify-between items-center gap-1 mb-1">
-                                    <label for="ft-cost" class="text-xs text-slate-300 uppercase">Coste Ensayo (€v)</label>
-                                    ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="text-[10px] font-mono px-1.5 py-0.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">[⚡ BOM: ${currentBomCost.toFixed(2)}]</button>` : ''}
-                                </div>
-                                <input type="number" id="ft-cost" oninput="ui.previewFlightEfficiency()" placeholder="Coste (€v)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full" step="0.1">
+                                <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste Ensayo (€v)</label>
+                                <input type="number" inputmode="decimal" min="0.01" id="ft-cost" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Coste (€v)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full" step="0.1">
+                                ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors" title="Rellena el coste con tu BOM actual (no cobra saldo)">⚡ Usar coste BOM (${currentBomCost.toFixed(2)} €v)</button>` : ''}
                             </div>
                             <div>
                                 <label for="ft-height-mm" class="text-xs text-slate-300 uppercase block mb-1">Altura H (mm)</label>
-                                <input type="number" id="ft-height-mm" oninput="ui.previewFlightEfficiency()" placeholder="Altura H (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green font-bold w-full" step="1">
+                                <input type="number" inputmode="numeric" min="1" id="ft-height-mm" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Altura H (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green font-bold w-full" step="1">
                             </div>
                             <div class="sm:col-span-2 md:col-span-2">
                                 <label for="ft-video-url" class="text-xs text-slate-300 uppercase block mb-1">Vídeo Cálculo E (Opcional // Drive)</label>
                                 <div class="flex flex-col sm:flex-row gap-2">
-                                    <input type="url" id="ft-video-url" placeholder="Opcional: https://drive.google.com/... (explicación de E = H/C)" class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full">
+                                    <input type="url" id="ft-video-url" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional: https://drive.google.com/... (explicación de E = H/C)" class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full">
                                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ft-video-url') : ''}
                                 </div>
                             </div>
-                            <div class="flex items-end">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2 sm:col-span-2 md:col-span-1">
                                 ${canFlyNow ? `
-                                    <button type="button" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-yellow text-black font-black uppercase tracking-wider hover:bg-white transition-all py-2.5 px-3 w-full">Registrar Vuelo</button>
+                                    <button type="button" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-yellow text-black font-black uppercase tracking-wider hover:bg-white transition-all py-2.5 px-3 flex-1">Registrar Vuelo</button>
+                                    ${co.flightTests.length > 0 ? `<button type="button" onclick="ui.prefillLastFlightTest()" title="Cargar fuselaje, mix y coste del último vuelo" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2.5 whitespace-nowrap transition-colors">⚡ Repetir último vuelo</button>` : ''}
                                 ` : `
                                     <button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Licencia de Lanzamiento AESA (DOC_14) tramitada por el CEO y aprobada por Coordinación.', 'error')" class="min-h-[44px] bg-slate-800 text-slate-500 border border-slate-700 font-black uppercase tracking-wider cursor-not-allowed py-2.5 px-3 w-full">🔒 Vuelos Bloqueados</button>
                                 `}
@@ -377,7 +436,7 @@ Object.assign(ui, {
                         <div class="hidden sm:block overflow-x-auto w-full max-h-60 overflow-y-auto">
                             <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
                                 <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-mars-card">
-                                    <tr><th class="py-2 pr-3">Fecha</th><th class="pr-3">Fuselaje</th><th class="pr-3">Mix (Sól/Líq)</th><th class="pr-3">Coste (€v)</th><th class="pr-3">H (mm)</th><th class="pr-3 text-mars-yellow">E = H/C</th><th>Vídeo Cálculo E</th></tr>
+                                    <tr><th class="py-2 pr-3">Fecha</th><th class="pr-3">Fuselaje</th><th class="pr-3">Mix (Sól/Líq)</th><th class="pr-3">Coste (€v)</th><th class="pr-3">H (mm)</th><th class="pr-3 text-mars-yellow">E = H/C</th><th class="pr-3">Vídeo Cálculo E</th><th>Acciones</th></tr>
                                 </thead>
                                 <tbody>${ftHtml}</tbody>
                             </table>
@@ -410,7 +469,7 @@ Object.assign(ui, {
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 mb-1 flex-wrap">
                                     <span class="px-2 py-0.5 text-xs font-black uppercase bg-mars-magenta/20 border border-mars-magenta text-mars-magenta">I+D ESPECIAL // FUERA DE CATÁLOGO</span>
-                                    <span class="text-xs text-slate-400 font-mono">TÉCNICO ➔ COORDINACIÓN</span>
+                                    <span class="text-xs text-slate-400 font-mono">TÉCNICO ➔ CEO ➔ COORDINACIÓN</span>
                                 </div>
                                 <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tight font-black">
                                     📡 Solicitudes Especiales I+D
@@ -510,7 +569,23 @@ Object.assign(ui, {
                 <button type="button" onclick="ui.navigate('market')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black uppercase text-xs hover:bg-white transition-all rounded-sm">🛒 Ir a SUPER-MARSKET ➔</button>
             </div>`;
         } else {
-            bomHtml = transitBannerHtml + executedItems.map(item => {
+            const allCount = executedItems.length;
+            const wFilter = ['all', 'stock', 'bom', 'b2b'].includes(this.workshopFilter) ? this.workshopFilter : 'all';
+            const filteredItems = executedItems.filter(item => {
+                const isSold = item.b2bStatus === 'VENDIDO';
+                const isListed = item.b2bStatus === 'EN_VENTA';
+                const isPendingFin = item.b2bStatus === 'PENDIENTE_FINANZAS';
+                const isRejectedFin = item.b2bStatus === 'RECHAZADO_FINANZAS';
+                const isLocked = isSold || isListed || isPendingFin;
+                const isChecked = !isLocked && !isRejectedFin && co.bom.includes(item.itemKey);
+                if (wFilter === 'bom') return isChecked;
+                if (wFilter === 'b2b') return isListed || isPendingFin || isSold || isRejectedFin;
+                if (wFilter === 'stock') return !isLocked && !isChecked;
+                return true;
+            });
+            bomHtml = transitBannerHtml + (filteredItems.length === 0
+                ? `<div class="bg-black/40 border border-dashed border-slate-700 p-4 rounded text-xs text-slate-400 font-mono text-center">No hay piezas en el filtro seleccionado (${wFilter.toUpperCase()}). <button type="button" onclick="ui.workshopFilter='all'; ui.render()" class="ml-2 text-mars-cyan underline font-bold">Ver todas (${allCount})</button></div>`
+                : filteredItems.map(item => {
                 const isSold = item.b2bStatus === 'VENDIDO';
                 const isListed = item.b2bStatus === 'EN_VENTA';
                 const isPendingFin = item.b2bStatus === 'PENDIENTE_FINANZAS';
@@ -528,9 +603,9 @@ Object.assign(ui, {
                 if (isSold) {
                     statusAction = `<span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 font-bold uppercase border border-slate-700">TRASPASADO B2B</span>`;
                 } else if (isListed) {
-                    statusAction = `<span class="text-xs bg-mars-yellow/20 text-mars-yellow px-2.5 py-1 font-bold uppercase border border-mars-yellow animate-pulse">EN OFERTA B2B</span>`;
+                    statusAction = `<span class="text-xs bg-mars-yellow/20 text-mars-yellow px-2.5 py-1 font-bold uppercase border border-mars-yellow">EN OFERTA B2B</span>`;
                 } else if (isPendingFin) {
-                    statusAction = `<span class="text-xs bg-cyan-950 text-mars-cyan px-2.5 py-1 font-bold uppercase border border-mars-cyan/40 animate-pulse">⏳ EN REVISIÓN FINANZAS</span>`;
+                    statusAction = `<span class="text-xs bg-cyan-950 text-mars-cyan px-2.5 py-1 font-bold uppercase border border-mars-cyan/40">⏳ EN REVISIÓN FINANZAS</span>`;
                 } else if (isRejectedFin) {
                     statusAction = `
                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -551,15 +626,23 @@ Object.assign(ui, {
                     <label class="mars-checkbox-label flex items-center gap-2.5 text-white ${(isLocked || !canEditWorkshop) ? 'cursor-not-allowed text-slate-300' : 'cursor-pointer'} ${isLocked ? 'line-through text-slate-400' : ''} min-w-0 flex-1 min-h-[44px]">
                         <input type="checkbox" class="mars-touch-input" ${isChecked ? 'checked' : ''} ${(isLocked || !canEditWorkshop) ? 'disabled' : ''} onchange="ui.toggleBomItem('${this.escapeHTML(item.itemKey)}', this.checked)">
                         <span class="mars-checkbox-visual"></span>
-                        <span class="break-words min-w-0 flex-1">${this.escapeHTML(item.name)} (x${itemQty})</span>
+                        <span class="break-words min-w-0 flex-1">${this.escapeHTML(item.name)} (x${itemQty}) <span class="text-[10px] font-mono text-slate-400 font-normal ml-1">#${this.escapeHTML(String(item.orderId || '').slice(-6))}</span></span>
                     </label>
-                    <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
-                        <span class="text-mars-green font-mono font-bold">${totalItemPrice.toFixed(2)} €v${itemQty > 1 ? ` <span class="text-[10px] text-slate-400 font-normal">(${unitPrice.toFixed(2)} c/u)</span>` : ''}</span>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                        <span class="text-mars-green font-mono font-bold whitespace-nowrap">${totalItemPrice.toFixed(2)} €v${itemQty > 1 ? ` <span class="text-xs text-slate-400 font-normal">(${unitPrice.toFixed(2)} c/u)</span>` : ''}</span>
                         ${statusAction}
                     </div>
                 </div>
                 `;
-            }).join('');
+            }).join(''));
+            // Asegura que bomTotal incluya todo el BOM aunque esté filtrado
+            if (wFilter !== 'all') {
+                bomTotal = executedItems.reduce((acc, item) => {
+                    const isLocked = item.b2bStatus === 'VENDIDO' || item.b2bStatus === 'EN_VENTA' || item.b2bStatus === 'PENDIENTE_FINANZAS';
+                    const isChecked = !isLocked && item.b2bStatus !== 'RECHAZADO_FINANZAS' && co.bom.includes(item.itemKey);
+                    return isChecked ? acc + ((Number(item.price) || 0) * (Number(item.qty) || 1)) : acc;
+                }, 0);
+            }
         }
 
         const totalDevCost = executedItems.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.qty) || 1)), 0);
@@ -595,15 +678,20 @@ Object.assign(ui, {
                     <span class="text-xs font-mono font-bold ${hojaFyq?.lastWorkshopCheckAt ? 'text-mars-green bg-mars-green/10 border border-mars-green/40' : 'text-slate-300 bg-slate-800'} px-2 py-0.5 rounded">${hojaFyq?.lastWorkshopCheckAt ? '✓ ÚLTIMA ITERACIÓN OK EN TALLER' : 'BORRADOR / NUEVA ITERACIÓN'}</span>
                 </div>
                 ${faseIIILockNotice}
-                <p class="text-xs text-slate-300 font-sans">Genera el escandallo (BOM) en el panel de inventario, actualiza la Hoja de Taller en Google Docs y envíala al Taller para registrar la iteración de montaje.</p>
+                <p class="text-xs text-slate-300 font-sans">Genera la lista de piezas del cohete (BOM) en el panel de inventario, actualiza la Hoja de Taller en Google Docs y envíala al Taller para registrar la iteración de montaje.</p>
                 <div class="mb-2">
                     ${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}
                 </div>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Enlace Drive Hoja de Taller (BOM &amp; Histórico)</label>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." class="flex-1 bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px]">
-                    ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url') : ''}
-                </div>
+                ${(() => {
+                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
+                    return `
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px]">
+                        ${dt.btn || ''}
+                    </div>
+                    <div class="mt-2">${dt.checkbox || ''}</div>`;
+                })()}
                 <p class="text-[11px] text-amber-300/90 font-sans">⚠️ Pega el enlace de <strong>vuestra copia</strong> (no pegues la URL con <code>/copy</code>) y comprueba que tenga acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                 <div class="flex justify-end pt-1">
                     ${canEditWorkshop
@@ -623,6 +711,13 @@ Object.assign(ui, {
                 <div class="pt-1 flex gap-2 items-center flex-wrap">
                     ${(hojaUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(hojaUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : encodeURI(hojaUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>Ver Documento Drive ↗</span></a>` : ''}
                 </div>
+                <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
+                    <summary class="cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Operaciones aún no ha validado? Qué adelantar hoy</summary>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
+                        <p>• Prepara tu siguiente prueba en <strong>Banco I+D</strong> o separa excedentes en <strong>Taller</strong> para vender en B2B.</p>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
+                    </div>
+                </details>
             </div>`;
         } else if (hojaStatus === 'DEVUELTO_A_TECNICO') {
             hojaInnerHtml = `
@@ -643,10 +738,15 @@ Object.assign(ui, {
                 </div>` : ''}
                 <p class="text-xs text-slate-300 font-sans">Corrige las tolerancias o sustituye las piezas en el Google Doc y vuelve a remitir a taller.</p>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Actualizar Enlace Drive Hoja de Taller</label>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" class="flex-1 bg-black border border-amber-500/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-amber-400 min-h-[44px]">
-                    ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url') : ''}
-                </div>
+                ${(() => {
+                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
+                    return `
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-amber-500/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-amber-400 min-h-[44px]">
+                        ${dt.btn || ''}
+                    </div>
+                    <div class="mt-2">${dt.checkbox || ''}</div>`;
+                })()}
                 <p class="text-[11px] text-amber-300/90 font-sans">⚠️ Pega el enlace de <strong>vuestra copia</strong> (no <code>/copy</code>) con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                 <div class="flex justify-end pt-1">
                     ${canEditWorkshop
@@ -674,15 +774,21 @@ Object.assign(ui, {
                 <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-1 text-xs text-red-300 font-mono">
                     <strong>Motivo de Devolución CEO:</strong> ${this.escapeHTML(hojaFyq.returnReason || hojaFyq.returnReasonId || 'Requiere subsanación técnica')}
                 </div>
-                <p class="text-xs text-slate-300 font-sans">Corrige las observaciones en el documento de Drive y vuelve a enviar a Taller/CEO.</p>
+                <p class="text-xs text-slate-300 font-sans">Corrige las observaciones en el documento de Drive y reenvíalo primero a Operaciones (Taller) para verificar el montaje antes de volver al CEO.</p>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Actualizar Enlace Drive Hoja de Taller</label>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" class="flex-1 bg-black border border-mars-magenta/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-magenta min-h-[44px]">
-                    ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url') : ''}
-                </div>
+                ${(() => {
+                    const dt = (canEditWorkshop && this.renderDriveTestBtnHtml) ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
+                    return `
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" ${canEditWorkshop ? '' : 'disabled'} onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-mars-magenta/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-magenta min-h-[44px] ${canEditWorkshop ? '' : 'opacity-60 cursor-not-allowed'}">
+                        ${dt.btn || ''}
+                    </div>
+                    <div class="mt-2">${dt.checkbox || ''}</div>`;
+                })()}
+                ${canEditWorkshop ? `
                 <div class="flex justify-end pt-1">
-                    <button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-mars-magenta transition-all">[ 🔄 REENVIAR A REVISIÓN ]</button>
-                </div>
+                    <button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-mars-magenta transition-all">[ 🔄 REENVIAR A TALLER ]</button>
+                </div>` : ''}
             </div>`;
         } else if (hojaStatus === 'DELIVERED_TO_TEACHER') {
             hojaInnerHtml = `
@@ -726,9 +832,14 @@ Object.assign(ui, {
                     <p class="text-xs text-slate-300 uppercase mt-1">Selecciona las piezas que integran el cohete final (BOM), vende excedentes en Mercado B2B y envía la Hoja de Taller.</p>
                 </div>
                 <div class="flex items-center gap-2 text-xs font-mono font-bold flex-wrap">
-                    <span class="px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300">📦 Stock: ${stockCount}</span>
-                    <span class="px-2.5 py-1 bg-mars-green/10 border border-mars-green text-mars-green">🚀 En BOM: ${bomCount}</span>
-                    <span class="px-2.5 py-1 bg-mars-yellow/10 border border-mars-yellow text-mars-yellow">🤝 En Venta B2B: ${b2bCount}</span>
+                    ${(() => {
+                        const wf = ['all', 'stock', 'bom', 'b2b'].includes(this.workshopFilter) ? this.workshopFilter : 'all';
+                        return `
+                        <button type="button" onclick="ui.workshopFilter='all'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'all' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${executedItems.length})</button>
+                        <button type="button" onclick="ui.workshopFilter='stock'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'stock' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">📦 Stock (${stockCount})</button>
+                        <button type="button" onclick="ui.workshopFilter='bom'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'bom' ? 'bg-mars-green text-black border-mars-green' : 'bg-mars-green/10 border-mars-green text-mars-green hover:bg-mars-green/20'}">🚀 En BOM (${bomCount})</button>
+                        <button type="button" onclick="ui.workshopFilter='b2b'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'b2b' ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-mars-yellow/10 border-mars-yellow text-mars-yellow hover:bg-mars-yellow/20'}">🤝 B2B (${b2bCount})</button>`;
+                    })()}
                 </div>
             </div>
 
@@ -740,12 +851,12 @@ Object.assign(ui, {
                         <div class="flex flex-col gap-3 mb-4 border-b border-mars-border pb-3">
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 w-full">
                                 <div>
-                                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter">Inventario Físico & Ventas B2B</h3>
-                                    <p class="text-xs text-slate-300 uppercase mt-0.5">Marca las piezas que integran el cohete final o vende el excedente a otras empresas.</p>
+                                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter">Lista de piezas del cohete (BOM) &amp; Ventas B2B</h3>
+                                    <p class="text-xs text-slate-300 mt-0.5">Marca las piezas que integran el cohete final o usa <strong>Vender B2B</strong> para vender sobrantes a otra empresa.</p>
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 w-full pt-1">
-                                <button type="button" onclick="ui.roleDeliverablesSection = 'grades'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan/10 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-bold uppercase transition-all whitespace-nowrap">[ 📄 Ver Dossier Inversores ↗ ]</button>
+                                <button type="button" onclick="ui.roleDeliverablesSection = 'grades'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan/10 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-bold uppercase transition-all whitespace-nowrap">[ 📊 Ver Notas y Dossier ↗ ]</button>
                                 <button type="button" onclick="ui.setMarketTab('b2b'); ui.navigate('market')" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-4 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap">[ 🤝 Ver Mercado B2B ]</button>
                             </div>
                         </div>
@@ -758,25 +869,28 @@ Object.assign(ui, {
                             <div class="text-center">
                                 <p class="text-xs text-slate-300 uppercase font-bold">Coste Prototipo Final (BOM)</p>
                                 <p class="text-mars-green font-mono font-bold text-lg mt-1">${bomTotal.toFixed(2)} €v</p>
-                                <p class="text-[10px] text-slate-400 font-sans mt-0.5">Este es el coste usado en Banco de Pruebas (E = H / C)</p>
+                                <p class="text-xs text-slate-400 font-sans mt-0.5">Este es el coste usado en Banco de Pruebas (E = H / C)</p>
                             </div>
                         </div>
 
-                        <div class="bg-black p-3 border border-slate-800 mb-4 space-y-1.5">
-                            <div class="flex justify-between items-center text-xs">
-                                <span class="text-slate-300 uppercase">Coste Operativo Bruto:</span>
-                                <span class="text-white font-mono font-bold">${grossCosts.toFixed(2)} €v</span>
+                        <details class="bg-black p-3 border border-slate-800 mb-4 text-xs">
+                            <summary class="cursor-pointer text-slate-300 font-mono font-bold uppercase select-none">💼 Desglose financiero de empresa (Bruto / Patrocinio / Neto)</summary>
+                            <div class="mt-2 pt-2 border-t border-slate-800 space-y-1.5">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-300 uppercase">Coste Operativo Bruto:</span>
+                                    <span class="text-white font-mono font-bold">${grossCosts.toFixed(2)} €v</span>
+                                </div>
+                                ${(sponsorAmt > 0 && sponsorTierLabel) ? `
+                                <div class="flex justify-between items-center">
+                                    <span class="text-amber-400 uppercase font-bold">Reducción Patrocinio ${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `(${this.escapeHTML(sponsorTierLabel)})`}:</span>
+                                    <span class="text-amber-400 font-mono font-bold">-${sponsorAmt.toFixed(2)} €v</span>
+                                </div>` : ''}
+                                <div class="flex justify-between items-center border-t border-slate-800 pt-1.5">
+                                    <span class="text-mars-green font-bold uppercase">Coste Operativo Neto:</span>
+                                    <span class="text-mars-green font-mono font-bold text-sm">${netOpCosts.toFixed(2)} €v</span>
+                                </div>
                             </div>
-                            ${(sponsorAmt > 0 && sponsorTierLabel) ? `
-                            <div class="flex justify-between items-center text-xs">
-                                <span class="text-amber-400 uppercase font-bold">Reducción Patrocinio ${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `(${this.escapeHTML(sponsorTierLabel)})`}:</span>
-                                <span class="text-amber-400 font-mono font-bold">-${sponsorAmt.toFixed(2)} €v</span>
-                            </div>` : ''}
-                            <div class="flex justify-between items-center text-xs border-t border-slate-800 pt-1.5">
-                                <span class="text-mars-green font-bold uppercase">Coste Operativo Neto:</span>
-                                <span class="text-mars-green font-mono font-bold text-sm">${netOpCosts.toFixed(2)} €v</span>
-                            </div>
-                        </div>
+                        </details>
 
                         <div class="max-h-[460px] overflow-y-auto pr-1">
                             ${bomHtml}
@@ -785,7 +899,7 @@ Object.assign(ui, {
                 </div>
 
                 <!-- Columna Derecha: Hoja de Taller (lg:col-span-5) -->
-                <div class="lg:col-span-5 space-y-6">
+                <div class="lg:col-span-5 space-y-6 ${(hojaStatus === 'DEVUELTO_A_TECNICO' || hojaStatus === 'CEO_REVISION') ? 'order-first lg:order-none' : ''}">
                     ${hojaPanelHtml}
                 </div>
             </div>
@@ -934,7 +1048,7 @@ Object.assign(ui, {
         const qtySelectorHtml = qty > 1 ? `
             <div>
                 <label for="b2b-sell-qty" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Unidades a Vender (de ${qty} disponibles)</label>
-                <input type="number" id="b2b-sell-qty" value="${qty}" min="1" max="${qty}" step="1" oninput="const q = Math.max(1, Math.min(${qty}, parseInt(this.value,10) || 1)); const pEl = document.getElementById('b2b-sell-price'); if (pEl && !pEl.dataset.edited) pEl.value = (${unitCost.toFixed(4)} * q).toFixed(2); ui.updateSellB2BPreview(${unitCost.toFixed(4)});" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-sm text-white font-mono font-bold outline-none">
+                <input type="number" inputmode="numeric" id="b2b-sell-qty" value="${qty}" min="1" max="${qty}" step="1" oninput="const q = Math.max(1, Math.min(${qty}, parseInt(this.value,10) || 1)); const pEl = document.getElementById('b2b-sell-price'); if (pEl && !pEl.dataset.edited) pEl.value = (${unitCost.toFixed(4)} * q).toFixed(2); if (pEl && ui.validateB2BPrice) ui.validateB2BPrice(pEl); ui.updateSellB2BPreview(${unitCost.toFixed(4)});" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-sm text-white font-mono font-bold outline-none">
                 <p class="text-[10px] text-slate-400 mt-1">Si vendes menos de ${qty} unidades, las restantes seguirán intactas en tu Taller y en tu BOM.</p>
             </div>` : '';
 
@@ -953,11 +1067,16 @@ Object.assign(ui, {
                     <div class="mb-2">
                         ${this.renderDocTemplateBtn('DOC_7_B2B_DESINVERSION')}
                     </div>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="b2b-drive-url" value="${this.escapeHTML(item.b2bDriveUrl || '')}" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('b2b-drive-url') : ''}
-                    </div>
-                    <p class="text-[10px] text-slate-400 mt-1">Adjunta la memoria técnica en Google Drive justificando el excedente para autorización en Aduana Docente. No pegues la plantilla <code>/copy</code> sin copiar.</p>
+                    ${(() => {
+                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('b2b-drive-url', 'b2b-sell-perm-check') : { btn: '', checkbox: '' };
+                        return `
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="b2b-drive-url" value="${this.escapeHTML(item.b2bDriveUrl || '')}" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
+                            ${dt.btn || ''}
+                        </div>
+                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                    })()}
+                    <p class="text-xs text-slate-400 mt-1">Adjunta la memoria técnica en Google Drive justificando el excedente para autorización en Aduana Docente. No pegues la plantilla <code>/copy</code> sin copiar.</p>
                 </div>
             </div>
         `;
@@ -996,6 +1115,7 @@ Object.assign(ui, {
             return this.notify(`Cantidad a vender inválida (1–${totalQty}).`, "warning");
         }
 
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('b2b-sell-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elDriveUrl ? elDriveUrl.value : '', elDriveUrl, { required: true, label: 'el informe técnico de excedentes DOC_7' })
             : { valid: Boolean(elDriveUrl && this.cleanInput(elDriveUrl.value) && (typeof GOOGLE_DRIVE_REGEX === 'undefined' || GOOGLE_DRIVE_REGEX.test(this.cleanInput(elDriveUrl.value)))), url: elDriveUrl ? this.cleanInput(elDriveUrl.value) : '' };
@@ -1074,6 +1194,143 @@ Object.assign(ui, {
         this.closeModal();
         this.notify(`✅ Propuesta de venta de "${targetItem.name}" (x${sellQty}) enviada a Finanzas por ${price.toFixed(2)} €v.`, "success");
         this.render();
+    },
+
+    prefillLastFlightTest() {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || !Array.isArray(co.flightTests) || co.flightTests.length === 0) {
+            return this.notify("No hay ningún ensayo previo que repetir.", "info");
+        }
+        const last = co.flightTests[0];
+        const elBottle = document.getElementById('ft-bottle');
+        const elNahco3 = document.getElementById('ft-nahco3');
+        const elVinegar = document.getElementById('ft-vinegar');
+        const elCost = document.getElementById('ft-cost');
+        const elHeight = document.getElementById('ft-height-mm');
+        if (elBottle && last.bottle) {
+            const hasOpt = Array.from(elBottle.options || []).some(o => o.value === last.bottle);
+            if (hasOpt) elBottle.value = last.bottle;
+        }
+        if (elNahco3) elNahco3.value = Number(last.naHCO3 || last.nahco3 || last.weightG || 0) || '';
+        if (elVinegar) elVinegar.value = Number(last.vinegar || last.waterMl || 0) || '';
+        if (elCost) elCost.value = Number(last.costEurV || 0) || '';
+        if (this.previewFlightEfficiency) this.previewFlightEfficiency();
+        if (elHeight) elHeight.focus();
+        this.notify("⚡ Último ensayo cargado. Introduce la nueva Altura H (mm).", "success");
+    },
+
+    modalEditFlightTest(flightId) {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || !Array.isArray(co.flightTests)) return;
+        if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
+            return this.notify("Solo el Departamento Técnico (I+D) puede editar ensayos de vuelo.", "warning");
+        }
+        const f = co.flightTests.find(x => String(x.id) === String(flightId));
+        if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
+        const bottles = (typeof BOTTLE_TYPES_DEF !== 'undefined' ? BOTTLE_TYPES_DEF : [
+            "PET 1.5L Lisa Cilíndrica",
+            "PET 1.5L Acanalada Reforzada",
+            "PET 2.0L Alta Capacidad",
+            "PET 1.0L Estándar",
+            "PET 0.5L Ligera Suborbital",
+            "Fuselaje Bietapa / Empalmado"
+        ]);
+        const curBottle = f.bottle || bottles[0];
+        const naVal = !isNaN(Number(f.naHCO3)) ? Number(f.naHCO3) : (!isNaN(Number(f.nahco3)) ? Number(f.nahco3) : (!isNaN(Number(f.weightG)) ? Number(f.weightG) : 15));
+        const vinVal = !isNaN(Number(f.vinegar)) ? Number(f.vinegar) : (!isNaN(Number(f.waterMl)) ? Number(f.waterMl) : 150);
+        const costVal = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 1;
+        const hMm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 100);
+        const bottleOpts = bottles.includes(curBottle) ? bottles : [curBottle, ...bottles];
+        const html = `
+            <div class="space-y-3 font-mono text-xs">
+                <div>
+                    <label for="edit-ft-bottle" class="text-slate-300 uppercase font-bold block mb-1">Fuselaje / Botella</label>
+                    <select id="edit-ft-bottle" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow">
+                        ${bottleOpts.map(b => `<option value="${this.escapeHTML(b)}" ${b === curBottle ? 'selected' : ''}>${this.escapeHTML(b)}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit-ft-nahco3" class="text-slate-300 uppercase font-bold block mb-1">NaHCO3 (g)</label>
+                        <input type="number" id="edit-ft-nahco3" inputmode="decimal" min="0.1" step="0.1" value="${naVal}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="edit-ft-vinegar" class="text-slate-300 uppercase font-bold block mb-1">Vinagre (ml)</label>
+                        <input type="number" id="edit-ft-vinegar" inputmode="numeric" min="1" step="1" value="${vinVal}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="edit-ft-cost" class="text-slate-300 uppercase font-bold block mb-1">Coste (€v)</label>
+                        <input type="number" id="edit-ft-cost" inputmode="decimal" min="0.01" step="0.01" value="${costVal}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta">
+                    </div>
+                    <div>
+                        <label for="edit-ft-height" class="text-slate-300 uppercase font-bold block mb-1">Altura H (mm)</label>
+                        <input type="number" id="edit-ft-height" inputmode="numeric" min="1" step="1" value="${hMm.toFixed(0)}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green">
+                    </div>
+                </div>
+            </div>`;
+        const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeHTML(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">💾 Guardar Cambios</button>`;
+        this.showModal("Editar Ensayo de Vuelo", html, actions);
+    },
+
+    saveEditedFlightTest(flightId) {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) return;
+        const elBottle = document.getElementById('edit-ft-bottle');
+        const elNa = document.getElementById('edit-ft-nahco3');
+        const elVin = document.getElementById('edit-ft-vinegar');
+        const elCost = document.getElementById('edit-ft-cost');
+        const elH = document.getElementById('edit-ft-height');
+        if (!elBottle || !elNa || !elVin || !elCost || !elH) return;
+        const na = parseFloat(String(elNa.value || '').replace(',', '.'));
+        const vin = parseFloat(String(elVin.value || '').replace(',', '.'));
+        const cost = parseFloat(String(elCost.value || '').replace(',', '.'));
+        const hMm = parseFloat(String(elH.value || '').replace(',', '.'));
+        if (!Number.isFinite(na) || na <= 0 || !Number.isFinite(vin) || vin <= 0) {
+            return this.notify("Masa (NaHCO3) y volumen (vinagre) deben ser mayores que cero.", "error");
+        }
+        if (!Number.isFinite(cost) || cost < 0.01 || cost > 1000000) {
+            return this.notify("El coste del ensayo debe estar entre 0.01 y 1.000.000 €v.", "error");
+        }
+        if (!Number.isFinite(hMm) || hMm <= 0 || hMm > 500000) {
+            return this.notify("La altura debe estar entre 1 y 500.000 mm.", "error");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('edit-ft-' + flightId, 1000)) return;
+        const updated = state.updateFlightTest(state.user.coId, flightId, {
+            bottle: this.cleanInput(elBottle.value),
+            naHCO3: na,
+            vinegar: vin,
+            costEurV: cost,
+            heightMm: hMm
+        });
+        if (!updated) return this.notify("No se pudo actualizar el ensayo.", "error");
+        telemetry.log("EDICION VUELO", `Ensayo ${flightId} actualizado: H=${hMm}mm, E=${updated.efficiency.toFixed(2)}`);
+        this.closeModal();
+        this.notify("✅ Ensayo actualizado y eficiencia E recalculada.", "success");
+        this.render();
+    },
+
+    deleteFlightTest(flightId) {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) return;
+        const f = (co.flightTests || []).find(x => String(x.id) === String(flightId));
+        if (!f) return;
+        const doDelete = () => {
+            if (this.acquireActionLock && !this.acquireActionLock('del-ft-' + flightId, 1000)) return;
+            if (state.deleteFlightTest(state.user.coId, flightId)) {
+                telemetry.log("BAJA VUELO", `Eliminado ensayo ${f.bottle || ''} (${flightId})`);
+                this.notify("🗑️ Ensayo eliminado del banco de pruebas.", "info");
+                this.render();
+            }
+        };
+        if (this.confirmAction) {
+            this.confirmAction("Eliminar Ensayo de Vuelo", `¿Seguro que deseas borrar el ensayo "${this.escapeHTML(f.bottle || 'Prototipo')}" (${Number(f.heightMm || 0).toFixed(0)} mm)?`, doDelete, true);
+        } else {
+            doDelete();
+        }
     },
 
     submitFlightTest() {
@@ -1217,6 +1474,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || !Array.isArray(co.flightTests)) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) return;
+        if (this.acquireActionLock && !this.acquireActionLock('save-flight-video-' + flightId, 1200)) return;
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
 
@@ -1256,13 +1514,31 @@ Object.assign(ui, {
                     </p>
                 </div>
                 <div>
+                    <label for="special-item-category" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">
+                        🏷️ Categoría del Material / Pieza Especial
+                    </label>
+                    <select id="special-item-category" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
+                        <option value="">-- Selecciona categoría técnica --</option>
+                        <option value="Propulsión / Reactivo">🧪 Propulsión / Reactivo</option>
+                        <option value="Fuselaje / Estructura">🚀 Fuselaje / Estructura</option>
+                        <option value="Estabilidad / Aletas">📐 Estabilidad / Aletas</option>
+                        <option value="Recuperación / Paracaídas">🪂 Recuperación / Paracaídas</option>
+                        <option value="Herramienta / Utillaje">🔧 Herramienta / Utillaje</option>
+                    </select>
+                </div>
+                <div>
                     <label for="special-item-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">
                         📄 Memoria Técnica / Ficha de Pieza en Google Drive o Docs (URL)
                     </label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="special-item-drive-url" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" required class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('special-item-drive-url') : ''}
-                    </div>
+                    ${(() => {
+                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('special-item-drive-url', 'special-item-perm-check') : { btn: '', checkbox: '' };
+                        return `
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="special-item-drive-url" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" required class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
+                            ${dt.btn || ''}
+                        </div>
+                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                    })()}
                     <p class="text-[10px] text-slate-400 mt-1 font-sans">
                         Configura los permisos del documento en Google Drive (Acceso general) como <em>"Fomento centros de enseñanza (Lector)"</em> para que el CEO y el claustro docente examinen los planos y especificaciones.
                     </p>
@@ -1284,8 +1560,15 @@ Object.assign(ui, {
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
             return this.notify("Solo el Departamento Técnico (I+D) puede solicitar material especial.", "warning");
         }
+        const elCat = document.getElementById('special-item-category');
         const elUrl = document.getElementById('special-item-drive-url');
-        if (!elUrl) return; 
+        if (!elUrl) return;
+        const catVal = elCat ? this.cleanInput(elCat.value).trim() : '';
+        if (!catVal) {
+            if (this.highlightInvalidField && elCat) this.highlightInvalidField('', elCat);
+            return this.notify("Selecciona primero la categoría técnica del material solicitado.", "warning");
+        }
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('special-item-perm-check')) return;
         
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la solicitud I+D (DOC_13)' })
@@ -1298,9 +1581,9 @@ Object.assign(ui, {
             return this.notifyBankruptcyLock();
         }
         const coName = co.name || 'STARTUP';
-        const defaultName = `Componente Especial I+D (${coName})`;
-        
         co.specialItemRequests = co.specialItemRequests || [];
+        const reqNum = co.specialItemRequests.length + 1;
+        const defaultName = `[${catVal}] Solicitud I+D #${reqNum} (${coName})`;
         const nowTs = Date.now();
         const reqId = 'SP-' + nowTs;
         co.specialItemRequests.unshift({ 
@@ -1345,10 +1628,15 @@ Object.assign(ui, {
                     <label for="resubmit-special-item-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">
                         📄 Nuevo o Actualizado Enlace a DOC_13 en Google Drive / Docs (URL)
                     </label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="resubmit-special-item-url" value="${req.driveUrl ? this.escapeHTML(req.driveUrl) : ''}" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" required class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('resubmit-special-item-url') : ''}
-                    </div>
+                    ${(() => {
+                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('resubmit-special-item-url', 'resubmit-special-perm-check') : { btn: '', checkbox: '' };
+                        return `
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="resubmit-special-item-url" value="${req.driveUrl ? this.escapeHTML(req.driveUrl) : ''}" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" required class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
+                            ${dt.btn || ''}
+                        </div>
+                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                    })()}
                     <p class="text-[10px] text-slate-400 mt-1 font-sans">Asegúrate de haber corregido el documento y mantenido el acceso en «Fomento centros de enseñanza (Lector)».</p>
                 </div>
                 <div class="pt-1">
@@ -1370,6 +1658,7 @@ Object.assign(ui, {
         }
         const elUrl = document.getElementById('resubmit-special-item-url');
         if (!elUrl) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-special-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la subsanación DOC_13' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };

@@ -340,6 +340,11 @@ const ui = {
             if (el && this.highlightInvalidField) this.highlightInvalidField(u, el);
             return this.notify('El texto introducido no parece una URL válida de Google Drive / Docs.', 'error');
         }
+        const tplCheck = this.isTemplateDriveUrl ? this.isTemplateDriveUrl(u) : { isTemplate: false };
+        if (tplCheck.isTemplate) {
+            if (el && this.highlightInvalidField) this.highlightInvalidField('', el);
+            return this.notify(`⚠️ ${tplCheck.reason}`, 'error');
+        }
         window.open(u, '_blank', 'noopener,noreferrer');
     },
 
@@ -355,6 +360,15 @@ const ui = {
                 <span class="text-xs text-slate-200 font-sans">Confirmo que en Google Drive he marcado <strong>«Fomento centros de enseñanza (Lector)»</strong> para que el equipo y el profesor puedan abrirlo.</span>
             </label>`
         };
+    },
+
+    requireDrivePermCheck(permCheckId) {
+        const el = permCheckId ? document.getElementById(permCheckId) : null;
+        if (el && !el.checked) {
+            this.notify("Marca la casilla confirmando que el documento tiene acceso «Fomento centros de enseñanza (Lector)».", "warning");
+            return false;
+        }
+        return true;
     },
 
     acquireActionLock(key, ms = 1200) {
@@ -1697,7 +1711,7 @@ const ui = {
 
         // Hoja de Taller y Ensamble
         if (msg.includes('hoja de taller') || msg.includes('taller') || msg.includes('ensambl')) {
-            if (role === 'OPERACIONES_IA') return { view: 'cart', anchorId: 'ops-orders-tracking-panel' };
+            if (role === 'OPERACIONES_IA') return { view: 'cart', anchorId: 'ops-hoja-taller-panel' };
             if (role === 'TECNICO') return { view: 'tech_workshop', anchorId: 'tech-hoja-taller-panel' };
             if (role === 'CEO') return { view: 'role_deliverables', section: 'deliverables', docKey: 'hoja_taller_fyq' };
             return { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' };
@@ -1740,7 +1754,8 @@ const ui = {
         const effectiveRole = String(this.getEffectiveRole(co) || rawRole).toUpperCase();
         if (notif) {
             const nRole = String(notif.role || '').toUpperCase();
-            const isSharedDeptWithAux = Boolean(co.auxRoleDept) && (nRole === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES'));
+            const auxDeptNorm = String(co.auxRoleDept || '').toUpperCase();
+            const isSharedDeptWithAux = Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
             if (nRole === 'ALL' || isSharedDeptWithAux) {
                 notif.readBy = notif.readBy || {};
                 notif.readBy[rawRole] = true;
@@ -2071,12 +2086,12 @@ const ui = {
         switch(targetRole) {
             case 'CEO':
                 roleTitle = 'DIRECCIÓN GENERAL // CEO';
-                roleDesc = 'Liderar la estrategia global de la empresa, visar entregables en Entregables & Dossier, validar campañas de marketing y coordinar la gobernanza corporativa.';
+                roleDesc = 'Visar entregables del equipo en Google Drive, gestionar la Licencia AESA (DOC_14), firmar Contratos Comerciales y enviar Notas de Prensa (DOC_15) al cierre de fase.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Revisa el saldo:</strong> Comprueba el capital en el encabezado superior antes de autorizar decisiones de gasto.</li>
-                    <li>[ ] <strong>2. Visa entregables:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> (o en tu Bandeja de Visado), abre los enlaces de Google Drive y pulsa <strong>[✓ VISAR Y ENTREGAR AL DOCENTE]</strong>.</li>
-                    <li>[ ] <strong>3. Trámites y Marca:</strong> Entra en <strong>[⚖️ Trámites]</strong> para avalar el Eslogan (DOC_11), registrar Actas (DOC_16) o convocar votaciones.</li>
+                    <li>[ ] <strong>1. Bandeja de Visado:</strong> En <strong>[👑 Sala de Mando]</strong>, abre los Google Docs de tu equipo, revisa permisos y pulsa <strong>[✓ VISAR Y ENTREGAR AL DOCENTE]</strong>.</li>
+                    <li>[ ] <strong>2. AESA y Contratos:</strong> Cuando Técnico entregue el <em>Informe Preliminar</em>, tramita la <strong>Licencia AESA (50 €v)</strong>; cuando Finanzas entregue el <em>Presupuesto inicial</em>, firma un <strong>Contrato</strong> en <strong>[🤝 Contratos]</strong>.</li>
+                    <li>[ ] <strong>3. Prensa y Trámites:</strong> Al cierre de fase envía la <strong>Nota de Prensa (DOC_15)</strong> y entra en <strong>[⚖️ Trámites]</strong> para avalar el Eslogan (DOC_11), Actas (DOC_16) o votaciones.</li>
                 </ul>`;
                 teamChain = `Tus directores (Técnico, Finanzas, Marketing, Operaciones) redactan en Google Drive ➔ Tú revisas y visas ➔ Elevas la entrega al Claustro Docente.`;
                 contingencyHtml = `
@@ -2089,82 +2104,82 @@ const ui = {
                     </div>
                 </details>`;
                 roleButtons = `
-                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Supervisión Entregas</button>
-                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
+                    <button type="button" onclick="ui.navigate('dashboard'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Sala de Mando</button>
+                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Contratos</button>
                     <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites &amp; Slogan</button>
                 `;
-                roleWarning = 'Nunca apruebes un documento o acción sin abrir su enlace de Google Drive para comprobar que la plantilla oficial está completa y con acceso «Fomento centros de enseñanza (Lector)».';
+                roleWarning = 'Nunca apruebes un documento sin abrir su enlace de Google Drive para comprobar que está completo y compartido con «Fomento centros de enseñanza (Lector)».';
                 break;
 
             case 'TECNICO':
                 roleTitle = 'DPTO. TÉCNICO // I+D';
-                roleDesc = 'Diseñar el prototipo aeroespacial, adquirir componentes en SUPER-MARSKET y registrar lanzamientos en el Banco de Pruebas.';
+                roleDesc = 'Entregar el Informe Técnico Preliminar (para desbloquear la Licencia AESA), comprar piezas en SUPER-MARSKET, montar el cohete en Taller y registrar vuelos en Banco I+D.';
                 checklist3Min = `
-                <ul class="space-y-1.5 text-xs text-slate-300 pl-1">
-                    <li>[ ] <strong>1. Selecciona material:</strong> Entra en <strong>[🛒 SUPER-MARSKET]</strong>, añade componentes al carrito y remite el pedido a Finanzas.</li>
-                    <li>[ ] <strong>2. Registra vuelos:</strong> En <strong>[🧪 Banco I+D]</strong>, introduce vinagre (ml), bicarbonato (g) y la altura en <strong>milímetros (mm)</strong> (puedes adjuntar el enlace opcional a tu vídeo calculando E en Drive).</li>
-                    <li>[ ] <strong>3. Comunica al taller:</strong> Coordina con Operaciones e IA para asegurar que las piezas recepcionadas se montan en el cohete.</li>
+                <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
+                    <li>[ ] <strong>1. Informe Preliminar (Fase I):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong>, sube el enlace del Preliminar para que el CEO pueda pedir la <strong>Licencia de Vuelo AESA</strong>.</li>
+                    <li>[ ] <strong>2. Comprar y montar:</strong> En <strong>[🛒 SUPER-MARSKET]</strong> elige materiales y mándalos a Finanzas. Cuando Operaciones los recepcione, marca las piezas en <strong>[🔧 Taller]</strong> y envía la Hoja de Taller.</li>
+                    <li>[ ] <strong>3. Volar en Banco I+D:</strong> Con la Licencia AESA aprobada, entra en <strong>[🧪 Banco I+D]</strong>, anota vinagre (ml), bicarbonato (g) y altura en <strong>milímetros (mm)</strong> (el vídeo de E es opcional).</li>
                 </ul>`;
-                teamChain = `Tú solicitas componentes en SUPER-MARSKET ➔ Finanzas autoriza el presupuesto ➔ Operaciones recepciona y monta en taller.`;
+                teamChain = `Tú entregas el Preliminar y pides piezas en SUPER-MARSKET ➔ Finanzas autoriza el presupuesto ➔ Operaciones recepciona y valida contigo la Hoja de Taller.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Aduana B2B y Pedidos)</summary>
-                    <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed">
-                        <p>• <strong>Mercado Secundario B2B:</strong> Si necesitas vender componentes sobrantes a otra startup (o recuperar capital si bajáis a ≤ 0 €v), tramita la oferta ante la Aduana Docente.</p>
+                    <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
+                        <p>• <strong>Mercado Secundario B2B:</strong> Si necesitas vender componentes sobrantes a otra startup (o recuperar capital si bajáis a ≤ 0 €v), usa <strong>[VENDER B2B]</strong> en Taller para que Finanzas y Aduana Docente lo validen.</p>
                         <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, ajusta las cantidades en el carrito y reenvía.</p>
                     </div>
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.navigate('market'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a SUPER-MARSKET</button>
-                    <button type="button" onclick="ui.navigate('tech'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Banco I+D</button>
                     <button type="button" onclick="ui.navigate('tech_workshop'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Taller</button>
+                    <button type="button" onclick="ui.navigate('tech'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Banco I+D</button>
                 `;
-                roleWarning = 'La altura del lanzamiento se registra siempre en milímetros (mm) y toda justificación técnica o de aduana requiere enlace oficial de Google Drive (el vídeo de cálculo de E es opcional).';
+                roleWarning = 'La altura del lanzamiento se registra siempre en milímetros (mm) y el Banco I+D solo se abre tras el Informe Preliminar + Licencia AESA.';
                 break;
 
             case 'FINANZAS':
                 roleTitle = 'DPTO. FINANCIERO // TESORERÍA';
-                roleDesc = 'Administrar el capital en euros virtuales (€v), auditar órdenes en Seguimiento de Órdenes y vigilar el balance presupuestario.';
+                roleDesc = 'Administrar los euros virtuales (€v) en Finanzas & ECO, vigilar el Saldo Libre Real antes de aprobar gastos y entregar los 4 documentos de Economía.';
                 checklist3Min = `
-                <ul class="space-y-1.5 text-xs text-slate-300 pl-1">
-                    <li>[ ] <strong>1. Controla tesorería:</strong> En <strong>[💰 Finanzas & ECO]</strong>, audita el saldo y comprueba los fondos disponibles.</li>
-                    <li>[ ] <strong>2. Audita pedidos:</strong> En <strong>[📡 Seguimiento de Órdenes]</strong>, revisa las solicitudes de Técnico y Marketing.</li>
-                    <li>[ ] <strong>3. Decide liberación:</strong> Pulsa <strong>[Aprobar]</strong> si la startup tiene fondos o <strong>[Rechazar]</strong> si excede el presupuesto.</li>
+                <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
+                    <li>[ ] <strong>1. Vigila el Saldo Libre Real:</strong> En <strong>[💰 Finanzas &amp; ECO]</strong>, mira el dinero realmente libre (descontando pedidos ya aprobados en taller).</li>
+                    <li>[ ] <strong>2. Autoriza en la Bandeja:</strong> Revisa las solicitudes de I+D, Marketing y B2B directamente en la Bandeja de <strong>[💰 Finanzas &amp; ECO]</strong> antes de aprobar o denegar.</li>
+                    <li>[ ] <strong>3. Entregables de Economía (4×25%):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega <em>Presupuesto inicial</em>, <em>Presupuesto post-prototipo</em>, <em>Ingresos-gastos reales</em> y <em>Estudio de Variaciones</em>.</li>
                 </ul>`;
-                teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en Finanzas o Seguimiento de Órdenes ➔ Se descuenta del saldo líquido.`;
+                teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en Finanzas & ECO ➔ Se descuenta del saldo al ejecutarse.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Patrocinios y Números Rojos)</summary>
-                    <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed">
+                    <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Patrocinios:</strong> Si la empresa obtiene un patrocinador (Oro, Plata, Bronce), el descuento se aplica automáticamente a los costes operativos.</p>
                         <p>• <strong>Bloqueo en Números Rojos (≤ 0 €v):</strong> Si el saldo cae a 0 €v o entra en negativo por tasas o sanciones, todas las compras, pedidos y tasas quedan congelados hasta recuperar saldo positivo con Contratos, Patrocinios o ventas B2B.</p>
-                        <p>• <strong>Balances de Economía:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega los balances y cuentas de resultados en Google Sheets cuando se abra la fase.</p>
+                        <p>• <strong>Exportación del Libro Mayor:</strong> Puedes copiar o descargar en CSV tus movimientos en €v (sin fórmulas) para elaborar tus cálculos en Google Sheets.</p>
                     </div>
                 </details>`;
                 roleButtons = `
-                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
                     <button type="button" onclick="ui.navigate('finance'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Finanzas & ECO</button>
+                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
                     <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
                 `;
-                roleWarning = 'No apruebes pedidos que dejen la cuenta en 0 €v o negativo: entrar en «números rojos» (≤ 0 €v) bloquea gastos, pedidos, I+D y campañas hasta recuperar liquidez.';
+                roleWarning = 'No apruebes pedidos que dejen el Saldo Libre Real en 0 €v o negativo: entrar en «números rojos» (≤ 0 €v) bloquea gastos, pedidos, I+D y campañas hasta recuperar liquidez.';
                 break;
 
             case 'MARKETING':
                 roleTitle = 'DPTO. MARKETING // COMUNICACIÓN';
-                roleDesc = 'Construir la identidad corporativa, redactar el slogan oficial (DOC_11) y publicar acciones promocionales (DOC_12).';
+                roleDesc = 'Construir la identidad corporativa (DOC_11), contratar packs de publicidad con plan de campaña (DOC_5) y publicar creatividades (DOC_12) en Órbita. y redes.';
                 checklist3Min = `
-                <ul class="space-y-1.5 text-xs text-slate-300 pl-1">
-                    <li>[ ] <strong>1. Eslogan de marca:</strong> En <strong>[🎨 Marca & MKT]</strong>, pulsa <strong>[📄 Modelo DOC_11]</strong>, redacta en Docs y elévalo al CEO.</li>
-                    <li>[ ] <strong>2. Contrata paquete:</strong> Elige un pack de difusión y adjunta el dossier ROI (DOC_5) para validación de Finanzas.</li>
-                    <li>[ ] <strong>3. Publica acción:</strong> Tras el visto bueno financiero, pulsa <strong>[+ Publicar Acción]</strong> con la ficha técnica DOC_12 y remite al CEO.</li>
+                <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
+                    <li>[ ] <strong>1. Eslogan y Escudo (DOC_11):</strong> En <strong>[🎨 Marca &amp; MKT]</strong>, copia el modelo DOC_11, pega tu enlace y el del escudo (imagen en Drive) y envíalo al CEO.</li>
+                    <li>[ ] <strong>2. Contrata un pack:</strong> En <strong>[📢 Campañas]</strong>, compara los packs, adjunta tu plan de campaña (DOC_5) y envíalo a Finanzas (no cobra €v hasta que Finanzas apruebe).</li>
+                    <li>[ ] <strong>3. Publica acciones (DOC_12):</strong> Con el pack activo, entra en <strong>[📢 Campañas]</strong> y pulsa <strong>[+ Publicar Acción]</strong> (puedes publicar anuncios en <em>Órbita.</em>) para que el CEO lo valide.</li>
                 </ul>`;
                 teamChain = `Tú formulas la creatividad publicitaria ➔ Finanzas aprueba la partida presupuestaria ➔ CEO autoriza la publicación oficial.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Subsanación de Acciones)</summary>
-                    <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed">
+                    <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Subsanación CEO:</strong> Si el CEO devuelve una acción con observaciones, corrige el documento en Drive y pulsa <strong>[✏️ Subsanar Enlace y Reenviar]</strong>.</p>
-                        <p>• <strong>Logotipo:</strong> El logotipo corporativo debe cumplir las normas de diseño marciano y recibir validación previa.</p>
+                        <p>• <strong>Logotipo:</strong> El enlace del escudo debe ser un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.</p>
                     </div>
                 </details>`;
                 roleButtons = `
@@ -2177,12 +2192,13 @@ const ui = {
 
             case 'OPERACIONES_IA':
                 roleTitle = 'DPTO. OPERACIONES E IA // TALLER';
-                roleDesc = 'Gestionar la recepción física de piezas en Taller Ensamble, validar las iteraciones de la Hoja de Taller (DOC_10) junto a Técnico y auditar prompts en la Bitácora de IA.';
+                roleDesc = 'Recepcionar compras en Taller Ensamble, validar la Hoja de Taller (DOC_10) con Técnico, auditar prompts IA y entregar los 4 informes de Matemáticas (Fase II) y la Bitácora 4A/4B.';
                 checklist3Min = `
-                <ul class="space-y-1.5 text-xs text-slate-300 pl-1">
-                    <li>[ ] <strong>1. Recepción en taller:</strong> En <strong>[📦 Taller Ensamble]</strong>, recepciona los pedidos aprobados y registra siempre su precio real de compra en tienda (&gt; 0 €).</li>
-                    <li>[ ] <strong>2. Canal Hoja de Taller (DOC_10):</strong> Revisa el montaje que envía Técnico y registra revisiones o incidencias en el Histórico de Montaje. En <strong>Fase III</strong> la elevas al CEO.</li>
-                    <li>[ ] <strong>3. Bitácora ética:</strong> En <strong>[🤖 Bitácora IA]</strong>, registra la herramienta IA usada y el enlace a tu Google Doc donde documentas prompt y verificación.</li>
+                <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
+                    <li>[ ] <strong>1. Recepción en taller:</strong> En <strong>[📦 Taller Ensamble]</strong>, recepciona pedidos aprobados anotando su precio real en tienda (&gt; 0 €, aunque venga de casa; solo es control docente y no resta €v extra).</li>
+                    <li>[ ] <strong>2. Hoja de Taller (DOC_10):</strong> Revisa el montaje que envía Técnico para guardar el histórico y en <strong>Fase III</strong> elévalo al CEO.</li>
+                    <li>[ ] <strong>3. Prompts IA ≠ Bitácora 4A/4B:</strong> En <strong>[🤖 Bitácora IA]</strong> registra cada prompt puntual (<em>Ficha DOC_4</em>) y audita los del equipo. Las entregas trimestrales <strong>4A/4B</strong> se suben aparte.</li>
+                    <li>[ ] <strong>4. Entregables de Matemáticas (Fase II):</strong> Sube el <em>Goniómetro</em> y los <em>3 informes de altura</em> en <strong>[📤 Entregables &amp; Dossier]</strong>.</li>
                 </ul>`;
                 teamChain = `Finanzas libera los fondos ➔ Tú recepcionas las piezas físicas y verificas cada iteración del montaje con Técnico ➔ Documentas la IA en Bitácora.`;
                 contingencyHtml = `
@@ -2923,6 +2939,41 @@ const ui = {
         return clean;
     },
 
+    getCeoPendingSummary(co) {
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const docs = co?.deliverables || {};
+        const submittedCeoDefs = defs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO');
+        const teacherReturnedDefs = defs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && docs[d.key].returnByTeacher);
+        const pendingMktActions = [];
+        (co?.marketingCampaigns || []).forEach(c => {
+            (c?.executedActions || []).forEach(a => {
+                if (a && a.status === 'PENDIENTE_CEO') pendingMktActions.push(a);
+            });
+        });
+        const pendingSlogan = (co?.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO') ? 1 : 0;
+        const pendingSpecialItems = (co?.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO');
+        const unreadCrisis = (co?.crisisAlerts || []).filter(a => a && !a.readByCEO && !a.resolved && a.status !== 'RESOLVED');
+        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const prelimDone = Boolean(docs.preliminaryReport && (docs.preliminaryReport.status === 'DELIVERED_TO_TEACHER' || docs.preliminaryReport.status === 'SUBMITTED_TO_CEO' || docs.preliminaryReport.driveUrl));
+        const aesaUnlockedPending = prelimDone && (!co?.launchLicense || co.launchLicense.status === 'PENDIENTE' || co.launchLicense.status === 'NO_SOLICITADA' || !co.launchLicense.status);
+        const prList = Array.isArray(co?.pressReleases) ? co.pressReleases : [];
+        const returnedPress = prList.filter(p => p && p.status === 'RETURNED');
+        const totalVisados = submittedCeoDefs.length + pendingMktActions.length + pendingSlogan + pendingSpecialItems.length;
+        return {
+            submittedCeoDefs,
+            teacherReturnedDefs,
+            pendingMktActions,
+            pendingSlogan,
+            pendingSpecialItems,
+            unreadCrisis,
+            aesaUnlockedPending,
+            returnedPress,
+            curPhaseKey,
+            totalVisados,
+            badgeCount: totalVisados + teacherReturnedDefs.length + returnedPress.length
+        };
+    },
+
     getStudentNextStep(co) {
         const rawRole = state.user ? state.user.role : '';
         const eff = this.getEffectiveRole(co);
@@ -2961,14 +3012,39 @@ const ui = {
         let directScope = 'MY_ROLE';
 
         if (effectiveRole === 'CEO') {
-            const submittedToCeo = defs.filter(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
-            if (submittedToCeo.length > 0) {
-                missionLabel = `Visado CEO pendiente (${submittedToCeo.length})`;
-                missionValue = this.escapeHTML(submittedToCeo[0].shortName || submittedToCeo[0].name);
+            const sum = this.getCeoPendingSummary(co);
+            if (sum.unreadCrisis.length > 0) {
+                missionLabel = `Expediente AEE (${sum.unreadCrisis.length})`;
+                missionValue = '🚨 Atiende el expediente o aviso oficial de la AEE';
                 directActionView = 'dashboard';
-                directActionLabel = `⚡ Visar (${submittedToCeo.length}) ➔`;
-            } else if (nextPending) {
-                missionLabel = `Próximo hito Fase ${curPhaseKey} (${(nextPending.role || '').replace('_', ' ')})`;
+                directActionLabel = '⚡ Ver Expediente ➔';
+            } else if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
+                const firstRet = sum.teacherReturnedDefs[0];
+                missionLabel = 'Subsanación docente';
+                missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa (DOC_15)';
+                directActionView = 'dashboard';
+                directActionLabel = '⚡ Subsanar Ahora ➔';
+            } else if (sum.totalVisados > 0) {
+                const firstLabel = sum.submittedCeoDefs[0] ? (sum.submittedCeoDefs[0].shortName || sum.submittedCeoDefs[0].name) : (sum.pendingSlogan ? 'Eslogan y Logo (DOC_11)' : (sum.pendingMktActions.length ? 'Creatividad Marketing (DOC_12)' : 'Solicitud Material I+D (DOC_13)'));
+                missionLabel = `Visado CEO pendiente (${sum.totalVisados})`;
+                missionValue = `✍️ Visar: ${this.escapeHTML(firstLabel)}`;
+                directActionView = 'dashboard';
+                directActionLabel = `⚡ Visar (${sum.totalVisados}) ➔`;
+            } else if (sum.aesaUnlockedPending) {
+                missionLabel = 'Licencia AESA desbloqueada';
+                missionValue = '🚀 Solicita la Licencia de Vuelo AESA (DOC_14)';
+                directActionView = 'dashboard';
+                directActionLabel = '⚡ Tramitar AESA ➔';
+            } else if (nextPending && nextPending.role === 'CEO') {
+                missionLabel = `Entregable propio (CEO)`;
+                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
+                directActionView = 'role_deliverables';
+                directActionLabel = `⚡ Entregar ➔`;
+            } else {
+                missionLabel = `Estado del equipo (Fase ${curPhaseKey})`;
+                missionValue = nextPending
+                    ? `✓ Sin visados pendientes · Turno de ${(nextPending.role || '').replace('_', ' ')}: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`
+                    : '✓ Sin trámites pendientes para ti ahora (esperando a tu equipo)';
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Sala de Mando ➔';
             }
@@ -2983,19 +3059,97 @@ const ui = {
             directActionView = 'role_deliverables';
             directScope = 'ALL';
             directActionLabel = '⚡ Auditar Entregables ➔';
+        } else if (effectiveRole === 'TECNICO') {
+            const hoja = co?.deliverables?.hoja_taller_fyq;
+            const returnedHoja = hoja && (hoja.status === 'DEVUELTO_A_TECNICO' || hoja.status === 'CEO_REVISION');
+            const returnedSpecial = (co?.specialItemRequests || []).some(r => r && r.status === 'DEVUELTO_CEO');
+            const cartCount = (co?.cart || []).length;
+            const hasOrders = (co?.orders || []).length > 0;
+            if (returnedHoja) {
+                missionLabel = 'Hoja de Taller devuelta';
+                missionValue = '🔧 Corrige la Hoja de Taller (DOC_10) en Taller';
+                directActionView = 'tech_workshop';
+                directActionLabel = '⚡ Ir a Taller ➔';
+            } else if (returnedSpecial) {
+                missionLabel = 'Solicitud I+D devuelta';
+                missionValue = '🧪 Revisa la solicitud especial I+D devuelta por CEO';
+                directActionView = 'tech';
+                directActionLabel = '⚡ Ver Solicitudes ➔';
+            } else if (cartCount > 0) {
+                missionLabel = `Carrito sin enviar (${cartCount})`;
+                missionValue = `🛒 Envía tus ${cartCount} partida(s) del carrito a Finanzas`;
+                directActionView = 'market';
+                directActionLabel = '⚡ Ir al Carrito ➔';
+            } else if (nextPending) {
+                missionLabel = `Entregable I+D (${nextPending.subject || 'FYQ'})`;
+                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
+                directActionView = 'role_deliverables';
+                directActionLabel = `⚡ Ir a entregar ➔`;
+            } else if (!hasOrders) {
+                missionLabel = 'Primer paso I+D';
+                missionValue = '🛒 Elige los materiales de tu cohete en SUPER-MARSKET';
+                directActionView = 'market';
+                directActionLabel = '⚡ Ir a SUPER-MARSKET ➔';
+            }
+        } else if (effectiveRole === 'OPERACIONES_IA') {
+            const hoja = co?.deliverables?.hoja_taller_fyq;
+            const hojaPending = hoja && (hoja.status === 'EN_TALLER_OPERARIO' || hoja.status === 'CEO_REVISION');
+            const approvedOrders = (co?.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
+            const pendingAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
+            if (hojaPending) {
+                missionLabel = 'Hoja de Taller en tu turno';
+                missionValue = '🔧 Verifica el montaje en Taller Ensamble';
+                directActionView = 'cart';
+                directActionLabel = '⚡ Revisar Hoja ➔';
+            } else if (approvedOrders > 0) {
+                missionLabel = `Pedidos aprobados (${approvedOrders})`;
+                missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller Ensamble`;
+                directActionView = 'cart';
+                directActionLabel = `⚡ Recepcionar (${approvedOrders}) ➔`;
+            } else if (pendingAi > 0) {
+                missionLabel = `Prompts IA por auditar (${pendingAi})`;
+                missionValue = `🤖 Audita ${pendingAi} ficha(s) de uso de IA`;
+                directActionView = 'ailog';
+                directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
+            } else if (nextPending && !(nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO'))) {
+                missionLabel = `Entregable (${nextPending.subject || 'MAT'})`;
+                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Ir a entregar ➔';
+            } else {
+                const waitingCeoDoc = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
+                if (waitingCeoDoc) {
+                    missionLabel = 'Esperando visado';
+                    missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoDoc.shortName || waitingCeoDoc.name)}`;
+                    directActionView = 'ailog';
+                    directActionLabel = '⚡ Adelantar IA ➔';
+                }
+            }
         } else if (effectiveRole === 'FINANZAS') {
             const pendingOrders = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
-            if (pendingOrders > 0) {
-                missionLabel = `Autorizaciones pendientes (${pendingOrders})`;
-                missionValue = `${pendingOrders} pedido(s) esperando tu visto bueno financiero.`;
-                directActionView = 'orders';
-                directActionLabel = `⚡ Aprobar Órdenes (${pendingOrders}) ➔`;
+            const pendingB2BSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user?.coId && o.status === 'PENDIENTE_FINANZAS').length;
+            const pendingMktPacks = (co?.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
+            const totalFin = pendingOrders + pendingB2BSales + pendingMktPacks;
+            if (totalFin > 0) {
+                missionLabel = `Autorizaciones pendientes (${totalFin})`;
+                missionValue = `💰 ${totalFin} solicitud(es) esperando tu visto bueno financiero`;
+                directActionView = 'finance';
+                directActionLabel = `⚡ Autorizar en Finanzas (${totalFin}) ➔`;
+            } else if (!nextPending) {
+                const waitingCeoEco = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
+                if (waitingCeoEco) {
+                    missionLabel = 'Esperando visado CEO';
+                    missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoEco.shortName || waitingCeoEco.name)}`;
+                    directActionView = 'finance';
+                    directActionLabel = '⚡ Ver Finanzas ➔';
+                }
             }
         } else if (effectiveRole === 'MARKETING') {
             const brandSt = co?.brandApproval?.status;
             const returnedBrand = (brandSt === 'DEVUELTO_CEO' || brandSt === 'RECHAZADO');
             const rejectedAction = (co?.marketingCampaigns || []).some(c => (c.executedActions || []).some(a => a.status === 'RECHAZADO_CEO'));
             const rejectedPack = (co?.marketingCampaigns || []).some(c => c.status === 'DENEGADO');
+            const activeIncomplete = (co?.marketingCampaigns || []).find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
             if (returnedBrand) {
                 missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : 'Slogan DOC_11 devuelto';
                 missionValue = 'Corrige el Slogan/Logo en DOC_11 y vuelve a enviarlo.';
@@ -3006,6 +3160,26 @@ const ui = {
                 missionValue = rejectedAction ? 'El CEO ha devuelto una acción DOC_12.' : 'Finanzas ha denegado un paquete de campaña.';
                 directActionView = 'campaigns';
                 directActionLabel = '⚡ Revisar Campañas ➔';
+            } else if (activeIncomplete) {
+                const nextIdx = (activeIncomplete.executedActions || []).length + 1;
+                missionLabel = 'Pack activo con acciones';
+                missionValue = `📢 Publica la acción #${nextIdx}/${activeIncomplete.totalActions} (DOC_12)`;
+                directActionView = 'campaigns';
+                directActionLabel = '⚡ Publicar Acción ➔';
+            } else if (!brandSt || brandSt === 'SIN_PROPUESTA') {
+                missionLabel = 'Identidad de Marca';
+                missionValue = '🎨 Envía el Eslogan y Escudo (DOC_11) al CEO';
+                directActionView = 'brand';
+                directActionLabel = '⚡ Ir a Marca & MKT ➔';
+            } else if (!nextPending) {
+                const waitingPack = (co?.marketingCampaigns || []).some(c => c && c.status === 'PENDIENTE_FINANZAS');
+                const waitingCeoMkt = roleDefs.some(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO') || brandSt === 'PENDIENTE_CEO';
+                if (waitingPack || waitingCeoMkt) {
+                    missionLabel = 'Esperando validación';
+                    missionValue = waitingPack ? '⏳ Turno de Finanzas en Pack MKT · Adelanta creatividades' : '⏳ Turno del CEO en Marca/Entregable · Prepara DOC_5 o DOC_12';
+                    directActionView = waitingPack ? 'campaigns' : 'brand';
+                    directActionLabel = '⚡ Ver Estado ➔';
+                }
             }
         }
 
@@ -3112,18 +3286,7 @@ const ui = {
         if (elDash) {
             let pendingDash = 0;
             if (effectiveRole === 'CEO') {
-                const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-                const docs = co.deliverables || {};
-                const submittedCeoDefs = defs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO').length;
-                let pendingMktActions = 0;
-                (co.marketingCampaigns || []).forEach(c => {
-                    (c.executedActions || []).forEach(a => {
-                        if (a && a.status === 'PENDIENTE_CEO') pendingMktActions++;
-                    });
-                });
-                const pendingSlogan = (co.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO') ? 1 : 0;
-                const pendingSpecialItems = (co.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO').length;
-                pendingDash = submittedCeoDefs + pendingMktActions + pendingSlogan + pendingSpecialItems;
+                pendingDash = this.getCeoPendingSummary(co).badgeCount;
             }
             if (pendingDash > 0) { elDash.innerText = pendingDash; elDash.classList.remove('hidden'); }
             else { elDash.classList.add('hidden'); }
@@ -3132,9 +3295,6 @@ const ui = {
         const elRes = document.getElementById('badge-resolutions');
         if (elRes) {
             let pendingRes = (co.votingMotions || []).filter(m => m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length;
-            if (effectiveRole === 'CEO' && co.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO') {
-                pendingRes += 1;
-            }
             if (pendingRes > 0) { elRes.innerText = pendingRes; elRes.classList.remove('hidden'); }
             else { elRes.classList.add('hidden'); }
         }
@@ -3142,15 +3302,8 @@ const ui = {
         const elOrders = document.getElementById('badge-orders');
         if (elOrders) {
             let pendingOrders = 0;
-            if (effectiveRole === 'FINANZAS') {
-                const iDOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
-                const mktOrders = (co.marketingCampaigns || []).filter(m => m.status === 'PENDIENTE_FINANZAS').length;
-                const b2bSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user.coId && o.status === 'PENDIENTE_FINANZAS').length;
-                pendingOrders = iDOrders + mktOrders + b2bSales;
-            } else if (effectiveRole === 'TECNICO') {
-                pendingOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE').length;
-            } else if (effectiveRole === 'CEO') {
-                pendingOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS').length;
+            if (effectiveRole === 'TECNICO') {
+                pendingOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE').length;
             }
             if (pendingOrders > 0) { elOrders.innerText = pendingOrders; elOrders.classList.remove('hidden'); }
             else { elOrders.classList.add('hidden'); }
@@ -3208,6 +3361,10 @@ const ui = {
                     }
                     return d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO';
                 }).length;
+                if (effectiveRole === 'TECNICO') {
+                    const hoja = co.deliverables?.hoja_taller_fyq;
+                    if (hoja && (hoja.status === 'DEVUELTO_A_TECNICO' || hoja.status === 'CEO_REVISION')) pendingDeliverables++;
+                }
             }
             if (pendingDeliverables > 0) {
                 elDeliverables.innerText = pendingDeliverables;
@@ -3243,6 +3400,17 @@ const ui = {
             else { elCart.classList.add('hidden'); }
         }
 
+        const elBrand = document.getElementById('badge-brand');
+        if (elBrand) {
+            let pendingBrand = 0;
+            if (effectiveRole === 'MARKETING') {
+                const bSt = co.brandApproval?.status;
+                if (bSt === 'DEVUELTO_CEO' || bSt === 'RECHAZADO') pendingBrand = 1;
+            }
+            if (pendingBrand > 0) { elBrand.innerText = pendingBrand; elBrand.classList.remove('hidden'); }
+            else { elBrand.classList.add('hidden'); }
+        }
+
         const elCampaigns = document.getElementById('badge-campaigns');
         if (elCampaigns) {
             let pendingCampaigns = 0;
@@ -3253,7 +3421,7 @@ const ui = {
                     (c.executedActions || []).forEach(a => {
                         if (a && a.status === 'RECHAZADO_CEO') pendingCampaigns++;
                     });
-                    if (c.status === 'ACTIVO' && (c.executedActions || []).length === 0) {
+                    if (c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0)) {
                         pendingCampaigns++;
                     }
                     if (c.status === 'DENEGADO') {
@@ -3623,8 +3791,8 @@ const ui = {
             'TECNICO': ['tech', 'tech_workshop', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'cart', 'ailog'],
             'FINANZAS': ['finance', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'ailog'],
             'MARKETING': ['brand', 'campaigns', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'ailog'],
-            'OPERACIONES_IA': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market'],
-            'OPERACIONES': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market'],
+            'OPERACIONES_IA': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
+            'OPERACIONES': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
             'AUXILIAR': ['dashboard', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'finance', 'tech', 'tech_workshop', 'brand', 'campaigns', 'cart', 'ailog', 'market']
         };
 
@@ -3641,7 +3809,7 @@ const ui = {
             const allowed = (roleAllowedMap[effectiveRole] || ['dashboard', 'contracts', 'orders', 'finance', 'dossier', 'resolutions', 'role_deliverables', 'news']).concat(['company']);
             if (!allowed.includes(this.current)) {
                 const landingByRole = {
-                    'TECNICO': 'tech',
+                    'TECNICO': (co?.launchLicense?.status === 'APROBADA') ? 'tech' : (((co?.orders || []).length === 0 && (co?.cart || []).length === 0) ? 'market' : 'tech_workshop'),
                     'FINANZAS': 'finance',
                     'OPERACIONES_IA': 'cart',
                     'OPERACIONES': 'cart',
@@ -4219,6 +4387,7 @@ const ui = {
                 <div>
                     <label for="ceo-return-reason" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado de Devolución</label>
                     <select id="ceo-return-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
+                        <option value="" selected disabled>-- Selecciona un motivo tipificado --</option>
                         ${optionsHtml}
                     </select>
                 </div>
@@ -4243,9 +4412,14 @@ const ui = {
         const el = document.getElementById('ceo-return-reason');
         if (!el) return;
         const reasonId = el.value;
+        if (!reasonId) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', el);
+            return this.notify("Selecciona primero un motivo tipificado de devolución.", "warning");
+        }
         const elDrive = document.getElementById('ceo-return-drive-url');
         const check = this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: false, label: 'observaciones' });
         if (!check.valid) return;
+        if (this.acquireActionLock && !this.acquireActionLock('ceo-return-' + docKey, 1500)) return;
         this.closeModal();
         state.returnDeliverableByCEO(docKey, reasonId, check.url);
     },
@@ -4316,13 +4490,17 @@ const ui = {
 
     confirmDocOpenedBeforeAction(url, onProceed, actionLabel = 'Sí, Visar y Elevar') {
         const cleanUrl = String(url || '').trim();
-        if (cleanUrl && (!this._openedDocUrls || !this._openedDocUrls.has(cleanUrl)) && typeof this.confirmAction === 'function') {
-            return this.confirmAction(
-                '📄 Confirmar Revisión del Documento',
-                'Aún no has abierto el enlace de Google Drive de este documento en esta sesión. ¿Confirmas que ya lo revisaste o deseas abrirlo antes?',
-                onProceed,
-                actionLabel
-            );
+        if (cleanUrl && (!this._openedDocUrls || !this._openedDocUrls.has(cleanUrl)) && typeof this.showModal === 'function') {
+            const safeUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(cleanUrl) : encodeURI(cleanUrl).replace(/"/g, '&quot;');
+            this._pendingConfirmFn = onProceed;
+            this._pendingConfirmCancelFn = null;
+            const body = `<p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Aún no has abierto el enlace de Google Drive de este documento en esta sesión. Ábrelo para revisarlo o confirma si ya lo leíste en otra pestaña.</p>`;
+            const actions = `
+                ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(cleanUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all">📄 Abrir en Drive ↗</a>` : ''}
+                <button type="button" onclick="ui.executeConfirmAction()" class="min-h-[44px] bg-mars-cyan text-black hover:bg-white border border-mars-cyan px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all">${this.escapeHTML(actionLabel)}</button>
+            `;
+            this.showModal('📄 Confirmar Revisión del Documento', body, actions);
+            return;
         }
         if (typeof onProceed === 'function') onProceed();
     },

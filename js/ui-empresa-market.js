@@ -41,7 +41,7 @@ Object.assign(ui, {
         const cartTotalEurV = cartArrMkt.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
         const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS').length;
         const stickyMarketBarHtml = co ? `
-        <div class="sticky top-0 z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
+        <div class="sm:sticky sm:top-0 z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
             <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
                 <span class="px-2 py-1 rounded-sm border ${freeBalMkt <= 0 ? 'bg-red-950/70 border-red-500 text-red-300 font-bold' : 'bg-mars-green/10 border-mars-green/40 text-mars-green font-bold'}">
                     Saldo libre: ${freeBalMkt.toFixed(2)} €v
@@ -154,11 +154,15 @@ Object.assign(ui, {
 
                 const hasCatImg = Boolean(item.imageUrl && /^(https?:\/\/|data:image\/|\/api\/media\/)/i.test(item.imageUrl));
                 const catImgSrc = hasCatImg ? (this.getNewsImageSrc ? this.getNewsImageSrc(item.imageUrl) : item.imageUrl) : '';
+                const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
                 return `
                 <div class="catalog-item bg-slate-900 border border-slate-700 p-4 hover:border-mars-cyan/60 transition-colors h-full flex flex-col justify-between" data-search="${this.escapeHTML((item.name + ' ' + item.id + ' ' + (item.category || '')).toLowerCase())}">
                     <div>
                         <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
-                            <span class="font-mono text-slate-300 text-xs">${this.escapeHTML(item.id)}</span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-mono text-slate-300 text-xs">${this.escapeHTML(item.id)}</span>
+                                <span data-catalog-cart-badge="${this.escapeHTML(item.id)}" class="${inCartQty > 0 ? '' : 'hidden '}px-1.5 py-0.5 text-[10px] font-mono font-black bg-mars-cyan/20 border border-mars-cyan text-mars-cyan rounded">En carrito: x${inCartQty}</span>
+                            </div>
                             <span class="text-mars-green font-mono font-bold text-sm">${Number(item.price).toFixed(2)} €v</span>
                         </div>
                         ${hasCatImg ? `
@@ -208,7 +212,14 @@ Object.assign(ui, {
             }
         </div>` : '';
 
-        return header + searchBarHtml + pillsHtml + groupsHtml + catalogFooterHtml;
+        const emptySearchHtml = `
+        <div id="catalog-empty-search" class="hidden terminal-border bg-slate-950 border-dashed border-mars-magenta/50 p-5 text-center space-y-3 mb-4">
+            <p class="text-sm font-orbitron text-mars-yellow uppercase">🔍 Sin coincidencias en el Catálogo B2C</p>
+            <p class="text-xs text-slate-300 font-sans">No hemos encontrado ese material en el catálogo oficial. Si lo necesitáis para vuestro prototipo, el Dpto. Técnico puede solicitarlo como Material Especial I+D.</p>
+            ${canBuy && !isBankrupt ? `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-black text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">+ Solicitar Material I+D</button>` : ''}
+        </div>`;
+
+        return header + searchBarHtml + pillsHtml + groupsHtml + emptySearchHtml + catalogFooterHtml;
     },
 
     filterCatalog(query) {
@@ -216,18 +227,22 @@ Object.assign(ui, {
         const q = cleanNorm(query);
         const items = document.querySelectorAll('.catalog-item');
         const groups = document.querySelectorAll('.catalog-group');
+        const emptyBox = document.getElementById('catalog-empty-search');
 
         if (!q) {
             items.forEach(el => el.classList.remove('hidden'));
             groups.forEach(el => el.classList.remove('hidden'));
+            if (emptyBox) emptyBox.classList.add('hidden');
             return;
         }
 
+        let visibleCount = 0;
         items.forEach(el => {
             const rawSearch = el.getAttribute('data-search') || el.innerText;
             const searchData = cleanNorm(rawSearch);
             if (searchData.includes(q)) {
                 el.classList.remove('hidden');
+                visibleCount++;
             } else {
                 el.classList.add('hidden');
             }
@@ -241,6 +256,7 @@ Object.assign(ui, {
                 grp.classList.add('hidden');
             }
         });
+        if (emptyBox) emptyBox.classList.toggle('hidden', visibleCount > 0);
     },
 
     renderB2BMarket() {
@@ -293,15 +309,32 @@ Object.assign(ui, {
                 }
 
                 const itemObs = item.obs || item.notes || 'Sin observaciones';
+                const offerQty = Math.max(1, Number(item.qty) || 1);
+                const offerPrice = Number(item.price) || 0;
+                const offerUnitPrice = offerPrice / offerQty;
+                const b2cCatMatch = (state.data?.config?.catalog || []).find(c =>
+                    (item.itemId && String(c.id) === String(item.itemId)) ||
+                    (item.itemName && String(c.name || '').trim().toLowerCase() === String(item.itemName || '').trim().toLowerCase())
+                );
+                const b2cUnitPrice = b2cCatMatch ? Number(b2cCatMatch.price) : 0;
+                const b2cSavingsPct = (b2cUnitPrice > 0 && offerUnitPrice < b2cUnitPrice)
+                    ? Math.round(((b2cUnitPrice - offerUnitPrice) / b2cUnitPrice) * 100)
+                    : 0;
 
                 return `
                 <div class="bg-slate-900 border border-mars-yellow/50 p-4 flex flex-col justify-between hover:border-mars-yellow transition-all">
                     <div>
                         <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
                             <span class="text-mars-yellow font-bold text-xs uppercase bg-mars-yellow/10 px-2 py-0.5 break-words">${this.escapeHTML(item.sellerName)}</span>
-                            <span class="text-mars-green font-mono font-bold text-base shrink-0">${Number(item.price).toFixed(2)} €v</span>
+                            <div class="text-right shrink-0">
+                                <span class="text-mars-green font-mono font-bold text-base block">${offerPrice.toFixed(2)} €v</span>
+                                ${offerQty > 1 ? `<span class="text-[11px] text-slate-400 font-mono block">(${offerUnitPrice.toFixed(2)} €v/ud)</span>` : ''}
+                            </div>
                         </div>
-                        <h4 class="text-white font-bold text-xs sm:text-sm uppercase mb-1.5 break-words">${this.escapeHTML(item.itemName)} (x${Number(item.qty)||1})</h4>
+                        <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                            <h4 class="text-white font-bold text-xs sm:text-sm uppercase break-words">${this.escapeHTML(item.itemName)} (x${offerQty})</h4>
+                            ${b2cSavingsPct > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded">-${b2cSavingsPct}% vs B2C</span>` : ''}
+                        </div>
                         <p class="text-slate-300 text-xs italic mb-3 min-h-[2.5rem] break-words">"${this.escapeHTML(itemObs)}"</p>
                     </div>
                     ${btn}
@@ -341,8 +374,9 @@ Object.assign(ui, {
         co.cartUpdatedAt = Date.now();
 
         state.save(state.user.coId);
+        const cartTotal = co.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
         const toggleBtn = document.getElementById('btn-cart-toggle');
-        if (toggleBtn) toggleBtn.textContent = `🛒 Carrito (${co.cart.length})`;
+        if (toggleBtn) toggleBtn.textContent = `🛒 Carrito (${co.cart.length} · ${cartTotal.toFixed(2)} €v)`;
         if (typeof this.updateBadges === 'function') this.updateBadges();
 
         if (fromModal) {
@@ -370,6 +404,47 @@ Object.assign(ui, {
             }
         }
         this.notify(`Añadido al carrito (+${addQty}): ${itemDef.name}`, 'info');
+    },
+
+    deleteFromCart(itemId) {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user?.admin)) return;
+        co.cart = Array.isArray(co.cart) ? co.cart : [];
+        const idx = co.cart.findIndex(i => String(i.id) === String(itemId));
+        if (idx === -1) return;
+        co.cart.splice(idx, 1);
+        co.cartUpdatedAt = Date.now();
+        state.save(state.user.coId);
+
+        const row = document.querySelector(`[data-cart-item="${itemId}"]`);
+        if (row) {
+            row.remove();
+            const container = document.getElementById('cart-modal-items');
+            if (container && co.cart.length === 0) {
+                container.innerHTML = "<p class='text-slate-300 text-xs sm:text-sm py-4 text-center'>El carrito de la compra está vacío.</p>";
+                const btnTrans = document.getElementById('btn-transmit-cart');
+                if (btnTrans) btnTrans.style.display = 'none';
+            }
+        }
+        const newTotal = co.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+        const totalBadge = document.getElementById('cart-total-badge');
+        if (totalBadge) totalBadge.textContent = `${newTotal.toFixed(2)} €v`;
+        const marketBtn = document.getElementById('btn-cart-toggle');
+        if (marketBtn) marketBtn.textContent = `🛒 Carrito (${co.cart.length} · ${newTotal.toFixed(2)} €v)`;
+        const catBadge = document.querySelector(`[data-catalog-cart-badge="${itemId}"]`);
+        if (catBadge) {
+            catBadge.textContent = 'En carrito: x0';
+            catBadge.classList.add('hidden');
+        }
+        if (typeof this.updateBadges === 'function') this.updateBadges();
+        const btnTrans = document.getElementById('btn-transmit-cart');
+        if (btnTrans) btnTrans.setAttribute('onclick', `ui.confirmCart(${newTotal})`);
+        const freeBalWarn = document.getElementById('cart-free-balance-warning');
+        if (freeBalWarn && state.getFreeVirtualBalance) {
+            freeBalWarn.classList.toggle('hidden', newTotal <= state.getFreeVirtualBalance(co));
+        }
+        this.notify("🗑️ Línea eliminada del carrito.", "info");
     },
 
     removeFromCart(itemId) {
@@ -416,9 +491,15 @@ Object.assign(ui, {
 
             const marketBtn = document.getElementById('btn-cart-toggle');
             if (marketBtn) {
-                marketBtn.textContent = `🛒 Carrito (${co.cart.length})`;
+                marketBtn.textContent = `🛒 Carrito (${co.cart.length} · ${newTotal.toFixed(2)} €v)`;
             }
             if (typeof this.updateBadges === 'function') this.updateBadges();
+            const catBadge = document.querySelector(`[data-catalog-cart-badge="${itemId}"]`);
+            if (catBadge) {
+                const rem = Number((co.cart || []).find(c => String(c.id) === String(itemId))?.qty || 0);
+                catBadge.textContent = `En carrito: x${rem}`;
+                catBadge.classList.toggle('hidden', rem <= 0);
+            }
             const btnTrans = document.getElementById('btn-transmit-cart');
             if (btnTrans) {
                 btnTrans.setAttribute('onclick', `ui.confirmCart(${newTotal})`);
@@ -436,7 +517,7 @@ Object.assign(ui, {
         if (!btn || !inputEl) return;
         const raw = inputEl.value.trim().replace(',', '.');
         const num = parseFloat(raw);
-        const isValid = raw !== '' && Number.isFinite(num) && num > 0 && num <= 1000000 && /^\d+(\.\d{1,2})?$/.test(raw);
+        const isValid = raw !== '' && Number.isFinite(num) && num >= 0.10 && num <= 1000000 && /^\d+(\.\d{1,2})?$/.test(raw);
         btn.disabled = !isValid;
         btn.classList.toggle('opacity-50', !isValid);
         btn.classList.toggle('cursor-not-allowed', !isValid);
@@ -456,9 +537,14 @@ Object.assign(ui, {
         if(!offer || (offer.status && offer.status !== 'EN_VENTA')) return;
 
         const co = state.data.companies[state.user.coId];
+        const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co?.balance || 0);
         if (co.balance < offer.price) return this.notify("Fondos insuficientes para esta operación.", "error");
+        const lowFreeWarnHtml = (freeBal < Number(offer.price || 0))
+            ? `<div class="p-2.5 bg-amber-950/50 border border-amber-500 text-amber-200 text-xs font-sans mb-3 rounded">⚠️ Aviso: Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Si Finanzas aprueba esta compra podríais entrar en Números Rojos.</div>`
+            : '';
 
         const html = `
+            ${lowFreeWarnHtml}
             <div class="bg-black border border-mars-yellow p-4 text-xs mb-3 space-y-2">
                 <div class="flex justify-between border-b border-slate-800 pb-1.5 gap-2">
                     <span class="text-slate-300 uppercase">Vendedor:</span>
@@ -486,11 +572,16 @@ Object.assign(ui, {
                 <div class="mb-2">
                     ${this.renderDocTemplateBtn ? this.renderDocTemplateBtn('DOC_9_ORDEN_ADQUISICION', '📄 Plantilla Orden Adquisición (Vista previa)') : ''}
                 </div>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="b2b-buy-drive-url" required placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono min-h-[44px]">
-                    ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('b2b-buy-drive-url') : ''}
-                </div>
-                <p class="text-[10px] text-slate-400">De conformidad con la política Zero-Text, la justificación de la compra debe alojarse en el Google Doc corporativo con permisos de lectura para Finanzas y la Aduana Docente.</p>
+                ${(() => {
+                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('b2b-buy-drive-url', 'b2b-buy-perm-check') : { btn: '', checkbox: '' };
+                    return `
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="b2b-buy-drive-url" required placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono min-h-[44px]">
+                        ${dt.btn || ''}
+                    </div>
+                    <div class="mt-2">${dt.checkbox || ''}</div>`;
+                })()}
+                <p class="text-xs text-slate-400">La justificación de la compra debe alojarse en Google Docs con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong> para Finanzas y la Aduana Docente.</p>
             </div>
             <div class="bg-amber-950/40 border border-amber-500/50 p-3 rounded text-xs text-amber-200 mb-2 space-y-1">
                 <p class="font-bold uppercase tracking-wide">⚠️ Circuito Regulatorio B2B:</p>
@@ -516,6 +607,7 @@ Object.assign(ui, {
         }
 
         const elDrive = document.getElementById('b2b-buy-drive-url');
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('b2b-buy-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la Orden de Adquisición (DOC_9)' })
             : { valid: Boolean(elDrive && this.cleanInput(elDrive.value).trim()), url: elDrive ? this.cleanInput(elDrive.value).trim() : '' };

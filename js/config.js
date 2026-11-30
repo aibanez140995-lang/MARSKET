@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.83) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.84) ---
 
-const APP_VERSION = "2.0.83";
+const APP_VERSION = "2.0.84";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -408,7 +408,8 @@ const OFFICIAL_DOC_TEMPLATES = Object.freeze({
     },
     DOC_17_BALANCE_FASE: {
         id: 'DOC_17_BALANCE_FASE',
-        title: 'BALANCE CONTABLE Y ESTADO FINANCIERO DE CIERRE DE FASE',
+        deprecated: true,
+        title: 'BALANCE CONTABLE Y ESTADO FINANCIERO DE CIERRE DE FASE (Legado)',
         flow: 'Finanzas ➔ CEO / Coordinación de Economía',
         copyUrl: 'https://docs.google.com/document/d/1HigoiUvPfZQhMu67MR7cGyiW8XecIQlAW_29kp3LfDc/copy'
     }
@@ -693,7 +694,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         phase: 'III',
         company: 'Meta / Google Marketing',
         title: 'Campaña de Alto Impacto Auditada',
-        requirements: 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (450 €v / 400 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.',
+        requirements: 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (450 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.',
         reward: 90,
         penalty: 30,
         verification: 'Aprobación de la Ficha Técnica de Campaña por el docente de Marketing.',
@@ -1229,7 +1230,7 @@ const DELIVERABLES_DEF = [
       role: "FINANZAS",
       defaultOpenDate: "2026-11-02T00:00",
       defaultDate: "2026-11-20T23:59",
-      weight: "20% ECO",
+      weight: "25% ECO",
       defaultGuideDocUrl: "https://docs.google.com/document/d/1w6wLBHBA2JlLtbTvDlzpn3zv8ekTkyP7SRNlSEm9XHw/copy"
     },
     {
@@ -1242,7 +1243,7 @@ const DELIVERABLES_DEF = [
       role: "FINANZAS",
       defaultOpenDate: "2026-12-15T00:00",
       defaultDate: "2027-01-09T23:59",
-      weight: "20% ECO",
+      weight: "25% ECO",
       defaultGuideDocUrl: ""
     },
     {
@@ -1255,7 +1256,7 @@ const DELIVERABLES_DEF = [
       role: "FINANZAS",
       defaultOpenDate: "2027-02-15T00:00",
       defaultDate: "2027-03-31T23:59",
-      weight: "20% ECO",
+      weight: "25% ECO",
       defaultGuideDocUrl: ""
     },
     {
@@ -1268,7 +1269,7 @@ const DELIVERABLES_DEF = [
       role: "FINANZAS",
       defaultOpenDate: "2027-03-31T00:00",
       defaultDate: "2027-04-23T23:59",
-      weight: "20% ECO",
+      weight: "25% ECO",
       defaultGuideDocUrl: ""
     }
 ];
@@ -1340,6 +1341,20 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.84",
+      date: "2026-11-30",
+      title: "Mejoras Integrales en los 5 Roles de Alumnado (Auditoría EGM Fases 1–4)",
+      items: [
+        "Seguridad, Reglas y Datos (js/config.js, js/ui-empresa-*.js, js/ui-core.js, js/state.js): Pesos oficiales de Economía al 25% ECO, tarifa F3-C05 corregida, bloqueo real de números rojos en carrito/marketing, protección contra doble envío (acquireActionLock) y validaciones reforzadas de enlaces Drive («Fomento centros de enseñanza · Lector», sin /copy ni carpetas en logos).",
+        "UX Transversal de Aula y Ergonomía BYOD (js/ui-core.js, js/auth.js, js/ui-empresa-*.js): Guías rápidas de 3 minutos y Brújula de Siguiente Paso actualizadas para los 5 roles + Auxiliar; confirmaciones unificadas de permisos Drive; eliminación de parpadeos (animate-pulse) y tarjetas móviles limpias sin cortes.",
+        "Técnico I+D, Mercado y Operaciones e IA (js/ui-empresa-tech.js, js/ui-empresa-market.js, js/ui-empresa-ops.js, js/state.js): En vuelos, botón «Repetir último vuelo», orden por Recientes/Mejor E, ratio g/10ml, insignia 🏆 RÉCORD y edición/borrado seguro con tombstone; en catálogo/carrito/B2B, papelera por línea, badge «En carrito: xN», estado vacío con acceso directo a I+D, precio unitario/ahorro B2B, categoría en I+D y filtros Stock/BOM/B2B; en Operaciones e IA, diferenciación Ficha Prompt DOC_4 vs Bitácora 4A/4B, guardado continuo, filtros por departamento, copia de índice y selección rápida «Todas/Ninguna» en recepción parcial.",
+        "Finanzas, CEO y Marketing (js/ui-empresa-finance.js, js/ui-empresa-core.js, js/ui-empresa-gov-brand.js): En Finanzas, Saldo Libre Real como KPI principal, previsión «Saldo libre tras aprobar», exportación del Libro Mayor a Google Sheets/CSV sin fórmulas en TOTAL y subtotales por filtro; en CEO, Pulso Departamental (4+1), apertura directa en Drive al visar, riesgo de números rojos en contratos y mociones cerradas plegadas; en Marketing, vista previa de logo/slogan, acceso a Órbita, coste por acción y radar anónimo de mercado por clase."
+      ],
+      highlights: [
+        { type: "5 ROLES DE ALUMNADO", text: "Flujos más rápidos, claros y seguros en Técnico, Operaciones e IA, Finanzas, CEO y Marketing tras auditoría multi-arquetipo y validación ciega." }
+      ]
+    },
     {
       version: "2.0.83",
       date: "2026-11-30",

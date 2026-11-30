@@ -10,6 +10,66 @@ Object.assign(ui, {
         this.render();
     },
 
+    exportLedgerSheets(mode = 'tsv') {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || !Array.isArray(co.ledger)) return;
+        const activeLedgerFilter = this.ledgerFilter || 'ALL';
+        const deptFilterMap = {
+            TECNICO: ['TECNICO', 'ADUANA_B2B', 'I+D'],
+            MARKETING: ['MARKETING'],
+            OPERACIONES_IA: ['OPERACIONES_IA', 'OPERACIONES'],
+            CEO: ['CEO', 'TASAS_ADMINISTRATIVAS', 'REGISTRO_MERCANTIL', 'CONTRATO_COMERCIAL'],
+            DOCENTE: ['DOCENTE', 'AEE', 'PATROCINIO']
+        };
+        const rows = co.ledger.filter(entry => {
+            if (activeLedgerFilter === 'ALL') return true;
+            if (activeLedgerFilter === 'INGRESOS') return Number(entry.delta || 0) > 0;
+            if (activeLedgerFilter === 'GASTOS') return Number(entry.delta || 0) < 0;
+            const deptUp = String(entry.dept || '').toUpperCase();
+            const keys = deptFilterMap[activeLedgerFilter] || [activeLedgerFilter];
+            return keys.some(k => deptUp.includes(k));
+        });
+        if (rows.length === 0) return this.notify("No hay movimientos en el filtro actual para exportar.", "info");
+
+        const sep = mode === 'csv' ? ';' : '\t';
+        const cleanCell = (v) => {
+            let s = String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+            if (/^[=+\-@\t\r]/.test(s) && mode === 'csv') s = `'${s}`;
+            return mode === 'csv' ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const headers = ['Fecha', 'Departamento', 'Concepto', 'Importe (€v)', 'Saldo (€v)'];
+        const dataLines = rows.map(e => [
+            cleanCell(e.date || ''),
+            cleanCell(e.dept || ''),
+            cleanCell(e.concept || ''),
+            Number(e.delta || 0).toFixed(2).replace('.', mode === 'csv' ? ',' : '.'),
+            Number(e.final || 0).toFixed(2).replace('.', mode === 'csv' ? ',' : '.')
+        ].join(sep));
+        // Fila TOTAL deliberadamente en blanco (sin fórmulas preconstruidas para trabajo curricular de Economía)
+        const totalBlankRow = [cleanCell('TOTAL'), '', '', '', ''].join(sep);
+        const content = [headers.join(sep), ...dataLines, totalBlankRow].join('\n');
+
+        if (mode === 'csv') {
+            const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ledger-${(co.id || 'empresa').toLowerCase()}-${activeLedgerFilter.toLowerCase()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            this.notify(`⬇️ CSV descargado (${rows.length} movimientos, fila TOTAL en blanco para Economía).`, "success");
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(content).then(() => {
+                this.notify(`📊 ${rows.length} movimientos copiados para Google Sheets (sin fórmulas en TOTAL).`, "success");
+            }).catch(() => this.notify("No se pudo copiar al portapapeles. Usa ⬇️ CSV.", "warning"));
+        } else {
+            this.notify("Portapapeles no disponible. Usa ⬇️ CSV.", "warning");
+        }
+    },
+
     viewApprovals(el) {
         return this.viewOrders(el);
     },
@@ -378,7 +438,7 @@ Object.assign(ui, {
                     const isRejected = st === 'RECHAZADO' || st === 'DENEGADO_DOCENTE' || st === 'CANCELADO_OTRA_EMPRESA';
 
                     let trackerHtml = '';
-                    let stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow animate-pulse';
+                    let stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     let stLabel = st;
 
                     if (isB2B) {
@@ -391,10 +451,10 @@ Object.assign(ui, {
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Aduana Docente', 'Taller (Ejecuta)'], b2bTrackerIdx);
 
                         if (st === 'PENDIENTE_FINANZAS') {
-                            stBadge = 'bg-amber-950/40 text-amber-300 border-amber-500 animate-pulse';
+                            stBadge = 'bg-amber-950/40 text-amber-300 border-amber-500';
                             stLabel = 'PENDIENTE FINANZAS';
                         } else if (st === 'PENDIENTE_DOCENTE') {
-                            stBadge = 'bg-purple-950/40 text-purple-300 border-purple-400 animate-pulse';
+                            stBadge = 'bg-purple-950/40 text-purple-300 border-purple-400';
                             stLabel = '⏳ PENDIENTE DE DOCENTE (ADUANA)';
                         } else if (st === 'APROBADO_DOCENTE') {
                             stBadge = 'bg-blue-950/40 text-blue-300 border-blue-400';
@@ -416,7 +476,7 @@ Object.assign(ui, {
 
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], b2cTrackerIdx);
 
-                        if (st === 'PENDIENTE_FINANZAS') stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow animate-pulse';
+                        if (st === 'PENDIENTE_FINANZAS') stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                         else if (st === 'APROBADO_FINANZAS') stBadge = 'bg-blue-500/20 text-blue-300 border-blue-500';
                         else if (st === 'EJECUTADO') stBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
                         else if (st === 'RECHAZADO') stBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
@@ -566,7 +626,7 @@ Object.assign(ui, {
                     if (isPending) trackerIdx = 1;
                     else if (isEnVenta || isSold) trackerIdx = 2;
 
-                    let b2bBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow animate-pulse';
+                    let b2bBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     let b2bStatusLabel = 'PROPUESTA DE VENTA B2B';
                     if (isEnVenta) {
                         b2bBadge = 'bg-cyan-500/20 text-cyan-300 border-cyan-500';
@@ -650,7 +710,7 @@ Object.assign(ui, {
                     const campPkg = camp.packageName || camp.type || 'Campaña Publicitaria';
                     const campTitle = camp.title || camp.type || 'Acción Comercial';
 
-                    let campBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow animate-pulse';
+                    let campBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     if (cst === 'ACTIVO' || cst === 'COMPLETADO') campBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
                     if (cst === 'RECHAZADO' || cst === 'DENEGADO') campBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
 
@@ -702,7 +762,7 @@ Object.assign(ui, {
                     else if (ordersTab === 'DENEGADAS') matchesActTab = (ast === 'RECHAZADO_CEO');
 
                     if (matchesActTab) {
-                        let actBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow animate-pulse';
+                        let actBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                         if (ast === 'VALIDADO_CEO') actBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
                         if (ast === 'RECHAZADO_CEO') actBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
 
@@ -763,7 +823,7 @@ Object.assign(ui, {
 
                 if (matchesHojaTab) {
                     let hojaBadge = 'bg-blue-500/20 text-blue-300 border-blue-500';
-                    if (hst === 'SUBMITTED_TO_CEO') hojaBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow animate-pulse';
+                    if (hst === 'SUBMITTED_TO_CEO') hojaBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     if (hst === 'DELIVERED_TO_TEACHER') hojaBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
                     if (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO') hojaBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
 
@@ -811,7 +871,11 @@ Object.assign(ui, {
                     📦
                 </div>
                 <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase tracking-wider mb-1.5">BÓVEDA DE ÓRDENES VACÍA</h4>
-                <p class="text-xs text-slate-300 max-w-md mx-auto mb-4 leading-relaxed">No hay órdenes registradas con este filtro.</p>
+                <p class="text-xs text-slate-300 max-w-md mx-auto mb-4 leading-relaxed">
+                    ${(isFinanzas && (co?.cart || []).length > 0)
+                        ? `No hay órdenes enviadas todavía. <strong class="text-mars-cyan">🧪 I+D tiene ${co.cart.length} partida(s) en borrador</strong> en el carrito sin enviar a Finanzas.`
+                        : 'No hay órdenes registradas con este filtro.'}
+                </p>
                 <div class="flex flex-wrap justify-center gap-2">
                     ${effectiveRole === 'TECNICO' ? `
                         <button type="button" onclick="ui.navigate('market')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase tracking-wider hover:bg-white transition-all shadow-sm">
@@ -820,6 +884,12 @@ Object.assign(ui, {
                     ${isFinanzas ? `
                     <button type="button" onclick="ui.navigate('finance')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase tracking-wider hover:bg-white transition-all shadow-sm">
                         💰 Ir a Finanzas & Movimientos
+                    </button>
+                    <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-white transition-all shadow-sm">
+                        🤝 Ver Contratos y Patrocinios
+                    </button>
+                    <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-4 py-2 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 font-bold text-xs uppercase tracking-wider transition-all">
+                        🔒 Buzón HR Confidencial (DOC_2)
                     </button>` : ''}
                     <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs uppercase tracking-wider transition-all">
                         📤 Ver Mis Entregables
@@ -837,12 +907,17 @@ Object.assign(ui, {
             { id: 'DENEGADAS', label: 'Denegadas' }
         ].map(t => `<button type="button" role="tab" aria-selected="${ordersTab === t.id}" onclick="ui.setOrdersFilterTab('${t.id}')" class="min-h-[44px] flex-1 px-3 py-2 text-xs font-bold uppercase transition-colors ${ordersTab === t.id ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">${t.label}</button>`).join('');
 
+        const freeBalOrders = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         const bovedaSection = `
         <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                 <div>
                     <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter font-black">Bóveda de Órdenes y Adquisiciones</h3>
                     <p class="text-xs text-slate-300 uppercase mt-1">Supervisión integral de I+D, Campañas de Marketing y Taller de Ensamble.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span class="px-3 py-1.5 bg-black/70 border ${freeBalOrders <= 0 ? 'border-rose-500/60 text-rose-300' : 'border-mars-cyan/50 text-mars-cyan'} text-xs font-mono font-bold rounded">Saldo Libre Real: ${freeBalOrders.toFixed(2)} €v</span>
+                    <button type="button" onclick="ui.navigate('market')" class="min-h-[44px] px-3 py-1.5 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded transition-colors">🤝 Ver Mercado B2B ➔</button>
                 </div>
             </div>
             <!-- Filtro de Estado -->
@@ -883,12 +958,15 @@ Object.assign(ui, {
                     <span class="text-mars-cyan font-bold uppercase block break-words">${this.escapeHTML(item.name)}</span>
                     <span class="text-slate-300 block">${Number(item.price).toFixed(2)} €v / ${this.escapeHTML(item.unit)}</span>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" aria-label="Disminuir cantidad de ${this.escapeHTML(item.name)}" onclick="ui.removeFromCart('${this.escapeHTML(item.id)}')" class="min-h-[44px] min-w-[44px] border border-mars-magenta/50 text-mars-magenta font-black px-2 hover:bg-mars-magenta/20 flex items-center justify-center">-</button>
-                    <span class="cart-item-qty text-white font-mono w-6 text-center font-bold">${Number(item.qty)}</span>
-                    <button type="button" aria-label="Aumentar 1 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 1, true)" class="min-h-[44px] min-w-[44px] border border-mars-green/50 text-mars-green font-black px-2 hover:bg-mars-green/20 flex items-center justify-center">+</button>
-                    ${isConsumable ? `<button type="button" aria-label="Aumentar 5 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 5, true)" class="min-h-[44px] min-w-[44px] border border-mars-cyan/50 text-mars-cyan font-black px-2 hover:bg-mars-cyan/20 flex items-center justify-center font-mono">+5</button>` : ''}
-                    <span class="cart-item-subtotal text-mars-green font-mono font-bold w-20 text-right">${sum.toFixed(2)} €v</span>
+                <div class="flex flex-wrap items-center justify-between w-full sm:w-auto gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <button type="button" aria-label="Disminuir cantidad de ${this.escapeHTML(item.name)}" onclick="ui.removeFromCart('${this.escapeHTML(item.id)}')" class="min-h-[44px] min-w-[44px] border border-mars-magenta/50 text-mars-magenta font-black px-2 hover:bg-mars-magenta/20 flex items-center justify-center">-</button>
+                        <span class="cart-item-qty text-white font-mono w-6 text-center font-bold">${Number(item.qty)}</span>
+                        <button type="button" aria-label="Aumentar 1 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 1, true)" class="min-h-[44px] min-w-[44px] border border-mars-green/50 text-mars-green font-black px-2 hover:bg-mars-green/20 flex items-center justify-center">+</button>
+                        ${isConsumable ? `<button type="button" aria-label="Aumentar 5 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 5, true)" class="min-h-[44px] min-w-[44px] border border-mars-cyan/50 text-mars-cyan font-black px-2 hover:bg-mars-cyan/20 flex items-center justify-center font-mono">+5</button>` : ''}
+                    </div>
+                    <span class="cart-item-subtotal text-mars-green font-mono font-bold min-w-[4.5rem] text-right whitespace-nowrap tabular-nums">${sum.toFixed(2)} €v</span>
+                    <button type="button" aria-label="Quitar ${this.escapeHTML(item.name)} del carrito" title="Quitar línea del carrito" onclick="ui.deleteFromCart('${this.escapeHTML(item.id)}')" class="min-h-[44px] min-w-[44px] border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 font-bold px-2 flex items-center justify-center rounded">🗑️</button>
                 </div>
             </div>`;
         });
@@ -914,21 +992,34 @@ Object.assign(ui, {
             <div class="mb-2">
                 ${this.renderDocTemplateBtn('DOC_9_ORDEN_ADQUISICION')}
             </div>
-            <div class="flex flex-col sm:flex-row gap-2">
-                <input type="url" id="order-drive-url" value="${this.escapeHTML(this._lastOrderDriveUrl || '')}" oninput="ui._lastOrderDriveUrl = this.value" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="https://docs.google.com/document/d/..." class="flex-1 bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono min-h-[44px]">
-                ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('order-drive-url') : ''}
-            </div>
-            <p class="text-[10px] text-slate-400">La justificación técnica de la compra se aloja en el Google Doc corporativo con permisos de lectura.</p>
+            ${(() => {
+                const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('order-drive-url', 'order-cart-perm-check') : { btn: '', checkbox: '' };
+                return `
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="url" id="order-drive-url" value="${this.escapeHTML(this._lastOrderDriveUrl || '')}" oninput="ui._lastOrderDriveUrl = this.value" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="https://docs.google.com/document/d/..." class="flex-1 bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono min-h-[44px]">
+                    ${dt.btn || ''}
+                </div>
+                <div class="mt-2">${dt.checkbox || ''}</div>`;
+            })()}
+            <p class="text-xs text-slate-400">La justificación técnica se aloja en Google Docs con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
         </div>
         `;
         
-        const actions = `<button type="button" id="btn-transmit-cart" onclick="ui.confirmCart(${total})" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">Transmitir a Finanzas</button>`;
+        const isBankruptCart = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
+        const actions = isBankruptCart
+            ? `<div class="flex flex-col sm:flex-row gap-2 w-full">
+                <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 bg-rose-950/60 border border-rose-500 text-rose-200 px-4 py-2.5 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado: Saldo ≤ 0 €v</button>
+                <button type="button" onclick="ui.closeModal(); ui.navigate('contracts');" class="min-h-[44px] bg-amber-400 text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white">🤝 Ir a Contratos</button>
+                <button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop');" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white">🔧 Vender B2B</button>
+              </div>`
+            : `<button type="button" id="btn-transmit-cart" onclick="ui.confirmCart(${total})" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">Transmitir a Finanzas</button>`;
         this.showModal("Carrito de la compra (I+D)", html, actions);
     },
 
     confirmCart(total) {
         const elUrl = document.getElementById('order-drive-url');
         if (!elUrl) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-cart-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el informe técnico (DOC_9)' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
@@ -997,11 +1088,19 @@ Object.assign(ui, {
             return this.notify("Fondos virtuales insuficientes en el saldo corporativo para autorizar esta orden.", "error");
         }
         const freeAfter = freeBal - Number(order.total || 0);
-        if (freeAfter <= 0 && !skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
-            const msg = freeBal < order.total
-                ? `Tienes ${freeBal.toFixed(2)} €v libres (descontando órdenes ya aprobadas pendientes de taller). Autorizar ${Number(order.total).toFixed(2)} €v dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará bloqueo de Números Rojos. ¿Continuar?`
-                : `Esta autorización dejará el saldo libre en 0.00 €v y activará el bloqueo de Números Rojos hasta conseguir nuevos ingresos. ¿Continuar?`;
-            return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveOrder(oid, true), 'Autorizar Igualmente');
+        if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
+            if (freeAfter <= 0) {
+                const msg = freeBal < order.total
+                    ? `Tienes ${freeBal.toFixed(2)} €v libres (descontando órdenes ya aprobadas pendientes de taller). Autorizar ${Number(order.total).toFixed(2)} €v dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará bloqueo de Números Rojos. ¿Continuar?`
+                    : `Esta autorización dejará el saldo libre en 0.00 €v y activará el bloqueo de Números Rojos hasta conseguir nuevos ingresos. ¿Continuar?`;
+                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveOrder(oid, true), 'Autorizar Igualmente', true);
+            }
+            return this.confirmAction(
+                `✓ Confirmar Autorización de Orden #${order.id}`,
+                `Vas a autorizar un gasto de ${Number(order.total).toFixed(2)} €v. Tu saldo libre pasará de ${freeBal.toFixed(2)} €v a ${freeAfter.toFixed(2)} €v. ¿Confirmar?`,
+                () => this.approveOrder(oid, true),
+                'Sí, Autorizar Orden'
+            );
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-order-' + order.id, 1500)) return;
 
@@ -1056,9 +1155,17 @@ Object.assign(ui, {
         const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         if (co.balance < price) return this.notify("Fondos virtuales insuficientes para contratar este paquete.", "error");
         const freeAfter = freeBal - price;
-        if (freeAfter <= 0 && !skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
-            const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar este pack (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (bloqueo Números Rojos). ¿Continuar?`;
-            return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveMktCamp(campId, true), 'Autorizar Pack');
+        if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
+            if (freeAfter <= 0) {
+                const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar este pack (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (bloqueo Números Rojos). ¿Continuar?`;
+                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveMktCamp(campId, true), 'Autorizar Pack', true);
+            }
+            return this.confirmAction(
+                `📢 Confirmar Pack: ${camp.packageName}`,
+                `Vas a descontar ${price.toFixed(2)} €v del saldo de la empresa. Saldo libre resultante: ${freeAfter.toFixed(2)} €v. ¿Autorizar?`,
+                () => this.approveMktCamp(campId, true),
+                'Sí, Autorizar Pack'
+            );
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-mkt-' + campId, 1500)) return;
 
@@ -1134,6 +1241,7 @@ Object.assign(ui, {
     },
 
     confirmRejectMktCamp(campId) {
+        if (this.acquireActionLock && !this.acquireActionLock('fin-reject-mkt-' + campId, 1500)) return;
         const el = document.getElementById('reject-mkt-camp-reason');
         const reason = el ? this.cleanInput(el.value) : 'Prioridad presupuestaria de la empresa';
         this.closeModal();
@@ -1263,7 +1371,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    withdrawB2BOffer(offerId) {
+    withdrawB2BOffer(offerId, skipConfirm = false) {
         if (!state.user || (this.getEffectiveRole() !== 'FINANZAS' && !state.user.admin)) {
             return this.notify("Solo el Departamento de Finanzas puede retirar ofertas del mercado B2B.", "warning");
         }
@@ -1282,6 +1390,16 @@ Object.assign(ui, {
         if (inCustoms) {
             return this.notify("No se puede retirar del mercado porque una startup ya ha adquirido este lote y está en trámite aduanero.", "error");
         }
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🗑️ Retirar Oferta B2B',
+                `¿Seguro que quieres retirar "${offer.itemName}" (${Number(offer.price).toFixed(2)} €v) del Mercado B2B y devolverla al taller?`,
+                () => this.withdrawB2BOffer(offerId, true),
+                'Sí, Retirar Oferta',
+                true
+            );
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('fin-withdraw-b2b-' + offerId, 1500)) return;
 
         offer.status = 'RETIRADO';
         offer.updatedAt = Date.now();
@@ -1474,28 +1592,39 @@ Object.assign(ui, {
         const curPhaseFin = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         const getPhaseFin = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
         const hasPendingEcoDeliverable = defsFin.some(d => d.role === 'FINANZAS' && getPhaseFin(d) === curPhaseFin && !this.isDeliverableLocked(d.key, co) && (!co.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION'));
+        const waitingCeoEcoDeliverable = defsFin.find(d => d.role === 'FINANZAS' && getPhaseFin(d) === curPhaseFin && co.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
         const isCeoViewingFin = (this.getEffectiveRole(co) === 'CEO');
 
         const isFinBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
         const finStatusBannerHtml = auxFinPillHtml + (isFinanzas ? (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-amber-950/50 border border-amber-500/60 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <span class="font-bold text-mars-yellow uppercase">👉 Tienes ${totalPendingFinCount} solicitud(es) pendiente(s) de tu firma en la Bandeja inferior.</span>
-                <span class="text-[11px] text-slate-300 font-sans">Revisa las partidas o aprueba con 1 clic para desbloquear al equipo.</span>
+                <span class="text-xs text-slate-300 font-sans">Revisa las partidas o aprueba con 1 clic para desbloquear al equipo.</span>
             </div>` : (hasPendingEcoDeliverable ? `
             <div class="mb-4 p-3.5 bg-cyan-950/30 border border-mars-cyan/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-mars-cyan uppercase block">📋 Sin compras pendientes · Tienes entregables de Economía en curso</span>
-                    <span class="text-[11px] text-slate-300 font-sans">Revisa el entregable de esta fase en Mis Entregables o controla el Libro Mayor inferior.</span>
+                    <span class="text-xs text-slate-300 font-sans">Revisa el entregable de esta fase en Entregables &amp; Dossier o controla el Libro Mayor inferior.</span>
                 </div>
                 <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase rounded">📤 Ir a Entregables ➔</button>
+            </div>` : (waitingCeoEcoDeliverable ? `
+            <div class="mb-4 p-3.5 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                <div>
+                    <span class="font-bold text-amber-300 uppercase block">⏳ ${this.escapeHTML(waitingCeoEcoDeliverable.shortName || waitingCeoEcoDeliverable.name)} enviado · Turno del CEO</span>
+                    <span class="text-xs text-slate-300 font-sans">El CEO debe visarlo para desbloquear Contratos. Si hay bloqueo prolongado, puedes reportarlo confidencialmente al Claustro.</span>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-amber-500/50 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded">📤 Ver Estado ➔</button>
+                    <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-2 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 font-bold text-xs uppercase rounded">🔒 Buzón HR (DOC_2)</button>
+                </div>
             </div>` : `
             <div class="mb-4 p-3.5 bg-emerald-950/30 border border-emerald-500/40 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-emerald-300 uppercase block">🟢 Todo al día en Finanzas (0 solicitudes pendientes)</span>
-                    <span class="text-[11px] text-slate-300 font-sans">Cuando Técnico o Marketing envíen compras o packs de campaña, aparecerán aquí para tu visto bueno.</span>
+                    <span class="text-xs text-slate-300 font-sans">Cuando Técnico o Marketing envíen compras o packs de campaña, aparecerán aquí para tu visto bueno.</span>
                 </div>
                 <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500 hover:text-black font-bold text-xs uppercase rounded">📤 Mis Entregables ➔</button>
-            </div>`)) : (totalPendingFinCount > 0 ? `
+            </div>`))) : (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-slate-900/90 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-mars-yellow uppercase block">⏳ Turno de Finanzas: ${totalPendingFinCount} solicitud(es) pendiente(s) de autorización</span>
@@ -1507,13 +1636,22 @@ Object.assign(ui, {
                 </div>
             </div>` : ''));
 
+        const committedB2C = state.getCommittedB2CBalance ? state.getCommittedB2CBalance(co) : 0;
+        const freeBalFin = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        const ledgerTotals = filteredLedger.reduce((acc, e) => {
+            const d = Number(e?.delta || 0);
+            if (d >= 0) acc.in += d;
+            else acc.out += Math.abs(d);
+            acc.net += d;
+            return acc;
+        }, { in: 0, out: 0, net: 0 });
         let pendingAuthorizationsHtml = '';
         if (isFinanzas && totalPendingFinCount > 0) {
             pendingAuthorizationsHtml = `
             <div class="terminal-border p-4 sm:p-5 mb-6 border-t-4 border-t-mars-yellow bg-slate-900 shadow-md">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 border-b border-slate-800 pb-2">
                     <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-mars-yellow animate-ping"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-mars-yellow"></span>
                         <h3 class="font-orbitron text-mars-yellow font-bold text-xs sm:text-sm uppercase tracking-tight">
                             ⚡ Bandeja de Autorización Presupuestaria (${totalPendingFinCount} pendientes)
                         </h3>
@@ -1524,6 +1662,8 @@ Object.assign(ui, {
                     ${pendingOrdersList.map(order => {
                         const isB2BBuy = order.type === 'B2B_BUY_REQUEST';
                         const itemsSummary = (order.items || []).map(i => `${this.escapeHTML(i.name)} ×${Number(i.qty) || 1}`).join(' · ');
+                        const ordTotal = Number(order.total || 0);
+                        const freeAfterOrd = freeBalFin - ordTotal;
                         return `
                         <div class="bg-black/70 border border-amber-500/50 p-3.5 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <div class="min-w-0 flex-1">
@@ -1537,16 +1677,18 @@ Object.assign(ui, {
                                     ${isB2BBuy ? `${this.escapeHTML(order.items[0]?.name || 'Pieza B2B')} (Vendedor: ${this.escapeHTML(order.sellerName || 'Otra Empresa')})` : `${(order.items || []).length} Partidas solicitadas por I+D`}
                                 </h4>
                                 ${(!isB2BBuy && itemsSummary) ? `<p class="text-[11px] text-slate-300 font-sans mt-0.5 break-words">${itemsSummary}</p>` : ''}
-                                <div class="flex items-center gap-2 mt-1">
-                                    <span class="text-mars-green font-mono font-bold text-sm">${Number(order.total).toFixed(2)} €v</span>
+                                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                    <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${ordTotal.toFixed(2)} €v</span>
+                                    <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterOrd <= 0 ? 'bg-rose-950/60 border-rose-500/60 text-rose-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterOrd.toFixed(2)} €v</span>
                                     ${order.driveUrl ? `<a href="${encodeURI(order.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''}
+                                    ${(isB2BBuy && order.sellerDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.sellerDriveUrl)) ? `<a href="${encodeURI(order.sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-amber-300 underline font-mono text-xs">[Memoria Vendedor ↗]</a>` : ''}
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
+                            <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
                                 ${isB2BBuy ? `
                                     ${isFinBankrupt
                                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
-                                        : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.4)]">[ 🤝 Aprobar Compra B2B y Bloquear en Aduana ]</button>`
+                                        : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.4)]">[ ✓ Aprobar Compra B2B ]</button>`
                                     }
                                     <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
                                         Denegar Compra B2B
@@ -1574,12 +1716,12 @@ Object.assign(ui, {
                                     </span>
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(offer.itemName)} (x${Number(offer.qty) || 1})</h4>
-                                <div class="flex items-center gap-2 mt-1">
-                                    <span class="text-mars-green font-mono font-bold text-sm">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
+                                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                    <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
                                     ${offer.driveUrl ? `<a href="${encodeURI(offer.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''}
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0 w-full md:w-auto">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
                                 <button type="button" onclick="ui.approveB2BSell('${this.escapeHTML(offer.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">
                                     Aprobar y Publicar B2B
                                 </button>
@@ -1590,21 +1732,28 @@ Object.assign(ui, {
                         </div>
                     `).join('')}
 
-                    ${pendingMktPacks.map(camp => `
+                    ${pendingMktPacks.map(camp => {
+                        const cPrice = Number(camp.price || camp.cost || 0);
+                        const freeAfterMkt = freeBalFin - cPrice;
+                        const cTitle = camp.title || camp.packageName || camp.type || 'Campaña';
+                        const cActions = Number(camp.totalActions || camp.actionsTotal || 0);
+                        return `
                         <div class="bg-black/70 border border-amber-500/50 p-3.5 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2 mb-1 flex-wrap">
                                     <span class="px-2 py-0.5 text-[10px] font-black uppercase rounded bg-yellow-950 text-mars-yellow border border-yellow-500">
                                         📢 SOLICITUD PACK MARKETING
                                     </span>
+                                    ${cActions > 0 ? `<span class="text-[11px] font-mono text-mars-cyan">${cActions} acciones</span>` : ''}
                                 </div>
-                                <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(camp.packageName || camp.type || 'Campaña')}</h4>
-                                <div class="flex items-center gap-2 mt-1">
-                                    <span class="text-mars-green font-mono font-bold text-sm">${Number(camp.price || camp.cost || 0).toFixed(2)} €v</span>
+                                <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(cTitle)}</h4>
+                                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                    <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${cPrice.toFixed(2)} €v</span>
+                                    <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterMkt <= 0 ? 'bg-rose-950/60 border-rose-500/60 text-rose-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterMkt.toFixed(2)} €v</span>
                                     ${camp.driveUrl ? `<a href="${encodeURI(camp.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ROI ↗]</a>` : ''}
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0 w-full md:w-auto">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
                                 ${isFinBankrupt
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
                                     : `<button type="button" onclick="ui.approveMktPackage('${this.escapeHTML(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">Autorizar Pack</button>`
@@ -1613,25 +1762,14 @@ Object.assign(ui, {
                                     Denegar Pack
                                 </button>
                             </div>
-                        </div>
-                    `).join('')}
+                        </div>`;
+                    }).join('')}
                 </div>
             </div>`;
         }
 
-        const debtAlertHtml = co.balance <= 0 ? `
-        <div class="terminal-border bg-red-950/40 border-2 border-red-500/80 p-4 mb-6 text-red-200 shadow-[0_0_15px_rgba(255,0,0,0.2)] animate-pulse">
-            <div class="flex items-center gap-3">
-                <span class="text-2xl">🚨</span>
-                <div>
-                    <h4 class="font-orbitron font-bold text-red-400 text-xs sm:text-sm uppercase tracking-wide">${co.balance < 0 ? 'DESCUBIERTO EN TESORERÍA // DEUDA CORPORATIVA VIRTUAL' : 'TESORERÍA A CERO (0.00 €v) // GASTOS BLOQUEADOS'}</h4>
-                    <p class="text-xs text-red-200 mt-0.5">La startup presenta un saldo de <strong class="text-white font-mono">${Number(co.balance).toFixed(2)} €v</strong>. Las compras, órdenes, I+D y campañas están bloqueadas hasta recuperar liquidez (&gt; 0 €v) mediante <strong>Contratos</strong>, <strong>Patrocinios</strong> o ventas en el <strong>Mercado B2B</strong>.</p>
-                </div>
-            </div>
-        </div>` : '';
+        const debtAlertHtml = '';
 
-        const committedB2C = state.getCommittedB2CBalance ? state.getCommittedB2CBalance(co) : 0;
-        const freeBalFin = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         const ledgerFilterChipsHtml = [
             { id: 'ALL', label: 'Todos' },
             { id: 'INGRESOS', label: 'Ingresos +' },
@@ -1653,14 +1791,15 @@ Object.assign(ui, {
             <!-- Columna Principal: Balance, KPIs y Ledger Inmutable -->
             <div class="lg:col-span-12 space-y-6">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="terminal-border bg-mars-card p-4 border-t-2 ${co.balance < 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
-                        <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">${co.balance < 0 ? 'Deuda Virtual' : 'Saldo Disponible'}</span>
-                        <p class="text-lg sm:text-xl font-orbitron font-black ${co.balance < 0 ? 'text-rose-400 animate-pulse' : 'text-mars-green'}">${Number(co.balance).toFixed(2)} €v</p>
+                    <div class="terminal-border bg-mars-card p-4 border-t-4 ${freeBalFin <= 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
+                        <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">${freeBalFin <= 0 ? '⚠️ Saldo Libre Real (Crítico)' : 'Saldo Libre Real'}</span>
+                        <p class="text-xl sm:text-2xl font-orbitron font-black ${freeBalFin <= 0 ? 'text-rose-400' : 'text-mars-green'}">${freeBalFin.toFixed(2)} €v</p>
+                        <span class="text-[11px] text-slate-400 font-mono block mt-0.5">Contable: ${Number(co.balance).toFixed(2)} €v</span>
                     </div>
                     <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-yellow text-center">
                         <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Comprometido en Taller</span>
                         <p class="text-lg sm:text-xl font-orbitron font-black text-mars-yellow">${committedB2C.toFixed(2)} €v</p>
-                        <span class="text-[10px] text-slate-300 font-mono block mt-0.5">Libre real: <strong class="${freeBalFin <= 0 ? 'text-rose-400' : 'text-mars-cyan'}">${freeBalFin.toFixed(2)} €v</strong></span>
+                        <span class="text-[10px] text-slate-400 font-mono block mt-0.5">Reservado para compras I+D</span>
                     </div>
                     <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan text-center">
                         <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Coste Operativo Neto</span>
@@ -1676,19 +1815,39 @@ Object.assign(ui, {
                             <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-tighter">Historial de Cobros y Pagos</h3>
                             <p class="text-xs text-slate-300 uppercase mt-0.5">Movimientos de €v ordenados cronológicamente (del más reciente al más antiguo).</p>
                         </div>
-                        <span class="text-xs bg-slate-800 text-slate-200 font-mono px-2.5 py-1 border border-slate-700">${filteredLedger.length}/${co.ledger.length} Movimientos</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs bg-slate-800 text-slate-200 font-mono px-2.5 py-1 border border-slate-700">${filteredLedger.length}/${co.ledger.length} Movimientos</span>
+                            <button type="button" onclick="ui.exportLedgerSheets('tsv')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📊 Copiar para Sheets</button>
+                            <button type="button" onclick="ui.exportLedgerSheets('csv')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-600 text-slate-200 hover:border-white text-xs font-bold uppercase rounded transition-colors">⬇️ CSV</button>
+                        </div>
                     </div>
                     <div class="flex flex-wrap gap-1.5 mb-3">
                         ${ledgerFilterChipsHtml}
                     </div>
-                    <div class="max-h-80 overflow-x-auto overflow-y-auto pr-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/50 border border-slate-800 px-3 py-2 rounded mb-3 text-xs font-mono">
+                        <span class="text-mars-green">Ingresos (+): <strong>+${ledgerTotals.in.toFixed(2)} €v</strong></span>
+                        <span class="text-mars-magenta">Gastos (-): <strong>-${ledgerTotals.out.toFixed(2)} €v</strong></span>
+                        <span class="${ledgerTotals.net >= 0 ? 'text-mars-cyan' : 'text-rose-400'}">Neto filtro: <strong>${ledgerTotals.net >= 0 ? '+' : ''}${ledgerTotals.net.toFixed(2)} €v</strong></span>
+                    </div>
+                    <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto pr-1">
+                        ${visibleLedger.map(entry => `
+                            <div class="bg-black/60 border border-slate-800 p-2.5 rounded flex justify-between items-center gap-2 text-xs">
+                                <div class="min-w-0 flex-1">
+                                    <span class="text-white font-bold block break-words">${this.escapeHTML(entry.concept)}</span>
+                                    <span class="text-xs text-slate-400 font-mono">${this.escapeHTML(entry.date)} · ${this.escapeHTML(entry.dept)}</span>
+                                </div>
+                                <span class="font-mono font-bold whitespace-nowrap tabular-nums shrink-0 ${entry.delta >= 0 ? 'text-mars-green' : 'text-mars-magenta'}">${entry.delta >= 0 ? '+' : ''}${Number(entry.delta).toFixed(2)} €v</span>
+                            </div>
+                        `).join('') || `<p class="text-center py-4 text-slate-300 italic text-xs">No hay movimientos registrados con este filtro.</p>`}
+                    </div>
+                    <div class="hidden sm:block max-h-80 overflow-x-auto overflow-y-auto pr-1">
                         <table class="w-full text-left text-xs font-mono whitespace-nowrap min-w-max">
                             <thead class="text-slate-300 uppercase border-b border-slate-700 sticky top-0 bg-mars-card">
                                 <tr>
                                     <th class="py-2 pr-3">Fecha</th>
                                     <th class="pr-3">Concepto</th>
                                     <th class="pr-3">Dpto</th>
-                                    <th class="text-right">Delta</th>
+                                    <th class="text-right">Importe (+/-)</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -2002,16 +2161,30 @@ Object.assign(ui, {
                         <span>Saldo Libre Real (tras pedidos ya aprobados):</span>
                         <span class="text-mars-cyan font-bold">${((typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0)).toFixed(2)} €v</span>
                     </div>
+                    ${(() => {
+                        const fb = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+                        const afterFb = fb - Number(order.total || 0);
+                        return `
+                        <div class="flex justify-between items-center text-[11px] font-mono pt-1 border-t border-slate-800/80">
+                            <span class="text-slate-300">Saldo libre tras aprobar:</span>
+                            <span id="order-review-after-badge" data-free="${fb.toFixed(2)}" class="font-bold ${afterFb <= 0 ? 'text-rose-400' : 'text-mars-green'}">${afterFb.toFixed(2)} €v</span>
+                        </div>`;
+                    })()}
                 </div>
                 <div id="order-partial-justification-block" class="hidden space-y-2 p-3 bg-amber-950/40 border border-amber-500/50 rounded">
                     <span class="text-amber-400 font-bold uppercase block">⚠️ Aprobación Parcial / Partidas Descartadas</span>
                     <p class="text-[11px] text-slate-300 font-sans leading-relaxed">
                         Has desmarcado una o más partidas. Para cumplir con la política Zero-Text, adjunta el enlace a un Google Doc explicando qué partidas se autorizan, cuáles se descartan y por qué:
                     </p>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="order-partial-drive-url" placeholder="https://docs.google.com/document/d/..." class="flex-1 min-h-[44px] bg-slate-900 border border-amber-400 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('order-partial-drive-url') : ''}
-                    </div>
+                    ${(() => {
+                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('order-partial-drive-url', 'order-partial-perm-check') : { btn: '', checkbox: '' };
+                        return `
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="order-partial-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-amber-400 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono">
+                            ${dt.btn || ''}
+                        </div>
+                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                    })()}
                 </div>
             </div>
         `;
@@ -2038,6 +2211,13 @@ Object.assign(ui, {
         });
         const badge = document.getElementById('order-review-total-badge');
         if (badge) badge.textContent = `${total.toFixed(2)} €v`;
+        const afterBadge = document.getElementById('order-review-after-badge');
+        if (afterBadge) {
+            const fb = parseFloat(afterBadge.getAttribute('data-free') || '0') || 0;
+            const after = fb - total;
+            afterBadge.textContent = `${after.toFixed(2)} €v`;
+            afterBadge.className = `font-bold ${after <= 0 ? 'text-rose-400' : 'text-mars-green'}`;
+        }
 
         const justBlock = document.getElementById('order-partial-justification-block');
         if (justBlock) {
@@ -2085,6 +2265,7 @@ Object.assign(ui, {
             }
 
             if (rejectedItems.length > 0) {
+                if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-partial-perm-check')) return;
                 const elDrive = document.getElementById('order-partial-drive-url');
                 const urlCheck = this.validateStudentDriveUrl
                     ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la justificación parcial en Docs' })
@@ -2099,7 +2280,7 @@ Object.assign(ui, {
                 const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar esta orden (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (riesgo de Números Rojos). ¿Continuar?`;
                 return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => {
                     this.confirmReviewOrderFinanzas(orderId, { approvedItems, rejectedItems, newTotal, partialDriveUrl });
-                }, 'Autorizar Orden');
+                }, 'Autorizar Orden', true);
             }
         }
         if (co.balance < newTotal) {
@@ -2161,10 +2342,15 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label for="reject-order-drive-url" class="text-mars-cyan font-bold uppercase block mb-1">Enlace a Google Docs con Justificación (Opcional)</label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="reject-order-drive-url" placeholder="Opcional: https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('reject-order-drive-url') : ''}
-                    </div>
+                    ${(() => {
+                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('reject-order-drive-url', 'reject-order-perm-check') : { btn: '', checkbox: '' };
+                        return `
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="reject-order-drive-url" placeholder="Opcional: https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono">
+                            ${dt.btn || ''}
+                        </div>
+                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                    })()}
                 </div>
             </div>
         `;
@@ -2185,6 +2371,7 @@ Object.assign(ui, {
         const rawDrive = elDrive ? this.cleanInput(elDrive.value).trim() : '';
         let safeDriveUrl = '';
         if (rawDrive) {
+            if (this.requireDrivePermCheck && !this.requireDrivePermCheck('reject-order-perm-check')) return;
             const urlCheck = this.validateStudentDriveUrl
                 ? this.validateStudentDriveUrl(rawDrive, elDrive, { required: false, label: 'la justificación de denegación en Docs' })
                 : { valid: true, url: rawDrive };
@@ -2238,9 +2425,17 @@ Object.assign(ui, {
         }
         const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         const freeAfter = freeBal - price;
-        if (freeAfter <= 0 && !skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
-            const msg = `Autorizar esta compra B2B (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos. ¿Continuar?`;
-            return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveB2BBuyByFinanzas(orderId, true), 'Sí, Aprobar y Bloquear');
+        if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
+            if (freeAfter <= 0) {
+                const msg = `Autorizar esta compra B2B (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos. ¿Continuar?`;
+                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveB2BBuyByFinanzas(orderId, true), 'Sí, Aprobar y Bloquear', true);
+            }
+            return this.confirmAction(
+                '🤝 Confirmar Compra B2B',
+                `Vas a autorizar la compra B2B de "${offer.itemName}" por ${price.toFixed(2)} €v y enviarla a Aduana. Saldo libre resultante: ${freeAfter.toFixed(2)} €v. ¿Confirmar?`,
+                () => this.approveB2BBuyByFinanzas(orderId, true),
+                'Sí, Aprobar Compra B2B'
+            );
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-b2bbuy-' + orderId, 1500)) return;
 

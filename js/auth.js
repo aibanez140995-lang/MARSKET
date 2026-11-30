@@ -612,7 +612,7 @@ const auth = (function() {
                 'tech': { id: 'tech', label: '🧪 Banco I+D' },
                 'tech_workshop': { id: 'tech_workshop', label: '🔧 Taller', badge: 'badge-workshop' },
                 'market': { id: 'market', label: '🛒 SUPER-MARSKET', badge: 'badge-market' },
-                'brand': { id: 'brand', label: '🎨 Marca & MKT' },
+                'brand': { id: 'brand', label: '🎨 Marca & MKT', badge: 'badge-brand' },
                 'campaigns': { id: 'campaigns', label: '📢 Campañas', badge: 'badge-campaigns' },
                 'cart': { id: 'cart', label: '📦 Taller Ensamble', badge: 'badge-cart' },
                 'ailog': { id: 'ailog', label: '🤖 Bitácora IA', badge: 'badge-ailog' },
@@ -644,7 +644,7 @@ const auth = (function() {
                 return `
                 <button type="button" role="tab" data-tab-id="${t.id}" onclick="ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
                     ${t.label}
-                    ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full animate-pulse">0</span>` : ''}
+                    ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
                 </button>`;
             }).join('');
         },
