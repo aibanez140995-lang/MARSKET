@@ -1618,8 +1618,48 @@ const state = {
             co.brandUpdatedAt = Number(co.brandUpdatedAt) || 0;
             co.sponsorAwarded = co.sponsorAwarded || null;
             co.marketingCampaigns = Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : [];
+            const mktTariffAdjMap = {
+                'MK-HYB': { oldPrice: 450, newPrice: 375 },
+                'MK-SUP': { oldPrice: 750, newPrice: 550 }
+            };
+            let mktTariffLedgerUpdated = false;
             co.marketingCampaigns.forEach(c => {
-                if (c && Array.isArray(c.executedActions)) {
+                if (!c) return;
+                const tInfo = mktTariffAdjMap[c.packageId];
+                if (tInfo && Number(c.price) === tInfo.oldPrice) {
+                    const adjNow = Date.now();
+                    if (c.status === 'PENDIENTE_FINANZAS') {
+                        c.originalPrice = tInfo.oldPrice;
+                        c.price = tInfo.newPrice;
+                        c.priceAdjustedV2089 = true;
+                        c.updatedAt = adjNow;
+                        co.updatedAt = adjNow;
+                    } else if (c.status === 'ACTIVO') {
+                        const diff = tInfo.oldPrice - tInfo.newPrice;
+                        const adjTxId = 'MKT-ADJ-' + String(c.id || c.packageId);
+                        co.ledger = Array.isArray(co.ledger) ? co.ledger : [];
+                        const alreadyRefunded = co.ledger.some(tx => tx && (tx.id === adjTxId || tx.tx_id === adjTxId));
+                        if (!alreadyRefunded && diff > 0) {
+                            co.ledger.unshift({
+                                id: adjTxId,
+                                tx_id: adjTxId,
+                                date: new Date().toLocaleString(),
+                                concept: `[AJUSTE TARIFA AEE] Devolución diferencia ${c.packageName || c.packageId} (${tInfo.oldPrice} → ${tInfo.newPrice} €v)`,
+                                dept: 'MARKETING',
+                                delta: diff,
+                                timestamp: adjNow,
+                                final: 0
+                            });
+                            mktTariffLedgerUpdated = true;
+                        }
+                        c.originalPrice = tInfo.oldPrice;
+                        c.price = tInfo.newPrice;
+                        c.priceAdjustedV2089 = true;
+                        c.updatedAt = adjNow;
+                        co.updatedAt = adjNow;
+                    }
+                }
+                if (Array.isArray(c.executedActions)) {
                     c.executedActions.forEach(act => {
                         if (act) {
                             if (!act.status) act.status = 'VALIDADO_CEO';
@@ -1631,6 +1671,12 @@ const state = {
                     });
                 }
             });
+            if (mktTariffLedgerUpdated && typeof this.recalculateBalance === 'function') {
+                this.recalculateBalance(co);
+                if (co.ledger[0] && String(co.ledger[0].id || '').startsWith('MKT-ADJ-')) {
+                    co.ledger[0].final = co.balance;
+                }
+            }
             co.inactivityReports = Array.isArray(co.inactivityReports) ? co.inactivityReports : [];
             co.sponsorData = co.sponsorData || { name: null, tier: null, amount: 0, date: null, logo: null };
             if (co.sponsorAwarded && !co.sponsorData.tier) {

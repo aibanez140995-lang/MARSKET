@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.88) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.89) ---
 
-const APP_VERSION = "2.0.88";
+const APP_VERSION = "2.0.89";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -694,7 +694,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         phase: 'III',
         company: 'Meta / Google Marketing',
         title: 'Campaña de Alto Impacto Auditada',
-        requirements: 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (450 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.',
+        requirements: 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (375 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.',
         reward: 90,
         penalty: 30,
         verification: 'Aprobación de la Ficha Técnica de Campaña por el docente de Marketing.',
@@ -1277,8 +1277,8 @@ const DELIVERABLES_DEF = [
 const MARKETING_PACKAGES = Object.freeze([
     { id: 'MK-SAT', name: 'Pack Satélite', type: '100% Online', price: 200, actions: 3, desc: 'Alcance digital rápido (Redes sociales, Banners, Mailing).' },
     { id: 'MK-TRA', name: 'Prensa Tradicional', type: '100% Físico', price: 300, actions: 3, desc: 'Impacto tangible (Diseño de pósters, flyers físicos, prensa).' },
-    { id: 'MK-HYB', name: 'Despegue Híbrido', type: 'Mixto Básico', price: 450, actions: 4, desc: 'Estrategia estándar (2 Acciones Online + 2 Físicas).' },
-    { id: 'MK-SUP', name: 'Cobertura Supernova', type: 'Premium', price: 750, actions: 6, desc: 'Saturación publicitaria máxima. Requiere fuerte justificación financiera.' }
+    { id: 'MK-HYB', name: 'Despegue Híbrido', type: 'Mixto Básico', price: 375, actions: 4, desc: 'Estrategia estándar (2 Acciones Online + 2 Físicas).' },
+    { id: 'MK-SUP', name: 'Cobertura Supernova', type: 'Premium', price: 550, actions: 6, desc: 'Saturación publicitaria máxima. Requiere fuerte justificación financiera.' }
 ]);
 
 const FORBIDDEN_WORDS = [
@@ -1341,6 +1341,18 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.89",
+      date: "2026-12-01",
+      title: "Ajuste Oficial de Tarifas en Campañas de Marketing",
+      items: [
+        "Nuevas Tarifas de Campañas (js/config.js): Ajustado el pack «Despegue Híbrido» (MK-HYB) de 450 €v a 375 €v y «Cobertura Supernova» (MK-SUP) de 750 €v a 550 €v, actualizando también el requisito del contrato comercial F3-C05.",
+        "Regularización Automática Retroactiva (js/state.js): Si alguna empresa ya había solicitado un paquete pendiente de Finanzas se actualiza directamente a la nueva tarifa; si ya lo tenía activo y cobrado, se ajusta el precio y se abona automáticamente la diferencia (+75 €v / +200 €v) en el Libro Mayor sin duplicados."
+      ],
+      highlights: [
+        { type: "MARKETING & ECONOMÍA", text: "Despegue Híbrido a 375 €v y Cobertura Supernova a 550 €v con devolución automática si ya estaba contratado." }
+      ]
+    },
     {
       version: "2.0.88",
       date: "2026-12-01",
