@@ -148,7 +148,9 @@ Object.assign(ui, {
             const hasActiveDelivery = Boolean(rawDoc && st !== 'DRAFT_TECNICO');
 
             let deadlineText = 'Pendiente';
-            if (!hasActiveDelivery || !safeUrl) {
+            if (isObj && rawDoc?.returnByTeacher && (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO')) {
+                deadlineText = (deadlineTs < 9999999999999 && Date.now() > deadlineTs) ? 'Fuera de plazo (Subsanación)' : 'En subsanación';
+            } else if (!hasActiveDelivery || !safeUrl) {
                 deadlineText = (deadlineTs < 9999999999999 && Date.now() > deadlineTs) ? 'Vencido sin entregar' : 'Pendiente';
             } else if (deadlineTs >= 9999999999999) {
                 deadlineText = 'Sin límite';
@@ -193,7 +195,7 @@ Object.assign(ui, {
 
         const rowsHtml = rows.map((r, i) => {
             const stColor = r.delivered ? '#059669' : (r.statusText === 'Pendiente' || r.statusText === 'Pendiente (0/4)' ? '#dc2626' : '#d97706');
-            const dlColor = r.deadlineText === 'En plazo' ? '#059669' : ((r.deadlineText === 'Fuera de plazo' || r.deadlineText === 'Vencido sin entregar') ? '#dc2626' : '#475569');
+            const dlColor = r.deadlineText === 'En plazo' ? '#059669' : ((r.deadlineText.startsWith('Fuera de plazo') || r.deadlineText === 'Vencido sin entregar') ? '#dc2626' : '#475569');
             let linksHtml = '<span style="color:#94a3b8; font-style:italic;">Sin enlace</span>';
             if (opt.isPress && r.extraLinks.length > 0) {
                 linksHtml = r.extraLinks.map(p => {

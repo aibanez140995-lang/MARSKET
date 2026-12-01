@@ -476,14 +476,22 @@ const ui = {
 
     renderLogin() {
         this.current = 'login';
+        if (typeof this.setOfflineContainment === 'function') this.setOfflineContainment(false);
         this.render();
     },
 
     setOfflineContainment(isOffline) {
         const overlay = document.getElementById('hud-offline-containment');
-        const mainContainer = document.querySelector('body > div');
+        const loginScreen = document.getElementById('login-screen');
+        const mainContainer = document.getElementById('app-container');
+        if (loginScreen) {
+            loginScreen.removeAttribute('inert');
+            loginScreen.classList.remove('pointer-events-none', 'select-none');
+        }
+        const isLoginActive = !state?.user || this.current === 'login' || (loginScreen && !loginScreen.classList.contains('hidden'));
+        const effectiveOffline = Boolean(isOffline && !isLoginActive);
         if (!overlay) return;
-        if (isOffline) {
+        if (effectiveOffline) {
             overlay.classList.remove('hidden');
             if (mainContainer) {
                 mainContainer.setAttribute('inert', '');
@@ -2983,9 +2991,10 @@ const ui = {
         const effectiveRole = isUnassignedAux ? 'AUXILIAR' : role;
         const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         const getPhaseFor = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+        const getDlDateFor = (d) => d ? (state.data.config?.deliverableSchedule?.[d.key]?.deadline || state.data.config?.deadlines?.[d.key] || d.defaultDate || null) : null;
         const getDlTs = (d) => {
             if (typeof this.getDeliverableDeadlineTs === 'function') return this.getDeliverableDeadlineTs(d.key);
-            const rawDl = state.data.config?.deadlines?.[d.key] || d.defaultDate || '2099-12-31';
+            const rawDl = getDlDateFor(d) || '2099-12-31';
             return new Date(rawDl).getTime() || Number.MAX_SAFE_INTEGER;
         };
 
@@ -2998,11 +3007,16 @@ const ui = {
 
         const pendingDocs = roleDefs
             .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO')
-            .sort((a, b) => getDlTs(a) - getDlTs(b));
+            .sort((a, b) => {
+                const aRet = co?.deliverables?.[a.key]?.returnByTeacher ? 1 : 0;
+                const bRet = co?.deliverables?.[b.key]?.returnByTeacher ? 1 : 0;
+                if (aRet !== bRet) return bRet - aRet;
+                return getDlTs(a) - getDlTs(b);
+            });
 
         const nextPending = pendingDocs[0];
-        const dlDate = nextPending ? (state.data.config?.deadlines?.[nextPending.key] || nextPending.defaultDate) : null;
-        const dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
+        const dlDate = getDlDateFor(nextPending);
+        let dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
         const coName = co?.name || 'TU EMPRESA';
 
         let missionLabel = `Próximo Entregable (${effectiveRole.replace('_', ' ')})`;
@@ -3020,6 +3034,8 @@ const ui = {
                 directActionLabel = '⚡ Ver Expediente ➔';
             } else if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
                 const firstRet = sum.teacherReturnedDefs[0];
+                const retDlDate = firstRet ? getDlDateFor(firstRet) : null;
+                dlBadge = retDlDate ? this.getDeadlineStatus(retDlDate) : null;
                 missionLabel = 'Subsanación docente';
                 missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa (DOC_15)';
                 directActionView = 'dashboard';

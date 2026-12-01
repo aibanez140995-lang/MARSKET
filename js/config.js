@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.86) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.87) ---
 
-const APP_VERSION = "2.0.86";
+const APP_VERSION = "2.0.87";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,18 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.87",
+      date: "2026-12-01",
+      title: "Fix de Plazos en Subsanaciones y Desbloqueo de Login en Chromebooks",
+      items: [
+        "Plazos en Subsanaciones Docentes (js/ui-core.js, js/ui-docente-eval.js): La Brújula superior («HOY TE TOCA») y la Tabla de Entregas evalúan ahora la fecha límite real del entregable devuelto para subsanar, mostrando «PLAZO EXPIRADO» / «Fuera de plazo (Subsanación)» cuando ya ha vencido.",
+        "Desbloqueo de Login y Reintentar Conexión (js/ui-core.js, js/state.js, index.html): Corregido el selector del bloqueo offline para que nunca desactive el acceso (#login-screen); el botón «Reintentar conexión» realiza una sonda rápida directa de 6 s y se añade acceso directo «Volver al Login»."
+      ],
+      highlights: [
+        { type: "AULA & CHROMEBOOK", text: "Subsanaciones fuera de plazo bien etiquetadas y acceso al Login nunca bloqueado por microcortes." }
+      ]
+    },
     {
       version: "2.0.86",
       date: "2026-12-01",

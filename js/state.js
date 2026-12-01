@@ -4298,24 +4298,50 @@ const state = {
     },
 
     async retryCloudConnection() {
+        if (!this.user) {
+            this.setOfflineContainment(false);
+            return true;
+        }
         const btn = typeof document !== 'undefined' ? document.getElementById('btn-offline-retry') : null;
         const origText = btn ? btn.textContent : '';
         if (btn) {
             btn.disabled = true;
             btn.textContent = '[ ⏳ CONECTANDO... ]';
         }
+        let failReason = '';
         try {
             this.consecutiveNetworkFailures = 0;
-            const ok = await this.fetchFromCloud(true);
-            if (ok && this.verifySessionIntegrity(this.data)) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const tId = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
+            let probeOk = false;
+            try {
+                const res = await fetch('/api/state?action=fast_version&_t=' + Date.now(), {
+                    cache: 'no-store',
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                if (res.ok || res.status === 304) {
+                    probeOk = true;
+                } else {
+                    failReason = `HTTP ${res.status}`;
+                }
+            } catch (e) {
+                failReason = e?.name === 'AbortError' ? 'Tiempo de espera agotado' : 'Sin respuesta del servidor';
+            } finally {
+                if (tId) clearTimeout(tId);
+            }
+
+            if (probeOk) {
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
                 this.setOfflineContainment(false);
                 if (this.user && typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                     ui.notify('✅ Conexión con el servidor restablecida.', 'success');
                 }
+                this.fetchFromCloud(true).catch(() => {});
                 return true;
             }
             if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
-                ui.notify('⚠️ El servidor aún no responde. Comprueba la Wi-Fi o pulsa Recargar página.', 'warning');
+                ui.notify(`⚠️ El servidor aún no responde (${failReason || 'red'}). Comprueba la Wi-Fi o pulsa Recargar página.`, 'warning');
             }
             return false;
         } finally {
