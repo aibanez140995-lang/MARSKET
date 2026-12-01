@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.84) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.85) ---
 
-const APP_VERSION = "2.0.84";
+const APP_VERSION = "2.0.85";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.85",
+      date: "2026-12-01",
+      title: "Hotfix Sala de Mando (CEO) y Contratos & Patrocinios",
+      items: [
+        "Sala de Mando y Contratos (js/ui-empresa-core.js): Corregidas dos variables fuera de ámbito introducidas en v2.0.84 (el contador de Finanzas en el Pulso Departamental y el Saldo Libre Real en la alerta de contratos), restaurando ambas vistas al 100% y verificando todas las pantallas de los 6 roles en ejecución."
+      ],
+      highlights: [
+        { type: "HOTFIX", text: "Restauradas al 100% la Sala de Mando del CEO y la pestaña Contratos & Patrocinios en todos los perfiles." }
+      ]
+    },
     {
       version: "2.0.84",
       date: "2026-11-30",

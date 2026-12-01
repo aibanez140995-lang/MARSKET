@@ -1608,7 +1608,10 @@ Object.assign(ui, {
             ${typeof this.renderContestDashboardBanner === 'function' ? this.renderContestDashboardBanner(co) : ''}
             ${(() => {
                 const tecOrders = (co.orders || []).filter(o => o.type !== 'MARKETING' && o.status === 'PENDIENTE_FINANZAS').length;
-                const finPend = pendingOrdersCount + pendingB2BSalesCount + pendingMktPacksCount;
+                const finPendOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
+                const finPendB2B = (state.data?.b2bMarket || []).filter(o => o && o.sellerCoId === state.user?.coId && o.status === 'PENDIENTE_FINANZAS').length;
+                const finPendMkt = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
+                const finPend = finPendOrders + finPendB2B + finPendMkt;
                 const mktPend = pendingMktActions + (pendingSlogan ? 1 : 0);
                 const opsOrders = (co.orders || []).filter(o => o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE').length;
                 const opsAi = (co.aiPrompts || []).filter(p => p.status === 'PENDIENTE_VALIDACION').length;
@@ -3959,6 +3962,7 @@ Object.assign(ui, {
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         ${catalogForPhase.map(c => {
+                            const freeContractBal = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
                             const isThisSigned = signedForTab && signedForTab.contractId === c.id;
                             const hasOtherSigned = signedForTab && signedForTab.contractId !== c.id;
 
