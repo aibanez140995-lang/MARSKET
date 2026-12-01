@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.85) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.86) ---
 
-const APP_VERSION = "2.0.85";
+const APP_VERSION = "2.0.86";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.86",
+      date: "2026-12-01",
+      title: "Persistencia de Encuadre «Imagen real completa» en «Órbita.»",
+      items: [
+        "«Órbita.» Digital (js/state.js): Añadido el campo imageFit en normalizeNewsItem() para que la sincronización en la nube conserve el modo «Imagen real completa» (contain) sin revertirse a recortado (cover)."
+      ],
+      highlights: [
+        { type: "ÓRBITA.", text: "Las noticias guardadas con «Imagen real completa» mantienen su encuadre tras sincronizar con la nube." }
+      ]
+    },
     {
       version: "2.0.85",
       date: "2026-12-01",

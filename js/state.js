@@ -876,6 +876,7 @@ const state = {
             subtitleEn: String(item.subtitleEn || ''),
             bodyEn: String(item.bodyEn || ''),
             imageUrl: item.imageUrl || null,
+            imageFit: item.imageFit === 'contain' ? 'contain' : 'cover',
             sourceName: String(item.sourceName || item.author || 'Órbita.'),
             sourceUrl: item.sourceUrl || '',
             marsketImpact: String(item.marsketImpact || ''),
