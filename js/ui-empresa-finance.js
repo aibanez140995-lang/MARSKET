@@ -43,8 +43,8 @@ Object.assign(ui, {
             cleanCell(e.date || ''),
             cleanCell(e.dept || ''),
             cleanCell(e.concept || ''),
-            Number(e.delta || 0).toFixed(2).replace('.', mode === 'csv' ? ',' : '.'),
-            Number(e.final || 0).toFixed(2).replace('.', mode === 'csv' ? ',' : '.')
+            Number(e.delta || 0).toFixed(2).replace('.', ','),
+            Number(e.final || 0).toFixed(2).replace('.', ',')
         ].join(sep));
         // Fila TOTAL deliberadamente en blanco (sin fórmulas preconstruidas para trabajo curricular de Economía)
         const totalBlankRow = [cleanCell('TOTAL'), '', '', '', ''].join(sep);
@@ -559,7 +559,7 @@ Object.assign(ui, {
                                 ${(order.items || []).map(it => `
                                     <div class="flex justify-between text-xs ${it.executed ? 'text-emerald-300' : 'text-slate-300'} gap-2">
                                         <span class="break-words">${it.executed ? '✓ ' : (isApproved && order.partialExecuted ? '⏳ ' : '')}${this.escapeHTML(it.name)} (x${Number(it.qty) || 1})</span>
-                                        <span class="font-mono text-white shrink-0">${Number(it.price).toFixed(2)} €v</span>
+                                        <span class="font-mono text-white shrink-0">${((Number(it.price) || 0) * (Number(it.qty) || 1)).toFixed(2)} €v</span>
                                     </div>
                                 `).join('')}
                                 ${(order.rejectedItems && order.rejectedItems.length > 0) ? `
@@ -568,7 +568,7 @@ Object.assign(ui, {
                                         ${order.rejectedItems.map(rit => `
                                             <div class="flex justify-between text-[11px] text-rose-400/80 line-through">
                                                 <span>${this.escapeHTML(rit.name)} (x${Number(rit.qty) || 1})</span>
-                                                <span class="font-mono">${Number(rit.price).toFixed(2)} €v</span>
+                                                <span class="font-mono">${((Number(rit.price) || 0) * (Number(rit.qty) || 1)).toFixed(2)} €v</span>
                                             </div>
                                         `).join('')}
                                     </div>
@@ -864,6 +864,12 @@ Object.assign(ui, {
             { id: 'OPERACIONES', label: 'TALLER' }
         ].map(b => `<button type="button" role="tab" aria-selected="${deptFilter === b.id}" onclick="ui.setOrdersDeptFilter('${b.id}')" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase transition-colors whitespace-nowrap ${deptFilter === b.id ? 'bg-mars-yellow text-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">${b.label}</button>`).join('');
 
+        allUnifiedItems.sort((a, b) => {
+            const ta = Number(a.timestamp) || Date.parse(a.date || '') || 0;
+            const tb = Number(b.timestamp) || Date.parse(b.date || '') || 0;
+            return tb - ta;
+        });
+
         const hiddenOrdersCount = Math.max(0, allUnifiedItems.length - visibleLimit);
         let ordersListHtml = allUnifiedItems.length === 0
             ? `<div class="terminal-border bg-slate-950 p-6 my-2 text-center border-dashed border-mars-cyan/40">
@@ -933,7 +939,7 @@ Object.assign(ui, {
             </div>
         </div>`;
 
-        wrapper.innerHTML = crisisHtml + kpisHtml + bovedaSection;
+        wrapper.innerHTML = ((effectiveRole === 'TECNICO' && typeof this.renderTechOpsFlowMap === 'function') ? this.renderTechOpsFlowMap(co, 2) : '') + crisisHtml + kpisHtml + bovedaSection;
         el.appendChild(wrapper);
     },
 
@@ -1596,11 +1602,15 @@ Object.assign(ui, {
         const isCeoViewingFin = (this.getEffectiveRole(co) === 'CEO');
 
         const isFinBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
-        const finStatusBannerHtml = auxFinPillHtml + (isFinanzas ? (totalPendingFinCount > 0 ? `
+        const finStatusBannerHtml = auxFinPillHtml + (isFinanzas ? (totalPendingFinCount > 0 ? (isFinBankrupt ? `
+            <div class="mb-4 p-3.5 bg-rose-950/60 border border-rose-500/70 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                <span class="font-bold text-rose-300 uppercase">🔒 Tienes ${totalPendingFinCount} solicitud(es) en espera, pero las compras están bloqueadas por Números Rojos (≤ 0 €v).</span>
+                <span class="text-xs text-slate-300 font-sans">Recupera liquidez antes de poder autorizar gastos.</span>
+            </div>` : `
             <div class="mb-4 p-3.5 bg-amber-950/50 border border-amber-500/60 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <span class="font-bold text-mars-yellow uppercase">👉 Tienes ${totalPendingFinCount} solicitud(es) pendiente(s) de tu firma en la Bandeja inferior.</span>
                 <span class="text-xs text-slate-300 font-sans">Revisa las partidas o aprueba con 1 clic para desbloquear al equipo.</span>
-            </div>` : (hasPendingEcoDeliverable ? `
+            </div>`) : (hasPendingEcoDeliverable ? `
             <div class="mb-4 p-3.5 bg-cyan-950/30 border border-mars-cyan/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-mars-cyan uppercase block">📋 Sin compras pendientes · Tienes entregables de Economía en curso</span>
@@ -1768,7 +1778,17 @@ Object.assign(ui, {
             </div>`;
         }
 
-        const debtAlertHtml = '';
+        const debtAlertHtml = isFinBankrupt ? `
+            <div role="alert" class="mb-4 p-4 bg-rose-950/70 border-2 border-rose-500 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs shadow-[0_0_15px_rgba(244,63,94,0.25)]">
+                <div class="space-y-1">
+                    <span class="font-orbitron font-black text-rose-300 uppercase block">🚨 EMPRESA EN NÚMEROS ROJOS (SALDO ≤ 0 €v)</span>
+                    <p class="text-slate-200 font-sans">Todos los gastos, compras B2C/B2B y packs de marketing quedan bloqueados hasta recuperar liquidez (&gt; 0 €v) mediante contratos comerciales o patrocinios.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0 w-full sm:w-auto">
+                    <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2 bg-amber-400 text-black font-black uppercase text-xs rounded hover:bg-white transition-all">🤝 Ver Contratos y Patrocinios ➔</button>
+                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2 bg-slate-900 border border-slate-700 text-slate-200 font-bold uppercase text-xs rounded hover:text-white transition-all">📤 Mis Entregables</button>
+                </div>
+            </div>` : '';
 
         const ledgerFilterChipsHtml = [
             { id: 'ALL', label: 'Todos' },
@@ -2186,6 +2206,7 @@ Object.assign(ui, {
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
                 </div>
+                <div id="fin-lowbal-inline-confirm" class="hidden mt-3 p-3 bg-rose-950/70 border border-rose-500 rounded space-y-2 text-xs"></div>
             </div>
         `;
         const actions = `
@@ -2227,6 +2248,19 @@ Object.assign(ui, {
                 justBlock.classList.add('hidden');
             }
         }
+        const lowBalWarn = document.getElementById('fin-lowbal-inline-confirm');
+        if (lowBalWarn) {
+            lowBalWarn.classList.add('hidden');
+            lowBalWarn.innerHTML = '';
+        }
+        this._pendingFinReview = null;
+    },
+
+    confirmPendingLowBalOrder(orderId) {
+        const pending = this._pendingFinReview;
+        if (!pending || String(pending.orderId) !== String(orderId)) return;
+        this._pendingFinReview = null;
+        return this.confirmReviewOrderFinanzas(orderId, { ...pending, confirmLowBal: true });
     },
 
     confirmReviewOrderFinanzas(orderId, precomputed = null) {
@@ -2265,22 +2299,33 @@ Object.assign(ui, {
             }
 
             if (rejectedItems.length > 0) {
-                if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-partial-perm-check')) return;
                 const elDrive = document.getElementById('order-partial-drive-url');
                 const urlCheck = this.validateStudentDriveUrl
                     ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la justificación parcial en Docs' })
                     : { valid: Boolean(elDrive && this.cleanInput(elDrive.value).trim()), url: elDrive ? this.cleanInput(elDrive.value).trim() : '' };
                 if (!urlCheck.valid) return;
+                if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-partial-perm-check')) return;
                 partialDriveUrl = urlCheck.url;
             }
 
             const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
             const freeAfter = freeBal - newTotal;
-            if (freeAfter <= 0 && typeof this.confirmAction === 'function') {
-                const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar esta orden (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (riesgo de Números Rojos). ¿Continuar?`;
-                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => {
-                    this.confirmReviewOrderFinanzas(orderId, { approvedItems, rejectedItems, newTotal, partialDriveUrl });
-                }, 'Autorizar Orden', true);
+            if (freeAfter <= 0) {
+                this._pendingFinReview = { orderId, approvedItems, rejectedItems, newTotal, partialDriveUrl };
+                const warnEl = document.getElementById('fin-lowbal-inline-confirm');
+                const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar esta orden (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (riesgo de Números Rojos).`;
+                if (warnEl) {
+                    warnEl.classList.remove('hidden');
+                    warnEl.innerHTML = `
+                        <p class="font-bold text-rose-300 uppercase">⚠️ Alerta de Saldo Libre Crítico</p>
+                        <p class="text-slate-200 font-sans">${this.escapeHTML(msg)}</p>
+                        <button type="button" onclick="ui.confirmPendingLowBalOrder('${this.escapeAttr(orderId)}')" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 rounded hover:bg-white transition-all">[ ⚠️ Sí, autorizar dejando saldo ≤ 0 €v ]</button>
+                    `;
+                    if (warnEl.scrollIntoView) warnEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else {
+                    this.notify(`⚠️ ${msg}`, "warning");
+                }
+                return;
             }
         }
         if (co.balance < newTotal) {
@@ -2352,6 +2397,7 @@ Object.assign(ui, {
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
                 </div>
+                <div id="fin-lowbal-inline-confirm" class="hidden mt-3 p-3 bg-rose-950/70 border border-rose-500 rounded space-y-2 text-xs"></div>
             </div>
         `;
         const actions = `<button type="button" onclick="ui.confirmRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-5 py-2.5 hover:bg-white hover:text-mars-magenta transition-all w-full sm:w-auto">Confirmar Denegación</button>`;

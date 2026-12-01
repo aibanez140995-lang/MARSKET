@@ -1278,7 +1278,7 @@ Object.assign(ui, {
                 } else if (actStatus === 'APROBADO_DOCENTE') {
                     statusBadge = `<span class="bg-mars-green/25 text-mars-green border border-mars-green px-2 py-0.5 text-xs font-black uppercase tracking-wider">[📰 APROBADA POR COORDINACIÓN]</span>`;
                 } else if (actStatus === 'VALIDADO_CEO') {
-                    statusBadge = `<span class="bg-mars-green/20 text-mars-green border border-mars-green/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[✓ APROBADA (LIDERAZGO)]</span>`;
+                    statusBadge = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/60 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[⏳ VISADA CEO · PENDIENTE COORDINACIÓN]</span>`;
                 } else if (actStatus === 'RECHAZADO_CEO') {
                     statusBadge = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[❌ DEVUELTA POR CEO]</span>`;
                 }
@@ -1352,6 +1352,7 @@ Object.assign(ui, {
                     <summary class="cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Finanzas aún no ha aprobado? Qué adelantar hoy</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
                         <p>• Prepara en Google Docs el borrador de tu próxima creatividad (DOC_12) o revisa tus entregables de Marca/Lengua.</p>
+                        ${this.renderDocTemplateBtn ? `<div class="pt-0.5">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial DOC_12 (Adelantar Borrador)')}</div>` : ''}
                         <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
                     </div>
                 </details>` : ''}
@@ -1394,6 +1395,7 @@ Object.assign(ui, {
                             <p class="text-slate-200 leading-relaxed mb-2">
                                 Para publicar acciones comerciales y registrar la Ficha Técnica oficial (<strong class="text-white">DOC_12</strong>), tu empresa debe contratar previamente un <strong class="text-mars-yellow">Paquete de Campaña</strong> y solicitar la aprobación presupuestaria a <strong class="text-mars-cyan">Finanzas</strong>.
                             </p>
+                            ${this.renderDocTemplateBtn ? `<div class="mb-2">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial DOC_12 (Adelantar Borrador)')}</div>` : ''}
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300">
                                 <div><strong>1.</strong> Contrata paquete</div>
                                 <div><strong>2.</strong> Finanzas audita</div>
@@ -1441,51 +1443,8 @@ Object.assign(ui, {
         const activeDocTab = this.brandDocTab || 'LYE';
         const wrapper = document.createElement('div');
         
-        let brandApprovalAlert = '';
         const hasAnyBrandSubmission = Boolean(co.slogan || co.logo || co.pendingSlogan || co.brandApproval?.driveUrl || co.brandApproval?.expId);
         const rawBrandSt = co.brandApproval?.status || 'APROBADO';
-        const isPendingCeoBrand = rawBrandSt === 'PENDIENTE_CEO';
-        const isPendingCoordBrand = (co.brandStatus === 'PENDING_APPROVAL' || rawBrandSt === 'PENDIENTE');
-        const isReturnedCeoBrand = rawBrandSt === 'DEVUELTO_CEO';
-
-        if (isPendingCeoBrand) {
-            brandApprovalAlert = `
-            <div class="bg-mars-yellow/10 border border-mars-yellow/60 p-3 mb-4 text-xs">
-                <span class="text-mars-yellow font-bold uppercase block mb-1">⏳ Paso 2: En revisión del CEO</span>
-                <p class="text-slate-200 leading-relaxed font-sans">Tu propuesta de Slogan y Marca está esperando el aval de Dirección General (CEO) antes de elevarse a Coordinación.</p>
-            </div>`;
-        } else if (isPendingCoordBrand) {
-            brandApprovalAlert = `
-            <div class="bg-mars-yellow/15 border border-mars-yellow/60 p-3 mb-4 text-xs">
-                <span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/50 px-2.5 py-1 text-xs font-bold uppercase tracking-wider block mb-2">[Eslogan/Misión en revisión por Coordinación]</span>
-                <p class="text-slate-200 leading-relaxed font-sans">Tu propuesta ha sido avalada por el CEO y enviada a Coordinación Docente para validación previa antes de su publicación en el HUD.</p>
-            </div>`;
-        } else if (isReturnedCeoBrand) {
-            brandApprovalAlert = `
-            <div class="bg-mars-magenta/15 border border-mars-magenta p-3 mb-4 text-xs">
-                <span class="text-mars-magenta font-black uppercase block mb-1">↩️ Devuelta por el CEO para subsanar</span>
-                <p class="text-slate-200 leading-relaxed break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Revisar criterios antes de reenviar.')}"</p>
-            </div>`;
-        } else if (rawBrandSt === 'RECHAZADO') {
-            brandApprovalAlert = `
-            <div class="bg-mars-magenta/15 border border-mars-magenta p-3 mb-4 text-xs">
-                <span class="text-mars-magenta font-black uppercase block mb-1">❌ Propuesta de Marca Rechazada por Coordinación</span>
-                <p class="text-slate-200 leading-relaxed break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Incumplimiento de criterios corporativos.')}"</p>
-                ${co.brandApproval.returnDriveUrl ? `<div class="mt-2"><a href="${encodeURI(co.brandApproval.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold"><span>📄 Ver Correcciones de Coordinación en Drive ↗</span></a></div>` : ''}
-            </div>`;
-        } else if (!hasAnyBrandSubmission || (!co.slogan && !co.logo && !co.pendingSlogan && !co.brandApproval?.driveUrl)) {
-            brandApprovalAlert = `
-            <div class="bg-cyan-950/30 border border-mars-cyan/50 p-2.5 mb-4 text-xs flex flex-wrap justify-between items-center gap-2">
-                <span class="text-mars-cyan font-bold uppercase">🎨 Identidad Corporativa Pendiente de Propuesta</span>
-                <span class="text-slate-300 font-sans">Envía tu Slogan/Logo en DOC_11 abajo para visado del CEO y Coordinación.</span>
-            </div>`;
-        } else {
-            brandApprovalAlert = `
-            <div class="bg-mars-green/10 border border-mars-green/50 p-2.5 mb-4 text-xs flex flex-wrap justify-between items-center gap-2">
-                <span class="text-mars-green font-bold uppercase">✓ Marca Oficial Verificada por Coordinación</span>
-                <span class="text-slate-300 font-sans">Cambios nuevos requerirán re-aprobación</span>
-            </div>`;
-        }
 
         let bestFlightHtml = '<p class="text-slate-300 italic text-xs">Aún no hay ensayos de vuelo registrados por el Dpto. Técnico.</p>';
         if (co.flightTests.length > 0) {
@@ -1569,10 +1528,11 @@ Object.assign(ui, {
                 <p class="text-slate-200 font-sans">Avalado por el CEO y enviado a Coordinación para su validación final e inscripción en el HUD.</p>
             </div>`;
         } else if (estadoActual === 'DEVUELTO_CEO') {
+            const isWithdrawnByMkt = Boolean(co.brandApproval?.withdrawnByMkt);
             unifiedBrandStatusHtml = `
             <div class="bg-mars-magenta/15 border border-mars-magenta p-3.5 mb-4 rounded space-y-2 text-xs">
                 ${brandTrackerHtml}
-                <span class="text-mars-magenta font-black uppercase block">↩️ Devuelta por el CEO para subsanar</span>
+                <span class="${isWithdrawnByMkt ? 'text-amber-300' : 'text-mars-magenta'} font-black uppercase block">${isWithdrawnByMkt ? '✏️ Propuesta retirada por Marketing para editar' : '↩️ Devuelta por el CEO para subsanar'}</span>
                 <p class="text-slate-200 break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Revisar criterios en Google Docs antes de reenviar.')}"</p>
                 ${(co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? `<a href="${encodeURI(co.brandApproval.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a>` : ''}
             </div>`;
@@ -1656,7 +1616,7 @@ Object.assign(ui, {
                         return `
                         <div class="bg-mars-green/10 border border-mars-green/50 p-3 mb-4 text-xs flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0 flex-1">
-                                ${logoSrc ? `<img src="${this.escapeAttr(logoSrc)}" alt="Logo ${this.escapeAttr(co.name || '')}" onerror="this.style.display='none';" class="w-12 h-12 rounded border border-mars-cyan/50 bg-black object-cover shrink-0">` : ''}
+                                ${logoSrc ? `<img src="${this.escapeAttr(logoSrc)}" alt="Logo ${this.escapeAttr(co.name || '')}" onerror="this.style.display='none'; const fb = this.nextElementSibling; if (fb) fb.classList.remove('hidden');" class="w-12 h-12 rounded border border-mars-cyan/50 bg-black object-cover shrink-0"><div class="hidden px-2.5 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 text-[11px] rounded font-sans">⚠️ No se puede cargar el logo: revisa que sea un archivo de imagen y tenga permiso «Fomento centros de enseñanza (Lector)».</div>` : ''}
                                 <div class="min-w-0">
                                     <span class="text-mars-green font-bold uppercase block mb-0.5">${co.slogan ? '✓ Slogan Corporativo Oficial Activo:' : '🖼️ Vista previa de Logo:'}</span>
                                     ${co.slogan ? `<p class="text-white font-orbitron font-bold italic text-sm break-words">"${this.escapeHTML(co.slogan)}"</p>` : `<p class="text-slate-300 font-mono text-[11px]">Pendiente de slogan oficial</p>`}
@@ -1867,7 +1827,7 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label for="campaign-tier" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Elige tu Pack de Publicidad</label>
-                    <select id="campaign-tier" onchange="const p = (typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : []).find(x => x.id === this.value); const sEl = document.getElementById('campaign-price-display'); const aEl = document.getElementById('campaign-after-display'); const dEl = document.getElementById('campaign-pkg-desc'); if(sEl && p) sEl.textContent = p.price + ' €v'; if(dEl && p) dEl.textContent = p.desc || ''; if(aEl && p){ const fb = Number(aEl.getAttribute('data-free') || 0); const aft = fb - Number(p.price || 0); aEl.textContent = aft.toFixed(2) + ' €v'; aEl.className = 'font-mono font-bold ' + (aft <= 0 ? 'text-rose-400' : 'text-mars-green'); }" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow">
+                    <select id="campaign-tier" onchange="const p = (typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : []).find(x => x.id === this.value); const sEl = document.getElementById('campaign-price-display'); const aEl = document.getElementById('campaign-after-display'); const dEl = document.getElementById('campaign-pkg-desc'); const wEl = document.getElementById('campaign-lowbal-warning'); if(sEl && p) sEl.textContent = p.price + ' €v'; if(dEl && p) dEl.textContent = p.desc || ''; if(aEl && p){ const fb = Number(aEl.getAttribute('data-free') || 0); const aft = fb - Number(p.price || 0); aEl.textContent = aft.toFixed(2) + ' €v'; aEl.className = 'font-mono font-bold ' + (aft <= 0 ? 'text-rose-400' : 'text-mars-green'); if(wEl) wEl.classList.toggle('hidden', aft > 0); }" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow">
                         ${optionsHtml}
                     </select>
                     <p id="campaign-pkg-desc" class="text-xs text-slate-300 font-sans mt-1.5">${selectedPkg ? this.escapeHTML(selectedPkg.desc) : ''}</p>
@@ -1884,7 +1844,7 @@ Object.assign(ui, {
                         <span class="text-slate-300">Saldo libre estimado tras aprobación (${freeBalMkt.toFixed(2)} €v):</span>
                         <span id="campaign-after-display" data-free="${freeBalMkt.toFixed(2)}" class="font-mono font-bold ${initAfter <= 0 ? 'text-rose-400' : 'text-mars-green'}">${initAfter.toFixed(2)} €v</span>
                     </div>
-                    ${initAfter <= 0 ? `<p class="text-xs text-rose-300 font-sans pt-1">⚠️ Con este pack quedaríais en ≤ 0 €v (Números Rojos) o sin saldo libre suficiente.</p>` : ''}
+                    <p id="campaign-lowbal-warning" class="${initAfter <= 0 ? '' : 'hidden'} text-xs text-rose-300 font-sans pt-1">⚠️ Con este pack quedaríais en ≤ 0 €v (Números Rojos) o sin saldo libre suficiente.</p>
                 </div>
                 <div>
                     <label for="campaign-drive-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Plan de Campaña y Por Qué Merece la Pena (DOC_5 · Drive)</label>
@@ -1916,7 +1876,6 @@ Object.assign(ui, {
         const mktPackages = typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : [];
         const elTier = document.getElementById('campaign-tier');
         const elUrl = document.getElementById('campaign-drive-url');
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('campaign-perm-check')) return;
 
         const finalPkgId = (elTier ? elTier.value : pkgId) || mktPackages[0]?.id;
         const pkg = mktPackages.find(p => p.id === finalPkgId);
@@ -1927,6 +1886,7 @@ Object.assign(ui, {
             ? this.validateStudentDriveUrl(elUrl ? elUrl.value : '', elUrl, { required: true, label: 'el Brief Creativo (DOC_5)' })
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('campaign-perm-check')) return;
         const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock('mkt-pack-' + finalPkgId, 1500)) return;
 
@@ -1936,8 +1896,8 @@ Object.assign(ui, {
             return this.notifyBankruptcyLock();
         }
         const freeBalMkt = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-        if (freeBalMkt < Number(budget)) {
-            return this.notify(`Saldo libre insuficiente (${freeBalMkt.toFixed(2)} €v) para solicitar este pack (${Number(budget).toFixed(2)} €v). Elige un pack más económico o espera a ingresar fondos.`, "error");
+        if (freeBalMkt <= Number(budget)) {
+            return this.notify(`Saldo libre insuficiente (${freeBalMkt.toFixed(2)} €v): solicitar este pack (${Number(budget).toFixed(2)} €v) os dejaría en ≤ 0 €v (Números Rojos). Elige un pack más económico o espera a ingresar fondos.`, "error");
         }
         co.marketingCampaigns = co.marketingCampaigns || [];
 
@@ -2312,6 +2272,7 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('withdraw-brand-' + state.user.coId, 1500)) return;
         const nowTs = Date.now();
         co.brandApproval.status = 'DEVUELTO_CEO';
+        co.brandApproval.withdrawnByMkt = true;
         co.brandApproval.feedback = 'Retirada por Marketing para edición antes del visado CEO.';
         co.brandApproval.updatedAt = nowTs;
         co.updatedAt = nowTs;
@@ -2334,7 +2295,6 @@ Object.assign(ui, {
 
         const elDrive = document.getElementById('brand-slogan-drive-url');
         const elLogo = document.getElementById('company-logo-drive');
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('brand-slogan-perm-check')) return;
 
         const sloganCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la propuesta de Slogan (DOC_11)' })
@@ -2347,10 +2307,11 @@ Object.assign(ui, {
             : { valid: true, url: elLogo ? this.cleanInput(elLogo.value) : '' };
         if (!logoCheck.valid) return;
         const logoUrl = logoCheck.url;
-        if (logoUrl && (/docs\.google\.com\//i.test(logoUrl) || /drive\.google\.com\/drive\/folders\//i.test(logoUrl))) {
+        if (logoUrl && (/docs\.google\.com\//i.test(logoUrl) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(logoUrl))) {
             if (this.highlightInvalidField && elLogo) this.highlightInvalidField('', elLogo);
             return this.notify("El logotipo debe ser un enlace directo a un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.", "error");
         }
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('brand-slogan-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('submit-brand-' + state.user.coId, 1500)) return;
 
         const coCode = co.code || state.user.coId;
@@ -2366,6 +2327,7 @@ Object.assign(ui, {
             driveUrl: driveUrl,
             date: nowTs,
             updatedAt: nowTs,
+            withdrawnByMkt: false,
             feedback: ''
         };
         co.updatedAt = nowTs;
@@ -2462,6 +2424,7 @@ Object.assign(ui, {
 
         const nowTs = Date.now();
         co.brandApproval.status = 'DEVUELTO_CEO';
+        co.brandApproval.withdrawnByMkt = false;
         co.brandApproval.feedback = feedback;
         co.brandApproval.returnDriveUrl = returnDriveUrl || '';
         co.brandApproval.updatedAt = nowTs;

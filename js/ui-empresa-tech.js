@@ -18,13 +18,13 @@ Object.assign(ui, {
                 const isCur = s.num === activeStep;
                 if (!s.enabled) {
                     return `
-                    <div class="min-h-[44px] px-2.5 py-1.5 rounded-sm text-left border bg-slate-950/60 border-slate-800/70 text-slate-500 opacity-75 cursor-default">
+                    <div class="min-h-[44px] flex flex-col justify-center min-w-0 px-2.5 py-1.5 rounded-sm text-left border bg-slate-950/60 border-slate-800/70 text-slate-500 opacity-75 cursor-default">
                         <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
                         <span class="block text-xs text-slate-500 truncate">${s.desc}</span>
                     </div>`;
                 }
                 return `
-                <button type="button" onclick="ui.navigate('${s.view}')" class="min-h-[44px] px-2.5 py-1.5 rounded-sm text-left transition-all border ${isCur ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'}">
+                <button type="button" onclick="ui.navigate('${s.view}')" class="min-h-[44px] flex flex-col justify-center min-w-0 px-2.5 py-1.5 rounded-sm text-left transition-all border ${isCur ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'}">
                     <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
                     <span class="block text-xs text-slate-400 truncate">${s.desc}</span>
                 </button>`;
@@ -684,10 +684,10 @@ Object.assign(ui, {
                 </div>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Enlace Drive Hoja de Taller (BOM &amp; Histórico)</label>
                 ${(() => {
-                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
+                    const dt = (canEditWorkshop && this.renderDriveTestBtnHtml) ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
                     return `
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px]">
+                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." ${canEditWorkshop ? '' : 'disabled'} onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px] ${canEditWorkshop ? '' : 'opacity-60 cursor-not-allowed'}">
                         ${dt.btn || ''}
                     </div>
                     <div class="mt-2">${dt.checkbox || ''}</div>`;
@@ -739,10 +739,10 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 font-sans">Corrige las tolerancias o sustituye las piezas en el Google Doc y vuelve a remitir a taller.</p>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Actualizar Enlace Drive Hoja de Taller</label>
                 ${(() => {
-                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
+                    const dt = (canEditWorkshop && this.renderDriveTestBtnHtml) ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
                     return `
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-amber-500/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-amber-400 min-h-[44px]">
+                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" ${canEditWorkshop ? '' : 'disabled'} onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-amber-500/60 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-amber-400 min-h-[44px] ${canEditWorkshop ? '' : 'opacity-60 cursor-not-allowed'}">
                         ${dt.btn || ''}
                     </div>
                     <div class="mt-2">${dt.checkbox || ''}</div>`;

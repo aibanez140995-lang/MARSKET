@@ -133,6 +133,7 @@ Object.assign(ui, {
                                     </select>
                                 </div>
                             </div>
+                        </div>
                         `; }).join('')}
                     </div>
                     ${isOperario
@@ -266,6 +267,17 @@ Object.assign(ui, {
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 1)}
                 <p class="text-xs text-slate-300 font-sans mb-3">Revisa el montaje físico del cohete respecto al BOM documentado por Técnico. Cada validación o incidencia queda guardada en el histórico para elaborar la entrega final en Fase III.</p>
+                ${(Array.isArray(co.bom) && co.bom.length > 0) ? `
+                <div class="mb-4 bg-black/60 border border-slate-800 p-3 rounded">
+                    <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase block mb-2">🔩 Lista de Piezas del Cohete (BOM · Solo Lectura):</span>
+                    <ul class="space-y-1 text-xs font-mono">
+                        ${co.bom.map(b => {
+                            const q = Number(b.qty) || 1;
+                            const p = Number(b.price) || 0;
+                            return `<li class="flex justify-between gap-2 text-slate-200 border-b border-slate-900 pb-1 last:border-0"><span>• ${this.escapeHTML(b.name || 'Pieza')} (x${q})</span><span class="text-mars-green shrink-0">${(p * q).toFixed(2)} €v</span></li>`;
+                        }).join('')}
+                    </ul>
+                </div>` : ''}
                 <div class="mb-4">
                     <a href="${encodeURI(hojaUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/60 transition-colors">
                         <span>📄 Inspeccionar Hoja de Taller y BOM en Docs ↗</span>
@@ -356,6 +368,30 @@ Object.assign(ui, {
         `;
 
         const showOrdersFirst = approvedOrders.length > 0 && hojaStatus !== 'EN_TALLER_OPERARIO' && hojaStatus !== 'CEO_REVISION';
+        const flightTestsArr = Array.isArray(co.flightTests) ? co.flightTests : [];
+        const opsFlightsReadOnlyHtml = `
+        <details class="terminal-border bg-mars-card/80 border border-slate-800 rounded mt-6">
+            <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-mars-cyan hover:text-white select-none font-bold">
+                <span>📊 Ensayos de Vuelo I+D (Solo Lectura · Datos para Matemáticas Fase II · ${flightTestsArr.length})</span>
+                <span class="shrink-0">▼ Ver</span>
+            </summary>
+            <div class="p-3 pt-0 border-t border-slate-800/80 text-xs">
+                ${flightTestsArr.length === 0 ? `<p class="text-slate-400 italic py-2">Aún no hay ensayos de vuelo registrados por I+D.</p>` : `
+                <div class="space-y-2 pt-2">
+                    ${flightTestsArr.map((ft, idx) => {
+                        const hMm = ft.heightMm !== undefined ? Number(ft.heightMm) : (Number(ft.heightM || 0) * 1000);
+                        return `
+                        <div class="bg-black/60 border border-slate-800 p-2.5 rounded flex flex-wrap justify-between items-center gap-2 font-mono">
+                            <div class="min-w-0">
+                                <span class="text-white font-bold">#${idx + 1} · ${this.escapeHTML(ft.bottle || 'Cohete')}</span>
+                                <span class="block text-[11px] text-slate-400">${this.escapeHTML(String(ft.date || '').slice(0, 10))} · Altura: ${hMm.toFixed(0)} mm · Coste: ${Number(ft.costEurV || 0).toFixed(2)} €v</span>
+                            </div>
+                            <span class="text-mars-green font-black">E = ${Number(ft.efficiency || 0).toFixed(2)}</span>
+                        </div>`;
+                    }).join('')}
+                </div>`}
+            </div>
+        </details>`;
         wrapper.innerHTML = `
             ${this.renderTechOpsFlowMap ? this.renderTechOpsFlowMap(co, 2) : ''}
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
@@ -364,6 +400,7 @@ Object.assign(ui, {
                 <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Logística de Despliegue Físico</h2>
             </div>
             ${showOrdersFirst ? `${ordersPanelHtml}${hojaHtml}` : `${hojaHtml}${ordersPanelHtml}`}
+            ${opsFlightsReadOnlyHtml}
         `;
         el.appendChild(wrapper);
     },

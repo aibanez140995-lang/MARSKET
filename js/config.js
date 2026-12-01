@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.87) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.88) ---
 
-const APP_VERSION = "2.0.87";
+const APP_VERSION = "2.0.88";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1341,6 +1341,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.88",
+      date: "2026-12-01",
+      title: "Auditoría Integral de Roles (Bloques 1 y 2): Fixes Críticos y Mejoras UX/TRIZ",
+      items: [
+        "Onboarding, Subsanación CEO y Pulso Departamental (js/ui-core.js, js/ui-empresa-core.js): Restaurada la guía inicial de permisos en Drive (step.effectiveRole), blindado el reenvío de subsanaciones del CEO tras revisar correcciones docentes, corregidos los enlaces muertos del Pulso 4+1, las alertas AEE (!a.read) y la sugerencia de contrato en Fase I.",
+        "Operaciones, Técnico y Finanzas (js/ui-empresa-ops.js, js/ui-empresa-market.js, js/ui-empresa-tech.js, js/ui-empresa-finance.js): Corregido el cierre de tarjetas en recepción parcial móvil, el ahorro -% vs B2C en mercado secundario, el badge en vivo del carrito, el mapa de flujo en móvil y en Paso 2, exportación TSV con coma decimal, subtotales reales, ordenación descendente, alerta de Números Rojos y confirmación inline no destructiva.",
+        "Marketing, Marca y Mejoras UX/TRIZ (js/ui-empresa-gov-brand.js, js/ui-core.js): Corregida la brújula HOY TE TOCA (Auxiliar, esperas externas, DOC_11 y limpieza de plazos), tracker sin falsos verdes iniciales, aviso de logo roto, bloqueo de carpetas /u/0/folders/ y saldo ≤ 0 €v en packs, validación de Drive URL-primero con foco en modales, visibilidad solo-lectura de BOM/vuelos en Taller y plantilla DOC_12 accesible durante esperas."
+      ],
+      highlights: [
+        { type: "AULA & ROLES", text: "12 fixes críticos y 4 mejoras UX/TRIZ validadas en los 5 roles de alumno." }
+      ]
+    },
     {
       version: "2.0.87",
       date: "2026-12-01",

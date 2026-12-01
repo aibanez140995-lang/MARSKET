@@ -365,6 +365,15 @@ const ui = {
     requireDrivePermCheck(permCheckId) {
         const el = permCheckId ? document.getElementById(permCheckId) : null;
         if (el && !el.checked) {
+            const target = (el.closest && el.closest('label')) ? el.closest('label') : el;
+            if (target && target.classList) {
+                target.classList.add('ring-2', 'ring-amber-400', 'rounded');
+                setTimeout(() => target.classList.remove('ring-2', 'ring-amber-400', 'rounded'), 2200);
+            }
+            if (target && typeof target.scrollIntoView === 'function') {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            if (typeof el.focus === 'function') el.focus();
             this.notify("Marca la casilla confirmando que el documento tiene acceso «Fomento centros de enseñanza (Lector)».", "warning");
             return false;
         }
@@ -1826,8 +1835,9 @@ const ui = {
     renderWorkflowTracker(steps, currentIndex) {
         if (!steps || !steps.length) return '';
         const n = steps.length;
+        const clampedIndex = Math.max(0, Math.min(n, Number(currentIndex) || 0));
         const edgePct = (100 / (n * 2)).toFixed(4);
-        const activeWidth = n > 1 ? Math.min(100, Math.max(0, (currentIndex / (n - 1)) * 100)) : 0;
+        const activeWidth = n > 1 ? Math.min(100, Math.max(0, (Math.min(clampedIndex, n - 1) / (n - 1)) * 100)) : 0;
 
         let html = `<div class="relative flex items-start w-full mt-4 mb-5" role="list" aria-label="Progreso del flujo operativo">`;
         html += `<div class="pointer-events-none absolute top-3 sm:top-3.5 -translate-y-1/2 h-1 bg-slate-800 z-0" style="left: ${edgePct}%; right: ${edgePct}%;">`;
@@ -1836,9 +1846,14 @@ const ui = {
         
         steps.forEach((step, idx) => {
             const cleanStep = String(step || '').replace(/^\d+\.\s*/, '');
-            const isCompleted = idx <= currentIndex;
-            const colorClass = isCompleted ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_#00ff66]' : 'bg-slate-900 text-slate-300 border-slate-700';
-            const textClass = isCompleted ? 'text-mars-green font-bold' : 'text-slate-300';
+            const isCompleted = idx < clampedIndex;
+            const isCurrent = idx === clampedIndex;
+            const colorClass = isCompleted
+                ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_#00ff66]'
+                : (isCurrent
+                    ? 'bg-slate-900 text-mars-cyan border-mars-cyan font-black shadow-[0_0_8px_rgba(0,240,255,0.3)]'
+                    : 'bg-slate-900 text-slate-400 border-slate-700');
+            const textClass = isCompleted ? 'text-mars-green font-bold' : (isCurrent ? 'text-mars-cyan font-bold' : 'text-slate-300');
             html += `
             <div role="listitem" class="relative z-10 flex-1 min-w-0 flex flex-col items-center gap-2 px-0.5 sm:px-1.5">
                 <div class="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full border-2 flex items-center justify-center text-xs font-black transition-all duration-300 ${colorClass}">
@@ -2457,7 +2472,7 @@ const ui = {
 
                 <!-- Botón de apertura de guía bajo demanda -->
                 <div>
-                    <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('${effectiveRole}');" class="min-h-[44px] w-full bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs py-2 px-3 tracking-wider transition-all text-center">
+                    <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('${this.escapeAttr(step.effectiveRole)}');" class="min-h-[44px] w-full bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs py-2 px-3 tracking-wider transition-all text-center">
                         [ ❓ ABRIR GUÍA OPERATIVA DE MI PUESTO ]
                     </button>
                 </div>
@@ -2960,10 +2975,13 @@ const ui = {
         });
         const pendingSlogan = (co?.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO') ? 1 : 0;
         const pendingSpecialItems = (co?.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO');
-        const unreadCrisis = (co?.crisisAlerts || []).filter(a => a && !a.readByCEO && !a.resolved && a.status !== 'RESOLVED');
+        const unreadCrisis = (co?.crisisAlerts || []).filter(a => a && !a.read && !a.resolved && a.status !== 'RESOLVED');
         const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
-        const prelimDone = Boolean(docs.preliminaryReport && (docs.preliminaryReport.status === 'DELIVERED_TO_TEACHER' || docs.preliminaryReport.status === 'SUBMITTED_TO_CEO' || docs.preliminaryReport.driveUrl));
-        const aesaUnlockedPending = prelimDone && (!co?.launchLicense || co.launchLicense.status === 'PENDIENTE' || co.launchLicense.status === 'NO_SOLICITADA' || !co.launchLicense.status);
+        const aesaUnlocked = (typeof this.isLaunchLicenseUnlocked === 'function')
+            ? this.isLaunchLicenseUnlocked(co)
+            : Boolean(docs.preliminaryReport && docs.preliminaryReport.status === 'DELIVERED_TO_TEACHER');
+        const aesaSt = co?.launchLicense?.status || 'SIN_SOLICITAR';
+        const aesaUnlockedPending = aesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA' || aesaSt === 'NO_SOLICITADA');
         const prList = Array.isArray(co?.pressReleases) ? co.pressReleases : [];
         const returnedPress = prList.filter(p => p && p.status === 'RETURNED');
         const totalVisados = submittedCeoDefs.length + pendingMktActions.length + pendingSlogan + pendingSpecialItems.length;
@@ -3066,15 +3084,24 @@ const ui = {
             }
         } else if (isUnassignedAux) {
             const req = co?.auxRoleRequest;
+            const openAuxMotions = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR']));
             missionLabel = 'Rol Auxiliar (Comodín)';
-            if (req && req.status === 'PENDIENTE') {
-                missionValue = `⏳ Vinculación a ${this.escapeHTML(req.dept)} solicitada (pendiente docente).`;
+            if (openAuxMotions.length > 0) {
+                dlBadge = null;
+                missionLabel = 'Votación abierta (Auxiliar)';
+                missionValue = `⚖️ Tienes ${openAuxMotions.length} moción(es) pendiente(s) de tu voto en Asamblea`;
+                directActionView = 'resolutions';
+                directActionLabel = '⚡ Ir a Votar ➔';
             } else {
-                missionValue = 'Audita enlaces Drive del equipo, vota en Trámites o registra IA.';
+                if (req && req.status === 'PENDIENTE') {
+                    missionValue = `⏳ Vinculación a ${this.escapeHTML(req.dept)} solicitada (pendiente docente).`;
+                } else {
+                    missionValue = 'Audita enlaces Drive del equipo, vota en Trámites o registra IA.';
+                }
+                directActionView = 'role_deliverables';
+                directScope = 'ALL';
+                directActionLabel = '⚡ Auditar Entregables ➔';
             }
-            directActionView = 'role_deliverables';
-            directScope = 'ALL';
-            directActionLabel = '⚡ Auditar Entregables ➔';
         } else if (effectiveRole === 'TECNICO') {
             const hoja = co?.deliverables?.hoja_taller_fyq;
             const returnedHoja = hoja && (hoja.status === 'DEVUELTO_A_TECNICO' || hoja.status === 'CEO_REVISION');
@@ -3082,16 +3109,19 @@ const ui = {
             const cartCount = (co?.cart || []).length;
             const hasOrders = (co?.orders || []).length > 0;
             if (returnedHoja) {
+                dlBadge = null;
                 missionLabel = 'Hoja de Taller devuelta';
                 missionValue = '🔧 Corrige la Hoja de Taller (DOC_10) en Taller';
                 directActionView = 'tech_workshop';
                 directActionLabel = '⚡ Ir a Taller ➔';
             } else if (returnedSpecial) {
+                dlBadge = null;
                 missionLabel = 'Solicitud I+D devuelta';
                 missionValue = '🧪 Revisa la solicitud especial I+D devuelta por CEO';
                 directActionView = 'tech';
                 directActionLabel = '⚡ Ver Solicitudes ➔';
             } else if (cartCount > 0) {
+                dlBadge = null;
                 missionLabel = `Carrito sin enviar (${cartCount})`;
                 missionValue = `🛒 Envía tus ${cartCount} partida(s) del carrito a Finanzas`;
                 directActionView = 'market';
@@ -3102,10 +3132,27 @@ const ui = {
                 directActionView = 'role_deliverables';
                 directActionLabel = `⚡ Ir a entregar ➔`;
             } else if (!hasOrders) {
+                dlBadge = null;
                 missionLabel = 'Primer paso I+D';
                 missionValue = '🛒 Elige los materiales de tu cohete en SUPER-MARSKET';
                 directActionView = 'market';
                 directActionLabel = '⚡ Ir a SUPER-MARSKET ➔';
+            } else {
+                const waitingFinOrders = (co?.orders || []).some(o => o && o.type !== 'MARKETING' && o.status === 'PENDIENTE_FINANZAS');
+                const waitingOpsOrders = (co?.orders || []).some(o => o && o.type !== 'MARKETING' && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE'));
+                const waitingOpsHoja = hoja && hoja.status === 'EN_TALLER_OPERARIO';
+                const waitingCeoTech = roleDefs.some(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
+                if (waitingFinOrders || waitingOpsOrders || waitingOpsHoja || waitingCeoTech) {
+                    dlBadge = null;
+                    missionLabel = 'Esperando validación';
+                    missionValue = waitingFinOrders
+                        ? '⏳ Turno de Finanzas en tu orden · Prepara pruebas en Banco I+D'
+                        : (waitingOpsOrders || waitingOpsHoja
+                            ? '⏳ Turno de Operaciones en Taller · Revisa el BOM o Banco I+D'
+                            : '⏳ Turno del CEO en entregable I+D · Adelanta pruebas');
+                    directActionView = (waitingFinOrders || waitingOpsOrders) ? 'orders' : 'tech_workshop';
+                    directActionLabel = '⚡ Ver Estado ➔';
+                }
             }
         } else if (effectiveRole === 'OPERACIONES_IA') {
             const hoja = co?.deliverables?.hoja_taller_fyq;
@@ -3113,16 +3160,19 @@ const ui = {
             const approvedOrders = (co?.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
             const pendingAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
             if (hojaPending) {
+                dlBadge = null;
                 missionLabel = 'Hoja de Taller en tu turno';
                 missionValue = '🔧 Verifica el montaje en Taller Ensamble';
                 directActionView = 'cart';
                 directActionLabel = '⚡ Revisar Hoja ➔';
             } else if (approvedOrders > 0) {
+                dlBadge = null;
                 missionLabel = `Pedidos aprobados (${approvedOrders})`;
                 missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller Ensamble`;
                 directActionView = 'cart';
                 directActionLabel = `⚡ Recepcionar (${approvedOrders}) ➔`;
             } else if (pendingAi > 0) {
+                dlBadge = null;
                 missionLabel = `Prompts IA por auditar (${pendingAi})`;
                 missionValue = `🤖 Audita ${pendingAi} ficha(s) de uso de IA`;
                 directActionView = 'ailog';
@@ -3134,11 +3184,20 @@ const ui = {
                 directActionLabel = '⚡ Ir a entregar ➔';
             } else {
                 const waitingCeoDoc = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
+                const waitingOrders = (co?.orders || []).some(o => o && o.type !== 'MARKETING' && (o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE'));
+                const waitingTechHoja = nextPending && nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO');
                 if (waitingCeoDoc) {
+                    dlBadge = null;
                     missionLabel = 'Esperando visado';
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoDoc.shortName || waitingCeoDoc.name)}`;
                     directActionView = 'ailog';
                     directActionLabel = '⚡ Adelantar IA ➔';
+                } else if (waitingOrders || waitingTechHoja) {
+                    dlBadge = null;
+                    missionLabel = 'Esperando al equipo';
+                    missionValue = '⏳ Turno de Técnico/Finanzas · Puedes adelantar auditoría IA o Matemáticas';
+                    directActionView = 'ailog';
+                    directActionLabel = '⚡ Ir a Bitácora IA ➔';
                 }
             }
         } else if (effectiveRole === 'FINANZAS') {
@@ -3147,6 +3206,7 @@ const ui = {
             const pendingMktPacks = (co?.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
             const totalFin = pendingOrders + pendingB2BSales + pendingMktPacks;
             if (totalFin > 0) {
+                dlBadge = null;
                 missionLabel = `Autorizaciones pendientes (${totalFin})`;
                 missionValue = `💰 ${totalFin} solicitud(es) esperando tu visto bueno financiero`;
                 directActionView = 'finance';
@@ -3154,6 +3214,7 @@ const ui = {
             } else if (!nextPending) {
                 const waitingCeoEco = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
                 if (waitingCeoEco) {
+                    dlBadge = null;
                     missionLabel = 'Esperando visado CEO';
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoEco.shortName || waitingCeoEco.name)}`;
                     directActionView = 'finance';
@@ -3162,37 +3223,53 @@ const ui = {
             }
         } else if (effectiveRole === 'MARKETING') {
             const brandSt = co?.brandApproval?.status;
+            const hasAnyBrandSubmission = Boolean(co?.slogan || co?.logo || co?.pendingSlogan || co?.brandApproval?.driveUrl || co?.brandApproval?.expId);
+            const isMissingBrand = (!brandSt || brandSt === 'SIN_PROPUESTA' || (brandSt === 'APROBADO' && !hasAnyBrandSubmission));
             const returnedBrand = (brandSt === 'DEVUELTO_CEO' || brandSt === 'RECHAZADO');
-            const rejectedAction = (co?.marketingCampaigns || []).some(c => (c.executedActions || []).some(a => a.status === 'RECHAZADO_CEO'));
-            const rejectedPack = (co?.marketingCampaigns || []).some(c => c.status === 'DENEGADO');
-            const activeIncomplete = (co?.marketingCampaigns || []).find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
+            const mktCamps = Array.isArray(co?.marketingCampaigns) ? co.marketingCampaigns : [];
+            const rejectedAction = mktCamps.some(c => (c.executedActions || []).some(a => a.status === 'RECHAZADO_CEO'));
+            const deniedCamps = mktCamps.filter(c => c && c.status === 'DENEGADO');
+            const latestDeniedTs = deniedCamps.reduce((mx, c) => Math.max(mx, Number(c.timestamp || c.updatedAt || 0)), 0);
+            const hasNewerMktAttempt = mktCamps.some(c => c && c.status !== 'DENEGADO' && Number(c.timestamp || c.updatedAt || 0) >= latestDeniedTs);
+            const rejectedPack = deniedCamps.length > 0 && !hasNewerMktAttempt;
+            const activeIncomplete = mktCamps.find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
             if (returnedBrand) {
-                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : 'Slogan DOC_11 devuelto';
+                dlBadge = null;
+                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Slogan DOC_11 devuelto');
                 missionValue = 'Corrige el Slogan/Logo en DOC_11 y vuelve a enviarlo.';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Subsanar DOC_11 ➔';
             } else if (rejectedAction || rejectedPack) {
+                dlBadge = null;
                 missionLabel = 'Campaña por subsanar';
                 missionValue = rejectedAction ? 'El CEO ha devuelto una acción DOC_12.' : 'Finanzas ha denegado un paquete de campaña.';
                 directActionView = 'campaigns';
                 directActionLabel = '⚡ Revisar Campañas ➔';
             } else if (activeIncomplete) {
+                dlBadge = null;
                 const nextIdx = (activeIncomplete.executedActions || []).length + 1;
                 missionLabel = 'Pack activo con acciones';
                 missionValue = `📢 Publica la acción #${nextIdx}/${activeIncomplete.totalActions} (DOC_12)`;
                 directActionView = 'campaigns';
                 directActionLabel = '⚡ Publicar Acción ➔';
-            } else if (!brandSt || brandSt === 'SIN_PROPUESTA') {
+            } else if (isMissingBrand) {
+                dlBadge = null;
                 missionLabel = 'Identidad de Marca';
                 missionValue = '🎨 Envía el Eslogan y Escudo (DOC_11) al CEO';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Ir a Marca & MKT ➔';
             } else if (!nextPending) {
-                const waitingPack = (co?.marketingCampaigns || []).some(c => c && c.status === 'PENDIENTE_FINANZAS');
+                const waitingPack = mktCamps.some(c => c && c.status === 'PENDIENTE_FINANZAS');
+                const waitingCoordBrand = (brandSt === 'PENDIENTE');
                 const waitingCeoMkt = roleDefs.some(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO') || brandSt === 'PENDIENTE_CEO';
-                if (waitingPack || waitingCeoMkt) {
+                if (waitingPack || waitingCoordBrand || waitingCeoMkt) {
+                    dlBadge = null;
                     missionLabel = 'Esperando validación';
-                    missionValue = waitingPack ? '⏳ Turno de Finanzas en Pack MKT · Adelanta creatividades' : '⏳ Turno del CEO en Marca/Entregable · Prepara DOC_5 o DOC_12';
+                    missionValue = waitingPack
+                        ? '⏳ Turno de Finanzas en Pack MKT · Adelanta creatividades'
+                        : (waitingCoordBrand
+                            ? '⏳ Turno de Coordinación Docente en Marca (DOC_11)'
+                            : '⏳ Turno del CEO en Marca/Entregable · Prepara DOC_5 o DOC_12');
                     directActionView = waitingPack ? 'campaigns' : 'brand';
                     directActionLabel = '⚡ Ver Estado ➔';
                 }
@@ -4537,11 +4614,6 @@ const ui = {
             this.notify("Este entregable se encuentra bloqueado hasta su fecha de apertura.", "error");
             return;
         }
-        const shareChk = document.getElementById(`confirm-drive-share-${docType}`);
-        if (shareChk && !shareChk.checked) {
-            this.notify("⚠️ Paso 1 obligatorio: marca la casilla confirmando que compartiste el documento con «Fomento centros de enseñanza (Lector)».", "warning");
-            return;
-        }
         const inputFromBtn = (btnEl && btnEl.closest) ? (btnEl.closest('.bg-slate-900')?.querySelector('input[name="driveUrl"]') || btnEl.closest('.border-b')?.querySelector('input[name="driveUrl"]')) : null;
         const inputEl = inputFromBtn || document.getElementById(`input-drive-url-${docType}`);
         const driveUrl = (inputFromBtn?.value || (document.getElementById(`input-drive-url-${docType}`)?.value || '')).trim();
@@ -4555,6 +4627,9 @@ const ui = {
         if (tplCheck.isTemplate) {
             if (inputEl && this.highlightInvalidField) this.highlightInvalidField(driveUrl, inputEl);
             this.notify(`⚠️ ${tplCheck.reason}`, "error");
+            return;
+        }
+        if (!this.requireDrivePermCheck(`confirm-drive-share-${docType}`)) {
             return;
         }
 
@@ -4632,7 +4707,7 @@ const ui = {
                         <a href="${safeHref}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-950/40 text-blue-400 border border-blue-500/30 rounded hover:bg-blue-900/50 transition-colors">
                             <span>Abrir ${tipoDoc} ↗</span>
                         </a>
-                        ${safeDrawerReturnUrl ? `<a href="${safeDrawerReturnUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-500/50 rounded hover:bg-red-900 transition-colors font-bold"><span>📄 Correcciones Docente ↗</span></a>` : ''}
+                        ${safeDrawerReturnUrl ? `<a href="${safeDrawerReturnUrl}" data-doc-url="${this.escapeAttr(item.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-500/50 rounded hover:bg-red-900 transition-colors font-bold"><span>📄 Correcciones Docente ↗</span></a>` : ''}
                         ${(state.user && this.getEffectiveRole(co) === 'CEO' && status === 'SUBMITTED_TO_CEO') ? `
                             <button type="button" onclick="ui.approveDeliverableByCEO('${docKey}'); ui.closeDrawer()" class="min-h-[44px] px-4 py-2 text-xs bg-mars-green text-black font-black uppercase hover:bg-white transition-all">Aprobar CEO</button>
                             <button type="button" onclick="ui.modalCeoReturnDeliverable('${docKey}'); ui.closeDrawer()" class="min-h-[44px] px-4 py-2 text-xs bg-red-700 text-white font-black uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
@@ -4775,7 +4850,9 @@ const ui = {
         if(elOverlay) {
             elOverlay.classList.remove('hidden');
             setTimeout(() => {
-                const firstFocusable = elOverlay.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+                const bodyField = elBody ? elBody.querySelector('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])') : null;
+                const actionBtn = elActions ? elActions.querySelector('button:not([disabled]), a[href]') : null;
+                const firstFocusable = bodyField || actionBtn || elOverlay.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
                 if (firstFocusable) firstFocusable.focus();
             }, 40);
         }

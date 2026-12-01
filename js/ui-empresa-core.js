@@ -795,13 +795,14 @@ Object.assign(ui, {
                             const aesaUnlocked = this.isLaunchLicenseUnlocked ? this.isLaunchLicenseUnlocked(co) : false;
                             const aesaSt = co.launchLicense?.status || 'SIN_SOLICITAR';
                             const aesaNeedsCeo = aesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA');
+                            const canChooseContract = (clockMetrics.phaseInfo.key !== 'I') || (typeof this.isBudgetInitialDelivered === 'function' ? this.isBudgetInitialDelivered(co) : (co.deliverables?.budgetInitial?.status === 'DELIVERED_TO_TEACHER'));
                             if (unreadCris) {
                                 return `<p class="text-xs font-sans text-rose-300 font-bold">👉 Siguiente acción prioritaria: Comunicar la alerta disciplinaria AEE superior.</p>`;
                             } else if (aesaNeedsCeo) {
                                 return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded">🚀 Siguiente acción: ${aesaSt === 'DENEGADA' ? 'Subsanar' : 'Tramitar'} Licencia AESA (DOC_14) ➔</button></div>`;
                             } else if (openMotions > 0) {
                                 return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded">⚖️ Siguiente acción: Revisar ${openMotions} moción(es) en Asamblea ➔</button></div>`;
-                            } else if (!hasPhaseContract) {
+                            } else if (!hasPhaseContract && canChooseContract) {
                                 return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">🤝 Siguiente acción: Elegir Contrato Comercial de Fase ${this.escapeHTML(clockMetrics.phaseInfo.key)} ➔</button></div>`;
                             }
                             return '';
@@ -900,7 +901,7 @@ Object.assign(ui, {
                                             </a>
                                         ` : ''}
                                         ${safeRetDocHref ? `
-                                            <a href="${safeRetDocHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/60 text-white border border-red-400 rounded font-mono hover:bg-red-800 transition-colors">
+                                            <a href="${safeRetDocHref}" data-doc-url="${this.escapeAttr(doc.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/60 text-white border border-red-400 rounded font-mono hover:bg-red-800 transition-colors">
                                                 <span>📄 Ver Correcciones Docente ↗</span>
                                             </a>
                                         ` : ''}
@@ -1616,19 +1617,22 @@ Object.assign(ui, {
                 const opsOrders = (co.orders || []).filter(o => o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE').length;
                 const opsAi = (co.aiPrompts || []).filter(p => p.status === 'PENDIENTE_VALIDACION').length;
                 const auxActive = Boolean(co.auxRoleDept);
+                const auxPendingReq = Boolean(co.auxRoleRequest && co.auxRoleRequest.status === 'PENDIENTE');
+                const finOk = (co.deliverables?.budgetInitial?.status === 'DELIVERED_TO_TEACHER' || (co.orders || []).some(o => o.status === 'APROBADO_FINANZAS' || o.status === 'COMPLETADO')) ? '✓' : '○';
+                const opsOk = ((co.aiPrompts || []).length > 0 || (co.orders || []).some(o => o.status === 'COMPLETADO' || o.partialExecuted)) ? '✓' : '○';
                 const pulseChips = [
-                    { k: 'TÉC', n: tecOrders, ok: (co.flightTests || []).length > 0 ? '✓' : '○', title: 'Pedidos I+D / Vuelos', view: 'tech' },
-                    { k: 'FIN', n: finPend, ok: '✓', title: 'Autorizaciones Finanzas', view: 'finance' },
-                    { k: 'MKT', n: mktPend, ok: co.slogan ? '✓' : '○', title: 'Marca y Campañas', view: 'brand' },
-                    { k: 'OPS', n: opsOrders + opsAi, ok: '✓', title: 'Taller y Auditoría IA', view: 'cart' },
-                    { k: 'AUX', n: 0, ok: auxActive ? `✓ ${this.escapeHTML(co.auxRoleDept)}` : 'Libre', title: 'Socio Auxiliar', view: 'resolutions' }
+                    { k: 'TÉC', n: tecOrders, ok: (co.flightTests || []).length > 0 ? '✓' : '○', title: 'Pedidos I+D / Vuelos', action: "ui.navigate('orders')" },
+                    { k: 'FIN', n: finPend, ok: finOk, title: 'Autorizaciones Finanzas', action: "ui.navigate('finance')" },
+                    { k: 'MKT', n: mktPend, ok: co.slogan ? '✓' : '○', title: 'Entregables y Marca', action: "ui.navigate('role_deliverables')" },
+                    { k: 'OPS', n: opsOrders + opsAi, ok: opsOk, title: 'Taller y Auditoría IA', action: "ui.navigate('ailog')" },
+                    { k: 'AUX', n: auxPendingReq ? 1 : 0, ok: auxActive ? `✓ ${this.escapeHTML(co.auxRoleDept)}` : 'Libre', title: 'Socio Auxiliar', action: (!auxActive && !auxPendingReq) ? "ui.modalCreateAuxRole()" : "ui.navigate('resolutions')" }
                 ];
                 return `
                 <div class="terminal-border bg-slate-950/90 p-3 border-l-4 border-l-mars-cyan flex flex-wrap items-center justify-between gap-2">
                     <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase">📡 Pulso Departamental (4+1):</span>
                     <div class="flex flex-wrap gap-1.5">
                         ${pulseChips.map(ch => `
-                            <button type="button" onclick="ui.navigate('${ch.view}')" title="${this.escapeAttr(ch.title)}" class="min-h-[44px] px-2.5 py-1 text-xs font-mono rounded border transition-colors ${ch.n > 0 ? 'bg-amber-950/50 border-amber-500/60 text-amber-300 font-bold hover:bg-amber-400 hover:text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white'}">
+                            <button type="button" onclick="${ch.action}" title="${this.escapeAttr(ch.title)}" class="min-h-[44px] px-2.5 py-1 text-xs font-mono rounded border transition-colors ${ch.n > 0 ? 'bg-amber-950/50 border-amber-500/60 text-amber-300 font-bold hover:bg-amber-400 hover:text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white'}">
                                 ${ch.k}: ${ch.n > 0 ? `⏳ ${ch.n}` : ch.ok}
                             </button>
                         `).join('')}
@@ -2007,7 +2011,7 @@ Object.assign(ui, {
                         <p class="text-xs text-white font-bold mb-2 break-words">Motivo de Devolución: <span class="text-amber-300 font-normal italic">"${this.escapeHTML(retReason)}"</span></p>
                         ${docObj.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(docObj.returnDriveUrl)) ? `
                             <div class="mb-2">
-                                <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(docObj.returnDriveUrl) : encodeURI(docObj.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/60 border border-red-400 text-white font-bold rounded hover:bg-red-800 transition-colors font-mono">
+                                <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(docObj.returnDriveUrl) : encodeURI(docObj.returnDriveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(docObj.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/60 border border-red-400 text-white font-bold rounded hover:bg-red-800 transition-colors font-mono">
                                     <span>📄 Ver Correcciones Marcadas en Docs ↗</span>
                                 </a>
                             </div>
@@ -2297,38 +2301,43 @@ Object.assign(ui, {
         this.showModal(`Reenviar Subsanado: ${def.shortName || def.name}`, bodyHtml, actionsHtml);
     },
 
-    async confirmCeoResubmitDeliverable(docKey, skipReadCheck = false) {
-        const inputEl = document.getElementById('ceo-resubmit-drive-input');
-        const permCheckEl = document.getElementById('ceo-resubmit-perm-check');
-        if (!inputEl) return;
-        const url = this.cleanInput(inputEl.value);
+    async confirmCeoResubmitDeliverable(docKey, skipReadCheck = false, prevalidatedUrl = null) {
+        let url = prevalidatedUrl ? String(prevalidatedUrl).trim() : '';
+        if (!prevalidatedUrl) {
+            const inputEl = document.getElementById('ceo-resubmit-drive-input');
+            const permCheckEl = document.getElementById('ceo-resubmit-perm-check');
+            if (!inputEl) return;
+            url = this.cleanInput(inputEl.value);
 
-        if (!url) {
-            if (this.highlightInvalidField) this.highlightInvalidField(url, inputEl);
-            return this.notify("Debes indicar un enlace válido de Google Drive / Docs.", "warning");
-        }
-        if (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(url)) {
-            if (this.highlightInvalidField) this.highlightInvalidField(url, inputEl);
-            return this.notify("El enlace debe ser una URL válida de Google Drive / Docs.", "error");
-        }
-        const tplCheck = this.isTemplateDriveUrl ? this.isTemplateDriveUrl(url) : { isTemplate: false };
-        if (tplCheck.isTemplate) {
-            if (this.highlightInvalidField) this.highlightInvalidField(url, inputEl);
-            return this.notify(`⚠️ ${tplCheck.reason}`, "error");
-        }
-        if (permCheckEl && !permCheckEl.checked) {
-            return this.notify("Marca la casilla confirmando que el documento tiene permisos de lectura en Google Drive.", "warning");
+            if (!url) {
+                if (this.highlightInvalidField) this.highlightInvalidField(url, inputEl);
+                return this.notify("Debes indicar un enlace válido de Google Drive / Docs.", "warning");
+            }
+            if (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(url)) {
+                if (this.highlightInvalidField) this.highlightInvalidField(url, inputEl);
+                return this.notify("El enlace debe ser una URL válida de Google Drive / Docs.", "error");
+            }
+            const tplCheck = this.isTemplateDriveUrl ? this.isTemplateDriveUrl(url) : { isTemplate: false };
+            if (tplCheck.isTemplate) {
+                if (this.highlightInvalidField) this.highlightInvalidField(url, inputEl);
+                return this.notify(`⚠️ ${tplCheck.reason}`, "error");
+            }
+            if (permCheckEl && !permCheckEl.checked) {
+                return this.notify("Marca la casilla confirmando que el documento tiene permisos de lectura en Google Drive.", "warning");
+            }
+            const co = state.data.companies?.[state.user?.coId];
+            const docObj = co?.deliverables?.[docKey];
+            const retId = String(docObj?.returnReasonId || '').toUpperCase();
+            const prevUrl = String(docObj?.driveUrl || '').trim();
+            if ((retId === 'ENLACE_INVALIDO' || retId === 'PLANTILLA_INCORRECTA') && prevUrl && url === prevUrl) {
+                if (this.highlightInvalidField) this.highlightInvalidField('', inputEl);
+                return this.notify("El docente devolvió este trabajo por enlace o plantilla incorrecta. Pega un enlace corregido diferente antes de reenviar.", "error");
+            }
         }
         const co = state.data.companies?.[state.user?.coId];
         const docObj = co?.deliverables?.[docKey];
-        const retId = String(docObj?.returnReasonId || '').toUpperCase();
-        const prevUrl = String(docObj?.driveUrl || '').trim();
-        if ((retId === 'ENLACE_INVALIDO' || retId === 'PLANTILLA_INCORRECTA') && prevUrl && url === prevUrl) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', inputEl);
-            return this.notify("El docente devolvió este trabajo por enlace o plantilla incorrecta. Pega un enlace corregido diferente antes de reenviar.", "error");
-        }
         if (!skipReadCheck && docObj?.returnDriveUrl) {
-            return this.confirmDocOpenedBeforeAction(docObj.returnDriveUrl, () => this.confirmCeoResubmitDeliverable(docKey, true), 'Sí, ya revisé las correcciones');
+            return this.confirmDocOpenedBeforeAction(docObj.returnDriveUrl, () => this.confirmCeoResubmitDeliverable(docKey, true, url), 'Sí, ya revisé las correcciones');
         }
         const btn = document.getElementById('btn-ceo-resubmit-doc');
         if (btn && btn.disabled) return;

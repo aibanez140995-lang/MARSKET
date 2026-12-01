@@ -39,7 +39,7 @@ Object.assign(ui, {
         const freeBalMkt = (co && state.getFreeVirtualBalance) ? state.getFreeVirtualBalance(co) : Number(co?.balance || 0);
         const cartArrMkt = co?.cart || [];
         const cartTotalEurV = cartArrMkt.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
-        const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS').length;
+        const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_DOCENTE').length;
         const stickyMarketBarHtml = co ? `
         <div class="sm:sticky sm:top-0 z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
             <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
@@ -312,7 +312,7 @@ Object.assign(ui, {
                 const offerQty = Math.max(1, Number(item.qty) || 1);
                 const offerPrice = Number(item.price) || 0;
                 const offerUnitPrice = offerPrice / offerQty;
-                const b2cCatMatch = (state.data?.config?.catalog || []).find(c =>
+                const b2cCatMatch = (state.data?.catalog || []).find(c =>
                     (item.itemId && String(c.id) === String(item.itemId)) ||
                     (item.itemName && String(c.name || '').trim().toLowerCase() === String(item.itemName || '').trim().toLowerCase())
                 );
@@ -377,6 +377,12 @@ Object.assign(ui, {
         const cartTotal = co.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
         const toggleBtn = document.getElementById('btn-cart-toggle');
         if (toggleBtn) toggleBtn.textContent = `🛒 Carrito (${co.cart.length} · ${cartTotal.toFixed(2)} €v)`;
+        const addedItem = co.cart.find(i => String(i.id) === String(itemId));
+        const catBadge = document.querySelector(`[data-catalog-cart-badge="${itemId}"]`);
+        if (catBadge && addedItem) {
+            catBadge.textContent = `En carrito: x${addedItem.qty}`;
+            catBadge.classList.remove('hidden');
+        }
         if (typeof this.updateBadges === 'function') this.updateBadges();
 
         if (fromModal) {
