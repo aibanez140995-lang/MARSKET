@@ -2002,6 +2002,7 @@ Object.assign(ui, {
 
         return `
         <div class="space-y-6">
+            ${isCoordContracts && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('ctr') : ''}
             <!-- Barra Superior de Filtros Rápidos (Clase, Fase y Solo con contrato) -->
             <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-amber-400 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
@@ -2181,6 +2182,247 @@ Object.assign(ui, {
                 </div>
             </div>
         </div>`;
+    },
+
+    _formatLocalDatetimeInput(tsMs) {
+        const d = new Date(tsMs);
+        if (isNaN(d.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    },
+
+    renderContractWindowsPanel(prefix = 'ctr') {
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        if (!isCoord) return '';
+        const now = Date.now();
+        const phases = ['I', 'II', 'III', 'IV'];
+
+        const cardsHtml = phases.map(ph => {
+            const win = typeof state.getContractWindow === 'function'
+                ? state.getContractWindow(ph)
+                : (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[ph] : null);
+            const openVal = win?.openDate || win?.selectionStart || '';
+            const closeVal = win?.closeDate || win?.selectionEnd || '';
+            const bypassBudget = Boolean(win?.bypassBudget);
+            const startTs = openVal ? new Date(openVal).getTime() : NaN;
+            const endTs = closeVal ? new Date(closeVal).getTime() : NaN;
+            const isOpenNow = !isNaN(startTs) && !isNaN(endTs) && now >= startTs && now <= endTs;
+            const isScheduled = !isNaN(startTs) && now < startTs;
+
+            const statusBadge = isOpenNow
+                ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/80 border border-emerald-400 text-emerald-300 rounded">🟢 ABIERTA AHORA</span>`
+                : (isScheduled
+                    ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-cyan-950/80 border border-cyan-400 text-cyan-300 rounded">⏳ PROGRAMADA</span>`
+                    : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-rose-950/80 border border-rose-500/70 text-rose-300 rounded">🔒 CERRADA</span>`);
+
+            return `
+            <div class="bg-slate-900/90 border ${isOpenNow ? 'border-emerald-500/60' : 'border-slate-700'} p-3.5 rounded flex flex-col justify-between space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="font-orbitron font-bold text-xs text-white uppercase">Fase ${this.escapeHTML(ph)}</span>
+                    ${statusBadge}
+                </div>
+                <div class="space-y-1">
+                    <label for="cw-${prefix}-open-${ph}" class="text-[10px] text-mars-cyan uppercase font-bold block">1. Apertura (Fecha y Hora)</label>
+                    <input type="datetime-local" id="cw-${prefix}-open-${ph}" value="${this.escapeAttr(openVal)}" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan">
+                </div>
+                <div class="space-y-1">
+                    <label for="cw-${prefix}-close-${ph}" class="text-[10px] text-mars-yellow uppercase font-bold block">2. Cierre (Fecha y Hora)</label>
+                    <input type="datetime-local" id="cw-${prefix}-close-${ph}" value="${this.escapeAttr(closeVal)}" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-yellow font-mono outline-none focus:border-mars-yellow">
+                </div>
+                ${ph === 'I' ? `
+                <label class="flex items-center gap-2 text-[11px] text-slate-300 min-h-[44px] cursor-pointer pt-0.5">
+                    <input type="checkbox" id="cw-${prefix}-bypass-I" ${bypassBudget ? 'checked' : ''} class="w-5 h-5 accent-amber-400 shrink-0">
+                    <span>Permitir firmar sin Presupuesto inicial (excepción)</span>
+                </label>` : ''}
+                <div class="pt-1.5 border-t border-slate-800 space-y-1.5">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" onclick="ui.quickSetContractWindow('${ph}', 'open48', '${prefix}')" class="min-h-[44px] px-2 py-1.5 bg-emerald-950/70 hover:bg-emerald-500 border border-emerald-500/60 text-emerald-200 hover:text-black font-bold uppercase text-[11px] rounded transition-colors">
+                            🔓 Abrir (+48h)
+                        </button>
+                        <button type="button" onclick="ui.quickSetContractWindow('${ph}', 'close', '${prefix}')" class="min-h-[44px] px-2 py-1.5 bg-rose-950/70 hover:bg-rose-500 border border-rose-500/60 text-rose-200 hover:text-white font-bold uppercase text-[11px] rounded transition-colors">
+                            🔒 Cerrar ahora
+                        </button>
+                    </div>
+                    <button type="button" onclick="ui.saveContractWindow('${ph}', '${prefix}')" class="min-h-[44px] w-full bg-mars-green/20 hover:bg-mars-green/35 border border-mars-green text-mars-green font-bold text-xs uppercase px-2 py-1.5 rounded transition-colors">
+                        💾 Guardar Fase ${this.escapeHTML(ph)}
+                    </button>
+                </div>
+            </div>`;
+        }).join('');
+
+        return `
+        <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-emerald-400">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 border-b border-mars-border pb-3">
+                <div>
+                    <h3 class="font-orbitron font-bold text-emerald-300 text-sm uppercase tracking-wider">
+                        ⏳ Ventanas Manuales de Contratos para CEOs (Fases I–IV)
+                    </h3>
+                    <p class="text-xs text-slate-300 mt-0.5">
+                        Abre o cierra globalmente cada fase de contratos poniendo fecha y hora exacta (como en los entregables). Se aplica al instante a todas las startups.
+                    </p>
+                </div>
+                <button type="button" onclick="ui.saveAllContractWindows('${prefix}')" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shrink-0 rounded">
+                    [ 💾 Guardar Todas las Ventanas ]
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                ${cardsHtml}
+            </div>
+        </div>`;
+    },
+
+    async saveContractWindow(ph, prefix = 'ctr') {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const elOpen = document.getElementById(`cw-${prefix}-open-${ph}`);
+        const elClose = document.getElementById(`cw-${prefix}-close-${ph}`);
+        if (!elOpen || !elClose) return;
+        const openDate = elOpen.value.trim();
+        const closeDate = elClose.value.trim();
+        if (!openDate || !closeDate) {
+            return this.notify(`Indica tanto la fecha/hora de apertura como la de cierre para Fase ${ph}.`, "warning");
+        }
+        const openTs = new Date(openDate).getTime();
+        const closeTs = new Date(closeDate).getTime();
+        if (isNaN(openTs) || isNaN(closeTs)) {
+            return this.notify("Formato de fecha/hora no válido.", "error");
+        }
+        if (closeTs <= openTs) {
+            return this.notify("La fecha/hora de cierre debe ser posterior a la de apertura.", "warning");
+        }
+        const bypassBudget = ph === 'I'
+            ? Boolean(document.getElementById(`cw-${prefix}-bypass-I`)?.checked)
+            : false;
+
+        state.pausePolling = true;
+        const now = Date.now();
+        state.data.config = state.data.config || {};
+        if (!state.data.config.contractWindows || typeof state.data.config.contractWindows !== 'object' || Array.isArray(state.data.config.contractWindows)) {
+            state.data.config.contractWindows = {};
+        }
+        state.data.config.contractWindows[ph] = {
+            openDate,
+            closeDate,
+            bypassBudget,
+            updatedAt: now
+        };
+        state.data.config.updatedAt = now;
+        state.saveLocalOnly();
+        try {
+            const pushed = typeof state.pushToCloud === 'function' ? await state.pushToCloud(false) : false;
+            if (pushed) {
+                this.notify(`✅ Ventana de Contratos Fase ${ph} guardada y sincronizada con todos los CEOs.`, "success");
+            } else {
+                this.notify(`⚠️ Ventana Fase ${ph} guardada en local, pero no se pudo confirmar en el servidor. Reintenta en unos segundos.`, "warning");
+            }
+        } catch (e) {
+            console.error("Error guardando ventana de contratos:", e);
+            this.notify("❌ Error al guardar la ventana de contratos en la nube.", "error");
+        } finally {
+            state.pausePolling = false;
+            this.render();
+        }
+    },
+
+    async quickSetContractWindow(ph, mode, prefix = 'ctr') {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const now = Date.now();
+        let openDate = '';
+        let closeDate = '';
+        let bypassBudget = ph === 'I'
+            ? Boolean(document.getElementById(`cw-${prefix}-bypass-I`)?.checked)
+            : false;
+
+        if (mode === 'open48') {
+            openDate = this._formatLocalDatetimeInput(now - 60 * 1000);
+            closeDate = this._formatLocalDatetimeInput(now + 48 * 3600 * 1000);
+        } else {
+            const closeTs = now - 60 * 1000;
+            const curWin = typeof state.getContractWindow === 'function' ? state.getContractWindow(ph) : null;
+            const curOpenTs = curWin?.openDate ? new Date(curWin.openDate).getTime() : NaN;
+            openDate = (!isNaN(curOpenTs) && curOpenTs < closeTs)
+                ? curWin.openDate
+                : this._formatLocalDatetimeInput(closeTs - 3600 * 1000);
+            closeDate = this._formatLocalDatetimeInput(closeTs);
+        }
+
+        state.pausePolling = true;
+        state.data.config = state.data.config || {};
+        if (!state.data.config.contractWindows || typeof state.data.config.contractWindows !== 'object' || Array.isArray(state.data.config.contractWindows)) {
+            state.data.config.contractWindows = {};
+        }
+        state.data.config.contractWindows[ph] = {
+            openDate,
+            closeDate,
+            bypassBudget,
+            updatedAt: now
+        };
+        state.data.config.updatedAt = now;
+        state.saveLocalOnly();
+        try {
+            const pushed = typeof state.pushToCloud === 'function' ? await state.pushToCloud(false) : false;
+            if (pushed) {
+                this.notify(mode === 'open48'
+                    ? `🔓 Ventana de Contratos Fase ${ph} ABIERTA durante 48 horas para todos los CEOs.`
+                    : `🔒 Ventana de Contratos Fase ${ph} CERRADA para todos los CEOs.`, mode === 'open48' ? "success" : "info");
+            } else {
+                this.notify(`⚠️ Cambio de Fase ${ph} guardado en local, pero falló la sincronización con el servidor.`, "warning");
+            }
+        } catch (e) {
+            console.error("Error en cambio rápido de ventana de contratos:", e);
+            this.notify("❌ Error al sincronizar la ventana de contratos.", "error");
+        } finally {
+            state.pausePolling = false;
+            this.render();
+        }
+    },
+
+    async saveAllContractWindows(prefix = 'ctr') {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const phases = ['I', 'II', 'III', 'IV'];
+        const nextWindows = {};
+        const now = Date.now();
+        for (const ph of phases) {
+            const elOpen = document.getElementById(`cw-${prefix}-open-${ph}`);
+            const elClose = document.getElementById(`cw-${prefix}-close-${ph}`);
+            if (!elOpen || !elClose) continue;
+            const openDate = elOpen.value.trim();
+            const closeDate = elClose.value.trim();
+            if (!openDate || !closeDate) {
+                return this.notify(`Faltan fechas de apertura o cierre en Fase ${ph}.`, "warning");
+            }
+            const openTs = new Date(openDate).getTime();
+            const closeTs = new Date(closeDate).getTime();
+            if (isNaN(openTs) || isNaN(closeTs) || closeTs <= openTs) {
+                return this.notify(`Fechas no válidas en Fase ${ph}: el cierre debe ser posterior a la apertura.`, "warning");
+            }
+            const bypassBudget = ph === 'I'
+                ? Boolean(document.getElementById(`cw-${prefix}-bypass-I`)?.checked)
+                : false;
+            nextWindows[ph] = { openDate, closeDate, bypassBudget, updatedAt: now };
+        }
+
+        state.pausePolling = true;
+        state.data.config = state.data.config || {};
+        if (!state.data.config.contractWindows || typeof state.data.config.contractWindows !== 'object' || Array.isArray(state.data.config.contractWindows)) {
+            state.data.config.contractWindows = {};
+        }
+        Object.assign(state.data.config.contractWindows, nextWindows);
+        state.data.config.updatedAt = now;
+        state.saveLocalOnly();
+        try {
+            const pushed = typeof state.pushToCloud === 'function' ? await state.pushToCloud(false) : false;
+            if (pushed) {
+                this.notify("✅ Todas las ventanas de Contratos (Fases I–IV) guardadas y sincronizadas.", "success");
+            } else {
+                this.notify("⚠️ Guardado en local, pero falló la sincronización con el servidor.", "warning");
+            }
+        } catch (e) {
+            console.error("Error guardando todas las ventanas de contratos:", e);
+            this.notify("❌ Error al guardar las ventanas de contratos.", "error");
+        } finally {
+            state.pausePolling = false;
+            this.render();
+        }
     },
 
     modalReopenContractWindow(cid, ph) {

@@ -1270,6 +1270,7 @@ Object.assign(ui, {
 
         return `
         <div class="space-y-6">
+            ${isCoord && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                     <div>

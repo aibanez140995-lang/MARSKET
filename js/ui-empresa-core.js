@@ -1206,18 +1206,30 @@ Object.assign(ui, {
                 const isSelOpen = (typeof state.isContractSelectionWindowOpen === 'function')
                     ? state.isContractSelectionWindowOpen(curPhaseKey, co)
                     : isWinOpen;
+                const curWin = (typeof state.getContractWindow === 'function')
+                    ? state.getContractWindow(curPhaseKey)
+                    : (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[curPhaseKey] : null);
                 const cwoDash = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
                 const ovDash = cwoDash && cwoDash[curPhaseKey];
                 const ovDashUntil = ovDash ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ovDash.until) : Number(ovDash.until)) : 0;
                 const hasOvDash = Boolean(ovDash && ovDashUntil > Date.now());
+                const hasGlobalBypassDash = Boolean(curWin && curWin.bypassBudget);
                 const isBudgetReady = this.isBudgetInitialDelivered ? this.isBudgetInitialDelivered(co) : true;
+                const fmtCloseDash = curWin?.selectionEnd
+                    ? new Date(curWin.selectionEnd).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                    : '';
+                const fmtOpenDash = curWin?.selectionStart
+                    ? new Date(curWin.selectionStart).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : '21/11/2026';
                 const contractHintText = (hasOvDash && isSelOpen)
                     ? `🔓 Prórroga individual autorizada por Coordinación hasta ${new Date(ovDashUntil).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Ya puedes elegir y firmar tu contrato de Fase ${this.escapeHTML(curPhaseKey)}.`
-                    : ((curPhaseKey === 'I' && !isBudgetReady && !isMasterOrAdmin && !(hasOvDash && ovDash?.bypassBudget))
-                        ? 'Requisito previo: Finanzas debe entregar primero el Presupuesto Inicial de Economía para desbloquear la firma (hasta +200 €v).'
-                        : (!isWinOpen && curPhaseKey === 'I' && !isMasterOrAdmin
-                            ? 'La ventana de selección comercial de Fase I abre el 21/11/2026 (requiere Presupuesto Inicial entregado). Recompensas hasta +200 €v.'
-                            : `Elige y formaliza un contrato comercial para la Fase ${this.escapeHTML(curPhaseKey)} y consigue hasta +200 €v para la tesorería.`));
+                    : (isSelOpen
+                        ? `🔓 Ventana de contratos de Fase ${this.escapeHTML(curPhaseKey)} abierta${fmtCloseDash ? ` hasta ${this.escapeHTML(fmtCloseDash)}` : ''}. Elige y formaliza tu licitación (hasta +200 €v).`
+                        : ((curPhaseKey === 'I' && !isBudgetReady && !isMasterOrAdmin && !hasGlobalBypassDash && !(hasOvDash && ovDash?.bypassBudget))
+                            ? 'Requisito previo: Finanzas debe entregar primero el Presupuesto Inicial de Economía para desbloquear la firma (hasta +200 €v).'
+                            : (!isWinOpen && !isMasterOrAdmin
+                                ? `La ventana de selección comercial de Fase ${this.escapeHTML(curPhaseKey)} abre el ${this.escapeHTML(fmtOpenDash)}. Recompensas hasta +200 €v.`
+                                : `Ventana de contratos de Fase ${this.escapeHTML(curPhaseKey)} cerrada actualmente por Coordinación.`)));
                 ceoActiveContractCardHtml = `
                 <div class="terminal-border bg-slate-900/60 border border-slate-800 p-4 sm:p-5 rounded flex flex-col justify-between">
                     <div>
@@ -3596,7 +3608,12 @@ Object.assign(ui, {
         }
         this.contractsPhaseTab = currentPhaseTab;
 
-        const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[currentPhaseTab] : null;
+        const win = (typeof state.getContractWindow === 'function')
+            ? state.getContractWindow(currentPhaseTab)
+            : (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[currentPhaseTab] : null);
+        const winPhase1 = (typeof state.getContractWindow === 'function')
+            ? state.getContractWindow('I')
+            : (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS['I'] : null);
         const isOpen = hasAnyUnlocked ? state.isContractSelectionWindowOpen(currentPhaseTab, co) : false;
         const signedForTab = co.contracts?.[currentPhaseTab];
         const catalogForPhase = hasAnyUnlocked ? (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).filter(c => c.phase === currentPhaseTab) : [];
@@ -3790,7 +3807,11 @@ Object.assign(ui, {
                 </button>
             </div>` : ''}
 
-            ${!hasAnyUnlocked ? `
+            ${!hasAnyUnlocked ? (() => {
+                const f1StartStr = winPhase1?.selectionStart
+                    ? new Date(winPhase1.selectionStart).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : '21/11/2026';
+                return `
                 <!-- Catálogo Clasificado / Anti-spoilers -->
                 <div class="terminal-border p-6 sm:p-8 bg-slate-950 border-2 border-amber-500/50 text-center space-y-4">
                     <div class="inline-flex p-3 bg-amber-500/10 border border-amber-500/40 rounded-full text-3xl">
@@ -3801,19 +3822,19 @@ Object.assign(ui, {
                             Licitaciones Comerciales Clasificadas
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto mt-2 leading-relaxed">
-                            El catálogo oficial de licitaciones corporativas y contratos estratégicos de la Fase I estará disponible para el CEO a partir del <strong>21 de Noviembre de 2026</strong>.
+                            El catálogo oficial de licitaciones corporativas y contratos estratégicos de la Fase I estará disponible para el CEO a partir del <strong>${this.escapeHTML(f1StartStr)}</strong>.
                         </p>
                         <p class="text-[11px] text-slate-500 font-mono mt-1">
-                            Las licitaciones de fases posteriores (Fases II, III y IV) se publicarán de forma escalonada al inicio oficial de cada fase.
+                            Las licitaciones de fases posteriores (Fases II, III y IV) se abrirán según la fecha y hora configuradas por Coordinación.
                         </p>
                     </div>
                     <div class="pt-2">
                         <span class="inline-block px-3.5 py-1.5 bg-amber-950/60 border border-amber-400 text-amber-300 font-mono text-xs font-bold uppercase tracking-wider">
-                            📅 Apertura Oficial Fase I: 21/11/2026
+                            📅 Apertura Fase I: ${this.escapeHTML(f1StartStr)}
                         </span>
                     </div>
-                </div>
-            ` : `
+                </div>`;
+            })() : `
                 <!-- Navegación por Fases Desbloqueadas -->
                 <div class="flex flex-wrap gap-2 border-b border-mars-border pb-2">
                     ${unlockedPhases.map(ph => {
@@ -3842,12 +3863,21 @@ Object.assign(ui, {
                 <!-- Estado de la Ventana Temporal de Selección -->
                 ${(() => {
                     const nowTs = Date.now();
-                    const winStart = win ? new Date(win.selectionStart).getTime() : 0;
-                    const winEnd = win ? new Date(win.selectionEnd).getTime() : 0;
-                    const isWithinDates = (nowTs >= winStart && nowTs <= winEnd);
+                    const winStart = win && win.selectionStart ? new Date(win.selectionStart).getTime() : NaN;
+                    const winEnd = win && win.selectionEnd ? new Date(win.selectionEnd).getTime() : NaN;
+                    const isWithinDates = !isNaN(winStart) && !isNaN(winEnd) && (nowTs >= winStart && nowTs <= winEnd);
                     const isBudgetDelivered = this.isBudgetInitialDelivered(co);
+                    const cwoView = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
+                    const ov = cwoView && cwoView[currentPhaseTab];
+                    const ovUntil = ov ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+                    const hasActiveOverride = Boolean(ov && ovUntil > nowTs);
+                    const hasGlobalBypass = Boolean(win && win.bypassBudget);
+                    const hasAnyBypass = Boolean((isWithinDates && hasGlobalBypass) || (hasActiveOverride && ov?.bypassBudget));
+                    const winEndLabel = !isNaN(winEnd)
+                        ? new Date(winEnd).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                        : '27/11/2026 a las 23:59';
 
-                    if (currentPhaseTab === 'I' && isWithinDates && !isBudgetDelivered && !co.unlockAllContracts) {
+                    if (currentPhaseTab === 'I' && isWithinDates && !isBudgetDelivered && !co.unlockAllContracts && !hasAnyBypass) {
                         const isBudgetWaitingCeo = co.deliverables?.budgetInitial?.status === 'SUBMITTED_TO_CEO';
                         return `
                         <div class="terminal-border p-4 bg-amber-950/20 border border-amber-500/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -3861,7 +3891,7 @@ Object.assign(ui, {
                                 <p class="text-xs text-slate-300 mt-0.5">
                                     ${isBudgetWaitingCeo
                                         ? 'Finanzas ya subió el Presupuesto Inicial. El <strong>CEO</strong> debe visarlo y elevarlo para desbloquear la firma de contratos.'
-                                        : 'Para poder suscribir un contrato comercial en esta Fase I, el departamento de Finanzas debe entregar previamente el <strong>Presupuesto Inicial de Economía</strong>. Plazo oficial improrrogable: hasta el <strong>27/11/2026 a las 23:59</strong>.'}
+                                        : `Para poder suscribir un contrato comercial en esta Fase I, el departamento de Finanzas debe entregar previamente el <strong>Presupuesto Inicial de Economía</strong>. Ventana abierta hasta el <strong>${this.escapeHTML(winEndLabel)}</strong>.`}
                                     <button type="button" onclick="ui.modalReportInactivity()" class="text-red-300 underline hover:text-white ml-1">¿Bloqueo prolongado? Buzón HR (DOC_2) →</button>
                                 </p>
                             </div>
@@ -3871,12 +3901,8 @@ Object.assign(ui, {
                         </div>`;
                     }
 
-                    const cwoView = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
-                    const ov = cwoView && cwoView[currentPhaseTab];
-                    const ovUntil = ov ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ov.until) : Number(ov.until)) : 0;
-                    const hasActiveOverride = Boolean(ov && ovUntil > Date.now());
                     const overrideLabel = hasActiveOverride ? new Date(ovUntil).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-                    const isBlockedByMissingBudget = Boolean(hasActiveOverride && !isOpen && currentPhaseTab === 'I' && !isBudgetDelivered && !ov?.bypassBudget);
+                    const isBlockedByMissingBudget = Boolean(hasActiveOverride && !isOpen && currentPhaseTab === 'I' && !isBudgetDelivered && !hasAnyBypass);
                     return `
                     <div class="terminal-border p-4 bg-slate-950 border ${isOpen ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-amber-500/40 bg-amber-950/10'} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                         <div>
@@ -3885,15 +3911,17 @@ Object.assign(ui, {
                                 <h4 class="font-orbitron font-bold text-xs sm:text-sm uppercase ${isOpen ? 'text-emerald-300' : 'text-amber-300'}">
                                     ${isBlockedByMissingBudget
                                         ? `🔒 Prórroga hasta ${this.escapeHTML(overrideLabel)} · Requiere Presupuesto Inicial`
-                                        : (hasActiveOverride
-                                            ? `🔓 Prórroga Individual Autorizada por Coordinación (hasta ${this.escapeHTML(overrideLabel)})`
-                                            : (isOpen ? 'Ventana Oficial de Suscripción Abierta' : 'Ventana Oficial de Suscripción Cerrada / Bloqueada'))}
+                                        : (isWithinDates && isOpen
+                                            ? '🔓 Ventana Oficial de Suscripción Abierta'
+                                            : (hasActiveOverride
+                                                ? `🔓 Prórroga Individual Autorizada por Coordinación (hasta ${this.escapeHTML(overrideLabel)})`
+                                                : (isOpen ? 'Ventana Oficial de Suscripción Abierta' : 'Ventana Oficial de Suscripción Cerrada / Bloqueada')))}
                                 </h4>
                             </div>
                             <p class="text-xs text-slate-300 mt-0.5">
                                 ${isBlockedByMissingBudget
                                     ? 'Coordinación reabrió el plazo, pero en Fase I sigue siendo obligatorio entregar primero el Presupuesto Inicial de Economía.'
-                                    : `${win?.windowLabel || 'Primeros 5 días lectivos'}. Cada startup puede suscribir un único contrato por fase. Tras la ventana, el compromiso queda congelado.`}
+                                    : `${win?.windowLabel || 'Configurado por Coordinación'}. Cada startup puede suscribir un único contrato por fase. Tras la ventana, el compromiso queda congelado.`}
                             </p>
                         </div>
                         ${co.unlockAllContracts ? `
@@ -4066,7 +4094,7 @@ Object.assign(ui, {
                                             const cwoBtn = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
                                             const ovBtn = cwoBtn && cwoBtn[currentPhaseTab];
                                             const ovBtnUntil = ovBtn ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ovBtn.until) : Number(ovBtn.until)) : 0;
-                                            const hasBypassBtn = Boolean(ovBtn && ovBtnUntil > Date.now() && ovBtn.bypassBudget);
+                                            const hasBypassBtn = Boolean((win && win.bypassBudget) || (ovBtn && ovBtnUntil > Date.now() && ovBtn.bypassBudget));
                                             const needsBudgetMsg = (currentPhaseTab === 'I' && !this.isBudgetInitialDelivered(co) && !co.unlockAllContracts && !hasBypassBtn);
                                             return `
                                             <button type="button" disabled class="w-full min-h-[44px] bg-slate-900 border border-slate-800 text-amber-400/80 text-xs font-bold uppercase font-mono cursor-not-allowed">

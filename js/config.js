@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.92) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.93) ---
 
-const APP_VERSION = "2.0.92";
+const APP_VERSION = "2.0.93";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1393,6 +1393,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.93",
+      date: "2026-12-02",
+      title: "Ventanas Manuales de Contratos por Fecha y Hora (Estilo Cronograma de Entregables)",
+      items: [
+        "Control Maestro de Ventanas de Contratos (js/ui-docente-eval.js, js/ui-docente-management.js): Añadido el panel «Ventanas Manuales de Contratos para CEOs (Fases I–IV)» tanto en Contratos como en Cronograma Maestro, con fecha y hora de apertura/cierre, estado en vivo (Abierta / Programada / Cerrada), botones rápidos «🔓 Abrir (+48h)» / «🔒 Cerrar ahora» y casilla opcional en Fase I para permitir firmar sin Presupuesto inicial.",
+        "Sincronización Maestra y Blindaje en Servidor (api/index.php, js/state.js): Guardado centralizado en config.contractWindows con edición exclusiva de Coordinación, fusión LWW por fase y propagación inmediata por config.updatedAt a todos los dispositivos del alumnado.",
+        "Vista CEO Dinámica (js/ui-empresa-core.js): Los textos, avisos, desbloqueo de fases y botón «✍️ Suscribir Contrato» reflejan automáticamente las fechas y horas reales configuradas por Coordinación."
+      ],
+      highlights: [
+        { type: "CONTRATOS MANUALES", text: "Coordinación abre y cierra las 4 fases de contratos con fecha y hora exacta igual que los entregables." }
+      ]
+    },
     {
       version: "2.0.92",
       date: "2026-12-02",

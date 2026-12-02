@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.92
+// Versión: v2.0.93
 
 declare(strict_types=1);
 
@@ -341,7 +341,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             }
             unset($t);
         }
-        foreach (['teachers', 'deadlines', 'deliverableSchedule'] as $cfgDict) {
+        foreach (['teachers', 'deadlines', 'deliverableSchedule', 'contractWindows'] as $cfgDict) {
             if (!isset($state['config'][$cfgDict]) || !is_array($state['config'][$cfgDict]) || count($state['config'][$cfgDict]) === 0) {
                 $state['config'][$cfgDict] = new \stdClass();
             }
@@ -1866,6 +1866,30 @@ try {
                 if ($currCfgUpdated > $incCfgUpdated && isset($currCfg['guidelines'])) {
                     $incCfg['guidelines'] = $currCfg['guidelines'];
                 }
+
+                // Protección granular LWW de config.contractWindows (edición exclusiva de Coordinación)
+                $currCw = (isset($currCfg['contractWindows']) && is_array($currCfg['contractWindows'])) ? $currCfg['contractWindows'] : [];
+                $incCw = (isset($incCfg['contractWindows']) && is_array($incCfg['contractWindows'])) ? $incCfg['contractWindows'] : [];
+                if (!$isCoord) {
+                    $incCfg['contractWindows'] = $currCw;
+                } else {
+                    $mergedCw = [];
+                    foreach (['I', 'II', 'III', 'IV'] as $cwPh) {
+                        $cCwItem = (isset($currCw[$cwPh]) && is_array($currCw[$cwPh])) ? $currCw[$cwPh] : null;
+                        $iCwItem = (isset($incCw[$cwPh]) && is_array($incCw[$cwPh])) ? $incCw[$cwPh] : null;
+                        if ($cCwItem && !$iCwItem) {
+                            $mergedCw[$cwPh] = $cCwItem;
+                        } elseif (!$cCwItem && $iCwItem) {
+                            $mergedCw[$cwPh] = $iCwItem;
+                        } elseif ($cCwItem && $iCwItem) {
+                            $cCwUpd = (int)($cCwItem['updatedAt'] ?? 0);
+                            $iCwUpd = (int)($iCwItem['updatedAt'] ?? 0);
+                            $mergedCw[$cwPh] = ($iCwUpd >= $cCwUpd) ? $iCwItem : $cCwItem;
+                        }
+                    }
+                    $incCfg['contractWindows'] = $mergedCw;
+                }
+
                 $incCfg['updatedAt'] = max($currCfgUpdated, $incCfgUpdated);
                 $payload['config'] = $incCfg;
             }

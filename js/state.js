@@ -1139,6 +1139,9 @@ const state = {
         if (!d.config.deliverableSchedule) {
             d.config.deliverableSchedule = {};
         }
+        if (!d.config.contractWindows || typeof d.config.contractWindows !== 'object' || Array.isArray(d.config.contractWindows)) {
+            d.config.contractWindows = {};
+        }
         d.catalog = d.catalog && d.catalog.length > 0 ? d.catalog : JSON.parse(JSON.stringify(DEFAULT_STATE.catalog));
         d.companies = d.companies || JSON.parse(JSON.stringify(DEFAULT_STATE.companies));
         d.telemetry = d.telemetry || { totalLogins: 0, sessions: [] };
@@ -2202,6 +2205,25 @@ const state = {
                     }
                 }
             }
+            merged.config.contractWindows = (merged.config.contractWindows && typeof merged.config.contractWindows === 'object' && !Array.isArray(merged.config.contractWindows))
+                ? merged.config.contractWindows
+                : {};
+            const localCw = (localData.config.contractWindows && typeof localData.config.contractWindows === 'object' && !Array.isArray(localData.config.contractWindows))
+                ? localData.config.contractWindows
+                : {};
+            ['I', 'II', 'III', 'IV'].forEach(phKey => {
+                const lCw = localCw[phKey];
+                const sCw = merged.config.contractWindows[phKey];
+                if (lCw && !sCw) {
+                    merged.config.contractWindows[phKey] = JSON.parse(JSON.stringify(lCw));
+                } else if (lCw && sCw) {
+                    const lCwTs = Number(lCw.updatedAt) || 0;
+                    const sCwTs = Number(sCw.updatedAt) || 0;
+                    if ((lCwTs > sCwTs) || (lCwTs === 0 && sCwTs === 0 && localCfgTime > serverCfgTime)) {
+                        merged.config.contractWindows[phKey] = JSON.parse(JSON.stringify(lCw));
+                    }
+                }
+            });
             merged.config.updatedAt = Math.max(localCfgTime, serverCfgTime);
             if (localData.config.teachers) {
                 merged.config.teachers = merged.config.teachers || {};
@@ -4996,6 +5018,43 @@ const state = {
         return await this._activePushPromise;
     },
 
+    getContractWindow(phase) {
+        const base = (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' && CONTRACTS_PHASE_WINDOWS[phase])
+            ? CONTRACTS_PHASE_WINDOWS[phase]
+            : null;
+        const cfgDict = (this.data?.config?.contractWindows && typeof this.data.config.contractWindows === 'object' && !Array.isArray(this.data.config.contractWindows))
+            ? this.data.config.contractWindows
+            : null;
+        const custom = cfgDict && cfgDict[phase] && typeof cfgDict[phase] === 'object' ? cfgDict[phase] : null;
+        if (!base && !custom) return null;
+
+        const selectionStart = (custom && custom.openDate) ? String(custom.openDate) : (base?.selectionStart || '');
+        const selectionEnd = (custom && custom.closeDate) ? String(custom.closeDate) : (base?.selectionEnd || '');
+        const isManual = Boolean(custom && (custom.openDate || custom.closeDate || custom.updatedAt));
+        const bypassBudget = Boolean(custom && custom.bypassBudget);
+
+        let windowLabel = base?.windowLabel || 'Ventana configurada por Coordinación';
+        if (isManual && selectionStart && selectionEnd) {
+            const fmtDt = (isoStr) => {
+                const d = new Date(isoStr);
+                if (isNaN(d.getTime())) return isoStr;
+                return d.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            };
+            windowLabel = `${fmtDt(selectionStart)} – ${fmtDt(selectionEnd)} (Configurado por Coordinación)`;
+        }
+
+        return {
+            ...(base || { phase, phaseName: `Fase ${phase}` }),
+            selectionStart,
+            selectionEnd,
+            openDate: selectionStart,
+            closeDate: selectionEnd,
+            bypassBudget,
+            isManual,
+            windowLabel
+        };
+    },
+
     isContractPhaseUnlocked(phase, co) {
         if (!co) return false;
         // La empresa sandbox maestra y el profesorado tienen todas las fases desbloqueadas
@@ -5010,9 +5069,11 @@ const state = {
         if (ovUntil > Date.now()) {
             return true;
         }
-        const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[phase] : null;
-        if (!win) return false;
-        return Date.now() >= new Date(win.selectionStart).getTime();
+        const win = this.getContractWindow(phase);
+        if (!win || !win.selectionStart) return false;
+        const startTs = new Date(win.selectionStart).getTime();
+        if (isNaN(startTs)) return false;
+        return Date.now() >= startTs;
     },
 
     isContractSelectionWindowOpen(phase, co) {
@@ -5021,19 +5082,21 @@ const state = {
         if (co.unlockAllContracts === true) {
             return true;
         }
-        const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[phase] : null;
+        const win = this.getContractWindow(phase);
         if (!win) return false;
         const now = Date.now();
-        const start = new Date(win.selectionStart).getTime();
-        const end = new Date(win.selectionEnd).getTime();
+        const start = win.selectionStart ? new Date(win.selectionStart).getTime() : NaN;
+        const end = win.selectionEnd ? new Date(win.selectionEnd).getTime() : NaN;
+        const isWithinDates = !isNaN(start) && !isNaN(end) && now >= start && now <= end;
         const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
             ? co.contractWindowOverrides
             : null;
         const ov = cwo && cwo[phase];
         const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
         const hasActiveOverride = Boolean(ov && ovUntil > now);
-        if ((now < start || now > end) && !hasActiveOverride) return false;
-        if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !(hasActiveOverride && ov.bypassBudget)) {
+        if (!isWithinDates && !hasActiveOverride) return false;
+        const bypassBudget = Boolean((isWithinDates && win.bypassBudget) || (hasActiveOverride && ov.bypassBudget));
+        if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !bypassBudget) {
             return false;
         }
         return true;
@@ -5132,21 +5195,25 @@ const state = {
         }
         const phase = contract.phase;
 
-        // Validar entrega de Presupuesto Inicial en Fase I (salvo reapertura con bypassBudget)
+        // Validar entrega de Presupuesto Inicial en Fase I (salvo excepción global en config.contractWindows o prórroga individual con bypassBudget)
+        const win = this.getContractWindow(phase);
+        const nowSignTs = Date.now();
+        const winStartTs = win?.selectionStart ? new Date(win.selectionStart).getTime() : NaN;
+        const winEndTs = win?.selectionEnd ? new Date(win.selectionEnd).getTime() : NaN;
+        const isWithinManualDates = !isNaN(winStartTs) && !isNaN(winEndTs) && nowSignTs >= winStartTs && nowSignTs <= winEndTs;
         const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
             ? co.contractWindowOverrides
             : null;
         const ov = cwo && cwo[phase];
         const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
-        const hasBypassBudget = Boolean(ov && ovUntil > Date.now() && ov.bypassBudget);
+        const hasBypassBudget = Boolean((isWithinManualDates && win?.bypassBudget) || (ov && ovUntil > nowSignTs && ov.bypassBudget));
         if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !hasBypassBudget) {
             return { ok: false, error: 'Para suscribir un contrato comercial de la Fase I es imprescindible haber entregado previamente el Presupuesto Inicial de Economía (DOC_4).' };
         }
 
         // Validar ventana temporal
         if (!this.isContractSelectionWindowOpen(phase, co)) {
-            const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[phase] : null;
-            return { ok: false, error: `La ventana de suscripción para la Fase ${phase} no está activa. Plazo oficial: ${win?.windowLabel || 'Primeros 5 días lectivos'}.` };
+            return { ok: false, error: `La ventana de suscripción para la Fase ${phase} no está activa. Ventana configurada: ${win?.windowLabel || 'Cerrada por Coordinación'}.` };
         }
         co.contracts = co.contracts || {};
         if (co.contracts[phase] && co.contracts[phase].contractId) {
