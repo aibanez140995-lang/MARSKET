@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.91
+// Versión: v2.0.92
 
 declare(strict_types=1);
 
@@ -144,7 +144,7 @@ function rollbackQuietly(PDO $pdo): void {
 
 function normalizeCompanyDictsForJson(&$co): void {
     if (!is_array($co)) return;
-    foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles'] as $dictKey) {
+    foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles', 'contractWindowOverrides'] as $dictKey) {
         if (!isset($co[$dictKey]) || !is_array($co[$dictKey]) || count($co[$dictKey]) === 0) {
             $co[$dictKey] = new \stdClass();
         }
@@ -1915,6 +1915,37 @@ try {
                         if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
                             $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
                         }
+                        // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
+                        if (!$isCoord) {
+                            if (array_key_exists('unlockAllContracts', $sCo)) {
+                                $co['unlockAllContracts'] = $sCo['unlockAllContracts'];
+                            } else {
+                                unset($co['unlockAllContracts']);
+                            }
+                            if (array_key_exists('contractWindowOverrides', $sCo)) {
+                                $co['contractWindowOverrides'] = $sCo['contractWindowOverrides'];
+                            } else {
+                                unset($co['contractWindowOverrides']);
+                            }
+                        } else {
+                            $sCwo = (isset($sCo['contractWindowOverrides']) && is_array($sCo['contractWindowOverrides'])) ? $sCo['contractWindowOverrides'] : [];
+                            $iCwo = (isset($co['contractWindowOverrides']) && is_array($co['contractWindowOverrides'])) ? $co['contractWindowOverrides'] : [];
+                            $mergedCwo = [];
+                            foreach (['I', 'II', 'III', 'IV'] as $phKey) {
+                                $sOv = (isset($sCwo[$phKey]) && is_array($sCwo[$phKey])) ? $sCwo[$phKey] : null;
+                                $iOv = (isset($iCwo[$phKey]) && is_array($iCwo[$phKey])) ? $iCwo[$phKey] : null;
+                                if ($sOv && !$iOv) {
+                                    $mergedCwo[$phKey] = $sOv;
+                                } elseif ($iOv && !$sOv) {
+                                    $mergedCwo[$phKey] = $iOv;
+                                } elseif ($sOv && $iOv) {
+                                    $sOvTs = max((int)($sOv['updatedAt'] ?? 0), (int)($sOv['reopenedAt'] ?? 0));
+                                    $iOvTs = max((int)($iOv['updatedAt'] ?? 0), (int)($iOv['reopenedAt'] ?? 0));
+                                    $mergedCwo[$phKey] = ($iOvTs >= $sOvTs) ? $iOv : $sOv;
+                                }
+                            }
+                            $co['contractWindowOverrides'] = $mergedCwo;
+                        }
                         // Unión e imposición de tombstones contables (deletedLedgerTxIds) para impedir resurrección de asientos rectificados
                         $sDelTx = is_array($sCo['deletedLedgerTxIds'] ?? null) ? $sCo['deletedLedgerTxIds'] : [];
                         $iDelTx = ($isTeacher && is_array($co['deletedLedgerTxIds'] ?? null)) ? $co['deletedLedgerTxIds'] : [];
@@ -2416,6 +2447,37 @@ try {
                         $clientResetNewer = ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
                             $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
+                        }
+                        // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
+                        if (!$isCoord) {
+                            if (array_key_exists('unlockAllContracts', $sCo)) {
+                                $co['unlockAllContracts'] = $sCo['unlockAllContracts'];
+                            } else {
+                                unset($co['unlockAllContracts']);
+                            }
+                            if (array_key_exists('contractWindowOverrides', $sCo)) {
+                                $co['contractWindowOverrides'] = $sCo['contractWindowOverrides'];
+                            } else {
+                                unset($co['contractWindowOverrides']);
+                            }
+                        } else {
+                            $sCwo = (isset($sCo['contractWindowOverrides']) && is_array($sCo['contractWindowOverrides'])) ? $sCo['contractWindowOverrides'] : [];
+                            $iCwo = (isset($co['contractWindowOverrides']) && is_array($co['contractWindowOverrides'])) ? $co['contractWindowOverrides'] : [];
+                            $mergedCwo = [];
+                            foreach (['I', 'II', 'III', 'IV'] as $phKey) {
+                                $sOv = (isset($sCwo[$phKey]) && is_array($sCwo[$phKey])) ? $sCwo[$phKey] : null;
+                                $iOv = (isset($iCwo[$phKey]) && is_array($iCwo[$phKey])) ? $iCwo[$phKey] : null;
+                                if ($sOv && !$iOv) {
+                                    $mergedCwo[$phKey] = $sOv;
+                                } elseif ($iOv && !$sOv) {
+                                    $mergedCwo[$phKey] = $iOv;
+                                } elseif ($sOv && $iOv) {
+                                    $sOvTs = max((int)($sOv['updatedAt'] ?? 0), (int)($sOv['reopenedAt'] ?? 0));
+                                    $iOvTs = max((int)($iOv['updatedAt'] ?? 0), (int)($iOv['reopenedAt'] ?? 0));
+                                    $mergedCwo[$phKey] = ($iOvTs >= $sOvTs) ? $iOv : $sOv;
+                                }
+                            }
+                            $co['contractWindowOverrides'] = $mergedCwo;
                         }
                     }
                 }
@@ -3066,6 +3128,77 @@ try {
                 foreach ($allowed as $k) {
                     if (isset($inner[$k])) {
                         $co[$k] = $inner[$k];
+                    }
+                }
+                break;
+
+            case 'SET_CONTRACT_WINDOW_OVERRIDE':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede reabrir o cerrar prórrogas de contratos.']);
+                    exit;
+                }
+                $ph = strtoupper(trim((string)($inner['phase'] ?? '')));
+                if (!in_array($ph, ['I', 'II', 'III', 'IV'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_PHASE', 'message' => 'Fase de contrato no válida.']);
+                    exit;
+                }
+                $currCwo = (isset($co['contractWindowOverrides']) && is_array($co['contractWindowOverrides']))
+                    ? $co['contractWindowOverrides']
+                    : [];
+                $cleanCwo = [];
+                foreach (['I', 'II', 'III', 'IV'] as $validPh) {
+                    if (isset($currCwo[$validPh]) && is_array($currCwo[$validPh])) {
+                        $cleanCwo[$validPh] = $currCwo[$validPh];
+                    }
+                }
+                $until = (int)($inner['until'] ?? 0);
+                $bypassBudget = !empty($inner['bypassBudget']);
+                $revoke = !empty($inner['revoke']) || $until <= 0;
+                $coordActor = (string)($auth['role'] ?? 'COORD');
+                if ($revoke) {
+                    $cleanCwo[$ph] = [
+                        'until' => 0,
+                        'bypassBudget' => false,
+                        'updatedAt' => $now,
+                        'revokedBy' => $coordActor
+                    ];
+                } else {
+                    $cleanCwo[$ph] = [
+                        'until' => $until,
+                        'bypassBudget' => $bypassBudget,
+                        'reopenedAt' => $now,
+                        'reopenedBy' => $coordActor,
+                        'updatedAt' => $now
+                    ];
+                }
+                $co['contractWindowOverrides'] = $cleanCwo;
+
+                if (!$revoke && isset($inner['notification']) && is_array($inner['notification']) && !empty($inner['notification']['message'])) {
+                    $notifArr = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                    $notifId = (string)($inner['notification']['id'] ?? ('NOTIF-' . $now . '-' . substr(md5($cid . $ph . $until), 0, 5)));
+                    $alreadyExists = false;
+                    foreach ($notifArr as $existingN) {
+                        if (is_array($existingN) && (string)($existingN['id'] ?? '') === $notifId) {
+                            $alreadyExists = true;
+                            break;
+                        }
+                    }
+                    if (!$alreadyExists) {
+                        array_unshift($notifArr, [
+                            'id' => $notifId,
+                            'role' => 'CEO',
+                            'message' => (string)$inner['notification']['message'],
+                            'type' => (string)($inner['notification']['type'] ?? 'success'),
+                            'date' => (string)($inner['notification']['date'] ?? date('d/m/Y, H:i:s')),
+                            'read' => false,
+                            'updatedAt' => $now,
+                            'target' => $inner['notification']['target'] ?? ['view' => 'contracts']
+                        ]);
+                        $co['notifications'] = array_slice($notifArr, 0, 150);
                     }
                 }
                 break;

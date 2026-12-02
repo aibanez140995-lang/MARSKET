@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.91) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.92) ---
 
-const APP_VERSION = "2.0.91";
+const APP_VERSION = "2.0.92";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1393,6 +1393,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.92",
+      date: "2026-12-02",
+      title: "Blindaje Integral de Reapertura de Ventanas de Contratos para Clases Activas",
+      items: [
+        "Guardado Atómico y Protección en Servidor (api/index.php): Normalizado contractWindowOverrides como diccionario {} en respuestas JSON (evitando la pérdida al serializar arrays vacíos []), añadida la acción exclusiva de Coordinación SET_CONTRACT_WINDOW_OVERRIDE en /api/company/:cid/action y protegido el campo frente a guardados de alumnos o profesores de materia.",
+        "Saneamiento, Fusión y Panel Docente (js/state.js, js/ui-docente-eval.js): Reparado en migrate() y mergePhaseDict() cualquier contractWindowOverrides heredado como array []; confirmación real con el servidor al reabrir/cerrar prórrogas, aviso ámbar cuando falta el Presupuesto Inicial en Fase I y botón directo «🔓 Autorizar sin Presupuesto».",
+        "Sincronización Inmediata del CEO (js/auth.js, js/ui-empresa-core.js): Sincronización rápida con la nube al iniciar sesión como alumno y coherencia visual en el Panel CEO, banner táctico y catálogo de contratos."
+      ],
+      highlights: [
+        { type: "CONTRATOS & SINCRONIZACIÓN", text: "Reapertura individual de contratos garantizada para todas las empresas ya creadas, con guardado atómico en servidor." }
+      ]
+    },
     {
       version: "2.0.91",
       date: "2026-12-02",

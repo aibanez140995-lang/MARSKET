@@ -2123,10 +2123,16 @@ Object.assign(ui, {
                                                         ? `<span class="px-2 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 font-mono text-xs font-bold rounded-sm">❌ NO CUMPLIDO</span>`
                                                         : `<span class="px-2 py-1 bg-cyan-950/60 border border-cyan-400 text-cyan-300 font-mono text-xs animate-pulse rounded-sm">⏳ EN CURSO</span>`)
                                             ) : (() => {
-                                                const ov = co.contractWindowOverrides && co.contractWindowOverrides[ph];
-                                                const hasOv = Boolean(ov && Number(ov.until) > Date.now());
+                                                const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : {};
+                                                const ov = cwo[ph];
+                                                const ovUntil = ov ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+                                                const hasOv = Boolean(ov && ovUntil > Date.now());
                                                 if (hasOv) {
-                                                    const untilStr = new Date(Number(ov.until)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                                                    const untilStr = new Date(ovUntil).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                                                    const missingBudgetLock = Boolean(ph === 'I' && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co, true) && !ov.bypassBudget);
+                                                    if (missingBudgetLock) {
+                                                        return `<span class="px-2 py-1 bg-amber-950/70 border border-amber-500/70 text-amber-300 font-mono text-[11px] font-bold rounded-sm" title="La prórroga existe pero sigue bloqueada para el CEO porque falta entregar el Presupuesto Inicial">⚠️ Prórroga hasta ${this.escapeHTML(untilStr)} (falta Presupuesto)</span>`;
+                                                    }
                                                     return `<span class="px-2 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 font-mono text-[11px] font-bold rounded-sm">🔓 Prórroga hasta ${this.escapeHTML(untilStr)}</span>`;
                                                 }
                                                 return `<span class="text-slate-500 text-xs font-mono">SIN CONTRATO</span>`;
@@ -2154,10 +2160,17 @@ Object.assign(ui, {
                                             ) : (() => {
                                                 const isCoordCtr = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
                                                 if (!isCoordCtr) return `<span class="text-slate-600 text-xs">--</span>`;
-                                                const ov = co.contractWindowOverrides && co.contractWindowOverrides[ph];
-                                                const hasOv = Boolean(ov && Number(ov.until) > Date.now());
+                                                const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : {};
+                                                const ov = cwo[ph];
+                                                const ovUntil = ov ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+                                                const hasOv = Boolean(ov && ovUntil > Date.now());
                                                 if (hasOv) {
-                                                    return `<button type="button" onclick="ui.revokeContractWindowOverride('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white font-bold uppercase text-xs rounded-sm">🔒 Cerrar Prórroga</button>`;
+                                                    const missingBudgetLock = Boolean(ph === 'I' && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co, true) && !ov.bypassBudget);
+                                                    return `
+                                                    <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                                        ${missingBudgetLock ? `<button type="button" onclick="ui.authorizeContractOverrideBypass('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-2.5 py-1.5 bg-amber-500 hover:bg-white text-black font-black uppercase text-[11px] rounded-sm">🔓 Autorizar sin Presupuesto</button>` : ''}
+                                                        <button type="button" onclick="ui.revokeContractWindowOverride('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white font-bold uppercase text-xs rounded-sm">🔒 Cerrar Prórroga</button>
+                                                    </div>`;
                                                 }
                                                 return `<button type="button" onclick="ui.modalReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded-sm">🔓 Reabrir Ventana</button>`;
                                             })()}
@@ -2198,7 +2211,7 @@ Object.assign(ui, {
         this.showModal(`Reabrir Ventana de Contratos — ${this.escapeHTML(co.name)}`, html, actions);
     },
 
-    confirmReopenContractWindow(cid, ph, presetHours = null) {
+    async confirmReopenContractWindow(cid, ph, presetHours = null) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const co = state.data.companies?.[cid];
         if (!co) return;
@@ -2215,7 +2228,9 @@ Object.assign(ui, {
             untilTs = parsed;
         }
         const bypassBudget = Boolean(document.getElementById('reopen-contract-bypass-budget')?.checked);
-        co.contractWindowOverrides = co.contractWindowOverrides || {};
+        if (!co.contractWindowOverrides || typeof co.contractWindowOverrides !== 'object' || Array.isArray(co.contractWindowOverrides)) {
+            co.contractWindowOverrides = {};
+        }
         co.contractWindowOverrides[ph] = {
             until: untilTs,
             bypassBudget,
@@ -2225,25 +2240,111 @@ Object.assign(ui, {
         };
         co.updatedAt = now;
         const untilStr = new Date(untilTs).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        this.pushNotification(cid, 'CEO', `🔓 Coordinación ha reabierto individualmente vuestra ventana de Contratos (Fase ${ph}) hasta ${untilStr}.`, 'success', { view: 'contracts' });
+        const ceoNotifMsg = `🔓 Coordinación ha reabierto individualmente vuestra ventana de Contratos (Fase ${ph}) hasta ${untilStr}.`;
+        this.pushNotification(cid, 'CEO', ceoNotifMsg, 'success', { view: 'contracts' });
         state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+
+        let cloudOk = false;
+        if (typeof state.executeAction === 'function') {
+            const actRes = await state.executeAction('SET_CONTRACT_WINDOW_OVERRIDE', {
+                coId: cid,
+                phase: ph,
+                until: untilTs,
+                bypassBudget,
+                notification: {
+                    id: `NOTIF-CWO-${cid}-${ph}-${now}`,
+                    message: ceoNotifMsg,
+                    type: 'success',
+                    date: new Date(now).toLocaleString(),
+                    target: { view: 'contracts' }
+                }
+            });
+            cloudOk = Boolean(actRes && actRes.success);
+        }
+        if (!cloudOk && typeof state.pushToCloud === 'function') {
+            cloudOk = Boolean(await state.pushToCloud(false));
+        }
         this.closeModal();
-        this.notify(`🔓 Ventana de Contratos Fase ${ph} reabierta para ${co.name} hasta ${untilStr}.`, "success");
         this.render();
+        if (cloudOk) {
+            this.notify(`🔓 Ventana de Contratos Fase ${ph} reabierta para ${co.name} hasta ${untilStr}.`, "success");
+        } else {
+            this.notify(`⚠️ Prórroga guardada en local, pero no se pudo confirmar en el servidor. Revisa la conexión y vuelve a intentarlo.`, "warning");
+        }
     },
 
-    revokeContractWindowOverride(cid, ph) {
+    async authorizeContractOverrideBypass(cid, ph) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const co = state.data.companies?.[cid];
-        if (!co || !co.contractWindowOverrides?.[ph]) return;
+        if (!co) return;
+        const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
+            ? co.contractWindowOverrides
+            : {};
+        const prev = cwo[ph];
         const now = Date.now();
-        co.contractWindowOverrides[ph] = { until: 0, updatedAt: now, revokedBy: state.user?.role || 'COORD' };
+        const prevUntil = prev ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(prev.until) : Number(prev.until)) : 0;
+        const untilTs = prevUntil > now ? prevUntil : (now + 48 * 3600 * 1000);
+        co.contractWindowOverrides = { ...cwo };
+        co.contractWindowOverrides[ph] = {
+            ...(prev || {}),
+            until: untilTs,
+            bypassBudget: true,
+            reopenedAt: prev?.reopenedAt || now,
+            reopenedBy: state.user?.role || prev?.reopenedBy || 'COORD',
+            updatedAt: now
+        };
         co.updatedAt = now;
         state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`🔒 Prórroga de contratos cerrada para ${co.name} (Fase ${ph}).`, "info");
+
+        let cloudOk = false;
+        if (typeof state.executeAction === 'function') {
+            const actRes = await state.executeAction('SET_CONTRACT_WINDOW_OVERRIDE', {
+                coId: cid,
+                phase: ph,
+                until: untilTs,
+                bypassBudget: true
+            });
+            cloudOk = Boolean(actRes && actRes.success);
+        }
+        if (!cloudOk && typeof state.pushToCloud === 'function') {
+            cloudOk = Boolean(await state.pushToCloud(false));
+        }
         this.render();
+        if (cloudOk) {
+            this.notify(`🔓 Excepción de Presupuesto Inicial activada para ${co.name} (Fase ${ph}).`, "success");
+        } else {
+            this.notify(`⚠️ Cambio guardado en local, pero no se pudo confirmar en el servidor.`, "warning");
+        }
+    },
+
+    async revokeContractWindowOverride(cid, ph) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        if (!co || !co.contractWindowOverrides || Array.isArray(co.contractWindowOverrides) || !co.contractWindowOverrides[ph]) return;
+        const now = Date.now();
+        co.contractWindowOverrides[ph] = { until: 0, bypassBudget: false, updatedAt: now, revokedBy: state.user?.role || 'COORD' };
+        co.updatedAt = now;
+        state.save(cid);
+
+        let cloudOk = false;
+        if (typeof state.executeAction === 'function') {
+            const actRes = await state.executeAction('SET_CONTRACT_WINDOW_OVERRIDE', {
+                coId: cid,
+                phase: ph,
+                until: 0,
+                revoke: true
+            });
+            cloudOk = Boolean(actRes && actRes.success);
+        }
+        if (!cloudOk && typeof state.pushToCloud === 'function') {
+            cloudOk = Boolean(await state.pushToCloud(false));
+        }
+        this.render();
+        if (cloudOk) {
+            this.notify(`🔒 Prórroga de contratos cerrada para ${co.name} (Fase ${ph}).`, "info");
+        } else {
+            this.notify(`⚠️ Cierre guardado en local, pero no se pudo confirmar en el servidor.`, "warning");
+        }
     },
 
     modalInspectContractEvidences(cid, ph) {

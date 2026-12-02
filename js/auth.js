@@ -102,8 +102,15 @@ const auth = (function() {
             if (typeof state.fetchAdminCredentials === 'function') {
                 await state.fetchAdminCredentials().catch(e => console.warn("[AUTH] Error hidratando credenciales:", e));
             }
-        } else if (!isTeacher && userObj.coId && !state.data?.companies?.[userObj.coId] && typeof state.fetchFromCloud === 'function') {
-            await state.fetchFromCloud(true).catch(() => {});
+        } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {
+            if (!state.data?.companies?.[userObj.coId]) {
+                await state.fetchFromCloud(true).catch(() => {});
+            } else {
+                await Promise.race([
+                    state.fetchFromCloud(true).catch(() => {}),
+                    new Promise(r => setTimeout(r, 3500))
+                ]);
+            }
         }
 
         if (typeof ui.playLoginAnimation === 'function') {

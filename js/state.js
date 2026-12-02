@@ -1507,6 +1507,7 @@ const state = {
             co.authUpdatedAt = Number(co.authUpdatedAt) || 0;
             co.roles = co.roles || {};
             co.contracts = (co.contracts && typeof co.contracts === 'object' && !Array.isArray(co.contracts)) ? co.contracts : {};
+            co.contractWindowOverrides = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : {};
             
             if(co.roles.QUIMICA || co.roles.AERODINAMICA || co.roles.IA) {
                 const defaultPin = co.roles.CEO || '1234';
@@ -1817,13 +1818,14 @@ const state = {
 
     mergePhaseDict(lDict, sDict, localWinsOnTie = false) {
         if (!lDict && !sDict) return undefined;
-        const lObj = (lDict && typeof lDict === 'object') ? lDict : {};
-        const sObj = (sDict && typeof sDict === 'object') ? sDict : {};
+        const lObj = (lDict && typeof lDict === 'object' && !Array.isArray(lDict)) ? lDict : {};
+        const sObj = (sDict && typeof sDict === 'object' && !Array.isArray(sDict)) ? sDict : {};
         const keys = new Set([...Object.keys(sObj), ...Object.keys(lObj)]);
         const out = {};
 
         const getPhTs = (item) => Math.max(
             this._parseSafeTs(item?.updatedAt),
+            this._parseSafeTs(item?.reopenedAt),
             this._parseSafeTs(item?.ceoValidatedAt),
             this._parseSafeTs(item?.returnedAt),
             this._parseSafeTs(item?.publishedAt),
@@ -5000,8 +5002,12 @@ const state = {
         if (co.unlockAllContracts === true || (this.user && this.user.admin)) {
             return true;
         }
-        const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
-        if (ov && Number(ov.until) > Date.now()) {
+        const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
+            ? co.contractWindowOverrides
+            : null;
+        const ov = cwo && cwo[phase];
+        const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+        if (ovUntil > Date.now()) {
             return true;
         }
         const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[phase] : null;
@@ -5020,8 +5026,12 @@ const state = {
         const now = Date.now();
         const start = new Date(win.selectionStart).getTime();
         const end = new Date(win.selectionEnd).getTime();
-        const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
-        const hasActiveOverride = Boolean(ov && Number(ov.until) > now);
+        const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
+            ? co.contractWindowOverrides
+            : null;
+        const ov = cwo && cwo[phase];
+        const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+        const hasActiveOverride = Boolean(ov && ovUntil > now);
         if ((now < start || now > end) && !hasActiveOverride) return false;
         if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !(hasActiveOverride && ov.bypassBudget)) {
             return false;
@@ -5086,12 +5096,12 @@ const state = {
         return Boolean(pItem && ((pItem.status === 'DELIVERED_TO_TEACHER' && pItem.driveUrl) || (typeof pItem === 'string' && pItem.length > 0)));
     },
 
-    isBudgetInitialDelivered(co) {
+    isBudgetInitialDelivered(co, ignoreAdminBypass = false) {
         if (!co && this.user) {
             co = this.data.companies?.[this.user.coId];
         }
         if (!co) return false;
-        if (co.unlockAllContracts === true || (this.user && this.user.admin)) {
+        if (co.unlockAllContracts === true || (!ignoreAdminBypass && this.user && this.user.admin)) {
             return true;
         }
         const p = co.deliverables?.['budgetInitial'];
@@ -5123,8 +5133,12 @@ const state = {
         const phase = contract.phase;
 
         // Validar entrega de Presupuesto Inicial en Fase I (salvo reapertura con bypassBudget)
-        const ov = co.contractWindowOverrides && co.contractWindowOverrides[phase];
-        const hasBypassBudget = Boolean(ov && Number(ov.until) > Date.now() && ov.bypassBudget);
+        const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
+            ? co.contractWindowOverrides
+            : null;
+        const ov = cwo && cwo[phase];
+        const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+        const hasBypassBudget = Boolean(ov && ovUntil > Date.now() && ov.bypassBudget);
         if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !hasBypassBudget) {
             return { ok: false, error: 'Para suscribir un contrato comercial de la Fase I es imprescindible haber entregado previamente el Presupuesto Inicial de Economía (DOC_4).' };
         }

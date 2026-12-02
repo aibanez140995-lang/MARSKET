@@ -1203,12 +1203,21 @@ Object.assign(ui, {
                 </div>`;
             } else {
                 const isWinOpen = this.isContractPhaseUnlocked ? this.isContractPhaseUnlocked(curPhaseKey, co) : true;
+                const isSelOpen = (typeof state.isContractSelectionWindowOpen === 'function')
+                    ? state.isContractSelectionWindowOpen(curPhaseKey, co)
+                    : isWinOpen;
+                const cwoDash = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
+                const ovDash = cwoDash && cwoDash[curPhaseKey];
+                const ovDashUntil = ovDash ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ovDash.until) : Number(ovDash.until)) : 0;
+                const hasOvDash = Boolean(ovDash && ovDashUntil > Date.now());
                 const isBudgetReady = this.isBudgetInitialDelivered ? this.isBudgetInitialDelivered(co) : true;
-                const contractHintText = (curPhaseKey === 'I' && !isBudgetReady && !isMasterOrAdmin)
-                    ? 'Requisito previo: Finanzas debe entregar primero el Presupuesto Inicial de Economía para desbloquear la firma (hasta +200 €v).'
-                    : (!isWinOpen && curPhaseKey === 'I' && !isMasterOrAdmin
-                        ? 'La ventana de selección comercial de Fase I abre el 21/11/2026 (requiere Presupuesto Inicial entregado). Recompensas hasta +200 €v.'
-                        : `Elige y formaliza un contrato comercial para la Fase ${this.escapeHTML(curPhaseKey)} y consigue hasta +200 €v para la tesorería.`);
+                const contractHintText = (hasOvDash && isSelOpen)
+                    ? `🔓 Prórroga individual autorizada por Coordinación hasta ${new Date(ovDashUntil).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Ya puedes elegir y firmar tu contrato de Fase ${this.escapeHTML(curPhaseKey)}.`
+                    : ((curPhaseKey === 'I' && !isBudgetReady && !isMasterOrAdmin && !(hasOvDash && ovDash?.bypassBudget))
+                        ? 'Requisito previo: Finanzas debe entregar primero el Presupuesto Inicial de Economía para desbloquear la firma (hasta +200 €v).'
+                        : (!isWinOpen && curPhaseKey === 'I' && !isMasterOrAdmin
+                            ? 'La ventana de selección comercial de Fase I abre el 21/11/2026 (requiere Presupuesto Inicial entregado). Recompensas hasta +200 €v.'
+                            : `Elige y formaliza un contrato comercial para la Fase ${this.escapeHTML(curPhaseKey)} y consigue hasta +200 €v para la tesorería.`));
                 ceoActiveContractCardHtml = `
                 <div class="terminal-border bg-slate-900/60 border border-slate-800 p-4 sm:p-5 rounded flex flex-col justify-between">
                     <div>
@@ -3267,7 +3276,8 @@ Object.assign(ui, {
         const isCEO = state.user && (this.getEffectiveRole(co) === 'CEO' || state.user.admin);
         const isMasterOrAdmin = Boolean(state.user && state.user.admin || co.unlockAllContracts === true);
         const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[curPhase] : null;
-        const isUnlocked = isMasterOrAdmin || (win && Date.now() >= new Date(win.selectionStart).getTime());
+        const isUnlocked = isMasterOrAdmin
+            || (typeof this.isContractPhaseUnlocked === 'function' ? this.isContractPhaseUnlocked(curPhase, co) : (win && Date.now() >= new Date(win.selectionStart).getTime()));
 
         if (!signed && !isUnlocked) {
             return '';
@@ -3861,9 +3871,11 @@ Object.assign(ui, {
                         </div>`;
                     }
 
-                    const ov = co.contractWindowOverrides && co.contractWindowOverrides[currentPhaseTab];
-                    const hasActiveOverride = Boolean(ov && Number(ov.until) > Date.now());
-                    const overrideLabel = hasActiveOverride ? new Date(Number(ov.until)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                    const cwoView = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
+                    const ov = cwoView && cwoView[currentPhaseTab];
+                    const ovUntil = ov ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+                    const hasActiveOverride = Boolean(ov && ovUntil > Date.now());
+                    const overrideLabel = hasActiveOverride ? new Date(ovUntil).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                     const isBlockedByMissingBudget = Boolean(hasActiveOverride && !isOpen && currentPhaseTab === 'I' && !isBudgetDelivered && !ov?.bypassBudget);
                     return `
                     <div class="terminal-border p-4 bg-slate-950 border ${isOpen ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-amber-500/40 bg-amber-950/10'} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
@@ -4050,11 +4062,17 @@ Object.assign(ui, {
                                             <button type="button" onclick="ui.modalConfirmSignContract('${this.escapeHTML(c.id)}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.25)]">
                                                 ✍️ Suscribir Contrato
                                             </button>
-                                        ` : `
+                                        ` : (() => {
+                                            const cwoBtn = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
+                                            const ovBtn = cwoBtn && cwoBtn[currentPhaseTab];
+                                            const ovBtnUntil = ovBtn ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ovBtn.until) : Number(ovBtn.until)) : 0;
+                                            const hasBypassBtn = Boolean(ovBtn && ovBtnUntil > Date.now() && ovBtn.bypassBudget);
+                                            const needsBudgetMsg = (currentPhaseTab === 'I' && !this.isBudgetInitialDelivered(co) && !co.unlockAllContracts && !hasBypassBtn);
+                                            return `
                                             <button type="button" disabled class="w-full min-h-[44px] bg-slate-900 border border-slate-800 text-amber-400/80 text-xs font-bold uppercase font-mono cursor-not-allowed">
-                                                ${(currentPhaseTab === 'I' && !this.isBudgetInitialDelivered(co) && !co.unlockAllContracts) ? '⏳ Requiere Presupuesto inicial (Finanzas)' : '🔒 Ventana Cerrada'}
-                                            </button>
-                                        `) : `
+                                                ${needsBudgetMsg ? '⏳ Requiere Presupuesto inicial (Finanzas)' : '🔒 Ventana Cerrada'}
+                                            </button>`;
+                                        })()) : `
                                             <div class="min-h-[44px] bg-slate-900 border border-slate-800 text-slate-400 text-[11px] font-mono flex items-center justify-center text-center p-1">
                                                 🔒 Solo CEO puede firmar
                                             </div>
