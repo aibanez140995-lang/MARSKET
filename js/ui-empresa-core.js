@@ -322,12 +322,32 @@ Object.assign(ui, {
         
         let adminSelector = '';
         if (state.user.admin) {
+            const isCoordDossier = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+            const dCls = this.currentClassFilter || 'ALL';
+            const dClasses = isCoordDossier ? ['ALL', 'A', 'B', 'C', 'D', 'E', 'F', 'TEST'] : ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'];
+            const dossierCids = Object.keys(state.data.companies || {}).filter(k => {
+                const item = state.data.companies[k];
+                if (!item) return false;
+                const isT = Boolean(item.isTestCompany || item.classGroup === 'TEST');
+                if (!isCoordDossier && isT) return false;
+                if (dCls === 'ALL') return !isT;
+                return (item.classGroup || 'A') === dCls;
+            }).sort((a, b) => String(state.data.companies[a]?.name || a).localeCompare(String(state.data.companies[b]?.name || b)));
+            if (dossierCids.length > 0 && !dossierCids.includes(coId)) {
+                coId = dossierCids[0];
+                this.dossierSelectedCo = coId;
+                co = state.data.companies[coId];
+            }
             adminSelector = `
             <div class="mb-6 bg-slate-900 p-3 sm:p-4 border border-mars-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
+                    <label for="dossier-class-select" class="text-amber-300 font-bold text-xs uppercase whitespace-nowrap">Clase:</label>
+                    <select id="dossier-class-select" onchange="ui.setClassFilter(this.value)" class="min-h-[44px] bg-black border border-amber-500/60 text-amber-300 text-base sm:text-xs p-2.5 outline-none font-bold uppercase">
+                        ${dClasses.map(c => `<option value="${c}" ${dCls===c?'selected':''}>${c === 'ALL' ? 'Todas (A-F)' : (c === 'TEST' ? 'Pruebas' : 'Clase ' + c)}</option>`).join('')}
+                    </select>
                     <label for="dossier-co-select" class="text-mars-cyan font-bold text-xs uppercase whitespace-nowrap">Inspeccionando Dossier de:</label>
                     <select id="dossier-co-select" onchange="ui.dossierSelectedCo=this.value; ui.render()" class="min-h-[44px] bg-black border border-mars-cyan text-white text-base sm:text-xs p-2.5 outline-none w-full sm:w-auto font-bold uppercase">
-                        ${Object.keys(state.data.companies).map(k => `<option value="${this.escapeHTML(k)}" ${coId===k?'selected':''}>${this.escapeHTML(state.data.companies[k].name)} [Clase ${this.escapeHTML(state.data.companies[k].classGroup || 'A')}]</option>`).join('')}
+                        ${dossierCids.map(k => `<option value="${this.escapeHTML(k)}" ${coId===k?'selected':''}>${this.escapeHTML(state.data.companies[k].name)} [Clase ${this.escapeHTML(state.data.companies[k].classGroup || 'A')}]</option>`).join('')}
                     </select>
                 </div>
                 <span class="text-xs text-mars-yellow uppercase font-bold">Modo Supervisión Docente</span>
@@ -3844,17 +3864,24 @@ Object.assign(ui, {
                     const ov = co.contractWindowOverrides && co.contractWindowOverrides[currentPhaseTab];
                     const hasActiveOverride = Boolean(ov && Number(ov.until) > Date.now());
                     const overrideLabel = hasActiveOverride ? new Date(Number(ov.until)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                    const isBlockedByMissingBudget = Boolean(hasActiveOverride && !isOpen && currentPhaseTab === 'I' && !isBudgetDelivered && !ov?.bypassBudget);
                     return `
                     <div class="terminal-border p-4 bg-slate-950 border ${isOpen ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-amber-500/40 bg-amber-950/10'} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="inline-block w-2.5 h-2.5 rounded-full ${isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span>
                                 <h4 class="font-orbitron font-bold text-xs sm:text-sm uppercase ${isOpen ? 'text-emerald-300' : 'text-amber-300'}">
-                                    ${hasActiveOverride ? `🔓 Prórroga Individual Autorizada por Coordinación (hasta ${this.escapeHTML(overrideLabel)})` : (isOpen ? 'Ventana Oficial de Suscripción Abierta' : 'Ventana Oficial de Suscripción Cerrada / Bloqueada')}
+                                    ${isBlockedByMissingBudget
+                                        ? `🔒 Prórroga hasta ${this.escapeHTML(overrideLabel)} · Requiere Presupuesto Inicial`
+                                        : (hasActiveOverride
+                                            ? `🔓 Prórroga Individual Autorizada por Coordinación (hasta ${this.escapeHTML(overrideLabel)})`
+                                            : (isOpen ? 'Ventana Oficial de Suscripción Abierta' : 'Ventana Oficial de Suscripción Cerrada / Bloqueada'))}
                                 </h4>
                             </div>
                             <p class="text-xs text-slate-300 mt-0.5">
-                                ${win?.windowLabel || 'Primeros 5 días lectivos'}. Cada startup puede suscribir un único contrato por fase. Tras la ventana, el compromiso queda congelado.
+                                ${isBlockedByMissingBudget
+                                    ? 'Coordinación reabrió el plazo, pero en Fase I sigue siendo obligatorio entregar primero el Presupuesto Inicial de Economía.'
+                                    : `${win?.windowLabel || 'Primeros 5 días lectivos'}. Cada startup puede suscribir un único contrato por fase. Tras la ventana, el compromiso queda congelado.`}
                             </p>
                         </div>
                         ${co.unlockAllContracts ? `

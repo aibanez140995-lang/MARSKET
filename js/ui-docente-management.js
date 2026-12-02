@@ -111,6 +111,7 @@ Object.assign(ui, {
         
         const pendingBrands = Object.keys(state.data.companies).filter(cid => {
             const co = state.data.companies[cid];
+            if (!co) return false;
             if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return false;
             return co.brandApproval && co.brandApproval.status === 'PENDIENTE';
         });
@@ -389,15 +390,16 @@ Object.assign(ui, {
                                         : '';
 
                                     const delivsCount = Object.values(c.deliverables || {}).filter(item => item && (item.status === 'DELIVERED_TO_TEACHER' || (typeof item === 'string' && item.length > 0))).length;
-                                    const delivsBadge = `<span class="bg-slate-800 text-slate-200 border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">📄 ${delivsCount}/18</span>`;
+                                    const totalDefsCount = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF.length : 22;
+                                    const delivsBadge = `<span class="bg-slate-800 text-slate-200 border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">📄 ${delivsCount}/${totalDefsCount}</span>`;
 
                                     const critBadge = Number(c.balance) < 300
-                                        ? `<span class="bg-red-950 text-red-400 border border-red-500/50 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold animate-pulse whitespace-nowrap">⚠️ &lt;300€v</span>`
+                                        ? `<span class="bg-red-950 text-red-400 border border-red-500/50 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap">⚠️ &lt;300€v</span>`
                                         : '';
 
                                     const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(c) : { isTeacherBottleneck: false };
                                     const bottleneckBadge = phaseClock.isTeacherBottleneck
-                                        ? `<span class="bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold animate-pulse whitespace-nowrap" title="Cuello de botella Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Riesgo Plazo</span>`
+                                        ? `<span class="bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Cuello de botella Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
                                         : '';
 
                                     return `
@@ -406,7 +408,7 @@ Object.assign(ui, {
                                             <button onclick="ui.showCompanyLogins('${this.escapeHTML(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[130px] sm:max-w-[240px] truncate inline-flex items-center" title="${this.escapeHTML(c.name)}">${this.escapeHTML(c.name)} [${this.escapeHTML(c.classGroup||'A')}]</button>
                                             ${isCoord ? `<button onclick="ui.promptRenameStartup('${this.escapeHTML(cid)}')" aria-label="Renombrar Denominación Social" title="Renombrar Denominación Social" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 text-xs hover:bg-mars-yellow hover:text-black transition-colors rounded-sm flex items-center justify-center shrink-0">✏️</button>` : ''}
                                         </td>
-                                        <td class="py-3 font-mono pr-2.5 sm:pr-4"><span class="text-mars-green font-bold">${c.balance.toFixed(0)} €v</span></td>
+                                        <td class="py-3 font-mono pr-2.5 sm:pr-4"><span class="text-mars-green font-bold">${Number(c.balance || 0).toFixed(0)} €v</span></td>
                                         <td class="py-3 font-mono pr-2.5 sm:pr-4">
                                             <button onclick="ui.modalVirtualSpend('${this.escapeHTML(cid)}')" class="min-h-[44px] text-left text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 inline-flex flex-col justify-center" title="Ver desglose detallado">
                                                 <span class="font-bold">${opCosts.net.toFixed(2)} €v</span>
@@ -1284,7 +1286,7 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center gap-2 mb-3">
                     <span class="text-xs text-slate-300 font-bold uppercase shrink-0">Filtrar por Fase:</span>
                     ${['ALL', 'I', 'II', 'III', 'IV'].map(p => `
-                        <button type="button" onclick="ui.settingsPhaseFilter='${p}'; ui.render();" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-bold uppercase border transition-colors ${activePhaseFilter === p ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                        <button type="button" data-settings-phase-btn="${p}" onclick="ui.filterSettingsPhaseDOM('${p}');" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-bold uppercase border transition-colors ${activePhaseFilter === p ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
                             ${p === 'ALL' ? 'Todas' : `Fase ${p}`}
                         </button>
                     `).join('')}
@@ -1294,6 +1296,28 @@ Object.assign(ui, {
                 </div>
             </div>
         </div>`;
+    },
+
+    filterSettingsPhaseDOM(phase) {
+        this.settingsPhaseFilter = phase || 'ALL';
+        const grid = document.getElementById('cronograma-cards-grid');
+        if (grid) {
+            grid.querySelectorAll('[data-phase]').forEach(card => {
+                const ph = card.getAttribute('data-phase') || '';
+                card.classList.toggle('hidden', this.settingsPhaseFilter !== 'ALL' && ph !== this.settingsPhaseFilter);
+            });
+        }
+        document.querySelectorAll('[data-settings-phase-btn]').forEach(btn => {
+            const p = btn.getAttribute('data-settings-phase-btn');
+            const isActive = (p === this.settingsPhaseFilter);
+            btn.classList.toggle('bg-mars-cyan', isActive);
+            btn.classList.toggle('text-black', isActive);
+            btn.classList.toggle('border-mars-cyan', isActive);
+            btn.classList.toggle('font-black', isActive);
+            btn.classList.toggle('bg-slate-900', !isActive);
+            btn.classList.toggle('text-slate-300', !isActive);
+            btn.classList.toggle('border-slate-700', !isActive);
+        });
     },
 
     renderAdminInbox() {
@@ -1612,7 +1636,7 @@ Object.assign(ui, {
         const max = Number(maxVal) || 0;
         if (val <= 0 || max <= 0) {
             return {
-                cls: 'text-mars-magenta bg-mars-magenta/10 animate-pulse',
+                cls: 'text-mars-magenta bg-mars-magenta/10',
                 pctOfMax: 0,
                 percentile: 0,
                 tierLabel: 'Sin accesos (0%)'
@@ -1706,21 +1730,10 @@ Object.assign(ui, {
     },
 
     onTelemetryClassFilterChange(cls) {
+        if (typeof this.setClassFilter === 'function') {
+            return this.setClassFilter(cls);
+        }
         this.telemetryClassFilter = cls;
-        this.currentClassFilter = cls;
-        this.evalClassFilter = cls;
-        this.adminContractsClassFilter = cls;
-        this.selectedKeychainClass = cls;
-        this._snapshotSelectedClass = cls;
-        const tbody = document.getElementById('telemetry-matrix-tbody');
-        if (tbody) {
-            tbody.innerHTML = this.renderTelemetryMatrixRows(cls);
-        }
-        const sumEl = document.getElementById('telemetry-scale-summary');
-        if (sumEl && this._telemetryLastScale) {
-            const sc = this._telemetryLastScale;
-            sumEl.textContent = `Referencia máxima actual: ${sc.maxRole} accesos por rol / ${sc.maxTotal} total empresa${sc.excludeTest ? ' (sin contar TEST)' : ''}`;
-        }
     },
 
     _getTelemetryPrintColor(value, maxVal) {
@@ -2344,7 +2357,7 @@ Object.assign(ui, {
             if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return;
             (co.inactivityReports || []).forEach(r => allReports.push({...r, cid, coName: co.name, classGroup: co.classGroup || 'A'}));
         });
-        allReports.sort((a,b) => b.id.localeCompare(a.id));
+        allReports.sort((a, b) => String(b?.id || '').localeCompare(String(a?.id || '')));
 
         let pendingHR = allReports.filter(r => r.status === 'PENDIENTE').length;
 
@@ -2723,7 +2736,7 @@ Object.assign(ui, {
         }
     },
 
-    async deleteCatalogItem(target) {
+    async deleteCatalogItem(target, skipConfirm = false) {
         if (!Array.isArray(state.data.catalog)) return;
         let idx = -1;
         let itemId = null;
@@ -2743,6 +2756,16 @@ Object.assign(ui, {
         }
         if (idx < 0 || idx >= state.data.catalog.length || !itemId) {
             return this.notify("No se pudo localizar el artículo a eliminar.", "error");
+        }
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const itemName = state.data.catalog[idx]?.name || itemId;
+            return this.confirmAction(
+                '🗑️ Eliminar Artículo del Catálogo',
+                `¿Seguro que quieres eliminar "${itemName}" del catálogo oficial?`,
+                () => this.deleteCatalogItem(String(itemId), true),
+                'Sí, Eliminar Artículo',
+                true
+            );
         }
 
         // 1. Bloquear el ciclo de polling durante la operación de borrado

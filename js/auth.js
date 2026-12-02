@@ -712,6 +712,12 @@ const auth = (function() {
                 ui.adminTab = null;
                 ui.adminMode = 'aula';
                 ui.evalSelectedCo = '';
+                ui.currentClassFilter = 'ALL';
+                ui.evalClassFilter = 'ALL';
+                ui.adminContractsClassFilter = 'ALL';
+                ui.selectedKeychainClass = 'ALL';
+                ui.telemetryClassFilter = 'ALL';
+                ui._snapshotSelectedClass = 'ALL';
             }
             ui.current = 'login';
             ui.render();

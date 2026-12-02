@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.89) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.90) ---
 
-const APP_VERSION = "2.0.89";
+const APP_VERSION = "2.0.90";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -973,12 +973,12 @@ const RUBRIC_CONFIG = {
         {id: 'c7', name: 'Defensas Orales', weight: 0.20}
     ] },
     LEN: { name: "Lengua Castellana", criteria: [
-        {id: 'c1', name: '1. Pitch de Ventas (Exposición Oral)', weight: 0.50},
-        {id: 'c2', name: '2. Dossier de Inversores', weight: 0.40},
-        {id: 'c3', name: '3A. Nota de Prensa Fase I (DOC_15)', weight: 0.025},
-        {id: 'c4', name: '3B. Nota de Prensa Fase II (DOC_15)', weight: 0.025},
-        {id: 'c5', name: '3C. Nota de Prensa Fase III (DOC_15)', weight: 0.025},
-        {id: 'c6', name: '3D. Nota de Prensa Fase IV (DOC_15)', weight: 0.025}
+        {id: 'c1', name: 'Pitch de Ventas (Exposición Oral)', weight: 0.50},
+        {id: 'c2', name: 'Dossier de Inversores', weight: 0.40},
+        {id: 'c3', name: 'Nota de prensa', weight: 0.025},
+        {id: 'c4', name: 'Anuncio publicitario', weight: 0.025},
+        {id: 'c5', name: 'Reportaje', weight: 0.025},
+        {id: 'c6', name: 'Noticia', weight: 0.025}
     ] },
     MAT: { name: "Matemáticas", criteria: [
         {id: 'c1', name: 'Elaboración Goniómetro', weight: 0.25}, 
@@ -1150,7 +1150,7 @@ const DELIVERABLES_DEF = [
       defaultGuideDocUrl: "https://docs.google.com/document/d/1J-VQ4XjPI48RaKWzi9_lFqkJc7OcVx5lTC0_06JoktQ/copy"
     },
 
-    // Lengua Castellana (1)
+    // Lengua Castellana (5)
     {
       key: "investorDossier",
       subject: "LEN",
@@ -1162,6 +1162,58 @@ const DELIVERABLES_DEF = [
       defaultOpenDate: "2027-03-31T00:00",
       defaultDate: "2027-04-23T23:59",
       weight: "40% LEN",
+      defaultGuideDocUrl: ""
+    },
+    {
+      key: "lenPressRelease",
+      subject: "LEN",
+      phase: "I",
+      name: "Nota de prensa",
+      shortName: "Nota de prensa",
+      desc: "Nota de prensa corporativa de la Fase I.",
+      role: "CEO",
+      defaultOpenDate: "2026-12-01T00:00",
+      defaultDate: "2026-12-22T23:59",
+      weight: "2,5% LEN",
+      defaultGuideDocUrl: "https://docs.google.com/document/d/1BQVeds2j0lCe4AG6N2ciYDv5XqrSxb5i3wlsyAMUm2Y/copy"
+    },
+    {
+      key: "lenAd",
+      subject: "LEN",
+      phase: "II",
+      name: "Anuncio publicitario",
+      shortName: "Anuncio publicitario",
+      desc: "Anuncio publicitario corporativo de la Fase II.",
+      role: "CEO",
+      defaultOpenDate: "2026-12-22T00:00",
+      defaultDate: "2027-02-15T23:59",
+      weight: "2,5% LEN",
+      defaultGuideDocUrl: ""
+    },
+    {
+      key: "lenReportage",
+      subject: "LEN",
+      phase: "III",
+      name: "Reportaje",
+      shortName: "Reportaje",
+      desc: "Reportaje corporativo de la Fase III.",
+      role: "CEO",
+      defaultOpenDate: "2027-02-15T00:00",
+      defaultDate: "2027-03-31T23:59",
+      weight: "2,5% LEN",
+      defaultGuideDocUrl: ""
+    },
+    {
+      key: "lenNews",
+      subject: "LEN",
+      phase: "IV",
+      name: "Noticia",
+      shortName: "Noticia",
+      desc: "Noticia corporativa tras el cierre de la Fase IV.",
+      role: "CEO",
+      defaultOpenDate: "2027-04-23T00:00",
+      defaultDate: "2027-04-30T23:59",
+      weight: "2,5% LEN",
       defaultGuideDocUrl: ""
     },
 
@@ -1341,6 +1393,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.90",
+      date: "2026-12-02",
+      title: "Lengua (22 Entregables), Reapertura de Contratos, Filtros Docentes y Concurso VIP",
+      items: [
+        "Lengua Castellana (js/config.js, js/state.js): Añadidos 4 entregables del CEO al 2,5% c/u (Nota de prensa 01–22/12, Anuncio publicitario 22/12–15/02, Reportaje 15/02–31/03 y Noticia 23–30/04) llevando el total oficial a 22 entregables, con migración automática de notas previas.",
+        "Reapertura de Contratos y Filtros Docentes (api/index.php, js/ui-docente-eval.js, js/ui-empresa-core.js, js/auth.js): Protegido contractWindowOverrides en servidor para que no se pierda al guardar alumnos y activada la excepción de Fase I; añadida barra de clases en Evaluación y Dossiers, exclusión de TEST para profesores de materia y reseteo de filtro al cerrar sesión.",
+        "Evaluación, Gestión, Concurso Fase V y Privacidad (js/ui-docente-core.js, js/ui-docente-management.js, js/ui-docente-contest.js, js/ui-core.js): Corregidas claves de MAT (c3/c4), estados inline de subsanaciones, contador pendingMkt, [⬇️ PDF] en Contratos, Acta CSV con Solo incompletas, confirmación al borrar en Catálogo, filtro de Cronograma sin perder ediciones, Fase V visible en Órbita para VIP-0000, Proyector sin escrituras en red y purga de inactivityReports en caché local."
+      ],
+      highlights: [
+        { type: "CURRÍCULO & DOCENCIA", text: "22 entregables oficiales con los 4 nuevos de Lengua (CEO), contratos blindados y panel docente corregido." }
+      ]
+    },
     {
       version: "2.0.89",
       date: "2026-12-01",

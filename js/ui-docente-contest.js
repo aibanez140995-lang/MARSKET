@@ -37,7 +37,7 @@ Object.assign(ui, {
     },
 
     getContestState() {
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const deleted = state.data?.deletedCompanyIds || [];
         if (typeof state.normalizeFinalContest === 'function') {
             return state.normalizeFinalContest(state.data?.finalContest, companies, deleted);
@@ -55,7 +55,7 @@ Object.assign(ui, {
 
     persistContestState(fc) {
         const now = Date.now();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const deleted = state.data?.deletedCompanyIds || [];
         const normalized = typeof state.normalizeFinalContest === 'function'
             ? state.normalizeFinalContest(fc, companies, deleted)
@@ -104,7 +104,7 @@ Object.assign(ui, {
 
     getContestActiveFinalistsList(fc) {
         const contest = fc || this.getContestState();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const list = [];
         this.getContestClasses().forEach(cls => {
             const cid = contest.finalists?.[cls];
@@ -223,7 +223,7 @@ Object.assign(ui, {
             this.notify("Clase no válida para el Concurso Final.", "error");
             return false;
         }
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const cleanCid = String(cid || '').trim() || null;
         if (cleanCid) {
             const co = companies[cleanCid];
@@ -319,7 +319,7 @@ Object.assign(ui, {
     _captureStep2And3FromDOM(fc) {
         if (!fc) return false;
         let changed = false;
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
         finalists.forEach(f => {
             const parsed = this._readLaunchInputsForCompany(f.cid, companies);
@@ -366,7 +366,7 @@ Object.assign(ui, {
             this.notify("Solo las empresas finalistas (A–F) pueden registrar vuelo en Fase V.", "error");
             return false;
         }
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const parsed = this._readLaunchInputsForCompany(cid, companies);
         if (parsed.empty) {
             this.notify("Introduce Altura (mm) y Coste (€v) antes de guardar el lanzamiento.", "warning");
@@ -391,7 +391,7 @@ Object.assign(ui, {
     saveAllContestLaunches() {
         if (!this.checkCoordinatorAccess()) return false;
         const fc = this.getContestState();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
         if (finalists.length === 0) {
             this.notify("Designa al menos una empresa finalista antes de guardar lanzamientos.", "warning");
@@ -445,7 +445,7 @@ Object.assign(ui, {
     suggestContestPodiumFromE() {
         if (!this.checkCoordinatorAccess()) return false;
         const fc = this.getContestState();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
 
         // Auto-guardar todas las filas válidas rellenadas en el Paso 2 antes de calcular el podio por E
@@ -605,23 +605,20 @@ Object.assign(ui, {
         }
     },
 
-    openContestProjectorModal(tab = 'launches', revealStep = null) {
+    openContestProjectorModal(tab = 'launches', revealStep = null, preserveStep = false) {
         if (!this.isCoordinatorUser()) return;
         const fc = this.getContestState();
-        if (this._captureStep2And3FromDOM(fc)) {
-            this.persistContestState(fc);
-        }
         this.contestProjectorTab = tab || 'launches';
         if (revealStep !== null) this.contestRevealStep = revealStep;
-        else if (this.contestRevealStep === undefined) this.contestRevealStep = 0;
+        else if (!preserveStep) this.contestRevealStep = 0;
         const finalists = this.getContestActiveFinalistsList(fc);
         const ranked = this.getContestRankedLaunches(fc);
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const awardsDef = this.getContestAwardsDef();
 
         const tabBtn = (key, label) => {
             const active = this.contestProjectorTab === key;
-            return `<button type="button" onclick="ui.openContestProjectorModal('${key}')" class="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-orbitron font-black uppercase border transition-all ${active ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${label}</button>`;
+            return `<button type="button" onclick="ui.openContestProjectorModal('${key}', null, true)" class="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-orbitron font-black uppercase border transition-all ${active ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${label}</button>`;
         };
 
         const draftWarning = !fc.published
@@ -777,7 +774,7 @@ Object.assign(ui, {
         if (this._captureStep2And3FromDOM(fc)) {
             this.persistContestState(fc);
         }
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const awardsDef = this.getContestAwardsDef();
         const ranked = this.getContestRankedLaunches(fc);
         const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -969,7 +966,7 @@ Object.assign(ui, {
         if (this._captureStep2And3FromDOM(fc)) {
             this.persistContestState(fc);
         }
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const awardsDef = this.getContestAwardsDef();
         const pages = [];
         const goldCo = fc.podium?.first ? companies[fc.podium.first] : null;
@@ -1013,7 +1010,13 @@ Object.assign(ui, {
         this._lastContestDocHtml = docHtml;
         const win = window.open('', '_blank');
         if (win) { win.document.open(); win.document.write(docHtml); win.document.close(); }
-        else { this.openPrintContestWindow(); }
+        else if (typeof this.showModal === 'function') {
+            this.showModal(
+                'Diplomas Fase V — MARS-KET 2.0',
+                `<p class="text-xs text-slate-300 font-sans">El navegador ha bloqueado la ventana emergente de impresión. Pulsa el botón inferior para abrir e imprimir los 6 diplomas en A4 apaisado.</p>`,
+                `<button type="button" onclick="ui.openPrintContestWindow()" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all">🖨️ Abrir Diplomas para Imprimir</button>`
+            );
+        }
     },
 
     renderAdminContest() {
@@ -1032,7 +1035,7 @@ Object.assign(ui, {
         }
 
         const fc = this.getContestState();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const classes = this.getContestClasses();
         const awardsDef = this.getContestAwardsDef();
         const activeFinalists = this.getContestActiveFinalistsList(fc);
@@ -1120,7 +1123,7 @@ Object.assign(ui, {
                         <input type="number" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" min="0.01" step="0.01" placeholder="Ej: 450"
                             oninput="ui.previewContestEfficiency('${this.escapeAttr(item.cid)}')"
                             class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
-                        <button type="button" onclick="ui.prefillContestCost('${this.escapeAttr(item.cid)}')" class="min-h-[44px] md:min-h-[28px] px-2 py-0.5 text-[10px] font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o BOM">↩ Traer BOM/Vuelo</button>
+                        <button type="button" onclick="ui.prefillContestCost('${this.escapeAttr(item.cid)}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o BOM">↩ Traer BOM/Vuelo</button>
                     </div>
                 </td>
                 <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0">
@@ -1353,7 +1356,7 @@ Object.assign(ui, {
         const stripEmojis = (s) => noEmoji ? String(s || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').replace(/\s{2,}/g, ' ') : String(s || '');
         const fc = this.getContestState();
         const classes = this.getContestClasses();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const hasAnyFinalist = classes.some(cls => Boolean(fc.finalists?.[cls] && companies[fc.finalists[cls]]));
         const phaseFilter = this.newsPhaseFilter || 'ALL';
 
@@ -1520,7 +1523,7 @@ Object.assign(ui, {
         if (!co) return '';
         const fc = this.getContestState();
         const classes = this.getContestClasses();
-        const companies = state.data?.companies || {};
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const isFinalist = classes.some(cls => fc.finalists?.[cls] === co.id);
         const anyFinalist = classes.some(cls => Boolean(fc.finalists?.[cls] && companies[fc.finalists[cls]]));
 

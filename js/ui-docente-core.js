@@ -74,7 +74,7 @@ Object.assign(ui, {
                     s.totalPending += prPend;
                 }
                 const mktPend = (co.marketingCampaigns || []).reduce((acc, camp) => {
-                    const acts = Array.isArray(camp?.actions) ? camp.actions : [];
+                    const acts = Array.isArray(camp?.executedActions) ? camp.executedActions : (Array.isArray(camp?.actions) ? camp.actions : []);
                     return acc + acts.filter(a => a && a.status === 'VALIDADO_CEO').length;
                 }, 0);
                 if (mktPend > 0) {

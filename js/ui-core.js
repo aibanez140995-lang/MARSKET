@@ -2678,7 +2678,7 @@ const ui = {
             </div>
 
             <div class="pt-2 flex flex-wrap gap-2 justify-between">
-                <button type="button" onclick="ui.closeModal(); sessionStorage.removeItem('hideWelcome'); ui.showWelcomeModal();" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all">
+                <button type="button" onclick="ui.closeModal(); sessionStorage.removeItem('hideWelcome'); try { localStorage.removeItem('marsket_hide_welcome_date'); } catch(e){} ui.showWelcomeModal();" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all">
                     🚀 Abrir Asistente de Bienvenida (Tour)
                 </button>
                 <button type="button" onclick="ui.closeModal();" class="min-h-[44px] bg-slate-800 border border-slate-600 text-white font-bold px-5 py-2 text-xs uppercase tracking-wider hover:bg-white hover:text-black transition-all">

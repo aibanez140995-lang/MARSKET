@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.89
+// Versión: v2.0.90
 
 declare(strict_types=1);
 
@@ -364,6 +364,9 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
         if (count($state['companies']) === 0) {
             $state['companies'] = new \stdClass();
         }
+    }
+    if (!$includeTeacherPrivate) {
+        unset($state['securityIncidents']);
     }
     if (isset($state['finalContest']) && is_array($state['finalContest'])) {
         $state['finalContest'] = redactFinalContestForClient($state['finalContest'], $includeContestDraft);
@@ -740,11 +743,31 @@ try {
                     $vipRealLogos = (isset($decoded['realCompanyLogos']) && is_array($decoded['realCompanyLogos']) && count($decoded['realCompanyLogos']) > 0)
                         ? $decoded['realCompanyLogos']
                         : new \stdClass();
+                    $vipFinalContest = (isset($decoded['finalContest']) && is_array($decoded['finalContest']))
+                        ? redactFinalContestForClient($decoded['finalContest'], false)
+                        : null;
+                    $vipPublicRoster = [];
+                    if (is_array($vipFinalContest) && isset($vipFinalContest['finalists']) && is_array($vipFinalContest['finalists'])) {
+                        foreach ($vipFinalContest['finalists'] as $fCid) {
+                            $fKey = (string)$fCid;
+                            if ($fKey !== '' && isset($decoded['companies'][$fKey]) && is_array($decoded['companies'][$fKey])) {
+                                $fCo = $decoded['companies'][$fKey];
+                                $vipPublicRoster[$fKey] = [
+                                    'id' => $fKey,
+                                    'name' => $fCo['name'] ?? $fKey,
+                                    'classGroup' => $fCo['classGroup'] ?? 'A',
+                                    'slogan' => $fCo['slogan'] ?? ''
+                                ];
+                            }
+                        }
+                    }
                     $vipState = [
                         'version' => $decoded['version'] ?? 1,
                         'lastUpdated' => $decoded['lastUpdated'] ?? 0,
                         'news' => $vipNews,
                         'vipStartups' => $vipStartups,
+                        'finalContest' => $vipFinalContest,
+                        'publicRoster' => count($vipPublicRoster) > 0 ? $vipPublicRoster : new \stdClass(),
                         'realCompanyLogos' => $vipRealLogos,
                         'realCompanyLogosUpdatedAt' => (int)($decoded['realCompanyLogosUpdatedAt'] ?? 0),
                         'deletedNewsIds' => array_values(is_array($decoded['deletedNewsIds'] ?? null) ? $decoded['deletedNewsIds'] : []),
@@ -1450,7 +1473,7 @@ try {
                             $payload['companies'][$otherCid] = $otherCo;
                         } elseif (is_array($otherCo) && isset($payload['companies'][$studentCoId]) && is_array($payload['companies'][$studentCoId])) {
                             $incCo = &$payload['companies'][$studentCoId];
-                            foreach (['grades', 'sanctions', 'unlockAllContracts', 'initialBalance', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt'] as $docField) {
+                            foreach (['grades', 'sanctions', 'unlockAllContracts', 'initialBalance', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contractWindowOverrides'] as $docField) {
                                 if (array_key_exists($docField, $otherCo)) {
                                     $incCo[$docField] = $otherCo[$docField];
                                 } else {

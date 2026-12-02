@@ -1613,6 +1613,27 @@ const state = {
             co.slogan = co.slogan || "";
             co.valueProposition = co.valueProposition || "";
             co.logo = co.logo || null;
+            co.deliverables = co.deliverables || {};
+            if (co.pressReleases && typeof co.pressReleases === 'object') {
+                const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+                Object.entries(lenPrMap).forEach(([ph, dKey]) => {
+                    const pr = co.pressReleases[ph];
+                    if (pr && pr.driveUrl && !co.deliverables[dKey]) {
+                        const isRet = pr.status === 'RETURNED' || pr.status === 'RETURNED_BY_TEACHER';
+                        co.deliverables[dKey] = {
+                            driveUrl: pr.driveUrl,
+                            status: isRet ? 'CEO_REVISION' : 'DELIVERED_TO_TEACHER',
+                            returnByTeacher: isRet,
+                            returnReason: pr.returnReason || null,
+                            returnReasonId: pr.returnReasonId || null,
+                            returnDriveUrl: pr.returnDriveUrl || null,
+                            returnByTeacherRole: isRet ? (pr.returnByTeacherRole || 'LEN') : null,
+                            resubmittedAfterTeacherReturn: Boolean(pr.resubmittedAfterTeacherReturn),
+                            updatedAt: pr.updatedAt ? new Date(Number(pr.updatedAt) || Date.now()).toISOString() : new Date().toISOString()
+                        };
+                    }
+                });
+            }
             co.bom = Array.isArray(co.bom) ? co.bom : [];
             co.bomUpdatedAt = Number(co.bomUpdatedAt) || 0;
             co.brandUpdatedAt = Number(co.brandUpdatedAt) || 0;
@@ -4660,6 +4681,7 @@ const state = {
                 if (co) {
                     delete co.authVault;
                     delete co.accessCode;
+                    delete co.inactivityReports;
                     if (co.roles) {
                         for (const r in co.roles) {
                             if (typeof co.roles[r] === 'string' && /^\d{4,6}$/.test(co.roles[r])) {
