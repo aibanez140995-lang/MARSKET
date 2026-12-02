@@ -24,7 +24,10 @@ Object.assign(ui, {
             { key: 'decisionDiary_dec', label: 'LYE 4A: Diario Decisiones (Dic)', subject: 'LYE' },
             { key: 'decisionDiary_apr', label: 'LYE 4B: Diario Decisiones (Abr)', subject: 'LYE' },
             { key: 'investorDossier', label: 'LEN: Dossier de Inversores', subject: 'LEN' },
-            { key: 'pressReleasesSummary', label: 'LEN: Notas de Prensa DOC_15 (I–IV)', subject: 'LEN', isPress: true },
+            { key: 'lenPressRelease', label: 'LEN: Nota de prensa', subject: 'LEN' },
+            { key: 'lenAd', label: 'LEN: Anuncio publicitario', subject: 'LEN' },
+            { key: 'lenReportage', label: 'LEN: Reportaje', subject: 'LEN' },
+            { key: 'lenNews', label: 'LEN: Noticia', subject: 'LEN' },
             { key: 'budgetInitial', label: 'ECO: Presupuesto inicial', subject: 'ECO' },
             { key: 'budgetPostProto', label: 'ECO: Presupuesto post-prototipo', subject: 'ECO' },
             { key: 'balanceSheet', label: 'ECO: Ingresos-gastos reales', subject: 'ECO' },
@@ -44,6 +47,8 @@ Object.assign(ui, {
             ? this._snapshotSelectedDocKey
             : options[0].key;
         const activeCls = this._snapshotSelectedClass || this.evalClassFilter || this.currentClassFilter || 'A';
+        const isCoordSnap = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const snapClasses = isCoordSnap ? ['A', 'B', 'C', 'D', 'E', 'F', 'TEST'] : ['A', 'B', 'C', 'D', 'E', 'F'];
         return `
         <div class="mb-4 p-3 bg-slate-950/90 border border-mars-cyan/40 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
@@ -55,7 +60,7 @@ Object.assign(ui, {
                     ${options.map(o => `<option value="${this.escapeAttr(o.key)}" ${o.key === selectedDoc ? 'selected' : ''}>${this.escapeHTML(o.label)}</option>`).join('')}
                 </select>
                 <select id="snapshot-class-select" aria-label="Clase para resumen de entregas" onchange="ui._snapshotSelectedClass = this.value" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-black border border-mars-yellow/70 text-mars-yellow text-xs p-2 font-bold uppercase outline-none focus:border-mars-cyan">
-                    ${['A', 'B', 'C', 'D', 'E', 'F', 'TEST'].map(c => `<option value="${c}" ${activeCls === c ? 'selected' : ''}>Clase ${c}</option>`).join('')}
+                    ${snapClasses.map(c => `<option value="${c}" ${activeCls === c ? 'selected' : ''}>Clase ${c}</option>`).join('')}
                     <option value="ALL" ${activeCls === 'ALL' ? 'selected' : ''}>Todas las Clases (A–F)</option>
                 </select>
                 <button type="button" onclick="ui.exportClassDeliverableSnapshotPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">
@@ -567,7 +572,10 @@ Object.assign(ui, {
                 { key: 'decisionDiary_dec', label: 'LYE 4A: Diario Dic' },
                 { key: 'decisionDiary_apr', label: 'LYE 4B: Diario Abr' },
                 { key: 'investorDossier', label: 'LEN: Dossier Inv.' },
-                { key: 'pressReleasesSummary', label: 'LEN: Notas Prensa', isPress: true },
+                { key: 'lenPressRelease', label: 'LEN: Nota prensa' },
+                { key: 'lenAd', label: 'LEN: Anuncio' },
+                { key: 'lenReportage', label: 'LEN: Reportaje' },
+                { key: 'lenNews', label: 'LEN: Noticia' },
                 { key: 'budgetInitial', label: 'ECO: Pres. inicial' },
                 { key: 'budgetPostProto', label: 'ECO: Post-proto' },
                 { key: 'balanceSheet', label: 'ECO: Ing-Gas reales' },

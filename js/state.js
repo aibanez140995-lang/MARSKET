@@ -1643,21 +1643,31 @@ const state = {
                 'MK-HYB': { oldPrice: 450, newPrice: 375 },
                 'MK-SUP': { oldPrice: 750, newPrice: 550 }
             };
+            const resolveMktTariffInfo = (camp) => {
+                if (!camp) return null;
+                if (camp.packageId && mktTariffAdjMap[camp.packageId]) return { id: camp.packageId, ...mktTariffAdjMap[camp.packageId] };
+                const nm = String(camp.packageName || camp.title || '').toLowerCase();
+                if (nm.includes('despegue híbrido') || nm.includes('despegue hibrido')) return { id: 'MK-HYB', ...mktTariffAdjMap['MK-HYB'] };
+                if (nm.includes('supernova')) return { id: 'MK-SUP', ...mktTariffAdjMap['MK-SUP'] };
+                return null;
+            };
             let mktTariffLedgerUpdated = false;
             co.marketingCampaigns.forEach(c => {
                 if (!c) return;
-                const tInfo = mktTariffAdjMap[c.packageId];
-                if (tInfo && Number(c.price) === tInfo.oldPrice) {
+                const tInfo = resolveMktTariffInfo(c);
+                const curPriceNum = Math.round(Number(c.price !== undefined && c.price !== null ? c.price : (c.cost ?? 0)));
+                if (tInfo && curPriceNum === tInfo.oldPrice) {
                     const adjNow = Date.now();
                     if (c.status === 'PENDIENTE_FINANZAS') {
                         c.originalPrice = tInfo.oldPrice;
                         c.price = tInfo.newPrice;
+                        if ('cost' in c) c.cost = tInfo.newPrice;
                         c.priceAdjustedV2089 = true;
                         c.updatedAt = adjNow;
                         co.updatedAt = adjNow;
-                    } else if (c.status === 'ACTIVO') {
+                    } else if (c.status === 'ACTIVO' || c.status === 'COMPLETADO') {
                         const diff = tInfo.oldPrice - tInfo.newPrice;
-                        const adjTxId = 'MKT-ADJ-' + String(c.id || c.packageId);
+                        const adjTxId = 'MKT-ADJ-' + String(c.id || tInfo.id);
                         co.ledger = Array.isArray(co.ledger) ? co.ledger : [];
                         const alreadyRefunded = co.ledger.some(tx => tx && (tx.id === adjTxId || tx.tx_id === adjTxId));
                         if (!alreadyRefunded && diff > 0) {
@@ -1665,7 +1675,7 @@ const state = {
                                 id: adjTxId,
                                 tx_id: adjTxId,
                                 date: new Date().toLocaleString(),
-                                concept: `[AJUSTE TARIFA AEE] Devolución diferencia ${c.packageName || c.packageId} (${tInfo.oldPrice} → ${tInfo.newPrice} €v)`,
+                                concept: `[AJUSTE TARIFA AEE] Devolución diferencia ${c.packageName || tInfo.id} (${tInfo.oldPrice} → ${tInfo.newPrice} €v)`,
                                 dept: 'MARKETING',
                                 delta: diff,
                                 timestamp: adjNow,
@@ -1675,6 +1685,7 @@ const state = {
                         }
                         c.originalPrice = tInfo.oldPrice;
                         c.price = tInfo.newPrice;
+                        if ('cost' in c) c.cost = tInfo.newPrice;
                         c.priceAdjustedV2089 = true;
                         c.updatedAt = adjNow;
                         co.updatedAt = adjNow;

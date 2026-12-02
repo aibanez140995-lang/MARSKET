@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.90) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.91) ---
 
-const APP_VERSION = "2.0.90";
+const APP_VERSION = "2.0.91";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -636,8 +636,8 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         id: 'F2-C06',
         phase: 'II',
         company: 'MIT Technology Review',
-        title: 'Crónica Científica: Top 3 Notas de Prensa F2',
-        requirements: 'La nota de prensa de la Fase 2 (análisis de pruebas de vuelo y avances técnicos) es elegida entre las 3 mejores de la promoción para portada internacional.',
+        title: 'Campaña Científica: Top 3 Anuncios Publicitarios F2',
+        requirements: 'El anuncio publicitario de la Fase 2 (análisis de pruebas de vuelo y avances técnicos) es elegido entre los 3 mejores de la promoción para portada internacional.',
         reward: 200,
         penalty: 70,
         verification: 'Rúbrica de comunicación y selección en el Top 3 por el profesorado.',
@@ -704,8 +704,8 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         id: 'F3-C06',
         phase: 'III',
         company: 'The Wall Street Journal',
-        title: 'Reporte Corporativo: Top 3 Notas de Prensa F3',
-        requirements: 'La nota de prensa de la Fase 3 (economía circular y preparación comercial) es elegida entre las 3 mejores para la sección global de mercados.',
+        title: 'Reportaje Corporativo: Top 3 Reportajes F3',
+        requirements: 'El reportaje de la Fase 3 (economía circular y preparación comercial) es elegido entre los 3 mejores para la sección global de mercados.',
         reward: 220,
         penalty: 80,
         verification: 'Selección del jurado docente evaluador de comunicación (LEN/ING).',
@@ -772,8 +772,8 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         id: 'F4-C06',
         phase: 'IV',
         company: 'The New York Times (Science & Tech)',
-        title: 'Exclusiva Aeroespacial: Top 3 Notas de Prensa F4',
-        requirements: 'La nota de prensa final de la Fase 4 es clasificada entre las 3 mejores de la promoción por el jurado del Pitch y publicada en primera plana.',
+        title: 'Exclusiva Aeroespacial: Top 3 Noticias F4',
+        requirements: 'La noticia final de la Fase 4 es clasificada entre las 3 mejores de la promoción por el jurado del Pitch y publicada en primera plana.',
         reward: 250,
         penalty: 90,
         verification: 'Votación del jurado del Concurso Final.',
@@ -1393,6 +1393,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.91",
+      date: "2026-12-02",
+      title: "Contratos y Selector de Lengua, Trackers Completados y Ajuste Retroactivo de Packs",
+      items: [
+        "Contratos y Selector Docente de Lengua (js/config.js, js/ui-docente-eval.js): Actualizados los contratos F2-C06 (Anuncio publicitario), F3-C06 (Reportaje) y F4-C06 (Noticia); separados los 4 entregables de Lengua individualmente en Resumen de Entregas y Archivo Documental.",
+        "Trackers de Órdenes Completadas (js/ui-empresa-finance.js, js/ui-empresa-ops.js, js/ui-empresa-gov-brand.js): Marcados con ✓ verde todos los pasos al completarse un pedido B2C/B2B, un paquete o acción de Marketing, la Hoja de Taller o una moción cerrada.",
+        "Regularización Retroactiva en Servidor y Cliente (api/index.php, js/state.js): Reforzado el ajuste de tarifas de Despegue Híbrido (375 €v) y Cobertura Supernova (550 €v) en el servidor PHP para que las empresas que ya pagaron el paquete reciban de inmediato la devolución (+75 €v / +200 €v) en su saldo y Libro Mayor."
+      ],
+      highlights: [
+        { type: "LENGUA & FINANZAS", text: "Contratos y selector docente por entregable de Lengua, trackers completados en verde y reembolso garantizado en servidor." }
+      ]
+    },
     {
       version: "2.0.90",
       date: "2026-12-02",

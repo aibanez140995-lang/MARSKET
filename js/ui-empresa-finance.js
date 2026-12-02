@@ -445,7 +445,7 @@ Object.assign(ui, {
                         let b2bTrackerIdx = 0;
                         if (st === 'PENDIENTE_DOCENTE') b2bTrackerIdx = 2;
                         else if (st === 'APROBADO_DOCENTE') b2bTrackerIdx = 3;
-                        else if (st === 'EJECUTADO') b2bTrackerIdx = 3;
+                        else if (st === 'EJECUTADO') b2bTrackerIdx = 4;
                         else if (st === 'PENDIENTE_FINANZAS') b2bTrackerIdx = 1;
 
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Aduana Docente', 'Taller (Ejecuta)'], b2bTrackerIdx);
@@ -471,8 +471,9 @@ Object.assign(ui, {
                         }
                     } else {
                         let b2cTrackerIdx = 0;
-                        if (st === 'APROBADO_FINANZAS') b2cTrackerIdx = 1;
-                        else if (st === 'EJECUTADO') b2cTrackerIdx = 2;
+                        if (st === 'PENDIENTE_FINANZAS') b2cTrackerIdx = 1;
+                        else if (st === 'APROBADO_FINANZAS') b2cTrackerIdx = 2;
+                        else if (st === 'EJECUTADO') b2cTrackerIdx = 3;
 
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], b2cTrackerIdx);
 
@@ -624,7 +625,8 @@ Object.assign(ui, {
 
                     let trackerIdx = 0;
                     if (isPending) trackerIdx = 1;
-                    else if (isEnVenta || isSold) trackerIdx = 2;
+                    else if (isSold) trackerIdx = 3;
+                    else if (isEnVenta) trackerIdx = 2;
 
                     let b2bBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     let b2bStatusLabel = 'PROPUESTA DE VENTA B2B';
@@ -722,7 +724,7 @@ Object.assign(ui, {
                             <div class="flex items-center gap-2 mb-2">
                                 <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-yellow-950 text-mars-yellow border border-mars-yellow/40">DEPTO: MARKETING (PAQUETE)</span>
                             </div>
-                            ${ui.renderWorkflowTracker(['Solicitud MKT', 'Finanzas (Audita)', 'Activo / Pack'], cst === 'PENDIENTE_FINANZAS' ? 1 : 2)}
+                            ${ui.renderWorkflowTracker(['Solicitud MKT', 'Finanzas (Audita)', 'Activo / Pack'], cst === 'PENDIENTE_FINANZAS' ? 1 : ((cst === 'ACTIVO' || cst === 'COMPLETADO') ? 3 : 0))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
                                     <span class="text-xs font-black uppercase px-2 py-0.5 border ${campBadge}">${this.escapeHTML(cst)}</span>
@@ -758,7 +760,7 @@ Object.assign(ui, {
                     const ast = act.status || 'PENDIENTE_CEO';
                     let matchesActTab = false;
                     if (ordersTab === 'EN_PROCESO') matchesActTab = (ast === 'PENDIENTE_CEO');
-                    else if (ordersTab === 'COMPLETADAS') matchesActTab = (ast === 'VALIDADO_CEO');
+                    else if (ordersTab === 'COMPLETADAS') matchesActTab = (ast === 'VALIDADO_CEO' || ast === 'APROBADO_DOCENTE');
                     else if (ordersTab === 'DENEGADAS') matchesActTab = (ast === 'RECHAZADO_CEO');
 
                     if (matchesActTab) {
@@ -774,7 +776,7 @@ Object.assign(ui, {
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-purple-950 text-mars-magenta border border-mars-magenta/40">DEPTO: MARKETING (ACCIÓN ESPECÍFICA)</span>
                                 </div>
-                                ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Docente Liderazgo'], ast === 'PENDIENTE_CEO' ? 1 : (ast === 'VALIDADO_CEO' ? 2 : 0))}
+                                ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Docente Liderazgo'], ast === 'APROBADO_DOCENTE' ? 3 : (ast === 'VALIDADO_CEO' ? 2 : (ast === 'PENDIENTE_CEO' ? 1 : 0)))}
                                 <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                     <div>
                                         <span class="text-xs font-black uppercase px-2 py-0.5 border ${actBadge}">${this.escapeHTML(ast)}</span>
@@ -835,7 +837,7 @@ Object.assign(ui, {
                             <div class="flex items-center gap-2 mb-2">
                                 <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-blue-950 text-blue-300 border border-blue-500/40">DEPTO: TALLER / OPERACIONES</span>
                             </div>
-                            ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval)', 'Docente FyQ'], (hst === 'DELIVERED_TO_TEACHER' ? 3 : (hst === 'SUBMITTED_TO_CEO' || hst === 'CEO_REVISION' ? 2 : 1)))}
+                            ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval)', 'Docente FyQ'], (hst === 'DELIVERED_TO_TEACHER' ? 4 : (hst === 'SUBMITTED_TO_CEO' || hst === 'CEO_REVISION' ? 2 : 1)))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
                                     <span class="text-xs font-black uppercase px-2 py-0.5 border ${hojaBadge}">${this.escapeHTML(hst)}</span>

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.90
+// Versión: v2.0.91
 
 declare(strict_types=1);
 
@@ -389,8 +389,97 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
     return $state;
 }
 
-function ensureTestCompaniesInState(array &$state): bool {
+function ensureMarketingTariffsInState(array &$state): bool {
+    if (!isset($state['companies']) || !is_array($state['companies'])) {
+        return false;
+    }
     $changed = false;
+    $tariffMap = [
+        'MK-HYB' => ['old' => 450, 'new' => 375],
+        'MK-SUP' => ['old' => 750, 'new' => 550]
+    ];
+    foreach ($state['companies'] as $cid => &$co) {
+        if (!is_array($co) || !isset($co['marketingCampaigns']) || !is_array($co['marketingCampaigns'])) {
+            continue;
+        }
+        $ledgerChanged = false;
+        foreach ($co['marketingCampaigns'] as &$c) {
+            if (!is_array($c)) continue;
+            $pkgId = (string)($c['packageId'] ?? '');
+            if ($pkgId === '' || !isset($tariffMap[$pkgId])) {
+                $nm = mb_strtolower((string)($c['packageName'] ?? ($c['title'] ?? '')), 'UTF-8');
+                if (strpos($nm, 'despegue híbrido') !== false || strpos($nm, 'despegue hibrido') !== false) $pkgId = 'MK-HYB';
+                elseif (strpos($nm, 'supernova') !== false) $pkgId = 'MK-SUP';
+            }
+            if ($pkgId === '' || !isset($tariffMap[$pkgId])) continue;
+            $oldP = $tariffMap[$pkgId]['old'];
+            $newP = $tariffMap[$pkgId]['new'];
+            $curP = (int)round((float)($c['price'] ?? ($c['cost'] ?? 0)));
+            if ($curP !== $oldP) continue;
+
+            $st = (string)($c['status'] ?? '');
+            $nowMs = (int)round(microtime(true) * 1000);
+            if ($st === 'PENDIENTE_FINANZAS') {
+                $c['originalPrice'] = $oldP;
+                $c['price'] = $newP;
+                if (array_key_exists('cost', $c)) $c['cost'] = $newP;
+                $c['priceAdjustedV2089'] = true;
+                $c['updatedAt'] = $nowMs;
+                $co['updatedAt'] = $nowMs;
+                $changed = true;
+            } elseif ($st === 'ACTIVO' || $st === 'COMPLETADO') {
+                $diff = $oldP - $newP;
+                $adjTxId = 'MKT-ADJ-' . (string)($c['id'] ?? $pkgId);
+                if (!isset($co['ledger']) || !is_array($co['ledger'])) $co['ledger'] = [];
+                $already = false;
+                foreach ($co['ledger'] as $tx) {
+                    if (is_array($tx) && (((string)($tx['id'] ?? '') === $adjTxId) || ((string)($tx['tx_id'] ?? '') === $adjTxId))) {
+                        $already = true;
+                        break;
+                    }
+                }
+                if (!$already && $diff > 0) {
+                    $pkgLabel = (string)($c['packageName'] ?? $pkgId);
+                    array_unshift($co['ledger'], [
+                        'id' => $adjTxId,
+                        'tx_id' => $adjTxId,
+                        'date' => date('d/m/Y, H:i:s'),
+                        'concept' => "[AJUSTE TARIFA AEE] Devolución diferencia {$pkgLabel} ({$oldP} → {$newP} €v)",
+                        'dept' => 'MARKETING',
+                        'delta' => $diff,
+                        'timestamp' => $nowMs,
+                        'final' => 0
+                    ]);
+                    $ledgerChanged = true;
+                }
+                $c['originalPrice'] = $oldP;
+                $c['price'] = $newP;
+                if (array_key_exists('cost', $c)) $c['cost'] = $newP;
+                $c['priceAdjustedV2089'] = true;
+                $c['updatedAt'] = $nowMs;
+                $co['updatedAt'] = $nowMs;
+                $changed = true;
+            }
+        }
+        unset($c);
+        if ($ledgerChanged) {
+            $initBal = isset($co['initialBalance']) ? (float)$co['initialBalance'] : 2400.0;
+            $sumDelta = 0.0;
+            foreach ($co['ledger'] as $tx) {
+                if (is_array($tx)) $sumDelta += (float)($tx['delta'] ?? 0);
+            }
+            $co['balance'] = round($initBal + $sumDelta, 2);
+            if (isset($co['ledger'][0]) && is_array($co['ledger'][0]) && strpos((string)($co['ledger'][0]['id'] ?? ''), 'MKT-ADJ-') === 0) {
+                $co['ledger'][0]['final'] = $co['balance'];
+            }
+        }
+    }
+    unset($co);
+    return $changed;
+}
+
+function ensureTestCompaniesInState(array &$state): bool {
+    $changed = ensureMarketingTariffsInState($state);
     if (isset($state['config']['teachers']) && is_array($state['config']['teachers']) && array_key_exists('BIO', $state['config']['teachers'])) {
         unset($state['config']['teachers']['BIO']);
         $changed = true;
