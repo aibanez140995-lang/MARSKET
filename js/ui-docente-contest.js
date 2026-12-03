@@ -71,9 +71,11 @@ Object.assign(ui, {
 
     getCompanyActaSummary(co) {
         if (!co) return { nota: null, evalPct: 0, bestE: null, balance: 0 };
-        const weights = typeof GLOBAL_WEIGHTS !== 'undefined'
-            ? GLOBAL_WEIGHTS
-            : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
+        const weights = (typeof ui !== 'undefined' && typeof ui.getGlobalWeights === 'function')
+            ? ui.getGlobalWeights()
+            : (typeof GLOBAL_WEIGHTS !== 'undefined'
+                ? GLOBAL_WEIGHTS
+                : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 });
         const g = co.grades || {};
         let weightedTotal = 0;
         let evaluatedWeight = 0;

@@ -17,6 +17,8 @@ Object.assign(ui, {
             { key: 'preliminaryReport', label: 'FYQ 1: Informe Preliminar', subject: 'FYQ' },
             { key: 'technicalReport', label: 'FYQ 2: Informe Técnico Final', subject: 'FYQ' },
             { key: 'hoja_taller_fyq', label: 'FYQ 3: Hoja de Taller', subject: 'FYQ' },
+            { key: 'flightDiary_f2', label: 'FYQ 5A: Diario de Vuelo (Fase II)', subject: 'FYQ' },
+            { key: 'flightDiary_f3', label: 'FYQ 5B: Diario de Vuelo (Fase III)', subject: 'FYQ' },
             { key: 'brandIdentity_dec', label: 'LYE 1A: Marca e Identidad (Dic)', subject: 'LYE' },
             { key: 'brandIdentity_apr', label: 'LYE 1B: Evolución Marca (Abr)', subject: 'LYE' },
             { key: 'businessModelDoc', label: 'LYE 2: Business Model', subject: 'LYE' },
@@ -369,7 +371,7 @@ Object.assign(ui, {
     getPendingEvalDocsForSubject(co, subject) {
         if (!co || !subject) return { pendingCount: 0, readyTotal: 0, resubmittedCount: 0, awaitingSubsanacionCount: 0 };
         const docToCrit = {
-            FYQ: { preliminaryReport: 'c1', hoja_taller_fyq: 'c_ws', technicalReport: 'c2' },
+            FYQ: { preliminaryReport: 'c1', hoja_taller_fyq: 'c_ws', technicalReport: 'c2', flightDiary_f2: 'c4', flightDiary_f3: 'c5' },
             ECO: { budgetInitial: 'c2', budgetPostProto: 'c4', balanceSheet: 'c3', incomeStatement: 'c5' },
             LYE: { brandIdentity_dec: 'c1', brandIdentity_apr: 'c2', businessModelDoc: 'c3', businessModelCanvas: 'c4', decisionDiary_dec: 'c5', decisionDiary_apr: 'c6' },
             LEN: { investorDossier: 'c2' },
@@ -431,11 +433,32 @@ Object.assign(ui, {
         return { pendingCount, readyTotal, resubmittedCount, awaitingSubsanacionCount };
     },
 
+    getGlobalWeights() {
+        const defaults = typeof GLOBAL_WEIGHTS !== 'undefined'
+            ? GLOBAL_WEIGHTS
+            : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
+        const custom = state.data?.config?.subjectWeights;
+        if (custom && typeof custom === 'object') {
+            const keys = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+            let sum = 0;
+            let valid = true;
+            const out = {};
+            for (const k of keys) {
+                const v = Number(custom[k]);
+                if (!Number.isFinite(v) || v < 0) { valid = false; break; }
+                out[k] = v;
+                sum += v;
+            }
+            if (valid && Math.abs(sum - 1) <= 0.01) return out;
+        }
+        return { ...defaults };
+    },
+
     renderAdminEval() {
         this.evalClassFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
         const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
         const activeSubject = isCoord ? (this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE' ? null : this.coordEvalView) : state.user.role;
-        const weights = typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
+        const weights = this.getGlobalWeights();
         
         let adminHtml = `<div class="mb-4 flex flex-wrap gap-2.5 items-center justify-between bg-slate-900 p-3 border border-mars-border">`;
         if(isCoord) {
@@ -447,6 +470,7 @@ Object.assign(ui, {
                     ${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `<option value="${s}" ${this.coordEvalView===s?'selected':''}>Evaluar: ${this.escapeHTML(RUBRIC_CONFIG[s]?.name || s)} (${Math.round((weights[s]||0)*100)}%)</option>`).join('')}
                 </select>
                 ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>` : ''}
+                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.modalEditGlobalWeights()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-amber-950/70 border border-amber-500/60 text-amber-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-amber-400 hover:text-black transition-colors" title="Modificar porcentajes globales de cada asignatura">⚖️ Ponderaciones (%)</button>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${activeSubject}</button>` : ''}
             </div>`;
         } else {
@@ -512,7 +536,7 @@ Object.assign(ui, {
                 <div class="mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-mars-border pb-2.5 gap-2">
                     <div>
                         <h4 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Matriz Oficial de Calificaciones Ponderadas · <span class="text-emerald-300">${completeCount}/${actaRowsData.length} al 100%</span></h4>
-                        <p class="text-xs text-slate-300 mt-0.5">25% FYQ + 40% LYE + 15% LEN + 10% ECO + 5% MAT + 5% ING · Pulsa cualquier celda para calificar esa materia.</p>
+                        <p class="text-xs text-slate-300 mt-0.5">${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `${Math.round((weights[s]||0)*100)}% ${s}`).join(' + ')} · Pulsa cualquier celda para calificar esa materia.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <button type="button" onclick="ui.exportClassProgressReportsPDF()" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border bg-emerald-950/70 text-emerald-200 border-emerald-500/60 hover:bg-emerald-400 hover:text-black transition-colors" title="Descargar boletines de notas A4 de toda la clase">
@@ -576,6 +600,8 @@ Object.assign(ui, {
                 { key: 'preliminaryReport', label: 'FYQ 1: Prelim' },
                 { key: 'technicalReport', label: 'FYQ 2: Inf. Técnico' },
                 { key: 'hoja_taller_fyq', label: 'FYQ 3: Hoja Taller' },
+                { key: 'flightDiary_f2', label: 'FYQ 5A: Diario F2' },
+                { key: 'flightDiary_f3', label: 'FYQ 5B: Diario F3' },
                 { key: 'brandIdentity_dec', label: 'LYE 1A: Marca Dic' },
                 { key: 'brandIdentity_apr', label: 'LYE 1B: Marca Abr' },
                 { key: 'businessModelDoc', label: 'LYE 2: Bus. Model' },
@@ -735,6 +761,28 @@ Object.assign(ui, {
 
             adminHtml += this.renderTeacherAssistantBanner(activeSubject, curPhase);
 
+            // 1B. Barra de Rúbrica General de la Asignatura (Drive)
+            {
+                const subRubricUrl = this.getSubjectRubricUrl ? this.getSubjectRubricUrl(activeSubject) : '';
+                const canEditSubRubric = isCoord || (state.user?.admin && (state.user.role === activeSubject || state.user.role === 'DOCENTE'));
+                const safeSubHref = subRubricUrl ? encodeURI(this.isDocsEditorUrl && this.isDocsEditorUrl(subRubricUrl) ? this.getGoogleViewUrl(subRubricUrl) : subRubricUrl).replace(/"/g, '&quot;') : '';
+                adminHtml += `
+                <details class="terminal-border bg-slate-950/90 mb-3">
+                    <summary class="min-h-[44px] px-4 py-2 cursor-pointer text-xs font-mono text-mars-cyan font-bold uppercase flex items-center justify-between gap-2 select-none">
+                        <span>📋 Rúbrica General de ${this.escapeHTML(activeSubject)} (Drive) ${subRubricUrl ? '<span class="ml-1.5 text-mars-green">[✓ Activa]</span>' : '<span class="ml-1.5 text-slate-400">[Sin configurar]</span>'}</span>
+                        <span class="text-slate-400 text-[11px]">▼ Configurar / Abrir</span>
+                    </summary>
+                    <div class="p-3.5 pt-2.5 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input type="url" id="subject-rubric-url-${this.escapeAttr(activeSubject)}" value="${this.escapeAttr(subRubricUrl)}" ${canEditSubRubric ? '' : 'disabled'} placeholder="https://docs.google.com/document/d/... (Rúbrica oficial de ${this.escapeAttr(activeSubject)})" class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-mars-green font-mono outline-none focus:border-mars-cyan rounded">
+                        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                            ${canEditSubRubric ? `<button type="button" onclick="ui.saveSubjectRubric('${this.escapeAttr(activeSubject)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar</button>` : ''}
+                            ${safeSubHref ? `<a href="${safeSubHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center bg-indigo-950/70 border border-indigo-400/60 text-indigo-200 px-3.5 py-2 text-xs font-bold uppercase rounded hover:bg-indigo-400 hover:text-black">📋 Abrir ↗</a>` : ''}
+                            ${(canEditSubRubric && subRubricUrl) ? `<button type="button" onclick="ui.clearSubjectRubric('${this.escapeAttr(activeSubject)}')" class="min-h-[44px] bg-red-950/50 border border-red-500/60 text-red-300 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-red-800">🗑️</button>` : ''}
+                        </div>
+                    </div>
+                </details>`;
+            }
+
             // 2. Guía Visual Desplegable de las 5 Fases
             adminHtml += this.renderTeacherPhaseGuide(activeSubject, curPhase);
 
@@ -792,6 +840,8 @@ Object.assign(ui, {
                     evidenceHtml += this.renderDocBadge('1. Hoja Registro Preliminar (Dic)', docs.preliminaryReport, false, this.evalSelectedCo, 'preliminaryReport');
                     evidenceHtml += this.renderDocBadge('2. Hoja Oficial de Taller, BOM y Calidad', docs.hoja_taller_fyq, false, this.evalSelectedCo, 'hoja_taller_fyq');
                     evidenceHtml += this.renderDocBadge('3. Informe Técnico Final (Abr)', docs.technicalReport, false, this.evalSelectedCo, 'technicalReport');
+                    evidenceHtml += this.renderDocBadge('5A. Diario de Vuelo (Fase II)', docs.flightDiary_f2, false, this.evalSelectedCo, 'flightDiary_f2');
+                    evidenceHtml += this.renderDocBadge('5B. Diario de Vuelo (Fase III)', docs.flightDiary_f3, false, this.evalSelectedCo, 'flightDiary_f3');
                     if(co.flightTests && co.flightTests.length > 0) {
                         evidenceHtml += `<div class="mt-4 bg-black p-3 border border-slate-800"><span class="text-mars-yellow text-xs font-bold uppercase block mb-2">Ensayos en Banco de Pruebas:</span><div class="text-xs space-y-2 max-h-56 overflow-y-auto">`;
                         co.flightTests.forEach(f => {
@@ -859,7 +909,7 @@ Object.assign(ui, {
                             </div>
                             ${(() => {
                                 const critDocMap = {
-                                    FYQ: { c1: 'preliminaryReport', c_ws: 'hoja_taller_fyq', c2: 'technicalReport' },
+                                    FYQ: { c1: 'preliminaryReport', c_ws: 'hoja_taller_fyq', c2: 'technicalReport', c4: 'flightDiary_f2', c5: 'flightDiary_f3' },
                                     ECO: { c2: 'budgetInitial', c4: 'budgetPostProto', c3: 'balanceSheet', c5: 'incomeStatement' },
                                     LYE: { c1: 'brandIdentity_dec', c2: 'brandIdentity_apr', c3: 'businessModelDoc', c4: 'businessModelCanvas', c5: 'decisionDiary_dec', c6: 'decisionDiary_apr' },
                                     LEN: { c2: 'investorDossier', c3: 'lenPressRelease', c4: 'lenAd', c5: 'lenReportage', c6: 'lenNews' },
@@ -867,14 +917,17 @@ Object.assign(ui, {
                                 };
                                 const renderInlineDocActions = (critId) => {
                                     const mapKey = critDocMap[activeSubject]?.[critId];
-                                    if (!mapKey) return '';
+                                    const critRubricRaw = (mapKey && typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(mapKey) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(activeSubject) : '');
+                                    const critRubricHref = critRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(critRubricRaw) ? this.getGoogleViewUrl(critRubricRaw) : critRubricRaw) : '';
+                                    const critRubricBtn = critRubricHref ? `<a href="${encodeURI(critRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-indigo-950/60 border border-indigo-400/50 text-indigo-200 hover:bg-indigo-400 hover:text-black rounded font-bold">📋 Rúbrica ↗</a>` : '';
+                                    if (!mapKey) return critRubricBtn ? `<div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">${critRubricBtn}</div>` : '';
                                     if (mapKey.startsWith('PR:')) {
                                         const ph = mapKey.slice(3);
                                         const pr = co.pressReleases?.[ph];
                                         const prUrl = pr?.driveUrl || '';
                                         const validPr = prUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(prUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(prUrl));
                                         const prPdf = validPr && typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(prUrl) : '';
-                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400">⚪ Nota de Prensa Fase ${ph}: sin entregar</div>`;
+                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ Nota de Prensa Fase ${ph}: sin entregar</span>${critRubricBtn}</div>`;
                                         const isPrReturned = (pr.status === 'RETURNED' || pr.status === 'RETURNED_BY_TEACHER');
                                         const stBadge = isPrReturned
                                             ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
@@ -884,13 +937,14 @@ Object.assign(ui, {
                                             ${stBadge}
                                             <a href="${encodeURI(prUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">📄 Abrir Drive ↗</a>
                                             ${prPdf ? `<a href="${encodeURI(prPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                            ${critRubricBtn}
                                             ${!isPrReturned ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeAttr(this.evalSelectedCo)}', '${ph}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-600 hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
                                         </div>`;
                                     }
                                     const dObj = docs[mapKey];
                                     const dUrl = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
                                     const validUrl = dUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(dUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(dUrl));
-                                    if (!validUrl) return `<div class="mt-2 text-[11px] font-mono text-slate-400">⚪ Sin entrega en Drive</div>`;
+                                    if (!validUrl) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ Sin entrega en Drive</span>${critRubricBtn}</div>`;
                                     const dStatus = typeof dObj === 'object' ? (dObj.status || 'DELIVERED_TO_TEACHER') : 'DELIVERED_TO_TEACHER';
                                     const isReturned = Boolean(typeof dObj === 'object' && dObj.returnByTeacher);
                                     const isResub = Boolean(typeof dObj === 'object' && (dObj.resubmittedAfterTeacherReturn || dObj.wasTeacherReturned) && !isReturned && dStatus === 'DELIVERED_TO_TEACHER');
@@ -904,6 +958,7 @@ Object.assign(ui, {
                                         ${stBadge}
                                         <a href="${encodeURI(dUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">📄 Abrir Drive ↗</a>
                                         ${dPdf ? `<a href="${encodeURI(dPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                        ${critRubricBtn}
                                         ${!isReturned && !isCeoPending ? `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(mapKey)}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-600 hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
                                     </div>`;
                                 };
@@ -973,12 +1028,12 @@ Object.assign(ui, {
 
     getCriterionPhase(subject, criterionId) {
         const map = {
-            FYQ: { c1: 'I', c_ws: 'III', c2: 'IV', c3: 'II', c4: 'V' },
+            FYQ: { c1: 'I', c_ws: 'III', c2: 'IV', c3: 'II', c4: 'II', c5: 'III' },
             ECO: { c2: 'I', c4: 'II', c3: 'III', c5: 'IV' },
             LYE: { c1: 'I', c2: 'III', c3: 'III', c4: 'IV', c5: 'I', c6: 'IV', c7: 'V' },
             LEN: { c1: 'V', c2: 'IV', c3: 'I', c4: 'II', c5: 'III', c6: 'IV' },
             MAT: { c1: 'II', c2: 'II', c3: 'II', c4: 'II' },
-            ING: { c1: 'I-IV', c2: 'I-IV' }
+            ING: { c1: 'I', c2: 'IV' }
         };
         return map[subject]?.[criterionId] || 'I-IV';
     },
@@ -1078,7 +1133,7 @@ Object.assign(ui, {
         });
 
         const subjectDocKeys = {
-            FYQ: ['preliminaryReport', 'hoja_taller_fyq', 'technicalReport'],
+            FYQ: ['preliminaryReport', 'hoja_taller_fyq', 'technicalReport', 'flightDiary_f2', 'flightDiary_f3'],
             ECO: ['budgetInitial', 'incomeStatement', 'budgetPostProto', 'balanceSheet'],
             LYE: ['brandIdentity_dec', 'brandIdentity_apr', 'businessModelDoc', 'businessModelCanvas', 'decisionDiary_dec', 'decisionDiary_apr'],
             LEN: ['investorDossier', 'lenPressRelease', 'lenAd', 'lenReportage', 'lenNews'],
@@ -1108,10 +1163,10 @@ Object.assign(ui, {
         const helpTexts = {
             FYQ: {
                 I: "En la Fase I te corresponde calificar el <strong>Informe Técnico Preliminar, Boceto y Foto</strong> (10% de tu materia) una vez subido por los técnicos.",
-                II: "En la Fase II supervisa los <strong>Ensayos en Banco de Pruebas</strong> y lanzamientos (30% de tu materia).",
-                III: "En la Fase III evalúa la <strong>Hoja Oficial de Taller, BOM y Control de Calidad</strong> (10% de tu materia).",
+                II: "En la Fase II supervisa los <strong>Ensayos en Banco de Pruebas</strong> (30%) y el <strong>5A. Diario de Vuelo (Fase II)</strong> (10% de tu materia).",
+                III: "En la Fase III evalúa la <strong>Hoja Oficial de Taller, BOM y Control de Calidad</strong> (10%) y el <strong>5B. Diario de Vuelo (Fase III)</strong> (10%).",
                 IV: "En la Fase IV evalúa el <strong>Informe Técnico Final Exhaustivo</strong> (30% de tu materia).",
-                V: "En la Fase V evalúa la <strong>Media de Tests de Rol y Defensa Q&A</strong> (20% de tu materia)."
+                V: "En la Fase V los finalistas compiten en el Concurso Oficial con lanzamientos en directo."
             },
             ECO: {
                 I: "En la Fase I te corresponde calificar el <strong>Presupuesto inicial</strong> (25% de tu materia).",
@@ -1524,6 +1579,8 @@ Object.assign(ui, {
             FYQ: [
                 { key: 'preliminaryReport', label: 'Inf. Preliminar' },
                 { key: 'hoja_taller_fyq', label: 'Hoja Taller' },
+                { key: 'flightDiary_f2', label: 'Diario Vuelo F2' },
+                { key: 'flightDiary_f3', label: 'Diario Vuelo F3' },
                 { key: 'technicalReport', label: 'Inf. Final' }
             ],
             ECO: [
@@ -1820,10 +1877,11 @@ Object.assign(ui, {
     },
 
     exportActaCSV() {
-        const weights = typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
+        const weights = this.getGlobalWeights();
         const subOrder = ['FYQ','LYE','LEN','ECO','MAT','ING'];
         const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
-        let csv = "\uFEFFEmpresa;Clase;FYQ_25%;LYE_40%;LEN_15%;ECO_10%;MAT_5%;ING_5%;Peso_Evaluado_%;Nota_Global_Ponderada\n";
+        const headerWeights = subOrder.map(s => `${s}_${Math.round((weights[s] || 0) * 100)}%`).join(';');
+        let csv = `\uFEFFEmpresa;Clase;${headerWeights};Peso_Evaluado_%;Nota_Global_Ponderada\n`;
         
         Object.values(state.data.companies || {})
             .filter(co => {
@@ -2451,17 +2509,19 @@ Object.assign(ui, {
         const now = Date.now();
 
         const critToDocMap = {
-            FYQ: { c1: 'preliminaryReport', c2: 'technicalReport', c3: 'hoja_taller_fyq' },
+            FYQ: { c1: 'preliminaryReport', c_ws: 'hoja_taller_fyq', c2: 'technicalReport', c4: 'flightDiary_f2', c5: 'flightDiary_f3' },
             LYE: { c1: 'brandIdentity_dec', c2: 'brandIdentity_apr', c3: 'businessModelDoc', c4: 'businessModelCanvas', c5: 'decisionDiary_dec', c6: 'decisionDiary_apr' },
-            LEN: { c1: 'investorDossier', c3: 'lenPressRelease', c4: 'lenAd', c5: 'lenReportage', c6: 'lenNews' },
-            ECO: { c1: 'budgetInitial', c2: 'budgetPostProto', c3: 'balanceSheet', c4: 'incomeStatement' },
+            LEN: { c2: 'investorDossier', c3: 'lenPressRelease', c4: 'lenAd', c5: 'lenReportage', c6: 'lenNews' },
+            ECO: { c2: 'budgetInitial', c4: 'budgetPostProto', c3: 'balanceSheet', c5: 'incomeStatement' },
             MAT: { c1: 'goniometerEvidence', c2: 'mathReportDist', c3: 'mathReportTwoPoints', c4: 'mathReportFinal' },
             ING: {}
         };
+        const lenPrPhaseByKey = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const docs = co.deliverables || {};
         const subOrder = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
         const rConf = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG : {};
+        const globalWeights = this.getGlobalWeights();
         const actaSummary = typeof this.getCompanyActaSummary === 'function' ? this.getCompanyActaSummary(co) : null;
         const bestE = actaSummary && actaSummary.bestE !== null ? actaSummary.bestE.toFixed(2) : '--';
         const balanceVal = Number(co.balance ?? 0).toFixed(2).replace('.', ',');
@@ -2469,6 +2529,8 @@ Object.assign(ui, {
 
         let totalDocsInScope = 0;
         let deliveredDocsInScope = 0;
+        let globalPartialWeightedSum = 0;
+        let globalPartialWeightSum = 0;
         const subjectBlocks = [];
         const feedbackNotes = [];
 
@@ -2496,10 +2558,11 @@ Object.assign(ui, {
                 if (docKey) {
                     totalDocsInScope++;
                     const rawDoc = docs[docKey];
+                    const prPh = lenPrPhaseByKey[docKey] || null;
                     isDelivered = Boolean(
                         (typeof rawDoc === 'string' && rawDoc.trim().length > 0) ||
                         (rawDoc && typeof rawDoc === 'object' && (rawDoc.status || 'DELIVERED_TO_TEACHER') === 'DELIVERED_TO_TEACHER' && (rawDoc.driveUrl || rawDoc.url || rawDoc.dataUrl)) ||
-                        (docKey === 'lenPressRelease' && co.pressReleases?.I?.driveUrl && co.pressReleases?.I?.status !== 'RETURNED')
+                        (prPh && co.pressReleases?.[prPh]?.driveUrl && co.pressReleases?.[prPh]?.status !== 'RETURNED')
                     );
                     if (isDelivered) deliveredDocsInScope++;
                     const defObj = defs.find(d => d.key === docKey) || null;
@@ -2515,9 +2578,13 @@ Object.assign(ui, {
                     subjWeightedSum += num * Number(c.weight || 0);
                     subjEvalWeight += Number(c.weight || 0);
                     const color = num >= 5 ? '#047857' : '#be123c';
-                    statusHtml = `<strong style="color:${color};font-family:monospace;">${num.toFixed(2).replace('.', ',')} / 10</strong>`;
+                    if (docKey && !isDelivered && isExpired) {
+                        statusHtml = `<span style="display:inline-block;padding:2px 6px;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;font-weight:700;font-size:10px;border-radius:3px;margin-right:4px;">⚠️ No entregado</span><strong style="color:${color};font-family:monospace;">${num.toFixed(2).replace('.', ',')} / 10</strong>`;
+                    } else {
+                        statusHtml = `<strong style="color:${color};font-family:monospace;">${num.toFixed(2).replace('.', ',')} / 10</strong>`;
+                    }
                 } else if (docKey && !isDelivered && isExpired) {
-                    statusHtml = `<span style="display:inline-block;padding:2px 6px;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;font-weight:700;font-size:10px;border-radius:3px;">⚠️ Sin entregar (Plazo vencido)</span>`;
+                    statusHtml = `<span style="display:inline-block;padding:2px 6px;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;font-weight:700;font-size:10px;border-radius:3px;">⚠️ No entregado (Plazo vencido)</span>`;
                 } else {
                     statusHtml = `<span style="display:inline-block;padding:2px 6px;background:#f8fafc;border:1px solid #cbd5e1;color:#475569;font-weight:600;font-size:10px;border-radius:3px;">Pendiente de calificar</span>`;
                 }
@@ -2532,11 +2599,17 @@ Object.assign(ui, {
             });
 
             if (rows.length > 0) {
-                const subjAvg = subjEvalWeight > 0 ? (subjWeightedSum / subjEvalWeight).toFixed(2).replace('.', ',') : '--';
+                const subjAvgNum = subjEvalWeight > 0 ? (subjWeightedSum / subjEvalWeight) : null;
+                const subjAvg = subjAvgNum !== null ? subjAvgNum.toFixed(2).replace('.', ',') : '--';
+                const subjGlobalPct = Math.round(Number(globalWeights[subj] || 0) * 100);
+                if (subjAvgNum !== null && Number(globalWeights[subj] || 0) > 0) {
+                    globalPartialWeightedSum += subjAvgNum * Number(globalWeights[subj] || 0);
+                    globalPartialWeightSum += Number(globalWeights[subj] || 0);
+                }
                 subjectBlocks.push(`
                 <div class="subj-block">
                     <div class="subj-hdr">
-                        <span><strong>${this.escapeHTML(subj)}</strong> · ${this.escapeHTML(cfg.name || subj)} <span style="color:#64748b;font-weight:400;">(Peso global: ${Math.round(Number(cfg.weight || 0) * 100)}%)</span></span>
+                        <span><strong>${this.escapeHTML(subj)}</strong> · ${this.escapeHTML(cfg.name || subj)} <span style="color:#64748b;font-weight:400;">(Peso global: ${subjGlobalPct}%)</span></span>
                         <span style="font-family:monospace;font-size:11px;">Media parcial: <strong>${subjAvg}${subjEvalWeight > 0 ? ' / 10' : ''}</strong></span>
                     </div>
                     <table>
@@ -2557,8 +2630,8 @@ Object.assign(ui, {
         const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
         const logoSrc = origin ? `${origin}/logo.jpg` : 'logo.jpg';
         const todayStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
-        const globalAvg = (actaSummary && actaSummary.evaluatedWeight > 0)
-            ? (actaSummary.weightedTotal / actaSummary.evaluatedWeight).toFixed(2).replace('.', ',')
+        const globalAvg = globalPartialWeightSum > 0
+            ? (globalPartialWeightedSum / globalPartialWeightSum).toFixed(2).replace('.', ',')
             : '--';
 
         return `
@@ -3219,5 +3292,150 @@ Object.assign(ui, {
         } else {
             this.notify("❌ " + (res?.error || "Error al liquidar contrato"), "error");
         }
+    },
+
+    modalEditGlobalWeights() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const weights = this.getGlobalWeights();
+        const subjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const rowsHtml = subjects.map(s => {
+            const pct = Math.round((Number(weights[s] || 0)) * 1000) / 10;
+            const sName = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[s]?.name) ? RUBRIC_CONFIG[s].name : s;
+            return `
+            <div class="flex items-center justify-between gap-3 bg-slate-950 border border-slate-800 p-2.5 rounded">
+                <label for="gw-input-${s}" class="text-xs text-white font-bold uppercase flex-1">
+                    <span class="text-mars-cyan font-mono mr-1.5">${s}</span> ${this.escapeHTML(sName)}
+                </label>
+                <div class="flex items-center gap-1.5">
+                    <input type="number" id="gw-input-${s}" min="0" max="100" step="0.5" value="${pct}" oninput="ui.updateGlobalWeightsSumPreview()" class="min-h-[44px] w-24 bg-black border border-slate-700 text-right text-mars-yellow font-mono font-bold text-sm px-2.5 outline-none focus:border-mars-cyan rounded">
+                    <span class="text-xs font-mono text-slate-400 font-bold">%</span>
+                </div>
+            </div>`;
+        }).join('');
+
+        const body = `
+        <div class="space-y-3 text-xs font-sans">
+            <p class="text-slate-300 leading-relaxed">Ajusta el peso global de cada asignatura en el proyecto (Acta General, Boletines PDF, Dossier y Concurso Final). La suma debe ser exactamente <strong class="text-mars-cyan">100%</strong>.</p>
+            <div class="space-y-2">${rowsHtml}</div>
+            <div class="flex items-center justify-between bg-black border border-slate-700 p-3 rounded">
+                <span class="text-xs font-mono uppercase text-slate-300 font-bold">Suma Total:</span>
+                <span id="gw-total-badge" class="text-sm font-mono font-black text-emerald-400">100%</span>
+            </div>
+        </div>`;
+
+        const actions = `
+            <button type="button" onclick="ui.resetGlobalWeightsModalDefaults()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-3.5 py-2 text-xs font-bold uppercase rounded hover:bg-slate-700">↺ Restaurar (25/40/15/10/5/5)</button>
+            <button type="button" onclick="ui.saveGlobalWeights()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar Ponderaciones</button>`;
+
+        this.showModal('⚖️ Ponderaciones Globales por Asignatura (%)', body, actions);
+        this.updateGlobalWeightsSumPreview();
+    },
+
+    updateGlobalWeightsSumPreview() {
+        const subjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        let sum = 0;
+        subjects.forEach(s => {
+            const el = document.getElementById(`gw-input-${s}`);
+            const v = el ? parseFloat(el.value) : 0;
+            if (Number.isFinite(v) && v >= 0) sum += v;
+        });
+        const badge = document.getElementById('gw-total-badge');
+        if (!badge) return;
+        const rounded = Math.round(sum * 10) / 10;
+        const ok = Math.abs(rounded - 100) <= 0.01;
+        badge.textContent = `${rounded}% ${ok ? '✓' : '(Debe sumar 100%)'}`;
+        badge.className = `text-sm font-mono font-black ${ok ? 'text-emerald-400' : 'text-rose-400'}`;
+    },
+
+    resetGlobalWeightsModalDefaults() {
+        const defaults = { FYQ: 25, LYE: 40, LEN: 15, ECO: 10, MAT: 5, ING: 5 };
+        Object.entries(defaults).forEach(([s, pct]) => {
+            const el = document.getElementById(`gw-input-${s}`);
+            if (el) el.value = pct;
+        });
+        this.updateGlobalWeightsSumPreview();
+    },
+
+    async saveGlobalWeights() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const subjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const nextWeights = {};
+        let sum = 0;
+        for (const s of subjects) {
+            const el = document.getElementById(`gw-input-${s}`);
+            const v = el ? parseFloat(el.value) : NaN;
+            if (!Number.isFinite(v) || v < 0 || v > 100) {
+                if (el) el.focus();
+                return this.notify(`Valor inválido para ${s} (debe ser entre 0 y 100).`, "error");
+            }
+            nextWeights[s] = Math.round((v / 100) * 10000) / 10000;
+            sum += v;
+        }
+        if (Math.abs(sum - 100) > 0.01) {
+            return this.notify(`La suma actual es ${Math.round(sum * 10) / 10}%. Debe sumar exactamente 100%.`, "error");
+        }
+
+        state.pausePolling = true;
+        state.data.config = state.data.config || {};
+        state.data.config.subjectWeights = nextWeights;
+        state.data.config.updatedAt = Date.now();
+        state.saveLocalOnly();
+        try {
+            const pushed = await state.pushToCloud(false);
+            this.closeModal();
+            if (pushed) {
+                this.notify("⚖️ Ponderaciones globales actualizadas y sincronizadas.", "success");
+            } else {
+                this.notify("⚠️ Ponderaciones guardadas localmente, pero no se pudo confirmar en la nube.", "warning");
+            }
+        } catch (e) {
+            console.error("Error al guardar ponderaciones:", e);
+            this.notify("❌ Error al guardar ponderaciones en la nube.", "error");
+        } finally {
+            state.pausePolling = false;
+            this.render();
+        }
+    },
+
+    async saveSubjectRubric(subject) {
+        if (!state.user || !state.user.admin) return;
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
+        const isOwnerTeacher = state.user.role === subject || state.user.role === 'DOCENTE';
+        if (!isCoord && !isOwnerTeacher) {
+            return this.notify("Solo el docente de la materia o Coordinación pueden modificar esta rúbrica.", "error");
+        }
+        const inputEl = document.getElementById(`subject-rubric-url-${subject}`);
+        const url = inputEl ? inputEl.value.trim() : '';
+        if (url && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(url)) {
+            if (inputEl) inputEl.focus();
+            return this.notify("La URL de la rúbrica debe ser un enlace válido de Google Drive / Docs.", "error");
+        }
+
+        state.pausePolling = true;
+        state.data.config = state.data.config || {};
+        state.data.config.subjectRubrics = state.data.config.subjectRubrics || {};
+        state.data.config.subjectRubrics[subject] = url;
+        state.data.config.updatedAt = Date.now();
+        state.saveLocalOnly();
+        try {
+            const pushed = await state.pushToCloud(false);
+            if (pushed) {
+                this.notify(url ? `📋 Rúbrica general de ${subject} guardada.` : `🗑️ Rúbrica general de ${subject} eliminada.`, "success");
+            } else {
+                this.notify("⚠️ Rúbrica guardada localmente, sin confirmar en la nube.", "warning");
+            }
+        } catch (e) {
+            console.error("Error al guardar rúbrica de asignatura:", e);
+            this.notify("❌ Error al guardar rúbrica en la nube.", "error");
+        } finally {
+            state.pausePolling = false;
+            this.render();
+        }
+    },
+
+    async clearSubjectRubric(subject) {
+        const inputEl = document.getElementById(`subject-rubric-url-${subject}`);
+        if (inputEl) inputEl.value = '';
+        await this.saveSubjectRubric(subject);
     }
 });

@@ -383,7 +383,9 @@ Object.assign(ui, {
         const co = state.data.companies[targetCoId];
         if (!co) return '';
 
-        const weights = typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 };
+        const weights = (typeof ui !== 'undefined' && typeof ui.getGlobalWeights === 'function')
+            ? ui.getGlobalWeights()
+            : (typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 });
         const subjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
         
         let weightedSum = 0;
@@ -2031,6 +2033,16 @@ Object.assign(ui, {
                         </div>`;
                     }).join('')}
                 </div>`;
+                const cardRubricRaw = (typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(def.key) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(def.subject) : '');
+                const cardRubricHref = cardRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(cardRubricRaw) ? this.getGoogleViewUrl(cardRubricRaw) : cardRubricRaw) : '';
+                if (cardRubricHref) {
+                    stepsBarHtml += `
+                    <div class="mt-2 flex justify-end">
+                        <a href="${encodeURI(cardRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">
+                            📋 Ver Rúbrica de Evaluación ↗
+                        </a>
+                    </div>`;
+                }
 
                 // Banner de correcciones devueltas
                 const isTeacherReturn = !!docObj?.returnByTeacher;
@@ -2414,6 +2426,8 @@ Object.assign(ui, {
         const isReturned = (docObj?.status === 'CEO_REVISION' || docObj?.status === 'DEVUELTO_A_TECNICO');
 
         const tplBtnHtml = this.renderDocTemplateBtn(docKey);
+        const modalRubricRaw = (typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(docKey) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(def.subject) : '');
+        const modalRubricHref = modalRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(modalRubricRaw) ? this.getGoogleViewUrl(modalRubricRaw) : modalRubricRaw) : '';
         const bodyHtml = `
         <div class="space-y-4 font-mono text-xs">
             <div class="bg-slate-900 border border-mars-cyan/40 p-3 text-slate-200">
@@ -2421,10 +2435,10 @@ Object.assign(ui, {
                 <p class="font-bold text-white uppercase text-sm">${this.escapeHTML(def.name)}</p>
                 <p class="text-slate-400 mt-1">${this.escapeHTML(def.desc)}</p>
             </div>
-            ${tplBtnHtml ? `
+            ${(tplBtnHtml || modalRubricHref) ? `
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
-                <span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>
-                ${tplBtnHtml}
+                ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
+                ${modalRubricHref ? `<a href="${encodeURI(modalRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
             </div>
             ` : ''}
 

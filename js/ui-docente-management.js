@@ -758,14 +758,19 @@ Object.assign(ui, {
         const elOpen = document.getElementById(`sched-open-${docKey}`);
         const elDead = document.getElementById(`sched-dead-${docKey}`);
         const elGuide = document.getElementById(`sched-guide-${docKey}`);
+        const elRubric = document.getElementById(`sched-rubric-${docKey}`);
         if (!elOpen || !elDead || !elGuide) return;
 
         const openDate = elOpen.value.trim() || null;
         const deadline = elDead.value.trim() || null;
         const guideDocUrl = elGuide.value.trim();
+        const rubricUrl = elRubric ? elRubric.value.trim() : '';
 
         if (guideDocUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(guideDocUrl)) {
             return this.notify("El enlace a la plantilla docente debe ser una URL válida de Google Drive / Docs.", "error");
+        }
+        if (rubricUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(rubricUrl)) {
+            return this.notify("El enlace a la rúbrica de corrección debe ser una URL válida de Google Drive / Docs.", "error");
         }
 
         const gridEl = document.getElementById('cronograma-cards-grid');
@@ -788,6 +793,7 @@ Object.assign(ui, {
             openDate,
             deadline,
             guideDocUrl: guideDocUrl || "",
+            rubricUrl: rubricUrl || "",
             clearedGuide,
             updatedAt: now
         };
@@ -882,6 +888,66 @@ Object.assign(ui, {
         }
     },
 
+    promptClearDeliverableRubric(docKey) {
+        if (!state.user || !state.user.admin) return;
+        const def = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(x => x.key === docKey);
+        const label = def?.shortName || def?.name || docKey;
+        this.confirmAction(
+            'Quitar Rúbrica de Corrección',
+            `¿Deseas retirar el enlace de rúbrica vinculado a «${this.escapeHTML(label)}»?`,
+            () => this.clearDeliverableRubric(docKey),
+            'Quitar Rúbrica',
+            true
+        );
+    },
+
+    async clearDeliverableRubric(docKey) {
+        if (!state.user || !state.user.admin) return;
+        const def = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(x => x.key === docKey);
+        const isCoord = state.user.role && (state.user.role === 'COORD' || state.user.role.startsWith('COORD'));
+        const isOwnerTeacher = def && (state.user.role === def.subject || state.user.role === 'DOCENTE');
+        if (!isCoord && !isOwnerTeacher) {
+            return this.notify("Solo el docente de la materia o Coordinación pueden modificar este entregable.", "error");
+        }
+
+        const gridEl = document.getElementById('cronograma-cards-grid');
+        const prevScrollTop = gridEl ? gridEl.scrollTop : null;
+
+        state.pausePolling = true;
+        const now = Date.now();
+        state.data.config = state.data.config || {};
+        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
+        const prevSched = state.data.config.deliverableSchedule[docKey] || {};
+
+        state.data.config.deliverableSchedule[docKey] = {
+            ...prevSched,
+            phase: prevSched.phase || (this.getDeliverablePhase ? this.getDeliverablePhase(docKey) : (def?.phase || 'I')),
+            rubricUrl: "",
+            updatedAt: now
+        };
+        state.data.config.updatedAt = now;
+        state.saveLocalOnly();
+
+        try {
+            const pushed = await state.pushToCloud(false);
+            if (pushed) {
+                this.notify(`🗑️ Rúbrica de corrección retirada de ${def?.shortName || docKey}.`, "info");
+            } else {
+                this.notify(`⚠️ Rúbrica retirada localmente, pero no se pudo confirmar en la nube.`, "warning");
+            }
+        } catch (e) {
+            console.error("Error al retirar rúbrica:", e);
+            this.notify("❌ Error al retirar rúbrica de la nube.", "error");
+        } finally {
+            state.pausePolling = false;
+            this.render();
+            if (prevScrollTop !== null) {
+                const newGridEl = document.getElementById('cronograma-cards-grid');
+                if (newGridEl) newGridEl.scrollTop = prevScrollTop;
+            }
+        }
+    },
+
     async saveAllDeliverableSchedules() {
         if (!state.user || !state.user.admin) return;
         const isCoord = state.user.role && (state.user.role === 'COORD' || state.user.role.startsWith('COORD'));
@@ -897,6 +963,12 @@ Object.assign(ui, {
             if (guideDocUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(guideDocUrl)) {
                 if (elGuide) elGuide.focus();
                 return this.notify(`La URL de plantilla de «${d.shortName || d.key}» no es válida de Google Drive / Docs.`, "error");
+            }
+            const elRubric = document.getElementById(`sched-rubric-${d.key}`);
+            const rubricUrl = elRubric ? elRubric.value.trim() : '';
+            if (rubricUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(rubricUrl)) {
+                if (elRubric) elRubric.focus();
+                return this.notify(`La URL de rúbrica de «${d.shortName || d.key}» no es válida de Google Drive / Docs.`, "error");
             }
         }
 
@@ -916,10 +988,12 @@ Object.assign(ui, {
             const elOpen = document.getElementById(`sched-open-${d.key}`);
             const elDead = document.getElementById(`sched-dead-${d.key}`);
             const elGuide = document.getElementById(`sched-guide-${d.key}`);
+            const elRubric = document.getElementById(`sched-rubric-${d.key}`);
             if (elOpen && elDead && elGuide) {
                 const openDate = elOpen.value.trim() || null;
                 const deadline = elDead.value.trim() || null;
                 const guideDocUrl = elGuide.value.trim();
+                const rubricUrl = elRubric ? elRubric.value.trim() : '';
                 const prevSched = state.data.config.deliverableSchedule[d.key] || {};
                 const hasDefaultTpl = Boolean(
                     d.defaultGuideDocUrl ||
@@ -932,6 +1006,7 @@ Object.assign(ui, {
                     openDate,
                     deadline,
                     guideDocUrl: guideDocUrl || "",
+                    rubricUrl: rubricUrl || "",
                     clearedGuide,
                     updatedAt: now
                 };
@@ -1216,6 +1291,8 @@ Object.assign(ui, {
             const deadVal = sched.deadline || dl[d.key] || d.defaultDate || '';
             const guideVal = (this.getDeliverableTemplateUrl ? this.getDeliverableTemplateUrl(d.key) : (sched.guideDocUrl || d.defaultGuideDocUrl || '')) || '';
             const guideTestHref = guideVal ? (this.isDocsEditorUrl && this.isDocsEditorUrl(guideVal) ? this.getGoogleViewUrl(guideVal) : guideVal) : '';
+            const rubricVal = (this.getDeliverableRubricUrl ? this.getDeliverableRubricUrl(d.key) : (sched.rubricUrl || '')) || '';
+            const rubricTestHref = rubricVal ? (this.isDocsEditorUrl && this.isDocsEditorUrl(rubricVal) ? this.getGoogleViewUrl(rubricVal) : rubricVal) : '';
             const canEdit = isCoord || (state.user && state.user.admin && (d.subject === (state.user.role || '') || state.user.role === 'DOCENTE'));
 
             return `
@@ -1225,6 +1302,7 @@ Object.assign(ui, {
                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-cyan/10 text-mars-cyan border border-mars-cyan/40">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             ${guideVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/15 text-mars-green border border-mars-green/50 rounded">📄 Plantilla Activa</span>` : `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin plantilla</span>`}
+                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-950/70 text-indigo-300 border border-indigo-400/50 rounded">📋 Rúbrica Activa</span>` : ''}
                             <span class="text-[10px] text-slate-400 font-mono uppercase">${this.escapeHTML(d.key)}</span>
                         </div>
                     </div>
@@ -1242,6 +1320,10 @@ Object.assign(ui, {
                     <label for="sched-guide-${this.escapeHTML(d.key)}" class="text-[10px] text-mars-green uppercase font-bold block">3. Plantilla Oficial Drive (Opcional)</label>
                     <input type="url" id="sched-guide-${this.escapeHTML(d.key)}" value="${this.escapeAttr(guideVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-guide-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-green font-mono outline-none focus:border-mars-green disabled:opacity-50">
                 </div>
+                <div class="space-y-1">
+                    <label for="sched-rubric-${this.escapeHTML(d.key)}" class="text-[10px] text-indigo-300 uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
+                    <input type="url" id="sched-rubric-${this.escapeHTML(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-indigo-300 font-mono outline-none focus:border-indigo-400 disabled:opacity-50">
+                </div>
                 <div class="pt-1.5 border-t border-slate-800 space-y-2">
                     <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeHTML(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
                         <span>🗂️ Fase Actual: FASE ${this.escapeHTML(currPhase)}</span>
@@ -1254,6 +1336,18 @@ Object.assign(ui, {
                         </a>
                         ${canEdit ? `
                         <button type="button" onclick="ui.promptClearDeliverableTemplate('${this.escapeHTML(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                            <span>🗑️ Quitar</span>
+                        </button>
+                        ` : ''}
+                    </div>
+                    ` : ''}
+                    ${rubricTestHref ? `
+                    <div class="flex items-center gap-2">
+                        <a href="${encodeURI(rubricTestHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-indigo-950/50 hover:bg-indigo-900/60 border border-indigo-400/60 text-indigo-200 font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                            <span>📋 Ver Rúbrica ↗</span>
+                        </a>
+                        ${canEdit ? `
+                        <button type="button" onclick="ui.promptClearDeliverableRubric('${this.escapeHTML(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
                             <span>🗑️ Quitar</span>
                         </button>
                         ` : ''}

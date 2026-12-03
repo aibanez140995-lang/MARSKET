@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.95) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.96) ---
 
-const APP_VERSION = "2.0.95";
+const APP_VERSION = "2.0.96";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -955,7 +955,8 @@ const RUBRIC_CONFIG = {
         {id: 'c_ws', name: '2. Hoja Oficial de Taller, BOM y Control de Calidad', weight: 0.10},
         {id: 'c2', name: '3. Informe Técnico Final Exhaustivo', weight: 0.30}, 
         {id: 'c3', name: '4. Prototipo Físico y Lanzamiento', weight: 0.30}, 
-        {id: 'c4', name: '5. Media de Test Rol y Defensa Q&A', weight: 0.20}
+        {id: 'c4', name: '5A. Diario de Vuelo (Fase II)', weight: 0.10},
+        {id: 'c5', name: '5B. Diario de Vuelo (Fase III)', weight: 0.10}
     ] },
     ECO: { name: "Economía", criteria: [
         {id: 'c2', name: 'Presupuesto inicial', weight: 0.25}, 
@@ -1067,6 +1068,32 @@ const DELIVERABLES_DEF = [
       defaultOpenDate: "2027-03-31T00:00",
       defaultDate: "2027-04-10T23:59",
       weight: "30% FYQ",
+      defaultGuideDocUrl: ""
+    },
+    {
+      key: "flightDiary_f2",
+      subject: "FYQ",
+      phase: "II",
+      name: "5A. Diario de Vuelo — FASE II",
+      shortName: "Diario Vuelo F2 (FYQ)",
+      desc: "Registro operativo de ensayos, lanzamientos y observaciones de vuelo en Fase II (Física y Química).",
+      role: "OPERACIONES_IA",
+      defaultOpenDate: "2026-12-15T00:00",
+      defaultDate: "2027-02-15T23:59",
+      weight: "10% FYQ",
+      defaultGuideDocUrl: ""
+    },
+    {
+      key: "flightDiary_f3",
+      subject: "FYQ",
+      phase: "III",
+      name: "5B. Diario de Vuelo — FASE III",
+      shortName: "Diario Vuelo F3 (FYQ)",
+      desc: "Actualización y consolidación del diario de vuelo con ensayos de prototipo definitivo en Fase III (Física y Química).",
+      role: "OPERACIONES_IA",
+      defaultOpenDate: "2027-02-15T00:00",
+      defaultDate: "2027-03-31T23:59",
+      weight: "10% FYQ",
       defaultGuideDocUrl: ""
     },
     
@@ -1393,6 +1420,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.96",
+      date: "2026-12-03",
+      title: "Ponderaciones Editables, Diario de Vuelo (Fases II–III), Rúbricas Drive y Mejoras en Boletines",
+      highlights: [
+        "Boletín de Notas PDF corregido: ahora muestra el peso global real de cada asignatura (25% FYQ, 40% LYE, 15% LEN, 10% ECO, 5% MAT, 5% ING), calcula la Media Parcial Global, divide Inglés (Pitch en Fase I / Report en Fase IV) y mantiene la alerta roja '⚠️ No entregado' si el plazo venció aunque el profesor haya puesto un 0.",
+        "Ponderaciones globales editables por Coordinación: nuevo botón '⚖️ Ponderaciones (%)' en Evaluación → Acta General para ajustar los porcentajes de las 6 asignaturas (suma obligatoria del 100%) con reflejo inmediato en Acta, Boletines, CSV, Dossier y Concurso Final.",
+        "Diario de Vuelo (FYQ · Operaciones): sustituye al Test de Rol y Defensa Q&A (20%) dividiéndose en '5A. Diario de Vuelo — FASE II' (10%) y '5B. Diario de Vuelo — FASE III' (10%), con flujo completo Operaciones → CEO → FYQ.",
+        "Rúbricas de Corrección en Drive: docentes y Coordinación pueden vincular rúbricas por entregable desde Cronograma Maestro y una rúbrica general por asignatura en Evaluación; accesibles en 1 clic al corregir y visibles en solo lectura para el alumnado ('📋 Ver Rúbrica de Evaluación ↗')."
+      ]
+    },
     {
       version: "2.0.95",
       date: "2026-12-03",

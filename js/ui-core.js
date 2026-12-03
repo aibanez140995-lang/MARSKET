@@ -117,6 +117,28 @@ const ui = {
         return '';
     },
 
+    getDeliverableRubricUrl(docKey) {
+        if (!docKey) return '';
+        const schedMap = (typeof state !== 'undefined' && state.data?.config?.deliverableSchedule) ? state.data.config.deliverableSchedule : {};
+        const raw = schedMap[docKey]?.rubricUrl ? String(schedMap[docKey].rubricUrl).trim() : '';
+        if (!raw) return '';
+        const isValid = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+            ? GOOGLE_DRIVE_REGEX.test(raw)
+            : /^https:\/\/(docs|drive)\.google\.com\//i.test(raw);
+        return isValid ? raw : '';
+    },
+
+    getSubjectRubricUrl(subject) {
+        if (!subject) return '';
+        const map = (typeof state !== 'undefined' && state.data?.config?.subjectRubrics) ? state.data.config.subjectRubrics : {};
+        const raw = map[subject] ? String(map[subject]).trim() : '';
+        if (!raw) return '';
+        const isValid = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+            ? GOOGLE_DRIVE_REGEX.test(raw)
+            : /^https:\/\/(docs|drive)\.google\.com\//i.test(raw);
+        return isValid ? raw : '';
+    },
+
     renderDocTemplateBtn(docKey, customLabel = null) {
         const tplUrl = this.getDeliverableTemplateUrl(docKey);
         if (!tplUrl) return '';
