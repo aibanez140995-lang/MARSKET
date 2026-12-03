@@ -379,6 +379,117 @@ Object.assign(ui, {
         this.render();
     },
 
+    getCriterionForDocKey(docKey) {
+        if (!docKey) return null;
+        const map = {
+            preliminaryReport: { subject: 'FYQ', critId: 'c1' },
+            hoja_taller_fyq: { subject: 'FYQ', critId: 'c_ws' },
+            technicalReport: { subject: 'FYQ', critId: 'c2' },
+            flightDiary_f2: { subject: 'FYQ', critId: 'c4' },
+            flightDiary_f3: { subject: 'FYQ', critId: 'c5' },
+            budgetInitial: { subject: 'ECO', critId: 'c2' },
+            budgetPostProto: { subject: 'ECO', critId: 'c4' },
+            balanceSheet: { subject: 'ECO', critId: 'c3' },
+            incomeStatement: { subject: 'ECO', critId: 'c5' },
+            brandIdentity_dec: { subject: 'LYE', critId: 'c1' },
+            brandIdentity_apr: { subject: 'LYE', critId: 'c2' },
+            businessModelDoc: { subject: 'LYE', critId: 'c3' },
+            businessModelCanvas: { subject: 'LYE', critId: 'c4' },
+            decisionDiary_dec: { subject: 'LYE', critId: 'c5' },
+            decisionDiary_apr: { subject: 'LYE', critId: 'c6' },
+            investorDossier: { subject: 'LEN', critId: 'c2' },
+            lenPressRelease: { subject: 'LEN', critId: 'c3' },
+            lenAd: { subject: 'LEN', critId: 'c4' },
+            lenReportage: { subject: 'LEN', critId: 'c5' },
+            lenNews: { subject: 'LEN', critId: 'c6' },
+            goniometerEvidence: { subject: 'MAT', critId: 'c1' },
+            mathReportDist: { subject: 'MAT', critId: 'c2' },
+            mathReportTwoPoints: { subject: 'MAT', critId: 'c3' },
+            mathReportFinal: { subject: 'MAT', critId: 'c4' }
+        };
+        return map[docKey] || null;
+    },
+
+    buildStudentRubricModalHtml(co, subject, critId) {
+        const rubric = typeof this.getStructuredRubric === 'function' ? this.getStructuredRubric(subject, critId) : null;
+        if (!rubric || !Array.isArray(rubric.items)) {
+            return `<div class="p-4 text-xs text-slate-300 font-mono">No hay rúbrica estructurada configurada para este criterio.</div>`;
+        }
+        const gradeObj = co?.grades?.[subject] || {};
+        const breakdown = gradeObj.rubricBreakdowns?.[critId] || null;
+        const critScore = gradeObj.scores?.[critId];
+        const hasScore = critScore !== undefined && critScore !== null && critScore !== '' && Number.isFinite(Number(critScore));
+
+        const levelMeta = [
+            { key: 'l1', label: '0–5' },
+            { key: 'l2', label: '5–7' },
+            { key: 'l3', label: '7–9' },
+            { key: 'l4', label: '9–10' }
+        ];
+
+        const bannerHtml = hasScore
+            ? `<div class="p-3.5 rounded border ${Number(critScore) >= 5 ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-200' : 'bg-rose-950/50 border-rose-500/60 text-rose-200'} flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                    <div class="text-[10px] font-mono uppercase opacity-80">Evaluación Docente Registrada</div>
+                    <div class="text-sm font-orbitron font-black uppercase">${this.escapeHTML(rubric.title || subject)}</div>
+                </div>
+                <div class="text-xl font-orbitron font-black font-mono">${Number(critScore).toFixed(2).replace('.', ',')} / 10</div>
+               </div>`
+            : `<div class="p-3.5 rounded border bg-cyan-950/35 border-mars-cyan/50 text-cyan-100">
+                <div class="text-[10px] font-mono uppercase text-mars-cyan font-bold">Guía de Evaluación · Solo Lectura</div>
+                <div class="text-sm font-orbitron font-black uppercase text-white mt-0.5">${this.escapeHTML(rubric.title || subject)}</div>
+                <p class="text-xs text-slate-300 mt-1">Así se calificará este entregable. Revisa los niveles de exigencia antes de enviar tu enlace.</p>
+               </div>`;
+
+        const itemsHtml = rubric.items.map(item => {
+            const bdItem = breakdown?.items?.[item.id] || null;
+            const weightLabel = item.isBonus
+                ? `⭐ EXTRA +${Number(item.bonusMaxPts || 1)} pt`
+                : `${Number(item.weightPct || 0)}% · máx. ${(Number(item.weightPct || 0) / 10).toFixed(2).replace('.', ',')} pt`;
+            const achievedPill = bdItem
+                ? `<span class="text-xs font-mono font-black px-2.5 py-1 rounded bg-mars-cyan text-black">${item.isBonus ? `+${Number(bdItem.score || 0).toFixed(2).replace('.', ',')} pt` : `${Number(bdItem.score || 0).toFixed(2).replace('.', ',')} / 10`}</span>`
+                : '';
+
+            const lv = item.levels || {};
+            const levelsGridHtml = levelMeta.map(m => {
+                const isHit = bdItem && bdItem.level === m.key;
+                return `
+                <div class="p-2.5 rounded border text-[11px] font-sans ${isHit ? 'border-mars-cyan bg-cyan-950/50 text-white shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'border-slate-800 bg-black/50 text-slate-300'}">
+                    <div class="flex items-center justify-between gap-1 mb-1">
+                        <span class="font-mono font-black uppercase text-[10px] ${isHit ? 'text-mars-cyan' : 'text-slate-400'}">${m.label}</span>
+                        ${isHit ? '<span class="text-[10px] font-mono font-black text-emerald-300 uppercase">✓ Tu nivel</span>' : ''}
+                    </div>
+                    <p class="leading-snug">${this.escapeHTML(lv[m.key] || 'Sin descripción')}</p>
+                </div>`;
+            }).join('');
+
+            return `
+            <div class="p-3 bg-slate-900/70 border border-slate-800 rounded space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-white uppercase">${this.escapeHTML(item.title)}</div>
+                        <span class="inline-block mt-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${weightLabel}</span>
+                    </div>
+                    ${achievedPill}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${levelsGridHtml}</div>
+            </div>`;
+        }).join('');
+
+        return `<div class="space-y-3 font-sans">${bannerHtml}<div class="space-y-2.5">${itemsHtml}</div></div>`;
+    },
+
+    openStudentRubricModal(targetCoId, subject, critId) {
+        if (!state.user) return;
+        const safeCid = state.user.admin ? targetCoId : state.user.coId;
+        const co = state.data?.companies?.[safeCid];
+        if (!co) return;
+        const rubric = typeof this.getStructuredRubric === 'function' ? this.getStructuredRubric(subject, critId) : null;
+        if (!rubric) return this.notify('Rúbrica no disponible todavía.', 'info');
+        const html = this.buildStudentRubricModalHtml(co, subject, critId);
+        this.showModal(`📋 ${this.escapeHTML(rubric.title || subject)}`, html, '', 'max-w-3xl');
+    },
+
     renderDossierEvalHtml(targetCoId) {
         const co = state.data.companies[targetCoId];
         if (!co) return '';
@@ -403,12 +514,13 @@ Object.assign(ui, {
         const hasAnyGrade = evaluatedWeightSum > 0;
         const globalNoteDisplay = hasAnyGrade ? weightedSum.toFixed(2) : '--';
         const progressPct = Math.round(evaluatedWeightSum * 100);
+        const formulaLabel = subjects.map(s => `${s} (${Math.round((weights[s] || 0) * 100)}%)`).join(' + ');
 
         let html = `
         <div class="terminal-border bg-mars-card p-5 mb-6 border-l-4 border-l-mars-yellow flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
                 <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-black">Calificación Global Ponderada del Proyecto</h3>
-                <p class="text-xs text-slate-300 uppercase mt-1">Fórmula Oficial: FYQ (25%) + LYE (40%) + LEN (15%) + ECO (10%) + MAT (5%) + ING (5%)</p>
+                <p class="text-xs text-slate-300 uppercase mt-1">Fórmula Oficial: ${this.escapeHTML(formulaLabel)}</p>
             </div>
             <div class="flex items-center gap-4 bg-black px-4 py-2.5 border border-mars-border self-end sm:self-center">
                 <div class="text-right">
@@ -426,11 +538,21 @@ Object.assign(ui, {
             if (!config) return;
             const grade = (co.grades && co.grades[sub]) ? co.grades[sub] : { scores: {}, feedback: '', final: null };
             const subWeightPct = Math.round((weights[sub] || 0) * 100);
-            const criteriaRows = config.criteria.map(c => `
-                <div class="flex justify-between text-xs uppercase w-full border-b border-slate-800/60 pb-1.5 gap-2">
-                    <span class="text-slate-300 pr-2">${this.escapeHTML(c.name)} (${Number((c.weight*100).toFixed(1))}%)</span>
-                    <span class="font-mono font-bold shrink-0 ${grade.scores && grade.scores[c.id] !== undefined ? 'text-white' : 'text-slate-400'}">${grade.scores && grade.scores[c.id] !== undefined ? this.escapeHTML(grade.scores[c.id]) : '-'}</span>
-                </div>`).join('');
+            const criteriaRows = config.criteria.map(c => {
+                const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
+                const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
+                const rBtn = hasStruct
+                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(targetCoId)}', '${this.escapeAttr(sub)}', '${this.escapeAttr(c.id)}')" class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                    : '';
+                return `
+                <div class="flex justify-between items-center text-xs uppercase w-full border-b border-slate-800/60 pb-1.5 gap-2">
+                    <span class="text-slate-300 pr-2 flex-1">${this.escapeHTML(c.name)} (${Number((c.weight*100).toFixed(1))}%)</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${rBtn}
+                        <span class="font-mono font-bold ${grade.scores && grade.scores[c.id] !== undefined ? 'text-white' : 'text-slate-400'}">${grade.scores && grade.scores[c.id] !== undefined ? this.escapeHTML(grade.scores[c.id]) : '-'}</span>
+                    </div>
+                </div>`;
+            }).join('');
             
             html += `
             <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan w-full flex flex-col justify-between">
@@ -629,6 +751,13 @@ Object.assign(ui, {
                         </div>
                         <div class="flex items-center gap-2 w-full sm:w-auto shrink-0 flex-wrap">
                             ${templateBtn}
+                            ${(() => {
+                                const cInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(def.key) : null;
+                                const hasStruct = cInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(cInfo.subject, cInfo.critId));
+                                if (!hasStruct) return '';
+                                const hasBd = Boolean(co.grades?.[cInfo.subject]?.rubricBreakdowns?.[cInfo.critId]);
+                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(targetCoId)}', '${this.escapeAttr(cInfo.subject)}', '${this.escapeAttr(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
+                            })()}
                             ${ceoDirectActions}
                             <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeHTML(targetCoId)}', '${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 transition-all">
                                 [ 🔍 INSPECCIONAR ]
@@ -2035,12 +2164,14 @@ Object.assign(ui, {
                 </div>`;
                 const cardRubricRaw = (typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(def.key) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(def.subject) : '');
                 const cardRubricHref = cardRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(cardRubricRaw) ? this.getGoogleViewUrl(cardRubricRaw) : cardRubricRaw) : '';
-                if (cardRubricHref) {
+                const cardCritInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(def.key) : null;
+                const cardHasStruct = cardCritInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(cardCritInfo.subject, cardCritInfo.critId));
+                const cardHasBd = cardCritInfo && Boolean(co.grades?.[cardCritInfo.subject]?.rubricBreakdowns?.[cardCritInfo.critId]);
+                if (cardRubricHref || cardHasStruct) {
                     stepsBarHtml += `
-                    <div class="mt-2 flex justify-end">
-                        <a href="${encodeURI(cardRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">
-                            📋 Ver Rúbrica de Evaluación ↗
-                        </a>
+                    <div class="mt-2 flex flex-wrap justify-end gap-2">
+                        ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(cardCritInfo.subject)}', '${this.escapeAttr(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
+                        ${cardRubricHref ? `<a href="${encodeURI(cardRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
                     </div>`;
                 }
 
@@ -2428,6 +2559,9 @@ Object.assign(ui, {
         const tplBtnHtml = this.renderDocTemplateBtn(docKey);
         const modalRubricRaw = (typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(docKey) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(def.subject) : '');
         const modalRubricHref = modalRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(modalRubricRaw) ? this.getGoogleViewUrl(modalRubricRaw) : modalRubricRaw) : '';
+        const modalCritInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(docKey) : null;
+        const modalHasStruct = modalCritInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(modalCritInfo.subject, modalCritInfo.critId));
+        const modalHasBd = modalCritInfo && Boolean(co.grades?.[modalCritInfo.subject]?.rubricBreakdowns?.[modalCritInfo.critId]);
         const bodyHtml = `
         <div class="space-y-4 font-mono text-xs">
             <div class="bg-slate-900 border border-mars-cyan/40 p-3 text-slate-200">
@@ -2435,9 +2569,10 @@ Object.assign(ui, {
                 <p class="font-bold text-white uppercase text-sm">${this.escapeHTML(def.name)}</p>
                 <p class="text-slate-400 mt-1">${this.escapeHTML(def.desc)}</p>
             </div>
-            ${(tplBtnHtml || modalRubricHref) ? `
+            ${(tplBtnHtml || modalRubricHref || modalHasStruct) ? `
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
                 ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
+                ${modalHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(modalCritInfo.subject)}', '${this.escapeAttr(modalCritInfo.critId)}')" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border text-xs font-mono font-bold uppercase rounded transition-colors ${modalHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${modalHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
                 ${modalRubricHref ? `<a href="${encodeURI(modalRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
             </div>
             ` : ''}

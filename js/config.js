@@ -1499,7 +1499,8 @@ const APP_CHANGELOG = [
         "Visor Split-Screen de Corrección ('🎯 Corregir con Visor'): muestra el documento de Google Drive entregado a la izquierda (/preview + botones Abrir, ⬇️ PDF, ↩ Subsanar y '🪟 Ventana Acoplada' sincronizada) y la rúbrica interactiva a la derecha (o centrada si el criterio no tiene Drive).",
         "Rúbricas interactivas de 4 tramos (0–5, 5–7, 7–9, 9–10) + soporte Bonus: clic rápido en tramo o nota exacta 0–10, cálculo automático de la nota del entregable y soporte nativo de criterios extra (+X pt hasta tope 10).",
         "Precargada la rúbrica oficial de 'Presupuesto inicial' (ECO): 4 bloques al 25% (2,5 pt c/u) + Bonus '+1 pt Gráfico de quesitos'.",
-        "Editor Visual + Importador desde Google Sheets/Excel: permite crear o pegar rúbricas por criterio con suma al 100%, aislamiento por clase al navegar y fusión granular segura para múltiples docentes."
+        "Editor Visual + Importador desde Google Sheets/Excel: permite crear o pegar rúbricas por criterio con suma al 100%, aislamiento por clase al navegar y fusión granular segura para múltiples docentes.",
+        "Visibilidad y desglose para el alumnado (Fase B): los alumnos pueden consultar la rúbrica estructurada en solo lectura antes de entregar y ver su nivel alcanzado y puntuación por criterio tras la corrección en Dossier, Bóveda y Mis Entregables."
       ]
     },
     {

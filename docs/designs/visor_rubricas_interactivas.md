@@ -1,7 +1,7 @@
 # 📐 Especificación EGM: Visor Split-Screen de Corrección y Rúbricas Interactivas
 
 > **Contexto Base del Elefante:** [MARS-KET OS Architecture & Constraints](../../.agents/skills/marsket-elephant/SKILL.md)  
-> **Estado:** Aprobado EGM · Fase A implementada en `v2.0.98` / Fase B planificada para `v2.0.99`  
+> **Estado:** Implementado (Fase A + Fase B en `v2.0.98`)  
 > **Fecha:** 2026-12-03
 
 ---

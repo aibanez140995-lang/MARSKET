@@ -4840,15 +4840,26 @@ const ui = {
     },
 
     inspectRubricDrawer(coId, sub) {
-        const co = state.data.companies?.[coId];
+        const safeCid = state.user?.admin ? coId : state.user?.coId;
+        const co = state.data.companies?.[safeCid];
         const config = (typeof RUBRIC_CONFIG !== 'undefined') ? RUBRIC_CONFIG[sub] : null;
         if (!co || !config) return;
         const grade = (co.grades && co.grades[sub]) ? co.grades[sub] : { scores: {}, feedback: '', final: null };
-        const rows = config.criteria.map(c => `
-            <div class="flex justify-between text-xs uppercase border-b border-slate-800/80 pb-1.5 gap-2">
-                <span class="text-slate-300">${this.escapeHTML(c.name)} (${Number((c.weight * 100).toFixed(1))}%)</span>
-                <span class="font-mono font-bold ${grade.scores && grade.scores[c.id] !== undefined ? 'text-white' : 'text-slate-400'}">${grade.scores && grade.scores[c.id] !== undefined ? this.escapeHTML(grade.scores[c.id]) : '-'}</span>
-            </div>`).join('');
+        const rows = config.criteria.map(c => {
+            const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
+            const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
+            const rBtn = hasStruct
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeAttr(safeCid)}', '${this.escapeAttr(sub)}', '${this.escapeAttr(c.id)}')" class="min-h-[36px] px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                : '';
+            return `
+            <div class="flex justify-between items-center text-xs uppercase border-b border-slate-800/80 pb-1.5 gap-2">
+                <span class="text-slate-300 flex-1">${this.escapeHTML(c.name)} (${Number((c.weight * 100).toFixed(1))}%)</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${rBtn}
+                    <span class="font-mono font-bold ${grade.scores && grade.scores[c.id] !== undefined ? 'text-white' : 'text-slate-400'}">${grade.scores && grade.scores[c.id] !== undefined ? this.escapeHTML(grade.scores[c.id]) : '-'}</span>
+                </div>
+            </div>`;
+        }).join('');
         const fb = grade.feedback ? `<div class="bg-black p-3 border border-slate-700 text-xs text-slate-200 italic mt-2 break-words"><span class="text-mars-yellow font-bold not-italic block mb-1 uppercase text-xs">Feedback Docente:</span>"${this.escapeHTML(grade.feedback)}"</div>` : '';
         this.openDrawer(`RÚBRICA // ${config.name}`, `<div class="space-y-2">${rows}${fb}</div>`);
     },
