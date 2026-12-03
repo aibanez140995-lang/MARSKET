@@ -3245,6 +3245,16 @@ Object.assign(ui, {
         reader.readAsDataURL(file);
     },
 
+    async waitForMediaUpload(...elementIds) {
+        const els = elementIds
+            .map(id => (typeof id === 'string' && typeof document !== 'undefined') ? document.getElementById(id) : id)
+            .filter(Boolean);
+        if (!els.some(el => el.dataset && el.dataset.uploading === '1')) return;
+        for (let i = 0; i < 65 && els.some(el => el.dataset && el.dataset.uploading === '1'); i++) {
+            await new Promise(r => setTimeout(r, 150));
+        }
+    },
+
     previewNanoBananaUrl(url, previewContainerId) {
         const previewEl = document.getElementById(previewContainerId);
         if (!previewEl) return;

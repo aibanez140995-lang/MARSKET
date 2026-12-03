@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.93) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.94) ---
 
-const APP_VERSION = "2.0.93";
+const APP_VERSION = "2.0.94";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1393,6 +1393,19 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.94",
+      date: "2026-12-02",
+      title: "Adelgazamiento Automático de Imágenes A3/Órbita (Adiós al Error 413 en Guardados)",
+      items: [
+        "Migración Automática a /api/media/ antes de Guardar (js/state.js): Nueva función offloadHeavyDataUrlsToMedia() que detecta imágenes Base64 pesadas (>12 KB) en printEditions, printAdLibrary, news, catalog, realCompanyLogos y companies, las sube una sola vez deduplicadas a /api/media/upload y sustituye todas las copias por URLs ligeras antes de enviar POST /api/state.",
+        "Limpieza Automática en Servidor y Tope de 16 MB (api/index.php): Nuevo externalizeBase64ImagesInState() que extrae a disco (/data/media/) las imágenes Base64 heredadas en SQLite al cargar o guardar (preservando intactos PINs y bóvedas) y amplía el límite de seguridad a 16 MB.",
+        "Espera de Subida en Estudio A3 y «Órbita.» (js/ui-empresa-core.js, js/ui-print-newspaper.js, js/ui-orbita.js): Añadido waitForMediaUpload() en los botones de guardar noticia, anuncio, foto y logo para no incrustar Base64 mientras termina la subida al servidor."
+      ],
+      highlights: [
+        { type: "ESTUDIO A3 & SERVIDOR", text: "Eliminado de raíz el error 413 al montar la edición impresa y desbloqueados todos los guardados de Coordinación." }
+      ]
+    },
     {
       version: "2.0.93",
       date: "2026-12-02",

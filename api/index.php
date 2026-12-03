@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.93
+// Versión: v2.0.94
 
 declare(strict_types=1);
 
@@ -21,14 +21,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-// 2. Control de Tamaño de Carga (Tope 8 MB para soportar ediciones A3 de Coordinación)
-$maxBytes = 8 * 1024 * 1024;
+// 2. Control de Tamaño de Carga (Tope 16 MB como colchón para ediciones A3 y backups)
+$maxBytes = 16 * 1024 * 1024;
 $rawInput = file_get_contents('php://input', false, null, 0, $maxBytes + 1);
 if ($rawInput !== false && strlen($rawInput) > $maxBytes) {
     http_response_code(413);
     echo json_encode([
         'error' => 'PAYLOAD_TOO_LARGE',
-        'message' => 'El cuerpo de la petición excede el límite máximo permitido de 8 MB.'
+        'message' => 'El cuerpo de la petición excede el límite máximo permitido de 16 MB.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -177,6 +177,67 @@ function stripDangerousUrlsRecursive(&$node): void {
         }
     }
     unset($v);
+}
+
+function saveDataUrlToMediaFile(string $dataUrl, int $minBytes = 12288): ?string {
+    if (strlen($dataUrl) < $minBytes || stripos($dataUrl, 'data:image/') !== 0) {
+        return null;
+    }
+    if (!preg_match('#^data:image/(webp|jpeg|jpg|png|gif);base64,([A-Za-z0-9+/=\s]+)$#i', $dataUrl, $m)) {
+        return null;
+    }
+    $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+    $bytes = base64_decode(preg_replace('/\s+/', '', $m[2]), true);
+    if ($bytes === false || strlen($bytes) < $minBytes || strlen($bytes) > 4 * 1024 * 1024) {
+        return null;
+    }
+    $mediaDir = dirname(__DIR__) . '/data/media';
+    if (!is_dir($mediaDir)) {
+        @mkdir($mediaDir, 0755, true);
+    }
+    $fileName = substr(sha1($bytes), 0, 24) . '.' . $ext;
+    $fullPath = $mediaDir . '/' . $fileName;
+    if (!file_exists($fullPath)) {
+        if (@file_put_contents($fullPath, $bytes, LOCK_EX) === false) {
+            return null;
+        }
+    }
+    return '/api/media/' . $fileName;
+}
+
+function externalizeBase64ImagesRecursive(&$node, int $minBytes = 12288): bool {
+    if (!is_array($node)) return false;
+    $changed = false;
+    foreach ($node as $k => &$v) {
+        if (is_string($k) && ($k === 'authVault' || $k === 'roles' || $k === 'accessCode')) {
+            continue;
+        }
+        if (is_array($v)) {
+            if (externalizeBase64ImagesRecursive($v, $minBytes)) {
+                $changed = true;
+            }
+        } elseif (is_string($v) && strlen($v) >= $minBytes && stripos($v, 'data:image/') === 0) {
+            $savedUrl = saveDataUrlToMediaFile($v, $minBytes);
+            if ($savedUrl !== null) {
+                $v = $savedUrl;
+                $changed = true;
+            }
+        }
+    }
+    unset($v);
+    return $changed;
+}
+
+function externalizeBase64ImagesInState(array &$state, int $minBytes = 12288): bool {
+    $changed = false;
+    foreach (['news', 'printEditions', 'printAdLibrary', 'catalog', 'realCompanyLogos', 'companies'] as $rootKey) {
+        if (isset($state[$rootKey]) && is_array($state[$rootKey])) {
+            if (externalizeBase64ImagesRecursive($state[$rootKey], $minBytes)) {
+                $changed = true;
+            }
+        }
+    }
+    return $changed;
 }
 
 function checkLoginRateLimit(PDO $pdo, string $key): bool {
@@ -892,6 +953,25 @@ try {
                     header('Vary: X-Marsket-Auth');
                     echo $vipJson;
                     exit;
+                }
+                if (externalizeBase64ImagesInState($decoded)) {
+                    // Limpieza silenciosa en BD preservando secretos (PINs y authVault) leyendo el estado completo
+                    try {
+                        beginImmediateTx($pdo);
+                        $fullRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                        if ($fullRow && !empty($fullRow['data'])) {
+                            $fullDecoded = json_decode($fullRow['data'], true);
+                            if (is_array($fullDecoded) && externalizeBase64ImagesInState($fullDecoded)) {
+                                $slimJson = json_encode($fullDecoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                                if ($slimJson !== false) {
+                                    $pdo->prepare("UPDATE state SET data = :data WHERE id = 'current'")->execute([':data' => $slimJson]);
+                                }
+                            }
+                        }
+                        commitTx($pdo);
+                    } catch (\Throwable $e) {
+                        rollbackQuietly($pdo);
+                    }
                 }
                 ensureTestCompaniesInState($decoded);
                 $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader);
@@ -2058,6 +2138,7 @@ try {
             $payload['sharedUpdatedAt'] = $sharedChanged ? $nowMs : $prevSharedUpdatedAt;
             $payload['version'] = $serverVersion + 1;
             $payload['lastUpdated'] = $nowMs;
+            externalizeBase64ImagesInState($payload);
             stripDangerousUrlsRecursive($payload);
             $jsonString = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 

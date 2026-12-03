@@ -1018,6 +1018,9 @@ Object.assign(ui, {
         const origin = getVal('offnews-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         const placementChoice = getVal('offnews-placement') || 'archive';
         const subtitle = getVal('offnews-subtitle');
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('offnews-img-data');
+        }
         const imgUrl = getVal('offnews-img-url');
         const imgData = getVal('offnews-img-data');
         const finalImg = imgData || imgUrl || null;
@@ -1312,10 +1315,13 @@ Object.assign(ui, {
         this.updateOrbitaEditorMetrics('offnews-edit');
     },
 
-    submitEditOfficialNews(newsId) {
+    async submitEditOfficialNews(newsId) {
         if (!this.isNewsCoordinator()) return;
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('offnews-edit-img-data');
+        }
         const getVal = (id) => (document.getElementById(id)?.value || '').trim();
         const title = getVal('offnews-edit-title');
         const body = getVal('offnews-edit-body');
@@ -1419,10 +1425,13 @@ Object.assign(ui, {
         this.showModal("Cambiar Imagen // Órbita.", html, actions);
     },
 
-    saveNewsImageOnly(newsId) {
+    async saveNewsImageOnly(newsId) {
         if (!this.isNewsCoordinator()) return;
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('imgonly-data');
+        }
         const urlVal = (document.getElementById('imgonly-url')?.value || '').trim();
         const dataVal = (document.getElementById('imgonly-data')?.value || '').trim();
         news.imageUrl = urlVal || dataVal || null;
@@ -1941,8 +1950,11 @@ Object.assign(ui, {
         this.showModal(`Logo // ${preset.name}`, html, actions);
     },
 
-    saveRealCompanyLogo(presetId) {
+    async saveRealCompanyLogo(presetId) {
         if (!this.isNewsCoordinator()) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('reallogo-data');
+        }
         const urlVal = (document.getElementById('reallogo-url')?.value || '').trim();
         const dataVal = (document.getElementById('reallogo-data')?.value || '').trim();
         state.data.realCompanyLogos = state.data.realCompanyLogos || {};

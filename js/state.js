@@ -4893,6 +4893,97 @@ const state = {
         return res;
     },
 
+    async offloadHeavyDataUrlsToMedia(minLength = 16000) {
+        if (!this.user || !this.user.admin || this.user.isVip || !this.data) return 0;
+        const token = (typeof this.getAuthToken === 'function' ? this.getAuthToken(this.user, this.data) : '')
+            || this.user?.authToken
+            || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '')
+            || '';
+        if (!token || typeof fetch !== 'function') return 0;
+
+        if (!(this._uploadedMediaUrlCache instanceof Map)) {
+            this._uploadedMediaUrlCache = new Map();
+        }
+        const roots = ['news', 'printEditions', 'printAdLibrary', 'catalog', 'realCompanyLogos', 'companies'];
+        const refs = [];
+        const uniqueUrls = new Map();
+
+        const makeKey = (s) => `${s.length}:${s.slice(0, 64)}:${s.slice(-32)}`;
+        const walk = (node) => {
+            if (!node || typeof node !== 'object') return;
+            if (Array.isArray(node)) {
+                for (let i = 0; i < node.length; i++) {
+                    const v = node[i];
+                    if (typeof v === 'string' && v.length > minLength && v.startsWith('data:image/')) {
+                        const k = makeKey(v);
+                        refs.push({ parent: node, key: i, cacheKey: k });
+                        if (!uniqueUrls.has(k)) uniqueUrls.set(k, v);
+                    } else if (v && typeof v === 'object') {
+                        walk(v);
+                    }
+                }
+                return;
+            }
+            for (const prop in node) {
+                if (!Object.prototype.hasOwnProperty.call(node, prop)) continue;
+                if (prop === 'authVault' || prop === 'roles' || prop === 'accessCode') continue;
+                const v = node[prop];
+                if (typeof v === 'string' && v.length > minLength && v.startsWith('data:image/')) {
+                    const k = makeKey(v);
+                    refs.push({ parent: node, key: prop, cacheKey: k });
+                    if (!uniqueUrls.has(k)) uniqueUrls.set(k, v);
+                } else if (v && typeof v === 'object') {
+                    walk(v);
+                }
+            }
+        };
+
+        roots.forEach(r => {
+            if (this.data[r] && typeof this.data[r] === 'object') {
+                walk(this.data[r]);
+            }
+        });
+        if (refs.length === 0) return 0;
+
+        let replacedCount = 0;
+        for (const [k, dataUrl] of uniqueUrls.entries()) {
+            if (this._uploadedMediaUrlCache.has(k)) continue;
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const tId = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+            try {
+                const res = await fetch('/api/media/upload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                    body: JSON.stringify({ dataUrl }),
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                if (res.ok) {
+                    const json = await res.json().catch(() => null);
+                    if (json && json.success && json.url) {
+                        this._uploadedMediaUrlCache.set(k, json.url);
+                    }
+                }
+            } catch (e) {
+                // Silencioso: si falla una imagen puntual, seguimos con el resto
+            } finally {
+                if (tId) clearTimeout(tId);
+            }
+        }
+
+        refs.forEach(ref => {
+            const url = this._uploadedMediaUrlCache.get(ref.cacheKey);
+            if (url) {
+                ref.parent[ref.key] = url;
+                replacedCount++;
+            }
+        });
+
+        if (replacedCount > 0) {
+            this.saveLocalOnly();
+        }
+        return replacedCount;
+    },
+
     async pushToCloud(debounced = false) {
         if (this.user?.isVip) return false;
         if (!this.verifySessionIntegrity(this.data)) {
@@ -4921,6 +5012,9 @@ const state = {
             try {
                 do {
                     this._pushDirty = false;
+                    if (this.user && this.user.admin && !this.user.isVip && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
+                        await this.offloadHeavyDataUrlsToMedia();
+                    }
                     const payload = this._buildPushPayload();
                     const res = await this.pushWithBackoff(payload);
 

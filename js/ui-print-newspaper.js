@@ -1296,8 +1296,11 @@ Object.assign(ui, {
         }
     },
 
-    savePrintSlot(pageIdx, slotIdx) {
+    async savePrintSlot(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('print-slot-img', 'print-slot-img2');
+        }
         const ed = this.getActivePrintEdition();
         const page = ed?.pages?.[pageIdx];
         const slot = page?.slots?.[slotIdx];
@@ -1810,8 +1813,11 @@ Object.assign(ui, {
         this.notify(`📢 Anuncio movido/intercambiado entre Pág. ${srcPage.pageNumber} y Pág. ${dstPage.pageNumber}.`, "success");
     },
 
-    savePrintAdSlot(pageIdx, approveDoc12 = false) {
+    async savePrintAdSlot(pageIdx, approveDoc12 = false) {
         if (!this.isNewsCoordinator()) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('print-ad-img-data');
+        }
         const ed = this.getActivePrintEdition();
         const ad = ed?.pages?.[pageIdx]?.adSlot;
         if (!ad) return;
