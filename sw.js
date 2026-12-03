@@ -1,32 +1,32 @@
-// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.96, excluyendo /api/*)
-const CACHE_NAME = 'marsket-cache-v2.0.96';
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.97, excluyendo /api/*)
+const CACHE_NAME = 'marsket-cache-v2.0.97';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './logo.png',
-  './logo.jpg?v=2.0.96',
-  './manifest.json?v=2.0.96',
-  './css/tailwind.css?v=2.0.96',
+  './logo.jpg?v=2.0.97',
+  './manifest.json?v=2.0.97',
+  './css/tailwind.css?v=2.0.97',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
-  './js/lexicon-data.js?v=2.0.96',
-  './js/config.js?v=2.0.96',
-  './js/state.js?v=2.0.96',
-  './js/auth.js?v=2.0.96',
-  './js/ui-core.js?v=2.0.96',
-  './js/ui-empresa-core.js?v=2.0.96',
-  './js/ui-orbita.js?v=2.0.96',
-  './js/ui-print-newspaper.js?v=2.0.96',
-  './js/ui-empresa-market.js?v=2.0.96',
-  './js/ui-empresa-tech.js?v=2.0.96',
-  './js/ui-empresa-finance.js?v=2.0.96',
-  './js/ui-empresa-ops.js?v=2.0.96',
-  './js/ui-empresa-gov-brand.js?v=2.0.96',
-  './js/ui-docente-core.js?v=2.0.96',
-  './js/ui-docente-eval.js?v=2.0.96',
-  './js/ui-docente-management.js?v=2.0.96',
-  './js/ui-docente-contest.js?v=2.0.96'
+  './js/lexicon-data.js?v=2.0.97',
+  './js/config.js?v=2.0.97',
+  './js/state.js?v=2.0.97',
+  './js/auth.js?v=2.0.97',
+  './js/ui-core.js?v=2.0.97',
+  './js/ui-empresa-core.js?v=2.0.97',
+  './js/ui-orbita.js?v=2.0.97',
+  './js/ui-print-newspaper.js?v=2.0.97',
+  './js/ui-empresa-market.js?v=2.0.97',
+  './js/ui-empresa-tech.js?v=2.0.97',
+  './js/ui-empresa-finance.js?v=2.0.97',
+  './js/ui-empresa-ops.js?v=2.0.97',
+  './js/ui-empresa-gov-brand.js?v=2.0.97',
+  './js/ui-docente-core.js?v=2.0.97',
+  './js/ui-docente-eval.js?v=2.0.97',
+  './js/ui-docente-management.js?v=2.0.97',
+  './js/ui-docente-contest.js?v=2.0.97'
 ].map((path) => new URL(path, self.registration.scope).toString());
 
 self.addEventListener('install', (event) => {

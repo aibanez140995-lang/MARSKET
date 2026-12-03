@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.96) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.97) ---
 
-const APP_VERSION = "2.0.96";
+const APP_VERSION = "2.0.97";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1077,7 +1077,7 @@ const DELIVERABLES_DEF = [
       name: "5A. Diario de Vuelo — FASE II",
       shortName: "Diario Vuelo F2 (FYQ)",
       desc: "Registro operativo de ensayos, lanzamientos y observaciones de vuelo en Fase II (Física y Química).",
-      role: "OPERACIONES_IA",
+      role: "TECNICO",
       defaultOpenDate: "2026-12-15T00:00",
       defaultDate: "2027-02-15T23:59",
       weight: "10% FYQ",
@@ -1211,7 +1211,7 @@ const DELIVERABLES_DEF = [
       name: "Anuncio publicitario",
       shortName: "Anuncio publicitario",
       desc: "Anuncio publicitario corporativo de la Fase II.",
-      role: "CEO",
+      role: "MARKETING",
       defaultOpenDate: "2026-12-22T00:00",
       defaultDate: "2027-02-15T23:59",
       weight: "2,5% LEN",
@@ -1291,7 +1291,7 @@ const DELIVERABLES_DEF = [
       name: "4. Informe Técnico Final Comparativo",
       shortName: "Comparativo Final (MAT)",
       desc: "Análisis comparativo de modelos matemáticos y desviaciones reales de apogeo.",
-      role: "OPERACIONES_IA",
+      role: "CEO",
       defaultOpenDate: "2026-12-15T00:00",
       defaultDate: "2027-02-15T23:59",
       weight: "25% MAT",
@@ -1420,6 +1420,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.97",
+      date: "2026-12-03",
+      title: "Hotfix Validación Licencia AESA y Reasignación de Departamentos de Entrega",
+      highlights: [
+        "Corrección crítica en Validaciones y Startups: solucionado el error 'id is not defined' que impedía renderizar la pestaña tras aprobar una licencia de vuelo AESA.",
+        "Reasignación oficial de departamentos responsables: 'Anuncio publicitario' (LEN Fase II) pasa a Marketing; 'Informe Técnico Final Comparativo' (MAT) pasa a CEO; y '5A. Diario de Vuelo — FASE II' pasa a Técnico (manteniendo '5B. Diario de Vuelo — FASE III' en Operaciones)."
+      ]
+    },
     {
       version: "2.0.96",
       date: "2026-12-03",
