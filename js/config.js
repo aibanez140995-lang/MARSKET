@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.99) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.100) ---
 
-const APP_VERSION = "2.0.99";
+const APP_VERSION = "2.0.100";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.100",
+      date: "2026-12-03",
+      title: "Hotfix Visor Split-Screen: Ventana Acoplada a la Derecha e Input Numérico Libre",
+      highlights: [
+        "Alineación en Ventana Acoplada: al usar '🪟 Ventana Acoplada' (documento a la izquierda), el panel de rúbrica queda alineado limpiamente en la mitad derecha de la pantalla con los nombres de cada criterio 100% visibles.",
+        "Input numérico manual desbloqueado: eliminado el refresco de foco en las casillas numéricas de cada criterio y ampliado a step='0.01' para escribir decimales libremente."
+      ]
+    },
     {
       version: "2.0.99",
       date: "2026-12-03",

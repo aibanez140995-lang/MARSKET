@@ -3970,14 +3970,14 @@ Object.assign(ui, {
 
                 return `
                 <div class="p-3 rounded border transition-colors ${isActive ? 'border-mars-cyan bg-slate-900/95' : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'}">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <button type="button" onclick="ui.focusRubricItem('${this.escapeAttr(item.id)}')" class="text-left flex-1 min-w-0">
-                            <div class="text-xs font-bold text-white uppercase leading-snug">${this.escapeHTML(item.title)}</div>
+                    <div class="flex flex-col gap-2">
+                        <button type="button" onclick="ui.focusRubricItem('${this.escapeAttr(item.id)}')" class="text-left w-full min-w-0">
+                            <div class="text-xs font-bold text-white uppercase leading-snug break-words">${this.escapeHTML(item.title)}</div>
                             <span class="inline-block mt-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${weightLabel}</span>
                         </button>
-                        <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
                             ${pillsHtml}
-                            <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.1" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeAttr(item.id)}', this.value)" onfocus="ui.focusRubricItem('${this.escapeAttr(item.id)}')" class="min-h-[44px] w-20 bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
+                            <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeAttr(item.id)}', this.value)" class="min-h-[44px] w-20 bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
                         </div>
                     </div>
                     ${activeDrawerHtml}
@@ -3989,7 +3989,7 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 leading-relaxed">Este criterio aún no tiene rúbrica interactiva configurada. Puedes poner la nota directa abajo o crear/pegar su rúbrica ahora.</p>
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <label for="rubric-direct-score" class="text-xs font-mono font-bold text-mars-cyan uppercase">Nota Directa (0–10):</label>
-                    <input type="number" id="rubric-direct-score" min="0" max="10" step="0.1" value="${this.escapeAttr(st.directScore)}" oninput="ui.onRubricDirectScoreInput(this.value)" class="min-h-[44px] w-32 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base p-2 rounded outline-none" placeholder="0-10">
+                    <input type="number" id="rubric-direct-score" min="0" max="10" step="0.01" value="${this.escapeAttr(st.directScore)}" oninput="ui.onRubricDirectScoreInput(this.value)" class="min-h-[44px] w-32 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base p-2 rounded outline-none" placeholder="0-10">
                     <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[44px] bg-amber-950/70 border border-amber-400 text-amber-200 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-black uppercase rounded">✏️ Crear / Pegar Rúbrica</button>
                 </div>
             </div>`;
@@ -4043,7 +4043,7 @@ Object.assign(ui, {
             </div>
             <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
                 ${leftPaneHtml}
-                <div class="${showLeftPane ? 'w-full lg:w-1/2' : 'w-full max-w-4xl mx-auto'} flex-1 min-h-0 flex flex-col bg-slate-950">
+                <div class="${showLeftPane ? 'w-full lg:w-1/2' : (st.companionMode && hasDriveDoc ? 'w-full lg:w-1/2 lg:ml-auto border-l border-slate-800' : 'w-full max-w-4xl mx-auto')} flex-1 min-h-0 flex flex-col bg-slate-950">
                     <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
                         ${!hasDriveDoc && docKey ? `<div class="p-2.5 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-400 rounded">⚪ Esta empresa no ha adjuntado documento Drive para este entregable.</div>` : ''}
                         ${versionDrift ? `
