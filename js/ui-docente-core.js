@@ -1322,14 +1322,214 @@ Object.assign(ui, {
         co.launchLicense.status = 'APROBADA';
         co.launchLicense.approvedAt = Date.now();
         co.launchLicense.validatedBy = teacherObj?.name || state.user.role || 'Coordinación';
+        if (!co.launchLicense.licenseNumber) {
+            const clsClean = String(co.classGroup || 'A').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'A';
+            const idSuffix = String(coId || '001').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase().padStart(3, '0');
+            co.launchLicense.licenseNumber = `AESA-2026-${clsClean}-${idSuffix}`;
+        }
         co.updatedAt = Date.now();
 
         state.save(coId);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
 
-        ui.pushNotification(coId, 'ALL', '🚀 ¡Licencia de Lanzamiento AESA aprobada por Coordinación Docente! El banco de pruebas de vuelo ha quedado desbloqueado.', 'success', { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' });
-        this.notify(`✅ Licencia AESA aprobada para "${co.name}". Banco de pruebas desbloqueado.`, "success");
+        ui.pushNotification(coId, 'ALL', '🚀 ¡Licencia de Lanzamiento AESA aprobada por Coordinación Docente! Ya puedes descargar el certificado oficial PDF.', 'success', { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' });
+        this.notify(`✅ Licencia AESA aprobada para "${co.name}". Certificado PDF disponible.`, "success");
         this.render();
+    },
+
+    buildAesaLicenseHtml(coId) {
+        const co = state.data?.companies?.[coId];
+        if (!co || !co.launchLicense || co.launchLicense.status !== 'APROBADA') return '';
+        const lic = co.launchLicense;
+        const clsClean = String(co.classGroup || 'A').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'A';
+        const idSuffix = String(coId || '001').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase().padStart(3, '0');
+        const licNumber = lic.licenseNumber || `AESA-2026-${clsClean}-${idSuffix}`;
+        const approvedDateStr = lic.approvedAt
+            ? new Date(Number(lic.approvedAt)).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+            : new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const signer = lic.validatedBy || 'Coordinación General AEE';
+        const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
+        const marsketLogoSrc = origin ? `${origin}/logo.jpg` : 'logo.jpg';
+        const rawCoLogo = String(co.logo || '').trim();
+        const isCoLogoOk = rawCoLogo && (/^https?:\/\//i.test(rawCoLogo) || rawCoLogo.startsWith('data:image/') || rawCoLogo.startsWith('/api/media/'));
+        const coLogoSrc = isCoLogoOk
+            ? (rawCoLogo.startsWith('/') && origin ? `${origin}${rawCoLogo}` : rawCoLogo)
+            : '';
+        const feePaid = Number(lic.feePaid || 50).toFixed(2).replace('.', ',');
+        const coCode = (typeof state.getCompanyCode === 'function' ? state.getCompanyCode(co) : '') || String(coId).toUpperCase();
+
+        return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Licencia de Vuelo AESA — ${this.escapeHTML(co.name || coId)}</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .no-print { max-width: 190mm; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #0f172a; color: #fff; border-radius: 6px; font-size: 12px; }
+  .no-print button { background: #10b981; color: #000; border: none; padding: 8px 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .a4-sheet { width: 190mm; min-height: 274mm; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; padding: 14px; display: flex; flex-direction: column; }
+  .frame-outer { border: 2.5px solid #0f172a; padding: 10px; flex: 1; display: flex; flex-direction: column; }
+  .frame-inner { border: 1px solid #cbd5e1; padding: 16px 20px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2px solid #0f172a; padding-bottom: 12px; }
+  .hdr-left { display: flex; align-items: center; gap: 12px; }
+  .mars-logo { width: 58px; height: 58px; object-fit: cover; border: 2px solid #0f172a; border-radius: 4px; background: #000; }
+  .exp-box { border: 1px solid #1e293b; background: #f8fafc; padding: 6px 10px; text-align: right; font-family: monospace; font-size: 11px; }
+  .title-band { text-align: center; background: #0f172a; color: #fff; padding: 10px 14px; margin: 16px 0; }
+  .startup-box { border: 1px solid #cbd5e1; background: #f8fafc; padding: 12px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .startup-left { display: flex; align-items: center; gap: 12px; }
+  .co-logo { width: 56px; height: 56px; object-fit: contain; border: 1px solid #94a3b8; background: #fff; border-radius: 4px; padding: 2px; }
+  .co-logo-empty { width: 56px; height: 56px; border: 1px solid #94a3b8; background: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; color: #334155; }
+  .co-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-family: monospace; font-size: 11px; border-left: 1px solid #cbd5e1; padding-left: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 14px; }
+  th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
+  th { background: #f1f5f9; font-family: monospace; text-transform: uppercase; font-size: 10.5px; color: #1e293b; }
+  .sign-grid { display: grid; grid-template-columns: 1fr 155px 1fr; gap: 12px; align-items: center; border-top: 1px solid #cbd5e1; padding-top: 12px; margin-top: 10px; }
+  .sign-line { height: 46px; border-bottom: 1px solid #64748b; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-family: monospace; font-size: 11px; font-weight: 700; }
+  .stamp-wrap { display: flex; justify-content: center; transform: rotate(-12deg); }
+  .footer-meta { border-top: 1px solid #e2e8f0; padding-top: 8px; margin-top: 12px; display: flex; justify-content: space-between; font-family: monospace; font-size: 10px; color: #64748b; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    .a4-sheet { border: none; width: 100%; min-height: 274mm; padding: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <span>🚀 Certificado Oficial Licencia AESA · <strong>${this.escapeHTML(co.name || coId)}</strong> (${this.escapeHTML(licNumber)})</span>
+    <button type="button" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  </div>
+  <div class="a4-sheet">
+    <div class="frame-outer">
+      <div class="frame-inner">
+        <div>
+          <div class="hdr">
+            <div class="hdr-left">
+              <img src="${this.escapeAttr(marsketLogoSrc)}" alt="MARS-KET 2.0" class="mars-logo">
+              <div>
+                <div style="font-family:monospace;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#475569;">Agencia Espacial Escolar (AEE)</div>
+                <div style="font-size:17px;font-weight:900;text-transform:uppercase;color:#020617;">MARS-KET 2.0 · Autoridad de Vuelo</div>
+                <div style="font-size:11px;color:#475569;">Departamento de Seguridad Aeroespacial · Miravalles–El Redín</div>
+              </div>
+            </div>
+            <div class="exp-box">
+              <div style="color:#64748b;text-transform:uppercase;font-size:9px;">Nº Expediente Oficial</div>
+              <div style="font-size:13px;font-weight:900;color:#020617;">${this.escapeHTML(licNumber)}</div>
+              <div style="color:#475569;margin-top:2px;">DOC_14 · ${this.escapeHTML(approvedDateStr)}</div>
+            </div>
+          </div>
+
+          <div class="title-band">
+            <div style="font-family:monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#7dd3fc;">Certificado Oficial de Aeronavegabilidad Escolar</div>
+            <div style="font-size:20px;font-weight:900;text-transform:uppercase;margin-top:3px;">Licencia de Lanzamiento y Vuelo AESA</div>
+          </div>
+
+          <div class="startup-box">
+            <div class="startup-left">
+              ${coLogoSrc
+                ? `<img src="${this.escapeAttr(coLogoSrc)}" alt="${this.escapeAttr(co.name || '')}" class="co-logo">`
+                : `<div class="co-logo-empty">${this.escapeHTML((co.name || 'ST').slice(0, 2).toUpperCase())}</div>`}
+              <div>
+                <div style="font-family:monospace;font-size:10px;text-transform:uppercase;color:#64748b;">Operador Aeroespacial Autorizado</div>
+                <div style="font-size:18px;font-weight:900;text-transform:uppercase;color:#020617;">${this.escapeHTML(co.name || coId)}</div>
+                ${co.slogan ? `<div style="font-size:11px;font-style:italic;color:#475569;margin-top:2px;">«${this.escapeHTML(co.slogan)}»</div>` : ''}
+              </div>
+            </div>
+            <div class="co-meta">
+              <div><span style="color:#64748b;display:block;">Clase:</span><strong>4º ESO — ${this.escapeHTML(co.classGroup || 'A')}</strong></div>
+              <div><span style="color:#64748b;display:block;">Código:</span><strong>${this.escapeHTML(coCode)}</strong></div>
+              <div><span style="color:#64748b;display:block;">Tasa AESA:</span><strong style="color:#047857;">${this.escapeHTML(feePaid)} €v (Pagada)</strong></div>
+              <div><span style="color:#64748b;display:block;">Estado:</span><strong style="color:#047857;">VIGENTE</strong></div>
+            </div>
+          </div>
+
+          <p style="font-size:12.5px;line-height:1.55;color:#1e293b;margin:0 0 14px 0;">
+            La <strong>Coordinación General de la Agencia Espacial Escolar (AEE)</strong>, tras inspeccionar el <em>Informe Técnico Preliminar</em> y la documentación de seguridad presentada en el expediente <strong>DOC_14</strong>, <strong>AUTORIZA</strong> a la startup titular a realizar ensayos controlados y lanzamientos oficiales en el <strong>Banco de Pruebas de Vuelo MARS-KET 2.0</strong> conforme a las siguientes especificaciones:
+          </p>
+
+          <table>
+            <thead>
+              <tr>
+                <th style="width:34%;">Parámetro de Seguridad</th>
+                <th>Verificación y Condiciones de Operación</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>1. Informe Preliminar (FyQ)</strong></td><td>Entregado y verificado por el departamento de Física y Química.</td></tr>
+              <tr><td><strong>2. Sistema de Propulsión</strong></td><td>Reacción ácido-base controlada (NaHCO₃ + CH₃COOH) en fuselaje validado.</td></tr>
+              <tr><td><strong>3. Protocolo en Rampa</strong></td><td>Obligatoria supervisión docente, gafas de protección y perímetro despejado.</td></tr>
+              <tr><td><strong>4. Registro de Eficiencia</strong></td><td>Todo vuelo deberá quedar registrado en el Banco de Pruebas con cálculo de <strong>E = Altura / Coste</strong>.</td></tr>
+              <tr><td><strong>5. Vigencia de la Licencia</strong></td><td>Curso 2026/2027 (Fases II, III, IV y Concurso Final del 19/05/2027).</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <div class="sign-grid">
+            <div style="text-align:center;">
+              <div class="sign-line">${this.escapeHTML(signer)}</div>
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;margin-top:5px;">Coordinación General AEE</div>
+              <div style="font-size:10px;color:#64748b;">Autoridad Certificadora</div>
+            </div>
+            <div class="stamp-wrap">
+              <svg viewBox="0 0 180 180" width="132" height="132" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <path id="topArc" d="M 28,90 A 62,62 0 1,1 152,90" />
+                  <path id="botArc" d="M 152,90 A 62,62 0 1,1 28,90" />
+                </defs>
+                <circle cx="90" cy="90" r="82" fill="none" stroke="#047857" stroke-width="4.5" />
+                <circle cx="90" cy="90" r="74" fill="none" stroke="#047857" stroke-width="1.5" stroke-dasharray="3 2" />
+                <circle cx="90" cy="90" r="52" fill="none" stroke="#047857" stroke-width="2" />
+                <text fill="#047857" font-size="11.5" font-weight="800" letter-spacing="1.5" font-family="monospace">
+                  <textPath href="#topArc" startOffset="50%" text-anchor="middle">AGENCIA ESPACIAL ESCOLAR</textPath>
+                </text>
+                <text fill="#047857" font-size="11.5" font-weight="800" letter-spacing="1.8" font-family="monospace">
+                  <textPath href="#botArc" startOffset="50%" text-anchor="middle">★ MARS-KET 2.0 ★</textPath>
+                </text>
+                <rect x="10" y="69" width="160" height="42" rx="4" fill="#ffffff" stroke="#047857" stroke-width="3.5" />
+                <text x="90" y="88" text-anchor="middle" fill="#047857" font-size="17.5" font-weight="900" letter-spacing="1.1" font-family="sans-serif">AEE APPROVED</text>
+                <text x="90" y="103" text-anchor="middle" fill="#065f46" font-size="11.5" font-weight="700" letter-spacing="1.4" font-family="monospace">FLIGHT CLEARED</text>
+              </svg>
+            </div>
+            <div style="text-align:center;">
+              <div class="sign-line">${this.escapeHTML(lic.signedBy || 'Dirección General (CEO)')}</div>
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;margin-top:5px;">Titular de la Licencia</div>
+              <div style="font-size:10px;color:#64748b;">${this.escapeHTML(co.name || coId)}</div>
+            </div>
+          </div>
+          <div class="footer-meta">
+            <span>MARS-KET OS · Certificado Digital Verificado</span>
+            <span>Expediente ${this.escapeHTML(licNumber)} · Válido para rampa de lanzamiento</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+    },
+
+    exportAesaLicensePDF(coId = null) {
+        const targetCid = coId || state.user?.coId;
+        if (!targetCid) return;
+        const co = state.data?.companies?.[targetCid];
+        if (!co || !co.launchLicense || co.launchLicense.status !== 'APROBADA') {
+            return this.notify("La licencia AESA aún no está aprobada para esta startup.", "warning");
+        }
+        if (!state.user?.admin && String(state.user?.coId || '') !== String(targetCid)) {
+            return this.notify("No tienes permiso para descargar la licencia de otra startup.", "error");
+        }
+        const docHtml = this.buildAesaLicenseHtml(targetCid);
+        if (!docHtml) return;
+        const win = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+        if (!win) {
+            return this.notify("⚠️ Tu navegador bloqueó la ventana emergente. Permite popups para abrir el certificado AESA PDF.", "warning");
+        }
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
     },
 
     modalRejectLaunchLicense(coId) {

@@ -514,9 +514,14 @@ Object.assign(ui, {
                         <h4 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Matriz Oficial de Calificaciones Ponderadas · <span class="text-emerald-300">${completeCount}/${actaRowsData.length} al 100%</span></h4>
                         <p class="text-xs text-slate-300 mt-0.5">25% FYQ + 40% LYE + 15% LEN + 10% ECO + 5% MAT + 5% ING · Pulsa cualquier celda para calificar esa materia.</p>
                     </div>
-                    <button type="button" onclick="ui.actaOnlyIncomplete = !ui.actaOnlyIncomplete; ui.render();" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border shrink-0 ${onlyIncActa ? 'bg-amber-400 text-black border-amber-400' : 'bg-black text-amber-300 border-amber-500/50 hover:bg-amber-950'}">
-                        🔍 Solo incompletas (${actaRowsData.length - completeCount})
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="ui.exportClassProgressReportsPDF()" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border bg-emerald-950/70 text-emerald-200 border-emerald-500/60 hover:bg-emerald-400 hover:text-black transition-colors" title="Descargar boletines de notas A4 de toda la clase">
+                            📄 Boletines Clase (PDF)
+                        </button>
+                        <button type="button" onclick="ui.actaOnlyIncomplete = !ui.actaOnlyIncomplete; ui.render();" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border shrink-0 ${onlyIncActa ? 'bg-amber-400 text-black border-amber-400' : 'bg-black text-amber-300 border-amber-500/50 hover:bg-amber-950'}">
+                            🔍 Solo incompletas (${actaRowsData.length - completeCount})
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[320px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
@@ -530,7 +535,8 @@ Object.assign(ui, {
                                 <th class="pr-3">MAT <span class="text-mars-cyan">(5%)</span></th>
                                 <th class="pr-3">ING <span class="text-mars-cyan">(5%)</span></th>
                                 <th class="pr-3 text-slate-300">% Eval.</th>
-                                <th class="text-mars-yellow">Nota Global (sobre 10)</th>
+                                <th class="pr-3 text-mars-yellow">Nota Global (sobre 10)</th>
+                                <th class="pr-2 text-right text-emerald-300">Boletín</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -553,7 +559,12 @@ Object.assign(ui, {
                                             <span class="${pctEval === 100 ? 'text-mars-green font-bold' : 'text-slate-300'}">${pctEval}%</span>
                                         </div>
                                     </td>
-                                    <td class="py-2 font-mono text-mars-yellow font-black text-sm">${finalDisplay}${partialAvg}</td>
+                                    <td class="py-2 font-mono pr-3 text-mars-yellow font-black text-sm">${finalDisplay}${partialAvg}</td>
+                                    <td class="py-1.5 pr-2 text-right">
+                                        <button type="button" onclick="ui.exportCompanyProgressReportPDF('${this.escapeAttr(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2.5 py-1 bg-emerald-950/70 hover:bg-emerald-400 text-emerald-200 hover:text-black border border-emerald-500/50 text-[11px] font-mono font-bold uppercase rounded transition-colors" title="Descargar boletín de notas de ${this.escapeAttr(co.name)}">
+                                            📄 Boletín
+                                        </button>
+                                    </td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -2169,11 +2180,16 @@ Object.assign(ui, {
                                                     const missingBudgetLock = Boolean(ph === 'I' && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co, true) && !ov.bypassBudget);
                                                     return `
                                                     <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                                        <button type="button" onclick="ui.modalAssignContractCoord('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-2.5 py-1.5 bg-mars-cyan hover:bg-white text-black font-black uppercase text-[11px] rounded-sm" title="Asignar contrato directamente como Coordinación">✍️ Asignar Contrato</button>
                                                         ${missingBudgetLock ? `<button type="button" onclick="ui.authorizeContractOverrideBypass('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-2.5 py-1.5 bg-amber-500 hover:bg-white text-black font-black uppercase text-[11px] rounded-sm">🔓 Autorizar sin Presupuesto</button>` : ''}
                                                         <button type="button" onclick="ui.revokeContractWindowOverride('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white font-bold uppercase text-xs rounded-sm">🔒 Cerrar Prórroga</button>
                                                     </div>`;
                                                 }
-                                                return `<button type="button" onclick="ui.modalReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded-sm">🔓 Reabrir Ventana</button>`;
+                                                return `
+                                                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                                    <button type="button" onclick="ui.modalAssignContractCoord('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-2.5 py-1.5 bg-mars-cyan hover:bg-white text-black font-black uppercase text-[11px] rounded-sm" title="Asignar contrato directamente como Coordinación">✍️ Asignar Contrato</button>
+                                                    <button type="button" onclick="ui.modalReopenContractWindow('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-3 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded-sm">🔓 Reabrir Ventana</button>
+                                                </div>`;
                                             })()}
                                         </td>
                                     </tr>`).join('') : `<tr><td colspan="8" class="p-6 text-center text-slate-400 italic">${onlySigned ? `Ninguna startup tiene contrato activo en este filtro (${unsignedCount} fila(s) sin contrato ocultas).` : 'No hay empresas registradas en este filtro.'}</td></tr>`}
@@ -2422,6 +2438,376 @@ Object.assign(ui, {
         } finally {
             state.pausePolling = false;
             this.render();
+        }
+    },
+
+    _buildCompanyProgressReportPageHtml(cid, maxPhaseKey = null) {
+        const co = state.data?.companies?.[cid];
+        if (!co) return '';
+        const rawCurPhase = maxPhaseKey || (typeof this.getCurrentPhaseKey === 'function' ? this.getCurrentPhaseKey() : 'I');
+        const effectiveMaxPhase = ['I', 'II', 'III', 'IV'].includes(rawCurPhase) ? rawCurPhase : 'IV';
+        const phaseRank = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4 };
+        const maxRank = phaseRank[effectiveMaxPhase] || 1;
+        const now = Date.now();
+
+        const critToDocMap = {
+            FYQ: { c1: 'preliminaryReport', c2: 'technicalReport', c3: 'hoja_taller_fyq' },
+            LYE: { c1: 'brandIdentity_dec', c2: 'brandIdentity_apr', c3: 'businessModelDoc', c4: 'businessModelCanvas', c5: 'decisionDiary_dec', c6: 'decisionDiary_apr' },
+            LEN: { c1: 'investorDossier', c3: 'lenPressRelease', c4: 'lenAd', c5: 'lenReportage', c6: 'lenNews' },
+            ECO: { c1: 'budgetInitial', c2: 'budgetPostProto', c3: 'balanceSheet', c4: 'incomeStatement' },
+            MAT: { c1: 'goniometerEvidence', c2: 'mathReportDist', c3: 'mathReportTwoPoints', c4: 'mathReportFinal' },
+            ING: {}
+        };
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const docs = co.deliverables || {};
+        const subOrder = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const rConf = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG : {};
+        const actaSummary = typeof this.getCompanyActaSummary === 'function' ? this.getCompanyActaSummary(co) : null;
+        const bestE = actaSummary && actaSummary.bestE !== null ? actaSummary.bestE.toFixed(2) : '--';
+        const balanceVal = Number(co.balance ?? 0).toFixed(2).replace('.', ',');
+        const activeContract = co.contracts?.[effectiveMaxPhase];
+
+        let totalDocsInScope = 0;
+        let deliveredDocsInScope = 0;
+        const subjectBlocks = [];
+        const feedbackNotes = [];
+
+        subOrder.forEach(subj => {
+            const cfg = rConf[subj];
+            if (!cfg || !Array.isArray(cfg.criteria)) return;
+            const gObj = co.grades?.[subj] || {};
+            const scores = gObj.scores || {};
+            if (gObj.feedback && String(gObj.feedback).trim()) {
+                feedbackNotes.push({ subj, name: cfg.name || subj, text: String(gObj.feedback).trim() });
+            }
+
+            let subjWeightedSum = 0;
+            let subjEvalWeight = 0;
+            const rows = [];
+
+            cfg.criteria.forEach(c => {
+                const cPhase = typeof this.getCriterionPhase === 'function' ? this.getCriterionPhase(subj, c.id) : 'I';
+                const cRank = cPhase === 'I-IV' ? 1 : (phaseRank[cPhase] || 99);
+                if (cRank > maxRank) return;
+
+                const docKey = (critToDocMap[subj] && critToDocMap[subj][c.id]) || null;
+                let isDelivered = false;
+                let isExpired = false;
+                if (docKey) {
+                    totalDocsInScope++;
+                    const rawDoc = docs[docKey];
+                    isDelivered = Boolean(
+                        (typeof rawDoc === 'string' && rawDoc.trim().length > 0) ||
+                        (rawDoc && typeof rawDoc === 'object' && (rawDoc.status || 'DELIVERED_TO_TEACHER') === 'DELIVERED_TO_TEACHER' && (rawDoc.driveUrl || rawDoc.url || rawDoc.dataUrl)) ||
+                        (docKey === 'lenPressRelease' && co.pressReleases?.I?.driveUrl && co.pressReleases?.I?.status !== 'RETURNED')
+                    );
+                    if (isDelivered) deliveredDocsInScope++;
+                    const defObj = defs.find(d => d.key === docKey) || null;
+                    const dlTs = (defObj && typeof this.getDeliverableDeadlineTs === 'function') ? this.getDeliverableDeadlineTs(defObj) : 9999999999999;
+                    isExpired = now > dlTs;
+                }
+
+                const rawScore = scores[c.id];
+                const hasScore = rawScore !== undefined && rawScore !== null && rawScore !== '' && !isNaN(Number(rawScore));
+                let statusHtml = '';
+                if (hasScore) {
+                    const num = Number(rawScore);
+                    subjWeightedSum += num * Number(c.weight || 0);
+                    subjEvalWeight += Number(c.weight || 0);
+                    const color = num >= 5 ? '#047857' : '#be123c';
+                    statusHtml = `<strong style="color:${color};font-family:monospace;">${num.toFixed(2).replace('.', ',')} / 10</strong>`;
+                } else if (docKey && !isDelivered && isExpired) {
+                    statusHtml = `<span style="display:inline-block;padding:2px 6px;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;font-weight:700;font-size:10px;border-radius:3px;">⚠️ Sin entregar (Plazo vencido)</span>`;
+                } else {
+                    statusHtml = `<span style="display:inline-block;padding:2px 6px;background:#f8fafc;border:1px solid #cbd5e1;color:#475569;font-weight:600;font-size:10px;border-radius:3px;">Pendiente de calificar</span>`;
+                }
+
+                rows.push(`
+                <tr>
+                    <td style="font-family:monospace;font-size:10px;color:#475569;white-space:nowrap;">Fase ${this.escapeHTML(cPhase)}</td>
+                    <td>${this.escapeHTML(c.name)}</td>
+                    <td style="text-align:center;font-family:monospace;">${Number((Number(c.weight || 0) * 100).toFixed(1))}%</td>
+                    <td style="text-align:right;white-space:nowrap;">${statusHtml}</td>
+                </tr>`);
+            });
+
+            if (rows.length > 0) {
+                const subjAvg = subjEvalWeight > 0 ? (subjWeightedSum / subjEvalWeight).toFixed(2).replace('.', ',') : '--';
+                subjectBlocks.push(`
+                <div class="subj-block">
+                    <div class="subj-hdr">
+                        <span><strong>${this.escapeHTML(subj)}</strong> · ${this.escapeHTML(cfg.name || subj)} <span style="color:#64748b;font-weight:400;">(Peso global: ${Math.round(Number(cfg.weight || 0) * 100)}%)</span></span>
+                        <span style="font-family:monospace;font-size:11px;">Media parcial: <strong>${subjAvg}${subjEvalWeight > 0 ? ' / 10' : ''}</strong></span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:12%;">Fase</th>
+                                <th style="width:52%;">Entregable / Criterio Evaluable</th>
+                                <th style="width:11%;text-align:center;">Peso</th>
+                                <th style="width:25%;text-align:right;">Nota / Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows.join('')}</tbody>
+                    </table>
+                </div>`);
+            }
+        });
+
+        const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
+        const logoSrc = origin ? `${origin}/logo.jpg` : 'logo.jpg';
+        const todayStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const globalAvg = (actaSummary && actaSummary.evaluatedWeight > 0)
+            ? (actaSummary.weightedTotal / actaSummary.evaluatedWeight).toFixed(2).replace('.', ',')
+            : '--';
+
+        return `
+        <div class="boletin-page">
+            <div class="b-header">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <img src="${this.escapeAttr(logoSrc)}" alt="MARS-KET" style="width:44px;height:44px;object-fit:cover;border-radius:4px;border:1.5px solid #0f172a;background:#000;">
+                    <div>
+                        <div style="font-family:monospace;font-size:9.5px;text-transform:uppercase;color:#475569;font-weight:700;">MARS-KET 2.0 · Informe Académico de Seguimiento</div>
+                        <h1 style="margin:0;font-size:16px;font-weight:900;text-transform:uppercase;color:#020617;">Boletín de Notas y Entregables · ${this.escapeHTML(co.name || cid)}</h1>
+                    </div>
+                </div>
+                <div style="text-align:right;font-family:monospace;font-size:10.5px;">
+                    <div><strong>Clase ${this.escapeHTML(co.classGroup || 'A')}</strong> · Hasta Fase ${this.escapeHTML(effectiveMaxPhase)}</div>
+                    <div style="color:#475569;">Emitido: ${this.escapeHTML(todayStr)}</div>
+                </div>
+            </div>
+
+            <div class="kpi-row">
+                <div class="kpi-box"><span>Entregables (Fases ≤ ${this.escapeHTML(effectiveMaxPhase)})</span><strong>${deliveredDocsInScope} / ${totalDocsInScope}</strong></div>
+                <div class="kpi-box"><span>Media Parcial Global</span><strong>${globalAvg}${globalAvg !== '--' ? ' / 10' : ''}</strong></div>
+                <div class="kpi-box"><span>Tesorería Virtual</span><strong>${this.escapeHTML(balanceVal)} €v</strong></div>
+                <div class="kpi-box"><span>Mejor Eficiencia (E)</span><strong>${this.escapeHTML(bestE)}</strong></div>
+                <div class="kpi-box"><span>Contrato Fase ${this.escapeHTML(effectiveMaxPhase)}</span><strong>${activeContract ? this.escapeHTML(activeContract.company) : 'Sin contrato'}</strong></div>
+            </div>
+
+            ${subjectBlocks.join('')}
+
+            ${feedbackNotes.length > 0 ? `
+                <div style="border:1px solid #cbd5e1;background:#f8fafc;padding:7px 10px;margin-top:8px;font-size:10.5px;">
+                    <strong style="text-transform:uppercase;font-family:monospace;font-size:10px;color:#0f172a;display:block;margin-bottom:3px;">Observaciones del Claustro Docente:</strong>
+                    ${feedbackNotes.map(f => `<div style="margin-bottom:2px;"><strong>${this.escapeHTML(f.subj)}:</strong> ${this.escapeHTML(f.text)}</div>`).join('')}
+                </div>
+            ` : ''}
+
+            <div class="b-footer">
+                <span>MARS-KET OS · Evaluación LOMLOE por Fases</span>
+                <span>Revisa las alertas rojas para ponerte al día con tus entregas</span>
+            </div>
+        </div>`;
+    },
+
+    _openProgressReportPrintWindow(title, pagesHtml) {
+        const docHtml = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>${this.escapeHTML(title)}</title>
+<style>
+  @page { size: A4 portrait; margin: 9mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .no-print { max-width: 192mm; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #0f172a; color: #fff; border-radius: 6px; font-size: 12px; }
+  .no-print button { background: #10b981; color: #000; border: none; padding: 8px 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .boletin-page { width: 192mm; margin: 0 auto 14px auto; background: #fff; border: 1px solid #cbd5e1; padding: 14px 16px; page-break-after: always; }
+  .boletin-page:last-child { page-break-after: auto; }
+  .b-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 8px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  .kpi-box { border: 1px solid #cbd5e1; background: #f8fafc; padding: 5px 7px; font-size: 10px; }
+  .kpi-box span { display: block; color: #64748b; text-transform: uppercase; font-family: monospace; font-size: 8.5px; }
+  .kpi-box strong { display: block; font-size: 11.5px; color: #020617; margin-top: 1px; }
+  .subj-block { margin-bottom: 7px; }
+  .subj-hdr { display: flex; justify-content: space-between; align-items: center; background: #e2e8f0; color: #0f172a; padding: 4px 8px; font-size: 11px; border: 1px solid #cbd5e1; border-bottom: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 3.5px 6px; text-align: left; }
+  th { background: #f8fafc; font-family: monospace; font-size: 9.5px; text-transform: uppercase; color: #334155; }
+  .b-footer { margin-top: 8px; padding-top: 5px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-family: monospace; font-size: 9px; color: #64748b; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    .boletin-page { border: none; width: 100%; margin: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <span>📄 ${this.escapeHTML(title)} (A4 Vertical · Fondo Blanco)</span>
+    <button type="button" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  </div>
+  ${pagesHtml}
+</body>
+</html>`;
+        const win = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+        if (!win) {
+            return this.notify("⚠️ Tu navegador bloqueó la ventana emergente. Permite popups para descargar el boletín PDF.", "warning");
+        }
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
+    },
+
+    exportCompanyProgressReportPDF(cid, maxPhaseKey = null) {
+        if (!state.user?.admin) return;
+        const co = state.data?.companies?.[cid];
+        if (!co) return;
+        const pageHtml = this._buildCompanyProgressReportPageHtml(cid, maxPhaseKey);
+        if (!pageHtml) return;
+        this._openProgressReportPrintWindow(`Boletín ${co.name || cid}`, pageHtml);
+    },
+
+    exportClassProgressReportsPDF(classFilterOverride = null, maxPhaseKey = null) {
+        if (!state.user?.admin) return;
+        const cls = classFilterOverride || this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const companies = state.data?.companies || {};
+        const cids = Object.keys(companies).filter(cid => {
+            const co = companies[cid];
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (cls === 'ALL') return !isT;
+            return (co.classGroup || 'A') === cls;
+        }).sort((a, b) => {
+            const ca = companies[a];
+            const cb = companies[b];
+            const cmp = String(ca.classGroup || '').localeCompare(String(cb.classGroup || ''));
+            return cmp !== 0 ? cmp : String(ca.name || a).localeCompare(String(cb.name || b));
+        });
+        if (cids.length === 0) {
+            return this.notify(`No hay empresas en el filtro "${cls}" para generar boletines.`, "warning");
+        }
+        const pagesHtml = cids.map(cid => this._buildCompanyProgressReportPageHtml(cid, maxPhaseKey)).join('');
+        this._openProgressReportPrintWindow(`Boletines de Notas · ${cls === 'ALL' ? 'Todas las Clases' : 'Clase ' + cls} (${cids.length} startups)`, pagesHtml);
+    },
+
+    modalAssignContractCoord(cid, ph) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data?.companies?.[cid];
+        if (!co) return;
+        if (co.contracts?.[ph]?.contractId) {
+            return this.notify(`${co.name} ya tiene un contrato asignado en la Fase ${ph}.`, "warning");
+        }
+        const catalog = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).filter(c => c.phase === ph);
+        if (catalog.length === 0) {
+            return this.notify(`No hay licitaciones definidas para la Fase ${ph}.`, "warning");
+        }
+        const optionsHtml = catalog.map(c =>
+            `<option value="${this.escapeAttr(c.id)}">[${this.escapeHTML(c.id)}] ${this.escapeHTML(c.company)} — ${this.escapeHTML(c.title)} (+${c.reward} / -${c.penalty} €v)</option>`
+        ).join('');
+        const first = catalog[0];
+        const html = `
+        <div class="space-y-3 text-xs font-sans">
+            <p class="text-slate-200">Asignar directamente el contrato comercial de <strong>Fase ${this.escapeHTML(ph)}</strong> a <strong>${this.escapeHTML(co.name)}</strong> (en sustitución de firma del CEO por urgencia).</p>
+            <div>
+                <label for="coord-assign-contract-select" class="block text-mars-cyan font-mono font-bold uppercase mb-1">Selecciona Licitación Oficial:</label>
+                <select id="coord-assign-contract-select" onchange="ui.onChangeAssignContractSelect(this.value)" class="w-full min-h-[44px] bg-black border border-slate-700 p-2 text-white font-mono text-xs">
+                    ${optionsHtml}
+                </select>
+            </div>
+            <div id="coord-assign-contract-preview" class="p-3 bg-slate-950 border border-slate-800 rounded space-y-1.5">
+                <div class="font-orbitron font-bold text-white uppercase">${this.escapeHTML(first.company)} — ${this.escapeHTML(first.title)}</div>
+                <p class="text-slate-300 leading-relaxed">${this.escapeHTML(first.requirements)}</p>
+                <p class="text-indigo-300 italic text-[11px]">Verificación: ${this.escapeHTML(first.verification)}</p>
+                <div class="font-mono font-bold pt-1 flex gap-3">
+                    <span class="text-emerald-400">+${first.reward} €v (Éxito)</span>
+                    <span class="text-rose-400">-${first.penalty} €v (Incumplimiento)</span>
+                </div>
+            </div>
+        </div>`;
+        const actions = `<button type="button" onclick="ui.confirmAssignContractCoord('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2 text-xs font-black uppercase rounded-sm hover:bg-white">✍️ Confirmar y Asignar Contrato</button>`;
+        this.showModal(`Asignar Contrato Fase ${this.escapeHTML(ph)} — ${this.escapeHTML(co.name)}`, html, actions);
+    },
+
+    onChangeAssignContractSelect(contractId) {
+        const preview = document.getElementById('coord-assign-contract-preview');
+        const c = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).find(x => x.id === contractId);
+        if (!preview || !c) return;
+        preview.innerHTML = `
+            <div class="font-orbitron font-bold text-white uppercase">${this.escapeHTML(c.company)} — ${this.escapeHTML(c.title)}</div>
+            <p class="text-slate-300 leading-relaxed">${this.escapeHTML(c.requirements)}</p>
+            <p class="text-indigo-300 italic text-[11px]">Verificación: ${this.escapeHTML(c.verification)}</p>
+            <div class="font-mono font-bold pt-1 flex gap-3">
+                <span class="text-emerald-400">+${c.reward} €v (Éxito)</span>
+                <span class="text-rose-400">-${c.penalty} €v (Incumplimiento)</span>
+            </div>`;
+    },
+
+    async confirmAssignContractCoord(cid, ph) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data?.companies?.[cid];
+        if (!co) return;
+        if (co.contracts?.[ph]?.contractId) {
+            this.closeModal();
+            return this.notify(`${co.name} ya tiene un contrato firmado en Fase ${ph}.`, "warning");
+        }
+        const contractId = document.getElementById('coord-assign-contract-select')?.value;
+        const contract = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).find(c => c.id === contractId && c.phase === ph);
+        if (!contract) {
+            return this.notify("Selecciona un contrato válido.", "warning");
+        }
+
+        const now = Date.now();
+        co.contracts = co.contracts || {};
+        co.contracts[ph] = {
+            contractId: contract.id,
+            phase: ph,
+            company: contract.company,
+            title: contract.title,
+            requirements: contract.requirements,
+            reward: contract.reward,
+            penalty: contract.penalty,
+            verification: contract.verification,
+            dept: contract.dept,
+            signedAt: now,
+            signedDate: new Date(now).toLocaleString(),
+            signedBy: `${state.user?.role || 'COORD'} (Asignación Coordinación)`,
+            status: 'EN_CURSO',
+            settledAt: null,
+            settledBy: null,
+            settlementNote: null,
+            ledgerTxId: null
+        };
+        co.updatedAt = now;
+        const ceoMsg = `✍️ Coordinación ha asignado el contrato comercial de Fase ${ph}: "${contract.company} — ${contract.title}".`;
+        this.pushNotification(cid, 'CEO', ceoMsg, 'info', { view: 'contracts' });
+        state.save(cid);
+
+        let cloudOk = false;
+        if (typeof state.executeAction === 'function') {
+            const actRes = await state.executeAction('ASSIGN_CONTRACT_COORD', {
+                coId: cid,
+                phase: ph,
+                contract: {
+                    contractId: contract.id,
+                    company: contract.company,
+                    title: contract.title,
+                    requirements: contract.requirements,
+                    reward: contract.reward,
+                    penalty: contract.penalty,
+                    verification: contract.verification,
+                    dept: contract.dept
+                },
+                notification: {
+                    id: `NOTIF-CTR-${cid}-${ph}-${now}`,
+                    message: ceoMsg,
+                    type: 'info',
+                    date: new Date(now).toLocaleString(),
+                    target: { view: 'contracts' }
+                }
+            });
+            cloudOk = Boolean(actRes && actRes.success);
+        }
+        if (!cloudOk && typeof state.pushToCloud === 'function') {
+            cloudOk = Boolean(await state.pushToCloud(false));
+        }
+        this.closeModal();
+        this.render();
+        if (cloudOk) {
+            this.notify(`✅ Contrato "${contract.company}" asignado a ${co.name} (Fase ${ph}).`, "success");
+        } else {
+            this.notify(`⚠️ Contrato asignado en local, pero no se pudo confirmar en el servidor.`, "warning");
         }
     },
 

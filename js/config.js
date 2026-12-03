@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.94) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.95) ---
 
-const APP_VERSION = "2.0.94";
+const APP_VERSION = "2.0.95";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1393,6 +1393,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.95",
+      date: "2026-12-03",
+      title: "Fotos de Teletipo en BD, Boletines PDF, Licencia AESA Oficial y Asignación Urgente de Contratos",
+      highlights: [
+        "Teletipo SNAPI con persistencia de fotos en servidor: Al importar o publicar una noticia desde el teletipo aeroespacial, el servidor descarga y guarda automáticamente su fotografía en /api/media/ para evitar enlaces rotos en Órbita Digital y en la Edición Impresa A3.",
+        "Boletín de Notas Acumulativo PDF (Acta General): Nuevo botón '📄 Boletín' por empresa y '📄 Boletines Clase (PDF)' en formato A4 vertical blanco. Filtra automáticamente los entregables y rúbricas hasta la fase activa, marcando en rojo '⚠️ Sin entregar (Plazo vencido)' si expiró el plazo o 'Pendiente de calificar' si aún está en fecha o sin nota.",
+        "Certificado Oficial Licencia AESA (PDF): Al aprobar la licencia de vuelo se genera un número oficial (AESA-2026-...) y un botón '📄 Licencia AESA (PDF)' para Coordinación, CEO y Técnico con el diseño oficial, logo MARS-KET 2.0 y sello verde 'AEE APPROVED'.",
+        "Asignación urgente de contrato por Coordinación: En Coordinación → Contratos, las empresas sin contrato activo en la fase muestran el botón '✍️ Asignar Contrato' con modal para seleccionar e implantar el contrato oficial si el CEO no está disponible."
+      ]
+    },
     {
       version: "2.0.94",
       date: "2026-12-02",

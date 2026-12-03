@@ -291,12 +291,15 @@ Object.assign(ui, {
                                 : '';
                             if (isLicenseApproved) {
                                 return `
-                                    <div class="p-3 mb-4 bg-emerald-950/40 border border-emerald-500 rounded text-xs flex items-center justify-between gap-2">
+                                    <div class="p-3 mb-4 bg-emerald-950/40 border border-emerald-500 rounded text-xs flex flex-wrap items-center justify-between gap-2">
                                         <div class="flex items-center gap-2">
                                             <span class="text-emerald-400 font-bold uppercase">✅ LICENCIA DE LANZAMIENTO AESA CONCEDIDA</span>
                                             <span class="text-[10px] text-slate-400 font-mono">Protocolo de seguridad verificado</span>
                                         </div>
-                                        ${(license?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(license.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(license.driveUrl) : encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-emerald-300 underline font-mono text-[11px]">Ver DOC_14 ↗</a>` : ''}
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            ${(license && license.status === 'APROBADA') ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(state.user?.coId || '')}')" class="min-h-[44px] px-3 py-1.5 bg-emerald-400 hover:bg-white text-black font-black uppercase text-[11px] rounded transition-colors">📄 Licencia AESA (PDF)</button>` : ''}
+                                            ${(license?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(license.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(license.driveUrl) : encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-emerald-300 underline font-mono text-[11px]">Ver DOC_14 ↗</a>` : ''}
+                                        </div>
                                     </div>`;
                             }
                             if (license && license.status === 'PENDIENTE_DOCENTE') {

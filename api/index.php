@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.94
+// Versión: v2.0.95
 
 declare(strict_types=1);
 
@@ -199,6 +199,86 @@ function saveDataUrlToMediaFile(string $dataUrl, int $minBytes = 12288): ?string
     $fullPath = $mediaDir . '/' . $fileName;
     if (!file_exists($fullPath)) {
         if (@file_put_contents($fullPath, $bytes, LOCK_EX) === false) {
+            return null;
+        }
+    }
+    return '/api/media/' . $fileName;
+}
+
+function isAllowedRemoteMediaUrl(string $url): bool {
+    $parts = @parse_url($url);
+    if (!$parts || empty($parts['scheme']) || empty($parts['host'])) return false;
+    $scheme = strtolower((string)$parts['scheme']);
+    if ($scheme !== 'http' && $scheme !== 'https') return false;
+    $host = strtolower((string)$parts['host']);
+    if ($host === 'localhost' || $host === '127.0.0.1' || $host === '::1') return false;
+    $ip = @gethostbyname($host);
+    if ($ip && filter_var($ip, FILTER_VALIDATE_IP)) {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function saveRemoteImageUrlToMedia(string $imgUrl): ?string {
+    $imgUrl = trim($imgUrl);
+    if ($imgUrl === '' || !isAllowedRemoteMediaUrl($imgUrl)) return null;
+    $body = '';
+    $ctype = '';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($imgUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 4,
+            CURLOPT_TIMEOUT => 9,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_USERAGENT => 'MARS-KET-Orbita/2.0 (Educational Classroom Press)',
+            CURLOPT_SSL_VERIFYPEER => true
+        ]);
+        $res = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+        curl_close($ch);
+        if (is_string($res) && $status >= 200 && $status < 400) {
+            $body = $res;
+        }
+    } else {
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'timeout' => 9,
+                'header' => "User-Agent: MARS-KET-Orbita/2.0\r\n"
+            ]
+        ]);
+        $res = @file_get_contents($imgUrl, false, $ctx);
+        if (is_string($res)) $body = $res;
+    }
+    if (strlen($body) <= 256 || strlen($body) > 4 * 1024 * 1024) return null;
+    $ctype = strtolower(trim(explode(';', $ctype)[0] ?? ''));
+    if (strpos($ctype, 'image/') !== 0 && class_exists('finfo')) {
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $detected = (string)$finfo->buffer($body);
+        if (strpos($detected, 'image/') === 0) $ctype = $detected;
+    }
+    $extMap = [
+        'image/jpeg' => 'jpg',
+        'image/jpg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif'
+    ];
+    if (!isset($extMap[$ctype])) return null;
+    $ext = $extMap[$ctype];
+    $mediaDir = dirname(__DIR__) . '/data/media';
+    if (!is_dir($mediaDir)) {
+        @mkdir($mediaDir, 0755, true);
+    }
+    $fileName = substr(sha1($body), 0, 24) . '.' . $ext;
+    $fullPath = $mediaDir . '/' . $fileName;
+    if (!file_exists($fullPath)) {
+        if (@file_put_contents($fullPath, $body, LOCK_EX) === false) {
             return null;
         }
     }
@@ -696,6 +776,40 @@ try {
             'success' => true,
             'url' => '/api/media/' . $fileName,
             'bytes' => strlen($bytes)
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'media/fetch-remote') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authMedia = verifySession($pdo);
+        if (empty($authMedia['isTeacher']) && empty($authMedia['isCoordinator']) && empty($authMedia['isAdmin'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'UNAUTHORIZED_MEDIA_UPLOAD', 'message' => 'Solo profesorado y coordinación pueden guardar imágenes.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $mediaPayload = json_decode($rawInput, true);
+        $remoteUrl = is_array($mediaPayload) ? trim((string)($mediaPayload['url'] ?? '')) : '';
+        if ($remoteUrl === '' || !isAllowedRemoteMediaUrl($remoteUrl)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_IMAGE_URL', 'message' => 'URL de imagen no válida o restringida.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $savedUrl = saveRemoteImageUrlToMedia($remoteUrl);
+        if ($savedUrl === null) {
+            http_response_code(422);
+            echo json_encode(['error' => 'REMOTE_IMAGE_FETCH_FAILED', 'message' => 'No se pudo descargar una imagen válida desde esa URL.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'url' => $savedUrl
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -3308,6 +3422,82 @@ try {
                 }
                 break;
 
+            case 'ASSIGN_CONTRACT_COORD':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede asignar contratos manualmente.']);
+                    exit;
+                }
+                $ph = strtoupper(trim((string)($inner['phase'] ?? '')));
+                if (!in_array($ph, ['I', 'II', 'III', 'IV'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_PHASE', 'message' => 'Fase de contrato no válida.']);
+                    exit;
+                }
+                $cData = isset($inner['contract']) && is_array($inner['contract']) ? $inner['contract'] : null;
+                if (!$cData || empty($cData['contractId']) || empty($cData['title'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_CONTRACT', 'message' => 'Datos de contrato incompletos.']);
+                    exit;
+                }
+                $currContracts = (isset($co['contracts']) && is_array($co['contracts'])) ? $co['contracts'] : [];
+                if (!empty($currContracts[$ph]['contractId'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'CONTRACT_ALREADY_SIGNED', 'message' => 'Esta empresa ya tiene un contrato firmado en esta fase.']);
+                    exit;
+                }
+                $coordActor = (string)($auth['role'] ?? 'COORD');
+                $currContracts[$ph] = [
+                    'contractId' => (string)$cData['contractId'],
+                    'phase' => $ph,
+                    'company' => (string)($cData['company'] ?? ''),
+                    'title' => (string)$cData['title'],
+                    'requirements' => (string)($cData['requirements'] ?? ''),
+                    'reward' => (float)($cData['reward'] ?? 0),
+                    'penalty' => (float)($cData['penalty'] ?? 0),
+                    'verification' => (string)($cData['verification'] ?? ''),
+                    'dept' => (string)($cData['dept'] ?? ''),
+                    'signedAt' => $now,
+                    'signedDate' => date('d/m/Y, H:i:s'),
+                    'signedBy' => $coordActor . ' (Asignación Coordinación)',
+                    'status' => 'EN_CURSO',
+                    'settledAt' => null,
+                    'settledBy' => null,
+                    'settlementNote' => null,
+                    'ledgerTxId' => null
+                ];
+                $co['contracts'] = $currContracts;
+
+                if (isset($inner['notification']) && is_array($inner['notification']) && !empty($inner['notification']['message'])) {
+                    $notifArr = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                    $notifId = (string)($inner['notification']['id'] ?? ('NOTIF-CTR-' . $now . '-' . substr(md5($cid . $ph), 0, 5)));
+                    $alreadyExists = false;
+                    foreach ($notifArr as $existingN) {
+                        if (is_array($existingN) && (string)($existingN['id'] ?? '') === $notifId) {
+                            $alreadyExists = true;
+                            break;
+                        }
+                    }
+                    if (!$alreadyExists) {
+                        array_unshift($notifArr, [
+                            'id' => $notifId,
+                            'role' => 'CEO',
+                            'message' => (string)$inner['notification']['message'],
+                            'type' => (string)($inner['notification']['type'] ?? 'info'),
+                            'date' => (string)($inner['notification']['date'] ?? date('d/m/Y, H:i:s')),
+                            'read' => false,
+                            'updatedAt' => $now,
+                            'target' => $inner['notification']['target'] ?? ['view' => 'contracts']
+                        ]);
+                        $co['notifications'] = array_slice($notifArr, 0, 150);
+                    }
+                }
+                break;
+
             default:
                 rollbackQuietly($pdo);
                 http_response_code(400);
@@ -4572,6 +4762,7 @@ try {
             $proxyImg = ($extractedImg !== '' && $isAllowedNewsHttpUrl($extractedImg))
                 ? ('/api/news/image?url=' . rawurlencode($extractedImg))
                 : '/api/news/image';
+            $savedMediaUrl = ($extractedImg !== '') ? saveRemoteImageUrlToMedia($extractedImg) : null;
 
             $articlePayload = [
                 'url' => $artUrl,
@@ -4582,7 +4773,8 @@ try {
                 'subtitleEs' => $summaryEs,
                 'bodyEn' => $bodyEn,
                 'bodyEs' => $bodyEs,
-                'imageUrl' => $proxyImg,
+                'imageUrl' => $savedMediaUrl ?: $proxyImg,
+                'savedImageUrl' => $savedMediaUrl,
                 'rawImageUrl' => $extractedImg,
                 'extractedParagraphs' => count($paragraphs)
             ];

@@ -704,7 +704,51 @@ Object.assign(ui, {
         if (urlEl) urlEl.value = art.url || '';
         if (imgUrlEl) imgUrlEl.value = art.image_url || '';
         this.previewNanoBananaUrl(art.image_url || '', 'offnews-img-preview');
+        if (art.image_url && /^https?:\/\//i.test(art.image_url) && typeof this.fetchRemoteImageToMediaInput === 'function') {
+            this.fetchRemoteImageToMediaInput(art.image_url, 'offnews-img-data', 'offnews-img-preview', 'offnews-img-url');
+        }
         this.notify("Datos cargados en el editor. Revisa y guarda como borrador o publicado.", "success");
+    },
+
+    async fetchRemoteImageToMediaInput(remoteUrl, targetHiddenId, previewContainerId, clearUrlId = null) {
+        if (!remoteUrl || !/^https?:\/\//i.test(remoteUrl) || !state.user?.admin) return null;
+        const token = (typeof state.getAuthToken === 'function' ? state.getAuthToken(state.user, state.data) : '')
+            || this.getOrbitaAuthToken?.()
+            || '';
+        if (!token) return null;
+        const hiddenEl = document.getElementById(targetHiddenId);
+        if (hiddenEl) hiddenEl.dataset.uploading = '1';
+        try {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const tId = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+            const resp = await fetch('/api/media/fetch-remote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                body: JSON.stringify({ url: remoteUrl }),
+                signal: ctrl ? ctrl.signal : undefined
+            });
+            if (tId) clearTimeout(tId);
+            if (resp.ok) {
+                const res = await resp.json().catch(() => null);
+                if (res && res.success && res.url) {
+                    if (hiddenEl) hiddenEl.value = res.url;
+                    if (clearUrlId) {
+                        const urlEl = document.getElementById(clearUrlId);
+                        if (urlEl) urlEl.value = '';
+                    }
+                    const previewEl = document.getElementById(previewContainerId);
+                    if (previewEl) {
+                        previewEl.innerHTML = `<div class="mt-2 border border-emerald-500/50 rounded overflow-hidden max-h-48 bg-black flex items-center justify-center relative"><img src="${this.escapeAttr(res.url)}" alt="Foto teletipo" class="max-h-48 w-full object-contain"><span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-emerald-300 font-mono px-1.5 py-0.5 rounded border border-emerald-500/40">☁️ Guardada en servidor</span></div>`;
+                        previewEl.classList.remove('hidden');
+                    }
+                    return res.url;
+                }
+            }
+        } catch (e) {}
+        finally {
+            if (hiddenEl) delete hiddenEl.dataset.uploading;
+        }
+        return null;
     },
 
     async quickPublishSnapiToBoard(idx, sourceType = 'lanzamientos') {
@@ -753,6 +797,31 @@ Object.assign(ui, {
             const newId = 'NEWS-' + nowTs;
             const secMeta = this.getOrbitaSectionMeta(targetSection);
 
+            let resolvedImg = data.savedImageUrl || data.imageUrl || art.image_url || null;
+            if (resolvedImg && /^https?:\/\//i.test(resolvedImg)) {
+                const token = (typeof state.getAuthToken === 'function' ? state.getAuthToken(state.user, state.data) : '')
+                    || this.getOrbitaAuthToken?.()
+                    || '';
+                if (token) {
+                    try {
+                        const imgResp = await fetch('/api/media/fetch-remote', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                            body: JSON.stringify({ url: resolvedImg })
+                        });
+                        if (imgResp.ok) {
+                            const imgJson = await imgResp.json().catch(() => null);
+                            if (imgJson && imgJson.success && imgJson.url) {
+                                resolvedImg = imgJson.url;
+                            }
+                        }
+                    } catch (e) {}
+                }
+            }
+            if (!resolvedImg && art.image_url && /^https?:\/\//i.test(art.image_url)) {
+                resolvedImg = art.image_url;
+            }
+
             state.data.news = state.data.news || [];
             const item = state.normalizeNewsItem({
                 id: newId,
@@ -769,7 +838,7 @@ Object.assign(ui, {
                 titleEn,
                 subtitleEn,
                 bodyEn,
-                imageUrl: data.imageUrl || art.image_url || null,
+                imageUrl: resolvedImg,
                 sourceName: data.sourceName || art.news_site || 'Aerospace Press',
                 sourceUrl: art.url,
                 publishedAt: nowTs,
@@ -978,7 +1047,12 @@ Object.assign(ui, {
         this.showModal("Redacción «Órbita.» // Nuevo Artículo", html, actions, 'max-w-5xl');
         this.updateOrbitaEditorMetrics('offnews');
         if (pImgUrl) {
-            setTimeout(() => this.previewNanoBananaUrl(pImgUrl, 'offnews-img-preview'), 30);
+            setTimeout(() => {
+                this.previewNanoBananaUrl(pImgUrl, 'offnews-img-preview');
+                if (/^https?:\/\//i.test(pImgUrl) && typeof this.fetchRemoteImageToMediaInput === 'function') {
+                    this.fetchRemoteImageToMediaInput(pImgUrl, 'offnews-img-data', 'offnews-img-preview', 'offnews-img-url');
+                }
+            }, 30);
         }
     },
 

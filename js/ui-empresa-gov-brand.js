@@ -625,6 +625,9 @@ Object.assign(ui, {
                             ${(isTechRes && aesaSt === 'APROBADA') ? `
                                 <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">🧪 Ir al Banco de Pruebas ➔</button>
                             ` : ''}
+                            ${(aesaSt === 'APROBADA') ? `
+                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">📄 Descargar Licencia AESA (PDF)</button>
+                            ` : ''}
                         </div>
                     </div>`;
 
