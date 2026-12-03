@@ -3587,7 +3587,9 @@ Object.assign(ui, {
             cid,
             subject,
             critId,
-            activeItemId: firstItemId,
+            openDescId: null,
+            wideDoc: Boolean(this._rubricGraderState?.wideDoc),
+            feedback: co.grades?.[subject]?.feedback || '',
             draftItems,
             directScore: (existingScore !== undefined && existingScore !== null) ? String(existingScore) : '',
             companionMode: false
@@ -3619,6 +3621,55 @@ Object.assign(ui, {
         this.render();
     },
 
+    toggleRubricItemDesc(itemId) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        st.openDescId = (st.openDescId === itemId) ? null : itemId;
+        this.renderRubricGraderOverlay();
+    },
+
+    toggleRubricGraderWidth() {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        st.wideDoc = !st.wideDoc;
+        const splitEl = document.getElementById('rubric-grader-split');
+        if (splitEl) {
+            splitEl.classList.toggle('wide-doc', st.wideDoc);
+        }
+        const btnEl = document.getElementById('rubric-width-toggle-btn');
+        if (btnEl) {
+            btnEl.textContent = st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)';
+        }
+    },
+
+    focusNextRubricScoreInput(idx) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        const nextItem = rubric?.items?.[idx + 1];
+        if (nextItem) {
+            const el = document.getElementById(`rubric-item-score-${nextItem.id}`);
+            if (el) { el.focus(); el.select?.(); }
+        }
+    },
+
+    handleRubricScoreKeydown(ev, idx) {
+        if (!ev) return;
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+            ev.preventDefault();
+            this.saveRubricGraderScore(true);
+        } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            this.focusNextRubricScoreInput(idx);
+        }
+    },
+
+    onRubricGraderFeedbackInput(rawVal) {
+        if (this._rubricGraderState) {
+            this._rubricGraderState.feedback = String(rawVal ?? '');
+        }
+    },
+
     openRubricCompanionWindow() {
         const st = this._rubricGraderState;
         if (!st) return;
@@ -3640,7 +3691,7 @@ Object.assign(ui, {
 
     focusRubricItem(itemId) {
         if (!this._rubricGraderState) return;
-        this._rubricGraderState.activeItemId = itemId;
+        this._rubricGraderState.openDescId = itemId;
         this.renderRubricGraderOverlay();
     },
 
@@ -3661,7 +3712,6 @@ Object.assign(ui, {
             suggestedScore = midMap[levelKey] ?? 0;
         }
         st.draftItems[itemId] = { level: levelKey, score: suggestedScore };
-        st.activeItemId = itemId;
         this.renderRubricGraderOverlay();
     },
 
@@ -3690,7 +3740,19 @@ Object.assign(ui, {
             }
         }
 
-        // Actualizar solo badge de nota final sin destruir foco del input numérico
+        // Actualizar solo contribución y nota final sin destruir foco del input numérico
+        const contribEl = document.getElementById(`rubric-contrib-${itemId}`);
+        if (contribEl) {
+            const sc = st.draftItems[itemId]?.score;
+            const maxPts = item.isBonus ? Number(item.bonusMaxPts || 1) : (Number(item.weightPct || 0) / 10);
+            if (sc === '' || sc === null || sc === undefined) {
+                contribEl.textContent = `máx. ${item.isBonus ? '+' : ''}${maxPts.toFixed(2).replace('.', ',')} pt`;
+            } else if (item.isBonus) {
+                contribEl.textContent = `+${Number(sc).toFixed(2).replace('.', ',')} pt`;
+            } else {
+                contribEl.textContent = `+${(Number(sc) * (Number(item.weightPct || 0) / 100)).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`;
+            }
+        }
         const calc = this.computeStructuredRubricGrade(rubric, st.draftItems);
         const totalEl = document.getElementById('rubric-grader-live-total');
         if (totalEl) {
@@ -3842,9 +3904,10 @@ Object.assign(ui, {
         const prevGradeTs = Number(prevSubjGrade.updatedAt) || 0;
         const monoTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
 
+        const cleanFeedback = this.cleanInput ? this.cleanInput(st.feedback ?? prevSubjGrade.feedback ?? '') : String(st.feedback ?? prevSubjGrade.feedback ?? '').trim();
         co.grades[st.subject] = {
             scores: nextScores,
-            feedback: prevSubjGrade.feedback || '',
+            feedback: cleanFeedback,
             final: finalGradeVal,
             updatedAt: monoTs,
             gradedBy: state.user?.role || 'DOCENTE',
@@ -3855,6 +3918,8 @@ Object.assign(ui, {
         // Sincronizar el input de la vista clásica si existe en el DOM
         const classicInput = document.getElementById(`grade-${st.critId}`);
         if (classicInput) classicInput.value = critScore;
+        const classicFb = document.getElementById('eval-feedback');
+        if (classicFb) classicFb.value = cleanFeedback;
 
         const subjectRoleMap = { FYQ: 'TECNICO', LYE: 'MARKETING', ECO: 'FINANZAS', MAT: 'TECNICO', LEN: 'MARKETING', ING: 'MARKETING' };
         const targetRole = subjectRoleMap[st.subject] || 'CEO';
@@ -3903,6 +3968,20 @@ Object.assign(ui, {
         const critObj = cfg?.criteria?.find(c => c.id === st.critId);
         if (!co || !cfg || !critObj) return;
 
+        // Progreso de evaluación en la clase activa (para barra superior)
+        const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const classCompanies = Object.values(state.data?.companies || {}).filter(c => {
+            if (!c) return false;
+            if (!isCoord && (c.isTestCompany || c.classGroup === 'TEST')) return false;
+            if (classFilter === 'ALL') return !(c.isTestCompany || c.classGroup === 'TEST');
+            return (c.classGroup || 'A') === classFilter;
+        });
+        const evalDoneCount = classCompanies.filter(c => {
+            const v = c.grades?.[st.subject]?.scores?.[st.critId];
+            return v !== undefined && v !== null && v !== '';
+        }).length;
+
         const rubric = this.getStructuredRubric(st.subject, st.critId);
         const { docKey, driveUrl, isPressRelease, prPhase } = this._getCriterionDriveUrl(co, st.subject, st.critId);
         const embedInfo = driveUrl && typeof this.getGoogleEmbedUrl === 'function'
@@ -3910,7 +3989,7 @@ Object.assign(ui, {
             : { embedUrl: '', isFolder: false, openUrl: '' };
         const pdfUrl = driveUrl && typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(driveUrl) : '';
         const hasDriveDoc = Boolean(driveUrl && embedInfo.openUrl);
-        const showLeftPane = hasDriveDoc && !st.companionMode;
+        const showLeftPane = hasDriveDoc;
 
         const snap = co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId];
         const versionDrift = Boolean(rubric && snap && Number(snap.rubricVersion || 1) !== Number(rubric.version || 1));
@@ -3933,12 +4012,16 @@ Object.assign(ui, {
 
         let rubricBodyHtml = '';
         if (rubric) {
-            rubricBodyHtml = rubric.items.map(item => {
+            rubricBodyHtml = rubric.items.map((item, idx) => {
                 const cur = st.draftItems[item.id] || { level: null, score: '' };
-                const isActive = st.activeItemId === item.id;
-                const weightLabel = item.isBonus
-                    ? `⭐ EXTRA +${Number(item.bonusMaxPts || 1)} pt`
-                    : `${Number(item.weightPct || 0)}% · máx. ${(Number(item.weightPct || 0) / 10).toFixed(2).replace('.', ',')} pt`;
+                const isDescOpen = st.openDescId === item.id;
+                const maxPts = item.isBonus ? Number(item.bonusMaxPts || 1) : (Number(item.weightPct || 0) / 10);
+                const hasItemScore = cur.score !== '' && cur.score !== null && cur.score !== undefined && Number.isFinite(Number(cur.score));
+                const contribText = !hasItemScore
+                    ? `máx. ${item.isBonus ? '+' : ''}${maxPts.toFixed(2).replace('.', ',')} pt`
+                    : (item.isBonus
+                        ? `+${Number(cur.score).toFixed(2).replace('.', ',')} pt`
+                        : `+${(Number(cur.score) * (Number(item.weightPct || 0) / 100)).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`);
 
                 const pillsHtml = item.isBonus
                     ? [
@@ -3947,15 +4030,15 @@ Object.assign(ui, {
                         { lvl: 'l4', label: `+${Number(item.bonusMaxPts || 1)}`, val: Number(item.bonusMaxPts || 1) }
                     ].map(b => {
                         const active = cur.level === b.lvl;
-                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${b.lvl}')" class="min-h-[44px] px-3 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-yellow bg-mars-yellow text-black' : 'border-amber-500/50 bg-amber-950/30 text-amber-200 hover:border-mars-yellow'}">${b.label}</button>`;
+                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${b.lvl}')" class="min-h-[40px] px-3 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-yellow bg-mars-yellow text-black' : 'border-amber-500/50 bg-amber-950/30 text-amber-200 hover:border-mars-yellow'}">${b.label}</button>`;
                     }).join('')
                     : levelMeta.map(m => {
                         const active = cur.level === m.key;
-                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${m.key}')" class="min-h-[44px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
+                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${m.key}')" class="min-h-[40px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
                     }).join('');
 
                 const lv = item.levels || {};
-                const activeDrawerHtml = isActive ? `
+                const activeDrawerHtml = isDescOpen ? `
                     <div class="mt-2.5 pt-2.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-sans">
                         ${levelMeta.map(m => {
                             const sel = cur.level === m.key;
@@ -3969,16 +4052,22 @@ Object.assign(ui, {
                     </div>` : '';
 
                 return `
-                <div class="p-3 rounded border transition-colors ${isActive ? 'border-mars-cyan bg-slate-900/95' : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'}">
-                    <div class="flex flex-col gap-2">
-                        <button type="button" onclick="ui.focusRubricItem('${this.escapeAttr(item.id)}')" class="text-left w-full min-w-0">
+                <div class="p-3 rounded border transition-colors ${isDescOpen ? 'border-mars-cyan bg-slate-900/95' : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'}">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="min-w-0 flex-1">
                             <div class="text-xs font-bold text-white uppercase leading-snug break-words">${this.escapeHTML(item.title)}</div>
-                            <span class="inline-block mt-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${weightLabel}</span>
-                        </button>
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            ${pillsHtml}
-                            <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeAttr(item.id)}', this.value)" class="min-h-[44px] w-20 bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
+                            <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${item.isBonus ? `⭐ BONUS +${Number(item.bonusMaxPts || 1)} pt` : `${Number(item.weightPct || 0)}%`}</span>
+                                <span id="rubric-contrib-${this.escapeAttr(item.id)}" class="text-[11px] font-mono font-bold text-emerald-300">${this.escapeHTML(contribText)}</span>
+                            </div>
                         </div>
+                        <button type="button" onclick="ui.toggleRubricItemDesc('${this.escapeAttr(item.id)}')" class="min-h-[34px] px-2 py-1 rounded border text-[10px] font-mono font-bold uppercase shrink-0 transition-colors ${isDescOpen ? 'border-mars-cyan bg-cyan-950/60 text-mars-cyan' : 'border-slate-700 bg-black text-slate-300 hover:border-mars-cyan hover:text-mars-cyan'}" title="Ver descripciones de los 4 niveles (0-5, 5-7, 7-9, 9-10)">
+                            ${isDescOpen ? '▲ Ocultar' : 'ℹ️ Niveles'}
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${pillsHtml}
+                        <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeAttr(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[40px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
                     </div>
                     ${activeDrawerHtml}
                 </div>`;
@@ -3997,24 +4086,24 @@ Object.assign(ui, {
 
         const returnActionHtml = docKey
             ? (isPressRelease
-                ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeAttr(st.cid)}', '${this.escapeAttr(prPhase)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`
-                : `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeAttr(st.cid)}', '${this.escapeAttr(docKey)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`)
+                ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeAttr(st.cid)}', '${this.escapeAttr(prPhase)}')" class="min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`
+                : `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeAttr(st.cid)}', '${this.escapeAttr(docKey)}')" class="min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`)
             : '';
 
         const leftPaneHtml = showLeftPane ? `
-            <div class="w-full lg:w-1/2 h-[42vh] lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900">
-                <div class="px-3 py-2 bg-black/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
+            <section class="mars-grader-doc-pane">
+                <div class="px-3 py-2 bg-black/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
-                        <button type="button" onclick="ui.openRubricCompanionWindow()" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-indigo-950/70 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold rounded" title="Abrir en ventana acoplada que avanza al cambiar de empresa">🪟 Ventana Acoplada</button>
-                        ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
+                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
+                        ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
+                        <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[36px] inline-flex items-center px-2.5 py-1 bg-indigo-950/70 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
                     </div>
                     ${returnActionHtml}
                 </div>
                 ${embedInfo.embedUrl ? `
-                    <iframe src="${this.escapeAttr(embedInfo.embedUrl)}" sandbox="allow-scripts allow-same-origin allow-popups" class="w-full flex-1 bg-white border-0" title="Visor de documento Google Drive"></iframe>
-                    <div class="px-3 py-1.5 bg-slate-950 text-[11px] font-mono text-slate-400 border-t border-slate-800">
-                        💡 Si Google pide iniciar sesión por cookies de terceros, pulsa <strong class="text-indigo-300">🪟 Ventana Acoplada</strong>.
+                    <iframe src="${this.escapeAttr(embedInfo.embedUrl)}" class="w-full flex-1 bg-white border-0" title="Visor de documento Google Drive"></iframe>
+                    <div class="px-3 py-1 bg-slate-950 text-[11px] font-mono text-slate-400 border-t border-slate-800 shrink-0">
+                        💡 Si Google pide iniciar sesión en este marco, pulsa <strong class="text-cyan-300">📄 Abrir ↗</strong> arriba.
                     </div>
                 ` : `
                     <div class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
@@ -4022,30 +4111,34 @@ Object.assign(ui, {
                         <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded">Abrir Documento en Nueva Pestaña ↗</a>
                     </div>
                 `}
-            </div>` : '';
+            </section>` : '';
+
+        const splitCls = showLeftPane ? (st.wideDoc ? 'mars-grader-split wide-doc' : 'mars-grader-split') : 'mars-grader-split single-pane';
+        const rubricInnerWrapCls = showLeftPane ? '' : 'max-w-4xl mx-auto w-full';
 
         overlay.innerHTML = `
-            <div class="px-4 py-2.5 bg-black border-b border-mars-cyan/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span id="rubric-grader-title" class="font-orbitron font-black text-sm text-white uppercase truncate">🚀 ${this.escapeHTML(co.name)}</span>
-                        <span class="text-[11px] font-mono px-2 py-0.5 bg-slate-800 text-mars-cyan border border-slate-700 rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
-                        <span class="text-[11px] font-mono text-amber-300 font-bold uppercase">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
-                    </div>
+            <div class="px-4 py-2 bg-black border-b border-mars-cyan/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0 flex items-center gap-2 flex-wrap">
+                    <span id="rubric-grader-title" class="font-orbitron font-black text-sm text-white uppercase truncate">🚀 ${this.escapeHTML(co.name)}</span>
+                    <span class="text-[11px] font-mono px-2 py-0.5 bg-slate-800 text-mars-cyan border border-slate-700 rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                    <span class="text-[11px] font-mono text-amber-300 font-bold uppercase">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
+                    <span class="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 rounded">${evalDoneCount} / ${classCompanies.length} evaluadas</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    ${st.companionMode && hasDriveDoc ? `<button type="button" onclick="ui._rubricGraderState.companionMode=false; ui.renderRubricGraderOverlay();" class="min-h-[44px] lg:min-h-[34px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 text-xs font-mono font-bold rounded">◧ Mostrar Visor</button>` : ''}
-                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
-                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 bg-mars-green text-black hover:bg-white text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
-                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[44px] lg:min-h-[34px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
-                    <button type="button" onclick="ui.closeRubricGrader()" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 bg-rose-950/60 border border-rose-500/60 text-rose-200 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
+                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[36px] px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
+                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[36px] px-3 py-1 bg-mars-green text-black hover:bg-white text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
+                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
+                    <button type="button" onclick="ui.closeRubricGrader()" class="min-h-[36px] px-3 py-1 bg-rose-950/60 border border-rose-500/60 text-rose-200 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
                 </div>
             </div>
-            <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+            <div id="rubric-grader-split" class="${splitCls}">
                 ${leftPaneHtml}
-                <div class="${showLeftPane ? 'w-full lg:w-1/2' : (st.companionMode && hasDriveDoc ? 'w-full lg:w-1/2 lg:ml-auto border-l border-slate-800' : 'w-full max-w-4xl mx-auto')} flex-1 min-h-0 flex flex-col bg-slate-950">
-                    <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+                <section class="mars-grader-rubric-pane">
+                    <div class="flex-1 overflow-y-auto p-3.5 space-y-2.5 ${rubricInnerWrapCls}">
                         ${!hasDriveDoc && docKey ? `<div class="p-2.5 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-400 rounded">⚪ Esta empresa no ha adjuntado documento Drive para este entregable.</div>` : ''}
+                        <div class="px-2.5 py-1.5 bg-slate-900/80 border border-slate-800 rounded text-[11px] font-sans text-slate-300">
+                            💡 Pulsa un tramo o escribe la nota (<strong class="text-mars-cyan">Enter</strong> salta · <strong class="text-emerald-300">Ctrl+Enter</strong> guarda y pasa). Pulsa <strong class="text-white">ℹ️ Niveles</strong> para consultar qué exige cada tramo.
+                        </div>
                         ${versionDrift ? `
                             <div class="p-2.5 bg-amber-950/60 border border-amber-400/70 rounded flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-amber-200">
                                 <span>⚠️ Evaluada con rúbrica v${Number(snap.rubricVersion || 1)} (actual v${Number(rubric.version || 1)}).</span>
@@ -4053,17 +4146,20 @@ Object.assign(ui, {
                             </div>` : ''}
                         ${rubricBodyHtml}
                     </div>
-                    <div class="p-3.5 bg-black border-t border-mars-border flex flex-wrap items-center justify-between gap-3 shrink-0">
-                        <div>
-                            <div class="text-[11px] font-mono uppercase text-slate-400" id="rubric-grader-live-sub">${this.escapeHTML(subStr)}</div>
-                            <div class="text-lg font-orbitron font-black text-mars-yellow" id="rubric-grader-live-total">${this.escapeHTML(totalStr)}</div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="ui.saveRubricGraderScore(false)" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar Nota</button>
-                            <button type="button" onclick="ui.saveRubricGraderScore(true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar y Siguiente ▶</button>
+                    <div class="p-3 bg-black border-t border-mars-border space-y-2 shrink-0 ${rubricInnerWrapCls}">
+                        <input type="text" id="rubric-grader-feedback" value="${this.escapeAttr(st.feedback || '')}" oninput="ui.onRubricGraderFeedbackInput(this.value)" class="w-full min-h-[36px] bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white rounded outline-none focus:border-mars-cyan" placeholder="Observación breve opcional para la startup (p. ej. Falta detallar sanciones)...">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] font-mono uppercase text-slate-400" id="rubric-grader-live-sub">${this.escapeHTML(subStr)}</div>
+                                <div class="text-lg font-orbitron font-black text-mars-yellow" id="rubric-grader-live-total">${this.escapeHTML(totalStr)}</div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="ui.saveRubricGraderScore(false)" class="min-h-[40px] bg-mars-cyan text-black px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar</button>
+                                <button type="button" onclick="ui.saveRubricGraderScore(true)" class="min-h-[40px] bg-mars-green text-black px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar y Siguiente ▶</button>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>`;
         overlay.classList.remove('hidden');
     },

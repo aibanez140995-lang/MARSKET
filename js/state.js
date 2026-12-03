@@ -4619,12 +4619,19 @@ const state = {
         // Renderizado separado del bloque de red para que nunca bloquee la sincronización con el servidor
         if (shouldRender && typeof ui !== 'undefined' && ui.render) {
             try {
+                // Si el usuario está en la pantalla de Login (!this.user), no reconstruir el DOM para no borrar lo que esté escribiendo
+                if (!this.user) {
+                    if (ui.updateHUD) ui.updateHUD();
+                    return networkOk;
+                }
                 const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
                 const isEditingInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
                 const modalEl = typeof document !== 'undefined' ? document.getElementById('modal-overlay') : null;
                 const isModalOpen = modalEl && !modalEl.classList.contains('hidden');
+                const graderEl = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
+                const isGraderOpen = graderEl && !graderEl.classList.contains('hidden');
                 const isReadingOrbita = ui.activeTab === 'news' && Boolean(ui.activeFullArticleReader);
-                if (!isEditingInput && !isModalOpen && !isReadingOrbita) {
+                if (!isEditingInput && !isModalOpen && !isGraderOpen && !isReadingOrbita) {
                     const savedScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
                     ui.render();
                     if (typeof window !== 'undefined') {

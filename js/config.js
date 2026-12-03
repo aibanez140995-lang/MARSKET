@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.100) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.101) ---
 
-const APP_VERSION = "2.0.100";
+const APP_VERSION = "2.0.101";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.101",
+      date: "2026-12-03",
+      title: "Visor Split-Screen Real dentro de la App y Arranque Limpio sin Refrescos en Login",
+      highlights: [
+        "Visor Split-Screen nativo (58% Documento Drive / 42% Rúbrica Rápida, ampliable a 68/32 para hojas de cálculo): CSS Grid propio integrado en la misma app para ver el documento y evaluar a la vez.",
+        "Evaluación ultrarrápida: todos los criterios visibles a la vez, botón claro 'ℹ️ Niveles' con guía rápida para consultar las descripciones cuando quieras, salto entre casillas con Enter, guardado rápido con Ctrl+Enter y nota opcional en el pie.",
+        "Arranque limpio sin refrescos en Login: eliminada la recarga brusca del Service Worker y el repintado inicial de fetchFromCloud() mientras el usuario escribe su código o PIN al entrar."
+      ]
+    },
     {
       version: "2.0.100",
       date: "2026-12-03",
