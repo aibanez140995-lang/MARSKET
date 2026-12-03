@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.98) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.99) ---
 
-const APP_VERSION = "2.0.98";
+const APP_VERSION = "2.0.99";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.99",
+      date: "2026-12-03",
+      title: "Hotfix Crítico: Guardado Atómico de Notas en Servidor (SAVE_GRADE)",
+      highlights: [
+        "Guardado atómico de calificaciones (SAVE_GRADE): tanto la evaluación clásica como el Visor Split-Screen envían ahora las notas directamente a su registro en servidor sin esperar a la sincronización completa, confirmando el guardado real antes de mostrar el aviso verde.",
+        "Blindaje LWW por asignatura en POST /api/state: impide que la sesión de otro docente o alumno sobrescriba calificaciones recién guardadas en la base de datos."
+      ]
+    },
     {
       version: "2.0.98",
       date: "2026-12-03",

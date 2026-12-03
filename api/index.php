@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.98
+// Versión: v2.0.99
 
 declare(strict_types=1);
 
@@ -2179,6 +2179,23 @@ try {
                         if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
                             $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
                         }
+                        // Protección LWW por asignatura de calificaciones docentes (evita que un POST /api/state obsoleto pise notas más recientes)
+                        if (!$clientResetNewer && !empty($sCo['grades']) && is_array($sCo['grades'])) {
+                            $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+                            foreach ($sCo['grades'] as $gSubj => $sG) {
+                                if (!is_array($sG)) continue;
+                                $iG = is_array($co['grades'][$gSubj] ?? null) ? $co['grades'][$gSubj] : null;
+                                if (!$iG) {
+                                    $co['grades'][$gSubj] = $sG;
+                                } else {
+                                    $sGTime = (int)($sG['updatedAt'] ?? 0);
+                                    $iGTime = (int)($iG['updatedAt'] ?? 0);
+                                    if ($sGTime > $iGTime) {
+                                        $co['grades'][$gSubj] = $sG;
+                                    }
+                                }
+                            }
+                        }
                         // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
                         if (!$isCoord) {
                             if (array_key_exists('unlockAllContracts', $sCo)) {
@@ -2712,6 +2729,23 @@ try {
                         $clientResetNewer = ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
                             $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
+                        }
+                        // Protección LWW por asignatura de calificaciones docentes (evita que un POST /api/state obsoleto pise notas más recientes)
+                        if (!$clientResetNewer && !empty($sCo['grades']) && is_array($sCo['grades'])) {
+                            $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+                            foreach ($sCo['grades'] as $gSubj => $sG) {
+                                if (!is_array($sG)) continue;
+                                $iG = is_array($co['grades'][$gSubj] ?? null) ? $co['grades'][$gSubj] : null;
+                                if (!$iG) {
+                                    $co['grades'][$gSubj] = $sG;
+                                } else {
+                                    $sGTime = (int)($sG['updatedAt'] ?? 0);
+                                    $iGTime = (int)($iG['updatedAt'] ?? 0);
+                                    if ($sGTime > $iGTime) {
+                                        $co['grades'][$gSubj] = $sG;
+                                    }
+                                }
+                            }
                         }
                         // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
                         if (!$isCoord) {
@@ -3542,6 +3576,112 @@ try {
                         $co['notifications'] = array_slice($notifArr, 0, 150);
                     }
                 }
+                break;
+
+            case 'SAVE_GRADE':
+                $canGrade = !empty($auth['isAdmin']) || !empty($auth['isTeacher']) || $isCoord;
+                if (!$canGrade) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede guardar calificaciones.']);
+                    exit;
+                }
+                $subj = strtoupper(trim((string)($inner['subject'] ?? '')));
+                if (!in_array($subj, ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_SUBJECT', 'message' => 'Asignatura no válida.']);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? '')));
+                if (!$isCoord && $actorRole !== 'DOCENTE' && $actorRole !== $subj) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'SUBJECT_FORBIDDEN', 'message' => 'No tienes permisos para calificar esta asignatura.']);
+                    exit;
+                }
+                $gIn = isset($inner['grade']) && is_array($inner['grade']) ? $inner['grade'] : null;
+                if (!$gIn) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_GRADE_PAYLOAD', 'message' => 'Datos de calificación inválidos.']);
+                    exit;
+                }
+
+                $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+                $prevG = is_array($co['grades'][$subj] ?? null) ? $co['grades'][$subj] : [];
+                $prevSubjTs = (int)($prevG['updatedAt'] ?? 0);
+                $monoGradeTs = max($now, $prevSubjTs + 1, (int)($gIn['updatedAt'] ?? 0));
+
+                $cleanScores = [];
+                if (isset($gIn['scores']) && is_array($gIn['scores'])) {
+                    foreach ($gIn['scores'] as $cId => $sVal) {
+                        if ($sVal === '' || $sVal === null || !is_numeric($sVal)) continue;
+                        $num = (float)$sVal;
+                        if ($num >= 0 && $num <= 10) {
+                            $cleanScores[(string)$cId] = round($num, 2);
+                        }
+                    }
+                }
+                $prevBreakdowns = is_array($prevG['rubricBreakdowns'] ?? null) ? $prevG['rubricBreakdowns'] : [];
+                $incBreakdowns = is_array($gIn['rubricBreakdowns'] ?? null) ? $gIn['rubricBreakdowns'] : [];
+                $mergedBreakdowns = array_merge($prevBreakdowns, $incBreakdowns);
+
+                $finalVal = (isset($gIn['final']) && $gIn['final'] !== null && is_numeric($gIn['final']))
+                    ? round(max(0, min(10, (float)$gIn['final'])), 2)
+                    : null;
+
+                $co['grades'][$subj] = [
+                    'scores' => $cleanScores,
+                    'feedback' => trim((string)($gIn['feedback'] ?? '')),
+                    'final' => $finalVal,
+                    'updatedAt' => $monoGradeTs,
+                    'gradedBy' => (string)($gIn['gradedBy'] ?? $actorRole ?: 'DOCENTE'),
+                ];
+                if (!empty($mergedBreakdowns)) {
+                    $co['grades'][$subj]['rubricBreakdowns'] = $mergedBreakdowns;
+                }
+
+                if (!empty($inner['clearDocKeys']) && is_array($inner['clearDocKeys']) && isset($co['deliverables']) && is_array($co['deliverables'])) {
+                    foreach ($inner['clearDocKeys'] as $dk) {
+                        $dkStr = (string)$dk;
+                        if (isset($co['deliverables'][$dkStr]) && is_array($co['deliverables'][$dkStr])) {
+                            unset($co['deliverables'][$dkStr]['resubmittedAfterTeacherReturn']);
+                            unset($co['deliverables'][$dkStr]['wasTeacherReturned']);
+                            $co['deliverables'][$dkStr]['updatedAt'] = date('c');
+                        }
+                    }
+                }
+                if ($subj === 'LEN' && isset($co['pressReleases']) && is_array($co['pressReleases'])) {
+                    foreach ($co['pressReleases'] as &$prRef) {
+                        if (is_array($prRef)) {
+                            $prRef['resubmittedAfterTeacherReturn'] = false;
+                            $prRef['wasTeacherReturned'] = false;
+                        }
+                    }
+                    unset($prRef);
+                }
+
+                if (!empty($inner['notifyMsg'])) {
+                    $notifArr = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                    $subjectRoleMap = ['FYQ' => 'TECNICO', 'LYE' => 'MARKETING', 'ECO' => 'FINANZAS', 'MAT' => 'TECNICO', 'LEN' => 'MARKETING', 'ING' => 'MARKETING'];
+                    $deptRole = $subjectRoleMap[$subj] ?? 'CEO';
+                    $rolesToNotify = $deptRole === 'CEO' ? ['CEO'] : ['CEO', $deptRole];
+                    foreach ($rolesToNotify as $rIdx => $rTarget) {
+                        array_unshift($notifArr, [
+                            'id' => 'NOTIF-GRD-' . $monoGradeTs . '-' . $rIdx . '-' . substr(md5($cid . $subj), 0, 4),
+                            'role' => $rTarget,
+                            'message' => (string)$inner['notifyMsg'],
+                            'type' => 'success',
+                            'date' => date('d/m/Y, H:i:s'),
+                            'read' => false,
+                            'updatedAt' => $monoGradeTs,
+                            'target' => ['view' => 'dossier', 'subTab' => 'eval']
+                        ]);
+                    }
+                    $co['notifications'] = array_slice($notifArr, 0, 150);
+                }
+                $now = max($now, $monoGradeTs);
                 break;
 
             default:

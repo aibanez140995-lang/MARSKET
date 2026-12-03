@@ -1751,7 +1751,7 @@ Object.assign(ui, {
         this.downloadFile(csv, 'csv', `marsket_notas_${subject.toLowerCase()}_${suffix}.csv`);
     },
 
-    saveGrade(subject, goNext = false) {
+    async saveGrade(subject, goNext = false) {
         if (!this.evalSelectedCo) return this.notify("Seleccione una startup primero.", "warning");
         if (this.acquireActionLock && !this.acquireActionLock(`save-grade-${subject}-${this.evalSelectedCo}`, 1200)) return;
         const config = RUBRIC_CONFIG[subject];
@@ -1787,17 +1787,20 @@ Object.assign(ui, {
         const feedback = elFeedback ? this.cleanInput(elFeedback.value) : '';
         const targetCid = this.evalSelectedCo;
         
-        const commitGrade = () => {
+        const commitGrade = async () => {
             const liveCo = state.data?.companies?.[targetCid];
             if (!liveCo) return;
 
             let maxDocTs = 0;
+            const clearDocKeys = [];
             const subjDefs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => d.subject === subject);
             subjDefs.forEach(d => {
                 const docItem = liveCo.deliverables?.[d.key];
                 if (docItem && typeof docItem === 'object') {
-                    if (docItem.status === 'DELIVERED_TO_TEACHER' && docItem.resubmittedAfterTeacherReturn) {
+                    if (docItem.status === 'DELIVERED_TO_TEACHER' && (docItem.resubmittedAfterTeacherReturn || docItem.wasTeacherReturned)) {
                         delete docItem.resubmittedAfterTeacherReturn;
+                        delete docItem.wasTeacherReturned;
+                        clearDocKeys.push(d.key);
                         const prevTs = Date.parse(docItem.updatedAt) || Number(docItem.updatedAt) || 0;
                         const clearedTs = Math.max(Date.now(), prevTs + 1);
                         docItem.updatedAt = new Date(clearedTs).toISOString();
@@ -1834,7 +1837,9 @@ Object.assign(ui, {
             };
             liveCo.updatedAt = monoGradeTs;
             
-            telemetry.log("EVALUACIÓN", `Nota ${subject} registrada a ${liveCo.name}: ${finalGradeVal !== null ? finalGradeVal.toFixed(2) : 'Sin nota (solo feedback)'}`);
+            if (typeof telemetry !== 'undefined' && telemetry.log) {
+                telemetry.log("EVALUACIÓN", `Nota ${subject} registrada a ${liveCo.name}: ${finalGradeVal !== null ? finalGradeVal.toFixed(2) : 'Sin nota (solo feedback)'}`);
+            }
 
             const subjectRoleMap = { FYQ: 'TECNICO', LYE: 'MARKETING', ECO: 'FINANZAS', MAT: 'TECNICO', LEN: 'MARKETING', ING: 'MARKETING' };
             const targetRole = subjectRoleMap[subject] || 'CEO';
@@ -1847,15 +1852,34 @@ Object.assign(ui, {
                 ui.pushNotification(targetCid, targetRole, notifMsg, 'success', targetMeta);
             }
 
-            state.save(targetCid);
-            if (typeof state.pushToCloud === 'function') {
-                state.pushToCloud(false);
+            state.saveLocalOnly();
+            let cloudOk = false;
+            if (typeof state.executeAction === 'function') {
+                const actRes = await state.executeAction('SAVE_GRADE', {
+                    coId: targetCid,
+                    subject,
+                    grade: liveCo.grades[subject],
+                    clearDocKeys,
+                    notifyMsg: notifMsg
+                });
+                cloudOk = Boolean(actRes && actRes.ok);
+            } else if (typeof state.pushToCloud === 'function') {
+                cloudOk = await state.pushToCloud(false);
             }
 
+            if (!cloudOk) {
+                this.notify(`⚠️ Nota guardada solo en este equipo, pero NO confirmada en el servidor. Comprueba tu conexión e inténtalo de nuevo.`, "error");
+                this.render();
+                return;
+            }
+
+            const evalPct = Math.round(evaluatedWeight * 100);
             this.notify(
                 finalGradeVal !== null
-                    ? `Calificación de ${subject} registrada para ${liveCo.name}: ${finalGradeVal.toFixed(2)}`
-                    : `Observación de ${subject} guardada (sin computar 0.00 en Acta).`,
+                    ? (!allFilled
+                        ? `✅ Calificación parcial guardada en servidor (${evalPct}% evaluado: ${total.toFixed(2)} / 10).`
+                        : `✅ Calificación de ${subject} guardada en servidor para ${liveCo.name}: ${finalGradeVal.toFixed(2)}`)
+                    : `✅ Observación de ${subject} guardada en servidor (sin computar 0.00 en Acta).`,
                 "success"
             );
             if (goNext) {
@@ -1883,14 +1907,7 @@ Object.assign(ui, {
             this.render();
         };
 
-        if (!allFilled) {
-            const evalPct = Math.round(evaluatedWeight * 100);
-            commitGrade();
-            this.notify(`✅ Calificación parcial guardada (${evalPct}% evaluado: ${total.toFixed(2)} / 10).`, "info");
-            return;
-        }
-        
-        commitGrade();
+        await commitGrade();
     },
 
     exportActaCSV() {
@@ -3746,7 +3763,7 @@ Object.assign(ui, {
         this.openRubricGrader(nextCid, st.subject, st.critId);
     },
 
-    saveRubricGraderScore(goNext = false) {
+    async saveRubricGraderScore(goNext = false) {
         const st = this._rubricGraderState;
         if (!st) return;
         const co = state.data?.companies?.[st.cid];
@@ -3807,6 +3824,7 @@ Object.assign(ui, {
 
         // Limpiar flags de subsanación si el criterio corresponde a un entregable
         let maxDocTs = 0;
+        const clearDocKeys = [];
         const { docKey, isPressRelease, prPhase } = this._getCriterionDriveUrl(co, st.subject, st.critId);
         if (docKey) {
             if (isPressRelease && prPhase && co.pressReleases?.[prPhase]) {
@@ -3816,6 +3834,7 @@ Object.assign(ui, {
             } else if (co.deliverables?.[docKey] && typeof co.deliverables[docKey] === 'object') {
                 co.deliverables[docKey].resubmittedAfterTeacherReturn = false;
                 co.deliverables[docKey].wasTeacherReturned = false;
+                clearDocKeys.push(docKey);
                 maxDocTs = Number(co.deliverables[docKey].updatedAt) || 0;
             }
         }
@@ -3845,10 +3864,28 @@ Object.assign(ui, {
         this.pushNotification(st.cid, 'CEO', msg, 'success', meta);
         if (targetRole !== 'CEO') this.pushNotification(st.cid, targetRole, msg, 'success', meta);
 
-        state.save(st.cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        state.saveLocalOnly();
+        let cloudOk = false;
+        if (typeof state.executeAction === 'function') {
+            const actRes = await state.executeAction('SAVE_GRADE', {
+                coId: st.cid,
+                subject: st.subject,
+                grade: co.grades[st.subject],
+                clearDocKeys,
+                notifyMsg: msg
+            });
+            cloudOk = Boolean(actRes && actRes.ok);
+        } else if (typeof state.pushToCloud === 'function') {
+            cloudOk = await state.pushToCloud(false);
+        }
 
-        this.notify(`✅ Nota guardada (${critScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
+        if (!cloudOk) {
+            this.notify('⚠️ Nota guardada localmente, pero NO confirmada en el servidor. Comprueba tu conexión e inténtalo de nuevo.', 'error');
+            this.renderRubricGraderOverlay();
+            return;
+        }
+
+        this.notify(`✅ Nota guardada en servidor (${critScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
         if (goNext) {
             this.navigateRubricGrader(1, true);
         } else {
