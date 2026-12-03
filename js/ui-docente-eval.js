@@ -1847,13 +1847,16 @@ Object.assign(ui, {
                 ? `Calificación de ${subject} registrada por el docente: ${finalGradeVal.toFixed(2)} / 10`
                 : `Observación docente de ${subject} registrada (pendiente de calificación numérica).`;
             const targetMeta = { view: 'dossier', subTab: 'eval' };
-            ui.pushNotification(targetCid, 'CEO', notifMsg, 'success', targetMeta);
-            if (targetRole !== 'CEO') {
-                ui.pushNotification(targetCid, targetRole, notifMsg, 'success', targetMeta);
+            if (typeof this._pushNotificationToCompany === 'function') {
+                this._pushNotificationToCompany(liveCo, 'CEO', notifMsg, 'success', targetMeta);
+                if (targetRole !== 'CEO') {
+                    this._pushNotificationToCompany(liveCo, targetRole, notifMsg, 'success', targetMeta);
+                }
             }
 
             state.saveLocalOnly();
             let cloudOk = false;
+            let actErr = '';
             if (typeof state.executeAction === 'function') {
                 const actRes = await state.executeAction('SAVE_GRADE', {
                     coId: targetCid,
@@ -1862,16 +1865,21 @@ Object.assign(ui, {
                     clearDocKeys,
                     notifyMsg: notifMsg
                 });
-                cloudOk = Boolean(actRes && actRes.ok);
-            } else if (typeof state.pushToCloud === 'function') {
-                cloudOk = await state.pushToCloud(false);
+                cloudOk = Boolean(actRes && (actRes.success || actRes.ok));
+                if (!cloudOk && actRes?.error) actErr = String(actRes.error);
+            }
+            if (!cloudOk && typeof state.pushToCloud === 'function') {
+                cloudOk = Boolean(await state.pushToCloud(false));
             }
 
             if (!cloudOk) {
-                this.notify(`⚠️ Nota guardada solo en este equipo, pero NO confirmada en el servidor. Comprueba tu conexión e inténtalo de nuevo.`, "error");
+                const detail = actErr ? ` (${actErr})` : '';
+                this.notify(`⚠️ Nota guardada solo en este equipo, pero NO confirmada en el servidor${detail}. Comprueba tu conexión e inténtalo de nuevo.`, "error");
                 this.render();
                 return;
             }
+            state.isCloudOnline = true;
+            if (typeof this.updateHUD === 'function') this.updateHUD();
 
             const evalPct = Math.round(evaluatedWeight * 100);
             this.notify(
@@ -3618,6 +3626,9 @@ Object.assign(ui, {
         }
         this._rubricGraderState = null;
         state.pausePolling = false;
+        if (!state.isCloudOnline && typeof state.fetchFromCloud === 'function') {
+            state.fetchFromCloud(true).catch(() => {});
+        }
         this.render();
     },
 
@@ -3926,11 +3937,14 @@ Object.assign(ui, {
         const critObj = cfg.criteria.find(c => c.id === st.critId);
         const msg = `Calificación en ${st.subject} (${critObj?.name || st.critId}): ${critScore.toFixed(2)} / 10`;
         const meta = { view: 'dossier', subTab: 'eval' };
-        this.pushNotification(st.cid, 'CEO', msg, 'success', meta);
-        if (targetRole !== 'CEO') this.pushNotification(st.cid, targetRole, msg, 'success', meta);
+        if (typeof this._pushNotificationToCompany === 'function') {
+            this._pushNotificationToCompany(co, 'CEO', msg, 'success', meta);
+            if (targetRole !== 'CEO') this._pushNotificationToCompany(co, targetRole, msg, 'success', meta);
+        }
 
         state.saveLocalOnly();
         let cloudOk = false;
+        let actErr = '';
         if (typeof state.executeAction === 'function') {
             const actRes = await state.executeAction('SAVE_GRADE', {
                 coId: st.cid,
@@ -3939,17 +3953,22 @@ Object.assign(ui, {
                 clearDocKeys,
                 notifyMsg: msg
             });
-            cloudOk = Boolean(actRes && actRes.ok);
-        } else if (typeof state.pushToCloud === 'function') {
-            cloudOk = await state.pushToCloud(false);
+            cloudOk = Boolean(actRes && (actRes.success || actRes.ok));
+            if (!cloudOk && actRes?.error) actErr = String(actRes.error);
+        }
+        if (!cloudOk && typeof state.pushToCloud === 'function') {
+            cloudOk = Boolean(await state.pushToCloud(false));
         }
 
         if (!cloudOk) {
-            this.notify('⚠️ Nota guardada localmente, pero NO confirmada en el servidor. Comprueba tu conexión e inténtalo de nuevo.', 'error');
+            const detail = actErr ? ` (${actErr})` : '';
+            this.notify(`⚠️ Nota guardada localmente, pero NO confirmada en el servidor${detail}. Comprueba tu conexión e inténtalo de nuevo.`, 'error');
             this.renderRubricGraderOverlay();
             return;
         }
 
+        state.isCloudOnline = true;
+        if (typeof this.updateHUD === 'function') this.updateHUD();
         this.notify(`✅ Nota guardada en servidor (${critScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
         if (goNext) {
             this.navigateRubricGrader(1, true);

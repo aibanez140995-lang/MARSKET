@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.101) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.102) ---
 
-const APP_VERSION = "2.0.101";
+const APP_VERSION = "2.0.102";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.102",
+      date: "2026-12-03",
+      title: "Hotfix Crítico: Confirmación Real de Notas en Servidor y Reconexión HUD",
+      highlights: [
+        "Guardado real en servidor al corregir desde el Visor Split-Screen y la vista clásica: corregida la comprobación de respuesta de SAVE_GRADE (actRes.success) que provocaba un falso aviso de 'no confirmada en el servidor'.",
+        "Eliminada la doble sincronización concurrente al guardar una calificación (que podía dejar el indicador HUD en '☁️ Sin red' por saturación o cancelación del push secundario) y añadido fallback automático.",
+        "Botón de reconexión directa en el indicador '☁️ Sin red' del HUD, reconexión automática al cerrar el Visor si hubo microcortes, y blindaje estricto de tipos/rutas SQLite en api/index.php."
+      ]
+    },
     {
       version: "2.0.101",
       date: "2026-12-03",

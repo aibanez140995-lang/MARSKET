@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.101
+// Versión: v2.0.102
 
 declare(strict_types=1);
 
@@ -2085,6 +2085,9 @@ try {
                 }
 
                 // Protección granular LWW + RBAC por asignatura de config.structuredRubrics
+                $safeSlice = function (string $s, int $len): string {
+                    return function_exists('mb_substr') ? mb_substr($s, 0, $len, 'UTF-8') : substr($s, 0, $len);
+                };
                 $currRubrics = (isset($currCfg['structuredRubrics']) && is_array($currCfg['structuredRubrics'])) ? $currCfg['structuredRubrics'] : [];
                 $incRubrics = (isset($incCfg['structuredRubrics']) && is_array($incCfg['structuredRubrics'])) ? $incCfg['structuredRubrics'] : [];
                 $teacherRoleUpper = strtoupper(trim((string)($auth['role'] ?? '')));
@@ -2107,21 +2110,21 @@ try {
                             $lv = is_array($it['levels'] ?? null) ? $it['levels'] : [];
                             $cleanItems[] = [
                                 'id' => substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($it['id'] ?? ('it_' . ($idx + 1)))), 0, 32) ?: ('it_' . ($idx + 1)),
-                                'title' => mb_substr(trim((string)($it['title'] ?? '')), 0, 120),
+                                'title' => $safeSlice(trim((string)($it['title'] ?? '')), 120),
                                 'weightPct' => max(0, min(100, (float)($it['weightPct'] ?? 0))),
                                 'isBonus' => !empty($it['isBonus']),
                                 'bonusMaxPts' => max(0, min(10, (float)($it['bonusMaxPts'] ?? 1))),
                                 'levels' => [
-                                    'l1' => mb_substr(trim((string)($lv['l1'] ?? '')), 0, 400),
-                                    'l2' => mb_substr(trim((string)($lv['l2'] ?? '')), 0, 400),
-                                    'l3' => mb_substr(trim((string)($lv['l3'] ?? '')), 0, 400),
-                                    'l4' => mb_substr(trim((string)($lv['l4'] ?? '')), 0, 400),
+                                    'l1' => $safeSlice(trim((string)($lv['l1'] ?? '')), 400),
+                                    'l2' => $safeSlice(trim((string)($lv['l2'] ?? '')), 400),
+                                    'l3' => $safeSlice(trim((string)($lv['l3'] ?? '')), 400),
+                                    'l4' => $safeSlice(trim((string)($lv['l4'] ?? '')), 400),
                                 ]
                             ];
                         }
                         $mergedRubrics[$rKey] = [
                             'version' => max(1, (int)($iRub['version'] ?? 1)),
-                            'title' => mb_substr(trim((string)($iRub['title'] ?? '')), 0, 140),
+                            'title' => $safeSlice(trim((string)($iRub['title'] ?? '')), 140),
                             'updatedAt' => $iRubUpd > 0 ? $iRubUpd : (int)(microtime(true) * 1000),
                             'updatedBy' => substr(trim((string)($iRub['updatedBy'] ?? $teacherRoleUpper)), 0, 32),
                             'items' => $cleanItems
@@ -2791,7 +2794,7 @@ try {
             }
         } catch(\Exception $e) {}
 
-        $now = round(microtime(true) * 1000);
+        $now = (int)round(microtime(true) * 1000);
         $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
         $co['cart'] = is_array($co['cart'] ?? null) ? $co['cart'] : [];
         $co['orders'] = is_array($co['orders'] ?? null) ? $co['orders'] : [];
@@ -3611,7 +3614,7 @@ try {
                 $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
                 $prevG = is_array($co['grades'][$subj] ?? null) ? $co['grades'][$subj] : [];
                 $prevSubjTs = (int)($prevG['updatedAt'] ?? 0);
-                $monoGradeTs = max($now, $prevSubjTs + 1, (int)($gIn['updatedAt'] ?? 0));
+                $monoGradeTs = (int)max($now, $prevSubjTs + 1, (int)($gIn['updatedAt'] ?? 0));
 
                 $cleanScores = [];
                 if (isset($gIn['scores']) && is_array($gIn['scores'])) {
@@ -3636,7 +3639,7 @@ try {
                     'feedback' => trim((string)($gIn['feedback'] ?? '')),
                     'final' => $finalVal,
                     'updatedAt' => $monoGradeTs,
-                    'gradedBy' => (string)($gIn['gradedBy'] ?? $actorRole ?: 'DOCENTE'),
+                    'gradedBy' => (string)((isset($gIn['gradedBy']) && trim((string)$gIn['gradedBy']) !== '') ? $gIn['gradedBy'] : ($actorRole !== '' ? $actorRole : 'DOCENTE')),
                 ];
                 if (!empty($mergedBreakdowns)) {
                     $co['grades'][$subj]['rubricBreakdowns'] = $mergedBreakdowns;
@@ -3695,32 +3698,45 @@ try {
         $co['updatedAt'] = $now;
         $newVersion = $version + 1;
 
+        $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("
             INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
             VALUES (:cid, :data, :version, :updated_at)
         ");
         $saveStmt->execute([
             ':cid' => $cid,
-            ':data' => json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ':data' => $coJsonEncoded,
             ':version' => $newVersion,
             ':updated_at' => $now
         ]);
 
-        $syncStmt = $pdo->prepare("
-            UPDATE state
-            SET data = json_set(
-                data,
-                '$.companies.' || :cid, json(:co_json),
-                '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1,
-                '$.lastUpdated', :lu
-            )
-            WHERE id = 'current'
-        ");
-        $syncStmt->execute([
-            ':cid' => $cid,
-            ':co_json' => json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            ':lu' => $now
-        ]);
+        if (strpos($cid, '-') === false) {
+            $syncStmt = $pdo->prepare("
+                UPDATE state
+                SET data = json_set(
+                    data,
+                    '$.companies.' || :cid, json(:co_json),
+                    '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1,
+                    '$.lastUpdated', :lu
+                )
+                WHERE id = 'current'
+            ");
+            $syncStmt->execute([
+                ':cid' => $cid,
+                ':co_json' => $coJsonEncoded,
+                ':lu' => $now
+            ]);
+        } else {
+            $stRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+            $stArr = ($stRow && !empty($stRow['data'])) ? json_decode($stRow['data'], true) : [];
+            if (!is_array($stArr)) $stArr = [];
+            $stArr['companies'] = is_array($stArr['companies'] ?? null) ? $stArr['companies'] : [];
+            $stArr['companies'][$cid] = $co;
+            $stArr['version'] = (int)($stArr['version'] ?? 0) + 1;
+            $stArr['lastUpdated'] = $now;
+            $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+                ->execute([':d' => json_encode($stArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        }
         $stmtGlobalMeta = $pdo->query("SELECT json_extract(data, '$.version') AS gv, json_extract(data, '$.config.updatedAt') AS cu, json_extract(data, '$.sharedUpdatedAt') AS su FROM state WHERE id = 'current'");
         $gMeta = $stmtGlobalMeta ? $stmtGlobalMeta->fetch() : null;
         $newGlobalVersion = (int)($gMeta['gv'] ?? 1);
@@ -3999,7 +4015,7 @@ try {
                 'stellar' => 'STL-3030'
             ];
             $hasMutations = $ensuredChanged;
-            $now = round(microtime(true) * 1000);
+            $now = (int)round(microtime(true) * 1000);
 
             foreach ($currentState['companies'] ?? [] as $cid => &$co) {
                 if (!isset($co['authVault']) || !is_array($co['authVault'])) {
@@ -4081,7 +4097,7 @@ try {
             $role = $body['role'] ?? null;
             $newPin = (string)($body['newPin'] ?? '');
             $newCode = (string)($body['newCode'] ?? $newPin);
-            $now = round(microtime(true) * 1000);
+            $now = (int)round(microtime(true) * 1000);
 
             if ($type !== 'teacher' && $type !== 'company') {
                 rollbackQuietly($pdo);
@@ -4271,7 +4287,7 @@ try {
             }
             ensureTestCompaniesInState($currentState);
 
-            $now = round(microtime(true) * 1000);
+            $now = (int)round(microtime(true) * 1000);
             $newEpoch = ((int)($currentState['resetEpoch'] ?? 0)) + 1;
             $newVersion = ((int)($currentState['version'] ?? 0)) + 1;
 

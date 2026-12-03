@@ -3605,22 +3605,30 @@ const state = {
 
                 if (data.version) this.lastCompanyVersion = Number(data.version) || this.lastCompanyVersion;
                 this.lastCompanyETag = res.headers.get('ETag') || data.etag || null;
-                await this.fetchFromCloud(true);
+                try {
+                    await this.fetchFromCloud(true);
+                } catch(_) {}
+                this.isCloudOnline = true;
                 if (data.balance !== undefined && this.data.companies?.[coId] && data.updatedAt) {
                     this.data.companies[coId].updatedAt = Math.max(Number(this.data.companies[coId].updatedAt) || 0, Number(data.updatedAt) || 0);
                 }
                 if (hadPendingSave) {
                     this.pushToCloud(true);
                 }
-                return { success: true, data };
+                return { success: true, ok: true, data };
             } else {
                 const errData = await res.json().catch(() => ({}));
                 console.warn("[ACTION] Error devuelto por servidor en mutación atómica:", errData);
-                return { success: false, error: errData.error || res.statusText };
+                return {
+                    success: false,
+                    ok: false,
+                    status: res.status,
+                    error: errData.message || errData.error || res.statusText || ('HTTP ' + res.status)
+                };
             }
         } catch(err) {
             console.error("[ACTION] Excepción de red en executeAction:", err);
-            return { success: false, error: err.message };
+            return { success: false, ok: false, error: err?.message || 'NETWORK_ERROR' };
         } finally {
             this.isSyncing = false;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
