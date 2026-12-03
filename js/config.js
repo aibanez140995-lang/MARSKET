@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.97) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.98) ---
 
-const APP_VERSION = "2.0.97";
+const APP_VERSION = "2.0.98";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -993,6 +993,77 @@ const RUBRIC_CONFIG = {
     ] }
 };
 
+// Rúbricas Estructuradas Oficiales por Defecto (4 tramos 0-5, 5-7, 7-9, 9-10 + soporte Bonus)
+const STRUCTURED_RUBRICS_PRESETS = {
+    "ECO:c2": {
+        version: 1,
+        title: "Rúbrica — Presupuesto inicial (ECO)",
+        items: [
+            {
+                id: "b1",
+                title: "Bloque Técnico completo",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "Falta el bloque técnico o está muy incompleto / sin coherencia con el cohete.",
+                    l2: "Incluye materiales principales pero faltan cantidades, costes o conceptos clave.",
+                    l3: "Bloque técnico completo y coherente con leves ajustes de detalle.",
+                    l4: "Bloque técnico exhaustivo, desglosado al detalle y 100% coherente con el diseño."
+                }
+            },
+            {
+                id: "b2",
+                title: "Bloque de ingresos por patrocinio y gastos de campaña bien hecho",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No diferencia ingresos y gastos de campaña o contiene errores graves de cálculo.",
+                    l2: "Recoge patrocinios y campaña de forma básica con algún desajuste.",
+                    l3: "Ingresos por patrocinio y gastos de marketing bien planteados y equilibrados.",
+                    l4: "Cálculo impecable de patrocinios, campañas y relación coste-retorno."
+                }
+            },
+            {
+                id: "b3",
+                title: "Bloque de sanciones",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No contempla el bloque de sanciones o está vacío.",
+                    l2: "Incluye el apartado pero con importes o previsiones incompletas.",
+                    l3: "Bloque de sanciones correctamente incorporado y estimado.",
+                    l4: "Bloque de sanciones completo, realista y bien integrado en la previsión financiera."
+                }
+            },
+            {
+                id: "b4",
+                title: "% de gasto de cada bloque",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No calcula los porcentajes de gasto por bloque o los cálculos son erróneos.",
+                    l2: "Calcula algunos porcentajes pero no suman el 100% o tienen errores parciales.",
+                    l3: "Porcentajes por bloque correctos y claros con fórmula propia.",
+                    l4: "Cálculo exacto del % de cada bloque (suma 100%) con presentación clara y ordenada."
+                }
+            },
+            {
+                id: "bonus1",
+                title: "Gráfico de quesitos (Extra)",
+                weightPct: 0,
+                isBonus: true,
+                bonusMaxPts: 1,
+                levels: {
+                    l1: "No incluye gráfico circular.",
+                    l2: "Gráfico básico o sin etiquetas claras (+0,5 pt).",
+                    l3: "Gráfico circular correcto con porcentajes (+0,75 pt).",
+                    l4: "Gráfico de quesitos completo, claro y bien rotulado (+1,0 pt hasta nota máx. 10)."
+                }
+            }
+        ]
+    }
+};
+
 // Definición Oficial de las 5 Fases del Proyecto MARS-KET
 const PROJECT_PHASES_DEF = Object.freeze({
     I: {
@@ -1420,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.98",
+      date: "2026-12-03",
+      title: "Visor Split-Screen de Corrección, Rúbricas Interactivas y Preset ECO Presupuesto Inicial",
+      highlights: [
+        "Visor Split-Screen de Corrección ('🎯 Corregir con Visor'): muestra el documento de Google Drive entregado a la izquierda (/preview + botones Abrir, ⬇️ PDF, ↩ Subsanar y '🪟 Ventana Acoplada' sincronizada) y la rúbrica interactiva a la derecha (o centrada si el criterio no tiene Drive).",
+        "Rúbricas interactivas de 4 tramos (0–5, 5–7, 7–9, 9–10) + soporte Bonus: clic rápido en tramo o nota exacta 0–10, cálculo automático de la nota del entregable y soporte nativo de criterios extra (+X pt hasta tope 10).",
+        "Precargada la rúbrica oficial de 'Presupuesto inicial' (ECO): 4 bloques al 25% (2,5 pt c/u) + Bonus '+1 pt Gráfico de quesitos'.",
+        "Editor Visual + Importador desde Google Sheets/Excel: permite crear o pegar rúbricas por criterio con suma al 100%, aislamiento por clase al navegar y fusión granular segura para múltiples docentes."
+      ]
+    },
     {
       version: "2.0.97",
       date: "2026-12-03",

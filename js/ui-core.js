@@ -55,6 +55,25 @@ const ui = {
         return trimmed;
     },
 
+    getGoogleEmbedUrl(url) {
+        const safe = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(url) : (url && typeof url === 'string' ? url.trim() : '');
+        if (!safe || !/^https:\/\/(docs|drive)\.google\.com\//i.test(safe)) {
+            return { embedUrl: '', isFolder: false, openUrl: '' };
+        }
+        if (/\/folders\//i.test(safe)) {
+            return { embedUrl: '', isFolder: true, openUrl: safe };
+        }
+        if (this.isDocsEditorUrl(safe)) {
+            return { embedUrl: this.getGoogleViewUrl(safe), isFolder: false, openUrl: safe };
+        }
+        const fileMatch = safe.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i)
+            || safe.match(/drive\.google\.com\/open\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+        if (fileMatch && fileMatch[1]) {
+            return { embedUrl: `https://drive.google.com/file/d/${fileMatch[1]}/preview`, isFolder: false, openUrl: safe };
+        }
+        return { embedUrl: '', isFolder: false, openUrl: safe };
+    },
+
     getGooglePdfExportUrl(url) {
         const safe = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(url) : (url && typeof url === 'string' ? url.trim() : '');
         if (!safe || !this.isDocsEditorUrl(safe)) return '';

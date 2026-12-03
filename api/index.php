@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.97
+// Versión: v2.0.98
 
 declare(strict_types=1);
 
@@ -482,7 +482,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             }
             unset($t);
         }
-        foreach (['teachers', 'deadlines', 'deliverableSchedule', 'contractWindows'] as $cfgDict) {
+        foreach (['teachers', 'deadlines', 'deliverableSchedule', 'contractWindows', 'structuredRubrics', 'subjectRubrics', 'subjectWeights'] as $cfgDict) {
             if (!isset($state['config'][$cfgDict]) || !is_array($state['config'][$cfgDict]) || count($state['config'][$cfgDict]) === 0) {
                 $state['config'][$cfgDict] = new \stdClass();
             }
@@ -2083,6 +2083,52 @@ try {
                     }
                     $incCfg['contractWindows'] = $mergedCw;
                 }
+
+                // Protección granular LWW + RBAC por asignatura de config.structuredRubrics
+                $currRubrics = (isset($currCfg['structuredRubrics']) && is_array($currCfg['structuredRubrics'])) ? $currCfg['structuredRubrics'] : [];
+                $incRubrics = (isset($incCfg['structuredRubrics']) && is_array($incCfg['structuredRubrics'])) ? $incCfg['structuredRubrics'] : [];
+                $teacherRoleUpper = strtoupper(trim((string)($auth['role'] ?? '')));
+                $mergedRubrics = $currRubrics;
+                foreach ($incRubrics as $rKey => $iRub) {
+                    if (!is_string($rKey) || !preg_match('/^(FYQ|LYE|LEN|ECO|MAT|ING):[a-zA-Z0-9_-]{1,24}$/', $rKey)) continue;
+                    if (!is_array($iRub)) continue;
+                    $keySubj = explode(':', $rKey, 2)[0];
+                    if (!$isCoord && $teacherRoleUpper !== 'DOCENTE' && $teacherRoleUpper !== $keySubj) {
+                        continue;
+                    }
+                    $cRub = (isset($currRubrics[$rKey]) && is_array($currRubrics[$rKey])) ? $currRubrics[$rKey] : null;
+                    $cRubUpd = (int)($cRub['updatedAt'] ?? 0);
+                    $iRubUpd = (int)($iRub['updatedAt'] ?? 0);
+                    if (!$cRub || $iRubUpd >= $cRubUpd) {
+                        $cleanItems = [];
+                        $rawItems = is_array($iRub['items'] ?? null) ? array_slice($iRub['items'], 0, 15) : [];
+                        foreach ($rawItems as $idx => $it) {
+                            if (!is_array($it)) continue;
+                            $lv = is_array($it['levels'] ?? null) ? $it['levels'] : [];
+                            $cleanItems[] = [
+                                'id' => substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($it['id'] ?? ('it_' . ($idx + 1)))), 0, 32) ?: ('it_' . ($idx + 1)),
+                                'title' => mb_substr(trim((string)($it['title'] ?? '')), 0, 120),
+                                'weightPct' => max(0, min(100, (float)($it['weightPct'] ?? 0))),
+                                'isBonus' => !empty($it['isBonus']),
+                                'bonusMaxPts' => max(0, min(10, (float)($it['bonusMaxPts'] ?? 1))),
+                                'levels' => [
+                                    'l1' => mb_substr(trim((string)($lv['l1'] ?? '')), 0, 400),
+                                    'l2' => mb_substr(trim((string)($lv['l2'] ?? '')), 0, 400),
+                                    'l3' => mb_substr(trim((string)($lv['l3'] ?? '')), 0, 400),
+                                    'l4' => mb_substr(trim((string)($lv['l4'] ?? '')), 0, 400),
+                                ]
+                            ];
+                        }
+                        $mergedRubrics[$rKey] = [
+                            'version' => max(1, (int)($iRub['version'] ?? 1)),
+                            'title' => mb_substr(trim((string)($iRub['title'] ?? '')), 0, 140),
+                            'updatedAt' => $iRubUpd > 0 ? $iRubUpd : (int)(microtime(true) * 1000),
+                            'updatedBy' => substr(trim((string)($iRub['updatedBy'] ?? $teacherRoleUpper)), 0, 32),
+                            'items' => $cleanItems
+                        ];
+                    }
+                }
+                $incCfg['structuredRubrics'] = $mergedRubrics;
 
                 $incCfg['updatedAt'] = max($currCfgUpdated, $incCfgUpdated);
                 $payload['config'] = $incCfg;

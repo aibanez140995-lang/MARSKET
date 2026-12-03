@@ -2224,6 +2224,27 @@ const state = {
                     }
                 }
             });
+
+            // Fusión granular LWW por clave de rúbrica estructurada (p. ej. "ECO:c2")
+            merged.config.structuredRubrics = (merged.config.structuredRubrics && typeof merged.config.structuredRubrics === 'object' && !Array.isArray(merged.config.structuredRubrics))
+                ? merged.config.structuredRubrics
+                : {};
+            const localRubrics = (localData.config.structuredRubrics && typeof localData.config.structuredRubrics === 'object' && !Array.isArray(localData.config.structuredRubrics))
+                ? localData.config.structuredRubrics
+                : {};
+            for (const rKey in localRubrics) {
+                const lRub = localRubrics[rKey];
+                const sRub = merged.config.structuredRubrics[rKey];
+                if (lRub && !sRub) {
+                    merged.config.structuredRubrics[rKey] = JSON.parse(JSON.stringify(lRub));
+                } else if (lRub && sRub) {
+                    const lRubTs = Number(lRub.updatedAt) || 0;
+                    const sRubTs = Number(sRub.updatedAt) || 0;
+                    if ((lRubTs > sRubTs) || (lRubTs === 0 && sRubTs === 0 && localCfgTime > serverCfgTime)) {
+                        merged.config.structuredRubrics[rKey] = JSON.parse(JSON.stringify(lRub));
+                    }
+                }
+            }
             merged.config.updatedAt = Math.max(localCfgTime, serverCfgTime);
             if (localData.config.teachers) {
                 merged.config.teachers = merged.config.teachers || {};

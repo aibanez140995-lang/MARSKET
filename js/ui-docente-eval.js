@@ -966,6 +966,10 @@ Object.assign(ui, {
                                     const criterionPhase = this.getCriterionPhase(activeSubject, c.id);
                                     const isCurrentPhase = (criterionPhase === curPhase || criterionPhase === 'I-IV');
                                     const phaseBadgeClass = isCurrentPhase ? 'bg-mars-cyan/20 text-mars-cyan border-mars-cyan/40' : 'bg-slate-800 text-slate-400 border-slate-700';
+                                    const hasStructRubric = Boolean(this.getStructuredRubric && this.getStructuredRubric(activeSubject, c.id));
+                                    const graderBtnCls = hasStructRubric
+                                        ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black'
+                                        : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black';
                                     return `
                                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 bg-slate-900/50 p-3.5 border border-mars-border hover:border-mars-cyan transition-colors">
                                         <div class="flex-grow min-w-0 pr-2">
@@ -973,7 +977,15 @@ Object.assign(ui, {
                                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${phaseBadgeClass} font-bold uppercase">FASE ${criterionPhase}</span>
                                                 <label for="grade-${c.id}" class="text-xs text-white font-bold uppercase leading-tight cursor-pointer">${this.escapeHTML(c.name)}</label>
                                             </div>
-                                            <span class="text-[11px] bg-mars-cyan text-black px-2 py-0.5 mt-0.5 inline-block font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
+                                            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                                <span class="text-[11px] bg-mars-cyan text-black px-2 py-0.5 font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
+                                                <button type="button" onclick="ui.openRubricGrader('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(activeSubject)}', '${this.escapeAttr(c.id)}')" class="min-h-[44px] lg:min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 border text-[11px] font-mono font-bold uppercase rounded transition-colors ${graderBtnCls}" title="Abrir visor split-screen con documento Drive y rúbrica interactiva">
+                                                    🎯 Corregir con Visor
+                                                </button>
+                                                <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(activeSubject)}', '${this.escapeAttr(c.id)}')" class="min-h-[44px] lg:min-h-[32px] inline-flex items-center gap-1 px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-[11px] font-mono font-bold uppercase rounded transition-colors" title="Configurar o pegar rúbrica interactiva para este criterio">
+                                                    ✏️ Rúbrica
+                                                </button>
+                                            </div>
                                             ${renderInlineDocActions(c.id)}
                                         </div>
                                         <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${pastGrade.scores && pastGrade.scores[c.id] !== undefined ? pastGrade.scores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" onkeydown="ui.handleGradeInputKeydown(event, '${activeSubject}', '${c.id}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
@@ -1801,19 +1813,24 @@ Object.assign(ui, {
                     if (pr && pr.resubmittedAfterTeacherReturn) {
                         pr.resubmittedAfterTeacherReturn = false;
                     }
+                    if (pr && pr.wasTeacherReturned) {
+                        pr.wasTeacherReturned = false;
+                    }
                     const ts = pr ? Math.max(Number(pr.updatedAt) || 0, Number(pr.publishedAt) || 0) : 0;
                     if (ts > maxDocTs) maxDocTs = ts;
                 });
             }
             liveCo.grades = liveCo.grades || {};
             const prevGradeTs = Number(liveCo.grades[subject]?.updatedAt) || 0;
+            const prevBreakdowns = liveCo.grades[subject]?.rubricBreakdowns;
             const monoGradeTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
             liveCo.grades[subject] = { 
                 scores, 
                 feedback, 
                 final: finalGradeVal,
                 updatedAt: monoGradeTs,
-                gradedBy: state.user?.role || 'DOCENTE'
+                gradedBy: state.user?.role || 'DOCENTE',
+                ...(prevBreakdowns && typeof prevBreakdowns === 'object' ? { rubricBreakdowns: prevBreakdowns } : {})
             };
             liveCo.updatedAt = monoGradeTs;
             
@@ -3437,5 +3454,814 @@ Object.assign(ui, {
         const inputEl = document.getElementById(`subject-rubric-url-${subject}`);
         if (inputEl) inputEl.value = '';
         await this.saveSubjectRubric(subject);
+    },
+
+    // =========================================================================
+    // VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.0.98)
+    // =========================================================================
+    _rubricGraderState: null,
+    _rubricEditorState: null,
+    _rubricCompanionWin: null,
+
+    getCriterionDocKey(subject, critId) {
+        const map = {
+            FYQ: { c1: 'preliminaryReport', c_ws: 'hoja_taller_fyq', c2: 'technicalReport', c4: 'flightDiary_f2', c5: 'flightDiary_f3' },
+            ECO: { c2: 'budgetInitial', c4: 'budgetPostProto', c3: 'balanceSheet', c5: 'incomeStatement' },
+            LYE: { c1: 'brandIdentity_dec', c2: 'brandIdentity_apr', c3: 'businessModelDoc', c4: 'businessModelCanvas', c5: 'decisionDiary_dec', c6: 'decisionDiary_apr' },
+            LEN: { c2: 'investorDossier', c3: 'lenPressRelease', c4: 'lenAd', c5: 'lenReportage', c6: 'lenNews' },
+            MAT: { c1: 'goniometerEvidence', c2: 'mathReportDist', c3: 'mathReportTwoPoints', c4: 'mathReportFinal' },
+            ING: {}
+        };
+        return map[subject]?.[critId] || null;
+    },
+
+    getStructuredRubric(subject, critId) {
+        if (!subject || !critId) return null;
+        const rKey = `${subject}:${critId}`;
+        const custom = state.data?.config?.structuredRubrics?.[rKey];
+        if (custom && typeof custom === 'object' && Array.isArray(custom.items) && custom.items.length > 0) {
+            return custom;
+        }
+        const preset = typeof STRUCTURED_RUBRICS_PRESETS !== 'undefined' ? STRUCTURED_RUBRICS_PRESETS[rKey] : null;
+        if (preset && typeof preset === 'object' && Array.isArray(preset.items) && preset.items.length > 0) {
+            return preset;
+        }
+        return null;
+    },
+
+    computeStructuredRubricGrade(rubricDef, selectionsMap) {
+        if (!rubricDef || !Array.isArray(rubricDef.items) || rubricDef.items.length === 0) {
+            return { baseScore: 0, bonusScore: 0, totalScore: 0, hasAnyScore: false };
+        }
+        let baseWeightedSum = 0;
+        let baseWeightTotal = 0;
+        let bonusTotal = 0;
+        let hasAnyScore = false;
+        const sel = selectionsMap || {};
+
+        rubricDef.items.forEach(item => {
+            const entry = sel[item.id];
+            const raw = entry && entry.score !== undefined && entry.score !== null && entry.score !== '' ? Number(entry.score) : NaN;
+            if (item.isBonus) {
+                const maxB = Number(item.bonusMaxPts || 1);
+                if (Number.isFinite(raw) && raw >= 0) {
+                    hasAnyScore = true;
+                    bonusTotal += Math.min(maxB, Math.max(0, raw));
+                }
+            } else {
+                const w = Number(item.weightPct || 0);
+                baseWeightTotal += w;
+                if (Number.isFinite(raw) && raw >= 0) {
+                    hasAnyScore = true;
+                    const clamped = Math.min(10, Math.max(0, raw));
+                    baseWeightedSum += clamped * (w / 100);
+                }
+            }
+        });
+
+        const baseNormalized = baseWeightTotal > 0 ? (baseWeightedSum * (100 / baseWeightTotal)) : 0;
+        const total = Math.min(10, Math.round((baseNormalized + bonusTotal + Number.EPSILON) * 100) / 100);
+        return {
+            baseScore: Math.round((baseNormalized + Number.EPSILON) * 100) / 100,
+            bonusScore: Math.round((bonusTotal + Number.EPSILON) * 100) / 100,
+            totalScore: total,
+            hasAnyScore
+        };
+    },
+
+    _getCriterionDriveUrl(co, subject, critId) {
+        const docKey = this.getCriterionDocKey(subject, critId);
+        if (!docKey || !co) return { docKey: null, driveUrl: '', status: 'NONE' };
+        const lenPrMap = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
+        const prPh = lenPrMap[docKey];
+        if (prPh) {
+            const pr = co.pressReleases?.[prPh];
+            const url = pr?.driveUrl || '';
+            return { docKey, driveUrl: url, status: pr?.status || 'NONE', isPressRelease: true, prPhase: prPh };
+        }
+        const dObj = co.deliverables?.[docKey];
+        const url = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
+        const status = typeof dObj === 'object' ? (dObj.status || 'DELIVERED_TO_TEACHER') : (url ? 'DELIVERED_TO_TEACHER' : 'NONE');
+        return { docKey, driveUrl: url, status, isPressRelease: false };
+    },
+
+    openRubricGrader(cid, subject, critId) {
+        if (!state.user || !state.user.admin) return;
+        const co = state.data?.companies?.[cid];
+        if (!co) return;
+        const rubric = this.getStructuredRubric(subject, critId);
+        const existingScore = co.grades?.[subject]?.scores?.[critId];
+        const existingSnap = co.grades?.[subject]?.rubricBreakdowns?.[critId];
+
+        const draftItems = {};
+        if (rubric && Array.isArray(rubric.items)) {
+            rubric.items.forEach(item => {
+                const prev = existingSnap?.items?.[item.id];
+                if (prev && typeof prev === 'object') {
+                    draftItems[item.id] = { level: prev.level || null, score: prev.score ?? '' };
+                } else {
+                    draftItems[item.id] = { level: null, score: '' };
+                }
+            });
+        }
+
+        const firstItemId = rubric?.items?.[0]?.id || null;
+        this._rubricGraderState = {
+            cid,
+            subject,
+            critId,
+            activeItemId: firstItemId,
+            draftItems,
+            directScore: (existingScore !== undefined && existingScore !== null) ? String(existingScore) : '',
+            companionMode: false
+        };
+
+        state.pausePolling = true;
+        this.renderRubricGraderOverlay();
+
+        // Si la ventana acoplada ya estaba abierta, actualizarla automáticamente al cambiar de empresa
+        if (this._rubricCompanionWin && !this._rubricCompanionWin.closed) {
+            const { driveUrl } = this._getCriterionDriveUrl(co, subject, critId);
+            if (driveUrl) {
+                const info = typeof this.getGoogleEmbedUrl === 'function' ? this.getGoogleEmbedUrl(driveUrl) : { openUrl: driveUrl };
+                if (info.openUrl) {
+                    try { this._rubricCompanionWin.location.href = info.openUrl; } catch (_) {}
+                }
+            }
+        }
+    },
+
+    closeRubricGrader() {
+        const overlay = document.getElementById('rubric-grader-overlay');
+        if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.innerHTML = '';
+        }
+        this._rubricGraderState = null;
+        state.pausePolling = false;
+        this.render();
+    },
+
+    openRubricCompanionWindow() {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const co = state.data?.companies?.[st.cid];
+        const { driveUrl } = this._getCriterionDriveUrl(co, st.subject, st.critId);
+        if (!driveUrl) return this.notify('Esta entrega no tiene documento Drive adjunto.', 'warning');
+        const info = typeof this.getGoogleEmbedUrl === 'function' ? this.getGoogleEmbedUrl(driveUrl) : { openUrl: driveUrl };
+        if (!info.openUrl) return this.notify('Enlace Drive no válido.', 'error');
+        const w = Math.max(480, Math.floor((window.screen?.availWidth || 1280) * 0.5));
+        const h = Math.max(540, (window.screen?.availHeight || 800) - 60);
+        this._rubricCompanionWin = window.open(info.openUrl, 'marsket_doc_preview', `width=${w},height=${h},left=0,top=0,resizable=yes,scrollbars=yes`);
+        if (this._rubricCompanionWin) {
+            st.companionMode = true;
+            this.renderRubricGraderOverlay();
+        } else {
+            this.notify('El navegador bloqueó la ventana emergente. Usa "Abrir en pestaña ↗".', 'warning');
+        }
+    },
+
+    focusRubricItem(itemId) {
+        if (!this._rubricGraderState) return;
+        this._rubricGraderState.activeItemId = itemId;
+        this.renderRubricGraderOverlay();
+    },
+
+    selectRubricLevel(itemId, levelKey) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        const item = rubric?.items?.find(i => i.id === itemId);
+        if (!item) return;
+
+        let suggestedScore = 0;
+        if (item.isBonus) {
+            const maxB = Number(item.bonusMaxPts || 1);
+            const bonusMap = { l1: 0, l2: Math.round(maxB * 50) / 100, l3: Math.round(maxB * 75) / 100, l4: maxB };
+            suggestedScore = bonusMap[levelKey] ?? 0;
+        } else {
+            const midMap = { l1: 3.5, l2: 6.0, l3: 8.0, l4: 9.5 };
+            suggestedScore = midMap[levelKey] ?? 0;
+        }
+        st.draftItems[itemId] = { level: levelKey, score: suggestedScore };
+        st.activeItemId = itemId;
+        this.renderRubricGraderOverlay();
+    },
+
+    onRubricScoreInput(itemId, rawVal) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        const item = rubric?.items?.find(i => i.id === itemId);
+        if (!item) return;
+
+        const trimmed = String(rawVal ?? '').trim();
+        if (trimmed === '') {
+            st.draftItems[itemId] = { level: null, score: '' };
+        } else {
+            const num = parseFloat(trimmed);
+            if (!Number.isFinite(num)) return;
+            if (item.isBonus) {
+                const maxB = Number(item.bonusMaxPts || 1);
+                const clamped = Math.min(maxB, Math.max(0, num));
+                const lvl = clamped === 0 ? 'l1' : (clamped < maxB * 0.65 ? 'l2' : (clamped < maxB * 0.9 ? 'l3' : 'l4'));
+                st.draftItems[itemId] = { level: lvl, score: clamped };
+            } else {
+                const clamped = Math.min(10, Math.max(0, num));
+                const lvl = clamped < 5 ? 'l1' : (clamped < 7 ? 'l2' : (clamped < 9 ? 'l3' : 'l4'));
+                st.draftItems[itemId] = { level: lvl, score: clamped };
+            }
+        }
+
+        // Actualizar solo badge de nota final sin destruir foco del input numérico
+        const calc = this.computeStructuredRubricGrade(rubric, st.draftItems);
+        const totalEl = document.getElementById('rubric-grader-live-total');
+        if (totalEl) {
+            totalEl.textContent = calc.hasAnyScore ? `${calc.totalScore.toFixed(2).replace('.', ',')} / 10` : '-- / 10';
+        }
+        const subEl = document.getElementById('rubric-grader-live-sub');
+        if (subEl) {
+            subEl.textContent = calc.bonusScore > 0
+                ? `Base ${calc.baseScore.toFixed(2).replace('.', ',')} + Extra ${calc.bonusScore.toFixed(2).replace('.', ',')} (tope 10)`
+                : `Base ${calc.baseScore.toFixed(2).replace('.', ',')}`;
+        }
+    },
+
+    onRubricDirectScoreInput(rawVal) {
+        if (!this._rubricGraderState) return;
+        this._rubricGraderState.directScore = String(rawVal ?? '').trim();
+        const num = parseFloat(this._rubricGraderState.directScore);
+        const totalEl = document.getElementById('rubric-grader-live-total');
+        if (totalEl) {
+            totalEl.textContent = Number.isFinite(num) ? `${Math.min(10, Math.max(0, num)).toFixed(2).replace('.', ',')} / 10` : '-- / 10';
+        }
+    },
+
+    recalculateRubricSnapshotWithCurrentVersion() {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const co = state.data?.companies?.[st.cid];
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        if (!co || !rubric) return;
+        this.saveRubricGraderScore(false);
+    },
+
+    navigateRubricGrader(delta, onlyPending = false) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const companies = state.data?.companies || {};
+        let cids = Object.keys(companies)
+            .filter(cid => {
+                const c = companies[cid];
+                if (!c) return false;
+                if (!isCoord && (c.isTestCompany || c.classGroup === 'TEST')) return false;
+                if (classFilter === 'ALL') return !(c.isTestCompany || c.classGroup === 'TEST');
+                return (c.classGroup || 'A') === classFilter;
+            })
+            .sort((a, b) => {
+                const ca = companies[a], cb = companies[b];
+                const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+            });
+        if (cids.length === 0) return;
+
+        if (onlyPending) {
+            const pendingCids = cids.filter(cid => {
+                const val = companies[cid]?.grades?.[st.subject]?.scores?.[st.critId];
+                return val === undefined || val === null || val === '';
+            });
+            if (pendingCids.length > 0) {
+                const curIdx = pendingCids.indexOf(st.cid);
+                const nextCid = pendingCids[curIdx < 0 ? 0 : (curIdx + delta + pendingCids.length) % pendingCids.length];
+                this.openRubricGrader(nextCid, st.subject, st.critId);
+                return;
+            }
+            return this.notify('¡No quedan empresas pendientes en esta clase para este criterio!', 'success');
+        }
+
+        const idx = cids.indexOf(st.cid);
+        const nextCid = cids[idx < 0 ? 0 : (idx + delta + cids.length) % cids.length];
+        this.openRubricGrader(nextCid, st.subject, st.critId);
+    },
+
+    saveRubricGraderScore(goNext = false) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const co = state.data?.companies?.[st.cid];
+        const cfg = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[st.subject] : null;
+        if (!co || !cfg) return;
+
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        let critScore = null;
+        let breakdownSnap = null;
+
+        if (rubric) {
+            const calc = this.computeStructuredRubricGrade(rubric, st.draftItems);
+            if (!calc.hasAnyScore) {
+                return this.notify('Puntúa al menos un criterio de la rúbrica antes de guardar.', 'warning');
+            }
+            critScore = calc.totalScore;
+            const cleanItems = {};
+            rubric.items.forEach(it => {
+                const d = st.draftItems[it.id];
+                if (d && d.score !== '' && d.score !== null && d.score !== undefined) {
+                    cleanItems[it.id] = { level: d.level || null, score: Number(d.score) };
+                }
+            });
+            breakdownSnap = {
+                rubricVersion: Number(rubric.version || 1),
+                updatedAt: Date.now(),
+                updatedBy: state.user?.role || 'DOCENTE',
+                totalScore: critScore,
+                items: cleanItems
+            };
+        } else {
+            const num = parseFloat(st.directScore);
+            if (!Number.isFinite(num) || num < 0 || num > 10) {
+                return this.notify('Introduce una nota válida entre 0 y 10.', 'warning');
+            }
+            critScore = Math.round((num + Number.EPSILON) * 100) / 100;
+        }
+
+        co.grades = co.grades || {};
+        const prevSubjGrade = co.grades[st.subject] || {};
+        const nextScores = { ...(prevSubjGrade.scores || {}), [st.critId]: critScore };
+        const nextBreakdowns = { ...(prevSubjGrade.rubricBreakdowns || {}) };
+        if (breakdownSnap) {
+            nextBreakdowns[st.critId] = breakdownSnap;
+        }
+
+        // Recalcular nota final de la asignatura usando el mismo criterio ponderado que calcRealtimeGrade
+        let weightedSum = 0;
+        let evalWeight = 0;
+        cfg.criteria.forEach(c => {
+            const v = nextScores[c.id];
+            if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) {
+                weightedSum += Number(v) * Number(c.weight || 0);
+                evalWeight += Number(c.weight || 0);
+            }
+        });
+        const finalGradeVal = evalWeight > 0 ? Math.round((weightedSum + Number.EPSILON) * 100) / 100 : null;
+
+        // Limpiar flags de subsanación si el criterio corresponde a un entregable
+        let maxDocTs = 0;
+        const { docKey, isPressRelease, prPhase } = this._getCriterionDriveUrl(co, st.subject, st.critId);
+        if (docKey) {
+            if (isPressRelease && prPhase && co.pressReleases?.[prPhase]) {
+                co.pressReleases[prPhase].resubmittedAfterTeacherReturn = false;
+                co.pressReleases[prPhase].wasTeacherReturned = false;
+                maxDocTs = Math.max(Number(co.pressReleases[prPhase].updatedAt) || 0, Number(co.pressReleases[prPhase].publishedAt) || 0);
+            } else if (co.deliverables?.[docKey] && typeof co.deliverables[docKey] === 'object') {
+                co.deliverables[docKey].resubmittedAfterTeacherReturn = false;
+                co.deliverables[docKey].wasTeacherReturned = false;
+                maxDocTs = Number(co.deliverables[docKey].updatedAt) || 0;
+            }
+        }
+
+        const prevGradeTs = Number(prevSubjGrade.updatedAt) || 0;
+        const monoTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
+
+        co.grades[st.subject] = {
+            scores: nextScores,
+            feedback: prevSubjGrade.feedback || '',
+            final: finalGradeVal,
+            updatedAt: monoTs,
+            gradedBy: state.user?.role || 'DOCENTE',
+            rubricBreakdowns: nextBreakdowns
+        };
+        co.updatedAt = monoTs;
+
+        // Sincronizar el input de la vista clásica si existe en el DOM
+        const classicInput = document.getElementById(`grade-${st.critId}`);
+        if (classicInput) classicInput.value = critScore;
+
+        const subjectRoleMap = { FYQ: 'TECNICO', LYE: 'MARKETING', ECO: 'FINANZAS', MAT: 'TECNICO', LEN: 'MARKETING', ING: 'MARKETING' };
+        const targetRole = subjectRoleMap[st.subject] || 'CEO';
+        const critObj = cfg.criteria.find(c => c.id === st.critId);
+        const msg = `Calificación en ${st.subject} (${critObj?.name || st.critId}): ${critScore.toFixed(2)} / 10`;
+        const meta = { view: 'dossier', subTab: 'eval' };
+        this.pushNotification(st.cid, 'CEO', msg, 'success', meta);
+        if (targetRole !== 'CEO') this.pushNotification(st.cid, targetRole, msg, 'success', meta);
+
+        state.save(st.cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+
+        this.notify(`✅ Nota guardada (${critScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
+        if (goNext) {
+            this.navigateRubricGrader(1, true);
+        } else {
+            this.renderRubricGraderOverlay();
+        }
+    },
+
+    renderRubricGraderOverlay() {
+        const overlay = document.getElementById('rubric-grader-overlay');
+        const st = this._rubricGraderState;
+        if (!overlay || !st) return;
+
+        const co = state.data?.companies?.[st.cid];
+        const cfg = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[st.subject] : null;
+        const critObj = cfg?.criteria?.find(c => c.id === st.critId);
+        if (!co || !cfg || !critObj) return;
+
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        const { docKey, driveUrl, isPressRelease, prPhase } = this._getCriterionDriveUrl(co, st.subject, st.critId);
+        const embedInfo = driveUrl && typeof this.getGoogleEmbedUrl === 'function'
+            ? this.getGoogleEmbedUrl(driveUrl)
+            : { embedUrl: '', isFolder: false, openUrl: '' };
+        const pdfUrl = driveUrl && typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(driveUrl) : '';
+        const hasDriveDoc = Boolean(driveUrl && embedInfo.openUrl);
+        const showLeftPane = hasDriveDoc && !st.companionMode;
+
+        const snap = co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId];
+        const versionDrift = Boolean(rubric && snap && Number(snap.rubricVersion || 1) !== Number(rubric.version || 1));
+
+        const calc = rubric ? this.computeStructuredRubricGrade(rubric, st.draftItems) : null;
+        const directNum = parseFloat(st.directScore);
+        const totalStr = rubric
+            ? (calc.hasAnyScore ? `${calc.totalScore.toFixed(2).replace('.', ',')} / 10` : '-- / 10')
+            : (Number.isFinite(directNum) ? `${Math.min(10, Math.max(0, directNum)).toFixed(2).replace('.', ',')} / 10` : '-- / 10');
+        const subStr = rubric
+            ? (calc.bonusScore > 0 ? `Base ${calc.baseScore.toFixed(2).replace('.', ',')} + Extra ${calc.bonusScore.toFixed(2).replace('.', ',')} (tope 10)` : `Base ${calc.baseScore.toFixed(2).replace('.', ',')}`)
+            : 'Nota directa de criterio';
+
+        const levelMeta = [
+            { key: 'l1', label: '0–5', cls: 'border-rose-500/60 text-rose-300 bg-rose-950/40', activeCls: 'border-rose-400 bg-rose-500 text-black' },
+            { key: 'l2', label: '5–7', cls: 'border-amber-500/60 text-amber-300 bg-amber-950/40', activeCls: 'border-amber-400 bg-amber-400 text-black' },
+            { key: 'l3', label: '7–9', cls: 'border-cyan-500/60 text-cyan-300 bg-cyan-950/40', activeCls: 'border-cyan-400 bg-mars-cyan text-black' },
+            { key: 'l4', label: '9–10', cls: 'border-emerald-500/60 text-emerald-300 bg-emerald-950/40', activeCls: 'border-emerald-400 bg-mars-green text-black' }
+        ];
+
+        let rubricBodyHtml = '';
+        if (rubric) {
+            rubricBodyHtml = rubric.items.map(item => {
+                const cur = st.draftItems[item.id] || { level: null, score: '' };
+                const isActive = st.activeItemId === item.id;
+                const weightLabel = item.isBonus
+                    ? `⭐ EXTRA +${Number(item.bonusMaxPts || 1)} pt`
+                    : `${Number(item.weightPct || 0)}% · máx. ${(Number(item.weightPct || 0) / 10).toFixed(2).replace('.', ',')} pt`;
+
+                const pillsHtml = item.isBonus
+                    ? [
+                        { lvl: 'l1', label: '0', val: 0 },
+                        { lvl: 'l2', label: `+${(Number(item.bonusMaxPts || 1) * 0.5).toFixed(2).replace(/\.?0+$/, '')}`, val: Number(item.bonusMaxPts || 1) * 0.5 },
+                        { lvl: 'l4', label: `+${Number(item.bonusMaxPts || 1)}`, val: Number(item.bonusMaxPts || 1) }
+                    ].map(b => {
+                        const active = cur.level === b.lvl;
+                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${b.lvl}')" class="min-h-[44px] px-3 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-yellow bg-mars-yellow text-black' : 'border-amber-500/50 bg-amber-950/30 text-amber-200 hover:border-mars-yellow'}">${b.label}</button>`;
+                    }).join('')
+                    : levelMeta.map(m => {
+                        const active = cur.level === m.key;
+                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${m.key}')" class="min-h-[44px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
+                    }).join('');
+
+                const lv = item.levels || {};
+                const activeDrawerHtml = isActive ? `
+                    <div class="mt-2.5 pt-2.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-sans">
+                        ${levelMeta.map(m => {
+                            const sel = cur.level === m.key;
+                            const txt = lv[m.key] || 'Sin descripción';
+                            return `
+                            <button type="button" onclick="ui.selectRubricLevel('${this.escapeAttr(item.id)}', '${m.key}')" class="text-left p-2 rounded border transition-colors ${sel ? 'border-mars-cyan bg-cyan-950/40 text-white' : 'border-slate-800 bg-black/50 text-slate-300 hover:border-slate-600'}">
+                                <span class="font-mono font-black uppercase text-[10px] block mb-0.5 ${sel ? 'text-mars-cyan' : 'text-slate-400'}">${m.label}</span>
+                                <span class="leading-snug block">${this.escapeHTML(txt)}</span>
+                            </button>`;
+                        }).join('')}
+                    </div>` : '';
+
+                return `
+                <div class="p-3 rounded border transition-colors ${isActive ? 'border-mars-cyan bg-slate-900/95' : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'}">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <button type="button" onclick="ui.focusRubricItem('${this.escapeAttr(item.id)}')" class="text-left flex-1 min-w-0">
+                            <div class="text-xs font-bold text-white uppercase leading-snug">${this.escapeHTML(item.title)}</div>
+                            <span class="inline-block mt-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${weightLabel}</span>
+                        </button>
+                        <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                            ${pillsHtml}
+                            <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.1" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeAttr(item.id)}', this.value)" onfocus="ui.focusRubricItem('${this.escapeAttr(item.id)}')" class="min-h-[44px] w-20 bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
+                        </div>
+                    </div>
+                    ${activeDrawerHtml}
+                </div>`;
+            }).join('');
+        } else {
+            rubricBodyHtml = `
+            <div class="p-5 bg-slate-900/80 border border-slate-700 rounded space-y-4">
+                <p class="text-xs text-slate-300 leading-relaxed">Este criterio aún no tiene rúbrica interactiva configurada. Puedes poner la nota directa abajo o crear/pegar su rúbrica ahora.</p>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <label for="rubric-direct-score" class="text-xs font-mono font-bold text-mars-cyan uppercase">Nota Directa (0–10):</label>
+                    <input type="number" id="rubric-direct-score" min="0" max="10" step="0.1" value="${this.escapeAttr(st.directScore)}" oninput="ui.onRubricDirectScoreInput(this.value)" class="min-h-[44px] w-32 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base p-2 rounded outline-none" placeholder="0-10">
+                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[44px] bg-amber-950/70 border border-amber-400 text-amber-200 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-black uppercase rounded">✏️ Crear / Pegar Rúbrica</button>
+                </div>
+            </div>`;
+        }
+
+        const returnActionHtml = docKey
+            ? (isPressRelease
+                ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeAttr(st.cid)}', '${this.escapeAttr(prPhase)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`
+                : `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeAttr(st.cid)}', '${this.escapeAttr(docKey)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`)
+            : '';
+
+        const leftPaneHtml = showLeftPane ? `
+            <div class="w-full lg:w-1/2 h-[42vh] lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900">
+                <div class="px-3 py-2 bg-black/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
+                        <button type="button" onclick="ui.openRubricCompanionWindow()" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-indigo-950/70 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold rounded" title="Abrir en ventana acoplada que avanza al cambiar de empresa">🪟 Ventana Acoplada</button>
+                        ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
+                    </div>
+                    ${returnActionHtml}
+                </div>
+                ${embedInfo.embedUrl ? `
+                    <iframe src="${this.escapeAttr(embedInfo.embedUrl)}" sandbox="allow-scripts allow-same-origin allow-popups" class="w-full flex-1 bg-white border-0" title="Visor de documento Google Drive"></iframe>
+                    <div class="px-3 py-1.5 bg-slate-950 text-[11px] font-mono text-slate-400 border-t border-slate-800">
+                        💡 Si Google pide iniciar sesión por cookies de terceros, pulsa <strong class="text-indigo-300">🪟 Ventana Acoplada</strong>.
+                    </div>
+                ` : `
+                    <div class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
+                        <p class="text-xs font-mono text-amber-300">${embedInfo.isFolder ? '📁 Este enlace apunta a una carpeta de Drive y no se puede previsualizar dentro del marco.' : '📄 Vista previa integrada no disponible para este tipo de enlace.'}</p>
+                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded">Abrir Documento en Nueva Pestaña ↗</a>
+                    </div>
+                `}
+            </div>` : '';
+
+        overlay.innerHTML = `
+            <div class="px-4 py-2.5 bg-black border-b border-mars-cyan/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="rubric-grader-title" class="font-orbitron font-black text-sm text-white uppercase truncate">🚀 ${this.escapeHTML(co.name)}</span>
+                        <span class="text-[11px] font-mono px-2 py-0.5 bg-slate-800 text-mars-cyan border border-slate-700 rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                        <span class="text-[11px] font-mono text-amber-300 font-bold uppercase">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    ${st.companionMode && hasDriveDoc ? `<button type="button" onclick="ui._rubricGraderState.companionMode=false; ui.renderRubricGraderOverlay();" class="min-h-[44px] lg:min-h-[34px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 text-xs font-mono font-bold rounded">◧ Mostrar Visor</button>` : ''}
+                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
+                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 bg-mars-green text-black hover:bg-white text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
+                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[44px] lg:min-h-[34px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
+                    <button type="button" onclick="ui.closeRubricGrader()" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 bg-rose-950/60 border border-rose-500/60 text-rose-200 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
+                </div>
+            </div>
+            <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+                ${leftPaneHtml}
+                <div class="${showLeftPane ? 'w-full lg:w-1/2' : 'w-full max-w-4xl mx-auto'} flex-1 min-h-0 flex flex-col bg-slate-950">
+                    <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+                        ${!hasDriveDoc && docKey ? `<div class="p-2.5 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-400 rounded">⚪ Esta empresa no ha adjuntado documento Drive para este entregable.</div>` : ''}
+                        ${versionDrift ? `
+                            <div class="p-2.5 bg-amber-950/60 border border-amber-400/70 rounded flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-amber-200">
+                                <span>⚠️ Evaluada con rúbrica v${Number(snap.rubricVersion || 1)} (actual v${Number(rubric.version || 1)}).</span>
+                                <button type="button" onclick="ui.recalculateRubricSnapshotWithCurrentVersion()" class="min-h-[36px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase rounded text-[11px]">Recalcular con v${Number(rubric.version || 1)}</button>
+                            </div>` : ''}
+                        ${rubricBodyHtml}
+                    </div>
+                    <div class="p-3.5 bg-black border-t border-mars-border flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <div>
+                            <div class="text-[11px] font-mono uppercase text-slate-400" id="rubric-grader-live-sub">${this.escapeHTML(subStr)}</div>
+                            <div class="text-lg font-orbitron font-black text-mars-yellow" id="rubric-grader-live-total">${this.escapeHTML(totalStr)}</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="ui.saveRubricGraderScore(false)" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar Nota</button>
+                            <button type="button" onclick="ui.saveRubricGraderScore(true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar y Siguiente ▶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        overlay.classList.remove('hidden');
+    },
+
+    // =========================================================================
+    // EDITOR VISUAL + IMPORTADOR TSV/CSV DESDE GOOGLE SHEETS / EXCEL
+    // =========================================================================
+    openRubricEditorModal(subject, critId) {
+        if (!state.user || !state.user.admin) return;
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const isOwner = state.user.role === subject || state.user.role === 'DOCENTE';
+        if (!isCoord && !isOwner) {
+            return this.notify('Solo el profesorado de esta asignatura o Coordinación pueden editar su rúbrica.', 'error');
+        }
+
+        const existing = this.getStructuredRubric(subject, critId);
+        const cfg = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[subject] : null;
+        const critName = cfg?.criteria?.find(c => c.id === critId)?.name || critId;
+        const itemsCopy = existing && Array.isArray(existing.items)
+            ? JSON.parse(JSON.stringify(existing.items))
+            : [{
+                id: 'it_1',
+                title: 'Criterio 1',
+                weightPct: 100,
+                isBonus: false,
+                levels: { l1: '', l2: '', l3: '', l4: '' }
+            }];
+
+        this._rubricEditorState = {
+            subject,
+            critId,
+            title: existing?.title || `Rúbrica — ${critName}`,
+            version: Number(existing?.version || 1),
+            items: itemsCopy
+        };
+        this._renderRubricEditorModalBody();
+    },
+
+    _renderRubricEditorModalBody() {
+        const ed = this._rubricEditorState;
+        if (!ed) return;
+        const hasPreset = Boolean(typeof STRUCTURED_RUBRICS_PRESETS !== 'undefined' && STRUCTURED_RUBRICS_PRESETS[`${ed.subject}:${ed.critId}`]);
+
+        let baseSum = 0;
+        ed.items.forEach(it => { if (!it.isBonus) baseSum += Number(it.weightPct || 0); });
+        const sumOk = Math.abs(baseSum - 100) <= 0.01;
+
+        const rowsHtml = ed.items.map((it, idx) => `
+            <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[10px] font-mono text-slate-400 font-bold">#${idx + 1}</span>
+                    <input type="text" value="${this.escapeAttr(it.title)}" oninput="ui._rubricEditorState.items[${idx}].title=this.value" class="min-h-[44px] flex-1 min-w-[180px] bg-black border border-slate-700 text-white text-xs px-2.5 rounded outline-none focus:border-mars-cyan" placeholder="Nombre del criterio...">
+                    ${it.isBonus ? `
+                        <span class="text-[10px] font-mono px-2 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 rounded font-bold">⭐ BONUS +</span>
+                        <input type="number" min="0.5" max="10" step="0.5" value="${Number(it.bonusMaxPts || 1)}" oninput="ui._rubricEditorState.items[${idx}].bonusMaxPts=parseFloat(this.value)||1" class="min-h-[44px] w-20 bg-black border border-amber-500/60 text-center text-amber-300 font-mono font-bold text-xs rounded" title="Puntos extra máximos">
+                    ` : `
+                        <input type="number" min="0" max="100" step="1" value="${Number(it.weightPct || 0)}" oninput="ui._rubricEditorState.items[${idx}].weightPct=parseFloat(this.value)||0; ui._updateRubricEditorSum();" class="min-h-[44px] w-20 bg-black border border-slate-700 text-center text-mars-cyan font-mono font-bold text-xs rounded" title="% sobre 100">
+                        <span class="text-xs font-mono text-slate-400 font-bold">%</span>
+                    `}
+                    <button type="button" onclick="ui.removeRubricEditorRow(${idx})" class="min-h-[44px] px-2.5 bg-red-950/50 border border-red-500/60 text-red-300 hover:bg-red-800 text-xs font-bold rounded" title="Eliminar fila">🗑️</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l1 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l1=this.value" class="min-h-[38px] bg-black border border-rose-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 0–5">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l2 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l2=this.value" class="min-h-[38px] bg-black border border-amber-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 5–7">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l3 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l3=this.value" class="min-h-[38px] bg-black border border-cyan-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 7–9">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l4 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l4=this.value" class="min-h-[38px] bg-black border border-emerald-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 9–10">
+                </div>
+            </div>`).join('');
+
+        const body = `
+        <div class="space-y-3 text-xs font-sans">
+            <div class="p-2.5 bg-amber-950/40 border border-amber-500/50 text-amber-200 rounded text-[11px]">
+                ⚠️ Rúbrica compartida por todo el departamento de <strong>${this.escapeHTML(ed.subject)}</strong> (Clases A–F). Las empresas ya corregidas conservan su foto fija.
+            </div>
+            <details class="bg-slate-900 border border-indigo-500/50 rounded">
+                <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-xs font-mono font-bold text-indigo-300 uppercase flex items-center justify-between select-none">
+                    <span>📋 Pegar tabla desde Google Sheets / Excel</span>
+                    <span class="text-slate-400">▼</span>
+                </summary>
+                <div class="p-3 pt-2 border-t border-slate-800 space-y-2">
+                    <p class="text-[11px] text-slate-300">Pega filas con columnas separadas por tabulador o punto y coma: <code class="text-mars-cyan">Criterio | % (o +1 para bonus) | 0-5 | 5-7 | 7-9 | 9-10</code></p>
+                    <textarea id="rubric-tsv-import" rows="4" class="w-full bg-black border border-slate-700 text-slate-100 text-[11px] font-mono p-2 rounded outline-none focus:border-mars-cyan" placeholder="Bloque Técnico completo&#9;25&#9;Falta bloque...&#9;Básico...&#9;Completo...&#9;Excelente..."></textarea>
+                    <button type="button" onclick="ui.importRubricFromTsv()" class="min-h-[44px] bg-indigo-600 text-white px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-indigo-400 hover:text-black">⚡ Cargar filas desde tabla</button>
+                </div>
+            </details>
+            <div class="space-y-2 max-h-[42vh] overflow-y-auto pr-1">${rowsHtml}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="ui.addRubricEditorRow(false)" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-mars-cyan/60 text-mars-cyan text-xs font-bold uppercase rounded hover:bg-mars-cyan hover:text-black">+ Criterio (%)</button>
+                    <button type="button" onclick="ui.addRubricEditorRow(true)" class="min-h-[44px] px-3 py-1.5 bg-amber-950/60 border border-amber-500/60 text-amber-300 text-xs font-bold uppercase rounded hover:bg-amber-400 hover:text-black">+ Extra Bonus (+pt)</button>
+                </div>
+                <span id="rubric-editor-sum-badge" class="font-mono font-black text-xs ${sumOk ? 'text-emerald-400' : 'text-rose-400'}">Suma base: ${Math.round(baseSum * 10) / 10}% ${sumOk ? '✓' : '(Debe sumar 100%)'}</span>
+            </div>
+        </div>`;
+
+        const actions = `
+            ${hasPreset ? `<button type="button" onclick="ui.restoreRubricPresetInEditor()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-slate-700">↺ Restaurar Preset</button>` : ''}
+            <button type="button" onclick="ui.saveRubricFromEditor()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar Rúbrica</button>`;
+
+        this.showModal(`✏️ Editor de Rúbrica · ${this.escapeHTML(ed.title)}`, body, actions, 'max-w-5xl');
+    },
+
+    _updateRubricEditorSum() {
+        const ed = this._rubricEditorState;
+        const badge = document.getElementById('rubric-editor-sum-badge');
+        if (!ed || !badge) return;
+        let baseSum = 0;
+        ed.items.forEach(it => { if (!it.isBonus) baseSum += Number(it.weightPct || 0); });
+        const rounded = Math.round(baseSum * 10) / 10;
+        const ok = Math.abs(rounded - 100) <= 0.01;
+        badge.textContent = `Suma base: ${rounded}% ${ok ? '✓' : '(Debe sumar 100%)'}`;
+        badge.className = `font-mono font-black text-xs ${ok ? 'text-emerald-400' : 'text-rose-400'}`;
+    },
+
+    addRubricEditorRow(isBonus = false) {
+        if (!this._rubricEditorState) return;
+        const n = this._rubricEditorState.items.length + 1;
+        this._rubricEditorState.items.push({
+            id: `${isBonus ? 'bonus' : 'it'}_${Date.now()}_${n}`,
+            title: isBonus ? 'Criterio Extra (Bonus)' : `Criterio ${n}`,
+            weightPct: isBonus ? 0 : 0,
+            isBonus: Boolean(isBonus),
+            bonusMaxPts: isBonus ? 1 : undefined,
+            levels: { l1: '', l2: '', l3: '', l4: '' }
+        });
+        this._renderRubricEditorModalBody();
+    },
+
+    removeRubricEditorRow(idx) {
+        if (!this._rubricEditorState || this._rubricEditorState.items.length <= 1) return;
+        this._rubricEditorState.items.splice(idx, 1);
+        this._renderRubricEditorModalBody();
+    },
+
+    restoreRubricPresetInEditor() {
+        const ed = this._rubricEditorState;
+        if (!ed || typeof STRUCTURED_RUBRICS_PRESETS === 'undefined') return;
+        const preset = STRUCTURED_RUBRICS_PRESETS[`${ed.subject}:${ed.critId}`];
+        if (!preset) return;
+        ed.items = JSON.parse(JSON.stringify(preset.items));
+        this._renderRubricEditorModalBody();
+    },
+
+    parseRubricTsvText(rawText) {
+        const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const parsed = [];
+        lines.forEach((line, idx) => {
+            const cols = line.includes('\t') ? line.split('\t') : line.split(';');
+            if (cols.length < 2) return;
+            const title = cols[0].trim();
+            if (!title) return;
+            const rawWeight = cols[1].trim().replace(',', '.').replace('%', '');
+            if (idx === 0 && /peso|criterio|bloque/i.test(title) && Number.isNaN(parseFloat(rawWeight))) return;
+            const isBonus = rawWeight.startsWith('+');
+            const numW = parseFloat(rawWeight.replace('+', ''));
+            parsed.push({
+                id: `${isBonus ? 'bonus' : 'it'}_${idx + 1}`,
+                title: title.slice(0, 120),
+                weightPct: isBonus ? 0 : (Number.isFinite(numW) ? Math.max(0, Math.min(100, numW)) : 0),
+                isBonus,
+                bonusMaxPts: isBonus ? (Number.isFinite(numW) ? Math.max(0.5, Math.min(10, numW)) : 1) : undefined,
+                levels: {
+                    l1: (cols[2] || '').trim().slice(0, 400),
+                    l2: (cols[3] || '').trim().slice(0, 400),
+                    l3: (cols[4] || '').trim().slice(0, 400),
+                    l4: (cols[5] || '').trim().slice(0, 400)
+                }
+            });
+        });
+        return parsed;
+    },
+
+    importRubricFromTsv() {
+        const ed = this._rubricEditorState;
+        const ta = document.getElementById('rubric-tsv-import');
+        if (!ed || !ta) return;
+        const parsed = this.parseRubricTsvText(ta.value);
+        if (parsed.length === 0) {
+            return this.notify('No se detectaron filas válidas (usa tabulador o ";" entre columnas).', 'warning');
+        }
+        ed.items = parsed;
+        this._renderRubricEditorModalBody();
+        this.notify(`✅ Cargadas ${parsed.length} fila(s) en el editor. Revisa y pulsa Guardar.`, 'success');
+    },
+
+    async saveRubricFromEditor() {
+        const ed = this._rubricEditorState;
+        if (!ed) return;
+        let baseSum = 0;
+        for (const it of ed.items) {
+            if (!String(it.title || '').trim()) {
+                return this.notify('Todos los criterios deben tener título.', 'error');
+            }
+            if (!it.isBonus) baseSum += Number(it.weightPct || 0);
+        }
+        if (Math.abs(baseSum - 100) > 0.01) {
+            return this.notify(`Los criterios base suman ${Math.round(baseSum * 10) / 10}%. Deben sumar exactamente 100%.`, 'error');
+        }
+
+        const rKey = `${ed.subject}:${ed.critId}`;
+        const prev = state.data?.config?.structuredRubrics?.[rKey];
+        const nextVersion = prev ? (Number(prev.version || 1) + 1) : 1;
+        const now = Date.now();
+
+        state.pausePolling = true;
+        state.data.config = state.data.config || {};
+        state.data.config.structuredRubrics = state.data.config.structuredRubrics || {};
+        state.data.config.structuredRubrics[rKey] = {
+            version: nextVersion,
+            title: ed.title,
+            updatedAt: now,
+            updatedBy: state.user?.role || 'DOCENTE',
+            items: JSON.parse(JSON.stringify(ed.items))
+        };
+        state.data.config.updatedAt = now;
+        state.saveLocalOnly();
+        try {
+            const pushed = await state.pushToCloud(false);
+            this.closeModal();
+            this._rubricEditorState = null;
+            if (pushed) {
+                this.notify(`💾 Rúbrica v${nextVersion} guardada y sincronizada.`, 'success');
+            } else {
+                this.notify('⚠️ Rúbrica guardada localmente, pendiente de confirmar en la nube.', 'warning');
+            }
+        } catch (e) {
+            console.error('Error al guardar rúbrica estructurada:', e);
+            this.notify('❌ Error al guardar rúbrica en la nube.', 'error');
+        } finally {
+            if (this._rubricGraderState) {
+                this.renderRubricGraderOverlay();
+            } else {
+                state.pausePolling = false;
+                this.render();
+            }
+        }
     }
 });
