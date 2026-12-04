@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.103) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.104) ---
 
-const APP_VERSION = "2.0.103";
+const APP_VERSION = "2.0.104";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -427,7 +427,7 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         phaseCutoffLabel: '15/12/2026',
         deadline: '2026-12-22T23:59',
         deadlineLabel: '22/12/2026 (Corte: 15/12 + 7 días)',
-        title: 'Nota de Prensa Oficial — Cierre Fase I',
+        title: 'Nota de prensa — Cierre Fase I',
         requiredContent: 'Presentación del concepto de cohete, capital obtenido por patrocinio y objetivos corporativos.',
         docKey: 'DOC_15_NOTA_PRENSA'
     },
@@ -438,7 +438,7 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         phaseCutoffLabel: '15/02/2027',
         deadline: '2027-02-22T23:59',
         deadlineLabel: '22/02/2027 (Corte: 15/02 + 7 días)',
-        title: 'Nota de Prensa Oficial — Cierre Fase II',
+        title: 'Anuncio publicitario — Cierre Fase II',
         requiredContent: 'Resultados preliminares de las pruebas de vuelo, mediciones angulares y estado financiero a mitad del proyecto.',
         docKey: 'DOC_15_NOTA_PRENSA'
     },
@@ -449,7 +449,7 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         phaseCutoffLabel: '31/03/2027',
         deadline: '2027-04-07T23:59',
         deadlineLabel: '07/04/2027 (Corte: 31/03 + 7 días)',
-        title: 'Nota de Prensa Oficial — Cierre Fase III',
+        title: 'Reportaje — Cierre Fase III',
         requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.',
         docKey: 'DOC_15_NOTA_PRENSA'
     },
@@ -460,7 +460,7 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         phaseCutoffLabel: '23/04/2027',
         deadline: '2027-04-30T23:59',
         deadlineLabel: '30/04/2027 (Corte: 23/04 + 7 días)',
-        title: 'Nota de Prensa Oficial — Cierre Fase IV',
+        title: 'Noticia — Cierre Fase IV',
         requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.',
         docKey: 'DOC_15_NOTA_PRENSA'
     }
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.104",
+      date: "2026-12-04",
+      title: "Fix Pantallas en Blanco, Novedades, Comunicados LEN y Panel CEO Mejorado",
+      highlights: [
+        { type: "FIX", text: "Corregido error crítico en Entregables (stepsBarHtml → stepperHtml) que dejaba en blanco las pestañas de CEO, Técnico, Finanzas y resto de roles, y blindado ui.render() con try/catch." },
+        { type: "FIX", text: "Restaurado el texto de las viñetas en 'Registro de Novedades y Versiones', actualizados los 4 títulos oficiales de Lengua (Nota de prensa, Anuncio publicitario, Reportaje y Noticia) y corregidos los colores de contadores a 0 en el banner de Fase Actual." },
+        { type: "MEJORA", text: "Panel CEO: logo grande junto al nombre de la empresa, tarjeta 'Progreso Hitos' clicable con lista rápida de entregables, Radar de Entregables abierto por defecto en una sola fila (con flecha para plegar) y chip AUX dinámico en Pulso Departamental." },
+        { type: "MEJORA", text: "Inspección de Hito: botón directo para abrir la rúbrica detallada del profesorado (generada desde el CSV del visor) con resumen de pesos plegable." }
+      ]
+    },
     {
       version: "2.0.103",
       date: "2026-12-04",

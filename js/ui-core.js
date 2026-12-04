@@ -2560,7 +2560,10 @@ const ui = {
         } else {
             const renderLogCard = (log) => {
                 const items = log.highlights || (log.items ? log.items.map(t => ({ type: "MEJORA", text: t })) : []);
-                const itemsHtml = items.map(h => {
+                const itemsHtml = items.map(rawH => {
+                    const h = (typeof rawH === 'string')
+                        ? { type: /^(correcci|fix|hotfix)/i.test(rawH.trim()) ? 'FIX' : 'MEJORA', text: rawH }
+                        : { type: (rawH && rawH.type) ? rawH.type : 'MEJORA', text: (rawH && rawH.text) ? rawH.text : '' };
                     let badgeClass = 'bg-mars-cyan/20 text-mars-cyan border-mars-cyan';
                     if (h.type === 'NUEVO') badgeClass = 'bg-mars-green/20 text-mars-green border-mars-green';
                     if (h.type === 'MEJORA') badgeClass = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
@@ -3969,29 +3972,34 @@ const ui = {
             : '';
         const topContext = compass + notifs + overdueAlert + bankruptBanner;
         
-        switch(this.current) {
-            case 'dashboard': vp.innerHTML = topContext; this.viewDashboard(vp); break;
-            case 'contracts': vp.innerHTML = topContext; this.viewContracts(vp); break;
-            case 'role_deliverables': vp.innerHTML = topContext; this.viewRoleDeliverables(vp); break;
-            case 'news': vp.innerHTML = topContext; this.viewNewsBoard(vp); break;
-            case 'market': vp.innerHTML = topContext; this.viewMarket(vp); break;
-            case 'cart': vp.innerHTML = topContext; this.viewCart(vp); break;
-            case 'orders': vp.innerHTML = topContext; this.viewOrders(vp); break;
-            case 'finance': vp.innerHTML = topContext; this.viewFinance(vp); break;
-            case 'admin': this.viewAdmin(vp); break;
-            case 'dossier': vp.innerHTML = topContext; this.viewDossier(vp); break;
-            case 'brand': vp.innerHTML = topContext; this.viewBrand(vp); break;
-            case 'campaigns': vp.innerHTML = topContext; this.viewCampaigns(vp); break;
-            case 'tech_workshop': vp.innerHTML = topContext; this.viewTechWorkshop(vp); break;
-            case 'ailog': vp.innerHTML = topContext; this.viewAILog(vp); break;
-            case 'tech': vp.innerHTML = topContext; this.viewTech(vp); break;
-            case 'resolutions': vp.innerHTML = topContext; this.viewResolutions(vp); break;
-            case 'company': vp.innerHTML = topContext; this.viewCompany(vp); break;
-            default: {
-                vp.innerHTML = topContext;
-                this.viewDashboard(vp);
-                break;
+        try {
+            switch(this.current) {
+                case 'dashboard': vp.innerHTML = topContext; this.viewDashboard(vp); break;
+                case 'contracts': vp.innerHTML = topContext; this.viewContracts(vp); break;
+                case 'role_deliverables': vp.innerHTML = topContext; this.viewRoleDeliverables(vp); break;
+                case 'news': vp.innerHTML = topContext; this.viewNewsBoard(vp); break;
+                case 'market': vp.innerHTML = topContext; this.viewMarket(vp); break;
+                case 'cart': vp.innerHTML = topContext; this.viewCart(vp); break;
+                case 'orders': vp.innerHTML = topContext; this.viewOrders(vp); break;
+                case 'finance': vp.innerHTML = topContext; this.viewFinance(vp); break;
+                case 'admin': this.viewAdmin(vp); break;
+                case 'dossier': vp.innerHTML = topContext; this.viewDossier(vp); break;
+                case 'brand': vp.innerHTML = topContext; this.viewBrand(vp); break;
+                case 'campaigns': vp.innerHTML = topContext; this.viewCampaigns(vp); break;
+                case 'tech_workshop': vp.innerHTML = topContext; this.viewTechWorkshop(vp); break;
+                case 'ailog': vp.innerHTML = topContext; this.viewAILog(vp); break;
+                case 'tech': vp.innerHTML = topContext; this.viewTech(vp); break;
+                case 'resolutions': vp.innerHTML = topContext; this.viewResolutions(vp); break;
+                case 'company': vp.innerHTML = topContext; this.viewCompany(vp); break;
+                default: {
+                    vp.innerHTML = topContext;
+                    this.viewDashboard(vp);
+                    break;
+                }
             }
+        } catch (err) {
+            console.error('[ui.render]', err);
+            vp.innerHTML = topContext + '<div class="terminal-border bg-red-950/60 border border-red-500 p-4 text-xs text-red-200 font-mono">⚠️ Error al renderizar esta vista. Recarga o cambia de pestaña.</div>';
         }
         this.updateHUD();
         this.updateNavScrollHint();
@@ -4710,6 +4718,11 @@ const ui = {
         const lockBadge = this.getDeliverableLockBadgeHtml(docKey, co, doc);
         const templateBtn = this.renderDocTemplateBtn(docKey, '📄 Ver Plantilla Docente');
         const rubric = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[def.subject]) ? RUBRIC_CONFIG[def.subject] : null;
+        const critInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(docKey) : null;
+        const hasStructRubric = critInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(critInfo.subject, critInfo.critId));
+        const hasBreakdown = critInfo && Boolean(co.grades?.[critInfo.subject]?.rubricBreakdowns?.[critInfo.critId]);
+        const extRubricRaw = (typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(docKey) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(def.subject) : '');
+        const extRubricHref = extRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(extRubricRaw) ? this.getGoogleViewUrl(extRubricRaw) : extRubricRaw) : '';
         const criteriaHtml = rubric && rubric.criteria ? rubric.criteria.map(c => `
             <li class="flex justify-between items-center py-1 border-b border-slate-800/80 last:border-0">
                 <span class="text-slate-200">${this.escapeHTML(c.name)}</span>
@@ -4787,6 +4800,8 @@ const ui = {
                     <div class="pt-1 flex items-center gap-2 flex-wrap">
                         ${lockBadge}
                         ${templateBtn}
+                        ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(coId)}', '${this.escapeAttr(critInfo.subject)}', '${this.escapeAttr(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${hasBreakdown ? '📊 Ver Desglose de Nota (Rúbrica)' : '📋 Ver Rúbrica Detallada del Profesorado'}</button>` : ''}
+                        ${extRubricHref ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
                     </div>
                     <p class="text-white font-bold uppercase text-xs sm:text-sm pt-1">${this.escapeHTML(def.name)}</p>
                     <p class="text-slate-300 text-xs uppercase">Departamento Responsable: <strong class="text-mars-yellow">${this.escapeHTML(def.role.replace('_',' '))}</strong> | Límite: <strong>${this.escapeHTML(dlDate.replace('T', ' '))}</strong></p>
@@ -4795,11 +4810,18 @@ const ui = {
                     <p class="text-mars-yellow font-bold uppercase text-xs mb-2 border-b border-slate-800 pb-1">Estado de Entrega Cloud</p>
                     ${deliveryStatusHtml}
                 </div>
-                ${criteriaHtml ? `
+                ${criteriaHtml ? (hasStructRubric ? `
+                <details class="bg-slate-900/80 border border-slate-800 p-3 group">
+                    <summary class="cursor-pointer min-h-[44px] flex items-center justify-between text-mars-cyan font-bold uppercase text-xs select-none">
+                        <span>Resumen de pesos de ${this.escapeHTML(rubric.name)}</span>
+                        <span class="font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+                    </summary>
+                    <ul class="space-y-1 text-xs mt-2 pt-2 border-t border-slate-800">${criteriaHtml}</ul>
+                </details>` : `
                 <div class="bg-slate-900/80 border border-slate-800 p-3">
                     <p class="text-mars-cyan font-bold uppercase text-xs mb-1.5 border-b border-slate-800 pb-1">Rúbrica Oficial de ${this.escapeHTML(rubric.name)}</p>
                     <ul class="space-y-1 text-xs">${criteriaHtml}</ul>
-                </div>` : ''}
+                </div>`) : ''}
             </div>
         `;
         this.openDrawer(`INSPECCIÓN DE HITO // ${def.shortName || def.name}`, bodyHtml);
