@@ -572,7 +572,7 @@ Object.assign(ui, {
                     const feeToPay = isResub ? resubFee : initFee;
 
                     let aesaTrackerIdx = 0;
-                    if (aesaSt === 'APROBADA') aesaTrackerIdx = 3;
+                    if (aesaSt === 'APROBADA') aesaTrackerIdx = 4;
                     else if (aesaSt === 'PENDIENTE_DOCENTE') aesaTrackerIdx = 3;
                     else if (isAesaUnlocked) aesaTrackerIdx = 2;
                     else if (isPrelimPendingCeo) aesaTrackerIdx = 1;

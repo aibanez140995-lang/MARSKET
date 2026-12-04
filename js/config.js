@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.102) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.103) ---
 
-const APP_VERSION = "2.0.102";
+const APP_VERSION = "2.0.103";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.103",
+      date: "2026-12-04",
+      title: "Ficha '👁️ Ver corrección' en PDF, Plantilla CSV de Rúbricas y Fix Stepper AESA",
+      highlights: [
+        "Botón '👁️ Ver corrección' en cada criterio ya evaluado (y botón '⬇️ PDF Nota' dentro del Visor Split-Screen): muestra el desglose completo por subcriterios, niveles, bonus y observaciones, con descarga en informe PDF A4 fondo blanco.",
+        "Plantilla CSV descargable ('📥 Descargar plantilla CSV') y carga directa de archivo ('📂 Subir archivo CSV') dentro del Editor de Rúbricas, compatible con Excel y Google Sheets en español.",
+        "Corrección visual en Licencia de Vuelo AESA (DOC_14): al ser aprobada por Coordinación, el paso 4 del stepper ahora se marca en verde con ✓."
+      ]
+    },
     {
       version: "2.0.102",
       date: "2026-12-03",
