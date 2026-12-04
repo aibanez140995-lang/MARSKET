@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.104
+// Versión: v2.0.105
 
 declare(strict_types=1);
 
@@ -832,6 +832,142 @@ try {
         header('Content-Length: ' . filesize($fullPath));
         if ($method === 'HEAD') { exit; }
         readfile($fullPath);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0. ENDPOINT ATÓMICO: POST /api/config/structured-rubric (Bug #6)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'config/structured-rubric') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized'])) {
+            http_response_code(401);
+            echo json_encode(['error' => 'UNAUTHORIZED', 'message' => 'Sesión docente no válida o caducada.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $rawBody = file_get_contents('php://input');
+        $body = json_decode((string)$rawBody, true);
+        if (!is_array($body)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_JSON', 'message' => 'Cuerpo JSON inválido.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $subject = strtoupper(trim((string)($body['subject'] ?? '')));
+        $critId = trim((string)($body['critId'] ?? ''));
+        if (!in_array($subject, ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'], true)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_SUBJECT', 'message' => 'Asignatura no válida.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if (!preg_match('/^[a-zA-Z0-9_-]{1,24}$/', $critId)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_CRIT_ID', 'message' => 'Identificador de criterio no válido.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $isCoord = !empty($auth['isCoordinator']);
+        $teacherRoleUpper = strtoupper(trim((string)($auth['role'] ?? '')));
+        if (!$isCoord && $teacherRoleUpper !== 'DOCENTE' && $teacherRoleUpper !== $subject) {
+            http_response_code(403);
+            echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Sin permiso para editar la rúbrica de esta asignatura.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $rawItems = $body['items'] ?? null;
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            http_response_code(400);
+            echo json_encode(['error' => 'EMPTY_ITEMS', 'message' => 'La rúbrica debe tener al menos una fila.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $safeSlice = function (string $s, int $len): string {
+            return function_exists('mb_substr') ? mb_substr($s, 0, $len, 'UTF-8') : substr($s, 0, $len);
+        };
+        $cleanItems = [];
+        $baseSum = 0.0;
+        foreach (array_slice($rawItems, 0, 15) as $idx => $it) {
+            if (!is_array($it)) continue;
+            $itTitle = $safeSlice(trim((string)($it['title'] ?? '')), 120);
+            if ($itTitle === '') {
+                http_response_code(400);
+                echo json_encode(['error' => 'EMPTY_ITEM_TITLE', 'message' => 'Todos los criterios deben tener título.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $isBonus = !empty($it['isBonus']);
+            $wPct = $isBonus ? 0.0 : max(0.0, min(100.0, (float)($it['weightPct'] ?? 0)));
+            if (!$isBonus) $baseSum += $wPct;
+            $lv = is_array($it['levels'] ?? null) ? $it['levels'] : [];
+            $cleanItems[] = [
+                'id' => substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($it['id'] ?? ('it_' . ($idx + 1)))), 0, 32) ?: ('it_' . ($idx + 1)),
+                'title' => $itTitle,
+                'weightPct' => $wPct,
+                'isBonus' => $isBonus,
+                'bonusMaxPts' => max(0.0, min(10.0, (float)($it['bonusMaxPts'] ?? 1))),
+                'levels' => [
+                    'l1' => $safeSlice(trim((string)($lv['l1'] ?? '')), 400),
+                    'l2' => $safeSlice(trim((string)($lv['l2'] ?? '')), 400),
+                    'l3' => $safeSlice(trim((string)($lv['l3'] ?? '')), 400),
+                    'l4' => $safeSlice(trim((string)($lv['l4'] ?? '')), 400)
+                ]
+            ];
+        }
+        if (abs($baseSum - 100.0) > 0.05) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_WEIGHT_SUM', 'message' => 'Los criterios base suman ' . round($baseSum, 1) . '%. Deben sumar 100%.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt->fetch();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+        if (!isset($currentState['config']['structuredRubrics']) || !is_array($currentState['config']['structuredRubrics'])) {
+            $currentState['config']['structuredRubrics'] = [];
+        }
+
+        $rKey = $subject . ':' . $critId;
+        $prevVer = (int)($currentState['config']['structuredRubrics'][$rKey]['version'] ?? 0);
+        $nextVer = max($prevVer + 1, (int)($body['version'] ?? 1));
+        $nowMs = (int)round(microtime(true) * 1000);
+        $cleanTitle = $safeSlice(trim((string)($body['title'] ?? ('Rúbrica ' . $rKey))), 140);
+        $savedRubric = [
+            'version' => $nextVer,
+            'title' => $cleanTitle,
+            'updatedAt' => $nowMs,
+            'updatedBy' => substr($teacherRoleUpper ?: 'DOCENTE', 0, 32),
+            'items' => $cleanItems
+        ];
+        $currentState['config']['structuredRubrics'][$rKey] = $savedRubric;
+        $currentState['config']['updatedAt'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+        $currentState['lastUpdated'] = $nowMs;
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
+        $saveStmt->execute([':data' => $jsonString]);
+        commitTx($pdo);
+
+        $savedScope = $isCoord ? 'coord' : 'teacher';
+        $savedETag = 'W/"v-' . $currentState['version'] . '-' . $nowMs . '-' . $savedScope . '"';
+        header('ETag: ' . $savedETag);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode([
+            'success' => true,
+            'ok' => true,
+            'key' => $rKey,
+            'rubric' => $savedRubric,
+            'version' => $currentState['version'],
+            'configUpdatedAt' => $nowMs,
+            'sharedUpdatedAt' => $nowMs,
+            'etag' => $savedETag
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -1792,6 +1928,9 @@ try {
                                     if (!$lDel || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT)) {
                                         $incCo['deliverables'][$dKey] = $sDel;
                                     }
+                                    if (!empty($sDel['firstDeliveredAt']) && is_array($incCo['deliverables'][$dKey] ?? null) && empty($incCo['deliverables'][$dKey]['firstDeliveredAt'])) {
+                                        $incCo['deliverables'][$dKey]['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
+                                    }
                                 }
                             }
                             // Proteger Notas de Prensa DOC_15 (devoluciones docentes y portadas Nano Banana)
@@ -2640,6 +2779,9 @@ try {
                                 if (!$lDel || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT)) {
                                     $co['deliverables'][$dKey] = $sDel;
                                 }
+                                if (!empty($sDel['firstDeliveredAt']) && is_array($co['deliverables'][$dKey] ?? null) && empty($co['deliverables'][$dKey]['firstDeliveredAt'])) {
+                                    $co['deliverables'][$dKey]['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
+                                }
                             }
                         }
                         // Preservar Notas de Prensa DOC_15
@@ -3149,6 +3291,11 @@ try {
                         'returnByTeacher' => !empty($inner['returnByTeacher']),
                         'updatedAt' => $monoDelivIso
                     ];
+                    if (!empty($existingDoc['firstDeliveredAt'])) {
+                        $newDelivObj['firstDeliveredAt'] = $existingDoc['firstDeliveredAt'];
+                    } elseif ($status === 'DELIVERED_TO_TEACHER') {
+                        $newDelivObj['firstDeliveredAt'] = $monoDelivIso;
+                    }
                     if ($status === 'DELIVERED_TO_TEACHER' && (!empty($inner['resubmittedAfterTeacherReturn']) || $prevTeacherReturned)) {
                         $newDelivObj['resubmittedAfterTeacherReturn'] = true;
                         $newDelivObj['resubmittedAt'] = !empty($inner['resubmittedAt']) ? (string)$inner['resubmittedAt'] : $monoDelivIso;
@@ -3196,6 +3343,9 @@ try {
                         $currentDoc = ['driveUrl' => $currentDoc, 'status' => 'DELIVERED_TO_TEACHER', 'updatedAt' => $monoIso];
                     } else {
                         $currentDoc['status'] = 'DELIVERED_TO_TEACHER';
+                        if (empty($currentDoc['firstDeliveredAt'])) {
+                            $currentDoc['firstDeliveredAt'] = $monoIso;
+                        }
                         unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned']);
                         $currentDoc['updatedAt'] = $monoIso;
                     }
@@ -3228,6 +3378,9 @@ try {
                             $currentDoc['driveUrl'] = $newUrl;
                         }
                         $currentDoc['status'] = 'DELIVERED_TO_TEACHER';
+                        if (empty($currentDoc['firstDeliveredAt'])) {
+                            $currentDoc['firstDeliveredAt'] = $monoIso;
+                        }
                         $currentDoc['resubmittedAfterTeacherReturn'] = true;
                         $currentDoc['resubmittedAt'] = $monoIso;
                         $currentDoc['updatedAt'] = $monoIso;

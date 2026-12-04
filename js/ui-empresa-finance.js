@@ -1812,6 +1812,13 @@ Object.assign(ui, {
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- Columna Principal: Balance, KPIs y Ledger Inmutable -->
             <div class="lg:col-span-12 space-y-6">
+                <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-green flex items-center gap-3.5 min-w-0">
+                    ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-mono text-mars-green uppercase tracking-widest block">DIRECCIÓN FINANCIERA // TESORERÍA</span>
+                        <h2 class="font-orbitron text-white text-base sm:text-xl font-black uppercase truncate">${this.escapeHTML(co.name)}</h2>
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="terminal-border bg-mars-card p-4 border-t-4 ${freeBalFin <= 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
                         <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">${freeBalFin <= 0 ? '⚠️ Saldo Libre Real (Crítico)' : 'Saldo Libre Real'}</span>

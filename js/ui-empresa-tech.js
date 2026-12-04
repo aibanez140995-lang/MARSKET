@@ -827,12 +827,15 @@ Object.assign(ui, {
             ${!canEditWorkshop ? `<div class="bg-slate-950 border border-slate-700 p-3 text-xs font-mono text-slate-300 rounded">🔒 Vista de solo lectura: La edición del BOM, ventas B2B y envíos de Hoja de Taller corresponden al Dpto. Técnico (I+D).</div>` : ''}
             <!-- Cabecera Taller -->
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
-                    <h2 class="font-orbitron text-mars-yellow text-lg sm:text-xl uppercase tracking-tighter flex items-center gap-2">
-                        <span>🔧 Taller y Lista de Piezas del Cohete (BOM)</span>
-                        <span class="text-[10px] font-mono text-mars-yellow bg-mars-yellow/10 px-2 py-0.5 border border-mars-yellow/40 uppercase">Dpto. Técnico</span>
-                    </h2>
-                    <p class="text-xs text-slate-300 uppercase mt-1">Selecciona las piezas que integran el cohete final (BOM), vende excedentes en Mercado B2B y envía la Hoja de Taller.</p>
+                <div class="flex items-center gap-3.5 min-w-0">
+                    ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                    <div class="min-w-0">
+                        <h2 class="font-orbitron text-mars-yellow text-lg sm:text-xl uppercase tracking-tighter flex items-center gap-2 flex-wrap">
+                            <span>🔧 Taller y Lista de Piezas del Cohete (BOM)</span>
+                            <span class="text-[10px] font-mono text-mars-yellow bg-mars-yellow/10 px-2 py-0.5 border border-mars-yellow/40 uppercase">Dpto. Técnico · ${this.escapeHTML(co.name)}</span>
+                        </h2>
+                        <p class="text-xs text-slate-300 uppercase mt-1">Selecciona las piezas que integran el cohete final (BOM), vende excedentes en Mercado B2B y envía la Hoja de Taller.</p>
+                    </div>
                 </div>
                 <div class="flex items-center gap-2 text-xs font-mono font-bold flex-wrap">
                     ${(() => {

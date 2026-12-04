@@ -1293,6 +1293,8 @@ Object.assign(ui, {
             const guideTestHref = guideVal ? (this.isDocsEditorUrl && this.isDocsEditorUrl(guideVal) ? this.getGoogleViewUrl(guideVal) : guideVal) : '';
             const rubricVal = (this.getDeliverableRubricUrl ? this.getDeliverableRubricUrl(d.key) : (sched.rubricUrl || '')) || '';
             const rubricTestHref = rubricVal ? (this.isDocsEditorUrl && this.isDocsEditorUrl(rubricVal) ? this.getGoogleViewUrl(rubricVal) : rubricVal) : '';
+            const critInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(d.key) : null;
+            const structRubric = critInfo && typeof this.getStructuredRubric === 'function' ? this.getStructuredRubric(critInfo.subject, critInfo.critId) : null;
             const canEdit = isCoord || (state.user && state.user.admin && (d.subject === (state.user.role || '') || state.user.role === 'DOCENTE'));
 
             return `
@@ -1302,7 +1304,8 @@ Object.assign(ui, {
                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-cyan/10 text-mars-cyan border border-mars-cyan/40">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             ${guideVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/15 text-mars-green border border-mars-green/50 rounded">📄 Plantilla Activa</span>` : `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin plantilla</span>`}
-                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-950/70 text-indigo-300 border border-indigo-400/50 rounded">📋 Rúbrica Activa</span>` : ''}
+                            ${structRubric ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/80 text-mars-cyan border border-mars-cyan/60 rounded">📊 Rúbrica CSV activa (v${Number(structRubric.version || 1)})</span>` : (critInfo ? `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin rúbrica CSV</span>` : '')}
+                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-950/70 text-indigo-300 border border-indigo-400/50 rounded">📋 Drive</span>` : ''}
                             <span class="text-[10px] text-slate-400 font-mono uppercase">${this.escapeHTML(d.key)}</span>
                         </div>
                     </div>
@@ -1324,6 +1327,15 @@ Object.assign(ui, {
                     <label for="sched-rubric-${this.escapeHTML(d.key)}" class="text-[10px] text-indigo-300 uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
                     <input type="url" id="sched-rubric-${this.escapeHTML(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-indigo-300 font-mono outline-none focus:border-indigo-400 disabled:opacity-50">
                 </div>
+                ${(critInfo && canEdit) ? `
+                <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
+                    <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan block">📊 Rúbrica Interactiva CSV (Prioritaria)</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeAttr(d.key)}')" class="min-h-[44px] flex-1 bg-indigo-950/70 hover:bg-indigo-400 hover:text-black border border-indigo-400/60 text-indigo-200 text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
+                        <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(critInfo.subject)}', '${this.escapeAttr(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
+                        <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors" title="Descargar Plantilla CSV">📥 Plantilla</button>
+                    </div>
+                </div>` : ''}
                 <div class="pt-1.5 border-t border-slate-800 space-y-2">
                     <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeHTML(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
                         <span>🗂️ Fase Actual: FASE ${this.escapeHTML(currPhase)}</span>
@@ -1364,6 +1376,7 @@ Object.assign(ui, {
 
         return `
         <div class="space-y-6">
+            <input type="file" id="cronograma-rubric-csv-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.handleCronogramaCsvUpload(this)">
             ${isCoord && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">

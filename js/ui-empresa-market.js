@@ -189,9 +189,12 @@ Object.assign(ui, {
 
         let header = `
         <div class="terminal-border bg-mars-card p-4 sm:p-5 mb-4 border-t-4 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div>
-                <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Catálogo Aeroespacial (B2C)</h2>
-                <p class="text-xs text-slate-300 uppercase mt-1">Suministro oficial regulado en €v.</p>
+            <div class="flex items-center gap-3.5 min-w-0">
+                ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                <div class="min-w-0">
+                    <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Catálogo Aeroespacial (B2C) · ${this.escapeHTML(co.name)}</h2>
+                    <p class="text-xs text-slate-300 uppercase mt-1">Suministro oficial regulado en €v.</p>
+                </div>
             </div>
         </div>`;
 

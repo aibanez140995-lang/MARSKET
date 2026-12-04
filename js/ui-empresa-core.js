@@ -1673,32 +1673,34 @@ Object.assign(ui, {
                         const deptRole = def.role === 'FINANZAS' ? 'FINANZAS (ECO)' : def.role === 'TECNICO' ? 'TÉCNICO (FYQ)' : def.role === 'MARKETING' ? 'MARKETING (LYE)' : (def.role === 'OPERACIONES_IA' || def.role === 'OPERACIONES') ? 'OPERACIONES IA (LYE)' : def.role;
                         const shortDeptName = def.role === 'FINANZAS' ? 'FINANZAS' : def.role === 'TECNICO' ? 'TÉCNICO' : def.role === 'MARKETING' ? 'MARKETING' : (def.role === 'OPERACIONES_IA' || def.role === 'OPERACIONES') ? 'OPERACIONES' : def.role;
 
-                        let cardBorder = 'border-slate-800 bg-black/40 hover:border-slate-700';
+                        const urg = this.getDeliverableUrgencyStyle(def, doc, co);
+                        let cardBorder = urg.cardClass;
                         let badgeHtml = `<span class="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/60 text-slate-300 border border-slate-700">👉 Turno: ${this.escapeHTML(shortDeptName)}</span>`;
 
                         if (isSubmittedCeo) {
-                            cardBorder = 'border-amber-400/80 bg-amber-950/30 ring-1 ring-amber-400/50';
                             badgeHtml = '<span style="background-color: #f59e0b !important; color: #000000 !important; font-weight: 900 !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-orbitron">🚨 Turno: CEO</span>';
                         } else if (isReturned) {
-                            cardBorder = 'border-red-500/80 bg-red-950/30';
                             badgeHtml = doc?.returnByTeacher
                                 ? '<span style="background-color: #ef4444 !important; color: #ffffff !important; font-weight: 900 !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">🚨 Subsanar</span>'
                                 : `<span style="background-color: #ef4444 !important; color: #ffffff !important; font-weight: 900 !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">↩️ ${this.escapeHTML(shortDeptName)}</span>`;
                         } else if (isDelivered) {
-                            cardBorder = 'border-slate-700 bg-black/50';
-                            badgeHtml = '<span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">🏛️ En Claustro</span>';
+                            badgeHtml = urg.tone === 'DELIVERED_LATE'
+                                ? '<span style="background-color: rgba(244, 63, 94, 0.18) !important; border: 1px solid #fb7185 !important; color: #fecdd3 !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">⚠️ Fuera de plazo</span>'
+                                : '<span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">🏛️ En Claustro</span>';
                         }
+                        const showUrgLine = (urg.tone === 'OVERDUE' || urg.tone === 'URGENT' || urg.tone === 'SOON' || urg.tone === 'DELIVERED_LATE') && urg.label;
 
                         return `
                         <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeAttr(co.id || state.user.coId)}', '${this.escapeAttr(def.key)}')" class="terminal-border p-2.5 border rounded ${cardBorder} cursor-pointer transition-all hover:scale-[1.01] flex flex-col justify-between text-left w-full min-h-[44px]">
                             <div class="w-full">
                                 <div class="flex justify-between items-start gap-1 mb-1">
                                     <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase tracking-wider truncate">${this.escapeHTML(deptRole)}</span>
-                                    <span class="text-[11px] font-mono text-slate-400 shrink-0">${this.escapeHTML(shortDl)}</span>
+                                    <span class="text-[11px] font-mono ${showUrgLine ? urg.textClass : 'text-slate-400'} shrink-0">${this.escapeHTML(shortDl)}</span>
                                 </div>
-                                <h4 class="text-xs font-bold text-white uppercase line-clamp-2 leading-snug mb-2" title="${this.escapeHTML(def.name)}">
+                                <h4 class="text-xs font-bold text-white uppercase line-clamp-2 leading-snug mb-1" title="${this.escapeHTML(def.name)}">
                                     ${this.escapeHTML(def.shortName || def.name)}
                                 </h4>
+                                ${showUrgLine ? `<div class="text-[10px] font-mono ${urg.textClass} mb-1.5">${this.escapeHTML(urg.label)}</div>` : '<div class="mb-1.5"></div>'}
                             </div>
                             <div class="flex justify-between items-center pt-2 border-t border-slate-800/60 mt-1 w-full gap-1">
                                 ${badgeHtml}
@@ -1753,11 +1755,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-mars-border pb-4">
                     <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                        ${(() => {
-                            const hasApprovedLogo = co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
-                            const logoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
-                            return `<img src="${logoSrc}" alt="Logo ${this.escapeAttr(co.name)}" onerror="this.onerror=null;this.src='logo.png';" class="w-16 h-16 sm:w-20 sm:h-20 rounded-lg border border-mars-cyan/40 bg-black/60 p-1.5 object-contain shrink-0">`;
-                        })()}
+                        ${this.renderCompanyLogoHtml(co, 'w-16 h-16 sm:w-20 sm:h-20')}
                         <div class="min-w-0">
                             <div class="flex items-center gap-2.5 mb-1.5 flex-wrap">
                                 <span class="px-2.5 py-0.5 text-xs font-black uppercase bg-mars-cyan/20 border border-mars-cyan text-mars-cyan">
@@ -1813,15 +1811,19 @@ Object.assign(ui, {
                             try { shortDl = new Date(dlDateStr).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }); }
                             catch (_) { shortDl = dlDateStr.slice(0, 10); }
                         }
+                        const urg = this.getDeliverableUrgencyStyle(def, doc, co);
                         const shortDept = def.role === 'FINANZAS' ? 'FIN' : def.role === 'TECNICO' ? 'TÉC' : def.role === 'MARKETING' ? 'MKT' : (def.role === 'OPERACIONES_IA' || def.role === 'OPERACIONES') ? 'OPS' : def.role;
                         return `
-                        <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeAttr(co.id || state.user.coId)}', '${this.escapeAttr(def.key)}')" class="w-full min-h-[44px] px-3 py-2 bg-black/60 hover:bg-slate-900 border border-slate-800 hover:border-mars-cyan/60 rounded flex items-center justify-between gap-2 text-left text-xs transition-colors">
+                        <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeAttr(co.id || state.user.coId)}', '${this.escapeAttr(def.key)}')" class="w-full min-h-[44px] px-3 py-2 hover:bg-slate-900 border ${urg.rowClass} hover:border-mars-cyan/60 rounded flex items-center justify-between gap-2 text-left text-xs transition-colors">
                             <span class="flex items-center gap-2 min-w-0">
                                 <span class="shrink-0">${icon}</span>
                                 <span class="text-white font-bold uppercase truncate">${this.escapeHTML(def.shortName || def.name)}</span>
                                 <span class="text-[10px] font-mono text-mars-cyan shrink-0">[${this.escapeHTML(shortDept)}]</span>
                             </span>
-                            <span class="text-[11px] font-mono text-slate-400 shrink-0">${this.escapeHTML(shortDl)} ➔</span>
+                            <span class="text-[11px] font-mono shrink-0 flex items-center gap-2">
+                                ${urg.label ? `<span class="${urg.textClass} hidden sm:inline">${this.escapeHTML(urg.label)}</span>` : ''}
+                                <span class="text-slate-400">${this.escapeHTML(shortDl)} ➔</span>
+                            </span>
                         </button>`;
                     }).join('')}
                 </div>
@@ -2153,8 +2155,11 @@ Object.assign(ui, {
                 const isWorkshopWork = (st === 'EN_TALLER_OPERARIO');
 
                 let dlStatus;
+                const urg = this.getDeliverableUrgencyStyle(def, docObj, co);
                 if (isDelivered) {
-                    dlStatus = { text: "✓ EN REGLA", class: "bg-mars-green/20 text-mars-green border border-mars-green/50 font-bold", status: 'DELIVERED' };
+                    dlStatus = urg.tone === 'DELIVERED_LATE'
+                        ? { text: "⚠️ ENTREGADO CON RETRASO", class: "bg-rose-950/60 text-rose-200 border border-rose-400/60 font-bold", status: 'DELIVERED_LATE' }
+                        : { text: "✓ EN REGLA", class: "bg-mars-green/20 text-mars-green border border-mars-green/50 font-bold", status: 'DELIVERED' };
                 } else if (isSubmittedCeo) {
                     dlStatus = { text: "🟡 EN REVISIÓN CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/50 font-bold", status: 'PENDING_CEO' };
                 } else if (isReturned) {
@@ -2226,7 +2231,7 @@ Object.assign(ui, {
                     stepperHtml += `
                     <div class="mt-2 flex flex-wrap justify-end gap-2">
                         ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(cardCritInfo.subject)}', '${this.escapeAttr(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
-                        ${cardRubricHref ? `<a href="${encodeURI(cardRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
+                        ${(!cardHasStruct && cardRubricHref) ? `<a href="${encodeURI(cardRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
                     </div>`;
                 }
 
@@ -2361,7 +2366,7 @@ Object.assign(ui, {
                 }
 
                 return `
-                <div class="terminal-border bg-mars-card p-4 sm:p-5 border-l-4 ${isReturned ? 'border-l-red-500' : (isDelivered ? 'border-l-mars-green' : 'border-l-mars-cyan')} mb-4 space-y-3">
+                <div class="terminal-border p-4 sm:p-5 border border-l-4 ${urg.cardClass} ${isReturned ? 'border-l-red-500' : (isDelivered ? (urg.tone === 'DELIVERED_LATE' ? 'border-l-rose-400' : 'border-l-mars-green') : (urg.tone === 'OVERDUE' ? 'border-l-red-500' : (urg.tone === 'URGENT' || urg.tone === 'SOON' ? 'border-l-amber-400' : 'border-l-mars-cyan')))} mb-4 space-y-3">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-cyan text-mars-cyan">FASE ${ui.getDeliverablePhase ? ui.getDeliverablePhase(def.key) : (def.phase || 'I')}</span>

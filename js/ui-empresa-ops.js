@@ -187,12 +187,15 @@ Object.assign(ui, {
         const ordersPanelHtml = `
         <div id="ops-orders-tracking-panel" class="mt-6 terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-green">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-3">
-                <div class="min-w-0 flex-1">
-                    <h2 class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter flex items-center gap-2">
-                        <span>📦 Compras Físicas y Ensamble en Taller</span>
-                        <span class="text-[10px] font-mono text-mars-green bg-mars-green/10 px-2 py-0.5 border border-mars-green/30 font-bold">${approvedOrders.length} LISTAS</span>
-                    </h2>
-                    <p class="text-xs text-slate-300 uppercase mt-0.5">Control de componentes autorizados por Finanzas para adquisición real y montaje.</p>
+                <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                    ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                    <div class="min-w-0 flex-1">
+                        <h2 class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter flex items-center gap-2 flex-wrap">
+                            <span>📦 Compras Físicas y Ensamble en Taller</span>
+                            <span class="text-[10px] font-mono text-mars-green bg-mars-green/10 px-2 py-0.5 border border-mars-green/30 font-bold">${approvedOrders.length} LISTAS</span>
+                        </h2>
+                        <p class="text-xs text-slate-300 uppercase mt-0.5">${this.escapeHTML(co.name)} · Control de componentes autorizados por Finanzas para adquisición real y montaje.</p>
+                    </div>
                 </div>
                 <button type="button" onclick="ui.navigate('orders')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3.5 py-2 bg-black border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs transition-colors flex items-center gap-2 whitespace-normal sm:whitespace-nowrap leading-tight text-center">
                     <span>📡 Seguimiento Completo de Órdenes ↗</span>

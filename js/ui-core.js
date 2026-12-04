@@ -1343,6 +1343,101 @@ const ui = {
         };
     },
 
+    getDeliverableUrgencyStyle(def, doc, co) {
+        const sched = (state.data?.config?.deliverableSchedule && def?.key && state.data.config.deliverableSchedule[def.key]) || {};
+        const dlDateStr = sched.deadline || (state.data?.config?.deadlines && def?.key && state.data.config.deadlines[def.key]) || def?.defaultDate || '';
+        const st = doc && typeof doc === 'object' ? doc.status : null;
+
+        if (st === 'SUBMITTED_TO_CEO') {
+            return {
+                tone: 'PENDING_CEO',
+                cardClass: 'border-amber-400/80 bg-amber-950/30 ring-1 ring-amber-400/50',
+                rowClass: 'border-amber-500/50 bg-amber-950/25',
+                label: '🟡 En Visado CEO',
+                textClass: 'text-amber-300'
+            };
+        }
+        if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
+            return {
+                tone: 'RETURNED',
+                cardClass: 'border-red-500/80 bg-red-950/30',
+                rowClass: 'border-red-500/50 bg-red-950/25',
+                label: '🔴 Subsanar',
+                textClass: 'text-red-300'
+            };
+        }
+        if (st === 'DELIVERED_TO_TEACHER') {
+            const firstTs = doc?.firstDeliveredAt ? new Date(doc.firstDeliveredAt).getTime() : NaN;
+            const dlTs = dlDateStr ? new Date(dlDateStr).getTime() : NaN;
+            if (Number.isFinite(firstTs) && Number.isFinite(dlTs) && firstTs > dlTs) {
+                return {
+                    tone: 'DELIVERED_LATE',
+                    cardClass: 'border-rose-400/50 bg-rose-950/25',
+                    rowClass: 'border-rose-400/40 bg-rose-950/20',
+                    label: '⚠️ Entregado con retraso',
+                    textClass: 'text-rose-300'
+                };
+            }
+            return {
+                tone: 'DELIVERED_OK',
+                cardClass: 'border-emerald-500/40 bg-emerald-950/15',
+                rowClass: 'border-emerald-500/35 bg-emerald-950/15',
+                label: '✓ En plazo',
+                textClass: 'text-emerald-300'
+            };
+        }
+        if (dlDateStr) {
+            const dlTs = new Date(dlDateStr).getTime();
+            if (Number.isFinite(dlTs)) {
+                const diffDays = (dlTs - Date.now()) / (1000 * 60 * 60 * 24);
+                if (diffDays < 0) {
+                    const daysLate = Math.max(1, Math.floor(-diffDays));
+                    return {
+                        tone: 'OVERDUE',
+                        cardClass: 'border-red-500 bg-red-950/55 ring-1 ring-red-500/60',
+                        rowClass: 'border-red-500/70 bg-red-950/40',
+                        label: `🚨 Vencido hace ${daysLate} d`,
+                        textClass: 'text-red-300 font-black'
+                    };
+                }
+                if (diffDays <= 3) {
+                    const daysLeft = Math.max(1, Math.ceil(diffDays));
+                    return {
+                        tone: 'URGENT',
+                        cardClass: 'border-amber-400 bg-amber-950/45 ring-1 ring-amber-400/50',
+                        rowClass: 'border-amber-400/65 bg-amber-950/30',
+                        label: `⏰ Quedan ${daysLeft} d`,
+                        textClass: 'text-amber-300 font-bold'
+                    };
+                }
+                if (diffDays <= 7) {
+                    const daysLeft = Math.ceil(diffDays);
+                    return {
+                        tone: 'SOON',
+                        cardClass: 'border-amber-500/45 bg-amber-950/20',
+                        rowClass: 'border-amber-500/35 bg-amber-950/15',
+                        label: `⏳ Quedan ${daysLeft} d`,
+                        textClass: 'text-amber-200'
+                    };
+                }
+            }
+        }
+        return {
+            tone: 'NORMAL',
+            cardClass: 'border-slate-800 bg-black/40 hover:border-slate-700',
+            rowClass: 'border-slate-800 bg-black/60',
+            label: '',
+            textClass: 'text-slate-400'
+        };
+    },
+
+    renderCompanyLogoHtml(co, sizeClass = 'w-14 h-14 sm:w-16 sm:h-16') {
+        const hasApprovedLogo = co && co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+        const logoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
+        const altName = this.escapeAttr((co && co.name) ? co.name : 'MARS-KET');
+        return `<img src="${logoSrc}" alt="Logo ${altName}" onerror="this.onerror=null;this.src='logo.png';" class="${sizeClass} rounded-lg border border-mars-cyan/40 bg-black/60 p-1.5 object-contain shrink-0">`;
+    },
+
     initTextZoom() {
         if (typeof window === 'undefined' || !window.localStorage) return;
         const currentZoom = localStorage.getItem('marsket_text_zoom') || 'normal';
@@ -4801,7 +4896,7 @@ const ui = {
                         ${lockBadge}
                         ${templateBtn}
                         ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(coId)}', '${this.escapeAttr(critInfo.subject)}', '${this.escapeAttr(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${hasBreakdown ? '📊 Ver Desglose de Nota (Rúbrica)' : '📋 Ver Rúbrica Detallada del Profesorado'}</button>` : ''}
-                        ${extRubricHref ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
+                        ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
                     </div>
                     <p class="text-white font-bold uppercase text-xs sm:text-sm pt-1">${this.escapeHTML(def.name)}</p>
                     <p class="text-slate-300 text-xs uppercase">Departamento Responsable: <strong class="text-mars-yellow">${this.escapeHTML(def.role.replace('_',' '))}</strong> | Límite: <strong>${this.escapeHTML(dlDate.replace('T', ' '))}</strong></p>

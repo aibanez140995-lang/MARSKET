@@ -1582,12 +1582,15 @@ Object.assign(ui, {
             <div class="lg:col-span-6 space-y-6 w-full overflow-hidden">
                 <!-- Bloque Oficial Registro Mercantil // Aprobación Slogan Corporativo -->
                 <div id="brand-slogan-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-magenta w-full">
-                    <div class="border-b border-mars-border pb-3 mb-4">
-                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-                            <span class="text-[10px] font-mono text-mars-cyan tracking-widest uppercase">REGISTRO MERCANTIL // SOLICITUD DE APROBACIÓN DE SLOGAN CORPORATIVO</span>
-                            <span class="text-[10px] font-bold px-2 py-0.5 uppercase ${estadoActual==='APROBADO'?'bg-mars-green/20 text-mars-green border border-mars-green':(estadoActual==='SIN_PROPUESTA'?'bg-slate-800 text-mars-cyan border border-mars-cyan/50':'bg-mars-yellow/20 text-mars-yellow border border-mars-yellow')}">${this.escapeHTML(estadoBadgeLabel)}</span>
+                    <div class="border-b border-mars-border pb-3 mb-4 flex items-center gap-3.5 min-w-0">
+                        ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
+                                <span class="text-[10px] font-mono text-mars-cyan tracking-widest uppercase">REGISTRO MERCANTIL // SOLICITUD DE APROBACIÓN DE SLOGAN CORPORATIVO</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 uppercase ${estadoActual==='APROBADO'?'bg-mars-green/20 text-mars-green border border-mars-green':(estadoActual==='SIN_PROPUESTA'?'bg-slate-800 text-mars-cyan border border-mars-cyan/50':'bg-mars-yellow/20 text-mars-yellow border border-mars-yellow')}">${this.escapeHTML(estadoBadgeLabel)}</span>
+                            </div>
+                            <h2 class="font-orbitron text-white text-xs sm:text-sm font-bold uppercase break-words">EXPEDIENTE: ${this.escapeHTML(expId)} | EMPRESA: ${this.escapeHTML(co.name)}</h2>
                         </div>
-                        <h2 class="font-orbitron text-white text-xs sm:text-sm font-bold uppercase break-words">EXPEDIENTE: ${this.escapeHTML(expId)} | EMPRESA: ${this.escapeHTML(co.name)}</h2>
                     </div>
 
                     ${unifiedBrandStatusHtml}

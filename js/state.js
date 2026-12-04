@@ -3764,6 +3764,9 @@ const state = {
             returnReasonId: null,
             returnReason: null,
             returnByTeacher: false,
+            ...(prevDoc && typeof prevDoc === 'object' && prevDoc.firstDeliveredAt
+                ? { firstDeliveredAt: prevDoc.firstDeliveredAt }
+                : (targetStatus === 'DELIVERED_TO_TEACHER' ? { firstDeliveredAt: monoIso } : {})),
             ...(isCEO && prevTeacherReturned ? { resubmittedAfterTeacherReturn: true, resubmittedAt: monoIso } : {}),
             ...(!isCEO && prevTeacherReturned ? { wasTeacherReturned: true, ...(prevTeacherRole ? { returnByTeacherRole: prevTeacherRole } : {}) } : {}),
             updatedAt: monoIso
@@ -4055,6 +4058,9 @@ const state = {
         const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
         const monoIso = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
         co.deliverables[docType].updatedAt = monoIso;
+        if (!co.deliverables[docType].firstDeliveredAt) {
+            co.deliverables[docType].firstDeliveredAt = monoIso;
+        }
         if (cameFromTeacher) {
             co.deliverables[docType].resubmittedAfterTeacherReturn = true;
             co.deliverables[docType].resubmittedAt = monoIso;
@@ -4126,6 +4132,7 @@ const state = {
 
         doc.driveUrl = finalUrl;
         doc.status = 'DELIVERED_TO_TEACHER';
+        if (!doc.firstDeliveredAt) doc.firstDeliveredAt = monoIso;
         doc.resubmittedAfterTeacherReturn = true;
         doc.resubmittedAt = monoIso;
         doc.updatedAt = monoIso;

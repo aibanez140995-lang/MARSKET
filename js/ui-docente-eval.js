@@ -4438,6 +4438,48 @@ Object.assign(ui, {
         reader.readAsText(file, 'UTF-8');
     },
 
+    triggerCronogramaCsvUpload(docKey) {
+        this._pendingCronogramaRubricDocKey = docKey;
+        const inp = document.getElementById('cronograma-rubric-csv-input');
+        if (inp) {
+            inp.value = '';
+            inp.click();
+        }
+    },
+
+    handleCronogramaCsvUpload(inputEl) {
+        const docKey = this._pendingCronogramaRubricDocKey;
+        const file = inputEl?.files?.[0];
+        if (!file || !docKey) return;
+        const critInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(docKey) : null;
+        if (!critInfo) {
+            this.notify('Este entregable no tiene un criterio estructurado asignado.', 'warning');
+            inputEl.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            const parsed = this.parseRubricTsvText(String(reader.result || ''));
+            if (parsed.length === 0) {
+                this.notify('No se detectaron filas válidas en el CSV. Usa la plantilla oficial.', 'warning');
+                inputEl.value = '';
+                return;
+            }
+            this.openRubricEditorModal(critInfo.subject, critInfo.critId);
+            if (this._rubricEditorState) {
+                this._rubricEditorState.items = parsed;
+                this._renderRubricEditorModalBody();
+                this.notify(`✅ Cargadas ${parsed.length} fila(s) desde "${file.name}". Revisa y pulsa Guardar Rúbrica.`, 'success');
+            }
+            inputEl.value = '';
+        };
+        reader.onerror = () => {
+            this.notify('❌ No se pudo leer el archivo CSV.', 'error');
+            inputEl.value = '';
+        };
+        reader.readAsText(file, 'UTF-8');
+    },
+
     _buildCriterionCorrectionData(cid, subject, critId) {
         const co = state.data?.companies?.[cid];
         const cfg = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[subject] : null;
@@ -4694,31 +4736,78 @@ Object.assign(ui, {
         const prev = state.data?.config?.structuredRubrics?.[rKey];
         const nextVersion = prev ? (Number(prev.version || 1) + 1) : 1;
         const now = Date.now();
-
-        state.pausePolling = true;
-        state.data.config = state.data.config || {};
-        state.data.config.structuredRubrics = state.data.config.structuredRubrics || {};
-        state.data.config.structuredRubrics[rKey] = {
+        const rubricPayload = {
+            subject: ed.subject,
+            critId: ed.critId,
             version: nextVersion,
             title: ed.title,
-            updatedAt: now,
-            updatedBy: state.user?.role || 'DOCENTE',
             items: JSON.parse(JSON.stringify(ed.items))
         };
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
+
+        state.pausePolling = true;
         try {
-            const pushed = await state.pushToCloud(false);
+            const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+            let savedAtomic = false;
+            let fallbackNeeded = false;
+            try {
+                const res = await fetch('/api/config/structured-rubric', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Marsket-Auth': token
+                    },
+                    body: JSON.stringify(rubricPayload)
+                });
+                const json = await res.json().catch(() => null);
+                if (res.ok && json && (json.ok || json.success) && json.rubric) {
+                    state.data.config = state.data.config || {};
+                    state.data.config.structuredRubrics = state.data.config.structuredRubrics || {};
+                    state.data.config.structuredRubrics[rKey] = json.rubric;
+                    state.data.config.updatedAt = json.configUpdatedAt || now;
+                    if (json.version) state.data.version = json.version;
+                    if (json.sharedUpdatedAt) state.data.sharedUpdatedAt = json.sharedUpdatedAt;
+                    if (json.etag) state.lastETag = json.etag;
+                    state.saveLocalOnly();
+                    savedAtomic = true;
+                } else if (res.status === 404) {
+                    fallbackNeeded = true;
+                } else {
+                    const errMsg = (json && (json.message || json.error)) || `HTTP ${res.status}`;
+                    this.notify(`❌ No se pudo guardar la rúbrica en el servidor: ${errMsg}`, 'error');
+                    return;
+                }
+            } catch (netErr) {
+                fallbackNeeded = true;
+            }
+
+            if (fallbackNeeded && !savedAtomic) {
+                state.data.config = state.data.config || {};
+                state.data.config.structuredRubrics = state.data.config.structuredRubrics || {};
+                state.data.config.structuredRubrics[rKey] = {
+                    version: nextVersion,
+                    title: ed.title,
+                    updatedAt: now,
+                    updatedBy: state.user?.role || 'DOCENTE',
+                    items: JSON.parse(JSON.stringify(ed.items))
+                };
+                state.data.config.updatedAt = now;
+                state.saveLocalOnly();
+                const pushed = await state.pushToCloud(false);
+                if (!pushed) {
+                    this.notify('⚠️ Rúbrica guardada solo en local (servidor no alcanzable).', 'warning');
+                    this.closeModal();
+                    this._rubricEditorState = null;
+                    return;
+                }
+            }
+
+            const finalVer = state.data?.config?.structuredRubrics?.[rKey]?.version || nextVersion;
             this.closeModal();
             this._rubricEditorState = null;
-            if (pushed) {
-                this.notify(`💾 Rúbrica v${nextVersion} guardada y sincronizada.`, 'success');
-            } else {
-                this.notify('⚠️ Rúbrica guardada localmente, pendiente de confirmar en la nube.', 'warning');
-            }
+            this.notify(`💾 Rúbrica v${finalVer} guardada y confirmada en el servidor.`, 'success');
         } catch (e) {
             console.error('Error al guardar rúbrica estructurada:', e);
-            this.notify('❌ Error al guardar rúbrica en la nube.', 'error');
+            this.notify('❌ Error inesperado al guardar rúbrica.', 'error');
         } finally {
             if (this._rubricGraderState) {
                 this.renderRubricGraderOverlay();

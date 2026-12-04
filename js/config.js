@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.104) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.105) ---
 
-const APP_VERSION = "2.0.104";
+const APP_VERSION = "2.0.105";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.105",
+      date: "2026-12-04",
+      title: "Guardado Atómico de Rúbricas CSV, Urgencia por Fecha y Logos en Todos los Roles",
+      highlights: [
+        { type: "FIX", text: "Nuevo endpoint atómico POST /api/config/structured-rubric y confirmación real en servidor al guardar rúbricas CSV (sin pérdidas silenciosas al refrescar)." },
+        { type: "MEJORA", text: "Colores de urgencia por cercanía de fecha en Radar CEO, Progreso Hitos y tarjetas de Entregables de todos los roles (rojo fuerte si vencido, rojo claro si entregado fuera de plazo, ámbar fuerte ≤3d y ámbar claro ≤7d)." },
+        { type: "MEJORA", text: "Cronograma Maestro: subida directa de rúbrica CSV, plantilla descargable e insignia de versión activa, con prioridad de la rúbrica CSV sobre el enlace Drive." },
+        { type: "MEJORA", text: "Logo grande de la empresa visible en las cabeceras de todos los departamentos (CEO, Técnico, Finanzas, Marketing, Operaciones y Auxiliar)." }
+      ]
+    },
     {
       version: "2.0.104",
       date: "2026-12-04",
