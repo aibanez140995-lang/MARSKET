@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.110
+// Versión: v2.0.111
 
 declare(strict_types=1);
 
@@ -2851,6 +2851,27 @@ try {
                             }));
                         }
                     }
+                    // Unión e imposición de tombstones de sanciones retiradas (revokedSanctionIds)
+                    $sRevSanc = is_array($sCo['revokedSanctionIds'] ?? null) ? $sCo['revokedSanctionIds'] : [];
+                    $iRevSanc = ($isCoord && is_array($co['revokedSanctionIds'] ?? null)) ? $co['revokedSanctionIds'] : [];
+                    $mergedRevSanc = array_values(array_unique(array_map('strval', array_merge($sRevSanc, $iRevSanc))));
+                    if (!empty($mergedRevSanc)) {
+                        $co['revokedSanctionIds'] = $mergedRevSanc;
+                        $revSancSet = array_flip($mergedRevSanc);
+                        if (isset($co['sanctions']) && is_array($co['sanctions'])) {
+                            foreach ($co['sanctions'] as &$sRef) {
+                                if (is_array($sRef) && !empty($sRef['id']) && isset($revSancSet[(string)$sRef['id']])) {
+                                    $sRef['revoked'] = true;
+                                }
+                            }
+                            unset($sRef);
+                        }
+                        if (isset($co['crisisAlerts']) && is_array($co['crisisAlerts'])) {
+                            $co['crisisAlerts'] = array_values(array_filter($co['crisisAlerts'], function ($ca) use ($revSancSet) {
+                                return is_array($ca) && !isset($revSancSet[(string)($ca['id'] ?? '')]);
+                            }));
+                        }
+                    }
                     // Filtrar notificaciones descartadas (dismissedNotificationIds)
                     if (!empty($payload['dismissedNotificationIds']) && isset($co['notifications']) && is_array($co['notifications'])) {
                         $dNotifSet = array_flip(array_map('strval', $payload['dismissedNotificationIds']));
@@ -4997,6 +5018,7 @@ try {
                 $co['inactivityReports'] = [];
                 $co['notifications'] = [];
                 $co['sanctions'] = [];
+                $co['revokedSanctionIds'] = [];
                 $co['crisisAlerts'] = [];
                 $co['bom'] = [];
                 $co['deletedFlightTestIds'] = [];

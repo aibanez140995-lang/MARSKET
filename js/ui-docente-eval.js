@@ -3881,6 +3881,14 @@ Object.assign(ui, {
             critScore = Math.round((num + Number.EPSILON) * 100) / 100;
         }
 
+        const critSanctions = (co.sanctions || []).filter(s => s && !s.revoked && s.subject === st.subject && s.critId === st.critId);
+        const pendingPenaltyPts = critSanctions
+            .filter(s => !s.gradePenaltyApplied && Number(s.gradePenalty) < 0)
+            .reduce((acc, s) => acc + Number(s.gradePenalty), 0);
+        if (pendingPenaltyPts < 0) {
+            critScore = Math.max(0, Math.round((critScore + pendingPenaltyPts + Number.EPSILON) * 100) / 100);
+        }
+
         co.grades = co.grades || {};
         const prevSubjGrade = co.grades[st.subject] || {};
         const nextScores = { ...(prevSubjGrade.scores || {}), [st.critId]: critScore };
@@ -3920,6 +3928,14 @@ Object.assign(ui, {
 
         const prevGradeTs = Number(prevSubjGrade.updatedAt) || 0;
         const monoTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
+        if (pendingPenaltyPts < 0) {
+            critSanctions.forEach(s => {
+                if (!s.gradePenaltyApplied && Number(s.gradePenalty) < 0) {
+                    s.gradePenaltyApplied = true;
+                    s.updatedAt = monoTs;
+                }
+            });
+        }
 
         const cleanFeedback = this.cleanInput ? this.cleanInput(st.feedback ?? prevSubjGrade.feedback ?? '') : String(st.feedback ?? prevSubjGrade.feedback ?? '').trim();
         co.grades[st.subject] = {
@@ -4020,14 +4036,56 @@ Object.assign(ui, {
         const snap = co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId];
         const versionDrift = Boolean(rubric && snap && Number(snap.rubricVersion || 1) !== Number(rubric.version || 1));
 
+        const critSanctions = (co.sanctions || []).filter(s => s && !s.revoked && s.subject === st.subject && s.critId === st.critId);
+        const pendingPenaltyPts = critSanctions
+            .filter(s => !s.gradePenaltyApplied && Number(s.gradePenalty) < 0)
+            .reduce((acc, s) => acc + Number(s.gradePenalty), 0);
+
         const calc = rubric ? this.computeStructuredRubricGrade(rubric, st.draftItems) : null;
         const directNum = parseFloat(st.directScore);
-        const totalStr = rubric
-            ? (calc.hasAnyScore ? `${calc.totalScore.toFixed(2).replace('.', ',')} / 10` : '-- / 10')
-            : (Number.isFinite(directNum) ? `${Math.min(10, Math.max(0, directNum)).toFixed(2).replace('.', ',')} / 10` : '-- / 10');
-        const subStr = rubric
+        const rawTotalNum = rubric
+            ? (calc.hasAnyScore ? calc.totalScore : null)
+            : (Number.isFinite(directNum) ? Math.min(10, Math.max(0, directNum)) : null);
+        const effectiveTotalNum = rawTotalNum !== null
+            ? Math.max(0, Math.round((rawTotalNum + pendingPenaltyPts + Number.EPSILON) * 100) / 100)
+            : null;
+        const totalStr = effectiveTotalNum !== null
+            ? `${effectiveTotalNum.toFixed(2).replace('.', ',')} / 10`
+            : '-- / 10';
+        const penaltyNote = pendingPenaltyPts < 0 ? ` · Sanción ${pendingPenaltyPts.toFixed(2).replace('.', ',')} pt` : '';
+        const subStr = (rubric
             ? (calc.bonusScore > 0 ? `Base ${calc.baseScore.toFixed(2).replace('.', ',')} + Extra ${calc.bonusScore.toFixed(2).replace('.', ',')} (tope 10)` : `Base ${calc.baseScore.toFixed(2).replace('.', ',')}`)
-            : 'Nota directa de criterio';
+            : 'Nota directa de criterio') + penaltyNote;
+
+        const isCoordGrader = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const critSanctionsHtml = critSanctions.length > 0 ? `
+            <div class="p-2.5 bg-rose-950/45 border border-rose-500/60 rounded space-y-1.5">
+                <div class="text-[11px] font-mono font-black text-rose-300 uppercase">⚖️ Sanciones activas en este entregable (${critSanctions.length})</div>
+                ${critSanctions.map(s => {
+                    const penVal = Number(s.gradePenalty || 0);
+                    const penBadge = penVal < 0
+                        ? `<span class="px-1.5 py-0.5 rounded bg-rose-900/80 text-rose-200 border border-rose-500/50">${penVal.toFixed(2).replace('.', ',')} pt ${s.gradePenaltyApplied ? '(aplicada)' : '(al guardar)'}</span>`
+                        : '';
+                    const reqSt = s.withdrawalRequest?.status === 'PENDIENTE'
+                        ? `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/50">📩 Retirada solicitada</span>`
+                        : '';
+                    const actionBtn = isCoordGrader
+                        ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(st.cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[32px] px-2 py-0.5 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[10px] font-bold uppercase">↩️ Retirar</button>`
+                        : (s.withdrawalRequest?.status === 'PENDIENTE'
+                            ? ''
+                            : `<button type="button" onclick="ui.modalRequestSanctionWithdrawal('${this.escapeAttr(st.cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[32px] px-2 py-0.5 bg-amber-950/80 border border-amber-400/70 text-amber-200 hover:bg-amber-400 hover:text-black rounded text-[10px] font-bold uppercase">📩 Solicitar retirada</button>`);
+                    return `
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono bg-black/40 p-1.5 rounded border border-rose-900/60">
+                        <div class="flex flex-wrap items-center gap-1.5 text-slate-200">
+                            <span class="font-bold text-rose-300">${Number(s.amount || 0)} €v</span>
+                            ${penBadge}
+                            <span class="text-slate-300 truncate max-w-[220px]">${this.escapeHTML(s.reason || s.article || '')}</span>
+                            ${reqSt}
+                        </div>
+                        ${actionBtn}
+                    </div>`;
+                }).join('')}
+            </div>` : '';
 
         const levelMeta = [
             { key: 'l1', label: '0–5', cls: 'border-rose-500/60 text-rose-300 bg-rose-950/40', activeCls: 'border-rose-400 bg-rose-500 text-black' },
@@ -4153,6 +4211,7 @@ Object.assign(ui, {
                                 <span>⚠️ Evaluada con rúbrica v${Number(snap.rubricVersion || 1)} (actual v${Number(rubric.version || 1)}).</span>
                                 <button type="button" onclick="ui.recalculateRubricSnapshotWithCurrentVersion()" class="min-h-[36px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase rounded text-[11px]">Recalcular con v${Number(rubric.version || 1)}</button>
                             </div>` : ''}
+                        ${critSanctionsHtml}
                         ${rubricBodyHtml}`;
 
         if (!overlay.classList.contains('hidden') && overlay.dataset.docSig === docSig) {
@@ -4186,6 +4245,7 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
                     ${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeAttr(st.cid)}', '${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}
                     <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
+                    <button type="button" onclick="ui.modalAEEFine('${this.escapeAttr(st.cid)}', { subject: '${this.escapeAttr(st.subject)}', critId: '${this.escapeAttr(st.critId)}', critName: '${this.escapeAttr(critObj.name)}' })" class="min-h-[36px] px-2.5 py-1 bg-rose-950/80 border border-rose-500/70 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
                 </div>
             </div>
             <div id="rubric-grader-split" class="${splitCls}">

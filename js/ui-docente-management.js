@@ -4478,21 +4478,38 @@ Object.assign(ui, {
         this.render();
     },
 
-    modalAEEFine(cid) {
+    modalAEEFine(cid, evalCtx = null) {
         const co = state.data.companies[cid];
         if (!co) return;
+        this._pendingSanctionEvalCtx = (evalCtx && evalCtx.subject && evalCtx.critId) ? evalCtx : null;
         const agency = REGULATORY_AGENCIES[state.user.role] || "Agencia Reguladora Central";
+        const evalBannerHtml = this._pendingSanctionEvalCtx ? `
+            <div class="bg-amber-950/50 border border-amber-500/60 p-2.5 text-xs font-mono text-amber-200 rounded">
+                📝 Entregable vinculado: <strong class="text-white">${this.escapeHTML(this._pendingSanctionEvalCtx.subject)} · ${this.escapeHTML(this._pendingSanctionEvalCtx.critName || this._pendingSanctionEvalCtx.critId)}</strong>
+            </div>` : '';
+        const gradePenaltyHtml = this._pendingSanctionEvalCtx ? `
+            <div>
+                <label for="aee-grade-penalty" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Penalización en la Nota del Entregable</label>
+                <select id="aee-grade-penalty" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-xs text-white uppercase outline-none focus:border-mars-magenta">
+                    <option value="0">0,00 pt (Sin penalización en nota · solo multa €v)</option>
+                    <option value="-0.25">-0,25 pt en la nota del entregable</option>
+                    <option value="-0.5">-0,50 pt en la nota del entregable</option>
+                    <option value="-1">-1,00 pt en la nota del entregable</option>
+                </select>
+            </div>` : '';
         const html = `
             <div class="space-y-4">
-                <div class="bg-mars-magenta/10 border border-mars-magenta p-3 text-center mb-4">
+                <div class="bg-mars-magenta/10 border border-mars-magenta p-3 text-center mb-2">
                     <p class="text-xs text-mars-magenta uppercase font-bold tracking-widest">Organismo Sancionador Competente</p>
                     <p class="text-white font-bold text-xs uppercase mt-1">${this.escapeHTML(agency)}</p>
                 </div>
+                ${evalBannerHtml}
                 <div>
                     <label for="aee-article" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Infracción Tipificada</label>
                     <select id="aee-article" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-xs text-white uppercase outline-none focus:border-mars-magenta">
+                        <option value="Art. 12: Incumplimiento de cronograma y plazos oficiales de entrega" ${this._pendingSanctionEvalCtx ? 'selected' : ''}>Art. 12: Incumplimiento de Plazos (&lt;24h, 24-72h, &gt;72h)</option>
+                        <option value="Art. 12-B: Documento de Google Drive inaccesible o sin permisos de lectura del centro">Art. 12-B: Documento Drive Inaccesible / Sin Permisos</option>
                         <option value="Art. 09: Uso de lenguaje no profesional o vulneración del filtro léxico">Art. 09: Filtro Léxico y Tono Formal</option>
-                        <option value="Art. 12: Incumplimiento de cronograma y plazos oficiales de entrega">Art. 12: Incumplimiento de Plazos (&lt;24h, 24-72h, &gt;72h)</option>
                         <option value="Art. 18: Inconsistencia o falta de justificación en la memoria técnica">Art. 18: Defecto en Memoria Técnica</option>
                         <option value="Art. 24: Anomalía en balance o trazabilidad contable">Art. 24: Anomalía Contable</option>
                         <option value="Art. 31: Falta de rigor en protocolos de seguridad técnica y de vuelo">Art. 31: Seguridad Técnica y de Vuelo</option>
@@ -4503,16 +4520,17 @@ Object.assign(ui, {
                     <textarea id="aee-reason" class="w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-base sm:text-xs text-white h-20 outline-none focus:border-mars-magenta" placeholder="Describa el motivo específico de la sanción..."></textarea>
                 </div>
                 <div>
-                    <label for="aee-amount" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Cuantía de la Multa</label>
+                    <label for="aee-amount" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Cuantía de la Multa (€v)</label>
                     <select id="aee-amount" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-xs text-white uppercase outline-none focus:border-mars-magenta">
                         <option value="-10">-10 €v (Leve // Retraso &lt; 24h / Advertencia)</option>
                         <option value="-100">-100 €v (Moderada // Retraso 24-72h / Falta de rigor)</option>
                         <option value="-200">-200 €v (Grave // Retraso &gt; 72h / Falta crítica)</option>
                     </select>
                 </div>
+                ${gradePenaltyHtml}
             </div>
         `;
-        const actions = `<button onclick="ui.submitAEEFine('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-red-800 text-white px-6 py-2 text-xs font-black uppercase tracking-widest hover:bg-red-700 transition-all border border-red-500 shadow-[0_0_10px_red]">Tramitar Expediente</button>`;
+        const actions = `<button type="button" onclick="ui.submitAEEFine('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-red-800 text-white px-6 py-2 text-xs font-black uppercase tracking-widest hover:bg-red-700 transition-all border border-red-500 shadow-[0_0_10px_red]">Tramitar Expediente</button>`;
         this.showModal(`EXPEDIENTE DISCIPLINARIO: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
@@ -4520,48 +4538,421 @@ Object.assign(ui, {
         const elArticle = document.getElementById('aee-article');
         const elReason = document.getElementById('aee-reason');
         const elAmount = document.getElementById('aee-amount');
+        const elPenalty = document.getElementById('aee-grade-penalty');
         if (!elArticle || !elReason || !elAmount) return;
-        
+
         const article = elArticle.value;
         const reason = this.cleanInput(elReason.value);
         const amount = parseFloat(elAmount.value);
-        if(!reason) return this.notify("El dictamen del inspector es obligatorio.", "warning");
-        
+        const rawPen = elPenalty ? parseFloat(elPenalty.value) : 0;
+        const gradePenalty = [-0.25, -0.5, -1].includes(rawPen) ? rawPen : 0;
+        if (!reason) return this.notify("El dictamen del inspector es obligatorio.", "warning");
+
         const co = state.data.companies[cid];
         if (!co) return;
-        
+
+        const evalCtx = this._pendingSanctionEvalCtx || null;
+        this._pendingSanctionEvalCtx = null;
         const agency = REGULATORY_AGENCIES[state.user.role] || "Agencia Reguladora Central";
-        
+
         co.sanctions = co.sanctions || [];
         co.crisisAlerts = co.crisisAlerts || [];
-        
+
         const nowFine = Date.now();
         const sanctionObj = {
             id: 'SANC-' + nowFine,
             date: new Date().toLocaleString(),
             agency: agency,
+            issuedBy: state.user?.role || 'DOCENTE',
             article: article,
             reason: reason,
             amount: amount,
+            gradePenalty: gradePenalty,
+            subject: evalCtx?.subject || null,
+            critId: evalCtx?.critId || null,
+            critName: evalCtx?.critName || null,
+            gradePenaltyApplied: false,
+            revoked: false,
+            withdrawalRequest: null,
             updatedAt: nowFine
         };
-        
+
+        const concept = `[MULTA] ${agency} - ${article}`;
+        const tx = state.addToLedger(cid, concept, 'DOCENTE_AEE', amount);
+        if (tx && tx.id) sanctionObj.ledgerTxId = tx.id;
+
+        if (gradePenalty < 0 && evalCtx?.subject && evalCtx?.critId) {
+            const subjG = co.grades?.[evalCtx.subject];
+            const prevCritVal = subjG?.scores?.[evalCtx.critId];
+            if (prevCritVal !== undefined && prevCritVal !== null && prevCritVal !== '' && Number.isFinite(Number(prevCritVal))) {
+                const nextCritVal = Math.max(0, Math.round((Number(prevCritVal) + gradePenalty + Number.EPSILON) * 100) / 100);
+                subjG.scores[evalCtx.critId] = nextCritVal;
+                const cfgSubj = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[evalCtx.subject] : null;
+                if (cfgSubj && Array.isArray(cfgSubj.criteria)) {
+                    let wSum = 0, eW = 0;
+                    cfgSubj.criteria.forEach(c => {
+                        const v = subjG.scores[c.id];
+                        if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) {
+                            wSum += Number(v) * Number(c.weight || 0);
+                            eW += Number(c.weight || 0);
+                        }
+                    });
+                    subjG.final = eW > 0 ? Math.round((wSum + Number.EPSILON) * 100) / 100 : null;
+                }
+                subjG.updatedAt = nowFine;
+                sanctionObj.gradePenaltyApplied = true;
+            }
+        }
+
         co.sanctions.unshift(sanctionObj);
         co.crisisAlerts.unshift({ ...sanctionObj, read: false });
         co.updatedAt = nowFine;
-        
-        const concept = `[MULTA] ${agency} - ${article}`;
-        state.addToLedger(cid, concept, 'DOCENTE_AEE', amount);
-        
-        ui.pushNotification(cid, 'CEO', `NUEVA SANCIÓN RECIBIDA (${amount} €v). Revisa la Ventanilla Legal urgentemente.`, 'error', {
+
+        const penNotif = gradePenalty < 0 ? ` y ${gradePenalty.toFixed(2).replace('.', ',')} pt en ${evalCtx?.subject || 'entregable'}` : '';
+        ui.pushNotification(cid, 'CEO', `NUEVA SANCIÓN RECIBIDA (${amount} €v${penNotif}). Revisa la Ventanilla Legal urgentemente.`, 'error', {
             view: 'orders',
             modal: 'crisis',
             crisisId: sanctionObj.id
         });
+        state.save(cid);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        
+
         this.closeModal();
+        this.notify(`⚖️ Sanción registrada (${amount} €v${penNotif}) para ${co.name}.`, "warning");
         this.render();
+        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+            this.renderRubricGraderOverlay();
+        }
+    },
+
+    modalRequestSanctionWithdrawal(cid, sanctionId) {
+        const co = state.data.companies?.[cid];
+        const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
+        if (!co || !s || s.revoked) return;
+        const html = `
+            <div class="space-y-3 text-xs font-mono">
+                <div class="p-3 bg-slate-900 border border-slate-700 rounded space-y-1">
+                    <div class="text-white font-bold">${this.escapeHTML(co.name)} · ${Number(s.amount || 0)} €v ${Number(s.gradePenalty || 0) < 0 ? `(${Number(s.gradePenalty).toFixed(2).replace('.', ',')} pt)` : ''}</div>
+                    <div class="text-slate-400">${this.escapeHTML(s.article || '')}</div>
+                    <div class="text-slate-300">${this.escapeHTML(s.reason || '')}</div>
+                </div>
+                <div>
+                    <label for="sanc-withdraw-reason" class="text-xs text-amber-300 uppercase font-bold block mb-1">Justificación para Coordinación (Texto libre)</label>
+                    <textarea id="sanc-withdraw-reason" class="w-full bg-slate-900 border border-amber-500/50 p-2.5 text-base sm:text-xs text-white h-24 outline-none focus:border-amber-400" placeholder="Explica por qué solicitas retirar esta sanción..."></textarea>
+                </div>
+            </div>`;
+        const actions = `<button type="button" onclick="ui.confirmRequestSanctionWithdrawal('${this.escapeAttr(cid)}', '${this.escapeAttr(sanctionId)}')" class="min-h-[44px] bg-amber-400 text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">📩 Enviar Solicitud a Coordinación</button>`;
+        this.showModal(`Solicitar Retirada de Sanción`, html, actions);
+    },
+
+    confirmRequestSanctionWithdrawal(cid, sanctionId) {
+        const elReason = document.getElementById('sanc-withdraw-reason');
+        const reason = elReason ? this.cleanInput(elReason.value) : '';
+        if (!reason) return this.notify("Escribe un motivo para solicitar la retirada a Coordinación.", "warning");
+        const co = state.data.companies?.[cid];
+        const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
+        if (!co || !s || s.revoked) return;
+
+        const now = Date.now();
+        s.withdrawalRequest = {
+            status: 'PENDIENTE',
+            requestedBy: state.user?.role || 'DOCENTE',
+            reason,
+            requestedAt: now
+        };
+        s.updatedAt = now;
+        co.updatedAt = now;
+        state.save(cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.closeModal();
+        this.notify("📩 Solicitud de retirada enviada a Coordinación.", "success");
+        this.render();
+        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+            this.renderRubricGraderOverlay();
+        }
+    },
+
+    _recalculateSubjectFinalGrade(co, subject) {
+        const subjG = co?.grades?.[subject];
+        const cfgSubj = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[subject] : null;
+        if (!subjG || !cfgSubj || !Array.isArray(cfgSubj.criteria)) return;
+        let wSum = 0, eW = 0;
+        cfgSubj.criteria.forEach(c => {
+            const v = subjG.scores?.[c.id];
+            if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) {
+                wSum += Number(v) * Number(c.weight || 0);
+                eW += Number(c.weight || 0);
+            }
+        });
+        subjG.final = eW > 0 ? Math.round((wSum + Number.EPSILON) * 100) / 100 : null;
+    },
+
+    confirmRevokeSanction(cid, sanctionId) {
+        if (!this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
+        if (!co || !s || s.revoked) return;
+        const refundAmt = Math.abs(Number(s.amount || 0));
+        const penPts = Number(s.gradePenalty || 0);
+        const msg = `¿Retirar definitivamente esta sanción de ${co.name}?${refundAmt > 0 ? ` Se devolverán +${refundAmt.toFixed(2)} €v en el Ledger.` : ''}${penPts < 0 && s.gradePenaltyApplied ? ` Se restaurarán +${Math.abs(penPts).toFixed(2)} pt en ${s.subject}.` : ''}`;
+        this.confirmAction('↩️ Retirar Sanción', msg, () => this.executeRevokeSanction(cid, sanctionId), 'Sí, Retirar Sanción');
+    },
+
+    executeRevokeSanction(cid, sanctionId) {
+        if (!this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
+        if (!co || !s || s.revoked) return;
+
+        const now = Date.now();
+        s.revoked = true;
+        s.revokedAt = now;
+        s.revokedBy = state.user?.role || 'COORD';
+        s.updatedAt = now;
+        if (s.withdrawalRequest && s.withdrawalRequest.status === 'PENDIENTE') {
+            s.withdrawalRequest.status = 'APROBADA';
+            s.withdrawalRequest.resolvedAt = now;
+            s.withdrawalRequest.resolvedBy = state.user?.role || 'COORD';
+        }
+        co.revokedSanctionIds = Array.isArray(co.revokedSanctionIds) ? co.revokedSanctionIds.map(String) : [];
+        if (!co.revokedSanctionIds.includes(String(s.id))) {
+            co.revokedSanctionIds.push(String(s.id));
+        }
+        co.crisisAlerts = (Array.isArray(co.crisisAlerts) ? co.crisisAlerts : []).filter(a => !a || String(a.id) !== String(s.id));
+
+        const refundAmt = Math.abs(Number(s.amount || 0));
+        if (refundAmt > 0 && !s.refundTxId) {
+            const refundId = 'REV-SANC-' + String(s.id);
+            const alreadyInLedger = (co.ledger || []).some(tx => tx && (String(tx.id) === refundId || String(tx.tx_id) === refundId));
+            if (!alreadyInLedger) {
+                const tx = state.addToLedger(cid, `[ANULACIÓN SANCIÓN] Reembolso ${s.article || s.id}`, 'DOCENTE_AEE', refundAmt);
+                if (tx) {
+                    tx.id = refundId;
+                    tx.tx_id = refundId;
+                }
+            }
+            s.refundTxId = refundId;
+        }
+
+        const penPts = Number(s.gradePenalty || 0);
+        if (penPts < 0 && s.gradePenaltyApplied && s.subject && s.critId) {
+            const subjG = co.grades?.[s.subject];
+            const curVal = subjG?.scores?.[s.critId];
+            if (curVal !== undefined && curVal !== null && curVal !== '' && Number.isFinite(Number(curVal))) {
+                subjG.scores[s.critId] = Math.min(10, Math.round((Number(curVal) + Math.abs(penPts) + Number.EPSILON) * 100) / 100);
+                this._recalculateSubjectFinalGrade(co, s.subject);
+                subjG.updatedAt = now;
+            }
+            s.gradePenaltyApplied = false;
+        }
+
+        co.updatedAt = now;
+        ui.pushNotification(cid, 'CEO', `⚖️ Coordinación ha retirado una sanción (${s.article || 'Expediente'}).${refundAmt > 0 ? ` Reembolsados +${refundAmt.toFixed(2)} €v.` : ''}`, 'success', { view: 'finance' });
+        state.save(cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.notify(`✅ Sanción retirada en ${co.name}.`, "success");
+        this.render();
+        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+            this.renderRubricGraderOverlay();
+        }
+    },
+
+    rejectSanctionWithdrawal(cid, sanctionId) {
+        if (!this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
+        if (!co || !s || !s.withdrawalRequest) return;
+        const now = Date.now();
+        s.withdrawalRequest.status = 'RECHAZADA';
+        s.withdrawalRequest.resolvedAt = now;
+        s.withdrawalRequest.resolvedBy = state.user?.role || 'COORD';
+        s.updatedAt = now;
+        co.updatedAt = now;
+        state.save(cid);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.notify("Solicitud de retirada denegada. La sanción se mantiene activa.", "info");
+        this.render();
+    },
+
+    confirmRevokeContractPenalty(cid, txId) {
+        if (!this.checkCoordinatorAccess()) return;
+        const co = state.data.companies?.[cid];
+        const tx = (co?.ledger || []).find(l => l && String(l.id || l.tx_id) === String(txId));
+        if (!co || !tx || Number(tx.delta) >= 0) return;
+        const refundAmt = Math.abs(Number(tx.delta));
+        this.confirmAction(
+            '↩️ Anular Penalización de Contrato',
+            `¿Devolver +${refundAmt.toFixed(2)} €v a ${co.name} por "${tx.concept}"?`,
+            () => {
+                const refundId = 'REV-TX-' + String(txId);
+                if ((co.ledger || []).some(l => l && (String(l.id) === refundId || String(l.tx_id) === refundId))) return;
+                const revTx = state.addToLedger(cid, `[ANULACIÓN PENALIZACIÓN CONTRATO] ${tx.concept}`, 'CONTRATO_COMERCIAL', refundAmt);
+                if (revTx) {
+                    revTx.id = refundId;
+                    revTx.tx_id = refundId;
+                }
+                co.updatedAt = Date.now();
+                ui.pushNotification(cid, 'CEO', `⚖️ Coordinación ha anulado una penalización de contrato (+${refundAmt.toFixed(2)} €v reembolsados).`, 'success', { view: 'finance' });
+                state.save(cid);
+                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+                this.notify(`✅ Penalización de contrato anulada (+${refundAmt.toFixed(2)} €v).`, "success");
+                this.render();
+            },
+            'Sí, Devolver €v'
+        );
+    },
+
+    renderAdminSanctions() {
+        if (!this.checkCoordinatorAccess()) return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+        const activeCls = this.currentClassFilter || 'ALL';
+        const statusFilter = this.adminSanctionsFilter || 'ALL';
+        const companies = Object.values(state.data.companies || {}).filter(co => {
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (activeCls === 'ALL') return !isT;
+            return (co.classGroup || 'A') === activeCls;
+        });
+
+        const withdrawalRequests = [];
+        const allRows = [];
+
+        companies.forEach(co => {
+            (co.sanctions || []).forEach(s => {
+                if (!s) return;
+                const isRevoked = Boolean(s.revoked);
+                const hasPendingReq = Boolean(!isRevoked && s.withdrawalRequest && s.withdrawalRequest.status === 'PENDIENTE');
+                if (hasPendingReq) {
+                    withdrawalRequests.push({ co, s });
+                }
+                if (statusFilter === 'ACTIVE' && isRevoked) return;
+                if (statusFilter === 'WITHDRAWAL' && !hasPendingReq) return;
+                if (statusFilter === 'REVOKED' && !isRevoked) return;
+                allRows.push({
+                    kind: 'SANCTION',
+                    ts: Number(s.updatedAt || 0) || 0,
+                    co,
+                    s,
+                    isRevoked,
+                    hasPendingReq
+                });
+            });
+
+            const ledger = Array.isArray(co.ledger) ? co.ledger : [];
+            ledger.forEach(tx => {
+                if (!tx || tx.dept !== 'CONTRATO_COMERCIAL' || Number(tx.delta) >= 0) return;
+                const txId = String(tx.id || tx.tx_id || '');
+                const revId = 'REV-TX-' + txId;
+                const isRevoked = ledger.some(r => r && (String(r.id) === revId || String(r.tx_id) === revId));
+                if (statusFilter === 'ACTIVE' && isRevoked) return;
+                if (statusFilter === 'WITHDRAWAL') return;
+                if (statusFilter === 'REVOKED' && !isRevoked) return;
+                allRows.push({
+                    kind: 'CONTRACT',
+                    ts: Number(tx.timestamp || 0) || 0,
+                    co,
+                    tx,
+                    txId,
+                    isRevoked,
+                    hasPendingReq: false
+                });
+            });
+        });
+
+        allRows.sort((a, b) => b.ts - a.ts);
+
+        const requestsHtml = withdrawalRequests.length > 0 ? `
+            <div class="terminal-border bg-amber-950/35 border-2 border-amber-400 p-4 mb-4 space-y-3">
+                <h3 class="font-orbitron text-xs sm:text-sm font-black text-amber-300 uppercase">📩 Solicitudes Docentes de Retirada de Sanción (${withdrawalRequests.length})</h3>
+                <div class="space-y-2">
+                    ${withdrawalRequests.map(({ co, s }) => `
+                        <div class="bg-black/60 border border-amber-500/40 p-3 rounded flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-mono">
+                            <div class="space-y-1">
+                                <div class="text-white font-bold">🚀 ${this.escapeHTML(co.name)} (Clase ${this.escapeHTML(co.classGroup || 'A')}) · <span class="text-rose-300">${Number(s.amount || 0)} €v</span>${Number(s.gradePenalty || 0) < 0 ? ` · <span class="text-rose-300">${Number(s.gradePenalty).toFixed(2).replace('.', ',')} pt (${this.escapeHTML(s.subject || '')})</span>` : ''}</div>
+                                <div class="text-slate-400">Sanción original: ${this.escapeHTML(s.article || '')} — ${this.escapeHTML(s.reason || '')}</div>
+                                <div class="text-amber-200">Solicita <strong class="text-white">${this.escapeHTML(s.withdrawalRequest?.requestedBy || 'DOCENTE')}</strong>: "${this.escapeHTML(s.withdrawalRequest?.reason || '')}"</div>
+                            </div>
+                            <div class="flex flex-wrap gap-2 shrink-0">
+                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(co.id)}', '${this.escapeAttr(s.id)}')" class="min-h-[40px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
+                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeAttr(co.id)}', '${this.escapeAttr(s.id)}')" class="min-h-[40px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-rose-900">❌ Mantener</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>` : '';
+
+        const filterPills = [
+            { id: 'ALL', label: 'Todas' },
+            { id: 'ACTIVE', label: 'Activas' },
+            { id: 'WITHDRAWAL', label: `Solicitudes (${withdrawalRequests.length})` },
+            { id: 'REVOKED', label: 'Retiradas' }
+        ].map(f => `
+            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="min-h-[38px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-rose-500 text-white border-rose-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
+        `).join('');
+
+        const tableRowsHtml = allRows.map(row => {
+            if (row.kind === 'SANCTION') {
+                const { co, s, isRevoked, hasPendingReq } = row;
+                const penPts = Number(s.gradePenalty || 0);
+                const statusBadge = isRevoked
+                    ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">RETIRADA</span>`
+                    : (hasPendingReq
+                        ? `<span class="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/60">SOLICITUD</span>`
+                        : `<span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/60">ACTIVA</span>`);
+                return `
+                    <tr class="border-b border-slate-800/80 ${isRevoked ? 'opacity-60' : 'hover:bg-slate-900/50'}">
+                        <td class="p-2.5"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
+                        <td class="p-2.5 text-slate-300 whitespace-nowrap">${this.escapeHTML(s.date || '')}</td>
+                        <td class="p-2.5"><div class="text-rose-300 font-bold">${this.escapeHTML(s.agency || 'AEE')}</div><div class="text-[11px] text-slate-400">${this.escapeHTML(s.article || '')}</div></td>
+                        <td class="p-2.5 text-slate-200 max-w-xs break-words">${this.escapeHTML(s.reason || '')}${s.subject ? `<div class="text-[10px] text-amber-300 mt-0.5">📝 ${this.escapeHTML(s.subject)} · ${this.escapeHTML(s.critName || s.critId || '')}</div>` : ''}</td>
+                        <td class="p-2.5 font-mono font-bold whitespace-nowrap"><span class="text-rose-400">${Number(s.amount || 0)} €v</span>${penPts < 0 ? `<div class="text-[11px] text-amber-300">${penPts.toFixed(2).replace('.', ',')} pt</div>` : ''}</td>
+                        <td class="p-2.5 text-[10px] font-mono">${statusBadge}</td>
+                        <td class="p-2.5 text-right whitespace-nowrap">
+                            ${!isRevoked ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(co.id)}', '${this.escapeAttr(s.id)}')" class="min-h-[38px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Retirar</button>` : `<span class="text-[10px] text-slate-400">${this.escapeHTML(s.revokedBy || 'COORD')}</span>`}
+                        </td>
+                    </tr>`;
+            }
+            const { co, tx, txId, isRevoked } = row;
+            return `
+                <tr class="border-b border-slate-800/80 ${isRevoked ? 'opacity-60' : 'hover:bg-slate-900/50'}">
+                    <td class="p-2.5"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
+                    <td class="p-2.5 text-slate-300 whitespace-nowrap">${this.escapeHTML(tx.date || '')}</td>
+                    <td class="p-2.5"><div class="text-amber-300 font-bold">CONTRATO</div><div class="text-[11px] text-slate-400">Penalización comercial</div></td>
+                    <td class="p-2.5 text-slate-200 max-w-xs break-words">${this.escapeHTML(tx.concept || '')}</td>
+                    <td class="p-2.5 font-mono font-bold text-rose-400 whitespace-nowrap">${Number(tx.delta || 0).toFixed(2)} €v</td>
+                    <td class="p-2.5 text-[10px] font-mono">${isRevoked ? '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">ANULADA</span>' : '<span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/60">ACTIVA</span>'}</td>
+                    <td class="p-2.5 text-right whitespace-nowrap">
+                        ${!isRevoked && txId ? `<button type="button" onclick="ui.confirmRevokeContractPenalty('${this.escapeAttr(co.id)}', '${this.escapeAttr(txId)}')" class="min-h-[38px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Anular</button>` : ''}
+                    </td>
+                </tr>`;
+        }).join('') || `<tr><td colspan="7" class="p-6 text-center text-slate-400 italic">No hay sanciones registradas para el filtro actual.</td></tr>`;
+
+        return `
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-mars-border pb-3">
+                    <div>
+                        <h2 class="font-orbitron text-base sm:text-lg font-black text-rose-300 uppercase">⚖️ Registro Central de Sanciones</h2>
+                        <p class="text-xs text-slate-300">Expedientes AEE, sanciones de evaluación y penalizaciones de contratos (solo Coordinación puede retirarlas).</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">${filterPills}</div>
+                </div>
+                ${requestsHtml}
+                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
+                    <table class="w-full text-left text-xs font-sans">
+                        <thead class="sticky top-0 z-10 bg-slate-950 text-[11px] font-mono uppercase text-slate-300 border-b border-mars-border">
+                            <tr>
+                                <th class="p-2.5">Startup</th>
+                                <th class="p-2.5">Fecha</th>
+                                <th class="p-2.5">Tipo / Artículo</th>
+                                <th class="p-2.5">Motivo / Entregable</th>
+                                <th class="p-2.5">Impacto</th>
+                                <th class="p-2.5">Estado</th>
+                                <th class="p-2.5 text-right">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tableRowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>`;
     },
 
     getRoleMetadata(role) {

@@ -228,8 +228,9 @@ Object.assign(ui, {
 
         // --- 1. HISTORIAL DE SANCIONES DE LA STARTUP Y CUADRO DISCIPLINARIO AEE ---
         co.sanctions = Array.isArray(co.sanctions) ? co.sanctions : [];
+        const activeSanctions = co.sanctions.filter(s => s && !s.revoked);
         const hasSanctions = co.sanctions.length > 0;
-        const totalSanctionsAmount = co.sanctions.reduce((acc, s) => acc + Math.abs(Number(s.amount || 0)), 0);
+        const totalSanctionsAmount = activeSanctions.reduce((acc, s) => acc + Math.abs(Number(s.amount || 0)), 0);
 
         const unreadCrisis = (co.crisisAlerts || []).filter(a => !a.read);
         const hasResolutions = co.executiveResolutions && co.executiveResolutions.length > 0;
@@ -269,11 +270,12 @@ Object.assign(ui, {
         const sanctionsListHtml = hasSanctions ? `
             <div class="space-y-3">
                 ${co.sanctions.map(s => `
-                    <div class="p-3.5 bg-red-950/20 border border-red-500/40 rounded-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div class="p-3.5 ${s.revoked ? 'bg-slate-900/50 border-slate-700 opacity-70' : 'bg-red-950/20 border-red-500/40'} border rounded-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2 flex-wrap mb-1">
-                                <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950 border border-red-500 text-red-300">${this.escapeHTML(s.agency || 'Agencia Reguladora')}</span>
+                                <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${s.revoked ? 'bg-slate-800 border-slate-600 text-slate-400' : 'bg-red-950 border-red-500 text-red-300'} border">${this.escapeHTML(s.agency || 'Agencia Reguladora')}</span>
                                 <span class="text-[11px] font-mono text-slate-400">${this.escapeHTML(s.date || '--')}</span>
+                                ${s.revoked ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/70 border border-emerald-500/60 text-emerald-300">↩️ Retirada por Coordinación</span>` : ''}
                                 ${s.id ? `<span class="text-[10px] font-mono text-slate-500">[${this.escapeHTML(s.id)}]</span>` : ''}
                             </div>
                             <h4 class="text-xs font-bold text-white uppercase">${this.escapeHTML(s.article || 'Infracción Disciplinaria')}</h4>
@@ -344,7 +346,7 @@ Object.assign(ui, {
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-0.5 text-[10px] font-mono uppercase bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-bold">Marco Legal & Compliance</span>
-                        <span class="text-xs text-slate-400 font-mono">[EXPEDIENTES ACTIVOS: ${co.sanctions.length}]</span>
+                        <span class="text-xs text-slate-400 font-mono">[EXPEDIENTES ACTIVOS: ${activeSanctions.length}]</span>
                     </div>
                     <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter mt-1">⚖️ Régimen Disciplinario y Sanciones AEE</h3>
                 </div>

@@ -280,7 +280,7 @@ Object.assign(ui, {
         const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher;
         this.adminMode = isCoord ? (this.adminMode || 'aula') : 'aula';
         let currentTab = this.adminTab || (this.adminMode === 'coord' ? 'startups' : (isCoord ? 'dash' : 'eval'));
-        const coordOnlyTabs = ['contest', 'startups', 'settings', 'inbox', 'backups', 'telemetry', 'catalog'];
+        const coordOnlyTabs = ['contest', 'startups', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
             currentTab = 'eval';
             this.adminTab = 'eval';
@@ -290,6 +290,18 @@ Object.assign(ui, {
             this.adminTab = 'eval';
         }
         const activeSuggsCount = (state.data.suggestionsToAlex || []).filter(s => s.status !== 'IMPLEMENTADO' && s.status !== 'RESUELTO' && !s.resolved).length;
+        let activeSanctionsCount = 0;
+        let pendingSanctionWithdrawals = 0;
+        Object.values(state.data.companies || {}).forEach(coS => {
+            (coS?.sanctions || []).forEach(s => {
+                if (s && !s.revoked) {
+                    activeSanctionsCount++;
+                    if (s.withdrawalRequest && s.withdrawalRequest.status === 'PENDIENTE') {
+                        pendingSanctionWithdrawals++;
+                    }
+                }
+            });
+        });
         
         this.currentClassFilter = this.currentClassFilter || 'ALL';
         const stats = this.getTeacherDashboardStats();
@@ -462,6 +474,18 @@ Object.assign(ui, {
                     <span>🛒 Gestión Catálogo</span>
                     ${pendingCustomCount > 0 ? `<span class="bg-blue-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : ''}
                 </button>
+                <button type="button" role="tab" aria-selected="${currentTab === 'sanctions'}"
+                    onclick="ui.adminTab = 'sanctions'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        currentTab === 'sanctions'
+                            ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.35)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>⚖️ Sanciones</span>
+                    ${pendingSanctionWithdrawals > 0
+                        ? `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${pendingSanctionWithdrawals} sol.</span>`
+                        : (activeSanctionsCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '')}
+                </button>
                 <button type="button" role="tab" aria-selected="${isContest}"
                     onclick="ui.adminTab = 'contest'; ui.render();"
                     class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
@@ -502,6 +526,7 @@ Object.assign(ui, {
                 case 'settings': subContainer.innerHTML = this.renderAdminSettings(); break;
                 case 'inbox': subContainer.innerHTML = this.renderAdminInbox(); break;
                 case 'backups': subContainer.innerHTML = this.renderAdminBackups(); break;
+                case 'sanctions': subContainer.innerHTML = this.renderAdminSanctions(); break;
             }
         } catch (err) {
             console.error("Error renderizando pestaña docente:", err);

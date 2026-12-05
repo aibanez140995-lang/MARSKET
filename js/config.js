@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.110) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.111) ---
 
-const APP_VERSION = "2.0.110";
+const APP_VERSION = "2.0.111";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.111",
+      date: "2026-12-05",
+      title: "Fase 4: Expediente Sancionador en el Visor y Pestaña Central de Sanciones",
+      highlights: [
+        { type: "MEJORA", text: "Nuevo botón '⚖️ Sancionar' directamente dentro del Visor Split-Screen de Evaluación para sancionar entregas tardías o documentos Drive inaccesibles sin salir de la corrección." },
+        { type: "MEJORA", text: "El expediente sancionador desde evaluación permite descontar €v y aplicar penalización opcional de -0,25, -0,50 o -1,00 pt en la nota del entregable (aplicada automáticamente al calificar)." },
+        { type: "MEJORA", text: "Nueva pestaña exclusiva de Coordinación '⚖️ Sanciones' con filtros por clase (A–F y TEST) donde consultar todas las sanciones (AEE, evaluación y penalizaciones de contratos) y retirarlas con reembolso automático y tombstone persistente." },
+        { type: "MEJORA", text: "El profesorado puede solicitar a Coordinación la retirada de una sanción con justificación en texto libre, apareciendo destacada arriba en la pestaña de Sanciones." }
+      ]
+    },
     {
       version: "2.0.110",
       date: "2026-12-05",

@@ -1735,6 +1735,14 @@ const state = {
                 ? (dismissedNotifSet.size > 0 ? co.notifications.filter(n => !n || !n.id || !dismissedNotifSet.has(String(n.id))) : co.notifications)
                 : [];
             co.sanctions = Array.isArray(co.sanctions) ? co.sanctions : [];
+            co.revokedSanctionIds = Array.isArray(co.revokedSanctionIds) ? co.revokedSanctionIds.map(String) : [];
+            if (co.revokedSanctionIds.length > 0) {
+                const revSet = new Set(co.revokedSanctionIds);
+                co.sanctions.forEach(s => {
+                    if (s && s.id && revSet.has(String(s.id))) s.revoked = true;
+                });
+                co.crisisAlerts = (Array.isArray(co.crisisAlerts) ? co.crisisAlerts : []).filter(a => !a || !a.id || !revSet.has(String(a.id)));
+            }
             co.crisisAlerts = Array.isArray(co.crisisAlerts) ? co.crisisAlerts : [];
             co.executiveResolutions = Array.isArray(co.executiveResolutions) ? co.executiveResolutions : [];
             co.meetingMinutes = Array.isArray(co.meetingMinutes) ? co.meetingMinutes : [];
@@ -2398,6 +2406,10 @@ const state = {
                     ...(Array.isArray(sCo.deletedFlightTestIds) ? sCo.deletedFlightTestIds.map(String) : []),
                     ...(Array.isArray(lCo.deletedFlightTestIds) ? lCo.deletedFlightTestIds.map(String) : [])
                 ]));
+                const mergedRevokedSanctionIds = Array.from(new Set([
+                    ...(Array.isArray(sCo.revokedSanctionIds) ? sCo.revokedSanctionIds.map(String) : []),
+                    ...(Array.isArray(lCo.revokedSanctionIds) ? lCo.revokedSanctionIds.map(String) : [])
+                ]));
 
                 // Protección de memoria local: nunca sobreescribir secretos con nulos de la sanitización
                 if (lCo.authVault && lCo.authVault.code) {
@@ -2496,9 +2508,15 @@ const state = {
                     } else {
                         merged.companies[k].deletedLedgerTxIds = mergedDelLedgerTxIds;
                         merged.companies[k].deletedFlightTestIds = mergedDelFlightTestIds;
+                        merged.companies[k].revokedSanctionIds = mergedRevokedSanctionIds;
                         companyArraysToMerge.forEach(arrName => {
                             merged.companies[k][arrName] = reconcileCompanyArray(sCo[arrName], lCo[arrName], arrName, true, mergedDelLedgerTxIds, mergedDelFlightTestIds);
                         });
+                        if (mergedRevokedSanctionIds.length > 0 && Array.isArray(merged.companies[k].sanctions)) {
+                            const revSetL = new Set(mergedRevokedSanctionIds);
+                            merged.companies[k].sanctions.forEach(s => { if (s && s.id && revSetL.has(String(s.id))) s.revoked = true; });
+                            merged.companies[k].crisisAlerts = (merged.companies[k].crisisAlerts || []).filter(a => !a || !a.id || !revSetL.has(String(a.id)));
+                        }
                         reconcileBomAndCart(merged.companies[k], sCo, lCo, lTime, sTime);
                         if (sCo.launchLicense && typeof sCo.launchLicense === 'object') {
                             const lLic = merged.companies[k].launchLicense;
@@ -2612,9 +2630,15 @@ const state = {
                         }
                         sCo.deletedLedgerTxIds = mergedDelLedgerTxIds;
                         sCo.deletedFlightTestIds = mergedDelFlightTestIds;
+                        sCo.revokedSanctionIds = mergedRevokedSanctionIds;
                         companyArraysToMerge.forEach(arrName => {
                             sCo[arrName] = reconcileCompanyArray(sCo[arrName], lCo[arrName], arrName, false, mergedDelLedgerTxIds, mergedDelFlightTestIds);
                         });
+                        if (mergedRevokedSanctionIds.length > 0 && Array.isArray(sCo.sanctions)) {
+                            const revSetS = new Set(mergedRevokedSanctionIds);
+                            sCo.sanctions.forEach(s => { if (s && s.id && revSetS.has(String(s.id))) s.revoked = true; });
+                            sCo.crisisAlerts = (sCo.crisisAlerts || []).filter(a => !a || !a.id || !revSetS.has(String(a.id)));
+                        }
                         reconcileBomAndCart(sCo, sCo, lCo, lTime, sTime);
                         if (lCo.launchLicense && typeof lCo.launchLicense === 'object') {
                             const sLic = sCo.launchLicense;

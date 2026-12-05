@@ -1,32 +1,32 @@
-// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.110, excluyendo /api/*)
-const CACHE_NAME = 'marsket-cache-v2.0.110';
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.111, excluyendo /api/*)
+const CACHE_NAME = 'marsket-cache-v2.0.111';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './logo.png',
-  './logo.jpg?v=2.0.110',
-  './manifest.json?v=2.0.110',
-  './css/tailwind.css?v=2.0.110',
+  './logo.jpg?v=2.0.111',
+  './manifest.json?v=2.0.111',
+  './css/tailwind.css?v=2.0.111',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
-  './js/lexicon-data.js?v=2.0.110',
-  './js/config.js?v=2.0.110',
-  './js/state.js?v=2.0.110',
-  './js/auth.js?v=2.0.110',
-  './js/ui-core.js?v=2.0.110',
-  './js/ui-empresa-core.js?v=2.0.110',
-  './js/ui-orbita.js?v=2.0.110',
-  './js/ui-print-newspaper.js?v=2.0.110',
-  './js/ui-empresa-market.js?v=2.0.110',
-  './js/ui-empresa-tech.js?v=2.0.110',
-  './js/ui-empresa-finance.js?v=2.0.110',
-  './js/ui-empresa-ops.js?v=2.0.110',
-  './js/ui-empresa-gov-brand.js?v=2.0.110',
-  './js/ui-docente-core.js?v=2.0.110',
-  './js/ui-docente-eval.js?v=2.0.110',
-  './js/ui-docente-management.js?v=2.0.110',
-  './js/ui-docente-contest.js?v=2.0.110'
+  './js/lexicon-data.js?v=2.0.111',
+  './js/config.js?v=2.0.111',
+  './js/state.js?v=2.0.111',
+  './js/auth.js?v=2.0.111',
+  './js/ui-core.js?v=2.0.111',
+  './js/ui-empresa-core.js?v=2.0.111',
+  './js/ui-orbita.js?v=2.0.111',
+  './js/ui-print-newspaper.js?v=2.0.111',
+  './js/ui-empresa-market.js?v=2.0.111',
+  './js/ui-empresa-tech.js?v=2.0.111',
+  './js/ui-empresa-finance.js?v=2.0.111',
+  './js/ui-empresa-ops.js?v=2.0.111',
+  './js/ui-empresa-gov-brand.js?v=2.0.111',
+  './js/ui-docente-core.js?v=2.0.111',
+  './js/ui-docente-eval.js?v=2.0.111',
+  './js/ui-docente-management.js?v=2.0.111',
+  './js/ui-docente-contest.js?v=2.0.111'
 ].map((path) => new URL(path, self.registration.scope).toString());
 
 self.addEventListener('install', (event) => {
