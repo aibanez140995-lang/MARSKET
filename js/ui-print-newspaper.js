@@ -1108,7 +1108,10 @@ Object.assign(ui, {
             if (art.url && /^https?:\/\//i.test(art.url)) {
                 this.notify("🌐 Extrayendo artículo completo traducido...", "info");
                 try {
-                    const resp = await fetch(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`);
+                    const artToken = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+                    const resp = await fetch(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`, {
+                        headers: artToken ? { 'X-Marsket-Auth': artToken } : {}
+                    });
                     if (resp.ok) {
                         const full = await resp.json();
                         setVal('print-slot-title', full.titleEs || art.titleEs || art.title);
@@ -2541,7 +2544,10 @@ Object.assign(ui, {
             if (art.url && /^https?:\/\//i.test(art.url)) {
                 this.notify("🌐 Extrayendo artículo completo en castellano...", "info");
                 try {
-                    const resp = await fetch(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`);
+                    const artToken = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+                    const resp = await fetch(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`, {
+                        headers: artToken ? { 'X-Marsket-Auth': artToken } : {}
+                    });
                     if (resp.ok) {
                         const full = await resp.json();
                         slot.title = full.titleEs || slot.title;

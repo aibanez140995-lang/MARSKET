@@ -272,6 +272,15 @@ const ui = {
             .replace(/>/g, '&gt;');
     },
 
+    safeHref(url) {
+        if (!url) return '#';
+        const clean = String(url).replace(/[\x00-\x20\u200B-\u200D\uFEFF]+/g, '').trim();
+        if (/^(https?:\/\/|\/api\/media\/)/i.test(clean)) {
+            return this.escapeAttr(clean);
+        }
+        return '#';
+    },
+
     escapeCSVCell(val) {
         let s = String(val === null || val === undefined ? '' : val).replace(/[\r\n]+/g, ' ').trim();
         if (/^[=+\-@\t]/.test(s)) {

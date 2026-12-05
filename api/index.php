@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.108
+// Versión: v2.0.109
 
 declare(strict_types=1);
 
@@ -169,9 +169,9 @@ function stripDangerousUrlsRecursive(&$node): void {
     foreach ($node as $k => &$v) {
         if (is_array($v)) {
             stripDangerousUrlsRecursive($v);
-        } elseif (is_string($v) && is_string($k) && preg_match('/url$/i', $k)) {
-            $trimmed = ltrim($v);
-            if (preg_match('/^(javascript|vbscript|data\s*:\s*text\/html)/i', $trimmed)) {
+        } elseif (is_string($v) && is_string($k) && preg_match('/(url|href|link)$/i', $k)) {
+            $normalized = preg_replace('/[\x00-\x20]+/', '', $v);
+            if (is_string($normalized) && preg_match('/^(javascript|vbscript|data:text\/html|data:image\/svg)/i', $normalized)) {
                 $v = '';
             }
         }
@@ -230,7 +230,7 @@ function saveRemoteImageUrlToMedia(string $imgUrl): ?string {
         $ch = curl_init($imgUrl);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_MAXREDIRS => 4,
             CURLOPT_TIMEOUT => 9,
             CURLOPT_CONNECTTIMEOUT => 5,
@@ -249,6 +249,7 @@ function saveRemoteImageUrlToMedia(string $imgUrl): ?string {
             'http' => [
                 'method' => 'GET',
                 'timeout' => 9,
+                'follow_location' => 0,
                 'header' => "User-Agent: MARS-KET-Orbita/2.0\r\n"
             ]
         ]);
@@ -355,10 +356,6 @@ function verifySession(?PDO $pdo = null): array {
         return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
     }
 
-    if (hash_equals(MARS_TEACHER_MASTER_CODE, $token)) {
-        return ['authorized' => true, 'isCoordinator' => true, 'isTeacher' => true, 'role' => 'coordinador', 'isAdmin' => true];
-    }
-
     if ($pdo === null) {
         $pdo = getDatabaseConnection();
     }
@@ -379,13 +376,22 @@ function verifySession(?PDO $pdo = null): array {
             if (!$isTeacherRole) {
                 return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
             }
+            $tokenStamp = (int)($claims['stamp'] ?? 0);
+            try {
+                $stT = $pdo->prepare("SELECT json_extract(data, '$.config.teachers.' || :role || '.pinUpdatedAt') FROM state WHERE id = 'current'");
+                $stT->execute([':role' => $role]);
+                $srvPinStamp = (int)($stT->fetchColumn() ?: 0);
+                if ($srvPinStamp > 0 && $tokenStamp < $srvPinStamp) {
+                    return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                }
+            } catch (\Throwable $e) {}
             return [
                 'authorized' => true,
                 'isCoordinator' => $isCoord,
                 'isTeacher' => true,
                 'role' => $role,
                 'isAdmin' => true,
-                'stamp' => (int)($claims['stamp'] ?? 0)
+                'stamp' => $tokenStamp
             ];
         }
         if ($typ === 'V') {
@@ -406,6 +412,19 @@ function verifySession(?PDO $pdo = null): array {
             if (!isValidCompanyId($coId) || !isValidStudentRole($role)) {
                 return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
             }
+            $tokenStamp = (int)($claims['stamp'] ?? 0);
+            try {
+                $stS = $pdo->prepare("SELECT json_extract(data, '$.companies.' || :cid || '.authUpdatedAt') AS ast, json_extract(data, '$.companies.' || :cid || '.auxRoleDept') AS aux FROM state WHERE id = 'current'");
+                $stS->execute([':cid' => $coId]);
+                $rowS = $stS->fetch();
+                $srvAuthStamp = (int)($rowS['ast'] ?? 0);
+                if ($srvAuthStamp > 0 && $tokenStamp < $srvAuthStamp) {
+                    return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                }
+                if ($role === 'AUXILIAR' && trim((string)($rowS['aux'] ?? '')) === '') {
+                    return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                }
+            } catch (\Throwable $e) {}
             return [
                 'authorized' => false,
                 'isCoordinator' => false,
@@ -413,7 +432,7 @@ function verifySession(?PDO $pdo = null): array {
                 'role' => $role,
                 'coId' => $coId,
                 'isAdmin' => false,
-                'stamp' => (int)($claims['stamp'] ?? 0)
+                'stamp' => $tokenStamp
             ];
         }
     }
@@ -1030,10 +1049,29 @@ try {
             }));
         }
         if (isset($body['printAdLibrary']) && is_array($body['printAdLibrary'])) {
-            $currentState['printAdLibrary'] = array_values($body['printAdLibrary']);
+            $currAdTomb = is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : [];
+            $incAdTomb = is_array($body['deletedPrintAdIds'] ?? null) ? $body['deletedPrintAdIds'] : [];
+            $mergedAdTomb = array_values(array_unique(array_map('strval', array_merge($currAdTomb, $incAdTomb))));
+            $currentState['deletedPrintAdIds'] = $mergedAdTomb;
+            $delAdSet = array_flip($mergedAdTomb);
+            $currentState['printAdLibrary'] = array_values(array_filter($body['printAdLibrary'], function ($ad) use ($delAdSet) {
+                return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
+            }));
+        }
+
+        $expectedOrbitaUpd = (int)($body['expectedOrbitaUpdatedAt'] ?? 0);
+        $serverOrbitaUpd = (int)($currentState['config']['orbita']['updatedAt'] ?? 0);
+        if ($expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
+            rollbackQuietly($pdo);
+            http_response_code(409);
+            echo json_encode(['error' => 'ORBITA_CONFLICT', 'message' => 'Órbita fue actualizada desde otro dispositivo. Recarga antes de guardar.', 'orbitaUpdatedAt' => $serverOrbitaUpd], JSON_UNESCAPED_UNICODE);
+            exit;
         }
 
         $nowMs = (int)round(microtime(true) * 1000);
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+        if (!isset($currentState['config']['orbita']) || !is_array($currentState['config']['orbita'])) $currentState['config']['orbita'] = [];
+        $currentState['config']['orbita']['updatedAt'] = $nowMs;
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
         $currentState['lastUpdated'] = $nowMs;
         $currentState['sharedUpdatedAt'] = $nowMs;
@@ -1056,6 +1094,7 @@ try {
             'ok' => true,
             'version' => $currentState['version'],
             'sharedUpdatedAt' => $nowMs,
+            'orbitaUpdatedAt' => $nowMs,
             'etag' => $savedETag
         ], JSON_UNESCAPED_UNICODE);
         exit;
@@ -1091,7 +1130,7 @@ try {
                     header('Cache-Control: private, no-cache');
                     header('Vary: X-Marsket-Auth');
                     if (is_array($decodedBackup)) {
-                        echo json_encode(sanitizeStateForClient($decodedBackup, true), JSON_UNESCAPED_UNICODE);
+                        echo json_encode(sanitizeStateForClient($decodedBackup, true, true), JSON_UNESCAPED_UNICODE);
                     } else {
                         echo json_encode(['status' => 'corrupt']);
                     }
@@ -1112,12 +1151,14 @@ try {
                 exit;
             }
 
-            // Determinar si la lectura proviene de Coordinación, Claustro Docente o Lector VIP
-            $readAuth = verifySession();
+            // Determinar si la lectura proviene de Coordinación, Claustro Docente, Lector VIP, Alumno o Público
+            $readAuth = verifySession($pdo);
             $isCoordReader = !empty($readAuth['isCoordinator']);
             $isTeacherReader = $isCoordReader || !empty($readAuth['isTeacher']) || !empty($readAuth['isAdmin']);
             $isVipReader = !empty($readAuth['isVip']);
-            $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : 'pub'));
+            $isStudentReader = !$isTeacherReader && !$isVipReader && !empty($readAuth['isStudent']) && !empty($readAuth['coId']);
+            $studentReaderCoId = $isStudentReader ? (string)$readAuth['coId'] : '';
+            $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : ($isStudentReader ? ('student_' . $studentReaderCoId) : 'pub')));
 
             // Mitigación de Ancho de Banda con ETag y HTTP 304 usando state_meta (0 bytes si versión, config.updatedAt y nivel de lector coinciden)
             $metaEtag = readStateMeta($pdo);
@@ -1294,6 +1335,99 @@ try {
                 }
                 ensureTestCompaniesInState($decoded);
                 $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader);
+                if ($readerScope === 'pub') {
+                    $pubTeachers = [];
+                    foreach (($sanitized['config']['teachers'] ?? []) as $tk => $tVal) {
+                        if (is_array($tVal)) {
+                            $pubTeachers[$tk] = [
+                                'name' => (string)($tVal['name'] ?? $tk),
+                                'subject' => (string)($tVal['subject'] ?? $tk),
+                                'role' => (string)($tVal['role'] ?? $tk)
+                            ];
+                        }
+                    }
+                    $sanitized = [
+                        'version' => (int)($sanitized['version'] ?? 1),
+                        'resetEpoch' => (int)($sanitized['resetEpoch'] ?? 0),
+                        'lastUpdated' => (int)($sanitized['lastUpdated'] ?? 0),
+                        'sharedUpdatedAt' => (int)($sanitized['sharedUpdatedAt'] ?? 0),
+                        'config' => [
+                            'appName' => $sanitized['config']['appName'] ?? 'MARS-KET OS',
+                            'currentPhase' => $sanitized['config']['currentPhase'] ?? 'I',
+                            'phaseDeadlines' => $sanitized['config']['phaseDeadlines'] ?? new \stdClass(),
+                            'updatedAt' => (int)($sanitized['config']['updatedAt'] ?? 0),
+                            'teachers' => count($pubTeachers) > 0 ? $pubTeachers : new \stdClass()
+                        ],
+                        'companies' => new \stdClass(),
+                        'catalog' => [],
+                        'news' => [],
+                        'b2bMarket' => [],
+                        'b2bContracts' => [],
+                        'suggestionsToAlex' => [],
+                        'telemetry' => ['totalLogins' => 0, 'sessions' => []]
+                    ];
+                } elseif ($isStudentReader && $studentReaderCoId !== '') {
+                    if (isset($sanitized['companies']) && is_array($sanitized['companies'])) {
+                        foreach ($sanitized['companies'] as $oCid => $oCo) {
+                            if ((string)$oCid === $studentReaderCoId || !is_array($oCo)) continue;
+                            $pubPr = [];
+                            if (!empty($oCo['pressReleases']) && is_array($oCo['pressReleases'])) {
+                                foreach ($oCo['pressReleases'] as $prPh => $prVal) {
+                                    if (is_array($prVal) && ($prVal['status'] ?? '') === 'PUBLISHED') {
+                                        $pubPr[$prPh] = $prVal;
+                                    }
+                                }
+                            }
+                            $pubFt = [];
+                            if (!empty($oCo['flightTests']) && is_array($oCo['flightTests'])) {
+                                foreach ($oCo['flightTests'] as $ft) {
+                                    if (!is_array($ft)) continue;
+                                    $pubFt[] = [
+                                        'id' => $ft['id'] ?? null,
+                                        'height' => $ft['height'] ?? 0,
+                                        'costEurV' => $ft['costEurV'] ?? 0,
+                                        'efficiency' => $ft['efficiency'] ?? 0,
+                                        'verified' => !empty($ft['verified']),
+                                        'date' => $ft['date'] ?? ''
+                                    ];
+                                }
+                            }
+                            $pubMkt = [];
+                            if (!empty($oCo['marketingCampaigns']) && is_array($oCo['marketingCampaigns'])) {
+                                foreach ($oCo['marketingCampaigns'] as $mc) {
+                                    if (!is_array($mc)) continue;
+                                    $pubMkt[] = [
+                                        'status' => $mc['status'] ?? '',
+                                        'price' => $mc['price'] ?? 0,
+                                        'cost' => $mc['cost'] ?? 0
+                                    ];
+                                }
+                            }
+                            $sanitized['companies'][$oCid] = [
+                                'id' => (string)($oCo['id'] ?? $oCid),
+                                'name' => (string)($oCo['name'] ?? strtoupper((string)$oCid)),
+                                'classGroup' => (string)($oCo['classGroup'] ?? 'A'),
+                                'logo' => (string)($oCo['logo'] ?? ''),
+                                'slogan' => (string)($oCo['slogan'] ?? ''),
+                                'mission' => (string)($oCo['mission'] ?? ''),
+                                'brandApproval' => ['status' => (string)($oCo['brandApproval']['status'] ?? 'APROBADO')],
+                                'isTestCompany' => !empty($oCo['isTestCompany']),
+                                'updatedAt' => (int)($oCo['updatedAt'] ?? 0),
+                                'sponsorAwarded' => $oCo['sponsorAwarded'] ?? null,
+                                'sponsorData' => $oCo['sponsorData'] ?? null,
+                                'pressReleases' => count($pubPr) > 0 ? $pubPr : new \stdClass(),
+                                'flightTests' => $pubFt,
+                                'marketingCampaigns' => $pubMkt
+                            ];
+                        }
+                    }
+                    if (isset($sanitized['suggestionsToAlex']) && is_array($sanitized['suggestionsToAlex'])) {
+                        $sanitized['suggestionsToAlex'] = array_values(array_filter($sanitized['suggestionsToAlex'], function ($sg) use ($studentReaderCoId) {
+                            return is_array($sg) && (string)($sg['coId'] ?? '') === $studentReaderCoId;
+                        }));
+                    }
+                    $sanitized['telemetry'] = ['totalLogins' => 0, 'sessions' => []];
+                }
                 header('Content-Type: application/json; charset=utf-8');
                 header('ETag: ' . $serverETag);
                 header('Cache-Control: private, no-cache');
@@ -1320,12 +1454,19 @@ try {
 
             // Acción: Verificación de código maestro docente
             if ($action === 'verify_teacher_master') {
+                $rlKeyTM = 'TM:' . ($_SERVER['REMOTE_ADDR'] ?? '');
+                if (!checkLoginRateLimit($pdo, $rlKeyTM)) {
+                    http_response_code(429);
+                    echo json_encode(['verified' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 $code = trim((string)($payload['code'] ?? ''));
                 $verified = ($code !== '' && (
                     hash_equals(MARS_TEACHER_MASTER_CODE, $code) ||
                     hash_equals('KetMars02', $code) ||
                     hash_equals('MASTER_MARS_2026', $code)
                 ));
+                recordLoginAttempt($pdo, $rlKeyTM, $verified);
                 http_response_code($verified ? 200 : 403);
                 echo json_encode(['verified' => $verified]);
                 exit;
@@ -1333,6 +1474,12 @@ try {
 
             // Acción: Validación de código de empresa (Zero-Trust Quirúrgico con json_extract)
             if ($action === 'validate_company_code') {
+                $rlKeyVC = 'VC:' . ($_SERVER['REMOTE_ADDR'] ?? '');
+                if (!checkLoginRateLimit($pdo, $rlKeyVC)) {
+                    http_response_code(429);
+                    echo json_encode(['valid' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 $code = strtoupper(trim((string)($payload['code'] ?? '')));
                 $coIdInput = strtolower(trim((string)($payload['coId'] ?? '')));
                 $matchedCoId = null;
@@ -1393,6 +1540,7 @@ try {
                     }
                 }
 
+                recordLoginAttempt($pdo, $rlKeyVC, $matchedCoId !== null);
                 if ($matchedCoId !== null) {
                     echo json_encode([
                         'matchedCoId' => $matchedCoId,
@@ -1823,6 +1971,10 @@ try {
                 $payload['deletedNewsIds'] = $mergedNewsTomb;
                 $payload['deletedOfficialNewsIds'] = $mergedNewsTomb;
 
+                $currAdTomb = is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : [];
+                $incAdTomb = ($isCoord && is_array($payload['deletedPrintAdIds'] ?? null)) ? $payload['deletedPrintAdIds'] : [];
+                $mergedAdTomb = array_values(array_unique(array_map('strval', array_merge($currAdTomb, $incAdTomb))));
+                $payload['deletedPrintAdIds'] = $mergedAdTomb;
                 $currPrintTomb = is_array($currentState['deletedPrintEditionIds'] ?? null) ? $currentState['deletedPrintEditionIds'] : [];
                 $incPrintTomb = ($isCoord && is_array($payload['deletedPrintEditionIds'] ?? null)) ? $payload['deletedPrintEditionIds'] : [];
                 $mergedPrintTomb = array_values(array_unique(array_map('strval', array_merge($currPrintTomb, $incPrintTomb))));
@@ -1862,6 +2014,12 @@ try {
                         $delPrintSet = array_flip($mergedPrintTomb);
                         $payload['printEditions'] = array_values(array_filter($payload['printEditions'], function ($pe) use ($delPrintSet) {
                             return is_array($pe) && !empty($pe['id']) && !isset($delPrintSet[(string)$pe['id']]);
+                        }));
+                    }
+                    if (isset($payload['printAdLibrary']) && is_array($payload['printAdLibrary'])) {
+                        $delAdSet = array_flip($mergedAdTomb);
+                        $payload['printAdLibrary'] = array_values(array_filter($payload['printAdLibrary'], function ($ad) use ($delAdSet) {
+                            return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
                         }));
                     }
                 }
@@ -1921,7 +2079,7 @@ try {
                 if (isset($currentState['catalog'])) {
                     $payload['catalog'] = $currentState['catalog'];
                 }
-                foreach (['pressReleases', 'finalContest', 'telemetry', 'loginStats'] as $globalROKey) {
+                foreach (['pressReleases', 'finalContest', 'telemetry', 'loginStats', 'securityIncidents'] as $globalROKey) {
                     if (isset($currentState[$globalROKey])) {
                         $payload[$globalROKey] = $currentState[$globalROKey];
                     }
@@ -1988,6 +2146,35 @@ try {
                                     unset($incCo[$docField]);
                                 }
                             }
+                            // Blindar ledger y balance de alumno: asientos previos inmutables, solo nuevas salidas (delta < 0) y saldo recalculado en servidor
+                            $srvLedger = is_array($otherCo['ledger'] ?? null) ? $otherCo['ledger'] : [];
+                            $incLedger = is_array($incCo['ledger'] ?? null) ? $incCo['ledger'] : [];
+                            $srvTxIds = [];
+                            foreach ($srvLedger as $sTx) {
+                                if (is_array($sTx)) {
+                                    $txId = (string)($sTx['id'] ?? $sTx['tx_id'] ?? '');
+                                    if ($txId !== '') $srvTxIds[$txId] = true;
+                                }
+                            }
+                            $newStudentDebits = [];
+                            foreach ($incLedger as $iTx) {
+                                if (!is_array($iTx)) continue;
+                                $txId = (string)($iTx['id'] ?? $iTx['tx_id'] ?? '');
+                                if ($txId === '' || isset($srvTxIds[$txId])) continue;
+                                $delta = (float)($iTx['delta'] ?? 0);
+                                if ($delta < 0) {
+                                    $newStudentDebits[] = $iTx;
+                                    $srvTxIds[$txId] = true;
+                                }
+                            }
+                            $mergedStudentLedger = array_merge($newStudentDebits, $srvLedger);
+                            $incCo['ledger'] = $mergedStudentLedger;
+                            $initBalSrv = isset($otherCo['initialBalance']) ? (float)$otherCo['initialBalance'] : 2400.0;
+                            $sumDeltaSrv = 0.0;
+                            foreach ($mergedStudentLedger as $mTx) {
+                                if (is_array($mTx)) $sumDeltaSrv += (float)($mTx['delta'] ?? 0);
+                            }
+                            $incCo['balance'] = round($initBalSrv + $sumDeltaSrv, 2);
                             if (isset($otherCo['launchLicense']) && is_array($otherCo['launchLicense'])) {
                                 $sLic = $otherCo['launchLicense'];
                                 $lLic = is_array($incCo['launchLicense'] ?? null) ? $incCo['launchLicense'] : [];
@@ -2100,6 +2287,42 @@ try {
                         }
                     }
 
+                    // Proteger b2bMarket y b2bContracts frente a sobrescritura por caché obsoleta o ajena de alumno
+                    $srvMarket = is_array($currentState['b2bMarket'] ?? null) ? $currentState['b2bMarket'] : [];
+                    $incMarket = is_array($payload['b2bMarket'] ?? null) ? $payload['b2bMarket'] : [];
+                    $marketMap = [];
+                    foreach ($srvMarket as $sm) {
+                        if (is_array($sm) && !empty($sm['id'])) $marketMap[(string)$sm['id']] = $sm;
+                    }
+                    foreach ($incMarket as $im) {
+                        if (!is_array($im) || empty($im['id'])) continue;
+                        $mid = (string)$im['id'];
+                        $existing = $marketMap[$mid] ?? null;
+                        $isOwnOffer = (string)($im['sellerCoId'] ?? '') === (string)$studentCoId;
+                        $isOwnExisting = $existing && (string)($existing['sellerCoId'] ?? '') === (string)$studentCoId;
+                        $isOwnBuyClaim = $existing && ($existing['status'] ?? '') === 'EN_VENTA' && ($im['status'] ?? '') === 'EN_ADUANA' && (string)($im['buyerCoId'] ?? '') === (string)$studentCoId;
+                        if ((!$existing && $isOwnOffer) || $isOwnExisting || $isOwnBuyClaim) {
+                            $marketMap[$mid] = $im;
+                        }
+                    }
+                    $payload['b2bMarket'] = array_values($marketMap);
+
+                    $srvB2bContracts = is_array($currentState['b2bContracts'] ?? null) ? $currentState['b2bContracts'] : [];
+                    $incB2bContracts = is_array($payload['b2bContracts'] ?? null) ? $payload['b2bContracts'] : [];
+                    $b2bCMap = [];
+                    foreach ($srvB2bContracts as $sc) {
+                        if (is_array($sc) && !empty($sc['id'])) $b2bCMap[(string)$sc['id']] = $sc;
+                    }
+                    foreach ($incB2bContracts as $ic) {
+                        if (!is_array($ic) || empty($ic['id'])) continue;
+                        $cidB2b = (string)$ic['id'];
+                        $involvesMe = ((string)($ic['buyerCoId'] ?? '') === (string)$studentCoId) || ((string)($ic['sellerCoId'] ?? '') === (string)$studentCoId);
+                        if ($involvesMe) {
+                            $b2bCMap[$cidB2b] = $ic;
+                        }
+                    }
+                    $payload['b2bContracts'] = array_values($b2bCMap);
+
                     // Propagación controlada cross-company cuando Finanzas del comprador bloquea una compra B2B (EN_ADUANA)
                     $currContractIds = [];
                     foreach (($currentState['b2bContracts'] ?? []) as $cc) {
@@ -2167,6 +2390,11 @@ try {
                     }
                 }
             } else {
+                if (!$isCoord) {
+                    if (isset($currentState['catalog'])) $payload['catalog'] = $currentState['catalog'];
+                    if (isset($currentState['deletedCatalogIds'])) $payload['deletedCatalogIds'] = $currentState['deletedCatalogIds'];
+                    if (isset($currentState['deletedCompanyIds'])) $payload['deletedCompanyIds'] = $currentState['deletedCompanyIds'];
+                }
                 // Filtrar borrados definitivos de catálogo y solicitudes especiales en guardados docentes
                 if (is_array($payload['catalog'] ?? null) && !empty($payload['deletedCatalogIds'])) {
                     $delCatSet = array_flip($payload['deletedCatalogIds']);
@@ -2372,7 +2600,10 @@ try {
             }
 
             // Manejo de deletedCompanyIds (Lista negra persistente de startups eliminadas; no aplicar al restaurar backup)
-            if (!$isRestoreBackup) {
+            if (!$isRestoreBackup && !$isCoord) {
+                $allDeletedCompanyIds = is_array($currentState['deletedCompanyIds'] ?? null) ? array_values(array_unique(array_map('strval', $currentState['deletedCompanyIds']))) : [];
+                $payload['deletedCompanyIds'] = $allDeletedCompanyIds;
+            } elseif (!$isRestoreBackup) {
                 $allDeletedCompanyIds = array_values(array_unique(array_map('strval', array_merge(
                     is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : [],
                     is_array($payload['deletedCompanyIds'] ?? null) ? $payload['deletedCompanyIds'] : []
@@ -2433,6 +2664,21 @@ try {
                                 }
                             }
                         }
+                        if ($isTeacher && !$isCoord) {
+                            $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
+                            if ($teacherSubjUpper !== '' && isset($co['grades']) && is_array($co['grades'])) {
+                                $sGradesMap = is_array($sCo['grades'] ?? null) ? $sCo['grades'] : [];
+                                foreach (array_keys($co['grades']) as $gSubjKey) {
+                                    if (strtoupper((string)$gSubjKey) !== $teacherSubjUpper) {
+                                        if (isset($sGradesMap[$gSubjKey])) {
+                                            $co['grades'][$gSubjKey] = $sGradesMap[$gSubjKey];
+                                        } else {
+                                            unset($co['grades'][$gSubjKey]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
                         if (!$isCoord) {
                             if (array_key_exists('unlockAllContracts', $sCo)) {
@@ -2489,15 +2735,35 @@ try {
                                         $sumDelta += (float)($tx['delta'] ?? 0);
                                     }
                                 }
-                                if (count($filteredLedger) !== $origCount) {
-                                    $co['ledger'] = $filteredLedger;
-                                    $co['balance'] = round($baseInit + $sumDelta, 2);
-                                }
+                            if (count($filteredLedger) !== $origCount) {
+                                $co['ledger'] = $filteredLedger;
+                                $co['balance'] = round($baseInit + $sumDelta, 2);
                             }
                         }
                     }
+                    // Unión e imposición de tombstones de ensayos de vuelo (deletedFlightTestIds)
+                    $sDelFt = is_array($sCo['deletedFlightTestIds'] ?? null) ? $sCo['deletedFlightTestIds'] : [];
+                    $iDelFt = is_array($co['deletedFlightTestIds'] ?? null) ? $co['deletedFlightTestIds'] : [];
+                    $mergedDelFt = array_values(array_unique(array_map('strval', array_merge($sDelFt, $iDelFt))));
+                    if (!empty($mergedDelFt)) {
+                        $co['deletedFlightTestIds'] = $mergedDelFt;
+                        if (isset($co['flightTests']) && is_array($co['flightTests'])) {
+                            $delFtSet = array_flip($mergedDelFt);
+                            $co['flightTests'] = array_values(array_filter($co['flightTests'], function ($ft) use ($delFtSet) {
+                                return is_array($ft) && !isset($delFtSet[(string)($ft['id'] ?? '')]);
+                            }));
+                        }
+                    }
+                    // Filtrar notificaciones descartadas (dismissedNotificationIds)
+                    if (!empty($payload['dismissedNotificationIds']) && isset($co['notifications']) && is_array($co['notifications'])) {
+                        $dNotifSet = array_flip(array_map('strval', $payload['dismissedNotificationIds']));
+                        $co['notifications'] = array_values(array_filter($co['notifications'], function ($nt) use ($dNotifSet) {
+                            return is_array($nt) && !isset($dNotifSet[(string)($nt['id'] ?? '')]);
+                        }));
+                    }
                 }
-            } elseif (isset($currentState['companies'])) {
+            }
+        } elseif (isset($currentState['companies'])) {
                 $payload['companies'] = $currentState['companies'];
             }
             ensureTestCompaniesInState($payload);
@@ -2606,7 +2872,7 @@ try {
             }
 
             $savedCfgUpdated = (int)($payload['config']['updatedAt'] ?? 0);
-            $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : 'pub');
+            $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : (!empty($studentCoId) ? ('student_' . $studentCoId) : 'pub'));
             $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-' . $savedScope . '"';
             $savedCompanyETag = null;
             if (!$isTeacher && !empty($studentCoId)) {
@@ -2977,6 +3243,21 @@ try {
                                 }
                             }
                         }
+                        if ($isTeacher && !$isCoord) {
+                            $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
+                            if ($teacherSubjUpper !== '' && isset($co['grades']) && is_array($co['grades'])) {
+                                $sGradesMap = is_array($sCo['grades'] ?? null) ? $sCo['grades'] : [];
+                                foreach (array_keys($co['grades']) as $gSubjKey) {
+                                    if (strtoupper((string)$gSubjKey) !== $teacherSubjUpper) {
+                                        if (isset($sGradesMap[$gSubjKey])) {
+                                            $co['grades'][$gSubjKey] = $sGradesMap[$gSubjKey];
+                                        } else {
+                                            unset($co['grades'][$gSubjKey]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
                         if (!$isCoord) {
                             if (array_key_exists('unlockAllContracts', $sCo)) {
@@ -3056,7 +3337,21 @@ try {
                     exit;
                 }
                 $totalPurchase = 0.0;
-                foreach ($items as $it) {
+                $catPriceMap = [];
+                $stCatRow = $pdo->query("SELECT json_extract(data, '$.catalog') AS cat FROM state WHERE id = 'current'")->fetch();
+                $srvCat = ($stCatRow && !empty($stCatRow['cat'])) ? json_decode((string)$stCatRow['cat'], true) : [];
+                if (is_array($srvCat)) {
+                    foreach ($srvCat as $catIt) {
+                        if (is_array($catIt) && !empty($catIt['id']) && isset($catIt['price']) && is_numeric($catIt['price'])) {
+                            $catPriceMap[(string)$catIt['id']] = (float)$catIt['price'];
+                        }
+                    }
+                }
+                foreach ($items as &$it) {
+                    $itId = (string)($it['id'] ?? '');
+                    if ($itId !== '' && isset($catPriceMap[$itId])) {
+                        $it['price'] = $catPriceMap[$itId];
+                    }
                     $p = (float)($it['price'] ?? 0);
                     $q = (int)($it['qty'] ?? 1);
                     if ($p < 0 || $q < 1) {
@@ -3067,6 +3362,7 @@ try {
                     }
                     $totalPurchase += round($p * $q, 2);
                 }
+                unset($it);
                 $curBal = $calcBalance($co['ledger']);
                 if ($curBal <= 0 || $curBal < $totalPurchase) {
                     rollbackQuietly($pdo);
@@ -3104,11 +3400,11 @@ try {
 
             case 'ADD_LEDGER_TX':
                 $delta = round((float)($inner['delta'] ?? 0), 2);
-                if (empty($auth['isCoordinator']) && empty($auth['isAdmin'])) {
+                if (empty($auth['isCoordinator'])) {
                     if ($delta > 0) {
                         rollbackQuietly($pdo);
                         http_response_code(403);
-                        echo json_encode(['error' => 'UNAUTHORIZED_LEDGER_CREDIT', 'message' => 'Solo el profesorado puede abonar capital en Ledger.'], JSON_UNESCAPED_UNICODE);
+                        echo json_encode(['error' => 'UNAUTHORIZED_LEDGER_CREDIT', 'message' => 'Solo Coordinación puede abonar capital en Ledger.'], JSON_UNESCAPED_UNICODE);
                         exit;
                     }
                     if ($delta < 0) {
@@ -3230,6 +3526,9 @@ try {
                     if ($foundCampIdx >= 0) {
                         $co['marketingCampaigns'][$foundCampIdx] = array_merge($co['marketingCampaigns'][$foundCampIdx], $camp);
                     } else {
+                        if (empty($auth['isTeacher']) && empty($auth['isCoordinator'])) {
+                            $camp['status'] = 'PENDIENTE_FINANZAS';
+                        }
                         array_unshift($co['marketingCampaigns'], $camp);
                     }
                 }
@@ -3565,7 +3864,7 @@ try {
                 break;
 
             case 'COORDINATOR_DECIDE_BRAND':
-                if (empty($auth['isCoordinator']) && empty($auth['isAdmin'])) {
+                if (empty($auth['isCoordinator'])) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
                     echo json_encode(['error' => 'UNAUTHORIZED_ROLE', 'message' => 'Solo Coordinación puede validar marcas.']);
@@ -3945,6 +4244,7 @@ try {
 
         $co['balance'] = $calcBalance($co['ledger']);
         $co['updatedAt'] = $now;
+        stripDangerousUrlsRecursive($co);
         $newVersion = $version + 1;
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -4597,6 +4897,7 @@ try {
                 $co['sanctions'] = [];
                 $co['crisisAlerts'] = [];
                 $co['bom'] = [];
+                $co['deletedFlightTestIds'] = [];
                 $co['loginStats'] = ['totalLogins' => 0, 'roles' => new \stdClass()];
                 $co['brandApproval'] = [
                     'status' => 'APROBADO',
@@ -4619,6 +4920,7 @@ try {
             $currentState['officialNews'] = [];
             $currentState['printEditions'] = [];
             $currentState['printAdLibrary'] = [];
+            $currentState['deletedPrintAdIds'] = [];
             $currentState['deletedPrintEditionIds'] = [];
             $currentState['pressReleases'] = [];
             $currentState['deletedNewsIds'] = [];
@@ -4830,6 +5132,12 @@ try {
         };
 
         if ($endpoint === 'news/translate' && $method === 'POST') {
+            $tAuth = verifySession($pdo);
+            if (empty($tAuth['authorized'])) {
+                http_response_code(403);
+                echo json_encode(['error' => 'FORBIDDEN']);
+                exit;
+            }
             $tBody = json_decode($rawInput, true);
             $txt = trim((string)($tBody['text'] ?? ''));
             $from = trim((string)($tBody['from'] ?? 'es'));
@@ -5140,6 +5448,12 @@ try {
         }
 
         if ($endpoint === 'news/article') {
+            $aAuth = verifySession($pdo);
+            if (empty($aAuth['authorized']) && empty($aAuth['isStudent']) && empty($aAuth['isVip']) && empty($aAuth['isTeacher'])) {
+                http_response_code(401);
+                echo json_encode(['error' => 'SESSION_REQUIRED']);
+                exit;
+            }
             $artUrl = trim((string)($_GET['url'] ?? ''));
             $fallbackTitle = trim((string)($_GET['title'] ?? ''));
             $fallbackSummary = trim((string)($_GET['summary'] ?? ''));

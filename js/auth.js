@@ -95,11 +95,11 @@ const auth = (function() {
             state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
             state.lastETag = null;
             await state.fetchFromCloud(true).catch(() => {});
-        } else if (isTeacher && userObj.role && userObj.role.startsWith('COORD')) {
+        } else if (isTeacher) {
             if (typeof state.fetchFromCloud === 'function') {
-                await state.fetchFromCloud(true).catch(e => console.warn("[AUTH] Error hidratando borrador Fase V:", e));
+                await state.fetchFromCloud(true).catch(e => console.warn("[AUTH] Error hidratando estado docente:", e));
             }
-            if (typeof state.fetchAdminCredentials === 'function') {
+            if (userObj.role && userObj.role.startsWith('COORD') && typeof state.fetchAdminCredentials === 'function') {
                 await state.fetchAdminCredentials().catch(e => console.warn("[AUTH] Error hidratando credenciales:", e));
             }
         } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {

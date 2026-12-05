@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.108) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.109) ---
 
-const APP_VERSION = "2.0.108";
+const APP_VERSION = "2.0.109";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.109",
+      date: "2026-12-05",
+      title: "Fase 3: Blindaje RGPD, Permisos por Rol y Seguridad en Concurrencia",
+      highlights: [
+        { type: "SEGURIDAD", text: "Privacidad RGPD por nivel de sesión en GET /api/state: sin sesión ya no se exponen datos de empresas ni enlaces de Drive; cada alumno recibe su empresa completa y solo la ficha pública básica del resto." },
+        { type: "SEGURIDAD", text: "Cerrado el acceso directo de Super-Admin con código maestro en verifySession(), añadida revocación inmediata de tokens tras cambiar PIN o revocar Auxiliar, y añadido límite de intentos en validaciones de acceso." },
+        { type: "SISTEMA", text: "Blindaje de integridad y permisos en servidor: protegidos securityIncidents, saldo/Ledger de alumnos, ofertas B2B, catálogo, notas por asignatura y backups completos (incluyendo HR e incidentes)." },
+        { type: "SISTEMA", text: "Control de concurrencia en Órbita (/api/orbita/save), cierre de redirecciones SSRF y sesión obligatoria en /api/news/article y /api/news/translate, helper safeHref() anti-XSS y tombstones completos (ensayos, avisos y biblioteca de anuncios)." }
+      ]
+    },
     {
       version: "2.0.108",
       date: "2026-12-05",

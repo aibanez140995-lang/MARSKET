@@ -1204,7 +1204,11 @@ const state = {
         d.printEditions = Array.isArray(d.printEditions)
             ? d.printEditions.filter(pe => pe && pe.id && !delPrintSet.has(String(pe.id)))
             : [];
-        d.printAdLibrary = Array.isArray(d.printAdLibrary) ? d.printAdLibrary : [];
+        d.deletedPrintAdIds = Array.isArray(d.deletedPrintAdIds) ? d.deletedPrintAdIds.map(String) : [];
+        const delPrintAdSet = new Set(d.deletedPrintAdIds);
+        d.printAdLibrary = Array.isArray(d.printAdLibrary)
+            ? d.printAdLibrary.filter(ad => ad && ad.id && !delPrintAdSet.has(String(ad.id)))
+            : [];
         d.pressReleases = Array.isArray(d.pressReleases) ? d.pressReleases : [];
         d.b2bMarket = Array.isArray(d.b2bMarket) ? d.b2bMarket : [];
         d.b2bContracts = Array.isArray(d.b2bContracts) ? d.b2bContracts : [];
@@ -1231,7 +1235,8 @@ const state = {
                 delete d.companies[delId];
             });
         }
-        d.dismissedNotificationIds = Array.isArray(d.dismissedNotificationIds) ? d.dismissedNotificationIds : [];
+        d.dismissedNotificationIds = Array.isArray(d.dismissedNotificationIds) ? d.dismissedNotificationIds.map(String) : [];
+        const dismissedNotifSet = new Set(d.dismissedNotificationIds);
         d.finalContest = this.normalizeFinalContest(d.finalContest, d.companies, d.deletedCompanyIds);
         d.config.deadlines = d.config.deadlines || {};
         const hasOwn = Object.prototype.hasOwnProperty;
@@ -1726,7 +1731,9 @@ const state = {
                 co.sponsorData.amount = SPONSOR_TIERS_DEF[co.sponsorAwarded].amount;
             }
             co.auxRoleDept = co.auxRoleDept || null;
-            co.notifications = Array.isArray(co.notifications) ? co.notifications : [];
+            co.notifications = Array.isArray(co.notifications)
+                ? (dismissedNotifSet.size > 0 ? co.notifications.filter(n => !n || !n.id || !dismissedNotifSet.has(String(n.id))) : co.notifications)
+                : [];
             co.sanctions = Array.isArray(co.sanctions) ? co.sanctions : [];
             co.crisisAlerts = Array.isArray(co.crisisAlerts) ? co.crisisAlerts : [];
             co.executiveResolutions = Array.isArray(co.executiveResolutions) ? co.executiveResolutions : [];
@@ -2821,8 +2828,13 @@ const state = {
         merged.deletedPrintEditionIds = Array.from(allDeletedPrintEditionIds);
         merged.printEditions = mergeArraysGlobal(merged.printEditions, localData.printEditions)
             .filter(pe => pe && pe.id && !allDeletedPrintEditionIds.has(String(pe.id)));
+        const allDeletedPrintAdIds = new Set([
+            ...(Array.isArray(serverData.deletedPrintAdIds) ? serverData.deletedPrintAdIds.map(String) : []),
+            ...(Array.isArray(localData.deletedPrintAdIds) ? localData.deletedPrintAdIds.map(String) : [])
+        ]);
+        merged.deletedPrintAdIds = Array.from(allDeletedPrintAdIds);
         merged.printAdLibrary = mergeArraysGlobal(merged.printAdLibrary, localData.printAdLibrary)
-            .filter(ad => ad && ad.id);
+            .filter(ad => ad && ad.id && !allDeletedPrintAdIds.has(String(ad.id)));
         merged.sharedUpdatedAt = Math.max(Number(serverData.sharedUpdatedAt) || 0, Number(localData.sharedUpdatedAt) || 0);
 
         merged.pressReleases = mergeArraysGlobal(merged.pressReleases, localData.pressReleases)
@@ -5105,7 +5117,9 @@ const state = {
                         } else if (json && json.version) {
                             const cfgUpd = this.data?.config?.updatedAt || 0;
                             const isCoordUser = Boolean(this.user?.admin && String(this.user?.role || '').startsWith('COORD'));
-                            const roleSuffix = isCoordUser ? 'coord' : (this.user?.admin ? 'teacher' : 'pub');
+                            const roleSuffix = isCoordUser
+                                ? 'coord'
+                                : (this.user?.admin ? 'teacher' : (this.user?.isVip ? 'vip' : (this.user?.coId ? ('student_' + this.user.coId) : 'pub')));
                             this.lastETag = 'W/"v-' + json.version + '-' + cfgUpd + '-' + roleSuffix + '"';
                         }
                         if (json && json.companyVersion) {
@@ -5214,7 +5228,9 @@ const state = {
                 body.printEditions = Array.isArray(this.data.printEditions) ? this.data.printEditions : [];
                 body.deletedPrintEditionIds = Array.isArray(this.data.deletedPrintEditionIds) ? this.data.deletedPrintEditionIds : [];
                 body.printAdLibrary = Array.isArray(this.data.printAdLibrary) ? this.data.printAdLibrary : [];
+                body.deletedPrintAdIds = Array.isArray(this.data.deletedPrintAdIds) ? this.data.deletedPrintAdIds : [];
             }
+            body.expectedOrbitaUpdatedAt = Number(this.data?.config?.orbita?.updatedAt) || 0;
             const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
             const res = await fetch('/api/orbita/save', {
                 method: 'POST',
@@ -5225,6 +5241,11 @@ const state = {
             if (res.ok && json && (json.ok || json.success)) {
                 if (json.version) this.data.version = json.version;
                 if (json.sharedUpdatedAt) this.data.sharedUpdatedAt = Math.max(Number(this.data.sharedUpdatedAt) || 0, Number(json.sharedUpdatedAt) || 0);
+                if (json.orbitaUpdatedAt) {
+                    this.data.config = this.data.config || {};
+                    this.data.config.orbita = this.data.config.orbita || {};
+                    this.data.config.orbita.updatedAt = Number(json.orbitaUpdatedAt) || Date.now();
+                }
                 if (json.etag) this.lastETag = json.etag;
                 this._hasUnsyncedChanges = false;
                 this.isCloudOnline = true;

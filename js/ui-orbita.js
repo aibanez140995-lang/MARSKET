@@ -309,9 +309,10 @@ Object.assign(ui, {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
         try {
+            const token = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
             const resp = await fetch('/api/news/translate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
                 body: JSON.stringify({ text: clean, from, to }),
                 signal: controller ? controller.signal : undefined
             });
@@ -781,7 +782,10 @@ Object.assign(ui, {
                 site: art.news_site || 'Aerospace Press',
                 img: art.image_url || ''
             });
-            const resp = await fetch('/api/news/article?' + qs.toString());
+            const artToken = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+            const resp = await fetch('/api/news/article?' + qs.toString(), {
+                headers: artToken ? { 'X-Marsket-Auth': artToken } : {}
+            });
             if (!resp.ok) throw new Error('HTTP_' + resp.status);
             const data = await resp.json();
 
@@ -1802,7 +1806,10 @@ Object.assign(ui, {
                 site: art.news_site || 'Aerospace Press',
                 img: art.image_url || ''
             });
-            const resp = await fetch('/api/news/article?' + qs.toString());
+            const artToken = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+            const resp = await fetch('/api/news/article?' + qs.toString(), {
+                headers: artToken ? { 'X-Marsket-Auth': artToken } : {}
+            });
             if (resp.ok) {
                 const data = await resp.json();
                 if (this.activeFullArticleReader?.kind === 'wire' && this.activeFullArticleReader.sourceUrl === art.url) {
