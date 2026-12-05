@@ -3628,6 +3628,7 @@ Object.assign(ui, {
         if (overlay) {
             overlay.classList.add('hidden');
             overlay.innerHTML = '';
+            delete overlay.dataset.docSig;
         }
         this._rubricGraderState = null;
         state.pausePolling = false;
@@ -3956,6 +3957,7 @@ Object.assign(ui, {
                 subject: st.subject,
                 grade: co.grades[st.subject],
                 clearDocKeys,
+                clearPressReleasePhases: (isPressRelease && prPhase) ? [prPhase] : [],
                 notifyMsg: msg
             });
             cloudOk = Boolean(actRes && (actRes.success || actRes.ok));
@@ -4140,7 +4142,34 @@ Object.assign(ui, {
         const splitCls = showLeftPane ? (st.wideDoc ? 'mars-grader-split wide-doc' : 'mars-grader-split') : 'mars-grader-split single-pane';
         const rubricInnerWrapCls = showLeftPane ? '' : 'max-w-4xl mx-auto w-full';
         const hasSavedGraderScore = Boolean((co.grades?.[st.subject]?.scores?.[st.critId] !== undefined && co.grades?.[st.subject]?.scores?.[st.critId] !== '') || co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId]);
+        const docSig = `${st.cid}|${st.subject}|${st.critId}|${showLeftPane ? '1' : '0'}|${embedInfo.embedUrl || ''}|${embedInfo.openUrl || ''}`;
+        const rightBodyContentHtml = `
+                        ${!hasDriveDoc && docKey ? `<div class="p-2.5 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-400 rounded">⚪ Esta empresa no ha adjuntado documento Drive para este entregable.</div>` : ''}
+                        <div class="px-2.5 py-1.5 bg-slate-900/80 border border-slate-800 rounded text-[11px] font-sans text-slate-300">
+                            💡 Pulsa un tramo o escribe la nota (<strong class="text-mars-cyan">Enter</strong> salta · <strong class="text-emerald-300">Ctrl+Enter</strong> guarda y pasa). Pulsa <strong class="text-white">ℹ️ Niveles</strong> para consultar qué exige cada tramo.
+                        </div>
+                        ${versionDrift ? `
+                            <div class="p-2.5 bg-amber-950/60 border border-amber-400/70 rounded flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-amber-200">
+                                <span>⚠️ Evaluada con rúbrica v${Number(snap.rubricVersion || 1)} (actual v${Number(rubric.version || 1)}).</span>
+                                <button type="button" onclick="ui.recalculateRubricSnapshotWithCurrentVersion()" class="min-h-[36px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase rounded text-[11px]">Recalcular con v${Number(rubric.version || 1)}</button>
+                            </div>` : ''}
+                        ${rubricBodyHtml}`;
 
+        if (!overlay.classList.contains('hidden') && overlay.dataset.docSig === docSig) {
+            const rightScroll = document.getElementById('rubric-grader-right-scroll');
+            if (rightScroll) {
+                const prevScroll = rightScroll.scrollTop;
+                rightScroll.innerHTML = rightBodyContentHtml;
+                const liveSubEl = document.getElementById('rubric-grader-live-sub');
+                if (liveSubEl) liveSubEl.textContent = subStr;
+                const liveTotalEl = document.getElementById('rubric-grader-live-total');
+                if (liveTotalEl) liveTotalEl.textContent = totalStr;
+                rightScroll.scrollTop = prevScroll;
+                return;
+            }
+        }
+
+        overlay.dataset.docSig = docSig;
         overlay.innerHTML = `
             <div class="px-3 sm:px-4 py-2 bg-black border-b border-mars-cyan/50 space-y-2 shrink-0">
                 <div class="flex items-center justify-between gap-2 w-full">
@@ -4162,17 +4191,8 @@ Object.assign(ui, {
             <div id="rubric-grader-split" class="${splitCls}">
                 ${leftPaneHtml}
                 <section class="mars-grader-rubric-pane">
-                    <div class="flex-1 overflow-y-auto p-3.5 space-y-2.5 ${rubricInnerWrapCls}">
-                        ${!hasDriveDoc && docKey ? `<div class="p-2.5 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-400 rounded">⚪ Esta empresa no ha adjuntado documento Drive para este entregable.</div>` : ''}
-                        <div class="px-2.5 py-1.5 bg-slate-900/80 border border-slate-800 rounded text-[11px] font-sans text-slate-300">
-                            💡 Pulsa un tramo o escribe la nota (<strong class="text-mars-cyan">Enter</strong> salta · <strong class="text-emerald-300">Ctrl+Enter</strong> guarda y pasa). Pulsa <strong class="text-white">ℹ️ Niveles</strong> para consultar qué exige cada tramo.
-                        </div>
-                        ${versionDrift ? `
-                            <div class="p-2.5 bg-amber-950/60 border border-amber-400/70 rounded flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-amber-200">
-                                <span>⚠️ Evaluada con rúbrica v${Number(snap.rubricVersion || 1)} (actual v${Number(rubric.version || 1)}).</span>
-                                <button type="button" onclick="ui.recalculateRubricSnapshotWithCurrentVersion()" class="min-h-[36px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase rounded text-[11px]">Recalcular con v${Number(rubric.version || 1)}</button>
-                            </div>` : ''}
-                        ${rubricBodyHtml}
+                    <div id="rubric-grader-right-scroll" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 ${rubricInnerWrapCls}">
+                        ${rightBodyContentHtml}
                     </div>
                     <div class="p-3 bg-black border-t border-mars-border space-y-2 shrink-0 ${rubricInnerWrapCls}">
                         <input type="text" id="rubric-grader-feedback" value="${this.escapeAttr(st.feedback || '')}" oninput="ui.onRubricGraderFeedbackInput(this.value)" class="w-full min-h-[36px] bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white rounded outline-none focus:border-mars-cyan" placeholder="Observación breve opcional para la startup (p. ej. Falta detallar sanciones)...">

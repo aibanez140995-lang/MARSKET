@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.106
+// Versión: v2.0.107
 
 declare(strict_types=1);
 
@@ -1215,7 +1215,7 @@ try {
                                 }
                             }
                             $rawLogo = trim((string)($vCo['logo'] ?? ''));
-                            $safeLogo = (preg_match('#^(https://|data:image/)#i', $rawLogo) === 1) ? $rawLogo : '';
+                            $safeLogo = (preg_match('#^(https://|data:image/|/?api/media/)#i', $rawLogo) === 1) ? $rawLogo : '';
                             $vipStartups[] = [
                                 'id' => (string)$vCid,
                                 'name' => (string)($vCo['name'] ?? strtoupper((string)$vCid)),
@@ -1944,6 +1944,25 @@ try {
                         $payload[$globalROKey] = $currentState[$globalROKey];
                     }
                 }
+                // Proteger buzón global de consultas: un alumno solo puede añadir nuevas consultas no eliminadas
+                $delSuggSet = array_flip($payload['deletedSuggestionIds'] ?? []);
+                $currSuggs = is_array($currentState['suggestionsToAlex'] ?? null) ? $currentState['suggestionsToAlex'] : [];
+                $incSuggs = is_array($payload['suggestionsToAlex'] ?? null) ? $payload['suggestionsToAlex'] : [];
+                $mergedSuggs = [];
+                foreach ($currSuggs as $cs) {
+                    if (!is_array($cs)) continue;
+                    $csId = (string)($cs['id'] ?? '');
+                    if ($csId !== '' && isset($delSuggSet[$csId])) continue;
+                    $key = $csId !== '' ? $csId : ('idx_' . count($mergedSuggs));
+                    $mergedSuggs[$key] = $cs;
+                }
+                foreach ($incSuggs as $is) {
+                    if (!is_array($is)) continue;
+                    $isId = (string)($is['id'] ?? '');
+                    if ($isId === '' || isset($delSuggSet[$isId]) || isset($mergedSuggs[$isId])) continue;
+                    $mergedSuggs[$isId] = $is;
+                }
+                $payload['suggestionsToAlex'] = array_values($mergedSuggs);
                 $dirtyCompanyIds = [];
                 // 3. Si el alumno tiene empresa fijada, aislar el resto de empresas competidoras y proteger campos docentes propios
                 $studentCoId = $auth['coId'] ?? null;
@@ -2177,6 +2196,12 @@ try {
                     $delPcSet = array_flip($payload['deletedPendingCustomIds']);
                     $payload['pendingCustom'] = array_values(array_filter($payload['pendingCustom'], function ($it) use ($delPcSet) {
                         return is_array($it) && !isset($delPcSet[(string)($it['id'] ?? '')]);
+                    }));
+                }
+                if (is_array($payload['suggestionsToAlex'] ?? null) && !empty($payload['deletedSuggestionIds'])) {
+                    $delSuggSet = array_flip($payload['deletedSuggestionIds']);
+                    $payload['suggestionsToAlex'] = array_values(array_filter($payload['suggestionsToAlex'], function ($it) use ($delSuggSet) {
+                        return is_array($it) && !isset($delSuggSet[(string)($it['id'] ?? '')]);
                     }));
                 }
             }
@@ -3200,8 +3225,8 @@ try {
                 $mktPackages = [
                     'MK-SAT' => ['price' => 200, 'actions' => 3],
                     'MK-TRA' => ['price' => 300, 'actions' => 3],
-                    'MK-HYB' => ['price' => 450, 'actions' => 4],
-                    'MK-SUP' => ['price' => 750, 'actions' => 6]
+                    'MK-HYB' => ['price' => 375, 'actions' => 4],
+                    'MK-SUP' => ['price' => 550, 'actions' => 6]
                 ];
                 if (!empty($inner['campaign'])) {
                     $curBal = $calcBalance($co['ledger']);
@@ -3560,6 +3585,7 @@ try {
                     'updatedAt' => isoMsNow($prevDocMs + 1)
                 ];
                 if (is_array($currentDoc)) {
+                    if (!empty($currentDoc['firstDeliveredAt'])) $preservedDoc['firstDeliveredAt'] = $currentDoc['firstDeliveredAt'];
                     if (is_array($currentDoc['history'] ?? null)) $preservedDoc['history'] = $currentDoc['history'];
                     if (!empty($currentDoc['lastWorkshopCheckAt'])) $preservedDoc['lastWorkshopCheckAt'] = $currentDoc['lastWorkshopCheckAt'];
                 }
@@ -3897,13 +3923,23 @@ try {
                     }
                 }
                 if ($subj === 'LEN' && isset($co['pressReleases']) && is_array($co['pressReleases'])) {
-                    foreach ($co['pressReleases'] as &$prRef) {
-                        if (is_array($prRef)) {
-                            $prRef['resubmittedAfterTeacherReturn'] = false;
-                            $prRef['wasTeacherReturned'] = false;
+                    $clearPrPhases = is_array($inner['clearPressReleasePhases'] ?? null) ? array_map('strval', $inner['clearPressReleasePhases']) : null;
+                    if ($clearPrPhases !== null) {
+                        foreach ($clearPrPhases as $prPh) {
+                            if ($prPh !== '' && isset($co['pressReleases'][$prPh]) && is_array($co['pressReleases'][$prPh])) {
+                                $co['pressReleases'][$prPh]['resubmittedAfterTeacherReturn'] = false;
+                                $co['pressReleases'][$prPh]['wasTeacherReturned'] = false;
+                            }
                         }
+                    } else {
+                        foreach ($co['pressReleases'] as &$prRef) {
+                            if (is_array($prRef)) {
+                                $prRef['resubmittedAfterTeacherReturn'] = false;
+                                $prRef['wasTeacherReturned'] = false;
+                            }
+                        }
+                        unset($prRef);
                     }
-                    unset($prRef);
                 }
 
                 if (!empty($inner['notifyMsg'])) {
@@ -4126,6 +4162,7 @@ try {
             $catalog[$itemIndex] = array_merge($catalog[$itemIndex], $changes);
             $currentState['version'] = $serverVersion + 1;
             $currentState['lastUpdated'] = $nowCat;
+            $currentState['sharedUpdatedAt'] = $nowCat;
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -4184,8 +4221,10 @@ try {
                 is_array($currentState['deletedCatalogIds'] ?? null) ? $currentState['deletedCatalogIds'] : [],
                 [(string)$targetId]
             )));
+            $nowDel = round(microtime(true) * 1000);
             $currentState['version'] = $serverVersion + 1;
-            $currentState['lastUpdated'] = round(microtime(true) * 1000);
+            $currentState['lastUpdated'] = $nowDel;
+            $currentState['sharedUpdatedAt'] = $nowDel;
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);

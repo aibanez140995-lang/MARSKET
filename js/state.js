@@ -1210,7 +1210,11 @@ const state = {
         d.b2bContracts = Array.isArray(d.b2bContracts) ? d.b2bContracts : [];
         d.securityIncidents = Array.isArray(d.securityIncidents) ? d.securityIncidents : [];
         
-                d.deletedSuggestionIds = Array.isArray(d.deletedSuggestionIds) ? d.deletedSuggestionIds : [];
+        d.deletedSuggestionIds = Array.isArray(d.deletedSuggestionIds) ? d.deletedSuggestionIds.map(String) : [];
+        if (d.deletedSuggestionIds.length > 0 && Array.isArray(d.suggestionsToAlex)) {
+            const delSuggSet = new Set(d.deletedSuggestionIds);
+            d.suggestionsToAlex = d.suggestionsToAlex.filter(s => s && s.id && !delSuggSet.has(String(s.id)));
+        }
         d.deletedCompanyIds = Array.isArray(d.deletedCompanyIds) ? d.deletedCompanyIds.map(String) : [];
         d.deletedCatalogIds = Array.isArray(d.deletedCatalogIds) ? d.deletedCatalogIds.map(String) : [];
         d.deletedPendingCustomIds = Array.isArray(d.deletedPendingCustomIds) ? d.deletedPendingCustomIds.map(String) : [];
@@ -4304,6 +4308,9 @@ const state = {
         this.save(coId);
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
+            if (typeof ui.renderRubricGraderOverlay === 'function' && ui._rubricGraderState) {
+                ui.renderRubricGraderOverlay();
+            }
             ui.notify("↩️ Entregable devuelto a la startup para subsanación.", "warning");
         }
 
@@ -4645,7 +4652,7 @@ const state = {
                 const isModalOpen = modalEl && !modalEl.classList.contains('hidden');
                 const graderEl = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
                 const isGraderOpen = graderEl && !graderEl.classList.contains('hidden');
-                const isReadingOrbita = ui.activeTab === 'news' && Boolean(ui.activeFullArticleReader);
+                const isReadingOrbita = ui.current === 'news' && Boolean(ui.activeFullArticleReader);
                 if (!isEditingInput && !isModalOpen && !isGraderOpen && !isReadingOrbita) {
                     const savedScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
                     ui.render();

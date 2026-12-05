@@ -883,6 +883,7 @@ Object.assign(ui, {
         const s = state.data.suggestionsToAlex.find(x => x.id === suggId);
         if (s) {
             s.status = newStatus;
+            s.updatedAt = Date.now();
             state.save();
             this.render();
         }
@@ -896,6 +897,7 @@ Object.assign(ui, {
         }
         state.data.suggestionsToAlex = state.data.suggestionsToAlex.filter(x => String(x.id) !== String(suggId));
         state.save();
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.render();
     },
 
@@ -923,6 +925,7 @@ Object.assign(ui, {
 
         state.data.suggestionsToAlex = state.data.suggestionsToAlex.filter(s => !isResolvedStatus(s) && !isOlderThan7Days(s));
         state.save();
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.notify(`🗑️ Se han purgado permanentemente ${toPurge.length} mensajes del buzón.`, "success");
         this.render();
     },

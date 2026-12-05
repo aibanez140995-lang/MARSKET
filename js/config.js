@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.106) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.107) ---
 
-const APP_VERSION = "2.0.106";
+const APP_VERSION = "2.0.107";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.107",
+      date: "2026-12-05",
+      title: "Fase 1: Fixes del Visor Split-Screen, Buzón sin Resurrecciones, Mercado Docente y Ajustes de Servidor",
+      highlights: [
+        { type: "FIX", text: "Visor Split-Screen: el modal '↩ Subsanar', '✏️ Rúbrica' y confirmaciones ahora se abren por delante del visor (z-index corregido) y al pulsar tramos o 'Niveles' ya no se recarga Google Docs ni se pierde el scroll." },
+        { type: "FIX", text: "Buzón de Consultas: los mensajes eliminados ya no reaparecen al recargar o sincronizar (filtro tombstone en servidor y cliente, subida inmediata y protección frente a copias antiguas de alumnos)." },
+        { type: "FIX", text: "Corregido el error de renderizado al abrir 'Inspeccionar Mercado' desde Coordinación o profesorado, y corregido el fallo que cortaba la lectura de 'Órbita.' durante la sincronización." },
+        { type: "SISTEMA", text: "Blindajes en servidor: se conserva la fecha original de entrega al subsanar (evita falsos retrasos), tarifas de Marketing actualizadas (375/550 €v), logos /api/media/ visibles en modo Lector VIP, propagación instantánea de cambios de catálogo y limpieza selectiva de subsanaciones de Lengua por fase." }
+      ]
+    },
     {
       version: "2.0.106",
       date: "2026-12-05",
