@@ -95,9 +95,10 @@ Object.assign(ui, {
         // PASO 2: Selección de Departamento y Teclado PIN (Solo para la entidad ya validada)
         const isTeacher = verifiedCoId === 'admin';
         const isVipStep = verifiedCoId === 'vip_reader';
+        const srvMeta = (typeof auth !== 'undefined' && typeof auth.getServerCompanyMeta === 'function') ? auth.getServerCompanyMeta() : null;
         const entityLabel = isTeacher 
             ? 'CLAUSTRO DOCENTE' 
-            : (isVipStep ? 'LECTOR INVITADO · Órbita.' : (state.data.companies[verifiedCoId]?.name || 'STARTUP'));
+            : (isVipStep ? 'LECTOR INVITADO · Órbita.' : (srvMeta?.name || state.data.companies[verifiedCoId]?.name || 'STARTUP'));
 
         el.innerHTML = `
         ${scanlineHtml}

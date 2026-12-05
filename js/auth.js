@@ -103,15 +103,13 @@ const auth = (function() {
                 await state.fetchAdminCredentials().catch(e => console.warn("[AUTH] Error hidratando credenciales:", e));
             }
         } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {
-            const recentlyFetched = Boolean(state._lastCloudFetchAt && (Date.now() - state._lastCloudFetchAt) < 15000);
-            if (!state.data?.companies?.[userObj.coId]) {
-                await state.fetchFromCloud(true).catch(() => {});
-            } else if (!recentlyFetched) {
-                await Promise.race([
-                    state.fetchFromCloud(true).catch(() => {}),
-                    new Promise(r => setTimeout(r, 3500))
-                ]);
-            }
+            state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+            state.lastETag = null;
+            state.lastCompanyETag = null;
+            await Promise.race([
+                state.fetchFromCloud(true).catch(() => {}),
+                new Promise(r => setTimeout(r, 5000))
+            ]);
         }
 
         if (typeof ui.playLoginAnimation === 'function') {
@@ -278,19 +276,11 @@ const auth = (function() {
             const code = cleanVal.replace(/\s+/g, '').toUpperCase();
             if (!code) return ui.notify("Introduce el Código de Acceso de tu Startup (ej: AST-1010).", "warning");
 
-            // 1. Comprobación local inicial
+            // 1. Validación centralizada en servidor (Zero-Trust; VIP-0000 directo)
             let matchedCoId = null;
-            for (let cid in state.data.companies) {
-                const co = state.data.companies[cid];
-                if (state.getCompanyCode(co).toUpperCase() === code) {
-                    matchedCoId = cid;
-                    break;
-                }
-            }
-
-            // 2. Validación centralizada en servidor (Zero-Trust)
             let networkFailed = false;
-            if (!matchedCoId && code === 'VIP-0000') {
+            let rateLimited = false;
+            if (code === 'VIP-0000') {
                 matchedCoId = 'vip_reader';
                 _serverCompanyMeta = { hasAux: false, isVip: true, name: 'Lector Invitado · Órbita.' };
             }
@@ -311,6 +301,9 @@ const auth = (function() {
                                 _serverCompanyMeta = data.companyMeta;
                             }
                             break;
+                        } else if (res.status === 429) {
+                            rateLimited = true;
+                            break;
                         } else if (res.status === 404 || res.status === 400 || res.status === 401 || res.status === 403) {
                             break;
                         } else {
@@ -323,6 +316,21 @@ const auth = (function() {
                         await new Promise(r => setTimeout(r, 600));
                     }
                 }
+            }
+
+            // 2. Fallback local únicamente si hubo fallo de red
+            if (!matchedCoId && networkFailed) {
+                for (let cid in state.data.companies) {
+                    const co = state.data.companies[cid];
+                    if (state.getCompanyCode(co).toUpperCase() === code) {
+                        matchedCoId = cid;
+                        break;
+                    }
+                }
+            }
+
+            if (rateLimited) {
+                return ui.notify("⏳ Demasiados intentos fallidos. Espera 5 minutos e inténtalo de nuevo.", "warning");
             }
 
             if (!matchedCoId) {
@@ -729,6 +737,9 @@ const auth = (function() {
             }
             ui.current = 'login';
             ui.render();
+        },
+        getServerCompanyMeta() {
+            return _serverCompanyMeta;
         }
     };
 

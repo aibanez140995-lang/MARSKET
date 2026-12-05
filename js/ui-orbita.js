@@ -1212,7 +1212,7 @@ Object.assign(ui, {
                     };
                 });
                 state.data.config = state.data.config || {};
-                state.data.config.orbita = { currentEditionNumber: nextEd };
+                state.data.config.orbita = { ...(state.data.config.orbita || {}), currentEditionNumber: nextEd };
                 state.data.news = state.resolveFeaturedNews(state.data.news);
                 this.orbitaDraftPreview = false;
                 this.render();

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.109
+// Versión: v2.0.110
 
 declare(strict_types=1);
 
@@ -227,22 +227,43 @@ function saveRemoteImageUrlToMedia(string $imgUrl): ?string {
     $body = '';
     $ctype = '';
     if (function_exists('curl_init')) {
-        $ch = curl_init($imgUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_MAXREDIRS => 4,
-            CURLOPT_TIMEOUT => 9,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_USERAGENT => 'MARS-KET-Orbita/2.0 (Educational Classroom Press)',
-            CURLOPT_SSL_VERIFYPEER => true
-        ]);
-        $res = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-        curl_close($ch);
-        if (is_string($res) && $status >= 200 && $status < 400) {
-            $body = $res;
+        $curUrl = $imgUrl;
+        for ($hop = 0; $hop < 3; $hop++) {
+            $ch = curl_init($curUrl);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HEADER => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_TIMEOUT => 9,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_USERAGENT => 'MARS-KET-Orbita/2.0 (Educational Classroom Press)',
+                CURLOPT_SSL_VERIFYPEER => true
+            ]);
+            $raw = curl_exec($ch);
+            $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $hdrSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+            $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+            curl_close($ch);
+            if (!is_string($raw)) break;
+            $hdrs = substr($raw, 0, $hdrSize);
+            $resBody = substr($raw, $hdrSize);
+            if (in_array($status, [301, 302, 303, 307, 308], true) && preg_match('/^Location:\s*(.+)$/im', $hdrs, $lm)) {
+                $loc = trim($lm[1]);
+                if (strpos($loc, '//') === 0) {
+                    $p = @parse_url($curUrl);
+                    $loc = ($p['scheme'] ?? 'https') . ':' . $loc;
+                } elseif (strpos($loc, '/') === 0) {
+                    $p = @parse_url($curUrl);
+                    $loc = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '') . $loc;
+                }
+                if (!isAllowedRemoteMediaUrl($loc)) break;
+                $curUrl = $loc;
+                continue;
+            }
+            if ($status >= 200 && $status < 300) {
+                $body = $resBody;
+            }
+            break;
         }
     } else {
         $ctx = stream_context_create([
@@ -321,13 +342,13 @@ function externalizeBase64ImagesInState(array &$state, int $minBytes = 12288): b
     return $changed;
 }
 
-function checkLoginRateLimit(PDO $pdo, string $key): bool {
+function checkLoginRateLimit(PDO $pdo, string $key, int $maxAttempts = 8): bool {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (k TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, reset_at INTEGER NOT NULL)");
         $stmt = $pdo->prepare("SELECT fails, reset_at FROM login_attempts WHERE k = :k");
         $stmt->execute([':k' => $key]);
         $r = $stmt->fetch();
-        if ($r && (int)$r['reset_at'] > time() && (int)$r['fails'] >= 8) {
+        if ($r && (int)$r['reset_at'] > time() && (int)$r['fails'] >= $maxAttempts) {
             return false;
         }
     } catch (\Exception $e) {}
@@ -414,15 +435,18 @@ function verifySession(?PDO $pdo = null): array {
             }
             $tokenStamp = (int)($claims['stamp'] ?? 0);
             try {
-                $stS = $pdo->prepare("SELECT json_extract(data, '$.companies.' || :cid || '.authUpdatedAt') AS ast, json_extract(data, '$.companies.' || :cid || '.auxRoleDept') AS aux FROM state WHERE id = 'current'");
+                $stS = $pdo->prepare("SELECT json_extract(data, '$.\"companies\".\"' || :cid || '\".authUpdatedAt') AS ast, json_extract(data, '$.\"companies\".\"' || :cid || '\".authVault.roles.AUXILIAR') AS aux_v, json_extract(data, '$.\"companies\".\"' || :cid || '\".roles.AUXILIAR') AS aux_r FROM state WHERE id = 'current'");
                 $stS->execute([':cid' => $coId]);
                 $rowS = $stS->fetch();
                 $srvAuthStamp = (int)($rowS['ast'] ?? 0);
                 if ($srvAuthStamp > 0 && $tokenStamp < $srvAuthStamp) {
                     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
                 }
-                if ($role === 'AUXILIAR' && trim((string)($rowS['aux'] ?? '')) === '') {
-                    return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                if ($role === 'AUXILIAR' && !in_array($coId, ['sandbox_master', 'sandbox_student'], true)) {
+                    $hasAuxPin = !empty($rowS['aux_v']) || (!empty($rowS['aux_r']) && strtoupper(trim((string)$rowS['aux_r'])) !== 'PROTECTED');
+                    if (!$hasAuxPin) {
+                        return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                    }
                 }
             } catch (\Throwable $e) {}
             return [
@@ -944,6 +968,15 @@ try {
         $row = $stmt->fetch();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
+
+        $expectedOrbitaUpd = (int)($body['expectedOrbitaUpdatedAt'] ?? 0);
+        $serverOrbitaUpd = (int)($currentState['config']['orbita']['updatedAt'] ?? 0);
+        if ($expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
+            rollbackQuietly($pdo);
+            http_response_code(409);
+            echo json_encode(['error' => 'ORBITA_CONFLICT', 'message' => 'Órbita fue actualizada desde otro dispositivo. Recarga antes de guardar.', 'orbitaUpdatedAt' => $serverOrbitaUpd], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
         if (!isset($currentState['config']['structuredRubrics']) || !is_array($currentState['config']['structuredRubrics'])) {
             $currentState['config']['structuredRubrics'] = [];
@@ -1021,6 +1054,15 @@ try {
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
 
+        $expectedOrbitaUpd = (int)($body['expectedOrbitaUpdatedAt'] ?? 0);
+        $serverOrbitaUpd = (int)($currentState['config']['orbita']['updatedAt'] ?? 0);
+        if ($expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
+            rollbackQuietly($pdo);
+            http_response_code(409);
+            echo json_encode(['error' => 'ORBITA_CONFLICT', 'message' => 'Órbita fue actualizada desde otro dispositivo. Recarga antes de guardar.', 'orbitaUpdatedAt' => $serverOrbitaUpd], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         if (isset($body['deletedNewsIds']) && is_array($body['deletedNewsIds'])) {
             $currTomb = is_array($currentState['deletedNewsIds'] ?? null) ? $currentState['deletedNewsIds'] : [];
             $mergedTomb = array_values(array_unique(array_map('strval', array_merge($currTomb, $body['deletedNewsIds']))));
@@ -1057,15 +1099,6 @@ try {
             $currentState['printAdLibrary'] = array_values(array_filter($body['printAdLibrary'], function ($ad) use ($delAdSet) {
                 return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
             }));
-        }
-
-        $expectedOrbitaUpd = (int)($body['expectedOrbitaUpdatedAt'] ?? 0);
-        $serverOrbitaUpd = (int)($currentState['config']['orbita']['updatedAt'] ?? 0);
-        if ($expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
-            rollbackQuietly($pdo);
-            http_response_code(409);
-            echo json_encode(['error' => 'ORBITA_CONFLICT', 'message' => 'Órbita fue actualizada desde otro dispositivo. Recarga antes de guardar.', 'orbitaUpdatedAt' => $serverOrbitaUpd], JSON_UNESCAPED_UNICODE);
-            exit;
         }
 
         $nowMs = (int)round(microtime(true) * 1000);
@@ -1374,7 +1407,9 @@ try {
                             if (!empty($oCo['pressReleases']) && is_array($oCo['pressReleases'])) {
                                 foreach ($oCo['pressReleases'] as $prPh => $prVal) {
                                     if (is_array($prVal) && ($prVal['status'] ?? '') === 'PUBLISHED') {
-                                        $pubPr[$prPh] = $prVal;
+                                        $prPub = $prVal;
+                                        unset($prPub['driveUrl'], $prPub['returnDriveUrl']);
+                                        $pubPr[$prPh] = $prPub;
                                     }
                                 }
                             }
@@ -1426,6 +1461,45 @@ try {
                             return is_array($sg) && (string)($sg['coId'] ?? '') === $studentReaderCoId;
                         }));
                     }
+                    if (isset($sanitized['pressReleases']) && is_array($sanitized['pressReleases'])) {
+                        $filteredPr = [];
+                        foreach ($sanitized['pressReleases'] as $prItem) {
+                            if (!is_array($prItem)) continue;
+                            $prOwner = (string)($prItem['authorCoId'] ?? $prItem['coId'] ?? '');
+                            if ($prOwner === $studentReaderCoId) {
+                                $filteredPr[] = $prItem;
+                            } elseif (($prItem['status'] ?? '') === 'PUBLISHED') {
+                                unset($prItem['driveUrl'], $prItem['returnDriveUrl']);
+                                $filteredPr[] = $prItem;
+                            }
+                        }
+                        $sanitized['pressReleases'] = $filteredPr;
+                    }
+                    if (isset($sanitized['pendingCustom']) && is_array($sanitized['pendingCustom'])) {
+                        $sanitized['pendingCustom'] = array_values(array_filter($sanitized['pendingCustom'], function ($pc) use ($studentReaderCoId) {
+                            return is_array($pc) && (string)($pc['company'] ?? $pc['coId'] ?? '') === $studentReaderCoId;
+                        }));
+                    }
+                    if (isset($sanitized['b2bContracts']) && is_array($sanitized['b2bContracts'])) {
+                        $sanitized['b2bContracts'] = array_values(array_filter($sanitized['b2bContracts'], function ($bc) use ($studentReaderCoId) {
+                            if (!is_array($bc)) return false;
+                            return (string)($bc['buyerCoId'] ?? '') === $studentReaderCoId || (string)($bc['sellerCoId'] ?? '') === $studentReaderCoId;
+                        }));
+                    }
+                    if (isset($sanitized['b2bMarket']) && is_array($sanitized['b2bMarket'])) {
+                        $filteredB2b = [];
+                        foreach ($sanitized['b2bMarket'] as $bm) {
+                            if (!is_array($bm)) continue;
+                            $bmSeller = (string)($bm['sellerCoId'] ?? '');
+                            if ($bmSeller === $studentReaderCoId) {
+                                $filteredB2b[] = $bm;
+                            } elseif (($bm['status'] ?? '') !== 'PENDIENTE_FINANZAS') {
+                                unset($bm['driveUrl']);
+                                $filteredB2b[] = $bm;
+                            }
+                        }
+                        $sanitized['b2bMarket'] = $filteredB2b;
+                    }
                     $sanitized['telemetry'] = ['totalLogins' => 0, 'sessions' => []];
                 }
                 header('Content-Type: application/json; charset=utf-8');
@@ -1455,7 +1529,7 @@ try {
             // Acción: Verificación de código maestro docente
             if ($action === 'verify_teacher_master') {
                 $rlKeyTM = 'TM:' . ($_SERVER['REMOTE_ADDR'] ?? '');
-                if (!checkLoginRateLimit($pdo, $rlKeyTM)) {
+                if (!checkLoginRateLimit($pdo, $rlKeyTM, 20)) {
                     http_response_code(429);
                     echo json_encode(['verified' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
                     exit;
@@ -1475,7 +1549,7 @@ try {
             // Acción: Validación de código de empresa (Zero-Trust Quirúrgico con json_extract)
             if ($action === 'validate_company_code') {
                 $rlKeyVC = 'VC:' . ($_SERVER['REMOTE_ADDR'] ?? '');
-                if (!checkLoginRateLimit($pdo, $rlKeyVC)) {
+                if (!checkLoginRateLimit($pdo, $rlKeyVC, 40)) {
                     http_response_code(429);
                     echo json_encode(['valid' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
                     exit;
@@ -1485,16 +1559,18 @@ try {
                 $matchedCoId = null;
                 $companyName = 'EMPRESA';
                 $hasAux = false;
+                $auxDept = '';
 
                 if ($coIdInput !== '' && isValidCompanyId($coIdInput)) {
                     $stmt = $pdo->prepare("
                         SELECT 
                             :coId AS co_id,
-                            json_extract(data, '$.companies.' || :coId || '.accessCode') AS access_code,
-                            json_extract(data, '$.companies.' || :coId || '.authVault.code') AS vault_code,
-                            json_extract(data, '$.companies.' || :coId || '.name') AS name,
-                            json_extract(data, '$.companies.' || :coId || '.roles.AUXILIAR') AS aux_role,
-                            json_extract(data, '$.companies.' || :coId || '.authVault.roles.AUXILIAR') AS aux_vault
+                            json_extract(data, '$.\"companies\".\"' || :coId || '\".accessCode') AS access_code,
+                            json_extract(data, '$.\"companies\".\"' || :coId || '\".authVault.code') AS vault_code,
+                            json_extract(data, '$.\"companies\".\"' || :coId || '\".name') AS name,
+                            json_extract(data, '$.\"companies\".\"' || :coId || '\".roles.AUXILIAR') AS aux_role,
+                            json_extract(data, '$.\"companies\".\"' || :coId || '\".authVault.roles.AUXILIAR') AS aux_vault,
+                            json_extract(data, '$.\"companies\".\"' || :coId || '\".auxRoleDept') AS aux_dept
                         FROM state WHERE id = 'current'
                     ");
                     $stmt->execute([':coId' => $coIdInput]);
@@ -1510,6 +1586,7 @@ try {
                             $matchedCoId = $coIdInput;
                             $companyName = (string)($row['name'] ?? strtoupper($coIdInput));
                             $hasAux = (!empty($row['aux_vault']) || !empty($row['aux_role']));
+                            $auxDept = (string)($row['aux_dept'] ?? '');
                         }
                     }
                 } else {
@@ -1520,7 +1597,8 @@ try {
                             json_extract(value, '$.authVault.code') AS vault_code,
                             json_extract(value, '$.name') AS name,
                             json_extract(value, '$.roles.AUXILIAR') AS aux_role,
-                            json_extract(value, '$.authVault.roles.AUXILIAR') AS aux_vault
+                            json_extract(value, '$.authVault.roles.AUXILIAR') AS aux_vault,
+                            json_extract(value, '$.auxRoleDept') AS aux_dept
                         FROM state, json_each(data, '$.companies')
                         WHERE state.id = 'current'
                     ");
@@ -1535,17 +1613,19 @@ try {
                             $matchedCoId = (string)$row['co_id'];
                             $companyName = (string)($row['name'] ?? strtoupper($matchedCoId));
                             $hasAux = (!empty($row['aux_vault']) || !empty($row['aux_role']));
+                            $auxDept = (string)($row['aux_dept'] ?? '');
                             break;
                         }
                     }
                 }
 
-                recordLoginAttempt($pdo, $rlKeyVC, $matchedCoId !== null);
                 if ($matchedCoId !== null) {
+                    recordLoginAttempt($pdo, $rlKeyVC, true);
                     echo json_encode([
                         'matchedCoId' => $matchedCoId,
                         'companyMeta' => [
                             'hasAux' => $hasAux,
+                            'auxRoleDept' => $auxDept,
                             'name' => $companyName
                         ]
                     ], JSON_UNESCAPED_UNICODE);
@@ -1553,10 +1633,12 @@ try {
                 }
 
                 if ($code === 'TEST-0000') {
+                    recordLoginAttempt($pdo, $rlKeyVC, true);
                     echo json_encode([
                         'matchedCoId' => 'sandbox_master',
                         'companyMeta' => [
                             'hasAux' => true,
+                            'auxRoleDept' => '',
                             'name' => 'MARS-X SANDBOX (PRUEBAS)'
                         ]
                     ], JSON_UNESCAPED_UNICODE);
@@ -1564,10 +1646,12 @@ try {
                 }
 
                 if ($code === 'TEST-1111') {
+                    recordLoginAttempt($pdo, $rlKeyVC, true);
                     echo json_encode([
                         'matchedCoId' => 'sandbox_student',
                         'companyMeta' => [
                             'hasAux' => true,
+                            'auxRoleDept' => '',
                             'name' => 'MARS-X ALUMNO (ESTÁNDAR)'
                         ]
                     ], JSON_UNESCAPED_UNICODE);
@@ -1575,6 +1659,7 @@ try {
                 }
 
                 if ($code === 'VIP-0000') {
+                    recordLoginAttempt($pdo, $rlKeyVC, true);
                     echo json_encode([
                         'matchedCoId' => 'vip_reader',
                         'isVip' => true,
@@ -1587,6 +1672,7 @@ try {
                     exit;
                 }
 
+                recordLoginAttempt($pdo, $rlKeyVC, false);
                 http_response_code(404);
                 echo json_encode(['error' => 'Company code not found']);
                 exit;
@@ -1636,10 +1722,10 @@ try {
 
                 $stmt = $pdo->prepare("
                     SELECT 
-                        json_extract(data, '$.companies.' || :coId || '.roles.' || :role) AS role_pin,
-                        json_extract(data, '$.companies.' || :coId || '.authVault.roles.' || :role) AS vault_pin,
-                        json_extract(data, '$.companies.' || :coId || '.name') AS name,
-                        json_extract(data, '$.companies.' || :coId || '.authUpdatedAt') AS auth_stamp
+                        json_extract(data, '$.\"companies\".\"' || :coId || '\".roles.' || :role) AS role_pin,
+                        json_extract(data, '$.\"companies\".\"' || :coId || '\".authVault.roles.' || :role) AS vault_pin,
+                        json_extract(data, '$.\"companies\".\"' || :coId || '\".name') AS name,
+                        json_extract(data, '$.\"companies\".\"' || :coId || '\".authUpdatedAt') AS auth_stamp
                     FROM state WHERE id = 'current'
                 ");
                 $stmt->execute([':coId' => $coId, ':role' => $role]);
@@ -2299,8 +2385,9 @@ try {
                         $mid = (string)$im['id'];
                         $existing = $marketMap[$mid] ?? null;
                         $isOwnOffer = (string)($im['sellerCoId'] ?? '') === (string)$studentCoId;
-                        $isOwnExisting = $existing && (string)($existing['sellerCoId'] ?? '') === (string)$studentCoId;
-                        $isOwnBuyClaim = $existing && ($existing['status'] ?? '') === 'EN_VENTA' && ($im['status'] ?? '') === 'EN_ADUANA' && (string)($im['buyerCoId'] ?? '') === (string)$studentCoId;
+                        $existingSt = $existing ? (string)($existing['status'] ?? '') : '';
+                        $isOwnExisting = $existing && (string)($existing['sellerCoId'] ?? '') === (string)$studentCoId && !in_array($existingSt, ['EN_ADUANA', 'VENDIDO'], true);
+                        $isOwnBuyClaim = $existing && $existingSt === 'EN_VENTA' && ($im['status'] ?? '') === 'EN_ADUANA' && (string)($im['buyerCoId'] ?? '') === (string)$studentCoId;
                         if ((!$existing && $isOwnOffer) || $isOwnExisting || $isOwnBuyClaim) {
                             $marketMap[$mid] = $im;
                         }
@@ -2316,6 +2403,11 @@ try {
                     foreach ($incB2bContracts as $ic) {
                         if (!is_array($ic) || empty($ic['id'])) continue;
                         $cidB2b = (string)$ic['id'];
+                        $existingC = $b2bCMap[$cidB2b] ?? null;
+                        $existingCSt = $existingC ? (string)($existingC['status'] ?? '') : '';
+                        if ($existingC && in_array($existingCSt, ['APROBADO', 'RECHAZADO', 'EJECUTADO'], true)) {
+                            continue;
+                        }
                         $involvesMe = ((string)($ic['buyerCoId'] ?? '') === (string)$studentCoId) || ((string)($ic['sellerCoId'] ?? '') === (string)$studentCoId);
                         if ($involvesMe) {
                             $b2bCMap[$cidB2b] = $ic;
@@ -2449,6 +2541,11 @@ try {
                         $t['pin'] = $currentState['config']['teachers'][$tk]['pin'];
                     } elseif (empty($t['pin'])) {
                         $t['pin'] = $defaultTeacherPins[$tk] ?? '1234';
+                    }
+                    $srvTeacherPinUpd = (int)($currentState['config']['teachers'][$tk]['pinUpdatedAt'] ?? 0);
+                    $incTeacherPinUpd = (int)($t['pinUpdatedAt'] ?? 0);
+                    if ($srvTeacherPinUpd > 0 || $incTeacherPinUpd > 0) {
+                        $t['pinUpdatedAt'] = max($srvTeacherPinUpd, $incTeacherPinUpd);
                     }
                 }
                 if (isset($currentState['config']['teachers']) && is_array($currentState['config']['teachers'])) {
@@ -2664,7 +2761,7 @@ try {
                                 }
                             }
                         }
-                        if ($isTeacher && !$isCoord) {
+                        if ($isTeacherAdmin && !$isCoord) {
                             $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
                             if ($teacherSubjUpper !== '' && isset($co['grades']) && is_array($co['grades'])) {
                                 $sGradesMap = is_array($sCo['grades'] ?? null) ? $sCo['grades'] : [];
@@ -3243,7 +3340,7 @@ try {
                                 }
                             }
                         }
-                        if ($isTeacher && !$isCoord) {
+                        if ($isTeacherAdmin && !$isCoord) {
                             $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
                             if ($teacherSubjUpper !== '' && isset($co['grades']) && is_array($co['grades'])) {
                                 $sGradesMap = is_array($sCo['grades'] ?? null) ? $sCo['grades'] : [];
@@ -4800,7 +4897,12 @@ try {
             $savedCu = (int)($currentState['config']['updatedAt'] ?? 0);
             $etag = 'W/"v-' . $currentState['version'] . '-' . $savedCu . '-coord"';
             header('ETag: ' . $etag);
-            echo json_encode(['success' => true, 'newVersion' => $currentState['version'], 'etag' => $etag]);
+            $credResp = ['success' => true, 'newVersion' => $currentState['version'], 'etag' => $etag];
+            if ($type === 'teacher' && $id === ($auth['role'] ?? '')) {
+                $credResp['token'] = issueSignedSessionToken($pdo, ['typ' => 'T', 'role' => $id, 'stamp' => $now]);
+                $credResp['pinStamp'] = $now;
+            }
+            echo json_encode($credResp);
             exit;
         }
 
@@ -5057,33 +5159,55 @@ try {
             return true;
         };
 
-        $httpGetServer = function (string $url, int $timeout = 10, bool $isImage = false): array {
+        $httpGetServer = function (string $url, int $timeout = 10, bool $isImage = false) use ($isAllowedNewsHttpUrl): array {
             if (function_exists('curl_init')) {
-                $ch = curl_init($url);
-                curl_setopt_array($ch, [
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_FOLLOWLOCATION => false,
-                    CURLOPT_MAXREDIRS => 4,
-                    CURLOPT_TIMEOUT => $timeout,
-                    CURLOPT_CONNECTTIMEOUT => 5,
-                    CURLOPT_SSL_VERIFYPEER => true,
-                    CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-                    CURLOPT_HTTPHEADER => $isImage
-                        ? ['Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8']
-                        : ['Accept: text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8', 'Accept-Language: en-US,en;q=0.9,es;q=0.8']
-                ]);
-                $body = curl_exec($ch);
-                $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-                curl_close($ch);
-                if (is_string($body) && $code >= 200 && $code < 400) {
-                    return ['ok' => true, 'body' => $body, 'code' => $code, 'contentType' => $ctype];
+                $curUrl = $url;
+                for ($hop = 0; $hop < 3; $hop++) {
+                    $ch = curl_init($curUrl);
+                    curl_setopt_array($ch, [
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_HEADER => true,
+                        CURLOPT_FOLLOWLOCATION => false,
+                        CURLOPT_TIMEOUT => $timeout,
+                        CURLOPT_CONNECTTIMEOUT => 5,
+                        CURLOPT_SSL_VERIFYPEER => true,
+                        CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                        CURLOPT_HTTPHEADER => $isImage
+                            ? ['Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8']
+                            : ['Accept: text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8', 'Accept-Language: en-US,en;q=0.9,es;q=0.8']
+                    ]);
+                    $raw = curl_exec($ch);
+                    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    $hdrSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+                    $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+                    curl_close($ch);
+                    if (!is_string($raw)) break;
+                    $hdrs = substr($raw, 0, $hdrSize);
+                    $body = substr($raw, $hdrSize);
+                    if (in_array($code, [301, 302, 303, 307, 308], true) && preg_match('/^Location:\s*(.+)$/im', $hdrs, $lm)) {
+                        $loc = trim($lm[1]);
+                        if (strpos($loc, '//') === 0) {
+                            $p = @parse_url($curUrl);
+                            $loc = ($p['scheme'] ?? 'https') . ':' . $loc;
+                        } elseif (strpos($loc, '/') === 0) {
+                            $p = @parse_url($curUrl);
+                            $loc = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '') . $loc;
+                        }
+                        if (!$isAllowedNewsHttpUrl($loc)) break;
+                        $curUrl = $loc;
+                        continue;
+                    }
+                    if ($code >= 200 && $code < 300) {
+                        return ['ok' => true, 'body' => $body, 'code' => $code, 'contentType' => $ctype];
+                    }
+                    break;
                 }
             }
             $ctx = stream_context_create([
                 'http' => [
                     'method' => 'GET',
                     'timeout' => $timeout,
+                    'follow_location' => 0,
                     'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0 Safari/537.36\r\n"
                 ]
             ]);

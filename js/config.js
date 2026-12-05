@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.109) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.110) ---
 
-const APP_VERSION = "2.0.109";
+const APP_VERSION = "2.0.110";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.110",
+      date: "2026-12-05",
+      title: "Hotfix Fase 3: Correcciones de Login, Auxiliar, Órbita OCC y Blindaje B2B",
+      highlights: [
+        { type: "FIX", text: "Login de alumnos y Chromebooks compartidos: recarga completa garantizada tras el acceso (adiós datos vacíos en los primeros 15 s y aislamiento total entre empresas), nombre real en el Paso 2 y prioridad al servidor para evitar colisiones locales." },
+        { type: "FIX", text: "Desbloqueado el rol Auxiliar en TEST-0000 / TEST-1111 y observadores sin departamento asignado; corregido el contador de intentos para que VIP-0000 nunca sume fallos y ampliado el umbral para redes NAT de colegio." },
+        { type: "FIX", text: "Corregida variable docente en /api/company/:cid/action, renovación automática del token al cambiar Coordinación su propio PIN, y orden real de comprobación en el control de concurrencia de Órbita." },
+        { type: "SEGURIDAD", text: "Cierre completo de enlaces Drive ajenos en notas de prensa, I+D especial y mercado B2B para alumnos, protección de ofertas B2B ya bloqueadas en Aduana y seguimiento seguro de redirecciones en imágenes de noticias." }
+      ]
+    },
     {
       version: "2.0.109",
       date: "2026-12-05",

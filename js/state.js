@@ -2793,9 +2793,12 @@ const state = {
         delete merged.officialNews;
         const sOrbEd = Number(serverData?.config?.orbita?.currentEditionNumber) || 0;
         const lOrbEd = Number(localData?.config?.orbita?.currentEditionNumber) || 0;
+        const sOrbUpd = Number(serverData?.config?.orbita?.updatedAt) || 0;
+        const lOrbUpd = Number(localData?.config?.orbita?.updatedAt) || 0;
         merged.config = merged.config || {};
         merged.config.orbita = {
-            currentEditionNumber: isCoordMerge ? Math.max(sOrbEd, lOrbEd, 0) : Math.max(sOrbEd, 0)
+            currentEditionNumber: isCoordMerge ? Math.max(sOrbEd, lOrbEd, 0) : Math.max(sOrbEd, 0),
+            updatedAt: Math.max(sOrbUpd, lOrbUpd, 0)
         };
         merged.vipStartups = Array.isArray(serverData.vipStartups)
             ? serverData.vipStartups
@@ -3040,6 +3043,14 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
+                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
+                    const nextStamp = Number(resJson.pinStamp) || now;
+                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
+                    this.user = Object.freeze(renewedUser);
+                    this.currentUser = this.user;
+                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
+                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
+                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
@@ -3094,6 +3105,14 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
+                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
+                    const nextStamp = Number(resJson.pinStamp) || now;
+                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
+                    this.user = Object.freeze(renewedUser);
+                    this.currentUser = this.user;
+                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
+                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
+                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
@@ -3150,6 +3169,14 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
+                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
+                    const nextStamp = Number(resJson.pinStamp) || now;
+                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
+                    this.user = Object.freeze(renewedUser);
+                    this.currentUser = this.user;
+                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
+                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
+                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
@@ -3206,6 +3233,14 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
+                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
+                    const nextStamp = Number(resJson.pinStamp) || now;
+                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
+                    this.user = Object.freeze(renewedUser);
+                    this.currentUser = this.user;
+                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
+                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
+                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
