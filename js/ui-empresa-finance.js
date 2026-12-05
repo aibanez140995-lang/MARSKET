@@ -597,7 +597,7 @@ Object.assign(ui, {
                                     `).join('')}
                                 </div>
                             </div>` : ''}
-                            <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeHTML(co.id || state.user.coId)}', '${this.escapeHTML(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 hover:bg-mars-cyan hover:text-black transition-all">[ 🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas) ]</button>
+                            <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeHTML(co.id || state.user.coId)}', '${this.escapeHTML(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 text-center hover:bg-mars-cyan hover:text-black transition-all">🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas)</button>
                             ${isApproved ? `<p class="text-xs text-blue-400 font-mono mt-2 pt-2 border-t border-slate-800">${order.partialExecuted ? '🟡 Recepción Parcial: las partidas marcadas con ✓ ya están compradas y en Taller de I+D; las restantes (⏳) esperan compra física sin requerir nueva aprobación.' : '📦 Orden en Logística de Taller: El Operario ejecuta la compra física real y el ensamble.'}</p>` : ''}
                             ${finActions}
                         </div>`

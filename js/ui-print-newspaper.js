@@ -20,6 +20,19 @@ Object.assign(ui, {
         return resolved;
     },
 
+    async _persistPrintStudio() {
+        if (typeof state.saveOrbitaToCloud === 'function') {
+            const res = await state.saveOrbitaToCloud('print');
+            if (!res.ok) {
+                this.notify(`⚠️ Edición A3 guardada en local, pero falló la subida al servidor: ${res.error || 'Sin red'}`, 'warning');
+            }
+            return res;
+        }
+        state.save();
+        if (typeof state.pushToCloud === 'function') return await state.pushToCloud(false);
+        return { ok: true };
+    },
+
     openPrintEditionStudio() {
         if (!this.isNewsCoordinator || !this.isNewsCoordinator()) {
             return this.notify("Acceso restringido exclusivamente a Coordinación.", "error");
@@ -458,8 +471,7 @@ Object.assign(ui, {
         ed.pages.splice(insertAt, 0, ...newPages);
         this.normalizePrintEditionPages(ed);
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
         this.notify(`✅ Añadido +1 pliego A3 (+4 páginas). Ahora la edición tiene ${ed.pages.length} páginas (${ed.pages.length / 2} caras A3).`, "success");
     },
@@ -480,8 +492,7 @@ Object.assign(ui, {
                 ed.pages.splice(startIdx, 4);
                 this.normalizePrintEditionPages(ed);
                 ed.updatedAt = Date.now();
-                state.save();
-                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+                this._persistPrintStudio();
                 this.closeModal();
                 this.render();
                 this.notify(`🗑️ Pliego retirado. Ahora la edición tiene ${ed.pages.length} páginas (${ed.pages.length / 2} caras A3).`, "info");
@@ -528,8 +539,7 @@ Object.assign(ui, {
         state.data.printEditions.unshift(ed);
         this.printStudioEditionId = ed.id;
         this.autoLayoutPrintEdition(true);
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify(`✅ Creada "${label}"`, "success");
@@ -630,8 +640,7 @@ Object.assign(ui, {
 
         ed.updatedAt = Date.now();
         if (!silent) {
-            state.save();
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            this._persistPrintStudio();
             this.render();
             this.notify(`⚡ Edición de ${ed.pages.length} páginas autocompletada con las noticias actuales.`, "success");
         }
@@ -694,8 +703,7 @@ Object.assign(ui, {
         ed.issueLabel = (document.getElementById('edit-print-issue-label')?.value || '').trim() || ed.issueLabel;
         ed.dateLabel = (document.getElementById('edit-print-date-label')?.value || '').trim() || ed.dateLabel;
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
     },
@@ -774,8 +782,7 @@ Object.assign(ui, {
         if (lbl) page.label = lbl;
         if (tit) page.sectionTitle = tit;
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify(`✅ Sección de Página ${page.pageNumber} actualizada.`, "success");
@@ -1401,8 +1408,7 @@ Object.assign(ui, {
         }
 
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
     },
@@ -1631,8 +1637,7 @@ Object.assign(ui, {
             }
         });
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
+        this._persistPrintStudio();
         this.notify("💾 Borrador de edición y anuncios guardados en la nube.", "success");
     },
 
@@ -1652,8 +1657,7 @@ Object.assign(ui, {
                 ed.status = 'FINALIZED';
                 ed.finalizedAt = Date.now();
                 ed.updatedAt = Date.now();
-                state.save();
-                if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
+                await this._persistPrintStudio();
                 this.closeModal();
                 this.render();
                 this.notify("🔒 Edición definitiva guardada y lista para imprimir.", "success");
@@ -1667,8 +1671,7 @@ Object.assign(ui, {
         if (!ed) return;
         ed.status = 'DRAFT';
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
         this.notify("🔓 Edición reabierta como borrador para ajustes.", "info");
     },
@@ -1687,8 +1690,7 @@ Object.assign(ui, {
         ad.campId = '';
         ad.actId = '';
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify("🗑️ Anuncio vaciado de la página.", "info");
@@ -1715,8 +1717,7 @@ Object.assign(ui, {
             adFit: 'contain'
         };
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
         this.notify(`📢 Espacio publicitario añadido a la Página ${page.pageNumber}.`, "success");
         this.modalConfigurePrintAd(pageIdx);
@@ -1729,8 +1730,7 @@ Object.assign(ui, {
         if (!page) return;
         page.adSlot = null;
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify(`🚫 Espacio publicitario eliminado de la Página ${page.pageNumber} (más espacio libre para noticias).`, "info");
@@ -1807,8 +1807,7 @@ Object.assign(ui, {
         keys.forEach(k => { dstPage.adSlot[k] = snapshotSrc[k]; });
 
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
         this.notify(`📢 Anuncio movido/intercambiado entre Pág. ${srcPage.pageNumber} y Pág. ${dstPage.pageNumber}.`, "success");
     },
@@ -1848,8 +1847,7 @@ Object.assign(ui, {
         if (approveDoc12 && cid && ad.campId && ad.actId) {
             this.approveMktActionByCoordinator(cid, ad.campId, ad.actId);
         } else {
-            state.save();
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            this._persistPrintStudio();
             this.closeModal();
             this.render();
             this.notify("✅ Hueco publicitario actualizado.", "success");
@@ -1870,8 +1868,7 @@ Object.assign(ui, {
             page.sectionTitle = page.pageMode === 'beyond_rocket' ? 'CONTRAPORTADA // MÁS ALLÁ DEL COHETE' : 'CONTRAPORTADA // MIRADA AL FUTURO';
         }
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 
@@ -2029,8 +2026,7 @@ Object.assign(ui, {
         page.whoIsWhoConfig = { realIds, startups };
         page.pageMode = 'who_is_who';
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify(`✅ «Quién es quién» actualizado (${realIds.length} reales + ${startups.length} Startups Navarras).`, "success");
@@ -2092,8 +2088,7 @@ Object.assign(ui, {
             page.beyondRocketConfig.ll2SyncedAt = Date.now();
             page.pageMode = 'beyond_rocket';
             ed.updatedAt = Date.now();
-            state.save();
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            this._persistPrintStudio();
             this.render();
             this.notify(`✅ Sincronizados y traducidos ${page.beyondRocketConfig.ll2Launches.length} lanzamientos reales (LL2).`, "success");
         } catch (err) {
@@ -2151,8 +2146,7 @@ Object.assign(ui, {
         page.beyondRocketConfig.directoryItems = items.length > 0 ? items : this.getBeyondRocketDefaultDirectory();
         page.pageMode = 'beyond_rocket';
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify("✅ Directorio de Pág. 8 actualizado.", "success");
@@ -2320,8 +2314,7 @@ Object.assign(ui, {
         const cur = slot.imgLayout || 'full';
         slot.imgLayout = (cur === 'full') ? 'col' : (cur === 'col' ? 'col-right' : 'full');
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 
@@ -2333,8 +2326,7 @@ Object.assign(ui, {
         const cur = slot.imgPos || 'top';
         slot.imgPos = (cur === 'top') ? 'middle' : (cur === 'middle' ? 'bottom' : 'top');
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 
@@ -2346,8 +2338,7 @@ Object.assign(ui, {
         const cur = slot.imgPos2 || 'bottom';
         slot.imgPos2 = (cur === 'bottom') ? 'middle' : (cur === 'middle' ? 'top' : 'bottom');
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 
@@ -2418,8 +2409,7 @@ Object.assign(ui, {
         const [moved] = slots.splice(slotIdx, 1);
         slots.splice(targetIdx, 0, moved);
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 
@@ -2568,8 +2558,7 @@ Object.assign(ui, {
         }
 
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.closeModal();
         this.render();
         this.notify(`✅ Noticia aplicada a Página ${page.pageNumber}.`, "success");
@@ -2631,8 +2620,7 @@ Object.assign(ui, {
             fontSizePt: 9
         });
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
         this.modalPickPrintSlotNews(pageIdx, newIdx);
     },
@@ -2656,8 +2644,7 @@ Object.assign(ui, {
         }
         page.slots.splice(slotIdx, 1);
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
         this.notify("✕ Noticia quitada de la página.", "info");
     },
@@ -2673,8 +2660,7 @@ Object.assign(ui, {
             : (page.pageNumber === 1 && slotIdx === 0 ? 60 : 30);
         slot.imgHeightMm = Math.max(0, Math.min(90, cur + deltaMm));
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 
@@ -2686,8 +2672,7 @@ Object.assign(ui, {
         const cur = Number(ad.adHeightMm || 18);
         ad.adHeightMm = Math.max(12, Math.min(160, cur + deltaMm));
         ed.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this._persistPrintStudio();
         this.render();
     },
 

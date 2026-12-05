@@ -5048,6 +5048,8 @@ const state = {
         const runPushCycle = async () => {
             let finalSuccess = false;
             let shouldRenderConflict = false;
+            let conflictRetries = 0;
+            const MAX_CONFLICT_RETRIES = 2;
 
             this.isSyncing = true;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
@@ -5094,18 +5096,24 @@ const state = {
                             ui.notify("⚠️ El archivo o imagen supera el máximo permitido por el servidor. Reduce su tamaño e inténtalo de nuevo.", "warning");
                         }
                     } else if (res.status === 409) {
-                        this._pushDirty = false;
                         const errPayload = await res.json().catch(() => ({}));
                         const isEpochMismatch = errPayload && errPayload.error === 'EPOCH_MISMATCH';
+                        await this.fetchFromCloud(true);
+                        this.isCloudOnline = true;
+                        if (!isEpochMismatch && conflictRetries < MAX_CONFLICT_RETRIES) {
+                            conflictRetries++;
+                            this._pushDirty = true;
+                            shouldRenderConflict = true;
+                            continue;
+                        }
+                        this._pushDirty = false;
                         this._hasUnsyncedChanges = !isEpochMismatch;
                         shouldRenderConflict = true;
                         if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                             ui.notify(isEpochMismatch
                                 ? "🔄 Se ha restaurado una copia en el servidor. Sincronizando la sesión..."
-                                : "⚠️ Conflicto de concurrencia detectado. Se ha sincronizado el registro más reciente de la nube sin sobrescribir datos ajenos.", "warning");
+                                : "⚠️ Conflicto de concurrencia detectado tras reintentos. Pulsa '⚠️ Sin subir' en el HUD para reintentar.", "warning");
                         }
-                        await this.fetchFromCloud(true);
-                        this.isCloudOnline = true;
                         finalSuccess = false;
                     } else {
                         this._pushDirty = false;
@@ -5153,6 +5161,62 @@ const state = {
 
         this._activePushPromise = runPushCycle();
         return await this._activePushPromise;
+    },
+
+    async saveOrbitaToCloud(scope = 'digital') {
+        if (this.user?.isVip) return { ok: false, error: 'VIP solo lectura' };
+        this.data.lastUpdated = Date.now();
+        this.saveLocalOnly();
+        this.isSyncing = true;
+        try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+
+        try {
+            if (this.user?.admin && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
+                await this.offloadHeavyDataUrlsToMedia();
+            }
+            const body = {};
+            if (scope === 'digital' || scope === 'all') {
+                body.news = Array.isArray(this.data.news) ? this.data.news : [];
+                body.deletedNewsIds = Array.isArray(this.data.deletedNewsIds) ? this.data.deletedNewsIds : [];
+                body.orbitaConfig = (this.data.config && typeof this.data.config.orbita === 'object') ? this.data.config.orbita : {};
+            }
+            if (scope === 'print' || scope === 'all') {
+                body.printEditions = Array.isArray(this.data.printEditions) ? this.data.printEditions : [];
+                body.deletedPrintEditionIds = Array.isArray(this.data.deletedPrintEditionIds) ? this.data.deletedPrintEditionIds : [];
+                body.printAdLibrary = Array.isArray(this.data.printAdLibrary) ? this.data.printAdLibrary : [];
+            }
+            const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+            const res = await fetch('/api/orbita/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                body: JSON.stringify(body)
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && (json.ok || json.success)) {
+                if (json.version) this.data.version = json.version;
+                if (json.sharedUpdatedAt) this.data.sharedUpdatedAt = Math.max(Number(this.data.sharedUpdatedAt) || 0, Number(json.sharedUpdatedAt) || 0);
+                if (json.etag) this.lastETag = json.etag;
+                this._hasUnsyncedChanges = false;
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                this.saveLocalOnly();
+                return { ok: true };
+            }
+            if (res.status === 404) {
+                const pushed = await this.pushToCloud(false);
+                return { ok: Boolean(pushed), error: pushed ? null : 'Servidor no alcanzable (guardado solo en local)' };
+            }
+            this._hasUnsyncedChanges = true;
+            return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
+        } catch (err) {
+            const pushed = await this.pushToCloud(false);
+            if (pushed) return { ok: true };
+            this._hasUnsyncedChanges = true;
+            return { ok: false, error: 'Sin conexión con el servidor (guardado en local)' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
     },
 
     getContractWindow(phase) {

@@ -857,8 +857,7 @@ Object.assign(ui, {
             }
             this.newsSectionTab = targetSection;
             this.render();
-            state.save();
-            this.notify(`Artículo incorporado a «${secMeta.titleEs}» (Edición N.º ${curEd}).`, "success");
+            await this._persistOrbitaDigital(`Artículo incorporado a «${secMeta.titleEs}» (Edición N.º ${curEd}).`, 'success');
         } catch (err) {
             this.notify("No se pudo extraer el artículo completo. Prueba con otro o usa el editor manual.", "error");
         } finally {
@@ -1167,12 +1166,16 @@ Object.assign(ui, {
         this.newsSectionTab = section;
         this.closeModal();
         this.render();
-        state.save();
-        if (publishMode === 'DRAFT') {
-            this.notify(`Borrador guardado en redacción (oculto al alumnado y VIP-0000).`, "success");
+        const saveRes = await state.saveOrbitaToCloud('digital');
+        if (saveRes.ok) {
+            if (publishMode === 'DRAFT') {
+                this.notify(`Borrador guardado en redacción (oculto al alumnado y VIP-0000).`, "success");
+            } else {
+                ui.pushNotification('ALL', 'ALL', `📰 Órbita: 1 nueva noticia publicada en el periódico ("${title}").`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
+                this.notify(`Artículo publicado y confirmado en el servidor.`, "success");
+            }
         } else {
-            ui.pushNotification('ALL', 'ALL', `📰 Órbita: 1 nueva noticia publicada en el periódico ("${title}").`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
-            this.notify(`Artículo publicado en la Edición Digital de Órbita.`, "success");
+            this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${saveRes.error || 'Sin red'}`, "warning");
         }
     },
 
@@ -1188,7 +1191,7 @@ Object.assign(ui, {
         this.confirmAction(
             `Publicar borrador en Órbita Digital.`,
             `Se publicarán ${drafts.length} artículo(s) en borrador y pasarán a ser visibles en la Edición Digital para alumnado, profesorado y acceso invitado VIP-0000.`,
-            () => {
+            async () => {
                 const nowTs = Date.now();
                 const isoDate = state._toMadridIsoDate(nowTs);
                 const dateLabel = new Date(nowTs).toLocaleDateString('es-ES');
@@ -1208,12 +1211,31 @@ Object.assign(ui, {
                 state.data.config.orbita = { currentEditionNumber: nextEd };
                 state.data.news = state.resolveFeaturedNews(state.data.news);
                 this.orbitaDraftPreview = false;
-                ui.pushNotification('ALL', 'ALL', `📰 Órbita: ${drafts.length} ${drafts.length === 1 ? 'nueva noticia publicada' : 'nuevas noticias publicadas'} en el periódico.`, 'info', { view: 'news', groupKey: 'orbita_news', count: drafts.length });
-                state.save();
                 this.render();
-                this.notify(`Publicados ${drafts.length} artículo(s) en la Edición Digital de Órbita.`, "success");
+                const saveRes = await state.saveOrbitaToCloud('digital');
+                if (saveRes.ok) {
+                    ui.pushNotification('ALL', 'ALL', `📰 Órbita: ${drafts.length} ${drafts.length === 1 ? 'nueva noticia publicada' : 'nuevas noticias publicadas'} en el periódico.`, 'info', { view: 'news', groupKey: 'orbita_news', count: drafts.length });
+                    this.notify(`Publicados ${drafts.length} artículo(s) y confirmados en el servidor.`, "success");
+                } else {
+                    this.notify(`⚠️ Publicado en local, pero falló el guardado en servidor: ${saveRes.error || 'Sin red'}`, "warning");
+                }
             }
         );
+    },
+
+    async _persistOrbitaDigital(okMsg, okType = 'success') {
+        if (typeof state.saveOrbitaToCloud === 'function') {
+            const res = await state.saveOrbitaToCloud('digital');
+            if (res.ok) {
+                if (okMsg) this.notify(okMsg, okType);
+            } else {
+                this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${res.error || 'Sin red'}`, 'warning');
+            }
+            return res;
+        }
+        state.save();
+        if (okMsg) this.notify(okMsg, okType);
+        return { ok: true };
     },
 
     deleteOfficialNews(newsId) {
@@ -1229,9 +1251,8 @@ Object.assign(ui, {
                 if (this.activeFullArticleReader && String(this.activeFullArticleReader.id) === String(newsId)) {
                     this.activeFullArticleReader = null;
                 }
-                state.save();
                 this.render();
-                this.notify("Artículo retirado de Órbita.", "info");
+                this._persistOrbitaDigital("Artículo retirado de Órbita.", "info");
             }
         );
     },
@@ -1437,8 +1458,7 @@ Object.assign(ui, {
         state.data.news = state.resolveFeaturedNews(state.data.news);
         this.closeModal();
         this.render();
-        state.save();
-        this.notify("Artículo actualizado en Órbita.", "success");
+        this._persistOrbitaDigital("Artículo actualizado y confirmado en el servidor.", "success");
     },
 
     modalOrbitaDraftsList() {
@@ -1459,7 +1479,7 @@ Object.assign(ui, {
         this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, '', 'max-w-3xl');
     },
 
-    publishSingleOrbitaDraft(newsId) {
+    async publishSingleOrbitaDraft(newsId) {
         if (!this.isNewsCoordinator()) return;
         const n = (state.data.news || []).find(x => String(x.id) === String(newsId));
         if (!n) return;
@@ -1470,13 +1490,17 @@ Object.assign(ui, {
         n.publishedDate = new Date(nowTs).toLocaleDateString('es-ES');
         n.publishedIsoDate = (typeof state._toMadridIsoDate === 'function') ? state._toMadridIsoDate(nowTs) : new Date(nowTs).toISOString().slice(0, 10);
         state.data.news = state.resolveFeaturedNews(state.data.news);
-        if (typeof ui.pushNotification === 'function') {
-            ui.pushNotification('ALL', 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
-        }
-        state.save();
         this.closeModal();
-        this.notify(`📰 "${n.title}" publicado en Edición Digital.`, "success");
         this.render();
+        const res = await state.saveOrbitaToCloud('digital');
+        if (res.ok) {
+            if (typeof ui.pushNotification === 'function') {
+                ui.pushNotification('ALL', 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
+            }
+            this.notify(`📰 "${n.title}" publicado y confirmado en el servidor.`, "success");
+        } else {
+            this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${res.error || 'Sin red'}`, "warning");
+        }
     },
 
     modalEditNewsImage(newsId) {
@@ -1513,8 +1537,7 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         this.closeModal();
         this.render();
-        state.save();
-        this.notify("Imagen actualizada en Órbita.", "success");
+        this._persistOrbitaDigital("Imagen actualizada en Órbita.", "success");
     },
 
     clearNewsImageOnly(newsId) {
@@ -1526,8 +1549,7 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         this.closeModal();
         this.render();
-        state.save();
-        this.notify("Imagen eliminada.", "info");
+        this._persistOrbitaDigital("Imagen eliminada.", "info");
     },
 
     setNewsFeatured(newsId) {
@@ -1540,8 +1562,7 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         state.data.news = state.resolveFeaturedNews(state.data.news);
         this.render();
-        state.save();
-        this.notify("Noticia fijada en Portada.", "success");
+        this._persistOrbitaDigital("Noticia fijada en Portada.", "success");
     },
 
     promoteNewsToSubCover(newsId) {
@@ -1554,8 +1575,7 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         state.data.news = state.resolveFeaturedNews(state.data.news);
         this.render();
-        state.save();
-        this.notify("Noticia movida a Sub-portada.", "success");
+        this._persistOrbitaDigital("Noticia movida a Sub-portada.", "success");
     },
 
     demoteNewsToArchive(newsId) {
@@ -1568,8 +1588,7 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         state.data.news = state.resolveFeaturedNews(state.data.news);
         this.render();
-        state.save();
-        this.notify("Noticia devuelta a su sección.", "info");
+        this._persistOrbitaDigital("Noticia devuelta a su sección.", "info");
     },
 
     recordOrbitaArticleView(articleId) {

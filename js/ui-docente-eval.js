@@ -3571,7 +3571,7 @@ Object.assign(ui, {
         }
         const dObj = co.deliverables?.[docKey];
         const url = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
-        const status = typeof dObj === 'object' ? (dObj.status || 'DELIVERED_TO_TEACHER') : (url ? 'DELIVERED_TO_TEACHER' : 'NONE');
+        const status = (dObj && typeof dObj === 'object') ? (dObj.status || 'DELIVERED_TO_TEACHER') : (url ? 'DELIVERED_TO_TEACHER' : 'NONE');
         return { docKey, driveUrl: url, status, isPressRelease: false };
     },
 
@@ -4142,19 +4142,21 @@ Object.assign(ui, {
         const hasSavedGraderScore = Boolean((co.grades?.[st.subject]?.scores?.[st.critId] !== undefined && co.grades?.[st.subject]?.scores?.[st.critId] !== '') || co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId]);
 
         overlay.innerHTML = `
-            <div class="px-4 py-2 bg-black border-b border-mars-cyan/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div class="min-w-0 flex items-center gap-2 flex-wrap">
-                    <span id="rubric-grader-title" class="font-orbitron font-black text-sm text-white uppercase truncate">🚀 ${this.escapeHTML(co.name)}</span>
-                    <span class="text-[11px] font-mono px-2 py-0.5 bg-slate-800 text-mars-cyan border border-slate-700 rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
-                    <span class="text-[11px] font-mono text-amber-300 font-bold uppercase">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
-                    <span class="text-[11px] font-mono px-2 py-0.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 rounded">${evalDoneCount} / ${classCompanies.length} evaluadas</span>
+            <div class="px-3 sm:px-4 py-2 bg-black border-b border-mars-cyan/50 space-y-2 shrink-0">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <div class="min-w-0 flex-1 flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span id="rubric-grader-title" class="font-orbitron font-black text-xs sm:text-sm text-white uppercase truncate max-w-full">🚀 ${this.escapeHTML(co.name)}</span>
+                        <span class="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 bg-slate-800 text-mars-cyan border border-slate-700 rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                        <span class="text-[10px] sm:text-[11px] font-mono text-amber-300 font-bold uppercase truncate max-w-full">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
+                        <span class="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 rounded">${evalDoneCount} / ${classCompanies.length} evaluadas</span>
+                    </div>
+                    <button type="button" onclick="ui.closeRubricGrader()" class="shrink-0 min-h-[40px] px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-100 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[36px] px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
-                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[36px] px-3 py-1 bg-mars-green text-black hover:bg-white text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
-                    ${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeAttr(st.cid)}', '${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}
-                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
-                    <button type="button" onclick="ui.closeRubricGrader()" class="min-h-[36px] px-3 py-1 bg-rose-950/60 border border-rose-500/60 text-rose-200 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
+                <div class="flex flex-wrap items-center gap-1.5 w-full">
+                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
+                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
+                    ${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeAttr(st.cid)}', '${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}
+                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(st.subject)}', '${this.escapeAttr(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
                 </div>
             </div>
             <div id="rubric-grader-split" class="${splitCls}">

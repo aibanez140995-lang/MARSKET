@@ -3437,15 +3437,15 @@ const ui = {
         const step = this.getStudentNextStep(co);
         const alreadyThere = this.current === step.directActionView;
         return `
-        <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
-            <div class="flex items-center gap-2 min-w-0 flex-1 text-xs font-sans">
+        <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1 text-xs font-sans">
                 <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
-                <span class="text-slate-100 font-semibold truncate" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
+                <span class="text-slate-100 font-semibold truncate max-w-full" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
                 ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-[10px] shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
             </div>
             ${alreadyThere
-                ? `<span class="shrink-0 text-[11px] font-mono font-bold text-mars-green uppercase px-2 py-1 border border-mars-green/40 bg-mars-green/10 rounded-sm">✓ Estás aquí</span>`
-                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}');" class="shrink-0 min-h-[44px] sm:min-h-[36px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
+                ? `<span class="shrink-0 w-full sm:w-auto text-center text-[11px] font-mono font-bold text-mars-green uppercase px-2 py-1 border border-mars-green/40 bg-mars-green/10 rounded-sm">✓ Estás aquí</span>`
+                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}');" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
             }
         </div>`;
     },
@@ -3873,6 +3873,11 @@ const ui = {
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚡</span><span class="hidden sm:inline">☁️ Guardando...</span>';
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
+            } else if(state._hasUnsyncedChanges) {
+                cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap';
+                cloudEl.innerHTML = '<span class="inline sm:hidden">⚠️ Reint.</span><span class="hidden sm:inline">⚠️ Sin subir (Reintentar)</span>';
+                cloudEl.setAttribute('title', 'Hay cambios locales pendientes de subir al servidor. Pulsa para reintentar ahora');
+                cloudEl.onclick = () => { if (typeof state !== 'undefined' && typeof state.pushToCloud === 'function') state.pushToCloud(false); };
             } else if(state.isCloudOnline) {
                 cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap';
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span>';
@@ -3882,7 +3887,14 @@ const ui = {
                 cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap';
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚠️</span><span class="hidden sm:inline">☁️ Sin red</span>';
                 cloudEl.setAttribute('title', 'Sin conexión confirmada con el servidor. Pulsa para reintentar ahora');
-                cloudEl.onclick = () => { if (typeof state !== 'undefined' && typeof state.fetchFromCloud === 'function') state.fetchFromCloud(true); };
+                cloudEl.onclick = async () => {
+                    if (typeof state !== 'undefined' && typeof state.fetchFromCloud === 'function') {
+                        await state.fetchFromCloud(true);
+                        if (state._hasUnsyncedChanges && typeof state.pushToCloud === 'function') {
+                            state.pushToCloud(false);
+                        }
+                    }
+                };
             }
         }
 

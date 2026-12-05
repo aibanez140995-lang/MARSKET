@@ -1133,9 +1133,9 @@ Object.assign(ui, {
                         licenseCardHtml = `
                         <div class="terminal-border bg-mars-card p-5 border-t-2 border-t-amber-400 flex flex-col justify-between hover:border-amber-400 transition-all">
                             <div>
-                                <div class="flex justify-between items-center mb-2">
+                                <div class="flex justify-between items-center mb-2 flex-wrap gap-1.5">
                                     <span class="text-xs font-black uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">SEGURIDAD AEROESPACIAL // VISADO REQUERIDO</span>
-                                    <span class="text-xs font-mono text-amber-400">Tasa: 50 €v</span>
+                                    <span class="text-xs font-mono text-amber-400 whitespace-nowrap shrink-0">Tasa: 50 €v</span>
                                 </div>
                                 <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia de Lanzamiento AESA (Fase II)</h3>
                                 <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
@@ -1146,18 +1146,18 @@ Object.assign(ui, {
                                     <span>Tienes el <strong>Informe Técnico Preliminar</strong> en tu Bandeja de Visado de Sala de Mando. Apruébalo y elévalo al Claustro para habilitar la Licencia AESA.</span>
                                 </div>
                             </div>
-                            <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
-                                <span class="text-[11px] text-slate-400 font-mono">DOC_14 AESA</span>
-                                <button type="button" disabled class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs px-4 py-2 cursor-not-allowed">[ 🔒 Requiere Visar Informe Preliminar ]</button>
+                            <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                                <span class="text-[11px] text-slate-400 font-mono whitespace-nowrap">DOC_14 AESA</span>
+                                <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs px-4 py-2 cursor-not-allowed text-center">[ 🔒 Requiere Visar Informe Preliminar ]</button>
                             </div>
                         </div>`;
                     } else {
                         const rawLicenseCardHtml = `
                         <div class="terminal-border bg-mars-card p-5 border-t-2 border-t-slate-700 flex flex-col justify-between hover:border-slate-600 transition-all">
                             <div>
-                                <div class="flex justify-between items-center mb-2">
+                                <div class="flex justify-between items-center mb-2 flex-wrap gap-1.5">
                                     <span class="text-xs font-black uppercase text-slate-400 bg-slate-900 border border-slate-700 px-2 py-0.5">SEGURIDAD AEROESPACIAL // BLOQUEADA</span>
-                                    <span class="text-xs font-mono text-slate-400">Tasa: 50 €v</span>
+                                    <span class="text-xs font-mono text-slate-400 whitespace-nowrap shrink-0">Tasa: 50 €v</span>
                                 </div>
                                 <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia de Lanzamiento AESA (Fase II)</h3>
                                 <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
@@ -1168,9 +1168,9 @@ Object.assign(ui, {
                                     <span>El Departamento Técnico debe elaborar y subir previamente el <strong>Informe Técnico Preliminar (FYQ)</strong> para habilitar el trámite de la licencia.</span>
                                 </div>
                             </div>
-                            <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
-                                <span class="text-[11px] text-slate-400 font-mono">DOC_14 AESA</span>
-                                <button type="button" disabled class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs px-4 py-2 cursor-not-allowed">[ 🔒 Requiere Informe Preliminar ]</button>
+                            <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                                <span class="text-[11px] text-slate-400 font-mono whitespace-nowrap">DOC_14 AESA</span>
+                                <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs px-4 py-2 cursor-not-allowed text-center">[ 🔒 Requiere Informe Preliminar ]</button>
                             </div>
                         </div>`;
                         licenseCardHtml = (curPhaseKey === 'I' && !isMasterOrAdmin) ? `
@@ -1216,11 +1216,11 @@ Object.assign(ui, {
                                 ` : ''}
                             </div>` : ''}
                         </div>
-                        <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center flex-wrap gap-2">
-                            <span class="text-[11px] text-slate-400 font-mono">DOC_14 AESA</span>
+                        <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                            <span class="text-[11px] text-slate-400 font-mono whitespace-nowrap">DOC_14 AESA</span>
                             ${(feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
-                                : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] ${isAesaDenied ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${isResubmission ? `[ 🔄 Subsanar Licencia AESA (${feeToPay} €v) ]` : `[ 🚀 Tramitar Licencia AESA (${feeToPay} €v) ]`}</button>`
+                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
+                                : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full sm:w-auto ${isAesaDenied ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${isResubmission ? `[ 🔄 Subsanar Licencia AESA (${feeToPay} €v) ]` : `[ 🚀 Tramitar Licencia AESA (${feeToPay} €v) ]`}</button>`
                             }
                         </div>
                     </div>`;
@@ -1411,15 +1411,15 @@ Object.assign(ui, {
                             const published = coReleases[p.phase];
                             const isPrUnlocked = this.isPressReleaseUnlocked(p.phase, co);
                             return `
-                            <div class="p-2.5 bg-black/60 border border-slate-800 rounded text-xs flex justify-between items-center flex-wrap gap-2">
-                                <div class="min-w-0 flex-1">
+                            <div class="p-2.5 bg-black/60 border border-slate-800 rounded text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">
+                                <div class="min-w-0 w-full sm:flex-1">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="text-white font-bold block uppercase">${this.escapeHTML(p.title)}</span>
                                         ${!isPrUnlocked ? `<span class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 text-[9px] font-mono uppercase font-bold">🔒 Bloqueada hasta Cierre</span>` : ''}
                                     </div>
                                     <span class="text-[10px] text-slate-400 font-mono">Plazo Máximo: ${this.escapeHTML(p.deadlineLabel)}</span>
                                 </div>
-                                <div class="shrink-0">
+                                <div class="w-full sm:w-auto shrink-0">
                                     ${published ? (published.status === 'RETURNED' ? `
                                         <div class="flex flex-col items-end gap-1.5">
                                             <div class="flex items-center gap-2 flex-wrap justify-end">
@@ -1438,13 +1438,13 @@ Object.assign(ui, {
                                             <a href="${encodeURI(published.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-cyan-300 underline font-mono">Ver DOC_15 ↗</a>
                                         </div>
                                     `) : (!isPrUnlocked ? `
-                                        <button type="button" disabled class="min-h-[44px] bg-slate-900 border border-slate-800 text-slate-500 font-bold uppercase text-[11px] px-2.5 py-1 cursor-not-allowed" title="Disponible a partir del ${this.escapeHTML(p.phaseCutoffLabel || '')}">
+                                        <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-800 text-slate-500 font-bold uppercase text-[11px] px-2.5 py-1 cursor-not-allowed text-center" title="Disponible a partir del ${this.escapeHTML(p.phaseCutoffLabel || '')}">
                                             🔒 Bloqueada hasta ${this.escapeHTML(p.phaseCutoffLabel || '')}
                                         </button>
                                     ` : `
-                                        <div class="flex items-center gap-1">
-                                            ${isMasterOrAdmin && p.phaseCutoff && Date.now() < new Date(p.phaseCutoff).getTime() ? `<span class="px-1.5 py-0.5 bg-amber-400 text-black text-[9px] font-mono font-bold uppercase rounded">🧪 Sandbox</span>` : ''}
-                                            <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-cyan-950/60 border border-cyan-400 text-cyan-300 hover:bg-cyan-400 hover:text-black font-bold uppercase text-[11px] px-2.5 py-1 transition-all">
+                                        <div class="flex items-center gap-1 w-full sm:w-auto">
+                                            ${isMasterOrAdmin && p.phaseCutoff && Date.now() < new Date(p.phaseCutoff).getTime() ? `<span class="px-1.5 py-0.5 bg-amber-400 text-black text-[9px] font-mono font-bold uppercase rounded shrink-0">🧪 Sandbox</span>` : ''}
+                                            <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-cyan-950/60 border border-cyan-400 text-cyan-300 hover:bg-cyan-400 hover:text-black font-bold uppercase text-[11px] px-2.5 py-1 transition-all">
                                                 + Redactar y Publicar
                                             </button>
                                         </div>
@@ -1769,28 +1769,28 @@ Object.assign(ui, {
                             <p class="text-xs text-slate-300 uppercase mt-0.5">Control Ejecutivo, Supervisión de Hitos y Trazabilidad de Misión Aeroespacial.</p>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        ${(isCEO && state.user.role !== 'AUXILIAR') ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all whitespace-nowrap">[ 👥 Gestionar Auxiliar ]</button>` : ''}
-                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] whitespace-nowrap">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Mis Entregables'} ]</button>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                        ${(isCEO && state.user.role !== 'AUXILIAR') ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all sm:whitespace-nowrap text-center">[ 👥 Gestionar Auxiliar ]</button>` : ''}
+                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] sm:whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Mis Entregables'} ]</button>
                     </div>
                 </div>
 
                 <!-- KPIs RÁPIDOS -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5">
-                    <button type="button" onclick="ui.modalCeoLedgerPreview()" class="bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-green/70 text-left transition-all min-h-[44px]">
+                    <button type="button" onclick="ui.modalCeoLedgerPreview()" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-green/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Tesorería Virtual</span>
                         <p class="text-base sm:text-xl font-orbitron font-black text-mars-green">${Number(co.balance).toFixed(2)} €v</p>
-                        <span class="text-[10px] text-mars-cyan font-mono">🔍 Ver movimientos ↗</span>
+                        <span class="text-[10px] text-mars-cyan font-mono mt-0.5">🔍 Ver movimientos ↗</span>
                     </button>
                     <div class="bg-black/50 p-3 sm:p-4 border border-slate-800">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Coste Neto Operativo</span>
                         <p class="text-base sm:text-xl font-orbitron font-black text-mars-cyan">${netOpCosts.toFixed(2)} €v</p>
                         <span class="text-[10px] text-slate-500 font-mono">${sponsorAmt > 0 ? `Patrocinio: -${sponsorAmt.toFixed(2)} €v ${sponsorTierLabel ? this.getSponsorTierBadge(sponsorTierLabel) : ''}` : 'Sin patrocinios'}</span>
                     </div>
-                    <button type="button" onclick="const p=document.getElementById('ceo-hitos-quick-panel'); if(p){p.classList.toggle('hidden'); const ar=document.getElementById('ceo-hitos-quick-arrow'); if(ar) ar.textContent = p.classList.contains('hidden') ? '▼' : '▲';}" class="bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 text-left transition-all min-h-[44px]">
+                    <button type="button" onclick="const p=document.getElementById('ceo-hitos-quick-panel'); if(p){p.classList.toggle('hidden'); const ar=document.getElementById('ceo-hitos-quick-arrow'); if(ar) ar.textContent = p.classList.contains('hidden') ? '▼' : '▲';}" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Progreso Hitos (Fase ${this.escapeHTML(phaseInfo.key)})</span>
                         <p class="text-base sm:text-xl font-orbitron font-black ${phaseDeliveredCount === 0 ? 'text-slate-300' : (phaseTotalCount > 0 && phaseDeliveredCount >= phaseTotalCount ? 'text-mars-green' : 'text-amber-400')}">${phaseDeliveredCount} / ${phaseTotalCount}</p>
-                        <span class="text-[10px] text-amber-300 font-mono">Entregados en Fase ${this.escapeHTML(phaseInfo.key)} · <span id="ceo-hitos-quick-arrow">▼</span></span>
+                        <span class="text-[10px] text-amber-300 font-mono mt-0.5">Entregados en Fase ${this.escapeHTML(phaseInfo.key)} · <span id="ceo-hitos-quick-arrow">▼</span></span>
                     </button>
                     <div class="bg-black/50 p-3 sm:p-4 border border-slate-800">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Visados CEO Pendientes</span>
@@ -2054,24 +2054,24 @@ Object.assign(ui, {
 
         // Renderizado del resumen con contadores interactivos
         const summaryHtml = `
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="terminal-border p-4 text-left transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🟢 Entregados a Docente</span>
+        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
+                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🟢 Entregados a Docente</span>
                 <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-green">${deliveredCount}</p>
                 <span class="text-[10px] text-slate-400 block mt-1 font-mono">Calificación final</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('CEO_REVIEW')" class="terminal-border p-4 text-left transition-all ${statusFilter === 'CEO_REVIEW' ? 'bg-amber-950/60 border-2 border-amber-400 shadow-[0_0_12px_rgba(255,204,0,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-yellow hover:border-mars-yellow'}">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🟡 En Revisión CEO</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('CEO_REVIEW')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${statusFilter === 'CEO_REVIEW' ? 'bg-amber-950/60 border-2 border-amber-400 shadow-[0_0_12px_rgba(255,204,0,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-yellow hover:border-mars-yellow'}">
+                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🟡 En Revisión CEO</span>
                 <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-yellow">${ceoReviewCount}</p>
                 <span class="text-[10px] text-slate-400 block mt-1 font-mono">Pendientes de visado</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="terminal-border p-4 text-left transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)] animate-pulse' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🔴 Requieren Acción</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)] animate-pulse' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
+                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🔴 Requieren Acción</span>
                 <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-magenta">${actionRequiredCount}</p>
                 <span class="text-[10px] text-red-300 block mt-1 font-mono font-bold">${actionRequiredCount > 0 ? '⚠️ Subsanar y Reenviar' : 'Cero incidencias'}</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('OPEN')" class="terminal-border p-4 text-left transition-all ${statusFilter === 'OPEN' ? 'bg-cyan-950/60 border-2 border-cyan-400' : 'bg-mars-card border-t-2 border-t-mars-cyan hover:border-mars-cyan'}">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">⏳ Pendientes / Abiertos</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('OPEN')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${statusFilter === 'OPEN' ? 'bg-cyan-950/60 border-2 border-cyan-400' : 'bg-mars-card border-t-2 border-t-mars-cyan hover:border-mars-cyan'}">
+                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">⏳ Pendientes / Abiertos</span>
                 <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-cyan">${pendingCount}</p>
                 <span class="text-[10px] text-slate-400 block mt-1 font-mono">En plazo de entrega</span>
             </button>
@@ -2128,11 +2128,11 @@ Object.assign(ui, {
         `).join('');
 
         const scopeSwitchHtml = `
-            <div class="flex items-center gap-2 bg-black p-1 border border-mars-border">
-                <button type="button" onclick="ui.setRoleDeliverablesScopeFilter('MY_ROLE')" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase transition-colors ${scope === 'MY_ROLE' ? 'bg-mars-cyan text-black font-bold' : 'text-slate-400 hover:text-white'}">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-black p-1 border border-mars-border w-full sm:w-auto">
+                <button type="button" onclick="ui.setRoleDeliverablesScopeFilter('MY_ROLE')" class="min-h-[44px] flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 text-xs font-bold uppercase transition-colors text-center ${scope === 'MY_ROLE' ? 'bg-mars-cyan text-black font-bold' : 'text-slate-400 hover:text-white'}">
                     ${isCEO ? `🟡 Pendientes CEO (${myRolePhaseDefs.length})` : `🎯 Mis Entregables (${myRolePhaseDefs.length})`}
                 </button>
-                <button type="button" onclick="ui.setRoleDeliverablesScopeFilter('ALL')" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase transition-colors ${scope === 'ALL' ? 'bg-mars-cyan text-black font-bold' : 'text-slate-400 hover:text-white'}">
+                <button type="button" onclick="ui.setRoleDeliverablesScopeFilter('ALL')" class="min-h-[44px] flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 text-xs font-bold uppercase transition-colors text-center ${scope === 'ALL' ? 'bg-mars-cyan text-black font-bold' : 'text-slate-400 hover:text-white'}">
                     🏢 Toda la Startup (${allStartupPhaseDefs.length})
                 </button>
             </div>
@@ -3859,7 +3859,7 @@ Object.assign(ui, {
             </div>
             <div class="terminal-border p-3 bg-black/60 border border-slate-800 rounded">
                 <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold">Contratos Cumplidos</span>
-                <span style="color: #00ff66 !important;" class="text-base sm:text-lg font-orbitron font-bold mt-0.5 block">🏆 ${completedContractsCount} / ${signedContractsCount || 1}</span>
+                <span class="text-base sm:text-lg font-orbitron font-bold ${completedContractsCount > 0 ? 'text-mars-green' : 'text-slate-300'} mt-0.5 block">🏆 ${completedContractsCount} / ${signedContractsCount || 1}</span>
                 <span class="text-[10px] text-slate-400 font-mono">${signedContractsCount > 0 ? Math.round((completedContractsCount / signedContractsCount) * 100) : 0}% de éxito docente</span>
             </div>
             <div class="terminal-border p-3 bg-black/60 border border-slate-800 rounded">

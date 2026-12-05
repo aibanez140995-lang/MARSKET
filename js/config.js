@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.105) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.106) ---
 
-const APP_VERSION = "2.0.105";
+const APP_VERSION = "2.0.106";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.106",
+      date: "2026-12-05",
+      title: "Persistencia Atómica de Órbita, Reintento 409 y Correcciones de Móvil Vertical",
+      highlights: [
+        { type: "FIX", text: "Nuevo endpoint atómico POST /api/orbita/save para Órbita Digital y Estudio Impreso A3 con confirmación real del servidor (adiós a noticias perdidas al recargar) y sincronización de printEditions/printAdLibrary." },
+        { type: "SISTEMA", text: "Reintento automático ante conflictos 409 en pushToCloud() y nuevo indicador real en el HUD ('⚠️ Sin subir / Reintentar') si quedan cambios locales pendientes." },
+        { type: "FIX", text: "Visor Split-Screen en móvil vertical: botón '✕ Cerrar' fijo arriba a la derecha, margen superior seguro para el notch y controles en dos filas." },
+        { type: "FIX", text: "Correcciones responsive en móvil vertical: tarjetas KPI clicables apiladas correctamente en Sala de Mando y Supervisión Entregas, banner 'Hoy te toca' sin solapamientos, Notas de Prensa y Licencia AESA sin texto partido, botón de orden sin corchete suelto y '0/1 Contratos Cumplidos' en neutro." }
+      ]
+    },
     {
       version: "2.0.105",
       date: "2026-12-04",

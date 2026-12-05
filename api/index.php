@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.105
+// Versión: v2.0.106
 
 declare(strict_types=1);
 
@@ -965,6 +965,94 @@ try {
             'rubric' => $savedRubric,
             'version' => $currentState['version'],
             'configUpdatedAt' => $nowMs,
+            'sharedUpdatedAt' => $nowMs,
+            'etag' => $savedETag
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0b. ENDPOINT ATÓMICO: POST /api/orbita/save (Bug #11 — Órbita Digital + A3)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'orbita/save') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized']) || empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Solo Coordinación puede guardar en Órbita.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $rawBody = file_get_contents('php://input');
+        $body = json_decode((string)$rawBody, true);
+        if (!is_array($body)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_JSON', 'message' => 'Cuerpo JSON inválido.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt->fetch();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+
+        if (isset($body['deletedNewsIds']) && is_array($body['deletedNewsIds'])) {
+            $currTomb = is_array($currentState['deletedNewsIds'] ?? null) ? $currentState['deletedNewsIds'] : [];
+            $mergedTomb = array_values(array_unique(array_map('strval', array_merge($currTomb, $body['deletedNewsIds']))));
+            $currentState['deletedNewsIds'] = $mergedTomb;
+            $currentState['deletedOfficialNewsIds'] = $mergedTomb;
+        }
+        if (isset($body['news']) && is_array($body['news'])) {
+            $delNewsSet = array_flip(is_array($currentState['deletedNewsIds'] ?? null) ? $currentState['deletedNewsIds'] : []);
+            $currentState['news'] = array_values(array_filter($body['news'], function ($it) use ($delNewsSet) {
+                return is_array($it) && !empty($it['id']) && !isset($delNewsSet[(string)$it['id']]);
+            }));
+            unset($currentState['officialNews']);
+        }
+        if (isset($body['orbitaConfig']) && is_array($body['orbitaConfig'])) {
+            if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+            $currentState['config']['orbita'] = $body['orbitaConfig'];
+        }
+        if (isset($body['deletedPrintEditionIds']) && is_array($body['deletedPrintEditionIds'])) {
+            $currPt = is_array($currentState['deletedPrintEditionIds'] ?? null) ? $currentState['deletedPrintEditionIds'] : [];
+            $currentState['deletedPrintEditionIds'] = array_values(array_unique(array_map('strval', array_merge($currPt, $body['deletedPrintEditionIds']))));
+        }
+        if (isset($body['printEditions']) && is_array($body['printEditions'])) {
+            $delPrintSet = array_flip(is_array($currentState['deletedPrintEditionIds'] ?? null) ? $currentState['deletedPrintEditionIds'] : []);
+            $currentState['printEditions'] = array_values(array_filter($body['printEditions'], function ($pe) use ($delPrintSet) {
+                return is_array($pe) && !empty($pe['id']) && !isset($delPrintSet[(string)$pe['id']]);
+            }));
+        }
+        if (isset($body['printAdLibrary']) && is_array($body['printAdLibrary'])) {
+            $currentState['printAdLibrary'] = array_values($body['printAdLibrary']);
+        }
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        externalizeBase64ImagesInState($currentState);
+        stripDangerousUrlsRecursive($currentState);
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
+        $saveStmt->execute([':data' => $jsonString]);
+        commitTx($pdo);
+
+        $savedCfgUpd = (int)($currentState['config']['updatedAt'] ?? 0);
+        $savedETag = 'W/"v-' . $currentState['version'] . '-' . $savedCfgUpd . '-coord"';
+        header('ETag: ' . $savedETag);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode([
+            'success' => true,
+            'ok' => true,
+            'version' => $currentState['version'],
             'sharedUpdatedAt' => $nowMs,
             'etag' => $savedETag
         ], JSON_UNESCAPED_UNICODE);
@@ -2443,7 +2531,7 @@ try {
             $sharedChanged = $isRestoreBackup;
             if (!$sharedChanged) {
                 $sharedKeysToCheck = $isTeacher
-                    ? ['config', 'catalog', 'news', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents', 'finalContest', 'realCompanyLogos']
+                    ? ['config', 'catalog', 'news', 'printEditions', 'printAdLibrary', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents', 'finalContest', 'realCompanyLogos']
                     : ['b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents'];
                 foreach ($sharedKeysToCheck as $sharedKey) {
                     $prevJson = json_encode($currentState[$sharedKey] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
