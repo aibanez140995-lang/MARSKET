@@ -3393,7 +3393,17 @@ const state = {
                 document.addEventListener('visibilitychange', () => {
                     if (document.visibilityState === 'visible') {
                         if (!this.user && this.isCloudOnline) return;
-                        this.checkFastVersion();
+                        const nowVis = Date.now();
+                        if (this._lastVisibilityPollAt && (nowVis - this._lastVisibilityPollAt) < 8000) return;
+                        this._lastVisibilityPollAt = nowVis;
+                        if (this._visPollTimer) clearTimeout(this._visPollTimer);
+                        const visJitter = 300 + Math.floor(Math.random() * 1200);
+                        this._visPollTimer = setTimeout(() => {
+                            this._visPollTimer = null;
+                            if (document.visibilityState === 'visible') {
+                                this.checkFastVersion();
+                            }
+                        }, visJitter);
                     }
                 });
             }
@@ -3433,19 +3443,24 @@ const state = {
                     }, 4000);
                 });
 
-                window.addEventListener('online', async () => {
+                window.addEventListener('online', () => {
                     if (this._offlineConfirmTimer) {
                         clearTimeout(this._offlineConfirmTimer);
                         this._offlineConfirmTimer = null;
                     }
                     this.consecutiveNetworkFailures = 0;
-                    const ok = await this.fetchFromCloud(true);
-                    if (ok && this.verifySessionIntegrity(this.data)) {
-                        this.setOfflineContainment(false);
-                        if (this._hasUnsyncedChanges) {
-                            this.pushToCloud(false);
+                    if (this._onlineSyncTimer) clearTimeout(this._onlineSyncTimer);
+                    const onlineJitter = 1000 + Math.floor(Math.random() * 3500);
+                    this._onlineSyncTimer = setTimeout(async () => {
+                        this._onlineSyncTimer = null;
+                        const ok = await this.fetchFromCloud(false);
+                        if (ok && this.verifySessionIntegrity(this.data)) {
+                            this.setOfflineContainment(false);
+                            if (this._hasUnsyncedChanges) {
+                                this.pushToCloud(false);
+                            }
                         }
-                    }
+                    }, onlineJitter);
                 });
 
                 window.addEventListener('pagehide', () => {
@@ -4536,6 +4551,7 @@ const state = {
             // Mitigación ETag / HTTP 304: abortar inmediatamente la reconciliación y evitar redibujados (0 bytes)
             if (res.status === 304) {
                 this._hasWarnedCloudNetwork = false;
+                this._lastCloudFetchAt = Date.now();
                 this.isCloudOnline = true;
                 this.consecutiveNetworkFailures = 0;
                 if (this.isOfflineContained) this.setOfflineContainment(false);
@@ -4589,6 +4605,10 @@ const state = {
                     const merged = this.mergeData(this.migrate(json), this.data);
                     this.data = merged;
                     this.data.version = json.version || this.data.version;
+                    this._lastCloudFetchAt = Date.now();
+                    if (!this.user?.admin && this.user?.coId) {
+                        this.lastCompanyVersion = Math.max(Number(this.lastCompanyVersion) || 0, Number(json.version) || 0);
+                    }
                     if (json.sharedUpdatedAt) {
                         this.data.sharedUpdatedAt = Math.max(Number(this.data.sharedUpdatedAt) || 0, Number(json.sharedUpdatedAt) || 0);
                     }
@@ -4911,7 +4931,7 @@ const state = {
     },
 
     async pushWithBackoff(payload, attempt = 0) {
-        const MAX_RETRIES = 4;
+        const MAX_RETRIES = 3;
         const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
         const headers = {
             'Content-Type': 'application/json',
@@ -5056,7 +5076,7 @@ const state = {
             let finalSuccess = false;
             let shouldRenderConflict = false;
             let conflictRetries = 0;
-            const MAX_CONFLICT_RETRIES = 2;
+            const MAX_CONFLICT_RETRIES = 0;
 
             this.isSyncing = true;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
@@ -5090,6 +5110,9 @@ const state = {
                         }
                         if (json && json.companyVersion) {
                             this.lastCompanyVersion = Number(json.companyVersion) || this.lastCompanyVersion;
+                        }
+                        if (json && json.companyETag) {
+                            this.lastCompanyETag = json.companyETag;
                         }
                         this._hasUnsyncedChanges = false;
                         this.isCloudOnline = true;
@@ -5683,7 +5706,6 @@ const telemetry = {
         state.sessionData = { sessionId: 'SESS-' + Date.now().toString().slice(-6), timestamp: new Date().toISOString(), entity, role, events: [] };
         state.data.telemetry.sessions.unshift(state.sessionData);
         if(state.data.telemetry.sessions.length > 100) state.data.telemetry.sessions.pop();
-        state.save('__GLOBAL__');
     },
     log(action, details) {
         if(!state.sessionData) return;

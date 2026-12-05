@@ -227,6 +227,34 @@ function getDatabaseConnection(): PDO {
         $pdo->exec("PRAGMA user_version = 1131;");
     }
 
+    if ($isNewDb || $userVersion < 1132) {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS news_cache (
+                cache_key TEXT PRIMARY KEY,
+                payload LONGTEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS news_views (
+                article_id TEXT PRIMARY KEY,
+                views INTEGER NOT NULL DEFAULT 0,
+                vip_views INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS state_meta (
+                id TEXT PRIMARY KEY,
+                version INTEGER NOT NULL DEFAULT 1,
+                last_updated INTEGER NOT NULL DEFAULT 0,
+                config_updated_at INTEGER NOT NULL DEFAULT 0,
+                shared_updated_at INTEGER NOT NULL DEFAULT 0,
+                reset_epoch INTEGER NOT NULL DEFAULT 0
+            );
+        ");
+        try {
+            $pdo->exec("ALTER TABLE news_views ADD COLUMN vip_views INTEGER NOT NULL DEFAULT 0");
+        } catch (\Throwable $e) {}
+        $pdo->exec("PRAGMA user_version = 1132;");
+    }
+
     return $pdo;
 }
 
@@ -465,4 +493,61 @@ function seedInitialState(PDO $pdo): void {
     $json = json_encode($defaultState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $stmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
     $stmt->execute([':data' => $json]);
+    syncStateMeta($pdo, $defaultState);
+}
+
+function syncStateMeta(PDO $pdo, array $state): void {
+    $stmt = $pdo->prepare("
+        INSERT OR REPLACE INTO state_meta (id, version, last_updated, config_updated_at, shared_updated_at, reset_epoch)
+        VALUES ('current', :v, :lu, :cu, :su, :re)
+    ");
+    $stmt->execute([
+        ':v' => (int)($state['version'] ?? 1),
+        ':lu' => (int)($state['lastUpdated'] ?? 0),
+        ':cu' => (int)(($state['config']['updatedAt'] ?? null) ?? 0),
+        ':su' => (int)($state['sharedUpdatedAt'] ?? 0),
+        ':re' => (int)($state['resetEpoch'] ?? 0)
+    ]);
+}
+
+function readStateMeta(PDO $pdo): array {
+    $row = null;
+    try {
+        $stmt = $pdo->query("SELECT version, last_updated, config_updated_at, shared_updated_at, reset_epoch FROM state_meta WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+    } catch (\Throwable $e) {}
+    if (!$row) {
+        $stmtFb = $pdo->query("
+            SELECT
+                json_extract(data, '$.version') AS version,
+                json_extract(data, '$.lastUpdated') AS last_updated,
+                json_extract(data, '$.config.updatedAt') AS config_updated_at,
+                json_extract(data, '$.sharedUpdatedAt') AS shared_updated_at,
+                json_extract(data, '$.resetEpoch') AS reset_epoch
+            FROM state WHERE id = 'current'
+        ");
+        $row = $stmtFb ? $stmtFb->fetch() : null;
+        if ($row) {
+            try {
+                $ins = $pdo->prepare("
+                    INSERT OR REPLACE INTO state_meta (id, version, last_updated, config_updated_at, shared_updated_at, reset_epoch)
+                    VALUES ('current', :v, :lu, :cu, :su, :re)
+                ");
+                $ins->execute([
+                    ':v' => (int)($row['version'] ?? 1),
+                    ':lu' => (int)($row['last_updated'] ?? 0),
+                    ':cu' => (int)($row['config_updated_at'] ?? 0),
+                    ':su' => (int)($row['shared_updated_at'] ?? 0),
+                    ':re' => (int)($row['reset_epoch'] ?? 0)
+                ]);
+            } catch (\Throwable $e) {}
+        }
+    }
+    return [
+        'version' => (int)($row['version'] ?? 1),
+        'lastUpdated' => (int)($row['last_updated'] ?? 0),
+        'configUpdatedAt' => (int)($row['config_updated_at'] ?? 0),
+        'sharedUpdatedAt' => (int)($row['shared_updated_at'] ?? 0),
+        'resetEpoch' => (int)($row['reset_epoch'] ?? 0)
+    ];
 }

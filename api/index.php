@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.107
+// Versión: v2.0.108
 
 declare(strict_types=1);
 
@@ -951,6 +951,7 @@ try {
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
         $saveStmt->execute([':data' => $jsonString]);
+        syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
         $savedScope = $isCoord ? 'coord' : 'teacher';
@@ -1042,6 +1043,7 @@ try {
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
         $saveStmt->execute([':data' => $jsonString]);
+        syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
         $savedCfgUpd = (int)($currentState['config']['updatedAt'] ?? 0);
@@ -1100,13 +1102,12 @@ try {
             }
 
             if ($action === 'fast_version') {
-                $stmtFast = $pdo->query("SELECT json_extract(data, '$.version') as v, json_extract(data, '$.lastUpdated') as lu, json_extract(data, '$.config.updatedAt') as cu FROM state WHERE id = 'current'");
-                $rowFast = $stmtFast ? $stmtFast->fetch() : null;
+                $metaFast = readStateMeta($pdo);
                 header('Content-Type: application/json; charset=utf-8');
                 echo json_encode([
-                    'version' => (int)($rowFast['v'] ?? 1),
-                    'updatedAt' => (int)($rowFast['lu'] ?? 0),
-                    'configUpdatedAt' => (int)($rowFast['cu'] ?? 0)
+                    'version' => $metaFast['version'],
+                    'updatedAt' => $metaFast['lastUpdated'],
+                    'configUpdatedAt' => $metaFast['configUpdatedAt']
                 ]);
                 exit;
             }
@@ -1118,11 +1119,10 @@ try {
             $isVipReader = !empty($readAuth['isVip']);
             $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : 'pub'));
 
-            // Mitigación de Ancho de Banda con ETag y HTTP 304 (0 bytes si versión, config.updatedAt y nivel de lector coinciden)
-            $stmt = $pdo->query("SELECT json_extract(data, '$.version') as v, json_extract(data, '$.config.updatedAt') as cu FROM state WHERE id = 'current'");
-            $row = $stmt->fetch();
-            $version = (string)($row['v'] ?? '1');
-            $cu = (string)((int)($row['cu'] ?? 0));
+            // Mitigación de Ancho de Banda con ETag y HTTP 304 usando state_meta (0 bytes si versión, config.updatedAt y nivel de lector coinciden)
+            $metaEtag = readStateMeta($pdo);
+            $version = (string)$metaEtag['version'];
+            $cu = (string)$metaEtag['configUpdatedAt'];
             $serverETag = 'W/"v-' . $version . '-' . $cu . '-' . $readerScope . '"';
             $clientETag = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
 
@@ -1291,25 +1291,6 @@ try {
                     header('Vary: X-Marsket-Auth');
                     echo $vipJson;
                     exit;
-                }
-                if (externalizeBase64ImagesInState($decoded)) {
-                    // Limpieza silenciosa en BD preservando secretos (PINs y authVault) leyendo el estado completo
-                    try {
-                        beginImmediateTx($pdo);
-                        $fullRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
-                        if ($fullRow && !empty($fullRow['data'])) {
-                            $fullDecoded = json_decode($fullRow['data'], true);
-                            if (is_array($fullDecoded) && externalizeBase64ImagesInState($fullDecoded)) {
-                                $slimJson = json_encode($fullDecoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                                if ($slimJson !== false) {
-                                    $pdo->prepare("UPDATE state SET data = :data WHERE id = 'current'")->execute([':data' => $slimJson]);
-                                }
-                            }
-                        }
-                        commitTx($pdo);
-                    } catch (\Throwable $e) {
-                        rollbackQuietly($pdo);
-                    }
                 }
                 ensureTestCompaniesInState($decoded);
                 $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader);
@@ -1725,6 +1706,7 @@ try {
                 $bkData['sharedUpdatedAt'] = $nowMs;
                 $saveBkStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
                 $saveBkStmt->execute([':data' => json_encode($bkData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                syncStateMeta($pdo, $bkData);
                 $pdo->exec("DELETE FROM company_state");
                 if (!empty($bkData['companies']) && is_array($bkData['companies'])) {
                     $coStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :version, :updated_at)");
@@ -2576,6 +2558,7 @@ try {
 
             $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
             $saveStmt->execute([':data' => $jsonString]);
+            syncStateMeta($pdo, $payload);
 
             // Sincronizar la tabla company_state dentro de la misma transacción (solo empresas modificadas cuando guarda un alumno)
             if (!empty($payload['companies']) && is_array($payload['companies'])) {
@@ -2625,6 +2608,12 @@ try {
             $savedCfgUpdated = (int)($payload['config']['updatedAt'] ?? 0);
             $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : 'pub');
             $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-' . $savedScope . '"';
+            $savedCompanyETag = null;
+            if (!$isTeacher && !empty($studentCoId)) {
+                $savedCoVer = (int)$payload['version'];
+                $savedCoUpd = (int)($payload['companies'][$studentCoId]['updatedAt'] ?? $nowMs);
+                $savedCompanyETag = 'W/"co-' . $studentCoId . '-' . $savedCoVer . '-' . $savedCoUpd . '-' . $savedCfgUpdated . '-s' . $payload['sharedUpdatedAt'] . '"';
+            }
             header('ETag: ' . $savedETag);
             header('Cache-Control: private, no-cache');
             header('Vary: X-Marsket-Auth');
@@ -2632,6 +2621,7 @@ try {
                 'success' => true,
                 'version' => $payload['version'],
                 'companyVersion' => (!$isTeacher && !empty($studentCoId)) ? (int)$payload['version'] : null,
+                'companyETag' => $savedCompanyETag,
                 'configUpdatedAt' => $savedCfgUpdated,
                 'sharedUpdatedAt' => $payload['sharedUpdatedAt'],
                 'serverTimeMs' => $nowMs,
@@ -2677,20 +2667,11 @@ try {
             }
         }
 
-        $configUpdatedAt = 0;
-        $globalVersion = 1;
-        $globalUpdatedAt = 0;
-        $sharedUpdatedAt = 0;
-        try {
-            $stmtCfg = $pdo->query("SELECT json_extract(data, '$.config.updatedAt') AS cu, json_extract(data, '$.version') AS gv, json_extract(data, '$.lastUpdated') AS gu, json_extract(data, '$.sharedUpdatedAt') AS su FROM state WHERE id = 'current'");
-            $cRow = $stmtCfg ? $stmtCfg->fetch() : null;
-            if ($cRow) {
-                $configUpdatedAt = (int)($cRow['cu'] ?? 0);
-                $globalVersion = (int)($cRow['gv'] ?? 1);
-                $globalUpdatedAt = (int)($cRow['gu'] ?? 0);
-                $sharedUpdatedAt = (int)($cRow['su'] ?? 0);
-            }
-        } catch (\Exception $e) {}
+        $metaCoVer = readStateMeta($pdo);
+        $configUpdatedAt = $metaCoVer['configUpdatedAt'];
+        $globalVersion = $metaCoVer['version'];
+        $globalUpdatedAt = $metaCoVer['lastUpdated'];
+        $sharedUpdatedAt = $metaCoVer['sharedUpdatedAt'];
 
         $serverETag = 'W/"co-' . $cid . '-' . $version . '-' . $updatedAt . '-' . $configUpdatedAt . '-s' . $sharedUpdatedAt . '"';
         $clientETag = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
@@ -2769,15 +2750,6 @@ try {
             }
         }
         $inner = (isset($payload['payload']) && is_array($payload['payload'])) ? $payload['payload'] : $payload;
-
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS company_state (
-                company_id VARCHAR(100) PRIMARY KEY,
-                data LONGTEXT NOT NULL,
-                version INT NOT NULL DEFAULT 1,
-                updated_at BIGINT NOT NULL
-            )
-        ");
 
         beginImmediateTx($pdo);
         $stmt = $pdo->prepare("SELECT data, version FROM company_state WHERE company_id = :cid");
@@ -4013,12 +3985,12 @@ try {
             $stArr['lastUpdated'] = $now;
             $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
                 ->execute([':d' => json_encode($stArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $stArr);
         }
-        $stmtGlobalMeta = $pdo->query("SELECT json_extract(data, '$.version') AS gv, json_extract(data, '$.config.updatedAt') AS cu, json_extract(data, '$.sharedUpdatedAt') AS su FROM state WHERE id = 'current'");
-        $gMeta = $stmtGlobalMeta ? $stmtGlobalMeta->fetch() : null;
-        $newGlobalVersion = (int)($gMeta['gv'] ?? 1);
-        $cfgUpdAct = (int)($gMeta['cu'] ?? 0);
-        $sharedUpdAct = (int)($gMeta['su'] ?? 0);
+        $gMeta = readStateMeta($pdo);
+        $newGlobalVersion = $gMeta['version'];
+        $cfgUpdAct = $gMeta['configUpdatedAt'];
+        $sharedUpdAct = $gMeta['sharedUpdatedAt'];
         commitTx($pdo);
 
         $coETag = 'W/"co-' . $cid . '-' . $newVersion . '-' . $now . '-' . $cfgUpdAct . '-s' . $sharedUpdAct . '"';
@@ -4166,6 +4138,7 @@ try {
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $currentState);
             commitTx($pdo);
 
             echo json_encode([
@@ -4228,6 +4201,7 @@ try {
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $currentState);
             commitTx($pdo);
 
             echo json_encode([
@@ -4355,6 +4329,7 @@ try {
                 $currentState['lastUpdated'] = $now;
                 $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
                 $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                syncStateMeta($pdo, $currentState);
             }
             commitTx($pdo);
 
@@ -4490,6 +4465,7 @@ try {
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $currentState);
 
             if ($type === 'company' && isset($currentState['companies'][$id])) {
                 $upCo = $currentState['companies'][$id];
@@ -4674,6 +4650,7 @@ try {
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $currentState);
 
             $pdo->exec("DELETE FROM company_state");
             $pdo->exec("DELETE FROM news_views");
@@ -4852,26 +4829,6 @@ try {
             return implode("\n\n", $outParts);
         };
 
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS news_cache (
-                cache_key TEXT PRIMARY KEY,
-                payload LONGTEXT NOT NULL,
-                updated_at INTEGER NOT NULL
-            )
-        ");
-
-        $pdo->exec("
-            CREATE TABLE IF NOT EXISTS news_views (
-                article_id TEXT PRIMARY KEY,
-                views INTEGER NOT NULL DEFAULT 0,
-                vip_views INTEGER NOT NULL DEFAULT 0,
-                updated_at INTEGER NOT NULL
-            )
-        ");
-        try {
-            $pdo->exec("ALTER TABLE news_views ADD COLUMN vip_views INTEGER NOT NULL DEFAULT 0");
-        } catch (\Throwable $e) {}
-
         if ($endpoint === 'news/translate' && $method === 'POST') {
             $tBody = json_decode($rawInput, true);
             $txt = trim((string)($tBody['text'] ?? ''));
@@ -4885,6 +4842,23 @@ try {
         if ($endpoint === 'news/image') {
             $imgUrl = trim((string)($_GET['url'] ?? ''));
             if ($imgUrl !== '' && $isAllowedNewsHttpUrl($imgUrl)) {
+                $cacheDir = dirname(__DIR__) . '/data/media/news_cache';
+                $cacheHash = sha1($imgUrl);
+                $extMimeMap = [
+                    'jpg' => 'image/jpeg',
+                    'png' => 'image/png',
+                    'webp' => 'image/webp',
+                    'gif' => 'image/gif'
+                ];
+                foreach ($extMimeMap as $cExt => $cMime) {
+                    $cachedFile = $cacheDir . '/' . $cacheHash . '.' . $cExt;
+                    if (is_file($cachedFile) && (time() - (int)@filemtime($cachedFile)) < 86400) {
+                        header('Content-Type: ' . $cMime);
+                        header('Cache-Control: public, max-age=86400');
+                        readfile($cachedFile);
+                        exit;
+                    }
+                }
                 $res = $httpGetServer($imgUrl, 9, true);
                 if ($res['ok'] && strlen($res['body']) > 256 && strlen($res['body']) <= 4 * 1024 * 1024) {
                     $ctype = strtolower(trim(explode(';', $res['contentType'])[0] ?? ''));
@@ -4894,6 +4868,16 @@ try {
                         if (strpos($detected, 'image/') === 0) $ctype = $detected;
                     }
                     if (strpos($ctype, 'image/') === 0 && $ctype !== 'image/svg+xml') {
+                        $saveExt = $ctype === 'image/png' ? 'png' : ($ctype === 'image/webp' ? 'webp' : ($ctype === 'image/gif' ? 'gif' : 'jpg'));
+                        if (!is_dir($cacheDir)) {
+                            @mkdir($cacheDir, 0755, true);
+                        }
+                        if (is_dir($cacheDir)) {
+                            $tmpFile = $cacheDir . '/' . $cacheHash . '.' . $saveExt . '.tmp_' . uniqid('', true);
+                            if (@file_put_contents($tmpFile, $res['body']) !== false) {
+                                @rename($tmpFile, $cacheDir . '/' . $cacheHash . '.' . $saveExt);
+                            }
+                        }
                         header('Content-Type: ' . $ctype);
                         header('Cache-Control: public, max-age=86400');
                         echo $res['body'];

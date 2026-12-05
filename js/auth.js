@@ -103,9 +103,10 @@ const auth = (function() {
                 await state.fetchAdminCredentials().catch(e => console.warn("[AUTH] Error hidratando credenciales:", e));
             }
         } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {
+            const recentlyFetched = Boolean(state._lastCloudFetchAt && (Date.now() - state._lastCloudFetchAt) < 15000);
             if (!state.data?.companies?.[userObj.coId]) {
                 await state.fetchFromCloud(true).catch(() => {});
-            } else {
+            } else if (!recentlyFetched) {
                 await Promise.race([
                     state.fetchFromCloud(true).catch(() => {}),
                     new Promise(r => setTimeout(r, 3500))

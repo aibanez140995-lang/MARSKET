@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.107) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.108) ---
 
-const APP_VERSION = "2.0.107";
+const APP_VERSION = "2.0.108";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.108",
+      date: "2026-12-05",
+      title: "Fase 2: Rendimiento en Aula (Cero Tormentas 409, Caché Órbita y Sondeos 304 Instantáneos)",
+      highlights: [
+        { type: "SISTEMA", text: "Fin a la tormenta de login en clase: eliminada la escritura fantasma de telemetría al entrar, evitada la doble descarga inmediata en el arranque y corregida la actualización de companyVersion en reintentos." },
+        { type: "SISTEMA", text: "Protección de CDMON en 'Órbita.': las fotografías externas se cachean 24 h en disco (/data/media/news_cache/) y la creación de tablas pasa a la migración única de base de datos." },
+        { type: "SISTEMA", text: "Sondeos 304 ultrarrápidos: nueva tabla ligera state_meta en SQLite para comprobar versiones sin leer el JSON entero de 30 empresas, y devolución de companyETag al guardar." },
+        { type: "MEJORA", text: "Aula más fluida en Chromebooks: retardo aleatorio (jitter) al volver de pestaña o reconectar Wi-Fi, logo del HUD sin parpadeos y conservación del scroll interno de tablas docentes." }
+      ]
+    },
     {
       version: "2.0.107",
       date: "2026-12-05",

@@ -3863,7 +3863,10 @@ const ui = {
                 miniLogo.classList.remove('hidden');
                 const hasApprovedLogo = co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
                 const hudLogoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
-                miniLogo.innerHTML = `<img src="${hudLogoSrc}" alt="Logo startup ${this.escapeHTML(co.name)}" width="36" height="36" onerror="this.onerror=null;this.src='logo.png';" class="w-full h-full ${hasApprovedLogo ? 'object-cover' : 'object-contain p-0.5'}">`;
+                if (miniLogo.dataset.src !== hudLogoSrc) {
+                    miniLogo.dataset.src = hudLogoSrc;
+                    miniLogo.innerHTML = `<img src="${hudLogoSrc}" alt="Logo startup ${this.escapeHTML(co.name)}" width="36" height="36" onerror="this.onerror=null;this.src='logo.png';" class="w-full h-full ${hasApprovedLogo ? 'object-cover' : 'object-contain p-0.5'}">`;
+                }
             }
         }
 
@@ -4000,6 +4003,14 @@ const ui = {
         const vp = document.getElementById('viewport');
         if(!vp) return;
         const savedScrollY = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
+        const savedInnerScrolls = [];
+        try {
+            vp.querySelectorAll('.overflow-y-auto, .overflow-x-auto').forEach((el, idx) => {
+                if (el.scrollTop > 0 || el.scrollLeft > 0) {
+                    savedInnerScrolls.push({ id: el.id || null, idx, top: el.scrollTop, left: el.scrollLeft });
+                }
+            });
+        } catch (e) {}
         const prevHeight = vp.offsetHeight;
         if (prevHeight > 0) {
             vp.style.minHeight = prevHeight + 'px';
@@ -4121,6 +4132,18 @@ const ui = {
             requestAnimationFrame(() => {
                 if (prevHeight > 0) {
                     vp.style.minHeight = '';
+                }
+                if (savedInnerScrolls.length > 0) {
+                    try {
+                        const nextScrollEls = vp.querySelectorAll('.overflow-y-auto, .overflow-x-auto');
+                        savedInnerScrolls.forEach(s => {
+                            const targetEl = (s.id && document.getElementById(s.id)) || nextScrollEls[s.idx];
+                            if (targetEl) {
+                                if (s.top > 0) targetEl.scrollTop = s.top;
+                                if (s.left > 0) targetEl.scrollLeft = s.left;
+                            }
+                        });
+                    } catch (e) {}
                 }
                 if (savedScrollY > 0) {
                     window.scrollTo({ top: savedScrollY, behavior: 'instant' });
