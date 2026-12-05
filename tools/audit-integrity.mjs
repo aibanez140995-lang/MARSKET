@@ -28,8 +28,7 @@ const FILES = [
     'js/ui-docente-core.js',
     'js/ui-docente-eval.js',
     'js/ui-docente-management.js',
-    'js/ui-docente-contest.js',
-    'functions/api/state.js'
+    'js/ui-docente-contest.js'
 ];
 
 // Cargar baseline oficial desde scratch si existe, o usar la línea base validada de ULTIMA_VERSION_BUENA

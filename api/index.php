@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.111
+// Versión: v2.0.112
 
 declare(strict_types=1);
 
@@ -655,6 +655,62 @@ function ensureMarketingTariffsInState(array &$state): bool {
             $co['balance'] = round($initBal + $sumDelta, 2);
             if (isset($co['ledger'][0]) && is_array($co['ledger'][0]) && strpos((string)($co['ledger'][0]['id'] ?? ''), 'MKT-ADJ-') === 0) {
                 $co['ledger'][0]['final'] = $co['balance'];
+            }
+        }
+        // Respaldo sobre Ledger por si la ficha del pack cambió antes de abonarse la diferencia
+        if (isset($co['ledger']) && is_array($co['ledger'])) {
+            $fbDefs = [
+                ['id' => 'MKT-ADJ-LEDGER-HYB', 'old' => -450, 'diff' => 75, 'match' => ['despegue híbrido', 'despegue hibrido'], 'label' => 'Despegue Híbrido (450 → 375 €v)'],
+                ['id' => 'MKT-ADJ-LEDGER-SUP', 'old' => -750, 'diff' => 200, 'match' => ['supernova'], 'label' => 'Cobertura Supernova (750 → 550 €v)']
+            ];
+            $fbChanged = false;
+            foreach ($fbDefs as $fb) {
+                $hasOld = false;
+                $hasAdj = false;
+                foreach ($co['ledger'] as $tx) {
+                    if (!is_array($tx)) continue;
+                    $cLow = mb_strtolower((string)($tx['concept'] ?? ''), 'UTF-8');
+                    $tid = (string)($tx['id'] ?? ($tx['tx_id'] ?? ''));
+                    $dVal = (int)round((float)($tx['delta'] ?? 0));
+                    if ($dVal === $fb['old']) {
+                        foreach ($fb['match'] as $m) {
+                            if (strpos($cLow, $m) !== false) { $hasOld = true; break; }
+                        }
+                    }
+                    if ($dVal > 0 && strpos($tid, 'MKT-ADJ-') === 0) {
+                        foreach ($fb['match'] as $m) {
+                            if (strpos($cLow, $m) !== false) { $hasAdj = true; break; }
+                        }
+                        if (strpos($cLow, 'ajuste tarifa') !== false) $hasAdj = true;
+                    }
+                }
+                if ($hasOld && !$hasAdj) {
+                    $nowFb = (int)round(microtime(true) * 1000);
+                    array_unshift($co['ledger'], [
+                        'id' => $fb['id'],
+                        'tx_id' => $fb['id'],
+                        'date' => date('d/m/Y, H:i:s'),
+                        'concept' => '[AJUSTE TARIFA AEE] Devolución diferencia ' . $fb['label'],
+                        'dept' => 'MARKETING',
+                        'delta' => $fb['diff'],
+                        'timestamp' => $nowFb,
+                        'final' => 0
+                    ]);
+                    $co['updatedAt'] = $nowFb;
+                    $fbChanged = true;
+                    $changed = true;
+                }
+            }
+            if ($fbChanged) {
+                $initBal = isset($co['initialBalance']) ? (float)$co['initialBalance'] : 2400.0;
+                $sumDelta = 0.0;
+                foreach ($co['ledger'] as $tx) {
+                    if (is_array($tx)) $sumDelta += (float)($tx['delta'] ?? 0);
+                }
+                $co['balance'] = round($initBal + $sumDelta, 2);
+                if (isset($co['ledger'][0]) && is_array($co['ledger'][0]) && strpos((string)($co['ledger'][0]['id'] ?? ''), 'MKT-ADJ-') === 0) {
+                    $co['ledger'][0]['final'] = $co['balance'];
+                }
             }
         }
     }

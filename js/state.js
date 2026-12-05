@@ -967,10 +967,20 @@ const state = {
     getCompanyGrossOperatingCosts(co) {
         if (!co) return 0;
         const ledger = Array.isArray(co.ledger) ? co.ledger : [];
+        const isCostAdjustment = (l) => {
+            if (!l || !(Number(l.delta) > 0)) return false;
+            const lid = String(l.id || l.tx_id || '');
+            const c = String(l.concept || '').toUpperCase();
+            return lid.startsWith('MKT-ADJ-') || lid.startsWith('REV-SANC-') || lid.startsWith('REV-TX-')
+                || c.includes('[AJUSTE TARIFA AEE]') || c.includes('[ANULACIÓN SANCIÓN]') || c.includes('[ANULACIÓN PENALIZACIÓN CONTRATO]');
+        };
         const virtualSpend = ledger
-            .filter(l => Number(l.delta) < 0)
+            .filter(l => l && Number(l.delta) < 0)
             .reduce((acc, l) => acc + Math.abs(Number(l.delta) || 0), 0);
-        return Math.round((virtualSpend + Number.EPSILON) * 100) / 100;
+        const adjustments = ledger
+            .filter(isCostAdjustment)
+            .reduce((acc, l) => acc + (Number(l.delta) || 0), 0);
+        return Math.max(0, Math.round((virtualSpend - adjustments + Number.EPSILON) * 100) / 100);
     },
 
     getCompanyOperatingCosts(co) {
@@ -1717,6 +1727,47 @@ const state = {
                 }
             });
             if (mktTariffLedgerUpdated && typeof this.recalculateBalance === 'function') {
+                this.recalculateBalance(co);
+                if (co.ledger[0] && String(co.ledger[0].id || '').startsWith('MKT-ADJ-')) {
+                    co.ledger[0].final = co.balance;
+                }
+            }
+            // Respaldo sobre Ledger por si la ficha del pack cambió a 375/550 €v antes de abonarse la diferencia
+            co.ledger = Array.isArray(co.ledger) ? co.ledger : [];
+            const ledgerMktFallback = [
+                { id: 'MKT-ADJ-LEDGER-HYB', oldDelta: -450, diff: 75, match: ['despegue híbrido', 'despegue hibrido'], label: 'Despegue Híbrido (450 → 375 €v)' },
+                { id: 'MKT-ADJ-LEDGER-SUP', oldDelta: -750, diff: 200, match: ['supernova'], label: 'Cobertura Supernova (750 → 550 €v)' }
+            ];
+            let ledgerFallbackChanged = false;
+            ledgerMktFallback.forEach(fb => {
+                const hasOldCharge = co.ledger.some(tx => {
+                    if (!tx || Math.round(Number(tx.delta) || 0) !== fb.oldDelta) return false;
+                    const cLow = String(tx.concept || '').toLowerCase();
+                    return fb.match.some(m => cLow.includes(m));
+                });
+                const hasAdj = co.ledger.some(tx => {
+                    if (!tx || !(Number(tx.delta) > 0)) return false;
+                    const tid = String(tx.id || tx.tx_id || '');
+                    const cLow = String(tx.concept || '').toLowerCase();
+                    return tid.startsWith('MKT-ADJ-') && (fb.match.some(m => cLow.includes(m)) || cLow.includes('ajuste tarifa'));
+                });
+                if (hasOldCharge && !hasAdj) {
+                    const adjNowFb = Date.now();
+                    co.ledger.unshift({
+                        id: fb.id,
+                        tx_id: fb.id,
+                        date: new Date().toLocaleString(),
+                        concept: `[AJUSTE TARIFA AEE] Devolución diferencia ${fb.label}`,
+                        dept: 'MARKETING',
+                        delta: fb.diff,
+                        timestamp: adjNowFb,
+                        final: 0
+                    });
+                    co.updatedAt = adjNowFb;
+                    ledgerFallbackChanged = true;
+                }
+            });
+            if (ledgerFallbackChanged && typeof this.recalculateBalance === 'function') {
                 this.recalculateBalance(co);
                 if (co.ledger[0] && String(co.ledger[0].id || '').startsWith('MKT-ADJ-')) {
                     co.ledger[0].final = co.balance;
@@ -3723,47 +3774,6 @@ const state = {
             this.isSyncing = false;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
         }
-    },
-
-    discardPendingProposal(coId, proposalType, proposalId = null) {
-        if (!coId || !this.data.companies?.[coId]) return;
-        const co = this.data.companies[coId];
-        const now = Date.now();
-
-        if (proposalType === 'BRAND') {
-            delete co.pendingSlogan;
-            delete co.pendingMission;
-            co.brandStatus = 'REJECTED';
-            co.brandUpdatedAt = now;
-            if (co.brandApproval) {
-                co.brandApproval.status = 'RECHAZADO';
-                delete co.brandApproval.pendingSlogan;
-                delete co.brandApproval.pendingLogo;
-                co.brandApproval.feedback = 'Propuesta de marca rechazada por Coordinación.';
-                co.brandApproval.updatedAt = now;
-            }
-        } else if (proposalType === 'DELIVERABLE' && proposalId) {
-            if (co.deliverables?.[proposalId]) {
-                co.deliverables[proposalId].status = 'CEO_REVISION';
-                co.deliverables[proposalId].updatedAt = new Date(now).toISOString();
-            }
-        } else if (proposalType === 'MARKETING' && proposalId) {
-            const camp = (co.marketingCampaigns || []).find(c => c.id === proposalId);
-            if (camp) {
-                camp.status = 'DENEGADO';
-                camp.updatedAt = now;
-            }
-        } else if (proposalType === 'NAME_CHANGE') {
-            delete co.pendingName;
-            delete co.nameChangeReason;
-            co.nameChangeStatus = 'REJECTED';
-            if (co.nameChangeRequest) {
-                co.nameChangeRequest.status = 'RECHAZADO';
-                co.nameChangeRequest.updatedAt = now;
-            }
-        }
-
-        this.save(coId);
     },
 
     isDeliverableLocked(docKey, co) {

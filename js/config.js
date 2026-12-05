@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.111) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.112) ---
 
-const APP_VERSION = "2.0.111";
+const APP_VERSION = "2.0.112";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1491,6 +1491,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.112",
+      date: "2026-12-05",
+      title: "Fase 5: Cuadre Exacto en Auditoría de Gasto Virtual y Limpieza de Código Muerto",
+      highlights: [
+        { type: "FIX", text: "Auditoría de Gasto Virtual y Costes Operativos Brutos/Netos: descontados los abonos de ajuste de tarifa (MKT-ADJ-) y anulaciones de sanciones/contratos, mostrando el ajuste en verde en la tabla para que cuadre a la vista (ej. Despegue Híbrido 375,00 €v)." },
+        { type: "SISTEMA", text: "Respaldo automático sobre el Libro Mayor en cliente y servidor para asegurar que ninguna empresa con cobro antiguo (-450/-750 €v) quede sin su devolución MKT-ADJ-." },
+        { type: "SISTEMA", text: "Limpieza segura de ~400 líneas de funciones huérfanas, 3 métodos duplicados y restos retirados de Cloudflare/D1." }
+      ]
+    },
     {
       version: "2.0.111",
       date: "2026-12-05",

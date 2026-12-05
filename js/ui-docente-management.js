@@ -1055,14 +1055,6 @@ Object.assign(ui, {
         this.notify("Plazo actualizado en el Cronograma Maestro.", "success");
     },
 
-    getDeliverablePhase(docKey) {
-        const fromSched = state.data?.config?.deliverableSchedule?.[docKey]?.phase;
-        if (fromSched) return fromSched;
-        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-        const def = defs.find(d => d.key === docKey);
-        return def?.phase || 'I';
-    },
-
     modalSelectDeliverablePhase(docKey) {
         if (!state.user || !state.user.role || !state.user.role.startsWith('COORD')) {
             return this.notify("Acceso restringido a Coordinación Docente.", "error");
@@ -3913,16 +3905,27 @@ Object.assign(ui, {
         const co = state.data.companies[cid];
         if (!co) return;
         const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(co) : { gross: (co.ledger || []).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta) || 0), 0), sponsorReduction: 0, net: (co.ledger || []).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta) || 0), 0) };
-        const expenses = (co.ledger || []).filter(l => l.delta < 0);
+        const isCostAdj = (l) => {
+            if (!l || !(Number(l.delta) > 0)) return false;
+            const lid = String(l.id || l.tx_id || '');
+            const c = String(l.concept || '').toUpperCase();
+            return lid.startsWith('MKT-ADJ-') || lid.startsWith('REV-SANC-') || lid.startsWith('REV-TX-')
+                || c.includes('[AJUSTE TARIFA AEE]') || c.includes('[ANULACIÓN SANCIÓN]') || c.includes('[ANULACIÓN PENALIZACIÓN CONTRATO]');
+        };
+        const expenses = (co.ledger || []).filter(l => l && (Number(l.delta) < 0 || isCostAdj(l)));
 
-        const rowsHtml = expenses.slice(0, 100).map(e => `
+        const rowsHtml = expenses.slice(0, 100).map(e => {
+            const dVal = Number(e.delta) || 0;
+            const amtCls = dVal > 0 ? 'text-mars-green' : 'text-mars-magenta';
+            const amtTxt = dVal > 0 ? `+${dVal.toFixed(2)} €v` : `${dVal.toFixed(2)} €v`;
+            return `
             <tr class="border-b border-slate-800">
                 <td class="py-2 pr-2 text-slate-300 text-xs">${this.escapeHTML(e.date)}</td>
                 <td class="py-2 pr-2 text-white font-bold text-xs break-words">${this.escapeHTML(e.concept)}</td>
                 <td class="py-2 pr-2 text-mars-cyan text-xs uppercase">${this.escapeHTML(e.dept)}</td>
-                <td class="py-2 text-right font-mono text-mars-magenta font-bold text-xs">${Number(e.delta).toFixed(2)} €v</td>
-            </tr>
-        `).join('') || `<tr><td colspan="4" class="py-4 text-center text-slate-300 text-xs italic">Esta startup no registra salidas de capital virtual.</td></tr>`;
+                <td class="py-2 text-right font-mono ${amtCls} font-bold text-xs">${amtTxt}</td>
+            </tr>`;
+        }).join('') || `<tr><td colspan="4" class="py-4 text-center text-slate-300 text-xs italic">Esta startup no registra salidas de capital virtual.</td></tr>`;
 
         const html = `
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-900 border border-mars-cyan p-3 mb-4">

@@ -1232,55 +1232,6 @@ Object.assign(ui, {
         }
     },
 
-    modalModerationIncidents() {
-        const incidents = state.data.securityIncidents || [];
-        const rows = incidents.map((inc) => `
-            <tr class="border-b border-slate-800 text-xs hover:bg-slate-900/60 transition-colors">
-                <td class="p-2.5 font-mono text-slate-400 whitespace-nowrap">${this.escapeHTML(inc.date || inc.timestamp || '--')}</td>
-                <td class="p-2.5 font-bold text-mars-yellow uppercase">${this.escapeHTML(inc.team_id || inc.coId || 'AEE')}</td>
-                <td class="p-2.5 text-mars-cyan font-mono uppercase">${this.escapeHTML(inc.student_alias || inc.role || 'ESTUDIANTE')}</td>
-                <td class="p-2.5">
-                    <span class="bg-[#FF0055]/20 text-[#FF0055] border border-[#FF0055]/50 px-2 py-0.5 font-mono font-black text-[11px] uppercase">${this.escapeHTML(inc.matched_term || inc.word || 'INFRACCIÓN')}</span>
-                </td>
-                <td class="p-2.5 text-slate-300 break-words font-mono text-[11px] max-w-xs">
-                    "${this.escapeHTML(inc.offending_text || inc.text || '--')}"
-                </td>
-            </tr>
-        `).join('') || `<tr><td colspan="5" class="p-6 text-center text-slate-400 italic">No se han registrado infracciones léxicas en la telemetría pedagógica.</td></tr>`;
-
-        const body = `
-        <div class="space-y-4 font-mono text-xs">
-            <div class="bg-slate-950 border border-[#FF0055]/60 p-3 text-slate-200 flex justify-between items-center flex-wrap gap-2">
-                <div>
-                    <p class="text-[#FF0055] font-orbitron font-black uppercase text-xs">TELEMETRÍA PEDAGÓGICA // REGISTRO DE INFRACCIONES LÉXICAS</p>
-                    <p class="text-xs text-slate-300">Auditoría en tiempo real de transgresiones LOPD y filtros de lenguaje de aula.</p>
-                </div>
-                <span class="bg-[#FF0055] text-white px-2.5 py-1 text-xs font-black uppercase tracking-wider font-mono">${incidents.length} INCIDENTES</span>
-            </div>
-            <div class="overflow-x-auto max-h-[60vh] border border-slate-800">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0">
-                        <tr>
-                            <th class="p-2.5 border-b border-slate-700">FECHA / HORA</th>
-                            <th class="p-2.5 border-b border-slate-700">STARTUP / EQUIPO</th>
-                            <th class="p-2.5 border-b border-slate-700">ROL / ALIAS</th>
-                            <th class="p-2.5 border-b border-slate-700">TÉRMINO DETECTADO</th>
-                            <th class="p-2.5 border-b border-slate-700">TEXTO INTERCEPTADO</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rows}
-                    </tbody>
-                </table>
-            </div>
-        </div>`;
-
-        const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-black transition-all">Cerrar</button>
-        `;
-        this.showModal("REGISTRO DE INFRACCIONES LÉXICAS", body, actions);
-    },
-
     renderAdminLaunchLicensePanel() {
         const activeFilter = this.currentClassFilter || 'ALL';
         const companies = state.data.companies || {};
