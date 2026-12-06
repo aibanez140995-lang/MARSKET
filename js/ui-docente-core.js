@@ -277,7 +277,8 @@ Object.assign(ui, {
         const isFyqTeacher = state.user.role === 'FYQ';
         const isLyeTeacher = state.user.role === 'LYE';
         const isLenTeacher = state.user.role === 'LEN';
-        const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher;
+        const isMatTeacher = (state.user.role === 'MAT');
+        const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher || isMatTeacher;
         this.adminMode = isCoord ? (this.adminMode || 'aula') : 'aula';
         let currentTab = this.adminTab || (this.adminMode === 'coord' ? 'startups' : (isCoord ? 'dash' : 'eval'));
         const coordOnlyTabs = ['contest', 'startups', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
@@ -388,7 +389,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${isCoord ? '🛃 Validaciones y Aduana' : (isFyqTeacher ? '🚀 AESA, I+D y Recepción FyQ' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
+                    <span>${isCoord ? '🛃 Validaciones y Aduana' : (isFyqTeacher ? '🚀 AESA, I+D y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos y Trig.' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing')))}</span>
                     ${customsPendingCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
@@ -507,13 +508,15 @@ Object.assign(ui, {
             switch(currentTab) {
                 case 'dash': {
                     const isFyqOrCoord = state.user.role === 'FYQ' || isCoord || Boolean(state.user.isCoordinator) || (state.user.role && String(state.user.role).startsWith('COORD'));
+                    const isMatOrCoord = state.user.role === 'MAT' || isFyqOrCoord;
                     const isLyeOrCoord = state.user.role === 'LYE' || isCoord || Boolean(state.user.isCoordinator) || (state.user.role && String(state.user.role).startsWith('COORD'));
                     const isLenOrCoord = state.user.role === 'LEN' || isCoord || Boolean(state.user.isCoordinator) || (state.user.role && String(state.user.role).startsWith('COORD'));
                     const launchLicensePanel = isFyqOrCoord ? this.renderAdminLaunchLicensePanel() : '';
+                    const flightVerifPanel = (isMatOrCoord && typeof this.renderFlightVerificationPanel === 'function') ? this.renderFlightVerificationPanel() : '';
                     const fyqPanel = isFyqOrCoord ? this.renderFyqReceptionPanel() : '';
                     const mktActionPanel = (isLyeOrCoord || isLenOrCoord) ? this.renderMktActionReceptionPanel() : '';
                     const pressReleasePanel = isLenOrCoord && typeof this.renderPressReleaseReceptionPanel === 'function' ? this.renderPressReleaseReceptionPanel() : '';
-                    subContainer.innerHTML = launchLicensePanel + fyqPanel + mktActionPanel + pressReleasePanel + this.renderAdminDash();
+                    subContainer.innerHTML = launchLicensePanel + flightVerifPanel + fyqPanel + mktActionPanel + pressReleasePanel + this.renderAdminDash();
                     break;
                 }
                 case 'contracts': subContainer.innerHTML = this.renderAdminContracts(); break;
@@ -620,6 +623,7 @@ Object.assign(ui, {
         const activeFilter = this.currentClassFilter || 'ALL';
         const companies = state.data.companies || {};
         const isCoord = this.isNewsCoordinator ? this.isNewsCoordinator() : false;
+        const canDraft = this.canModeratePressReleases ? this.canModeratePressReleases() : isCoord;
         let rows = '';
         let count = 0;
 
@@ -655,7 +659,7 @@ Object.assign(ui, {
                                 <button type="button" onclick="ui.coordEvalView='LEN'; ui.goToCompanyEval('${this.escapeAttr(cid)}');" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
                                     📝 Evaluar en LEN
                                 </button>
-                                ${isCoord ? `
+                                ${canDraft ? `
                                 <button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-2.5 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase">
                                     ✍️ Redactar en Órbita
                                 </button>` : ''}
@@ -842,7 +846,13 @@ Object.assign(ui, {
         }
         const cleanScore = [4, 6, 8, 10].includes(Number(score)) ? Number(score) : 6;
         if (this.acquireActionLock && !this.acquireActionLock('mkt-grade-' + actId, 800)) return;
-        const res = await state.executeAction('GRADE_MKT_ACTION', { coId, campId, actId, approve: true, score: cleanScore });
+        const res = await state.executeAction('GRADE_MKT_ACTION', {
+            coId,
+            campId,
+            actId,
+            approve: this.isNewsCoordinator ? this.isNewsCoordinator() : false,
+            score: cleanScore
+        });
         if (res && res.success) {
             this.notify(`⭐ Acción publicitaria valorada con ${cleanScore}/10 pt.`, "success");
             this.render();

@@ -1271,11 +1271,15 @@ Object.assign(ui, {
         ];
         const testCo = state.data.companies?.sandbox_master || { id: 'sandbox_master', isTestCompany: true, classGroup: 'TEST' };
         const realCo = { id: 'astra', isTestCompany: false, classGroup: 'A' };
+        const implList = (typeof gamification !== 'undefined' && Array.isArray(gamification.IMPLEMENTED_FEATURES)) ? gamification.IMPLEMENTED_FEATURES : ['medals'];
         const activeTestCount = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
             ? gamification.getActiveAchievementsDef(state.data.config, testCo, 'sandbox_master').length
-            : 32;
+            : 0;
         const activeRealCount = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
             ? gamification.getActiveAchievementsDef(state.data.config, realCo, 'astra').length
+            : 0;
+        const previewCatalogCount = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
+            ? gamification.getActiveAchievementsDef(state.data.config, testCo, 'sandbox_master', true).length
             : 32;
         const modes = [
             { id: 'off', label: '🔴 Apagado', activeCls: 'bg-rose-950 border-rose-500 text-rose-200 font-black' },
@@ -1288,7 +1292,7 @@ Object.assign(ui, {
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
                 <div>
                     <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold">🎛️ Interruptores de Salto a Fase II (Control por Módulo)</h3>
-                    <p class="text-xs text-slate-300 mt-0.5">Activa cada novedad primero en <strong>Solo TEST</strong> (<code>TEST-0000</code> / <code>TEST-1111</code>) antes de abrirla a las clases <strong>A–F</strong>.</p>
+                    <p class="text-xs text-slate-300 mt-0.5">Activa cada novedad primero en <strong>Solo TEST</strong> (<code>TEST-0000</code> / <code>TEST-1111</code>) antes de abrirla a las clases <strong>A–F</strong>. Catálogo base listo: <strong>${previewCatalogCount}/40</strong>.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 font-mono text-[11px]">
                     <span class="px-2.5 py-1 bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded">🧪 N_activas TEST: <strong>${activeTestCount}/40</strong></span>
@@ -1297,17 +1301,21 @@ Object.assign(ui, {
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 ${defs.map(item => {
-                    const curMode = flags[item.key] || 'off';
+                    const isImpl = implList.includes(item.key);
+                    const curMode = isImpl ? (flags[item.key] || 'off') : 'off';
                     return `
-                    <div class="bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5">
+                    <div class="bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5 ${isImpl ? '' : 'opacity-75'}">
                         <div>
-                            <h4 class="text-xs font-orbitron font-bold text-white uppercase">${item.icon} ${this.escapeHTML(item.title)}</h4>
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <h4 class="text-xs font-orbitron font-bold text-white uppercase">${item.icon} ${this.escapeHTML(item.title)}</h4>
+                                ${isImpl ? '' : '<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase">Próximamente (Bloque 2/3)</span>'}
+                            </div>
                             <p class="text-[11px] text-slate-300 mt-0.5">${this.escapeHTML(item.desc)}</p>
                         </div>
                         <div class="grid grid-cols-3 gap-1.5">
                             ${modes.map(m => {
                                 const isSel = curMode === m.id;
-                                return `<button type="button" onclick="ui.setFeatureFlag('${item.key}', '${m.id}')" class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${m.label}</button>`;
+                                return `<button type="button" ${isImpl ? `onclick="ui.setFeatureFlag('${item.key}', '${m.id}')"` : 'disabled'} class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300'} ${isImpl ? 'hover:border-slate-500 hover:text-white' : 'cursor-not-allowed opacity-50'}">${m.label}</button>`;
                             }).join('')}
                         </div>
                     </div>`;
@@ -1318,6 +1326,10 @@ Object.assign(ui, {
 
     async setFeatureFlag(key, mode) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const implList = (typeof gamification !== 'undefined' && Array.isArray(gamification.IMPLEMENTED_FEATURES)) ? gamification.IMPLEMENTED_FEATURES : ['medals'];
+        if (!implList.includes(String(key))) {
+            return this.notify("⏳ Este módulo se activará en el Bloque 2/3.", "info");
+        }
         const validKeys = ['medals', 'cards', 'league', 'brent'];
         const validModes = ['off', 'test', 'all'];
         if (!validKeys.includes(String(key)) || !validModes.includes(String(mode))) return;
@@ -1328,6 +1340,7 @@ Object.assign(ui, {
         const nextFlags = { ...current, [key]: mode };
         state.data.config = state.data.config || {};
         state.data.config.featureFlags = nextFlags;
+        state.data.config.featureFlagsUpdatedAt = Date.now();
         state.data.config.updatedAt = Date.now();
         this.render();
         const res = typeof state.saveFeatureFlags === 'function' ? await state.saveFeatureFlags(nextFlags) : { ok: false };
@@ -2653,9 +2666,11 @@ Object.assign(ui, {
             );
         }
 
+        const nowHrRes = Date.now();
         rep.status = 'RESUELTO';
-        rep.updatedAt = Date.now();
-        co.updatedAt = Date.now();
+        rep.resolvedAt = nowHrRes;
+        rep.updatedAt = nowHrRes;
+        co.updatedAt = nowHrRes;
         state.save(cid);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.notify("Aviso de participación cerrado por el Claustro.", "success");
@@ -3561,7 +3576,24 @@ Object.assign(ui, {
         });
 
         state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        const purgeServerTestTables = async () => {
+            if (typeof state.pushToCloud === 'function') {
+                await state.pushToCloud(false);
+            }
+            const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+            if (token) {
+                try {
+                    await fetch('/api/admin/reset-test-company', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                        body: JSON.stringify({ coId: cid })
+                    });
+                } catch (e) {
+                    console.warn('[RESET TEST] Error purgando tablas SQLite:', e);
+                }
+            }
+        };
+        purgeServerTestTables();
         this.notify(`Empresa de pruebas "${coName}" reseteada a estado limpio de fábrica (2400 €v).`, "success");
         this.render();
     },
@@ -4306,21 +4338,24 @@ Object.assign(ui, {
         const co = state.data.companies[cid];
         if (!co) return;
 
+        const tiersDef = (typeof SPONSOR_TIERS_DEF !== 'undefined') ? SPONSOR_TIERS_DEF : {
+            ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', emoji: '🥇' },
+            PLATA: { id: 'PLATA', name: 'Nivel PLATA', amount: 400, colorHex: '#E2E8F0', emoji: '🥈' },
+            BRONCE: { id: 'BRONCE', name: 'Nivel BRONCE', amount: 250, colorHex: '#CD7F32', emoji: '🥉' },
+            COBRE: { id: 'COBRE', name: 'Nivel COBRE', amount: 150, colorHex: '#E04F33', emoji: '🔶' },
+            COLABORADOR: { id: 'COLABORADOR', name: 'Nivel COLABORADOR', amount: 100, colorHex: '#00F0FF', emoji: '🤝' }
+        };
         const currentTier = co.sponsorAwarded || 'ORO';
         const currentName = co.sponsorData?.name || '';
-        const currentAmount = co.sponsorData?.amount || (currentTier === 'ORO' ? 500 : (currentTier === 'PLATA' ? 400 : (currentTier === 'BRONCE' ? 250 : (currentTier === 'COBRE' ? 150 : 100))));
+        const currentAmount = co.sponsorData?.amount || tiersDef[currentTier]?.amount || 100;
 
         const html = `
             <p class="text-xs text-slate-300 mb-4 uppercase leading-relaxed">Inyecta capital virtual de patrocinio (Fase I) y personaliza la marca patrocinadora.</p>
             <div class="space-y-3">
                 <div>
                     <label for="sp-tier" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Nivel de Patrocinio</label>
-                    <select id="sp-tier" onchange="const amounts = { ORO: 500, PLATA: 400, BRONCE: 250, COBRE: 150, COLABORADOR: 100 }; document.getElementById('sp-amount').value = amounts[this.value] || 100;" class="min-h-[44px] w-full bg-slate-900 border border-mars-yellow p-2.5 text-xs text-white font-bold uppercase outline-none">
-                        <option value="ORO" style="color: #FFD700; background: #000;" ${currentTier==='ORO'?'selected':''}>🥇 Nivel ORO (+500 €v)</option>
-                        <option value="PLATA" style="color: #E2E8F0; background: #000;" ${currentTier==='PLATA'?'selected':''}>🥈 Nivel PLATA (+400 €v)</option>
-                        <option value="BRONCE" style="color: #CD7F32; background: #000;" ${currentTier==='BRONCE'?'selected':''}>🥉 Nivel BRONCE (+250 €v)</option>
-                        <option value="COBRE" style="color: #E04F33; background: #000;" ${currentTier==='COBRE'?'selected':''}>🔶 Nivel COBRE (+150 €v)</option>
-                        <option value="COLABORADOR" style="color: #00F0FF; background: #000;" ${currentTier==='COLABORADOR'?'selected':''}>🤝 Nivel COLABORADOR (+100 €v)</option>
+                    <select id="sp-tier" onchange="const td = (typeof SPONSOR_TIERS_DEF !== 'undefined' && SPONSOR_TIERS_DEF[this.value]) ? SPONSOR_TIERS_DEF[this.value].amount : 100; document.getElementById('sp-amount').value = td;" class="min-h-[44px] w-full bg-slate-900 border border-mars-yellow p-2.5 text-xs text-white font-bold uppercase outline-none">
+                        ${Object.values(tiersDef).map(t => `<option value="${this.escapeAttr(t.id)}" style="color: ${this.escapeAttr(t.colorHex || '#FFFFFF')}; background: #000;" ${currentTier === t.id ? 'selected' : ''}>${t.emoji || ''} ${this.escapeHTML(t.name)} (+${t.amount} €v)</option>`).join('')}
                     </select>
                 </div>
                 <div>

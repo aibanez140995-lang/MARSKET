@@ -859,10 +859,7 @@ Object.assign(ui, {
         const html = `
             <p class="text-xs text-slate-300 mb-3 leading-relaxed">Cada uso puntual de IA generativa se registra aquí mediante su <strong>Ficha de Prompt (DOC_4)</strong>. Al final del trimestre, Operaciones recopilará todas estas fichas en la <strong>Bitácora oficial (4A / 4B)</strong>.</p>
             <div class="bg-cyan-950/30 border border-cyan-500/30 p-2.5 mb-3 text-xs text-slate-300 font-mono">
-                ${isOps 
-                    ? `<span class="text-mars-cyan font-bold">ℹ️ MODO OPERACIONES:</span> Tu registro se consolidará directamente en la Bitácora oficial del equipo.` 
-                    : `<span class="text-mars-yellow font-bold">ℹ️ FLUJO INTERDEPARTAMENTAL:</span> Tu declaración (${this.escapeHTML(roleDisplay)}) se enviará a Operaciones e IA para su validación ética y consolidación.`
-                }
+                <span class="text-mars-cyan font-bold">ℹ️ REGISTRO DIRECTO AUDITABLE:</span> Tu ficha (${this.escapeHTML(roleDisplay)}) quedará registrada al instante en la Bitácora oficial del equipo, sujeta a auditoría posterior por Operaciones e IA y el profesorado.
             </div>
             <div class="space-y-3">
                 <div>
@@ -899,7 +896,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actionLabel = isOps ? 'Registrar en Bitácora' : 'Enviar a Operaciones IA';
+        const actionLabel = 'Registrar en Bitácora IA';
         const actions = `
             <button type="button" onclick="ui.submitReportAI(true)" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2.5 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-colors">+ Guardar y Registrar Otro</button>
             <button type="button" onclick="ui.submitReportAI(false)" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">${actionLabel}</button>`;
@@ -980,7 +977,7 @@ Object.assign(ui, {
         this.notify(`⚠️ ${res?.error || 'No se pudo registrar el uso de IA en el servidor.'}`, "error");
     },
 
-    async invalidateAIPromptTeacher(cid, promptId) {
+    async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null) {
         if (!state.user || !state.user.admin) {
             return this.notify("Acceso restringido al Claustro Docente.", "error");
         }
@@ -990,6 +987,9 @@ Object.assign(ui, {
         if (res && res.success) {
             this.notify("🚫 Registro de IA anulado por el profesorado.", "info");
             this.render();
+            if (document.getElementById('modal-overlay') && !document.getElementById('modal-overlay').classList.contains('hidden')) {
+                this.modalInspectContractEvidences(cid, phaseCtx || undefined);
+            }
         } else {
             this.notify(`⚠️ ${res?.error || 'No se pudo anular el registro.'}`, "error");
         }

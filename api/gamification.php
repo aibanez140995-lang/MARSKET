@@ -1,0 +1,994 @@
+<?php
+// api/gamification.php
+// Motor de Gamificación, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.114)
+
+declare(strict_types=1);
+
+const IMPLEMENTED_FEATURES_SERVER = ['medals'];
+
+const DELIVERABLE_TO_RUBRIC_MAP = [
+    'preliminaryReport' => ['FYQ', 'c1'],
+    'hoja_taller_fyq' => ['FYQ', 'c_ws'],
+    'technicalReport' => ['FYQ', 'c2'],
+    'flightDiary_f2' => ['FYQ', 'c4'],
+    'flightDiary_f3' => ['FYQ', 'c5'],
+    'budgetInitial' => ['ECO', 'c2'],
+    'budgetPostProto' => ['ECO', 'c4'],
+    'balanceSheet' => ['ECO', 'c3'],
+    'incomeStatement' => ['ECO', 'c5'],
+    'brandIdentity_dec' => ['LYE', 'c1'],
+    'brandIdentity_apr' => ['LYE', 'c2'],
+    'businessModelDoc' => ['LYE', 'c3'],
+    'businessModelCanvas' => ['LYE', 'c4'],
+    'decisionDiary_dec' => ['LYE', 'c5'],
+    'decisionDiary_apr' => ['LYE', 'c6'],
+    'investorDossier' => ['LEN', 'c2'],
+    'lenPressRelease' => ['LEN', 'c3'],
+    'lenAd' => ['LEN', 'c4'],
+    'lenReportage' => ['LEN', 'c5'],
+    'lenNews' => ['LEN', 'c6'],
+    'goniometerEvidence' => ['MAT', 'c1'],
+    'mathReportDist' => ['MAT', 'c2'],
+    'mathReportTwoPoints' => ['MAT', 'c3'],
+    'mathReportFinal' => ['MAT', 'c4']
+];
+
+function isTestCompanyArr(array $co, string $cid = ''): bool {
+    $cId = trim($cid !== '' ? $cid : (string)($co['id'] ?? ''));
+    $cls = strtoupper(trim((string)($co['classGroup'] ?? '')));
+    return !empty($co['isTestCompany']) || $cls === 'TEST' || $cId === 'sandbox_master' || $cId === 'sandbox_student';
+}
+
+function normalizeFeatureFlagsServer($raw, ?array $defaults = null): array {
+    $base = $defaults ?? ['medals' => 'off', 'cards' => 'off', 'league' => 'off', 'brent' => 'off'];
+    $validModes = ['off', 'test', 'all'];
+    $out = [];
+    foreach ($base as $k => $defVal) {
+        $v = is_array($raw) ? strtolower(trim((string)($raw[$k] ?? $defVal))) : $defVal;
+        $out[(string)$k] = in_array($v, $validModes, true) ? $v : 'off';
+    }
+    if (is_array($raw)) {
+        foreach ($raw as $rk => $rv) {
+            $key = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$rk);
+            if ($key === '' || isset($out[$key])) continue;
+            $val = strtolower(trim((string)$rv));
+            if (in_array($val, $validModes, true)) {
+                $out[$key] = $val;
+            }
+        }
+    }
+    return $out;
+}
+
+function isFeatureEnabledServer(string $featureKey, array $state, ?array $co = null, string $cid = ''): bool {
+    if (!in_array($featureKey, IMPLEMENTED_FEATURES_SERVER, true)) {
+        return false;
+    }
+    $flags = (isset($state['config']['featureFlags']) && is_array($state['config']['featureFlags']))
+        ? $state['config']['featureFlags']
+        : [];
+    $mode = strtolower(trim((string)($flags[$featureKey] ?? 'off')));
+    if ($mode === 'all') return true;
+    if ($mode === 'test') {
+        $cId = trim($cid !== '' ? $cid : (string)($co['id'] ?? ''));
+        if ($co !== null) return isTestCompanyArr($co, $cId);
+        return $cId === 'sandbox_master' || $cId === 'sandbox_student';
+    }
+    return false;
+}
+
+function getAchievementCatalogServer(): array {
+    static $catalog = null;
+    if ($catalog !== null) return $catalog;
+    $catalog = [
+        'CEO_01' => ['name' => 'Puntualidad Suiza', 'desc' => 'Cerrar Fase II, III o IV con 0 sanciones AEE y sus entregables entregados en plazo.', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => true, 'stealable' => false, 'requiresFeature' => null],
+        'CEO_02' => ['name' => 'Desbloqueo Ejecutivo (HR)', 'desc' => 'Abrir un expediente de inactividad en Recursos Humanos que pase a resuelto en menos de 72 horas.', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'CEO_03' => ['name' => 'Sello de Calidad', 'desc' => 'Lograr 3 entregables seguidos aprobados por el claustro (>= 5) sin haber pasado por estado devuelto.', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'CEO_04' => ['name' => 'Toque de Campana (IPO)', 'desc' => 'Al entrar en Fase III, obtener una valoración bursátil inicial superior al valor base de salida.', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'stockMarket'],
+        'TEC_01' => ['name' => 'Cero Peso Muerto', 'desc' => 'Registrar un lanzamiento validado con desviación estequiométrica <= ±10 % (NaHCO3, ml de ácido y % concentración).', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'TEC_02' => ['name' => 'Cazador de Chollos B2B', 'desc' => 'Comprar material excedente en el Mercado Secundario a un precio inferior al del catálogo oficial.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'TEC_03' => ['name' => 'Laboratorio Secreto', 'desc' => 'Desbloquear y homologar un componente exclusivo de I+D aprobado por Coordinación.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'FIN_01' => ['name' => 'Tiburón del Brent y Ofertas', 'desc' => 'Aprobar una compra ahorrando >= 15 % respecto al máximo histórico del Brent o con descuento activo.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
+        'FIN_02' => ['name' => 'Dividendo Estelar', 'desc' => 'Repartir dividendos en €v al cierre de fase estando en el Top 3 de la Liga.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => true, 'stealable' => false, 'requiresFeature' => 'league'],
+        'OPS_01' => ['name' => 'Francotirador Trigonométrico', 'desc' => 'Lograr una desviación < 5 % entre las dos mediciones angulares (h1 y h2) con validación docente.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'OPS_02' => ['name' => 'Cadena de Montaje', 'desc' => 'Completar 5 órdenes seguidas aprobadas y ensambladas en taller sin cuellos de botella ni rechazos.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'OPS_03' => ['name' => '¿Eres humano o IA?', 'desc' => 'Registrar 7 usos válidos en la Bitácora IA por un mismo rol en una fase, o alcanzar 15 en todo el equipo.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_01' => ['name' => 'Ronda de Financiación', 'desc' => 'Captar y validar en la app un patrocinio oficial de nivel PLATA u ORO.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_02' => ['name' => 'Impacto Supernova', 'desc' => 'Adquirir una campaña publicitaria y publicar una de sus acciones en el periódico digital Órbita.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_03' => ['name' => 'Imán de Inversores', 'desc' => 'Situarse entre las 3 startups más votadas en la quiniela «Favorito del Público» durante el Roadshow Final.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'quiniela'],
+        'MKT_04' => ['name' => 'Portada en Órbita.', 'desc' => 'Conseguir la primera noticia publicada de la startup en el periódico digital Órbita.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_01' => ['name' => 'Primer Encendido', 'desc' => 'Validar el primer lanzamiento de prueba con vídeo adjunto en Fase II.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_02' => ['name' => 'Salto de Troposfera (10 m)', 'desc' => 'Alcanzar una altura verificada igual o superior a 10.000 mm.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_03' => ['name' => 'Vuelo Estratosférico (20 m)', 'desc' => 'Alcanzar una altura verificada igual o superior a 20.000 mm.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_04' => ['name' => 'Frontera Kármán (35 m)', 'desc' => 'Alcanzar una altura verificada igual o superior a 35.000 mm.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_05' => ['name' => 'Récord Jove · Mayo 2026 (38 m)', 'desc' => 'Superar el récord histórico del colegio del curso pasado (> 38.000 mm verificados).', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_06' => ['name' => 'Eficiencia Orbital', 'desc' => 'Alcanzar un Índice de Eficiencia verificado (E = Altura / Coste) superior a 20.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_07' => ['name' => 'Superviviente del Evento AEE', 'desc' => 'Realizar una operación en < 48 horas tras activarse una alerta de Evento AEE.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'marketEvents'],
+        'GLB_08' => ['name' => 'Liquidez Activa', 'desc' => 'Completar una venta exitosa de excedentes como empresa vendedora en el Mercado Secundario B2B.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_09' => ['name' => 'Unicornio de Aula (IPO)', 'desc' => 'Alcanzar la máxima valoración bursátil de su clase durante la Fase III.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'stockMarket'],
+        'GLB_10' => ['name' => 'Línea de Vida Completa', 'desc' => 'Tener todos los entregables obligatorios de Fases I, II y III aprobados antes de iniciar la Fase IV.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_11' => ['name' => 'Sinergia Departamental', 'desc' => 'Conseguir que los 5 departamentos (CEO, TEC, FIN, OPS, MKT) tengan al menos 1 medalla individual activa simultáneamente.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_12' => ['name' => 'Billete a la Final', 'desc' => 'Clasificarse como la startup finalista de su clase para el Gran Concurso Final del 19 de mayo.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'final'],
+        'GLB_13' => ['name' => 'Leyenda MarsKet Gold', 'desc' => 'Conquistar el Trofeo MarsKet Gold o uno de los 6 Galardones institucionales en la Fase V.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'final'],
+        'EXC_01' => ['name' => 'Primer Contacto (First Flight)', 'desc' => 'Primera startup de su clase en validar un lanzamiento de prueba con vídeo en Fase II.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'EXC_02' => ['name' => 'Monopolio del Récord (King of the Hill)', 'desc' => 'Robable: pertenece a la startup con la mayor altura verificada de toda la promoción.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => true, 'requiresFeature' => null],
+        'EXC_03' => ['name' => 'Ingeniero de Reacción Exprés', 'desc' => 'Una de las 3 primeras startups de su clase en validar en Fase II un lanzamiento con ajuste estequiométrico <= ±10 %.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'EXC_04' => ['name' => 'Edición Especial (Portada n.º 1)', 'desc' => 'Primera startup en lograr que se publique una noticia suya en el periódico Órbita.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'EXC_05' => ['name' => 'Oro Olimpo', 'desc' => 'Conseguir el patrocinio máximo (ORO: +500 €v) en el Micro-Pitch de Inglés.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_01' => ['name' => '¿Qué hace este botón?', 'desc' => 'Todos los miembros de la startup realizan una acción útil dentro de las primeras 48 horas tras lanzarse la Fase II.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_02' => ['name' => 'Resiliencia Apolo 13', 'desc' => 'Conseguir 8 o más vuelos verificados acumulados (Fases II–III) con vídeos únicos en Google Drive.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_03' => ['name' => 'Broker de Wall Street', 'desc' => 'Completar una compra en el catálogo cuando el Índice Brent esté en su mínimo histórico de la fase.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
+        'SEC_04' => ['name' => 'Equipo Sin Fisuras', 'desc' => 'Llegar al cierre de la Fase IV con 0 expedientes de conflicto o queja interna en Recursos Humanos.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_05' => ['name' => 'Búho Orbital', 'desc' => 'Registrar una acción útil en la plataforma fuera del horario escolar (20:00–23:59 o fin de semana, hora servidor).', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_06' => ['name' => 'A quien madruga, Dios le ayuda', 'desc' => 'Registrar una acción útil a primera hora de la mañana (06:00–08:00, hora servidor).', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null]
+    ];
+    return $catalog;
+}
+
+function getActiveAchievementCodesServer(array $state, array $co, string $cid): array {
+    $cat = getAchievementCatalogServer();
+    $active = [];
+    foreach ($cat as $code => $meta) {
+        $req = $meta['requiresFeature'];
+        if ($req === null || isFeatureEnabledServer((string)$req, $state, $co, $cid)) {
+            $active[$code] = $meta;
+        }
+    }
+    return $active;
+}
+
+function countActiveAchievementsForCompanyServer(array $state, array $co, string $cid): int {
+    if (!isFeatureEnabledServer('medals', $state, $co, $cid)) {
+        return 0;
+    }
+    $owned = (isset($co['achievements']) && is_array($co['achievements'])) ? $co['achievements'] : [];
+    if (empty($owned)) return 0;
+    $active = getActiveAchievementCodesServer($state, $co, $cid);
+    $cnt = 0;
+    foreach (array_keys($owned) as $code) {
+        if (isset($active[$code])) $cnt++;
+    }
+    return $cnt;
+}
+
+function isValidDriveUrlServer(string $url): bool {
+    $u = trim($url);
+    if ($u === '') return false;
+    if (preg_match('#^https://(docs|drive)\.google\.com/((document|spreadsheets|presentation|file)/(u/\d+/)?(d/)?[a-zA-Z0-9_-]+(/[a-zA-Z0-9_.-]*)*|drive/(u/\d+/)?folders/[a-zA-Z0-9_-]+|open\?id=[a-zA-Z0-9_-]+)(\?[^"\'\s<>]*)?(\#[^"\'\s<>]*)?$#', $u) !== 1) {
+        return false;
+    }
+    if (preg_match('#/copy(\?|$|\#)#i', $u)) {
+        return false;
+    }
+    return true;
+}
+
+function normalizeDriveUrlServer(string $url): string {
+    $raw = trim($url);
+    if ($raw === '') return '';
+    if (preg_match('#/folders/([a-zA-Z0-9_-]{10,})#', $raw, $m)) {
+        return strtolower('drive_folder:' . $m[1]);
+    }
+    if (preg_match('#/d/([a-zA-Z0-9_-]{10,})#', $raw, $m)) {
+        return strtolower('drive:' . $m[1]);
+    }
+    if (preg_match('#[?&]id=([a-zA-Z0-9_-]{10,})#', $raw, $m)) {
+        return strtolower('drive:' . $m[1]);
+    }
+    $clean = preg_replace('/[?#].*$/', '', $raw);
+    return strtolower(rtrim((string)$clean, '/'));
+}
+
+function calcStoichDevPctServer(float $g, float $ml, float $concPct): ?float {
+    if ($g <= 0 || $ml <= 0 || $concPct <= 0 || $concPct > 100) return null;
+    $molNa = $g / 84.007;
+    $molAcid = ($ml * ($concPct / 100.0)) / 60.052;
+    $denom = min($molNa, $molAcid);
+    if ($denom <= 0) return null;
+    return round((abs($molNa - $molAcid) / $denom) * 100.0, 2);
+}
+
+function calcTrigDevPctServer(float $h1, float $h2): ?float {
+    if ($h1 <= 0 || $h2 <= 0) return null;
+    $denom = ($h1 + $h2) / 2.0;
+    if ($denom <= 0) return null;
+    return round((abs($h1 - $h2) / $denom) * 100.0, 2);
+}
+
+function calculateBomCostServer(array $co): float {
+    $rawBom = is_array($co['bom'] ?? null) ? $co['bom'] : [];
+    if (empty($rawBom)) return 0.0;
+    $bomSet = [];
+    foreach ($rawBom as $bk) {
+        $bomSet[(string)$bk] = true;
+    }
+    $blockedB2B = ['VENDIDO' => true, 'EN_VENTA' => true, 'PENDIENTE_FINANZAS' => true, 'RECHAZADO_FINANZAS' => true];
+    $total = 0.0;
+    foreach (($co['orders'] ?? []) as $o) {
+        if (!is_array($o)) continue;
+        $st = (string)($o['status'] ?? '');
+        $isExec = ($st === 'EJECUTADO');
+        $isPartial = (($st === 'APROBADO_FINANZAS' || $st === 'APROBADO_DOCENTE') && !empty($o['partialExecuted']));
+        if (!$isExec && !$isPartial) continue;
+        $oId = (string)($o['id'] ?? '');
+        foreach (($o['items'] ?? []) as $idx => $it) {
+            if (!is_array($it)) continue;
+            $isRec = $isExec || !empty($it['executed']);
+            $b2bSt = (string)($it['b2bStatus'] ?? '');
+            $itemKey = $oId . '-' . $idx;
+            if ($isRec && !isset($blockedB2B[$b2bSt]) && isset($bomSet[$itemKey])) {
+                $total += ((float)($it['price'] ?? 0)) * ((float)($it['qty'] ?? 1));
+            }
+        }
+    }
+    return round($total, 2);
+}
+
+function getMadridDateTime(?int $tsMs = null): \DateTimeImmutable {
+    $tz = new \DateTimeZone('Europe/Madrid');
+    $sec = $tsMs !== null ? (int)floor($tsMs / 1000) : time();
+    return (new \DateTimeImmutable('@' . $sec))->setTimezone($tz);
+}
+
+function getCurrentPhaseServer(array $state, ?int $nowMs = null): string {
+    $explicit = strtoupper(trim((string)($state['config']['currentPhase'] ?? $state['config']['phase'] ?? '')));
+    if (in_array($explicit, ['I', 'II', 'III', 'IV', 'V'], true)) {
+        return $explicit;
+    }
+    $dt = getMadridDateTime($nowMs);
+    $ts = $dt->getTimestamp();
+    $tz = new \DateTimeZone('Europe/Madrid');
+    $p5 = (new \DateTimeImmutable('2027-05-19 00:00:00', $tz))->getTimestamp();
+    $p4 = (new \DateTimeImmutable('2027-03-31 00:00:00', $tz))->getTimestamp();
+    $p3 = (new \DateTimeImmutable('2027-02-15 00:00:00', $tz))->getTimestamp();
+    $p2 = (new \DateTimeImmutable('2026-12-15 00:00:00', $tz))->getTimestamp();
+    if ($ts >= $p5) return 'V';
+    if ($ts >= $p4) return 'IV';
+    if ($ts >= $p3) return 'III';
+    if ($ts >= $p2) return 'II';
+    return 'I';
+}
+
+function getDeliverablesPhaseMapServer(array $state): array {
+    $defaults = [
+        'I' => ['preliminaryReport', 'brandIdentity_dec', 'decisionDiary_dec', 'lenPressRelease', 'budgetInitial'],
+        'II' => ['flightDiary_f2', 'lenAd', 'goniometerEvidence', 'mathReportDist', 'mathReportTwoPoints', 'mathReportFinal', 'budgetPostProto'],
+        'III' => ['hoja_taller_fyq', 'flightDiary_f3', 'brandIdentity_apr', 'businessModelDoc', 'lenReportage', 'balanceSheet'],
+        'IV' => ['technicalReport', 'businessModelCanvas', 'decisionDiary_apr', 'investorDossier', 'lenNews', 'incomeStatement']
+    ];
+    $docPhase = [];
+    foreach ($defaults as $ph => $keys) {
+        foreach ($keys as $dk) {
+            $docPhase[$dk] = $ph;
+        }
+    }
+    $sched = is_array($state['config']['deliverableSchedule'] ?? null) ? $state['config']['deliverableSchedule'] : [];
+    foreach ($sched as $dk => $cfg) {
+        if (!is_array($cfg)) continue;
+        $ovPh = strtoupper(trim((string)($cfg['phase'] ?? '')));
+        if (in_array($ovPh, ['I', 'II', 'III', 'IV'], true)) {
+            $docPhase[(string)$dk] = $ovPh;
+        }
+    }
+    $byPhase = ['I' => [], 'II' => [], 'III' => [], 'IV' => []];
+    foreach ($docPhase as $dk => $ph) {
+        $byPhase[$ph][] = $dk;
+    }
+    return $byPhase;
+}
+
+function computeRadarForCompanyServer(array $state, array $co, string $cid): array {
+    if (!isFeatureEnabledServer('medals', $state, $co, $cid)) {
+        return [];
+    }
+    $active = getActiveAchievementCodesServer($state, $co, $cid);
+    $owned = (isset($co['achievements']) && is_array($co['achievements'])) ? $co['achievements'] : [];
+    $curPhase = getCurrentPhaseServer($state);
+    $nearDepts = [];
+
+    // 1. CEO_03: >= 2 entregables seguidos calificados (>= 5) sin devoluciones
+    if (isset($active['CEO_03']) && !isset($owned['CEO_03'])) {
+        $gradedDelivs = [];
+        $grades = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+        foreach (($co['deliverables'] ?? []) as $dk => $dv) {
+            if (!is_array($dv) || empty($dv['driveUrl'])) continue;
+            $map = DELIVERABLE_TO_RUBRIC_MAP[$dk] ?? null;
+            if (!$map) continue;
+            [$subj, $critId] = $map;
+            $sc = $grades[$subj]['scores'][$critId] ?? null;
+            if ($sc === null || $sc === '' || !is_numeric($sc)) continue;
+            $ts = parseMsTimestamp($dv['firstDeliveredAt'] ?? $dv['updatedAt'] ?? ($grades[$subj]['updatedAt'] ?? 0));
+            $gradedDelivs[] = [
+                'ts' => $ts,
+                'score' => (float)$sc,
+                'clean' => ((int)($dv['returnCount'] ?? 0) === 0 && empty($dv['returnByTeacher']))
+            ];
+        }
+        usort($gradedDelivs, fn($a, $b) => $a['ts'] <=> $b['ts']);
+        $streak = 0;
+        $maxStreak = 0;
+        foreach ($gradedDelivs as $gd) {
+            if ($gd['clean'] && $gd['score'] >= 5.0) {
+                $streak++;
+                if ($streak > $maxStreak) $maxStreak = $streak;
+            } else {
+                $streak = 0;
+            }
+        }
+        if ($maxStreak >= 2) $nearDepts['CEO'] = true;
+    }
+
+    // 2. OPS_02: >= 4 órdenes ejecutadas sin rechazos/denegaciones
+    if (isset($active['OPS_02']) && !isset($owned['OPS_02'])) {
+        $streak = 0;
+        foreach (array_reverse(is_array($co['orders'] ?? null) ? $co['orders'] : []) as $ord) {
+            if (!is_array($ord)) continue;
+            $st = strtoupper((string)($ord['status'] ?? ''));
+            if (strpos($st, 'RECHAZ') !== false || strpos($st, 'CANCEL') !== false || strpos($st, 'DENEGAD') !== false) {
+                $streak = 0;
+            } elseif ($st === 'EJECUTADO' || $st === 'ENTREGADO') {
+                $streak++;
+            }
+        }
+        if ($streak >= 4) $nearDepts['OPS'] = true;
+    }
+
+    // 3. OPS_03: >= 5 prompts por rol o >= 11 equipo dentro de la fase actual
+    if (isset($active['OPS_03']) && !isset($owned['OPS_03'])) {
+        $byRole = [];
+        $totalValid = 0;
+        foreach (($co['aiPrompts'] ?? []) as $p) {
+            if (!is_array($p) || ($p['status'] ?? '') !== 'APROBADO') continue;
+            $pPh = strtoupper(trim((string)($p['phase'] ?? $curPhase)));
+            if ($pPh !== $curPhase) continue;
+            $r = strtoupper(trim((string)($p['role'] ?? 'TEAM')));
+            $byRole[$r] = ($byRole[$r] ?? 0) + 1;
+            $totalValid++;
+        }
+        $maxRole = empty($byRole) ? 0 : max($byRole);
+        if ($maxRole >= 5 || $totalValid >= 11) $nearDepts['OPS'] = true;
+    }
+
+    // 4. Vuelos (solo no-secretas: alturas GLB_02..05 y E GLB_06; nunca SEC_02 ni GLB_11)
+    $maxVerifiedH = 0.0;
+    $bestVerifiedE = 0.0;
+    foreach (($co['flightTests'] ?? []) as $ft) {
+        if (!is_array($ft)) continue;
+        $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
+        if (!empty($ft['verified']) && $hasVid) {
+            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? 0);
+            $c = (float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0);
+            $e = $c > 0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
+            if ($h > $maxVerifiedH) $maxVerifiedH = $h;
+            if ($e > $bestVerifiedE) $bestVerifiedE = $e;
+        }
+    }
+    if (
+        (isset($active['GLB_02']) && !isset($owned['GLB_02']) && $maxVerifiedH >= 7000) ||
+        (isset($active['GLB_03']) && !isset($owned['GLB_03']) && $maxVerifiedH >= 14000) ||
+        (isset($active['GLB_04']) && !isset($owned['GLB_04']) && $maxVerifiedH >= 24500) ||
+        (isset($active['GLB_05']) && !isset($owned['GLB_05']) && $maxVerifiedH >= 26600) ||
+        (isset($active['GLB_06']) && !isset($owned['GLB_06']) && $bestVerifiedE >= 14.0)
+    ) {
+        $nearDepts['TEC'] = true;
+    }
+
+    $out = [];
+    foreach (array_keys($nearDepts) as $d) {
+        $out[] = ['dept' => $d, 'near' => true];
+    }
+    return $out;
+}
+
+function grantAchievementToCompany(array &$co, string $code, string $phase = 'II', array $meta = [], bool $repeatable = false, ?string $customTitle = null, ?string $earnedAtIso = null): bool {
+    $catalog = getAchievementCatalogServer();
+    if (!isset($catalog[$code])) return false;
+    $co['achievements'] = (isset($co['achievements']) && is_array($co['achievements'])) ? $co['achievements'] : [];
+    $nowIso = $earnedAtIso ?: getMadridDateTime()->format('c');
+    $nowMs = (int)round(microtime(true) * 1000);
+
+    if (isset($co['achievements'][$code]) && is_array($co['achievements'][$code])) {
+        if (!$repeatable) {
+            return false;
+        }
+        $phases = is_array($co['achievements'][$code]['phases'] ?? null) ? $co['achievements'][$code]['phases'] : [];
+        if (in_array($phase, $phases, true)) {
+            return false;
+        }
+        $phases[] = $phase;
+        $co['achievements'][$code]['phases'] = $phases;
+        $co['achievements'][$code]['count'] = count($phases);
+        $co['achievements'][$code]['lastEarnedAt'] = $nowIso;
+        if (!empty($meta)) {
+            $co['achievements'][$code]['meta'] = array_merge((array)($co['achievements'][$code]['meta'] ?? []), $meta);
+        }
+    } else {
+        $entry = [
+            'earnedAt' => $nowIso,
+            'phase' => $phase,
+            'count' => 1
+        ];
+        if ($repeatable) {
+            $entry['phases'] = [$phase];
+        }
+        if (!empty($meta)) {
+            $entry['meta'] = $meta;
+        }
+        $co['achievements'][$code] = $entry;
+    }
+
+    $co['medalsCount'] = count($co['achievements']);
+    $mName = $customTitle ?: $catalog[$code]['name'];
+    $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+    array_unshift($co['notifications'], [
+        'id' => 'NOTIF-MEDAL-' . $code . '-' . $nowMs . '-' . substr(md5($code . $nowMs), 0, 4),
+        'role' => 'ALL',
+        'message' => "🏅 ¡Medalla desbloqueada: «{$mName}»!",
+        'type' => 'success',
+        'date' => date('d/m/Y, H:i:s'),
+        'timestamp' => $nowMs,
+        'updatedAt' => $nowMs,
+        'read' => false,
+        'target' => ['view' => 'dashboard']
+    ]);
+    $co['notifications'] = array_slice($co['notifications'], 0, 150);
+    return true;
+}
+
+function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $nowMs, string $nowIso, string $curPhase = 'II'): array {
+    $unlocked = [];
+    $stolen = [];
+    $modifiedCos = [];
+    $recordHistoryChanged = false;
+
+    // 1. EXC_02: Mayor altura verificada con vídeo del ámbito (TEST vs PROMO)
+    $bestGlobalH = 0.0;
+    $bestGlobalCid = '';
+    $currentHolders = [];
+    foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+        if (!is_array($oCo)) continue;
+        if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestScope) continue;
+        if (isset($oCo['achievements']['EXC_02'])) {
+            $currentHolders[] = (string)$oCid;
+        }
+        if (!isFeatureEnabledServer('medals', $state, $oCo, (string)$oCid)) continue;
+        foreach (($oCo['flightTests'] ?? []) as $oFt) {
+            if (!is_array($oFt) || empty($oFt['verified'])) continue;
+            if (empty($oFt['videoUrl']) || !isValidDriveUrlServer((string)$oFt['videoUrl'])) continue;
+            $oH = (float)($oFt['heightVerifiedMm'] ?? $oFt['heightMm'] ?? 0);
+            if ($oH > $bestGlobalH) {
+                $bestGlobalH = $oH;
+                $bestGlobalCid = (string)$oCid;
+            }
+        }
+    }
+
+    if ($bestGlobalCid === '' || $bestGlobalH <= 0) {
+        // Si ya no queda ningún vuelo verificado en el ámbito (p. ej. revocación o reset), retirar EXC_02 a antiguos titulares
+        foreach ($currentHolders as $hCid) {
+            if (!isset($state['companies'][$hCid]['achievements']['EXC_02'])) continue;
+            unset($state['companies'][$hCid]['achievements']['EXC_02']);
+            $state['companies'][$hCid]['medalsCount'] = countActiveAchievementsForCompanyServer($state, $state['companies'][$hCid], $hCid);
+            $state['companies'][$hCid]['updatedAt'] = $nowMs;
+            $modifiedCos[$hCid] = true;
+        }
+    } elseif (!in_array($bestGlobalCid, $currentHolders, true) || count($currentHolders) > 1) {
+        $prevHolderName = '';
+        $prevHolderCid = '';
+        $winnerName = (string)($state['companies'][$bestGlobalCid]['name'] ?? $bestGlobalCid);
+        foreach ($currentHolders as $hCid) {
+            if ($hCid === $bestGlobalCid) continue;
+            $prevHolderCid = $hCid;
+            $prevHolderName = (string)($state['companies'][$hCid]['name'] ?? $hCid);
+            unset($state['companies'][$hCid]['achievements']['EXC_02']);
+            $state['companies'][$hCid]['medalsCount'] = countActiveAchievementsForCompanyServer($state, $state['companies'][$hCid], $hCid);
+            $state['companies'][$hCid]['notifications'] = is_array($state['companies'][$hCid]['notifications'] ?? null) ? $state['companies'][$hCid]['notifications'] : [];
+            array_unshift($state['companies'][$hCid]['notifications'], [
+                'id' => 'NOTIF-EXC02-LOST-' . $nowMs,
+                'role' => 'ALL',
+                'message' => "👑 {$winnerName} ha batido el récord absoluto ({$bestGlobalH} mm) y hereda el «Monopolio del Récord».",
+                'type' => 'warning',
+                'date' => date('d/m/Y, H:i:s'),
+                'timestamp' => $nowMs,
+                'updatedAt' => $nowMs,
+                'read' => false,
+                'target' => ['view' => 'dashboard']
+            ]);
+            $state['companies'][$hCid]['updatedAt'] = $nowMs;
+            $modifiedCos[$hCid] = true;
+            $stolen[] = ['code' => 'EXC_02', 'from' => $hCid, 'to' => $bestGlobalCid, 'heightMm' => $bestGlobalH];
+        }
+        if (isset($state['companies'][$bestGlobalCid]) && isFeatureEnabledServer('medals', $state, $state['companies'][$bestGlobalCid], $bestGlobalCid)) {
+            $winnerCo = &$state['companies'][$bestGlobalCid];
+            if (grantAchievementToCompany($winnerCo, 'EXC_02', $curPhase, ['heightMm' => $bestGlobalH, 'previousHolder' => $prevHolderCid ?: null], false, null, $nowIso)) {
+                $unlocked[] = 'EXC_02';
+                $modifiedCos[$bestGlobalCid] = true;
+            }
+            $state['recordHistory'] = is_array($state['recordHistory'] ?? null) ? $state['recordHistory'] : [];
+            array_unshift($state['recordHistory'], [
+                'id' => 'REC-' . $nowMs . '-' . substr(md5($bestGlobalCid . $bestGlobalH), 0, 5),
+                'code' => 'EXC_02',
+                'toCoId' => $bestGlobalCid,
+                'toCoName' => (string)($winnerCo['name'] ?? $bestGlobalCid),
+                'fromCoId' => $prevHolderCid ?: null,
+                'fromCoName' => $prevHolderName ?: null,
+                'heightMm' => $bestGlobalH,
+                'scope' => $isTestScope ? 'TEST' : 'PROMO',
+                'timestamp' => $nowMs,
+                'date' => $nowIso
+            ]);
+            $state['recordHistory'] = array_slice($state['recordHistory'], 0, 100);
+            $recordHistoryChanged = true;
+            unset($winnerCo);
+        }
+    }
+
+    // 2. EXC_04: Primera startup del ámbito en publicar noticia en Órbita (ordenada por publishedAt ascendente)
+    $alreadyExc04 = false;
+    foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+        if (!is_array($oCo) || isTestCompanyArr($oCo, (string)$oCid) !== $isTestScope) continue;
+        if (isset($oCo['achievements']['EXC_04'])) {
+            $alreadyExc04 = true;
+            break;
+        }
+    }
+    if (!$alreadyExc04 && !empty($state['news']) && is_array($state['news'])) {
+        $publishedCandidates = [];
+        foreach ($state['news'] as $nIdx => $nItem) {
+            if (!is_array($nItem) || strtoupper((string)($nItem['status'] ?? '')) !== 'PUBLISHED') continue;
+            $nCid = trim((string)($nItem['coId'] ?? ''));
+            if ($nCid === '' || !isset($state['companies'][$nCid]) || !is_array($state['companies'][$nCid])) continue;
+            if (isTestCompanyArr($state['companies'][$nCid], $nCid) !== $isTestScope) continue;
+            if (!isFeatureEnabledServer('medals', $state, $state['companies'][$nCid], $nCid)) continue;
+            $pubTs = parseMsTimestamp($nItem['publishedAt'] ?? $nItem['updatedAt'] ?? $nItem['createdAt'] ?? $nItem['date'] ?? 0);
+            $publishedCandidates[] = ['cid' => $nCid, 'ts' => $pubTs > 0 ? $pubTs : (PHP_INT_MAX - $nIdx)];
+        }
+        if (!empty($publishedCandidates)) {
+            usort($publishedCandidates, fn($a, $b) => $a['ts'] <=> $b['ts']);
+            $firstCid = $publishedCandidates[0]['cid'];
+            $targetCo = &$state['companies'][$firstCid];
+            if (grantAchievementToCompany($targetCo, 'EXC_04', $curPhase, [], false, null, $nowIso)) {
+                $unlocked[] = 'EXC_04';
+                $modifiedCos[$firstCid] = true;
+            }
+            unset($targetCo);
+        }
+    }
+
+    return [
+        'unlocked' => $unlocked,
+        'stolen' => $stolen,
+        'modifiedCompanyIds' => array_keys($modifiedCos),
+        'recordHistoryChanged' => $recordHistoryChanged
+    ];
+}
+
+function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string $triggerEvent, array $ctx = []): array {
+    if ($cid === '' || !isset($state['companies'][$cid]) || !is_array($state['companies'][$cid])) {
+        return ['unlocked' => [], 'stolen' => [], 'modifiedCompanyIds' => [], 'recordHistoryChanged' => false];
+    }
+    $co = &$state['companies'][$cid];
+    if (!isFeatureEnabledServer('medals', $state, $co, $cid)) {
+        return ['unlocked' => [], 'stolen' => [], 'modifiedCompanyIds' => [], 'recordHistoryChanged' => false];
+    }
+
+    $active = getActiveAchievementCodesServer($state, $co, $cid);
+    $curPhase = getCurrentPhaseServer($state);
+    $madridNow = getMadridDateTime();
+    $nowIso = $madridNow->format('c');
+    $nowMs = (int)round(microtime(true) * 1000);
+    $unlocked = [];
+    $stolen = [];
+    $modifiedCos = [];
+    $recordHistoryChanged = false;
+    $isTestCo = isTestCompanyArr($co, $cid);
+    $coClass = strtoupper(trim((string)($co['classGroup'] ?? 'A')));
+
+    $tryGrant = function (string $code, string $ph, array $meta = [], bool $rep = false) use (&$co, &$unlocked, &$modifiedCos, $cid, $active, $nowIso): void {
+        if (!isset($active[$code])) return;
+        if (grantAchievementToCompany($co, $code, $ph, $meta, $rep, null, $nowIso)) {
+            $unlocked[] = $code;
+            $modifiedCos[$cid] = true;
+        }
+    };
+
+    // 1. Vuelos (VERIFY_FLIGHT o sincronización)
+    $flights = is_array($co['flightTests'] ?? null) ? $co['flightTests'] : [];
+    $uniqueVerifiedVideosF23 = [];
+    $verifiedF2WithVideo = [];
+    $maxVerifiedH = 0.0;
+    $bestVerifiedE = 0.0;
+    $hasCleanStoichVerified = false;
+    $hasValidTrig = false;
+    $bomFloor = calculateBomCostServer($co);
+
+    foreach ($flights as $ft) {
+        if (!is_array($ft)) continue;
+        $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
+        if (!empty($ft['verified']) && $hasVid) {
+            $ftPh = strtoupper(trim((string)($ft['phase'] ?? 'II')));
+            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ((float)($ft['heightM'] ?? 0) * 1000.0));
+            $declaredC = (float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0);
+            $c = max($declaredC, $bomFloor);
+            $e = $c > 0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
+            if ($ftPh === 'II') {
+                $verifiedF2WithVideo[] = $ft;
+            }
+            if ($ftPh === 'II' || $ftPh === 'III') {
+                $normVid = normalizeDriveUrlServer((string)$ft['videoUrl']);
+                if ($normVid !== '') {
+                    $uniqueVerifiedVideosF23[$normVid] = true;
+                }
+            }
+            if ($h > $maxVerifiedH) $maxVerifiedH = $h;
+            if ($e > $bestVerifiedE) $bestVerifiedE = $e;
+            if (isset($ft['stoichDevPct']) && $ft['stoichDevPct'] !== null && is_numeric($ft['stoichDevPct']) && (float)$ft['stoichDevPct'] <= 10.0) {
+                $hasCleanStoichVerified = true;
+            }
+            if (!empty($ft['trigValidated'])) {
+                $tDev = $ft['trigDevPct'] ?? null;
+                if ($tDev === null || !is_numeric($tDev) || (float)$tDev < 5.0) {
+                    $hasValidTrig = true;
+                }
+            }
+        } elseif (!empty($ft['verified']) && !empty($ft['trigValidated'])) {
+            $tDev = $ft['trigDevPct'] ?? null;
+            if ($tDev === null || !is_numeric($tDev) || (float)$tDev < 5.0) {
+                $hasValidTrig = true;
+            }
+        }
+    }
+
+    if (count($verifiedF2WithVideo) > 0) $tryGrant('GLB_01', 'II');
+    if ($maxVerifiedH >= 10000) $tryGrant('GLB_02', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($maxVerifiedH >= 20000) $tryGrant('GLB_03', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($maxVerifiedH >= 35000) $tryGrant('GLB_04', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($maxVerifiedH > 38000) $tryGrant('GLB_05', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($bestVerifiedE > 20.0) $tryGrant('GLB_06', $curPhase, ['bestE' => round($bestVerifiedE, 2)]);
+    if ($hasCleanStoichVerified) $tryGrant('TEC_01', $curPhase);
+    if ($hasValidTrig) $tryGrant('OPS_01', $curPhase);
+    if (count($uniqueVerifiedVideosF23) >= 8) {
+        $tryGrant('SEC_02', $curPhase, ['verifiedUniqueVideos' => count($uniqueVerifiedVideosF23)]);
+    }
+
+    // Exclusivos / Robables de vuelo (evaluación atómica cross-company dentro de BEGIN IMMEDIATE)
+    if ($triggerEvent === 'VERIFY_FLIGHT') {
+        if (isset($active['EXC_01']) && !isset($co['achievements']['EXC_01']) && count($verifiedF2WithVideo) > 0) {
+            $alreadyTakenInClass = false;
+            foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+                if (!is_array($oCo)) continue;
+                if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestCo) continue;
+                if (strtoupper(trim((string)($oCo['classGroup'] ?? 'A'))) !== $coClass) continue;
+                if (isset($oCo['achievements']['EXC_01'])) {
+                    $alreadyTakenInClass = true;
+                    break;
+                }
+            }
+            if (!$alreadyTakenInClass) {
+                $tryGrant('EXC_01', 'II', ['classGroup' => $coClass]);
+            }
+        }
+
+        if (isset($active['EXC_03']) && !isset($co['achievements']['EXC_03']) && count($verifiedF2WithVideo) > 0 && $hasCleanStoichVerified) {
+            $holdersInClass = 0;
+            foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+                if (!is_array($oCo)) continue;
+                if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestCo) continue;
+                if (strtoupper(trim((string)($oCo['classGroup'] ?? 'A'))) !== $coClass) continue;
+                if (isset($oCo['achievements']['EXC_03'])) $holdersInClass++;
+            }
+            if ($holdersInClass < 3) {
+                $tryGrant('EXC_03', 'II', ['classGroup' => $coClass, 'rank' => $holdersInClass + 1]);
+            }
+        }
+    }
+
+    if ($triggerEvent === 'VERIFY_FLIGHT' || $triggerEvent === 'PUBLISH_ORBITA') {
+        $recRes = reconcileExclusiveMedalsServer($state, $isTestCo, $nowMs, $nowIso, $curPhase);
+        foreach (($recRes['unlocked'] ?? []) as $uCode) {
+            if (!in_array($uCode, $unlocked, true)) $unlocked[] = $uCode;
+        }
+        $stolen = array_merge($stolen, $recRes['stolen'] ?? []);
+        foreach (($recRes['modifiedCompanyIds'] ?? []) as $mCid) {
+            $modifiedCos[$mCid] = true;
+        }
+        if (!empty($recRes['recordHistoryChanged'])) {
+            $recordHistoryChanged = true;
+        }
+        $co = &$state['companies'][$cid];
+    }
+
+    // 2. Órbita (MKT_04, MKT_02)
+    $hasPublishedNews = false;
+    $hasPublishedMktAction = false;
+    foreach (($state['news'] ?? []) as $nItem) {
+        if (!is_array($nItem) || strtoupper((string)($nItem['status'] ?? '')) !== 'PUBLISHED') continue;
+        if ((string)($nItem['coId'] ?? '') === $cid) {
+            $hasPublishedNews = true;
+            if (($nItem['sourceType'] ?? '') === 'MKT_ACTION' || !empty($nItem['mktActId'])) {
+                $hasPublishedMktAction = true;
+            }
+        }
+    }
+    foreach (($co['marketingCampaigns'] ?? []) as $mc) {
+        if (!is_array($mc)) continue;
+        foreach (($mc['executedActions'] ?? []) as $exAct) {
+            if (is_array($exAct) && !empty($exAct['publishedInOrbita'])) {
+                $hasPublishedMktAction = true;
+            }
+        }
+    }
+    if ($hasPublishedNews) {
+        $tryGrant('MKT_04', $curPhase);
+    }
+    if ($hasPublishedMktAction) $tryGrant('MKT_02', $curPhase);
+
+    // 3. Sponsor (MKT_01, EXC_05)
+    $spTier = strtoupper(trim((string)($co['sponsorData']['tier'] ?? $co['sponsorAwarded'] ?? '')));
+    if (in_array($spTier, ['PLATA', 'ORO'], true)) $tryGrant('MKT_01', $curPhase, ['tier' => $spTier]);
+    if ($spTier === 'ORO') $tryGrant('EXC_05', $curPhase, ['tier' => $spTier]);
+
+    // 4. IA (OPS_03: 7 por un mismo rol en una fase o 15 equipo en una fase)
+    if (isset($active['OPS_03']) && !isset($co['achievements']['OPS_03'])) {
+        $rolePhaseCounts = [];
+        $teamPhaseCounts = [];
+        foreach (($co['aiPrompts'] ?? []) as $pr) {
+            if (!is_array($pr) || ($pr['status'] ?? '') !== 'APROBADO') continue;
+            $ph = strtoupper(trim((string)($pr['phase'] ?? $curPhase)));
+            $r = strtoupper(trim((string)($pr['role'] ?? 'TEAM')));
+            $teamPhaseCounts[$ph] = ($teamPhaseCounts[$ph] ?? 0) + 1;
+            $rolePhaseCounts[$ph . ':' . $r] = ($rolePhaseCounts[$ph . ':' . $r] ?? 0) + 1;
+        }
+        $hitOps03 = false;
+        foreach ($teamPhaseCounts as $cnt) {
+            if ($cnt >= 15) { $hitOps03 = true; break; }
+        }
+        if (!$hitOps03) {
+            foreach ($rolePhaseCounts as $cnt) {
+                if ($cnt >= 7) { $hitOps03 = true; break; }
+            }
+        }
+        if ($hitOps03) $tryGrant('OPS_03', $curPhase);
+    }
+
+    // 5. Calidad documental / Entregables (CEO_03: 3 seguidos aprobados por el claustro >= 5 sin devolución)
+    if (isset($active['CEO_03']) && !isset($co['achievements']['CEO_03'])) {
+        $gradedDelivs = [];
+        $grades = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+        foreach (($co['deliverables'] ?? []) as $dk => $dv) {
+            if (!is_array($dv) || empty($dv['driveUrl'])) continue;
+            $map = DELIVERABLE_TO_RUBRIC_MAP[$dk] ?? null;
+            if (!$map) continue;
+            [$subj, $critId] = $map;
+            $sc = $grades[$subj]['scores'][$critId] ?? null;
+            if ($sc === null || $sc === '' || !is_numeric($sc)) continue;
+            $ts = parseMsTimestamp($dv['firstDeliveredAt'] ?? $dv['updatedAt'] ?? ($grades[$subj]['updatedAt'] ?? 0));
+            $gradedDelivs[] = [
+                'ts' => $ts,
+                'score' => (float)$sc,
+                'clean' => ((int)($dv['returnCount'] ?? 0) === 0 && empty($dv['returnByTeacher']))
+            ];
+        }
+        usort($gradedDelivs, fn($a, $b) => $a['ts'] <=> $b['ts']);
+        $streak = 0;
+        $maxStreak = 0;
+        foreach ($gradedDelivs as $gd) {
+            if ($gd['clean'] && $gd['score'] >= 5.0) {
+                $streak++;
+                if ($streak > $maxStreak) $maxStreak = $streak;
+            } else {
+                $streak = 0;
+            }
+        }
+        if ($maxStreak >= 3) $tryGrant('CEO_03', $curPhase, ['cleanApprovedStreak' => $maxStreak]);
+    }
+
+    // 6. Operaciones, B2B, I+D, HR y Eventos
+    if (isset($active['OPS_02']) && !isset($co['achievements']['OPS_02'])) {
+        $ordStreak = 0;
+        foreach (array_reverse(is_array($co['orders'] ?? null) ? $co['orders'] : []) as $ord) {
+            if (!is_array($ord)) continue;
+            $st = strtoupper((string)($ord['status'] ?? ''));
+            if (strpos($st, 'RECHAZ') !== false || strpos($st, 'CANCEL') !== false || strpos($st, 'DENEGAD') !== false) {
+                $ordStreak = 0;
+            } elseif ($st === 'EJECUTADO' || $st === 'ENTREGADO') {
+                $ordStreak++;
+                if ($ordStreak >= 5) break;
+            }
+        }
+        if ($ordStreak >= 5) $tryGrant('OPS_02', $curPhase);
+    }
+
+    if (isset($active['TEC_03']) && !isset($co['achievements']['TEC_03'])) {
+        foreach (($co['specialItemRequests'] ?? []) as $sr) {
+            if (!is_array($sr)) continue;
+            $st = strtoupper((string)($sr['status'] ?? ''));
+            if ($st === 'APROBADO' || $st === 'APROBADA') {
+                $tryGrant('TEC_03', $curPhase);
+                break;
+            }
+        }
+        if (!isset($co['achievements']['TEC_03'])) {
+            foreach (($state['pendingCustom'] ?? []) as $pc) {
+                if (!is_array($pc)) continue;
+                $owner = (string)($pc['company'] ?? $pc['coId'] ?? '');
+                $st = strtoupper((string)($pc['status'] ?? ''));
+                if ($owner === $cid && ($st === 'APROBADO' || $st === 'APROBADA')) {
+                    $tryGrant('TEC_03', $curPhase);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (isset($active['GLB_08']) && !isset($co['achievements']['GLB_08'])) {
+        foreach (($state['b2bContracts'] ?? []) as $bc) {
+            if (!is_array($bc)) continue;
+            $st = strtoupper((string)($bc['status'] ?? ''));
+            if ((string)($bc['sellerCoId'] ?? '') === $cid && in_array($st, ['APROBADO', 'EJECUTADO', 'VENDIDO'], true)) {
+                $tryGrant('GLB_08', $curPhase);
+                break;
+            }
+        }
+        if (!isset($co['achievements']['GLB_08'])) {
+            foreach (($state['b2bMarket'] ?? []) as $bm) {
+                if (is_array($bm) && (string)($bm['sellerCoId'] ?? '') === $cid && strtoupper((string)($bm['status'] ?? '')) === 'VENDIDO') {
+                    $tryGrant('GLB_08', $curPhase);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (isset($active['TEC_02']) && !isset($co['achievements']['TEC_02'])) {
+        $catPriceByName = [];
+        foreach (($state['catalog'] ?? []) as $catIt) {
+            if (is_array($catIt) && !empty($catIt['name'])) {
+                $catPriceByName[mb_strtolower(trim((string)$catIt['name']), 'UTF-8')] = (float)($catIt['price'] ?? 0);
+            }
+        }
+        foreach (($state['b2bContracts'] ?? []) as $bc) {
+            if (!is_array($bc)) continue;
+            $st = strtoupper((string)($bc['status'] ?? ''));
+            if ((string)($bc['buyerCoId'] ?? '') === $cid && in_array($st, ['APROBADO', 'EJECUTADO', 'VENDIDO'], true)) {
+                $itNameLow = mb_strtolower(trim((string)($bc['itemName'] ?? '')), 'UTF-8');
+                $qty = max(1, (int)($bc['qty'] ?? 1));
+                $unitPaid = ((float)($bc['price'] ?? 0)) / $qty;
+                if (isset($catPriceByName[$itNameLow]) && $unitPaid > 0 && $unitPaid < $catPriceByName[$itNameLow]) {
+                    $tryGrant('TEC_02', $curPhase);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (isset($active['CEO_02']) && !isset($co['achievements']['CEO_02'])) {
+        foreach (($co['inactivityReports'] ?? []) as $hr) {
+            if (!is_array($hr)) continue;
+            $st = strtoupper((string)($hr['status'] ?? ''));
+            $tStart = parseMsTimestamp($hr['timestamp'] ?? $hr['createdAt'] ?? $hr['date'] ?? 0);
+            $tEnd = parseMsTimestamp($hr['resolvedAt'] ?? $hr['updatedAt'] ?? 0);
+            if ($st === 'RESUELTO' && $tStart > 0 && $tEnd >= $tStart && ($tEnd - $tStart) < (72 * 3600 * 1000)) {
+                $tryGrant('CEO_02', $curPhase);
+                break;
+            }
+        }
+    }
+
+    // 7. Ventanas horarias oficiales del servidor (Europe/Madrid) — solo acciones productivas reales
+    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'SAVE_FLIGHT_TEST'];
+    $isProductiveAction = in_array($triggerEvent, $studentUsefulTriggers, true)
+        || ($triggerEvent === 'STATE_SYNC' && !empty($ctx['hasProductiveAction']));
+    if (!empty($ctx['isStudentActor']) && $isProductiveAction) {
+        $hour = (int)$madridNow->format('G');
+        $dow = (int)$madridNow->format('N'); // 6=Sab, 7=Dom
+        if (($hour >= 20 && $hour <= 23) || $dow >= 6) {
+            $tryGrant('SEC_05', $curPhase, ['madridTime' => $madridNow->format('Y-m-d H:i')]);
+        }
+        if ($hour >= 6 && $hour < 8) {
+            $tryGrant('SEC_06', $curPhase, ['madridTime' => $madridNow->format('Y-m-d H:i')]);
+        }
+    }
+
+    // 8. Sinergia Departamental GLB_11 (los 5 departamentos con >= 1 medalla individual)
+    if (isset($active['GLB_11']) && !isset($co['achievements']['GLB_11'])) {
+        $deptsHit = [];
+        foreach (array_keys((array)($co['achievements'] ?? [])) as $mCode) {
+            $rbd = $active[$mCode]['roleBonusDept'] ?? null;
+            if ($rbd !== null) $deptsHit[$rbd] = true;
+        }
+        if (count($deptsHit) >= 5) {
+            $tryGrant('GLB_11', $curPhase);
+        }
+    }
+
+    // 9. Puntualidad Suiza CEO_01 (repetible por fase II/III/IV) y Línea de Vida GLB_10
+    $phaseOrderMap = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5];
+    $curPhaseOrd = $phaseOrderMap[$curPhase] ?? 1;
+    $phaseDocsMap = getDeliverablesPhaseMapServer($state);
+    $nonRevokedSanctions = 0;
+    $revSancIds = array_flip(is_array($co['revokedSanctionIds'] ?? null) ? array_map('strval', $co['revokedSanctionIds']) : []);
+    foreach (($co['sanctions'] ?? []) as $sanc) {
+        if (!is_array($sanc)) continue;
+        $sid = (string)($sanc['id'] ?? '');
+        if (!empty($sanc['revoked']) || ($sid !== '' && isset($revSancIds[$sid]))) continue;
+        $nonRevokedSanctions++;
+    }
+    if (isset($active['CEO_01']) && $nonRevokedSanctions === 0) {
+        $deadlinesCfg = is_array($state['config']['deadlines'] ?? null) ? $state['config']['deadlines'] : [];
+        $schedCfg = is_array($state['config']['deliverableSchedule'] ?? null) ? $state['config']['deliverableSchedule'] : [];
+        foreach (['II', 'III', 'IV'] as $checkPh) {
+            if ($curPhaseOrd <= ($phaseOrderMap[$checkPh] ?? 99)) continue;
+            $docsList = $phaseDocsMap[$checkPh] ?? [];
+            if (empty($docsList)) continue;
+            $allOnTime = true;
+            foreach ($docsList as $dk) {
+                $dv = $co['deliverables'][$dk] ?? null;
+                if (!is_array($dv) || empty($dv['driveUrl']) || ($dv['status'] ?? '') !== 'DELIVERED_TO_TEACHER') {
+                    $allOnTime = false;
+                    break;
+                }
+                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? '');
+                if ($dlStr !== '' && !empty($dv['firstDeliveredAt'])) {
+                    $dlMs = parseMsTimestamp($dlStr);
+                    $fdMs = parseMsTimestamp($dv['firstDeliveredAt']);
+                    if ($dlMs > 0 && $fdMs > $dlMs) {
+                        $allOnTime = false;
+                        break;
+                    }
+                }
+            }
+            if ($allOnTime) {
+                $tryGrant('CEO_01', $checkPh, ['phaseClosed' => $checkPh], true);
+            }
+        }
+    }
+    if (isset($active['GLB_10']) && !isset($co['achievements']['GLB_10'])) {
+        $f123Docs = array_merge($phaseDocsMap['I'] ?? [], $phaseDocsMap['II'] ?? [], $phaseDocsMap['III'] ?? []);
+        $allF123Ok = !empty($f123Docs);
+        foreach ($f123Docs as $dk) {
+            $dv = $co['deliverables'][$dk] ?? null;
+            if (!is_array($dv) || empty($dv['driveUrl']) || ($dv['status'] ?? '') !== 'DELIVERED_TO_TEACHER') {
+                $allF123Ok = false;
+                break;
+            }
+        }
+        if ($allF123Ok) $tryGrant('GLB_10', $curPhase);
+    }
+
+    // 10. SEC_01 (todos los roles activos en <48h desde inicio Fase II) y SEC_04 (0 conflictos HR al cierre F4)
+    if (isset($active['SEC_01']) && !isset($co['achievements']['SEC_01']) && $curPhaseOrd >= 2) {
+        $f2StartStr = (string)($state['config']['phaseDeadlines']['II']['openDate'] ?? '2026-12-15T00:00:00+01:00');
+        $f2StartMs = parseMsTimestamp($f2StartStr);
+        if ($f2StartMs > 0) {
+            $f2EndMs = $f2StartMs + (48 * 3600 * 1000);
+            $rolesLogin = is_array($co['loginStats']['roles'] ?? null) ? $co['loginStats']['roles'] : [];
+            $allFiveActive = true;
+            foreach (['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA'] as $reqRole) {
+                $rInfo = $rolesLogin[$reqRole] ?? null;
+                $rFirstF2 = (is_array($rInfo) && is_array($rInfo['firstLoginByPhase'] ?? null))
+                    ? parseMsTimestamp($rInfo['firstLoginByPhase']['II'] ?? 0)
+                    : 0;
+                $rFallback = ($rFirstF2 <= 0 && is_array($rInfo))
+                    ? parseMsTimestamp($rInfo['firstLogin'] ?? $rInfo['lastLogin'] ?? 0)
+                    : 0;
+                $rCheckMs = $rFirstF2 > 0 ? $rFirstF2 : $rFallback;
+                if (!$rInfo || (int)($rInfo['count'] ?? 0) <= 0 || $rCheckMs < $f2StartMs || $rCheckMs > $f2EndMs) {
+                    $allFiveActive = false;
+                    break;
+                }
+            }
+            if ($allFiveActive) $tryGrant('SEC_01', 'II');
+        }
+    }
+    if (isset($active['SEC_04']) && !isset($co['achievements']['SEC_04']) && $curPhaseOrd >= 5 && empty($co['inactivityReports'])) {
+        $tryGrant('SEC_04', 'IV');
+    }
+
+    return [
+        'unlocked' => $unlocked,
+        'stolen' => $stolen,
+        'modifiedCompanyIds' => array_keys($modifiedCos),
+        'recordHistoryChanged' => $recordHistoryChanged
+    ];
+}

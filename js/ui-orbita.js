@@ -956,6 +956,7 @@ Object.assign(ui, {
                             .join('')}
                     </select>
                     <input type="hidden" id="offnews-source-type" value="">
+                    <input type="hidden" id="offnews-doc15-phase" value="">
                     <input type="hidden" id="offnews-mkt-camp-id" value="">
                     <input type="hidden" id="offnews-mkt-act-id" value="">
                 </div>
@@ -1087,9 +1088,11 @@ Object.assign(ui, {
             const srcUrlEl = document.getElementById('offnews-source-url');
             const coSelEl = document.getElementById('offnews-company-id');
             const srcTypeEl = document.getElementById('offnews-source-type');
+            const doc15PhEl = document.getElementById('offnews-doc15-phase');
             if (originEl) originEl.value = 'SIMULATION';
             if (coSelEl && coId) coSelEl.value = coId;
             if (srcTypeEl) srcTypeEl.value = 'DOC_15';
+            if (doc15PhEl && phase) doc15PhEl.value = String(phase).toUpperCase();
             if (catEl) catEl.value = `MARS-KET 2.0 · FASE ${phase}`;
             if (titleEl && co) titleEl.value = `Comunicado corporativo de ${co.name} (Fase ${phase})`;
             if (subEl && co) subEl.value = `Resumen editorial redactado por Coordinación a partir del documento DOC_15 entregado por ${co.name}.`;
@@ -1182,6 +1185,7 @@ Object.assign(ui, {
         const linkedCoId = getVal('offnews-company-id') || null;
         const linkedCo = linkedCoId ? state.data.companies?.[linkedCoId] : null;
         const sourceType = getVal('offnews-source-type') || null;
+        const doc15Phase = getVal('offnews-doc15-phase') || null;
         const mktCampId = getVal('offnews-mkt-camp-id') || null;
         const mktActId = getVal('offnews-mkt-act-id') || null;
         const item = state.normalizeNewsItem({
@@ -1216,6 +1220,7 @@ Object.assign(ui, {
             coId: linkedCoId,
             companyName: linkedCo ? (linkedCo.name || linkedCoId) : null,
             sourceType,
+            ...(doc15Phase ? { doc15Phase } : {}),
             mktCampId,
             mktActId,
             author: state.user?.name || 'Coordinación AEE'
@@ -1237,6 +1242,10 @@ Object.assign(ui, {
             } else {
                 ui.pushNotification('ALL', 'ALL', `📰 Órbita: 1 nueva noticia publicada en el periódico ("${title}").`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
                 this.notify(`Artículo publicado y confirmado en el servidor.`, "success");
+                if (linkedCoId && typeof state.fetchFromCloud === 'function') {
+                    await state.fetchFromCloud(true);
+                    this.render();
+                }
             }
         } else {
             this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${saveRes.error || 'Sin red'}`, "warning");
@@ -1280,6 +1289,10 @@ Object.assign(ui, {
                 if (saveRes.ok) {
                     ui.pushNotification('ALL', 'ALL', `📰 Órbita: ${drafts.length} ${drafts.length === 1 ? 'nueva noticia publicada' : 'nuevas noticias publicadas'} en el periódico.`, 'info', { view: 'news', groupKey: 'orbita_news', count: drafts.length });
                     this.notify(`Publicados ${drafts.length} artículo(s) y confirmados en el servidor.`, "success");
+                    if (drafts.some(d => d && d.coId) && typeof state.fetchFromCloud === 'function') {
+                        await state.fetchFromCloud(true);
+                        this.render();
+                    }
                 } else {
                     this.notify(`⚠️ Publicado en local, pero falló el guardado en servidor: ${saveRes.error || 'Sin red'}`, "warning");
                 }
@@ -1366,6 +1379,17 @@ Object.assign(ui, {
                             <option value="SIMULATION" ${curOrigin === 'SIMULATION' ? 'selected' : ''}>SIMULACIÓN MARS-KET</option>
                         </select>
                     </div>
+                </div>
+                <div class="bg-slate-900/70 border border-slate-800 p-3 rounded">
+                    <label for="offnews-edit-company-id" class="text-[11px] font-mono text-mars-cyan uppercase block mb-1 font-bold">Startup Protagonista (Opcional · Vincula a Liga y Medallas)</label>
+                    <select id="offnews-edit-company-id" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <option value="">-- Sin empresa vinculada (noticia general) --</option>
+                        ${Object.entries(state.data.companies || {})
+                            .filter(([, c]) => Boolean(c))
+                            .sort((a, b) => String(a[1].classGroup || 'A').localeCompare(String(b[1].classGroup || 'A')) || String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0])))
+                            .map(([cId, cObj]) => `<option value="${this.escapeAttr(cId)}" ${String(news.coId || '') === String(cId) ? 'selected' : ''}>[${this.escapeHTML(cObj.classGroup || 'A')}] ${this.escapeHTML(cObj.name || cId)}</option>`)
+                            .join('')}
+                    </select>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pt-1">
@@ -1506,6 +1530,10 @@ Object.assign(ui, {
         news.bodyEn = getVal('offnews-edit-body-en');
         news.sourceName = getVal('offnews-edit-source') || news.sourceName || 'Órbita.';
         news.sourceUrl = getVal('offnews-edit-source-url');
+        const nextEditCoId = getVal('offnews-edit-company-id') || null;
+        const nextEditCo = nextEditCoId ? state.data.companies?.[nextEditCoId] : null;
+        news.coId = nextEditCoId;
+        news.companyName = nextEditCo ? (nextEditCo.name || nextEditCoId) : null;
         const clearImg = Boolean(document.getElementById('offnews-edit-clear-img')?.checked);
         const imgUrl = getVal('offnews-edit-img-url');
         const imgData = getVal('offnews-edit-img-data');
@@ -1562,6 +1590,10 @@ Object.assign(ui, {
                 ui.pushNotification('ALL', 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
             }
             this.notify(`📰 "${n.title}" publicado y confirmado en el servidor.`, "success");
+            if (n.coId && typeof state.fetchFromCloud === 'function') {
+                await state.fetchFromCloud(true);
+                this.render();
+            }
         } else {
             this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${res.error || 'Sin red'}`, "warning");
         }
@@ -1656,52 +1688,62 @@ Object.assign(ui, {
     },
 
     recordOrbitaArticleView(articleId) {
+        if (this._orbitaReadTimer) {
+            clearTimeout(this._orbitaReadTimer);
+            this._orbitaReadTimer = null;
+        }
         const id = String(articleId || '').trim();
         if (!id || !/^[A-Za-z0-9_.-]{3,80}$/.test(id)) return;
         const authToken = this.getOrbitaAuthToken();
         if (!authToken) return;
         const seenKey = 'orbita_viewed_ids_v2';
-        let seenSet = new Set();
         try {
             const raw = sessionStorage.getItem(seenKey);
             const list = raw ? JSON.parse(raw) : [];
-            seenSet = new Set(Array.isArray(list) ? list : []);
+            const seenSet = new Set(Array.isArray(list) ? list : []);
             if (seenSet.has(id)) return;
         } catch (e) {}
         this._orbitaInFlightViews = this._orbitaInFlightViews || new Set();
         if (this._orbitaInFlightViews.has(id)) return;
-        this._orbitaInFlightViews.add(id);
 
-        fetch('/api/news/view', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Marsket-Auth': authToken
-            },
-            body: JSON.stringify({ articleId: id })
-        }).then(r => r.ok ? r.json() : null).then(data => {
-            if (data && data.ok && typeof data.views === 'number') {
-                try {
-                    const rawCur = sessionStorage.getItem(seenKey);
-                    const listCur = rawCur ? JSON.parse(rawCur) : [];
-                    const curSet = new Set(Array.isArray(listCur) ? listCur : []);
-                    curSet.add(id);
-                    sessionStorage.setItem(seenKey, JSON.stringify(Array.from(curSet)));
-                } catch (e) {}
-                this._orbitaTopViewCounts = Array.isArray(this._orbitaTopViewCounts) ? this._orbitaTopViewCounts : [];
-                const idx = this._orbitaTopViewCounts.findIndex(x => String(x.articleId) === id);
-                if (idx >= 0) {
-                    this._orbitaTopViewCounts[idx].views = data.views;
-                    this._orbitaTopViewCounts[idx].updatedAt = Math.floor(Date.now() / 1000);
-                } else {
-                    this._orbitaTopViewCounts.push({ articleId: id, views: data.views, updatedAt: Math.floor(Date.now() / 1000) });
+        this._orbitaReadTimer = setTimeout(() => {
+            this._orbitaReadTimer = null;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            if (!this.activeFullArticleReader || String(this.activeFullArticleReader.id || '') !== id) return;
+            if (this._orbitaInFlightViews.has(id)) return;
+            this._orbitaInFlightViews.add(id);
+
+            fetch('/api/news/view', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Marsket-Auth': authToken
+                },
+                body: JSON.stringify({ articleId: id })
+            }).then(r => r.ok ? r.json() : null).then(data => {
+                if (data && data.ok && typeof data.views === 'number') {
+                    try {
+                        const rawCur = sessionStorage.getItem(seenKey);
+                        const listCur = rawCur ? JSON.parse(rawCur) : [];
+                        const curSet = new Set(Array.isArray(listCur) ? listCur : []);
+                        curSet.add(id);
+                        sessionStorage.setItem(seenKey, JSON.stringify(Array.from(curSet)));
+                    } catch (e) {}
+                    this._orbitaTopViewCounts = Array.isArray(this._orbitaTopViewCounts) ? this._orbitaTopViewCounts : [];
+                    const idx = this._orbitaTopViewCounts.findIndex(x => String(x.articleId) === id);
+                    if (idx >= 0) {
+                        this._orbitaTopViewCounts[idx].views = data.views;
+                        this._orbitaTopViewCounts[idx].updatedAt = Math.floor(Date.now() / 1000);
+                    } else {
+                        this._orbitaTopViewCounts.push({ articleId: id, views: data.views, updatedAt: Math.floor(Date.now() / 1000) });
+                    }
+                    this._orbitaTopViewCounts.sort((a, b) => (Number(b.views) || 0) - (Number(a.views) || 0));
+                    this.renderOrbitaTopReadsIntoDom();
                 }
-                this._orbitaTopViewCounts.sort((a, b) => (Number(b.views) || 0) - (Number(a.views) || 0));
-                this.renderOrbitaTopReadsIntoDom();
-            }
-        }).catch(() => {}).finally(() => {
-            if (this._orbitaInFlightViews) this._orbitaInFlightViews.delete(id);
-        });
+            }).catch(() => {}).finally(() => {
+                if (this._orbitaInFlightViews) this._orbitaInFlightViews.delete(id);
+            });
+        }, 15000);
     },
 
     async loadOrbitaTopReads() {
@@ -1897,6 +1939,10 @@ Object.assign(ui, {
     },
 
     closeFullArticleReader() {
+        if (this._orbitaReadTimer) {
+            clearTimeout(this._orbitaReadTimer);
+            this._orbitaReadTimer = null;
+        }
         const prevScroll = Number(this._orbitaLastScrollTop || 0);
         this.activeFullArticleReader = null;
         this.viewNewsBoard();
@@ -2046,6 +2092,10 @@ Object.assign(ui, {
     },
 
     setNewsSectionTab(tabKey) {
+        if (this._orbitaReadTimer) {
+            clearTimeout(this._orbitaReadTimer);
+            this._orbitaReadTimer = null;
+        }
         const validIds = this.getOrbitaSections().map(s => s.id);
         this.newsSectionTab = validIds.includes(tabKey) ? tabKey : 'portada';
         this.activeFullArticleReader = null;
@@ -2163,13 +2213,14 @@ Object.assign(ui, {
             startups = Object.entries(state.data.companies || {})
                 .filter(([cid, co]) => co && !co.isTestCompany && cid !== 'sandbox_master' && cid !== 'sandbox_student' && String(co.classGroup || '').toUpperCase() !== 'TEST')
                 .map(([cid, co]) => {
-                    const flights = Array.isArray(co.flightTests) ? co.flightTests : [];
+                    const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).filter(ft => ft && ft.verified);
                     let maxH = 0;
                     let bestE = 0;
+                    const bomFloorOrb = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
                     flights.forEach(ft => {
-                        const h = Number(ft.height ?? ft.apogee) || 0;
-                        const c = Number(ft.cost ?? ft.flightCost) || 0;
-                        const eVal = ft.efficiency !== undefined ? Number(ft.efficiency) : (c > 0 ? h / c : 0);
+                        const h = Number(ft.heightVerifiedMm ?? ft.heightMm ?? ft.height ?? ft.apogee) || 0;
+                        const c = Math.max(Number(ft.costVerifiedEurV ?? ft.costEurV ?? ft.cost ?? ft.flightCost) || 0, bomFloorOrb);
+                        const eVal = c > 0 ? h / c : (ft.efficiency !== undefined ? Number(ft.efficiency) : 0);
                         if (h > maxH) maxH = h;
                         if (eVal > bestE) bestE = eVal;
                     });

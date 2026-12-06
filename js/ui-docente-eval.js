@@ -3106,7 +3106,7 @@ Object.assign(ui, {
         }
     },
 
-    async verifyFlightTestTeacher(cid, flightId, verify = true, trigValidated = null) {
+    async verifyFlightTestTeacher(cid, flightId, verify = true, trigValidated = null, phaseCtx = null, heightInputId = null) {
         if (!state.user || !state.user.admin) {
             return this.notify("Acceso restringido al Claustro Docente.", "error");
         }
@@ -3114,6 +3114,15 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('verify-flight-' + flightId, 1200)) return;
         const payload = { coId: cid, flightId, verified: Boolean(verify) };
         if (trigValidated !== null) payload.trigValidated = Boolean(trigValidated);
+        if (heightInputId) {
+            const hEl = document.getElementById(heightInputId);
+            if (hEl) {
+                const parsedH = parseFloat(String(hEl.value || '').replace(',', '.'));
+                if (Number.isFinite(parsedH) && parsedH > 0) {
+                    payload.heightVerifiedMm = parsedH;
+                }
+            }
+        }
         const res = await state.executeAction('VERIFY_FLIGHT', payload);
         if (res && res.success) {
             const unlocked = res.data?.unlockedAchievements || [];
@@ -3124,11 +3133,100 @@ Object.assign(ui, {
             this.notify((verify ? '✅ Eficiencia E verificada oficialmente.' : '↩ Verificación revocada.') + extra, verify ? 'success' : 'info');
             this.render();
             if (document.getElementById('modal-overlay') && !document.getElementById('modal-overlay').classList.contains('hidden')) {
-                this.modalInspectContractEvidences(cid);
+                this.modalInspectContractEvidences(cid, phaseCtx || undefined);
             }
         } else {
             this.notify(`⚠️ ${res?.error || 'No se pudo verificar el lanzamiento.'}`, "error");
         }
+    },
+
+    renderFlightVerificationPanel() {
+        if (!state.user || !state.user.admin) return '';
+        const activeFilter = this.currentClassFilter || 'ALL';
+        const companies = state.data.companies || {};
+        const rows = [];
+
+        Object.keys(companies).forEach(cid => {
+            const co = companies[cid];
+            if (!co) return;
+            const cls = String(co.classGroup || 'A').toUpperCase();
+            if (activeFilter === 'ALL' && (co.isTestCompany || cls === 'TEST')) return;
+            if (activeFilter !== 'ALL' && cls !== activeFilter) return;
+            const bomCost = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
+            const flights = Array.isArray(co.flightTests) ? co.flightTests : [];
+            flights.forEach((f, idx) => {
+                if (!f) return;
+                const safeVideoHref = (this.sanitizeDriveUrl && f.videoUrl)
+                    ? this.sanitizeDriveUrl(f.videoUrl)
+                    : ((f.videoUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(f.videoUrl)) ? encodeURI(f.videoUrl).replace(/"/g, '&quot;') : '');
+                const hasTrig = Number(f.trigH1Mm) > 0 && Number(f.trigH2Mm) > 0;
+                if (!safeVideoHref && !hasTrig && !f.verified) return;
+                const hRaw = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
+                const hShow = (f.verified && f.heightVerifiedMm != null) ? Number(f.heightVerifiedMm) : hRaw;
+                const cDecl = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
+                const cEff = f.verified ? Math.max(cDecl, bomCost, Number(f.costVerifiedEurV || 0)) : Math.max(cDecl, bomCost);
+                const eShow = cEff > 0 ? (hShow / cEff) : (Number(f.efficiency) || 0);
+                const inpId = `fyq-ver-h-${cid}-${idx}`;
+                const stBadge = (f.stoichDevPct !== undefined && f.stoichDevPct !== null)
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${Number(f.stoichDevPct) <= 10 ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-slate-400 border border-slate-700'}">⚗️ ±${Number(f.stoichDevPct).toFixed(1)}%</span>`
+                    : '';
+                const trBadge = (f.trigDevPct !== undefined && f.trigDevPct !== null)
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${Number(f.trigDevPct) < 5 ? 'bg-indigo-950/60 text-indigo-300 border border-indigo-500/40' : 'bg-slate-900 text-slate-400 border border-slate-700'}">📐 ${Number(f.trigDevPct).toFixed(1)}%</span>`
+                    : '';
+                rows.push(`
+                    <tr class="border-b border-slate-800/80 text-xs hover:bg-slate-900/50">
+                        <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(co.name || cid)} <span class="text-[10px] text-slate-400">(${this.escapeHTML(cls)} · F${this.escapeHTML(String(f.phase || 'II'))})</span></td>
+                        <td class="p-2.5 font-mono">
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="${this.escapeAttr(inpId)}" value="${Math.round(hShow)}" min="1" step="1" ${f.verified ? 'disabled' : ''} class="w-24 min-h-[44px] bg-slate-950 border border-slate-700 px-2 text-xs text-white font-mono rounded ${f.verified ? 'opacity-60' : ''}">
+                                <span class="text-[11px] text-slate-400">mm</span>
+                            </div>
+                        </td>
+                        <td class="p-2.5 font-mono text-[11px]">
+                            <span class="text-white block">Decl: ${cDecl.toFixed(2)} €v</span>
+                            <span class="text-cyan-300 block">BOM: ${bomCost.toFixed(2)} €v</span>
+                        </td>
+                        <td class="p-2.5 font-mono">
+                            <span class="font-black text-mars-yellow block">E ${eShow.toFixed(2)}</span>
+                            <div class="flex gap-1 mt-1 flex-wrap">${stBadge}${trBadge}</div>
+                        </td>
+                        <td class="p-2.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                ${safeVideoHref ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-blue-950/50 border border-blue-500/40 text-blue-300 hover:bg-blue-900/60 rounded text-[11px] font-mono font-bold">🎥 Vídeo ↗</a>` : '<span class="text-[10px] text-slate-500 italic">Sin vídeo</span>'}
+                                ${safeVideoHref ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(f.id || ''))}', ${f.verified ? 'false' : 'true'}, null, null, '${this.escapeAttr(inpId)}')" class="min-h-[44px] px-2.5 py-1 text-[11px] font-black uppercase rounded border ${f.verified ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${f.verified ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>` : ''}
+                                ${hasTrig && f.verified ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(f.id || ''))}', true, ${f.trigValidated ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-900 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/60'}">${f.trigValidated ? '📐 Trig. Validada' : '📐 Validar Trig.'}</button>` : ''}
+                            </div>
+                        </td>
+                    </tr>`);
+            });
+        });
+
+        return `
+        <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-yellow mb-6">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3 border-b border-slate-800 pb-2">
+                <div>
+                    <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase tracking-wider font-bold">🚀 Verificación Oficial de Eficiencia E y Trigonometría (1 Clic)</h3>
+                    <p class="text-[11px] text-slate-300">Suelo automático por coste BOM. Requiere vídeo Drive válido para contar en Liga y medallas.</p>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-900 border border-slate-700 text-mars-yellow">${rows.length} ensayo(s)</span>
+            </div>
+            ${rows.length === 0
+                ? `<p class="text-xs text-slate-400 font-mono">No hay ensayos con vídeo o mediciones trigonométricas pendientes en la clase seleccionada.</p>`
+                : `<div class="overflow-x-auto max-h-72 border border-slate-800">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
+                            <tr>
+                                <th class="p-2.5 border-b border-slate-700">Startup</th>
+                                <th class="p-2.5 border-b border-slate-700">Altura Verif.</th>
+                                <th class="p-2.5 border-b border-slate-700">Coste (Decl. / BOM)</th>
+                                <th class="p-2.5 border-b border-slate-700">E &amp; Precisión</th>
+                                <th class="p-2.5 border-b border-slate-700">Validación Docente</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows.join('')}</tbody>
+                    </table>
+                   </div>`}
+        </div>`;
     },
 
     modalInspectContractEvidences(cid, ph) {
@@ -3149,33 +3247,73 @@ Object.assign(ui, {
         const bomList = Array.isArray(co.bom) ? co.bom : [];
         const bomCostEv = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
 
-        const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).map(f => {
-            const hVal = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : (Number(f.height) || 0));
-            const cVal = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : (Number(f.cost) || 0);
-            const eVal = !isNaN(Number(f.efficiency)) ? Number(f.efficiency) : (cVal > 0 ? hVal / cVal : 0);
-            return { raw: f, hVal, cVal, eVal };
+        const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).map((f, idx) => {
+            const rawH = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : (Number(f.height) || 0));
+            const hVal = (f.verified && f.heightVerifiedMm != null && !isNaN(Number(f.heightVerifiedMm))) ? Number(f.heightVerifiedMm) : rawH;
+            const cDecl = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : (Number(f.cost) || 0);
+            const cVal = f.verified ? Math.max(cDecl, bomCostEv, Number(f.costVerifiedEurV || 0)) : Math.max(cDecl, bomCostEv);
+            const eVal = cVal > 0 ? (hVal / cVal) : (!isNaN(Number(f.efficiency)) ? Number(f.efficiency) : 0);
+            return { raw: f, idx, rawH, hVal, cDecl, cVal, eVal };
         });
         flights.sort((a, b) => b.eVal - a.eVal);
         const bestE = flights.length > 0 ? Math.max(...flights.map(x => x.eVal)) : null;
 
-        const flightRowsHtml = flights.map(({ raw: f, hVal, cVal, eVal }) => {
+        const flightRowsHtml = flights.map(({ raw: f, idx, hVal, cDecl, cVal, eVal }) => {
             const safeVideoHref = (this.sanitizeDriveUrl && f.videoUrl)
                 ? this.sanitizeDriveUrl(f.videoUrl)
                 : ((f.videoUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(f.videoUrl)) ? encodeURI(f.videoUrl).replace(/"/g, '&quot;') : '');
             const hasVideo = Boolean(safeVideoHref);
             const isVer = Boolean(f.verified);
+            const hasTrig = Number(f.trigH1Mm) > 0 && Number(f.trigH2Mm) > 0;
+            const hInpId = `modal-ev-ft-h-${cid}-${idx}`;
+            const stoichInfo = (f.stoichDevPct !== undefined && f.stoichDevPct !== null)
+                ? `<span class="block text-[10px] ${Number(f.stoichDevPct) <= 10 ? 'text-emerald-300' : 'text-slate-400'}">⚗️ ${Number(f.naHCO3 || 0)}g/${Number(f.vinegar || 0)}ml (${Number(f.acidConcPct || 5)}%) · ±${Number(f.stoichDevPct).toFixed(1)}%</span>`
+                : '';
+            const trigInfo = hasTrig
+                ? `<span class="block text-[10px] ${(f.trigDevPct != null && Number(f.trigDevPct) < 5) ? 'text-indigo-300' : 'text-slate-400'}">📐 h1=${Math.round(f.trigH1Mm)} / h2=${Math.round(f.trigH2Mm)} (${f.trigDevPct != null ? Number(f.trigDevPct).toFixed(1) + '%' : '--'})</span>`
+                : '';
             const verifyActionHtml = hasVideo
-                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(f.id || ''))}', ${isVer ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
+                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(f.id || ''))}', ${isVer ? 'false' : 'true'}, null, '${this.escapeAttr(targetPhase)}', '${this.escapeAttr(hInpId)}')" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
                 : `<span class="text-slate-500 text-[10px]">Requiere vídeo</span>`;
+            const trigActionHtml = (hasTrig && isVer)
+                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(f.id || ''))}', true, ${f.trigValidated ? 'false' : 'true'}, '${this.escapeAttr(targetPhase)}')" class="min-h-[44px] px-2 py-1 text-[10px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-900 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/60'}">${f.trigValidated ? '📐 Trig. OK' : '📐 Validar Trig.'}</button>`
+                : '';
             return `
             <tr class="border-b border-slate-800/80">
-                <td class="py-1.5 pr-2 text-slate-300 font-mono text-[11px]">${this.escapeHTML(f.date || '--')}</td>
-                <td class="py-1.5 pr-2 font-mono text-white font-bold">${Math.round(hVal)} mm</td>
-                <td class="py-1.5 pr-2 font-mono text-mars-cyan">${cVal.toFixed(2)} €v</td>
+                <td class="py-1.5 pr-2 text-slate-300 font-mono text-[11px]">${this.escapeHTML(f.date || '--')}${stoichInfo}${trigInfo}</td>
+                <td class="py-1.5 pr-2 font-mono text-white font-bold">
+                    <div class="inline-flex items-center gap-1">
+                        <input type="number" id="${this.escapeAttr(hInpId)}" value="${Math.round(hVal)}" min="1" step="1" ${isVer ? 'disabled' : ''} class="w-20 min-h-[44px] bg-slate-950 border border-slate-700 px-1.5 text-xs text-white rounded ${isVer ? 'opacity-60' : ''}">
+                        <span>mm</span>
+                    </div>
+                </td>
+                <td class="py-1.5 pr-2 font-mono text-[11px]"><span class="text-mars-cyan block">${cVal.toFixed(2)} €v</span>${cDecl < bomCostEv ? `<span class="text-[10px] text-amber-300 block">Decl: ${cDecl.toFixed(2)}</span>` : ''}</td>
                 <td class="py-1.5 pr-2 font-mono font-black ${bestE !== null && eVal === bestE && bestE > 0 ? 'text-mars-yellow' : 'text-emerald-300'}">${eVal.toFixed(2)}</td>
-                <td class="py-1.5 text-right"><div class="inline-flex items-center gap-1.5 flex-wrap justify-end">${hasVideo ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-mono text-[11px]">Vídeo Drive ↗</a>` : '<span class="text-slate-500 italic text-[11px]">Sin vídeo</span>'}${verifyActionHtml}</div></td>
+                <td class="py-1.5 text-right"><div class="inline-flex items-center gap-1.5 flex-wrap justify-end">${hasVideo ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 text-blue-400 hover:underline font-mono text-[11px]">Vídeo Drive ↗</a>` : '<span class="text-slate-500 italic text-[11px]">Sin vídeo</span>'}${verifyActionHtml}${trigActionHtml}</div></td>
             </tr>`;
         }).join('') || `<tr><td colspan="5" class="py-3 text-center text-slate-400 italic text-xs">Sin lanzamientos registrados en el Banco de Pruebas.</td></tr>`;
+
+        const aiPromptsList = Array.isArray(co.aiPrompts) ? co.aiPrompts : [];
+        const aiPromptsRowsHtml = aiPromptsList.map(p => {
+            if (!p) return '';
+            const rawUrl = p.bitacoraUrl || p.prompt || '';
+            const safeAiHref = (this.sanitizeDriveUrl && rawUrl)
+                ? this.sanitizeDriveUrl(rawUrl)
+                : ((rawUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(rawUrl)) ? encodeURI(rawUrl).replace(/"/g, '&quot;') : '');
+            const isVoid = p.status === 'ANULADO_DOCENTE';
+            return `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-slate-800/80 last:border-0 text-xs">
+                <div class="min-w-0">
+                    <span class="px-1.5 py-0.5 text-[10px] font-mono rounded border ${isVoid ? 'bg-rose-950/60 border-rose-500/50 text-rose-300' : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'}">${this.escapeHTML(p.status || 'APROBADO')}</span>
+                    <strong class="text-white ml-1">${this.escapeHTML(p.role || 'TEAM')}</strong>
+                    <span class="text-slate-400 font-mono ml-1">· ${this.escapeHTML(p.tool || 'IA')} (F${this.escapeHTML(String(p.phase || 'II'))}) · ${this.escapeHTML(p.date || '')}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    ${safeAiHref ? `<a href="${safeAiHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 text-cyan-300 rounded font-mono text-[11px]">Drive ↗</a>` : ''}
+                    ${!isVoid ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(p.id || ''))}', '${this.escapeAttr(targetPhase)}')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase text-[10px] rounded">🚫 Anular</button>` : ''}
+                </div>
+            </div>`;
+        }).join('') || `<p class="text-xs text-slate-400 italic py-2">Sin registros de Bitácora IA.</p>`;
 
         const allDefs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const phaseDefs = targetPhase === 'ALL'
@@ -3290,6 +3428,13 @@ Object.assign(ui, {
                                 <tbody>${flightRowsHtml}</tbody>
                             </table>
                         </div>
+                    </div>
+                </div>
+
+                <div class="terminal-border bg-black/60 border border-slate-800 p-3 rounded">
+                    <h5 class="font-orbitron text-[11px] text-cyan-300 uppercase font-bold mb-2">🤖 Bitácora IA (Auditoría Docente · ${aiPromptsList.length})</h5>
+                    <div class="max-h-44 overflow-y-auto pr-1">
+                        ${aiPromptsRowsHtml}
                     </div>
                 </div>
             </div>

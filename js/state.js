@@ -1158,14 +1158,18 @@ const state = {
         if (!d.config.contractWindows || typeof d.config.contractWindows !== 'object' || Array.isArray(d.config.contractWindows)) {
             d.config.contractWindows = {};
         }
-        const rawFlags = (d.config.featureFlags && typeof d.config.featureFlags === 'object' && !Array.isArray(d.config.featureFlags)) ? d.config.featureFlags : {};
-        const validFlagModes = ['off', 'test', 'all'];
-        d.config.featureFlags = {
-            medals: validFlagModes.includes(String(rawFlags.medals || '').toLowerCase()) ? String(rawFlags.medals).toLowerCase() : 'off',
-            cards: validFlagModes.includes(String(rawFlags.cards || '').toLowerCase()) ? String(rawFlags.cards).toLowerCase() : 'off',
-            league: validFlagModes.includes(String(rawFlags.league || '').toLowerCase()) ? String(rawFlags.league).toLowerCase() : 'off',
-            brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off'
-        };
+        if (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function') {
+            d.config.featureFlags = gamification.getFeatureFlags(d.config);
+        } else {
+            const rawFlags = (d.config.featureFlags && typeof d.config.featureFlags === 'object' && !Array.isArray(d.config.featureFlags)) ? d.config.featureFlags : {};
+            const validFlagModes = ['off', 'test', 'all'];
+            d.config.featureFlags = {
+                medals: validFlagModes.includes(String(rawFlags.medals || '').toLowerCase()) ? String(rawFlags.medals).toLowerCase() : 'off',
+                cards: validFlagModes.includes(String(rawFlags.cards || '').toLowerCase()) ? String(rawFlags.cards).toLowerCase() : 'off',
+                league: validFlagModes.includes(String(rawFlags.league || '').toLowerCase()) ? String(rawFlags.league).toLowerCase() : 'off',
+                brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off'
+            };
+        }
         const rawLw = (d.config.leagueWeights && typeof d.config.leagueWeights === 'object' && !Array.isArray(d.config.leagueWeights)) ? d.config.leagueWeights : {};
         d.config.leagueWeights = {
             tech: Number.isFinite(Number(rawLw.tech)) ? Number(rawLw.tech) : 25,
@@ -1224,8 +1228,9 @@ const state = {
         });
         d.news = Array.from(byNewsId.values());
         d.news = this.applyEditorialSeeds(d.news, newsTombSet);
-        const isCoordMigrate = Boolean(this.user && this.user.admin && String(this.user.role || '').startsWith('COORD'));
-        if (!isCoordMigrate) {
+        const roleUpperMigrate = String(this.user?.role || '').toUpperCase();
+        const isCoordOrLenMigrate = Boolean(this.user && this.user.admin && (roleUpperMigrate.startsWith('COORD') || roleUpperMigrate === 'LEN'));
+        if (!isCoordOrLenMigrate) {
             d.news = d.news.filter(n => n && n.status !== 'DRAFT');
         }
         d.news = this.resolveFeaturedNews(d.news);
@@ -1417,9 +1422,9 @@ const state = {
         });
 
         const defDocs = {
-            preliminaryReport: null, technicalReport: null, hoja_taller_fyq: null,
+            preliminaryReport: null, technicalReport: null, hoja_taller_fyq: null, flightDiary_f2: null, flightDiary_f3: null,
             brandIdentity_dec: null, brandIdentity_apr: null, businessModelDoc: null, businessModelCanvas: null, decisionDiary_dec: null, decisionDiary_apr: null,
-            investorDossier: null,
+            investorDossier: null, lenPressRelease: null, lenAd: null, lenReportage: null, lenNews: null,
             goniometerEvidence: null, mathReportDist: null, mathReportTwoPoints: null, mathReportFinal: null,
             budgetInitial: null, incomeStatement: null, budgetPostProto: null, balanceSheet: null,
             oralPresentation: null, writtenEssays: null
@@ -2086,16 +2091,30 @@ const state = {
                     const finalUrl = winner.url || winner.driveUrl || loser.url || loser.driveUrl || '';
                     const finalDriveUrl = winner.driveUrl || winner.url || loser.driveUrl || loser.url || '';
 
+                    const sTeacherTs = Math.max(Number(sAct.gradedAt) || 0, Number(sAct.approvedByCoordAt) || 0);
+                    const lTeacherTs = Math.max(Number(lAct.gradedAt) || 0, Number(lAct.approvedByCoordAt) || 0);
                     const mergedAct = {
                         ...loser,
                         ...winner,
-                        status,
+                        status: (sAct.status === 'APROBADO_DOCENTE' || lAct.status === 'APROBADO_DOCENTE')
+                            ? 'APROBADO_DOCENTE'
+                            : (forceResubmitPending ? 'PENDIENTE_CEO' : (winner.status || loser.status || 'PENDIENTE_CEO')),
                         feedback,
                         returnDriveUrl,
                         reviewedAt,
                         url: finalUrl,
                         driveUrl: finalDriveUrl
                     };
+                    if (sTeacherTs > lTeacherTs && sAct.teacherScore !== undefined) {
+                        mergedAct.teacherScore = sAct.teacherScore;
+                        if (sAct.gradedBy) mergedAct.gradedBy = sAct.gradedBy;
+                        if (sAct.gradedAt) mergedAct.gradedAt = sAct.gradedAt;
+                        if (sAct.approvedByCoordAt) mergedAct.approvedByCoordAt = sAct.approvedByCoordAt;
+                    }
+                    if (sAct.publishedInOrbita || lAct.publishedInOrbita) {
+                        mergedAct.publishedInOrbita = true;
+                        mergedAct.orbitaArticleId = sAct.orbitaArticleId || lAct.orbitaArticleId || mergedAct.orbitaArticleId;
+                    }
                     if (resubmittedAt !== undefined) mergedAct.resubmittedAt = resubmittedAt;
                     result.push(mergedAct);
                 }
@@ -2175,11 +2194,13 @@ const state = {
                     ...(mergedItems !== undefined ? { items: mergedItems } : {}),
                     status: status || newer.status || older.status,
                     ...(executedActions ? { executedActions } : {}),
-                    ...(arrName === 'flightTests' && (sItem.verified || sItem.verifiedAt) && !lItem.verified ? {
+                    ...(arrName === 'flightTests' && (sTs >= lTs || Boolean(sItem.verified) !== Boolean(lItem.verified)) ? {
                         verified: Boolean(sItem.verified),
                         verifiedAt: sItem.verifiedAt || null,
                         verifiedBy: sItem.verifiedBy || null,
                         heightVerifiedMm: sItem.heightVerifiedMm ?? null,
+                        costVerifiedEurV: sItem.costVerifiedEurV ?? null,
+                        bomCostAtVerifyEurV: sItem.bomCostAtVerifyEurV ?? null,
                         trigValidated: Boolean(sItem.trigValidated)
                     } : {})
                 };
@@ -2373,10 +2394,14 @@ const state = {
             }
             merged.config.updatedAt = Math.max(localCfgTime, serverCfgTime);
             const isCoordMerge = Boolean(this.user && this.user.admin && String(this.user.role || '').startsWith('COORD'));
-            if (isCoordMerge && localCfgTime > serverCfgTime && localData.config.featureFlags) {
+            const localFfTime = Number(localData.config?.featureFlagsUpdatedAt) || 0;
+            const serverFfTime = Number(serverData.config?.featureFlagsUpdatedAt) || 0;
+            if (isCoordMerge && localFfTime > serverFfTime && localData.config.featureFlags) {
                 merged.config.featureFlags = JSON.parse(JSON.stringify(localData.config.featureFlags));
+                merged.config.featureFlagsUpdatedAt = localFfTime;
             } else if (serverData.config?.featureFlags) {
                 merged.config.featureFlags = JSON.parse(JSON.stringify(serverData.config.featureFlags));
+                if (serverFfTime > 0) merged.config.featureFlagsUpdatedAt = serverFfTime;
             }
             if (isCoordMerge && localCfgTime > serverCfgTime && localData.config.leagueWeights) {
                 merged.config.leagueWeights = JSON.parse(JSON.stringify(localData.config.leagueWeights));
@@ -4973,6 +4998,8 @@ const state = {
                                     ...(d.wasTeacherReturned ? { wasTeacherReturned: true } : {}),
                                     ...(d.resubmittedAfterTeacherReturn ? { resubmittedAfterTeacherReturn: true } : {}),
                                     ...(d.resubmittedAt ? { resubmittedAt: String(d.resubmittedAt) } : {}),
+                                    ...(d.firstDeliveredAt ? { firstDeliveredAt: String(d.firstDeliveredAt) } : {}),
+                                    returnCount: Number(d.returnCount) || 0,
                                     updatedAt: d.updatedAt || d.date || new Date().toISOString()
                                 };
                             }
@@ -5433,7 +5460,10 @@ const state = {
             if (res.ok && json && (json.ok || json.success)) {
                 this.data.config = this.data.config || {};
                 if (json.featureFlags) this.data.config.featureFlags = json.featureFlags;
-                if (json.configUpdatedAt) this.data.config.updatedAt = Number(json.configUpdatedAt);
+                if (json.configUpdatedAt) {
+                    this.data.config.updatedAt = Number(json.configUpdatedAt);
+                    this.data.config.featureFlagsUpdatedAt = Number(json.configUpdatedAt);
+                }
                 if (json.sharedUpdatedAt) this.data.sharedUpdatedAt = Number(json.sharedUpdatedAt);
                 if (json.version) this.data.version = Number(json.version);
                 if (json.etag) this.lastETag = json.etag;
@@ -5867,6 +5897,7 @@ const state = {
         if (!co || !Array.isArray(co.flightTests)) return null;
         const f = co.flightTests.find(x => String(x?.id) === String(flightId));
         if (!f) return null;
+        if (f.verified && !this.user?.admin) return null;
         const now = Date.now();
         if (patch.bottle) f.bottle = patch.bottle;
         f.naHCO3 = Number(patch.naHCO3);
@@ -5891,6 +5922,7 @@ const state = {
         if (!co || !Array.isArray(co.flightTests)) return false;
         const idx = co.flightTests.findIndex(x => String(x?.id) === String(flightId));
         if (idx === -1) return false;
+        if (co.flightTests[idx]?.verified && !this.user?.admin) return false;
         const now = Date.now();
         co.flightTests.splice(idx, 1);
         co.deletedFlightTestIds = Array.isArray(co.deletedFlightTestIds) ? co.deletedFlightTestIds.map(String) : [];

@@ -73,6 +73,7 @@ const filesToUpload = [
 
     // API & Data
     'api/db.php',
+    'api/gamification.php',
     'api/index.php',
     'data/.htaccess',
 
@@ -117,7 +118,8 @@ let failCount = 0;
 
 for (const relPath of filesToUpload) {
     if (!fs.existsSync(relPath)) {
-        console.warn(`[WARN] Archivo no existe localmente: ${relPath}`);
+        console.error(`[FAIL] Archivo no existe localmente: ${relPath}`);
+        failCount++;
         continue;
     }
     const remoteTarget = `${BASE_REMOTE}/${relPath.replace(/\\/g, '/')}`;
@@ -133,3 +135,6 @@ for (const relPath of filesToUpload) {
 }
 
 console.log(`\n[DEPLOY] Finalizado: ${successCount} archivos subidos con éxito, ${failCount} fallos.`);
+if (failCount > 0) {
+    process.exit(1);
+}

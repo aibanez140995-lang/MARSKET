@@ -1005,13 +1005,16 @@ Object.assign(ui, {
         if (!co) return auth.logout();
         co.inactivityReports = co.inactivityReports || [];
         
+        const nowHrTs = Date.now();
         co.inactivityReports.unshift({
-            id: 'REP-' + Date.now(),
+            id: 'REP-' + nowHrTs,
             reportedDept: dept,
             reportingRole: roleLabel,
             reason: reason,
             driveUrl: driveUrl,
-            date: new Date().toLocaleString(),
+            timestamp: nowHrTs,
+            createdAt: nowHrTs,
+            date: new Date(nowHrTs).toLocaleString(),
             status: 'PENDIENTE'
         });
         

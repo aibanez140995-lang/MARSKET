@@ -66,7 +66,7 @@
 | Código | Nombre del Logro | Condición Oculta (se revela al desbloquearlo) | Automatización |
 | :--- | :--- | :--- | :--- |
 | `SEC_01` | **¿Qué hace este botón?** (`???`) | Todos los miembros de la startup realizan al menos una acción útil en la plataforma dentro de las primeras `48h` tras lanzarse la Fase II. | 100 % Auto |
-| `SEC_02` | **Resiliencia Apolo 13** (`???`) | Registrar **más de 13 vuelos** (`COUNT(lanzamientos) > 13`) con enlace/evidencia de vídeo adjuntado. | 100 % Auto |
+| `SEC_02` | **Resiliencia Apolo 13** (`???`) | Conseguir **`>= 8` vuelos verificados acumulados** (Fases II–III) con enlaces/evidencias de vídeo **únicas** en Google Drive adjuntadas. | 100 % Auto |
 | `SEC_03` | **Broker de Wall Street** (`???`) | Completar una compra en el catálogo justo cuando el artículo/Petróleo Brent esté en su **precio mínimo histórico** de la fase. | 100 % Auto |
 | `SEC_04` | **Equipo Sin Fisuras** (`???`) | Llegar al cierre de la Fase IV con `0` expedientes de conflicto o queja interna registrados en Recursos Humanos. | 100 % Auto |
 | `SEC_05` | **Búho Orbital** (`???`) | Registrar una acción útil en la plataforma (orden, bitácora IA o lanzamiento) fuera del horario escolar (`20:00–23:59` o fin de semana). | 100 % Auto |

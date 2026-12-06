@@ -51,19 +51,11 @@ Object.assign(ui, {
         const h2 = parseFloat(String(elH2 ? elH2.value : '').replace(',', '.'));
 
         let extraBadges = '';
-        if (typeof gamification !== 'undefined' && typeof gamification.calcStoichiometryDeviationPct === 'function') {
-            const stDev = gamification.calcStoichiometryDeviationPct(na, vin, conc);
-            if (stDev !== null) {
-                const stOk = stDev <= 10;
-                extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] ${stOk ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-300'}">⚗️ Estequiom.: ±${stDev.toFixed(1)}% ${stOk ? '(Óptima ≤10%)' : ''}</span>`;
-            }
+        if (Number.isFinite(na) && na > 0 && Number.isFinite(vin) && vin > 0 && Number.isFinite(conc) && conc > 0 && conc <= 100) {
+            extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300">⚗️ Reactivos registrados</span>`;
         }
-        if (typeof gamification !== 'undefined' && typeof gamification.calcTrigDeviationPct === 'function') {
-            const trDev = gamification.calcTrigDeviationPct(h1, h2);
-            if (trDev !== null) {
-                const trOk = trDev < 5;
-                extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] ${trOk ? 'bg-indigo-950/60 border-indigo-400/50 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-300'}">📐 Trig.: ${trDev.toFixed(1)}% ${trOk ? '(Precisa <5%)' : ''}</span>`;
-            }
+        if (Number.isFinite(h1) && h1 > 0 && Number.isFinite(h2) && h2 > 0) {
+            extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300">📐 Mediciones h1/h2 registradas</span>`;
         }
 
         if (!isNaN(c) && c > 0 && !isNaN(h) && h >= 0) {
@@ -109,11 +101,17 @@ Object.assign(ui, {
         let maxHeightMm = 0;
         let bestRatioLabel = '--';
         const getFlightMetrics = (f) => {
-            const h_mm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
+            const rawHm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
+            const h_mm = (f.verified && f.heightVerifiedMm !== undefined && f.heightVerifiedMm !== null && !isNaN(Number(f.heightVerifiedMm)))
+                ? Number(f.heightVerifiedMm)
+                : rawHm;
             const naVal = !isNaN(Number(f.naHCO3)) ? Number(f.naHCO3) : (!isNaN(Number(f.nahco3)) ? Number(f.nahco3) : (!isNaN(Number(f.weightG)) ? Number(f.weightG) : 0));
             const vinVal = !isNaN(Number(f.vinegar)) ? Number(f.vinegar) : (!isNaN(Number(f.waterMl)) ? Number(f.waterMl) : 0);
-            const costVal = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
-            const effVal = !isNaN(Number(f.efficiency)) ? Number(f.efficiency) : (costVal > 0 ? h_mm / costVal : 0);
+            const rawCost = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
+            const costVal = (f.verified && f.costVerifiedEurV !== undefined && f.costVerifiedEurV !== null && !isNaN(Number(f.costVerifiedEurV)))
+                ? Number(f.costVerifiedEurV)
+                : rawCost;
+            const effVal = (f.verified && costVal > 0) ? (h_mm / costVal) : (!isNaN(Number(f.efficiency)) ? Number(f.efficiency) : (costVal > 0 ? h_mm / costVal : 0));
             const ratioTxt = (vinVal > 0 && naVal > 0) ? `${((naVal / vinVal) * 10).toFixed(2)} g/10ml` : `${naVal}g/${vinVal}ml`;
             return { h_mm, naVal, vinVal, costVal, effVal, ratioTxt };
         };
@@ -143,17 +141,21 @@ Object.assign(ui, {
                     ? '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded uppercase">⏳ Pend. validar</span>'
                     : '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded uppercase">ℹ️ Sin vídeo</span>');
             const fid = String(f.id || '');
+            const isLockedVerified = Boolean(f.verified && !state.user?.admin);
             const mobileVideoBtn = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5 w-full">
                     <a href="${safeVideoUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase rounded">🎥 Ver Vídeo E ↗</a>
-                    ${fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 px-2 rounded">🎥✏️</button>` : ''}
+                    ${(fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 px-2 rounded">🎥✏️</button>` : ''}
                    </div>`
-                : (fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">📹 + Vídeo E</button>` : '');
-            const editDelMobile = (fid && canEditFlights) ? `
-                <div class="flex items-center gap-1.5 pt-1">
-                    <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" class="flex-1 min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs font-bold uppercase rounded px-2">✏️ Editar</button>
-                    <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" aria-label="Eliminar ensayo" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/50 text-xs font-bold rounded px-2.5">🗑️</button>
-                </div>` : '';
+                : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">📹 + Vídeo E</button>` : '');
+            const editDelMobile = (fid && canEditFlights)
+                ? (isLockedVerified
+                    ? `<div class="pt-1"><span class="inline-flex items-center px-2.5 py-1 text-[11px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">🔒 Verificado · Inmutable</span></div>`
+                    : `<div class="flex items-center gap-1.5 pt-1">
+                        <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" class="flex-1 min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs font-bold uppercase rounded px-2">✏️ Editar</button>
+                        <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" aria-label="Eliminar ensayo" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/50 text-xs font-bold rounded px-2.5">🗑️</button>
+                       </div>`)
+                : '';
             return `
             <div class="bg-slate-900/90 border ${isRecord ? 'border-mars-yellow shadow-[0_0_10px_rgba(250,204,21,0.15)]' : 'border-mars-border/70'} p-3 rounded space-y-2 text-xs">
                 <div class="flex justify-between items-start gap-2">
@@ -176,7 +178,19 @@ Object.assign(ui, {
             </div>`;
         }).join('') || `<div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Pruebas sin Ensayos</p><p class="text-[11px] text-slate-400">Introduce los reactivos y la altura arriba para registrar el primer vuelo de tu prototipo.</p></div>`;
 
+        const activePhaseRaw = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
+        const activeFlightPhase = (activePhaseRaw && activePhaseRaw !== 'ALL') ? String(activePhaseRaw).toUpperCase() : 'II';
+        const flightQuota = (typeof gamification !== 'undefined' && gamification.getFlightQuotaForPhase) ? gamification.getFlightQuotaForPhase(activeFlightPhase) : null;
+        const verifiedInPhaseCount = co.flightTests.filter(f => f && f.verified && String(f.phase || 'II').toUpperCase() === activeFlightPhase).length;
+        const quotaChipHtml = flightQuota
+            ? `<div class="mb-3 px-3 py-1.5 bg-slate-950 border border-cyan-500/30 rounded flex items-center justify-between gap-2 text-[11px] font-mono">
+                <span class="text-cyan-300">🎯 Cupo oficial Liga · Fase ${this.escapeHTML(activeFlightPhase)}</span>
+                <span class="font-bold text-white">${verifiedInPhaseCount} / ${flightQuota.max} verificados (mín. ${flightQuota.min})</span>
+               </div>`
+            : '';
+
         const flightMiniKpisHtml = `
+        ${quotaChipHtml}
         <div class="grid grid-cols-3 gap-2 mb-3">
             <div class="bg-black/70 border border-mars-yellow/40 p-2.5 rounded text-center">
                 <span class="text-[10px] font-mono text-slate-400 uppercase block">🏆 Mejor E</span>
@@ -210,17 +224,20 @@ Object.assign(ui, {
                     ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded">⏳ Pend.</span>'
                     : '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded">Sin vídeo</span>');
             const fid = String(f.id || '');
+            const isLockedVerified = Boolean(f.verified && !state.user?.admin);
             const videoCellHtml = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5">
                         <a href="${safeVideoUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">🎥 Ver Vídeo E ↗</a>
-                        ${fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" title="Cambiar enlace de vídeo en Drive" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-yellow hover:text-mars-yellow px-2 rounded transition-colors">🎥✏️</button>` : ''}
+                        ${(fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" title="Cambiar enlace de vídeo en Drive" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-yellow hover:text-mars-yellow px-2 rounded transition-colors">🎥✏️</button>` : ''}
                    </div>`
-                : (fid && canEditFlights ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">📹 + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">Opcional</span>`);
+                : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">📹 + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">${isLockedVerified ? 'Verificado' : 'Opcional'}</span>`);
             const actionsCellHtml = (fid && canEditFlights)
-                ? `<div class="flex items-center gap-1">
-                    <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" title="Editar datos del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs rounded">✏️</button>
-                    <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" title="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 text-xs rounded">🗑️</button>
-                   </div>`
+                ? (isLockedVerified
+                    ? `<span class="inline-flex items-center px-2 py-1 text-[10px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">🔒 Inmutable</span>`
+                    : `<div class="flex items-center gap-1">
+                        <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" title="Editar datos del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs rounded">✏️</button>
+                        <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" title="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 text-xs rounded">🗑️</button>
+                       </div>`)
                 : `<span class="text-slate-600">--</span>`;
             return `
             <tr class="border-b border-mars-border/40 hover:bg-slate-900/50 ${isRecord ? 'bg-mars-yellow/5' : ''}">
@@ -406,13 +423,21 @@ Object.assign(ui, {
 
                         ${(() => {
                             const canFlyNow = Boolean(state.user?.admin || (co.launchLicense && co.launchLicense.status === 'APROBADA'));
+                            const hasBomMounted = Boolean(state.user?.admin || currentBomCost > 0);
+                            const bomMissingBannerHtml = (canFlyNow && currentBomCost <= 0 && !state.user?.admin)
+                                ? `<div class="sm:col-span-2 md:col-span-3 bg-rose-950/40 border border-rose-500/60 p-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <span class="text-[11px] font-sans text-rose-200">🔧 <strong>BOM obligatorio antes de volar:</strong> Debes seleccionar las piezas de tu cohete en Taller para fijar el coste base del prototipo antes de registrar ensayos.</span>
+                                    <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black uppercase text-xs rounded hover:bg-white transition-colors shrink-0">🔧 Ir a Taller y montar BOM</button>
+                                   </div>`
+                                : '';
                             const formFieldsHtml = `
                         <div class="bg-black border border-mars-border p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                            ${bomMissingBannerHtml}
                             <div class="sm:col-span-2 md:col-span-3 text-[11px] font-sans text-amber-200 bg-amber-950/40 border border-amber-500/50 px-3 py-2 rounded">
                                 🎥 <strong>Aviso sobre el cálculo de E:</strong> El enlace de vídeo en Google Drive sigue siendo <strong>opcional</strong> para registrar ensayos en tu diario, pero es <strong>obligatorio para que el profesorado verifique tu eficiencia E</strong> y cuente en los cálculos oficiales de la Liga y medallas.
                             </div>
                             <div class="sm:col-span-2 md:col-span-3 text-[11px] font-sans text-cyan-200 bg-cyan-950/30 border border-cyan-500/30 px-2.5 py-1.5 rounded">
-                                ℹ️ <strong>Nota:</strong> El <em>Coste Ensayo (€v)</em> introducido abajo <strong>solo calcula E = H / C</strong>; no descuenta dinero real ni virtual del saldo.
+                                ℹ️ <strong>Nota:</strong> El <em>Coste Ensayo (€v)</em> introducido abajo <strong>solo calcula E = H / C</strong> (suelo mínimo: el coste de tu BOM montado); no descuenta dinero real ni virtual del saldo.
                             </div>
                             <div>
                                 <label for="ft-bottle" class="text-xs text-slate-300 uppercase block mb-1">Fuselaje / Botella</label>
@@ -440,8 +465,8 @@ Object.assign(ui, {
                                 <input type="number" inputmode="decimal" min="0.5" max="100" step="0.1" value="5" id="ft-acid-conc" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Ej: 5" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full">
                             </div>
                             <div>
-                                <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste Ensayo (€v)</label>
-                                <input type="number" inputmode="decimal" min="0.01" id="ft-cost" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Coste (€v)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full" step="0.1">
+                                <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste Ensayo (€v) ${currentBomCost > 0 ? `<span class="text-cyan-300">(mín. ${currentBomCost.toFixed(2)})</span>` : ''}</label>
+                                <input type="number" inputmode="decimal" min="${currentBomCost > 0 ? currentBomCost.toFixed(2) : '0.01'}" value="${currentBomCost > 0 ? currentBomCost.toFixed(2) : ''}" id="ft-cost" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Coste (€v)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full" step="0.1">
                                 ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors" title="Rellena el coste con tu BOM actual (no cobra saldo)">⚡ Usar coste BOM (${currentBomCost.toFixed(2)} €v)</button>` : ''}
                             </div>
                             <div>
@@ -472,10 +497,12 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2 sm:col-span-2 md:col-span-1">
-                                ${canFlyNow ? `
+                                ${canFlyNow ? (hasBomMounted ? `
                                     <button type="button" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-yellow text-black font-black uppercase tracking-wider hover:bg-white transition-all py-2.5 px-3 flex-1">Registrar Vuelo</button>
                                     ${co.flightTests.length > 0 ? `<button type="button" onclick="ui.prefillLastFlightTest()" title="Cargar fuselaje, mix y coste del último vuelo" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2.5 whitespace-nowrap transition-colors">⚡ Repetir último vuelo</button>` : ''}
                                 ` : `
+                                    <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] bg-slate-800 text-amber-300 border border-amber-500/50 font-black uppercase tracking-wider py-2.5 px-3 w-full hover:bg-amber-950/40">🔒 Monta tu BOM primero</button>
+                                `) : `
                                     <button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Licencia de Lanzamiento AESA (DOC_14) tramitada por el CEO y aprobada por Coordinación.', 'error')" class="min-h-[44px] bg-slate-800 text-slate-500 border border-slate-700 font-black uppercase tracking-wider cursor-not-allowed py-2.5 px-3 w-full">🔒 Vuelos Bloqueados</button>
                                 `}
                             </div>
@@ -1273,6 +1300,7 @@ Object.assign(ui, {
         const elBottle = document.getElementById('ft-bottle');
         const elNahco3 = document.getElementById('ft-nahco3');
         const elVinegar = document.getElementById('ft-vinegar');
+        const elConc = document.getElementById('ft-acid-conc');
         const elCost = document.getElementById('ft-cost');
         const elHeight = document.getElementById('ft-height-mm');
         if (elBottle && last.bottle) {
@@ -1281,7 +1309,12 @@ Object.assign(ui, {
         }
         if (elNahco3) elNahco3.value = Number(last.naHCO3 || last.nahco3 || last.weightG || 0) || '';
         if (elVinegar) elVinegar.value = Number(last.vinegar || last.waterMl || 0) || '';
-        if (elCost) elCost.value = Number(last.costEurV || 0) || '';
+        if (elConc && last.acidConcPct !== undefined && last.acidConcPct !== null && Number(last.acidConcPct) > 0) {
+            elConc.value = Number(last.acidConcPct);
+        }
+        const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
+        const loadedCost = Math.max(Number(last.costEurV || 0), bomFloor);
+        if (elCost) elCost.value = loadedCost > 0 ? loadedCost.toFixed(2) : '';
         if (this.previewFlightEfficiency) this.previewFlightEfficiency();
         if (elHeight) elHeight.focus();
         this.notify("⚡ Último ensayo cargado. Introduce la nueva Altura H (mm).", "success");
@@ -1296,6 +1329,9 @@ Object.assign(ui, {
         }
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
+        if (f.verified && !state.user?.admin) {
+            return this.notify("🔒 Este ensayo ya fue verificado por el docente y es inmutable.", "warning");
+        }
         const bottles = (typeof BOTTLE_TYPES_DEF !== 'undefined' ? BOTTLE_TYPES_DEF : [
             "PET 1.5L Lisa Cilíndrica",
             "PET 1.5L Acanalada Reforzada",
@@ -1357,6 +1393,10 @@ Object.assign(ui, {
         if (!state.user) return;
         const co = state.data.companies?.[state.user.coId];
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) return;
+        const fPrev = (co.flightTests || []).find(x => String(x.id) === String(flightId));
+        if (fPrev && fPrev.verified && !state.user?.admin) {
+            return this.notify("🔒 Este ensayo ya fue verificado por el docente y es inmutable.", "warning");
+        }
         const elBottle = document.getElementById('edit-ft-bottle');
         const elNa = document.getElementById('edit-ft-nahco3');
         const elVin = document.getElementById('edit-ft-vinegar');
@@ -1367,11 +1407,15 @@ Object.assign(ui, {
         const vin = parseFloat(String(elVin.value || '').replace(',', '.'));
         const cost = parseFloat(String(elCost.value || '').replace(',', '.'));
         const hMm = parseFloat(String(elH.value || '').replace(',', '.'));
+        const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
         if (!Number.isFinite(na) || na <= 0 || !Number.isFinite(vin) || vin <= 0) {
             return this.notify("Masa (NaHCO3) y volumen (vinagre) deben ser mayores que cero.", "error");
         }
         if (!Number.isFinite(cost) || cost < 0.01 || cost > 1000000) {
             return this.notify("El coste del ensayo debe estar entre 0.01 y 1.000.000 €v.", "error");
+        }
+        if (bomFloor > 0 && !state.user?.admin && cost < bomFloor) {
+            return this.notify(`El coste del ensayo (${cost.toFixed(2)} €v) no puede ser inferior al coste de tu BOM (${bomFloor.toFixed(2)} €v).`, "warning");
         }
         if (!Number.isFinite(hMm) || hMm <= 0 || hMm > 500000) {
             return this.notify("La altura debe estar entre 1 y 500.000 mm.", "error");
@@ -1417,6 +1461,9 @@ Object.assign(ui, {
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) return;
         const f = (co.flightTests || []).find(x => String(x.id) === String(flightId));
         if (!f) return;
+        if (f.verified && !state.user?.admin) {
+            return this.notify("🔒 No puedes eliminar un ensayo ya verificado por el profesorado.", "warning");
+        }
         const doDelete = () => {
             if (this.acquireActionLock && !this.acquireActionLock('del-ft-' + flightId, 1000)) return;
             if (state.deleteFlightTest(state.user.coId, flightId)) {
@@ -1442,6 +1489,10 @@ Object.assign(ui, {
 
         if (!state.user?.admin && (!co.launchLicense || co.launchLicense.status !== 'APROBADA')) {
             return this.notify("⛔ Lanzamiento bloqueado: Se requiere Licencia de Lanzamiento AESA (DOC_14) tramitada por el CEO y validada por Coordinación Docente.", "error");
+        }
+        const currentBomCost = state.calculateBomCost ? state.calculateBomCost(co) : 0;
+        if (!state.user?.admin && currentBomCost <= 0) {
+            return this.notify("🔧 Antes de registrar un vuelo debes montar la lista de piezas (BOM) de tu cohete en Taller.", "warning");
         }
 
         const elBottle = document.getElementById('ft-bottle');
@@ -1492,6 +1543,10 @@ Object.assign(ui, {
             if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
             return this.notify("El coste del ensayo debe estar entre 0.01 y 1.000.000 €v.", "warning");
         }
+        if (currentBomCost > 0 && !state.user?.admin && costEurV < currentBomCost) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
+            return this.notify(`El coste del ensayo (${costEurV.toFixed(2)} €v) no puede ser inferior al coste actual de tu BOM (${currentBomCost.toFixed(2)} €v).`, "warning");
+        }
         if(heightMm <= 0 || heightMm > 500000) {
             if (this.highlightInvalidField) this.highlightInvalidField('', elHeightMm);
             return this.notify("La altura alcanzada debe ser mayor que 0 mm y como máximo 500.000 mm.", "warning");
@@ -1514,7 +1569,7 @@ Object.assign(ui, {
         const concRaw = elConc ? parseFloat(String(elConc.value || '').replace(',', '.')) : NaN;
         const h1Raw = elTrigH1 ? parseFloat(String(elTrigH1.value || '').replace(',', '.')) : NaN;
         const h2Raw = elTrigH2 ? parseFloat(String(elTrigH2.value || '').replace(',', '.')) : NaN;
-        const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : 5;
+        const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : null;
         const stoichDevPct = (typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
             ? gamification.calcStoichiometryDeviationPct(naHCO3, vinegar, acidConcPct)
             : null;
@@ -1563,6 +1618,9 @@ Object.assign(ui, {
         }
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
+        if (f.verified && !state.user?.admin) {
+            return this.notify("🔒 Este ensayo ya está verificado y su vídeo es inmutable.", "warning");
+        }
 
         const h_mm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
         const effVal = !isNaN(Number(f.efficiency)) ? Number(f.efficiency) : 0;
@@ -1598,6 +1656,9 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('save-flight-video-' + flightId, 1200)) return;
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
+        if (f.verified && !state.user?.admin) {
+            return this.notify("🔒 Este ensayo ya está verificado y su vídeo es inmutable.", "warning");
+        }
 
         const elUrl = document.getElementById('attach-flight-video-url');
         if (!elUrl) return;

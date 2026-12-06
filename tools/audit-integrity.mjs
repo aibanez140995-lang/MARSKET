@@ -297,7 +297,7 @@ function runAudit() {
         }
     }
 
-    // 3b. VALIDACIÓN DE DESPLIEGUE CDMON (sw.js STATIC_ASSETS vs tools/deploy-cdmon.mjs)
+    // 3b. VALIDACIÓN DE DESPLIEGUE CDMON (sw.js STATIC_ASSETS, gamification.php, assets, medallas y versiones)
     const swPath = path.join(ROOT, 'sw.js');
     const deployPath = path.join(ROOT, 'tools/deploy-cdmon.mjs');
     if (fs.existsSync(swPath) && fs.existsSync(deployPath)) {
@@ -311,6 +311,73 @@ function runAudit() {
             if (!inDeployRegex.test(deployContent)) {
                 report.brokenReferences.push(`DEPLOY_OMISSION: ${relAsset} (presente en sw.js pero ausente en tools/deploy-cdmon.mjs)`);
             }
+        }
+        if (!/['"]api\/gamification\.php['"]/.test(deployContent) || !fs.existsSync(path.join(ROOT, 'api/gamification.php'))) {
+            report.brokenReferences.push('DEPLOY_OMISSION: api/gamification.php faltante en disco o en tools/deploy-cdmon.mjs');
+        }
+        for (const dirRel of ['assets/cards', 'assets/medals']) {
+            const fullDir = path.join(ROOT, dirRel);
+            if (fs.existsSync(fullDir)) {
+                for (const fname of fs.readdirSync(fullDir)) {
+                    const assetRel = `${dirRel}/${fname}`;
+                    const inDeployRegex = new RegExp(`['"]${assetRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`);
+                    if (!inDeployRegex.test(deployContent)) {
+                        report.brokenReferences.push(`DEPLOY_OMISSION: ${assetRel} (presente en disco pero ausente en tools/deploy-cdmon.mjs)`);
+                    }
+                }
+            }
+        }
+
+        // 3c. PARIDAD DE 40 MEDALLAS (js/config.js <-> api/gamification.php <-> disco)
+        const cfgContent = fileContents['js/config.js'] || '';
+        const jsMedalIcons = [];
+        const jsCodes = new Set();
+        const jsMedalRegex = /\{\s*code:\s*['"]([A-Z0-9_]+)['"][^}]*?icon:\s*['"]([^'"]+)['"]/g;
+        let jm;
+        while ((jm = jsMedalRegex.exec(cfgContent)) !== null) {
+            jsCodes.add(jm[1]);
+            jsMedalIcons.push({ code: jm[1], icon: jm[2] });
+        }
+        for (const { code, icon } of jsMedalIcons) {
+            if (!fs.existsSync(path.join(ROOT, icon))) {
+                report.brokenReferences.push(`MISSING_MEDAL_ICON: ${icon} (${code})`);
+            }
+            const inDeployRegex = new RegExp(`['"]${icon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`);
+            if (!inDeployRegex.test(deployContent)) {
+                report.brokenReferences.push(`DEPLOY_OMISSION: ${icon} (${code}) ausente en tools/deploy-cdmon.mjs`);
+            }
+        }
+        const phpGamPath = path.join(ROOT, 'api/gamification.php');
+        if (fs.existsSync(phpGamPath)) {
+            const phpGamContent = fs.readFileSync(phpGamPath, 'utf8');
+            const phpCodes = new Set();
+            const phpMedalRegex = /'([A-Z]{3}_\d{2})'\s*=>\s*\['name'/g;
+            let pm;
+            while ((pm = phpMedalRegex.exec(phpGamContent)) !== null) {
+                phpCodes.add(pm[1]);
+            }
+            for (const c of jsCodes) {
+                if (!phpCodes.has(c)) report.brokenReferences.push(`MEDAL_DRIFT_PHP_MISSING: ${c}`);
+            }
+            for (const c of phpCodes) {
+                if (!jsCodes.has(c)) report.brokenReferences.push(`MEDAL_DRIFT_JS_MISSING: ${c}`);
+            }
+            if (jsCodes.size !== 40 || phpCodes.size !== 40) {
+                report.brokenReferences.push(`MEDAL_COUNT_MISMATCH: JS=${jsCodes.size}, PHP=${phpCodes.size}`);
+            }
+        }
+
+        // 3d. PARIDAD DE VERSIÓN EN LOS 5 ARCHIVOS
+        const appVerMatch = cfgContent.match(/const APP_VERSION\s*=\s*["']([^"']+)["']/);
+        if (appVerMatch) {
+            const v = appVerMatch[1];
+            const idxHtml = fileContents['index.html'] || '';
+            const htaccess = fs.existsSync(path.join(ROOT, '.htaccess')) ? fs.readFileSync(path.join(ROOT, '.htaccess'), 'utf8') : '';
+            const apiIdx = fs.existsSync(path.join(ROOT, 'api/index.php')) ? fs.readFileSync(path.join(ROOT, 'api/index.php'), 'utf8') : '';
+            if (!idxHtml.includes(`v${v}`)) report.brokenReferences.push(`VERSION_MISMATCH: index.html no contiene v${v}`);
+            if (!swContent.includes(`marsket-cache-v${v}`)) report.brokenReferences.push(`VERSION_MISMATCH: sw.js CACHE_NAME no es marsket-cache-v${v}`);
+            if (!htaccess.includes(`v${v}`)) report.brokenReferences.push(`VERSION_MISMATCH: .htaccess no contiene v${v}`);
+            if (!apiIdx.includes(`v${v}`)) report.brokenReferences.push(`VERSION_MISMATCH: api/index.php no contiene v${v}`);
         }
     }
 

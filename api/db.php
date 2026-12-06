@@ -1,6 +1,6 @@
 <?php
 // api/db.php
-// Capa de Persistencia SQLite3 (PDO) en modo WAL para Hosting CDMON (v2.0.113)
+// Capa de Persistencia SQLite3 (PDO) en modo WAL para Hosting CDMON (v2.0.114)
 
 declare(strict_types=1);
 
@@ -261,6 +261,7 @@ function getDatabaseConnection(): PDO {
                 article_id TEXT NOT NULL,
                 company_id TEXT NOT NULL,
                 role TEXT NOT NULL,
+                phase TEXT NOT NULL DEFAULT 'II',
                 read_at INTEGER NOT NULL,
                 PRIMARY KEY (article_id, company_id, role)
             );
@@ -274,6 +275,14 @@ function getDatabaseConnection(): PDO {
             );
         ");
         $pdo->exec("PRAGMA user_version = 1133;");
+    }
+
+    if ($isNewDb || $userVersion < 1140) {
+        try {
+            $pdo->exec("ALTER TABLE orbita_reads ADD COLUMN phase TEXT NOT NULL DEFAULT 'II'");
+        } catch (\Throwable $e) {}
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_orbita_reads_co_phase ON orbita_reads(company_id, phase);");
+        $pdo->exec("PRAGMA user_version = 1140;");
     }
 
     return $pdo;
