@@ -255,7 +255,9 @@ Object.assign(ui, {
         const netOpCosts = (opCosts && typeof opCosts.net === 'number') ? opCosts.net : ((typeof opCosts === 'number') ? opCosts : grossCosts);
         const sponsorTierLabel = co.sponsorAwarded ? (co.sponsorData?.tier || co.sponsorAwarded || 'SPONSOR') : null;
 
+        const brentPillOrders = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const kpisHtml = `
+        ${brentPillOrders ? `<div class="mb-3 flex justify-end">${brentPillOrders}</div>` : ''}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-green text-center">
                 <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Saldo Disponible</span>
@@ -413,6 +415,13 @@ Object.assign(ui, {
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-xs font-black uppercase px-2 py-0.5 border ${stBadge}">${this.escapeHTML(stLabel)}</span>
                                     ${(isApproved && order.partialExecuted) ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded">🟡 Recepción Parcial en Curso</span>` : ''}
+                                    ${(!isB2B && isPending && Number(order.priceLockUntil || 0) > 0) ? (() => {
+                                        const isExpired = Date.now() > Number(order.priceLockUntil);
+                                        const untilLabel = new Date(Number(order.priceLockUntil)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                                        return isExpired
+                                            ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 rounded">⚠️ Bloqueo 72h caducado (se actualizará al aprobar)</span>`
+                                            : `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 rounded">🔒 Precio congelado hasta ${this.escapeHTML(untilLabel)}</span>`;
+                                    })() : ''}
                                 </div>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">${isB2B ? 'Orden B2B #' : 'Orden #'}${this.escapeHTML(order.id)}</h4>
                                 </div>
@@ -843,6 +852,13 @@ Object.assign(ui, {
         if (!co || !co.cart || co.cart.length === 0) {
             return this.showModal("Carrito de la compra", "<p class='text-slate-300 text-xs sm:text-sm'>El carrito de la compra está vacío.</p>", "");
         }
+        if (typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice) {
+            const catMapChk = new Map((state.data?.catalog || []).map(c => [String(c.id), c]));
+            co.cart.forEach(cIt => {
+                const defIt = catMapChk.get(String(cIt.id));
+                if (defIt) cIt.price = gamification.getEffectiveCatalogPrice(defIt, state.data?.config, co, co.id);
+            });
+        }
 
         let total = 0;
         let html = `<div id="cart-modal-items" class="max-h-60 overflow-y-auto mb-4 border-b border-mars-border pb-2 space-y-2 pr-1">`;
@@ -914,7 +930,7 @@ Object.assign(ui, {
         this.showModal("Carrito de la compra (I+D)", html, actions);
     },
 
-    confirmCart(total) {
+    async confirmCart(total) {
         const elUrl = document.getElementById('order-drive-url');
         if (!elUrl) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-cart-perm-check')) return;
@@ -939,37 +955,23 @@ Object.assign(ui, {
         const btnCart = document.getElementById('btn-transmit-cart');
         if (btnCart) btnCart.disabled = true;
 
-        co.orders = co.orders || [];
-        const computedTotal = co.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0);
-        const orderNum = ui.getNextOrderNumber ? ui.getNextOrderNumber(co) : String(Date.now()).slice(-3);
-        const nowTs = Date.now();
-        const newOrder = {
-            id: orderNum,
-            type: 'B2C_ORDER',
-            items: JSON.parse(JSON.stringify(co.cart)),
-            total: computedTotal,
-            driveUrl: driveUrl,
-            status: 'PENDIENTE_FINANZAS',
-            date: new Date().toLocaleString(),
-            timestamp: nowTs,
-            updatedAt: nowTs
-        };
-
-        co.orders.unshift(newOrder);
-        co.cart = [];
-        co.cartUpdatedAt = Date.now();
-        this._lastOrderDriveUrl = '';
-        
-        ui.pushNotification(state.user.coId, 'FINANZAS', `Nueva orden #${newOrder.id} (${computedTotal.toFixed(2)} €v) recibida de I+D. Requiere validación urgente.`, 'warning', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-        telemetry.log("ORDEN ENVIADA", `I+D generó orden #${newOrder.id}`);
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.closeModal();
-        this.notify(`✅ Orden #${newOrder.id} transmitida al Departamento Financiero.`, "success");
-        this.render();
+        if (typeof state.executeAction === 'function') {
+            const itemsPayload = co.cart.map(it => ({ id: it.id, qty: Math.max(1, Number(it.qty) || 1) }));
+            const res = await state.executeAction('CREATE_B2C_ORDER', { items: itemsPayload, driveUrl });
+            if (res && res.success) {
+                this._lastOrderDriveUrl = '';
+                this.closeModal();
+                this.notify("✅ Orden transmitida a Finanzas con precio oficial sellado en servidor.", "success");
+                this.render();
+            } else {
+                if (btnCart) btnCart.disabled = false;
+                this.notify("❌ " + (res?.message || res?.error || "No se pudo crear la orden."), "error");
+            }
+            return;
+        }
     },
 
-    approveOrder(oid, skipLowBalanceConfirm = false) {
+    async approveOrder(oid, skipLowBalanceConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return this.notify("Solo Finanzas puede aprobar órdenes.", "warning");
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
@@ -1002,18 +1004,18 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-order-' + order.id, 1500)) return;
 
-        order.status = 'APROBADO_FINANZAS';
-        order.approvedAt = Date.now();
-        order.updatedAt = Date.now();
-        ui.pushNotification(state.user.coId, 'TECNICO', `Finanzas ha APROBADO la orden #${order.id} (${order.total.toFixed(2)} €v). Ya está en Logística.`, 'success', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-        ui.pushNotification(state.user.coId, 'OPERACIONES_IA', `Nueva orden #${order.id} aprobada lista para ensamblaje físico.`, 'info', { view: 'cart', anchorId: 'ops-orders-tracking-panel' });
-        
-        telemetry.log("ORDEN APROBADA", `Finanzas aprobó orden #${order.id} por ${order.total}€v`);
-        co.updatedAt = Date.now();
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`✅ Orden #${order.id} aprobada. Pasa a Logística de Despliegue Físico.`, "success");
-        this.render();
+        if (typeof state.executeAction === 'function') {
+            const res = await state.executeAction('APPROVE_B2C_ORDER', { orderId: order.id });
+            if (res && res.success) {
+                const updOrd = state.data.companies?.[state.user.coId]?.orders?.find(o => String(o.id) === String(order.id));
+                const repricedMsg = updOrd?.repricedOnExpiry ? ` (bloqueo 72h caducado: actualizado a ${Number(updOrd.total).toFixed(2)} €v)` : '';
+                this.notify(`✅ Orden #${order.id} aprobada${repricedMsg}. Pasa a Logística de Despliegue Físico.`, "success");
+                this.render();
+            } else {
+                this.notify("❌ " + (res?.message || res?.error || "Error al aprobar orden."), "error");
+            }
+            return;
+        }
     },
 
     rejectOrder(oid) {
@@ -1909,7 +1911,7 @@ Object.assign(ui, {
         return this.confirmReviewOrderFinanzas(orderId, { ...pending, confirmLowBal: true });
     },
 
-    confirmReviewOrderFinanzas(orderId, precomputed = null) {
+    async confirmReviewOrderFinanzas(orderId, precomputed = null) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return;
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -1921,6 +1923,7 @@ Object.assign(ui, {
         if (!order || order.status !== 'PENDIENTE_FINANZAS') return;
 
         let approvedItems = precomputed ? precomputed.approvedItems : [];
+        let approvedIndices = precomputed ? precomputed.approvedIndices : [];
         let rejectedItems = precomputed ? precomputed.rejectedItems : [];
         let newTotal = precomputed ? precomputed.newTotal : 0;
         let partialDriveUrl = precomputed ? precomputed.partialDriveUrl : null;
@@ -1930,6 +1933,7 @@ Object.assign(ui, {
                 const cb = document.getElementById(`order-item-cb-${idx}`);
                 if (cb && cb.checked) {
                     approvedItems.push(it);
+                    approvedIndices.push(idx);
                     newTotal += (Number(it.price) || 0) * (Number(it.qty) || 1);
                 } else {
                     rejectedItems.push(it);
@@ -1957,7 +1961,7 @@ Object.assign(ui, {
             const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
             const freeAfter = freeBal - newTotal;
             if (freeAfter <= 0) {
-                this._pendingFinReview = { orderId, approvedItems, rejectedItems, newTotal, partialDriveUrl };
+                this._pendingFinReview = { orderId, approvedItems, approvedIndices, rejectedItems, newTotal, partialDriveUrl };
                 const warnEl = document.getElementById('fin-lowbal-inline-confirm');
                 const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar esta orden (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (riesgo de Números Rojos).`;
                 if (warnEl) {
@@ -1979,31 +1983,25 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-review-' + orderId, 1500)) return;
 
-        order.items = approvedItems;
-        order.total = newTotal;
-        order.status = 'APROBADO_FINANZAS';
-        if (rejectedItems.length > 0) {
-            order.rejectedItems = rejectedItems;
-            order.partialApproval = true;
-            order.responseDriveUrl = partialDriveUrl;
+        if (typeof state.executeAction === 'function') {
+            const payloadApp = { orderId: order.id };
+            if (Array.isArray(approvedIndices) && approvedIndices.length > 0 && approvedIndices.length < (order.items || []).length) {
+                payloadApp.approvedIndices = approvedIndices;
+                if (partialDriveUrl) payloadApp.partialDriveUrl = partialDriveUrl;
+            }
+            const resApp = await state.executeAction('APPROVE_B2C_ORDER', payloadApp);
+            if (resApp && resApp.success) {
+                const updOrd = state.data.companies?.[coId]?.orders?.find(o => String(o.id) === String(order.id));
+                const finalTot = Number(updOrd?.total ?? newTotal);
+                const repricedMsg = updOrd?.repricedOnExpiry ? ' (bloqueo 72h caducado: precio actualizado al Brent vigente)' : '';
+                this.closeModal();
+                this.notify(`✅ Orden #${order.id} autorizada (${finalTot.toFixed(2)} €v)${repricedMsg}. Pasa a Operaciones.`, "success");
+                this.render();
+            } else {
+                this.notify("❌ " + (resApp?.message || resApp?.error || "Error al autorizar orden."), "error");
+            }
+            return;
         }
-        const nowTs = Date.now();
-        order.approvedAt = nowTs;
-        order.updatedAt = nowTs;
-        co.updatedAt = nowTs;
-
-        if (rejectedItems.length > 0) {
-            ui.pushNotification(coId, 'TECNICO', `⚠️ Finanzas ha APROBADO PARCIALMENTE la orden #${order.id} (${newTotal.toFixed(2)} €v). Partidas denegadas justificadas en Docs.`, 'warning', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-        } else {
-            ui.pushNotification(coId, 'TECNICO', `✅ Finanzas ha APROBADO la orden #${order.id} (${newTotal.toFixed(2)} €v). Ya está en Logística.`, 'success', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-        }
-        ui.pushNotification(coId, 'OPERACIONES_IA', `📦 Orden #${order.id} autorizada por Finanzas (${newTotal.toFixed(2)} €v) lista para compra física y ensamble.`, 'info', { view: 'cart', anchorId: 'ops-orders-tracking-panel' });
-
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        this.closeModal();
-        this.notify(`✅ Orden #${order.id} autorizada (${newTotal.toFixed(2)} €v). Pasa a Operaciones.`, "success");
         this.render();
     },
 

@@ -2193,6 +2193,35 @@ Object.assign(ui, {
         this.notify("Logo eliminado.", "info");
     },
 
+    renderOrbitaBrentBlock(lang) {
+        if (typeof gamification === 'undefined' || !gamification.getBrentInfo) return '';
+        const isVip = state.user && state.user.role === 'VIP_READER';
+        const co = (!isVip && !state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const cid = co?.id || state.user?.coId || '';
+        const info = isVip
+            ? (state.data?.config?.featureFlags?.brent === 'all' ? gamification.getBrentInfo(state.data?.config, null, '') : { active: false })
+            : gamification.getBrentInfo(state.data?.config, co, cid);
+        if (!info.active) return '';
+        const sign = info.deltaPct > 0 ? '+' : '';
+        const nextSess = gamification.getNextBrentSessionLabel ? gamification.getNextBrentSessionLabel() : 'L/X/V 08:00';
+        const svg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 95) : '';
+        return `
+        <div class="bg-[#0f172a] text-white border-2 border-[#111111] p-4 rounded-sm space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2">
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
+                    <h4 class="font-orbita-serif font-black text-base text-white">${lang === 'EN' ? 'Aerospace Supply Market' : 'Mercado de Suministros B2C'}</h4>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
+                    <span><strong>${info.currentUsd.toFixed(2)} $/bbl</strong></span>
+                    <span class="px-2 py-0.5 rounded font-bold ${info.deltaPct > 0 ? 'bg-rose-900 text-rose-200' : (info.deltaPct < 0 ? 'bg-emerald-900 text-emerald-200' : 'bg-slate-800 text-cyan-200')}">${sign}${info.deltaPct.toFixed(1)}%</span>
+                    <span class="text-slate-300 text-[11px]">${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}</span>
+                </div>
+            </div>
+            ${svg}
+        </div>`;
+    },
+
     generateWeeklyOrbitaDraft() {
         if (!this.isNewsCoordinator()) return this.notify("Solo Coordinación puede generar el borrador semanal.", "error");
         const promoList = Object.entries(state.data?.companies || {})
@@ -2740,6 +2769,7 @@ Object.assign(ui, {
             </header>
 
             ${contestShowcaseHtml ? `<div class="bg-[#0b1120] text-white p-4 border border-stone-400">${contestShowcaseHtml}</div>` : ''}
+            ${activeTab === 'portada' ? this.renderOrbitaBrentBlock(lang) : ''}
 
             ${activeTab === 'portada' ? `
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">

@@ -1,9 +1,9 @@
 // js/gamification.js
-// --- MOTOR DE GAMIFICACIÓN, INTERRUPTORES, DISPLAY DE CARTAS Y CÁLCULOS CIENTÍFICOS (v2.0.115) ---
+// --- MOTOR DE GAMIFICACIÓN, INTERRUPTORES, BRENT, DISPLAY DE CARTAS Y CÁLCULOS CIENTÍFICOS (v2.0.116) ---
 
 const gamification = {
     FEATURE_MODES: ['off', 'test', 'all'],
-    IMPLEMENTED_FEATURES: ['medals', 'cards', 'league'],
+    IMPLEMENTED_FEATURES: ['medals', 'cards', 'league', 'brent'],
 
     isTestCompany(co, cid = '') {
         if (!co && !cid) return false;
@@ -169,5 +169,111 @@ const gamification = {
         if (v >= 65) return { color: '#10b981', cls: 'bg-emerald-400', label: 'Sólido' };
         if (v >= 45) return { color: '#00f0ff', cls: 'bg-mars-cyan', label: 'Orbital' };
         return { color: '#f59e0b', cls: 'bg-amber-500', label: 'Alerta' };
+    },
+
+    isCustomOrIdCatalogItem(item) {
+        if (!item) return false;
+        const id = String(item.id || '').toUpperCase();
+        const cat = String(item.category || '').toUpperCase();
+        const orig = String(item.origin || '').toUpperCase();
+        const name = String(item.name || '').toUpperCase();
+        return id.startsWith('CUST-') || cat === 'EXTERNO' || cat === 'I+D' || cat === 'I+D LOCAL'
+            || orig.includes('I+D') || name.startsWith('[ESP]') || Boolean(item.exclusiveFor)
+            || Boolean(item.isCustom) || Boolean(item.isSpecial);
+    },
+
+    getBrentInfo(config, co = null, cid = '') {
+        const flagOn = this.isFeatureEnabled('brent', config, co, cid);
+        const b = (config && config.brent && typeof config.brent === 'object') ? config.brent : {};
+        const enabled = Boolean(b.enabled);
+        const baseUsd = Number(b.baseUsd) || 0;
+        const currentUsd = Number(b.currentUsd) || 0;
+        const mode = b.mode === 'full' ? 'full' : 'capped15';
+        const history = Array.isArray(b.history) ? b.history : [];
+        let minUsd = currentUsd > 0 ? currentUsd : 0;
+        let maxUsd = currentUsd > 0 ? currentUsd : 0;
+        history.forEach(h => {
+            const p = Number(h && h.usd) || 0;
+            if (p <= 0) return;
+            if (minUsd <= 0 || p < minUsd) minUsd = p;
+            if (p > maxUsd) maxUsd = p;
+        });
+        const active = Boolean(flagOn && enabled && baseUsd > 0 && currentUsd > 0);
+        const rawDeltaPct = active ? ((currentUsd - baseUsd) / baseUsd) * 100 : 0;
+        const deltaPct = active
+            ? (mode === 'capped15' ? Math.max(-15, Math.min(15, rawDeltaPct)) : Math.max(-80, Math.min(200, rawDeltaPct)))
+            : 0;
+        const multiplier = active ? Math.max(0.20, 1 + (deltaPct / 100)) : 1;
+        return {
+            active,
+            flagOn,
+            enabled,
+            mode,
+            baseUsd: Math.round(baseUsd * 100) / 100,
+            currentUsd: Math.round(currentUsd * 100) / 100,
+            rawDeltaPct: Math.round(rawDeltaPct * 100) / 100,
+            deltaPct: Math.round(deltaPct * 100) / 100,
+            multiplier,
+            minUsd: Math.round(minUsd * 100) / 100,
+            maxUsd: Math.round(maxUsd * 100) / 100,
+            history,
+            sessionKey: String(b.sessionKey || ''),
+            updatedAt: Number(b.updatedAt || 0)
+        };
+    },
+
+    getEffectiveCatalogPrice(item, config, co = null, cid = '') {
+        const basePrice = Math.max(0, Number(item && item.price) || 0);
+        const info = this.getBrentInfo(config, co, cid);
+        if (!info.active || this.isCustomOrIdCatalogItem(item)) return basePrice;
+        return Math.max(1, Math.round(basePrice * info.multiplier));
+    },
+
+    getNextBrentSessionLabel() {
+        const now = new Date();
+        const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+        for (let add = 0; add <= 7; add++) {
+            const d = new Date(now.getTime() + add * 86400000);
+            const dow = d.getDay();
+            if (dow === 1 || dow === 3 || dow === 5) {
+                if (add === 0 && d.getHours() >= 8) continue;
+                return `${names[dow]} 08:00`;
+            }
+        }
+        return 'L/X/V 08:00';
+    },
+
+    renderBrentChartSvg(history, baseUsd = 0, heightPx = 110) {
+        const pts = (Array.isArray(history) ? history : []).filter(h => h && Number(h.usd) > 0).slice(-30);
+        if (pts.length === 0) {
+            return `<div class="text-center text-[11px] font-mono text-slate-400 py-4">Sin sesiones registradas todavía.</div>`;
+        }
+        const vals = pts.map(p => Number(p.usd));
+        const allVals = baseUsd > 0 ? [...vals, baseUsd] : vals;
+        let minV = Math.min(...allVals);
+        let maxV = Math.max(...allVals);
+        if (maxV - minV < 1) { minV -= 1; maxV += 1; }
+        const w = 320;
+        const h = Number(heightPx) || 110;
+        const padX = 12;
+        const padY = 12;
+        const innerW = w - padX * 2;
+        const innerH = h - padY * 2;
+        const toX = (idx) => pts.length === 1 ? w / 2 : padX + (idx / (pts.length - 1)) * innerW;
+        const toY = (v) => padY + innerH - ((v - minV) / (maxV - minV)) * innerH;
+        const polyPts = pts.map((p, i) => `${toX(i).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ');
+        const baseY = baseUsd > 0 ? toY(baseUsd) : null;
+        const lastPt = pts[pts.length - 1];
+        const lastX = toX(pts.length - 1);
+        const lastY = toY(Number(lastPt.usd));
+        return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible" role="img" aria-label="Evolución Índice Brent">
+            ${baseY !== null ? `<line x1="${padX}" y1="${baseY.toFixed(1)}" x2="${w - padX}" y2="${baseY.toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1" />` : ''}
+            ${pts.length > 1 ? `<polyline fill="none" stroke="#00f0ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}" />` : ''}
+            ${pts.map((p, i) => `<circle cx="${toX(i).toFixed(1)}" cy="${toY(Number(p.usd)).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : 2.5}" fill="${i === pts.length - 1 ? '#fbbf24' : '#00f0ff'}" />`).join('')}
+            <text x="${padX}" y="10" fill="#94a3b8" font-size="9" font-family="monospace">Máx ${maxV.toFixed(2)} $</text>
+            <text x="${padX}" y="${h - 2}" fill="#94a3b8" font-size="9" font-family="monospace">Mín ${minV.toFixed(2)} $</text>
+            <text x="${Math.min(w - 58, Math.max(padX, lastX - 18)).toFixed(1)}" y="${Math.max(12, lastY - 8).toFixed(1)}" fill="#fbbf24" font-size="10" font-weight="bold" font-family="monospace">${Number(lastPt.usd).toFixed(2)} $</text>
+        </svg>`;
     }
 };

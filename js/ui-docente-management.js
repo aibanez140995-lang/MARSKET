@@ -1355,6 +1355,201 @@ Object.assign(ui, {
         }
     },
 
+    renderBrentAndDividendsAdminPanel() {
+        const brent = state.data?.config?.brent || {};
+        const enabled = Boolean(brent.enabled);
+        const mode = brent.mode === 'full' ? 'full' : 'capped15';
+        const curUsd = Number(brent.currentUsd) > 0 ? Number(brent.currentUsd).toFixed(2) : '';
+        const baseUsd = Number(brent.baseUsd) > 0 ? Number(brent.baseUsd).toFixed(2) : '';
+        const info = (typeof gamification !== 'undefined' && gamification.getBrentInfo)
+            ? gamification.getBrentInfo(state.data?.config, { isTestCompany: true, classGroup: 'TEST' }, 'sandbox_master')
+            : { active: false, deltaPct: 0, history: [] };
+        const svg = (typeof gamification !== 'undefined' && gamification.renderBrentChartSvg)
+            ? gamification.renderBrentChartSvg(brent.history || [], Number(brent.baseUsd || 0), 95)
+            : '';
+
+        const divP2 = state.data?.dividendHistory?.phase2 || null;
+        const divScale = Array.isArray(divP2?.scale) ? divP2.scale : [100, 65, 35];
+
+        return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-amber-400 space-y-4">
+                <div class="flex flex-wrap justify-between items-start gap-2 border-b border-mars-border pb-2.5">
+                    <div>
+                        <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold">🛢️ Índice Energético Brent (L/X/V · 08:00)</h3>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Actualiza el catálogo B2C oficial con bloqueo 72h en pedidos. Solo Coordinación consulta/edita el barril.</p>
+                    </div>
+                    <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${enabled ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${enabled ? 'ACTIVO' : 'PAUSADO'}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Precio Actual ($/bbl)</label>
+                        <input type="number" step="0.01" min="10" max="500" id="admin-brent-current" value="${this.escapeAttr(curUsd)}" placeholder="Ej: 74.50" class="min-h-[44px] w-full bg-black border border-slate-700 px-3 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Base 0 % ($/bbl)</label>
+                        <input type="number" step="0.01" min="10" max="500" id="admin-brent-base" value="${this.escapeAttr(baseUsd)}" placeholder="Ej: 72.00" class="min-h-[44px] w-full bg-black border border-slate-700 px-3 text-white font-mono">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Modo de Oscilación</label>
+                        <select id="admin-brent-mode" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                            <option value="capped15" ${mode === 'capped15' ? 'selected' : ''}>±15 % Acotado (Defecto)</option>
+                            <option value="full" ${mode === 'full' ? 'selected' : ''}>100 % Proporcional</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado del Índice</label>
+                        <select id="admin-brent-enabled" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                            <option value="1" ${enabled ? 'selected' : ''}>🟢 Activado</option>
+                            <option value="0" ${!enabled ? 'selected' : ''}>🔴 Pausado (0 %)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="ui.refreshBrentAdmin('fetch')" class="min-h-[44px] flex-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase px-3 py-2 rounded transition-colors">🔄 Consultar Brent</button>
+                    <button type="button" onclick="ui.refreshBrentAdmin('manual')" class="min-h-[44px] flex-1 bg-amber-400 text-black hover:bg-white font-black text-xs uppercase px-3 py-2 rounded transition-colors">💾 Guardar Brent</button>
+                </div>
+                <div class="p-2.5 bg-slate-950 border border-slate-800 rounded">
+                    <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                        <span>Sesión: ${this.escapeHTML(brent.sessionKey || '--')}</span>
+                        <span>Impacto efectivo: ${info.deltaPct > 0 ? '+' : ''}${Number(info.deltaPct || 0).toFixed(1)}%</span>
+                    </div>
+                    ${svg}
+                </div>
+            </div>
+
+            <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-emerald-400 space-y-4">
+                <div class="flex flex-wrap justify-between items-start gap-2 border-b border-mars-border pb-2.5">
+                    <div>
+                        <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold">💶 Dividendos de Liga · Cierre Fase II</h3>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Reparto por clase (A–F, sin TEST) con desempate por mejor E verificada. Congela el IGE final para Fase III.</p>
+                    </div>
+                    <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${divP2 ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${divP2 ? 'REPARTIDO' : 'PENDIENTE'}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">1.º (€v, máx 100)</label>
+                        <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">2.º (€v, máx 100)</label>
+                        <input type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 65)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">3.º (€v, máx 100)</label>
+                        <input type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 35)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                    </div>
+                </div>
+                ${divP2 ? `
+                    <div class="p-3 bg-emerald-950/30 border border-emerald-500/40 rounded text-xs text-emerald-200 font-mono">
+                        ✅ Dividendos Fase II ya repartidos el ${this.escapeHTML(new Date(divP2.distributedAt).toLocaleString('es-ES'))} (${(divP2.awards || []).length} empresas premiadas).
+                    </div>
+                ` : `
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="ui.previewPhase2Dividends()" class="min-h-[44px] flex-1 bg-slate-800 border border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold text-xs uppercase px-3 py-2 rounded transition-colors">👁️ Previsualizar Reparto</button>
+                    </div>
+                    <div id="dividends-preview-box" class="hidden space-y-2"></div>
+                `}
+            </div>
+        </div>`;
+    },
+
+    async refreshBrentAdmin(actionType = 'manual') {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const curEl = document.getElementById('admin-brent-current');
+        const baseEl = document.getElementById('admin-brent-base');
+        const modeEl = document.getElementById('admin-brent-mode');
+        const enEl = document.getElementById('admin-brent-enabled');
+        const payload = {
+            action: actionType,
+            mode: modeEl ? modeEl.value : 'capped15',
+            enabled: enEl ? (enEl.value === '1') : true
+        };
+        if (actionType !== 'fetch') {
+            if (curEl && curEl.value) payload.currentUsd = Number(curEl.value);
+            if (baseEl && baseEl.value) payload.baseUsd = Number(baseEl.value);
+        }
+        try {
+            const headers = {
+                'Content-Type': 'application/json',
+                'X-Marsket-Auth': state.user?.authToken || ''
+            };
+            if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+                const tk = auth.getSessionToken();
+                if (tk) headers['Authorization'] = `Bearer ${tk}`;
+            }
+            const res = await fetch('/api/brent/refresh', { method: 'POST', headers, body: JSON.stringify(payload) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return this.notify("❌ " + (data.message || data.error || "Error actualizando Brent."), "error");
+            await state.fetchFromCloud(true);
+            this.render();
+            if (data.warning) this.notify("⚠️ " + data.warning, "warning");
+            else this.notify(`✅ Índice Brent actualizado (${Number(data.brent?.currentUsd || 0).toFixed(2)} $/bbl).`, "success");
+        } catch (e) {
+            this.notify("❌ Error de red al consultar Brent.", "error");
+        }
+    },
+
+    async previewPhase2Dividends() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const scale = [
+            Number(document.getElementById('div-scale-1')?.value ?? 100),
+            Number(document.getElementById('div-scale-2')?.value ?? 65),
+            Number(document.getElementById('div-scale-3')?.value ?? 35)
+        ];
+        try {
+            const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': state.user?.authToken || '' };
+            if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+                const tk = auth.getSessionToken();
+                if (tk) headers['Authorization'] = `Bearer ${tk}`;
+            }
+            const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'preview', scale }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return this.notify("❌ " + (data.message || "Error al previsualizar dividendos."), "error");
+            const box = document.getElementById('dividends-preview-box');
+            if (!box) return;
+            const rows = (data.awards || []).map(a =>
+                `<div class="flex justify-between text-[11px] font-mono py-1 border-b border-slate-800">
+                    <span class="text-white">Clase ${this.escapeHTML(a.classGroup)} #${a.rank} · <strong>${this.escapeHTML(a.name)}</strong> (IGE ${Number(a.ige).toFixed(1)})</span>
+                    <span class="text-emerald-400 font-bold">+${a.amount} €v</span>
+                </div>`
+            ).join('') || '<p class="text-xs text-slate-400">Sin empresas elegibles.</p>';
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div class="max-h-44 overflow-y-auto bg-black/70 border border-slate-700 p-2.5 rounded">${rows}</div>
+                ${(data.awards || []).length > 0 ? `<button type="button" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors">💶 Ejecutar Reparto Oficial</button>` : ''}
+            `;
+        } catch (e) {
+            this.notify("❌ Error de red al previsualizar dividendos.", "error");
+        }
+    },
+
+    async executePhase2Dividends() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const scale = [
+            Number(document.getElementById('div-scale-1')?.value ?? 100),
+            Number(document.getElementById('div-scale-2')?.value ?? 65),
+            Number(document.getElementById('div-scale-3')?.value ?? 35)
+        ];
+        try {
+            const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': state.user?.authToken || '' };
+            if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+                const tk = auth.getSessionToken();
+                if (tk) headers['Authorization'] = `Bearer ${tk}`;
+            }
+            const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'execute', scale }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return this.notify("❌ " + (data.message || data.error || "No se pudo ejecutar el reparto."), "error");
+            await state.fetchFromCloud(true);
+            this.render();
+            this.notify(`✅ Dividendos Fase II repartidos a ${(data.awards || []).length} startups.`, "success");
+        } catch (e) {
+            this.notify("❌ Error de red al ejecutar reparto de dividendos.", "error");
+        }
+    },
+
     renderAdminSettings() {
         const isCoord = state.user && state.user.role && state.user.role.startsWith('COORD');
         const dl = state.data.config.deadlines || {};
@@ -1466,6 +1661,7 @@ Object.assign(ui, {
         <div class="space-y-6">
             <input type="file" id="cronograma-rubric-csv-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.handleCronogramaCsvUpload(this)">
             ${isCoord && typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''}
+            ${isCoord && typeof this.renderBrentAndDividendsAdminPanel === 'function' ? this.renderBrentAndDividendsAdminPanel() : ''}
             ${isCoord && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">

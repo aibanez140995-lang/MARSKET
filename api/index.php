@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.115
+// Versión: v2.0.116
 
 declare(strict_types=1);
 
@@ -162,7 +162,7 @@ function rollbackQuietly(PDO $pdo): void {
 
 function normalizeCompanyDictsForJson(&$co): void {
     if (!is_array($co)) return;
-    foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles', 'contractWindowOverrides', 'achievements'] as $dictKey) {
+    foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles', 'contractWindowOverrides', 'achievements', 'dividendHistory'] as $dictKey) {
         if (!isset($co[$dictKey]) || !is_array($co[$dictKey]) || count($co[$dictKey]) === 0) {
             $co[$dictKey] = new \stdClass();
         }
@@ -1415,6 +1415,143 @@ try {
     }
 
     // -------------------------------------------------------------------------
+    // A0d. ENDPOINT ATÓMICO: POST /api/brent/refresh (Solo Coordinación)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'brent/refresh') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized']) || empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Solo Coordinación puede gestionar el Índice Brent.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = json_decode((string)$rawInput, true) ?? [];
+        $bAction = strtolower(trim((string)($body['action'] ?? 'config')));
+        $fetchedUsd = null;
+        $fetchSource = 'manual';
+        $fetchWarning = null;
+
+        // Consulta externa SIEMPRE fuera de transacción SQLite (timeout <= 3s)
+        if ($bAction === 'fetch') {
+            if (function_exists('curl_init')) {
+                $ch = curl_init('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1d&interval=1d');
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 3,
+                    CURLOPT_CONNECTTIMEOUT => 2,
+                    CURLOPT_USERAGENT => 'MARS-KET-OS/2.0',
+                    CURLOPT_FOLLOWLOCATION => false
+                ]);
+                $respBody = curl_exec($ch);
+                $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+                if (is_string($respBody) && $httpCode === 200) {
+                    $yJson = json_decode($respBody, true);
+                    $priceCandidate = $yJson['chart']['result'][0]['meta']['regularMarketPrice'] ?? null;
+                    if (is_numeric($priceCandidate) && (float)$priceCandidate >= 30.0 && (float)$priceCandidate <= 250.0) {
+                        $fetchedUsd = round((float)$priceCandidate, 2);
+                        $fetchSource = 'yahoo';
+                    }
+                }
+            }
+            if ($fetchedUsd === null) {
+                $fetchWarning = 'No se pudo obtener la cotización automática desde Yahoo Finance; introduce o ajusta el precio manualmente.';
+            }
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt->fetch();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+        $brent = is_array($currentState['config']['brent'] ?? null) ? $currentState['config']['brent'] : [];
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $sessionKey = getBrentSessionKeyServer($nowMs);
+
+        if ($fetchedUsd !== null) {
+            $brent['currentUsd'] = $fetchedUsd;
+            if (empty($brent['baseUsd']) || (float)$brent['baseUsd'] <= 0) {
+                $brent['baseUsd'] = $fetchedUsd;
+            }
+        }
+        if (isset($body['currentUsd']) && is_numeric($body['currentUsd'])) {
+            $u = round((float)$body['currentUsd'], 2);
+            if ($u >= 10.0 && $u <= 500.0) $brent['currentUsd'] = $u;
+        }
+        if (isset($body['baseUsd']) && is_numeric($body['baseUsd'])) {
+            $bu = round((float)$body['baseUsd'], 2);
+            if ($bu >= 10.0 && $bu <= 500.0) $brent['baseUsd'] = $bu;
+        }
+        if (isset($body['mode'])) {
+            $brent['mode'] = ($body['mode'] === 'full') ? 'full' : 'capped15';
+        } elseif (empty($brent['mode'])) {
+            $brent['mode'] = 'capped15';
+        }
+        if (array_key_exists('enabled', $body)) {
+            $brent['enabled'] = !empty($body['enabled']);
+            if ($brent['enabled'] && (empty($brent['baseUsd']) || (float)$brent['baseUsd'] <= 0) && !empty($brent['currentUsd'])) {
+                $brent['baseUsd'] = (float)$brent['currentUsd'];
+            }
+        }
+
+        $brent['sessionKey'] = $sessionKey;
+        $brent['updatedAt'] = $nowMs;
+        $brent['source'] = $fetchedUsd !== null ? $fetchSource : (string)($brent['source'] ?? 'manual');
+
+        $curU = (float)($brent['currentUsd'] ?? 0);
+        if ($curU > 0) {
+            $hist = is_array($brent['history'] ?? null) ? $brent['history'] : [];
+            $foundIdx = null;
+            foreach ($hist as $idx => $hItem) {
+                if (is_array($hItem) && (string)($hItem['sessionKey'] ?? '') === $sessionKey) {
+                    $foundIdx = $idx;
+                    break;
+                }
+            }
+            $entry = [
+                'sessionKey' => $sessionKey,
+                'usd' => $curU,
+                'source' => $brent['source'],
+                'updatedAt' => $nowMs
+            ];
+            if ($foundIdx !== null) $hist[$foundIdx] = $entry;
+            else $hist[] = $entry;
+            if (count($hist) > 120) {
+                $hist = array_slice($hist, -120);
+            }
+            $brent['history'] = array_values($hist);
+        }
+
+        $currentState['config']['brent'] = $brent;
+        $currentState['config']['updatedAt'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+
+        $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+            ->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        syncStateMeta($pdo, $currentState);
+        commitTx($pdo);
+
+        echo json_encode([
+            'success' => true,
+            'ok' => true,
+            'brent' => $brent,
+            'warning' => $fetchWarning,
+            'version' => $currentState['version'],
+            'configUpdatedAt' => $nowMs
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
     // A. ENDPOINT: /api/state
     // -------------------------------------------------------------------------
     if ($endpoint === 'state') {
@@ -1640,6 +1777,7 @@ try {
                             'phase' => $decoded['config']['phase'] ?? 'I',
                             'updatedAt' => $decoded['config']['updatedAt'] ?? 0,
                             'featureFlags' => $ffRaw,
+                            'brent' => ($ffRaw['brent'] === 'all' && is_array($decoded['config']['brent'] ?? null)) ? $decoded['config']['brent'] : null,
                             'orbita' => [
                                 'currentEditionNumber' => (int)($decoded['config']['orbita']['currentEditionNumber'] ?? 0)
                             ]
@@ -2516,7 +2654,7 @@ try {
                 if (isset($currentState['catalog'])) {
                     $payload['catalog'] = $currentState['catalog'];
                 }
-                foreach (['pressReleases', 'finalContest', 'telemetry', 'loginStats', 'securityIncidents', 'recordHistory'] as $globalROKey) {
+                foreach (['pressReleases', 'finalContest', 'telemetry', 'loginStats', 'securityIncidents', 'recordHistory', 'dividendHistory'] as $globalROKey) {
                     if (isset($currentState[$globalROKey])) {
                         $payload[$globalROKey] = $currentState[$globalROKey];
                     }
@@ -2673,6 +2811,44 @@ try {
                                     if (is_array($iFt)) unset($iFt['verified'], $iFt['verifiedAt'], $iFt['verifiedBy'], $iFt['heightVerifiedMm'], $iFt['trigValidated'], $iFt['costVerifiedEurV'], $iFt['bomCostAtVerifyEurV']);
                                 }
                                 unset($iFt);
+                            }
+                            // Blindaje de pedidos B2C (precios, bloqueo 72h y estado aprobado sellados por servidor)
+                            $srvOrdersById = [];
+                            foreach (($otherCo['orders'] ?? []) as $sOrd) {
+                                if (is_array($sOrd) && isset($sOrd['id'])) {
+                                    $srvOrdersById[(string)$sOrd['id']] = $sOrd;
+                                }
+                            }
+                            if (isset($incCo['orders']) && is_array($incCo['orders'])) {
+                                $cleanOrders = [];
+                                foreach ($incCo['orders'] as $iOrd) {
+                                    if (!is_array($iOrd)) continue;
+                                    $oid = (string)($iOrd['id'] ?? '');
+                                    $sOrdMatch = ($oid !== '' && isset($srvOrdersById[$oid])) ? $srvOrdersById[$oid] : null;
+                                    if ($sOrdMatch && ($sOrdMatch['type'] ?? '') === 'B2C_ORDER') {
+                                        foreach (['items', 'total', 'lockedPriceEv', 'priceLockUntil', 'brentEligible', 'brentSessionKey', 'brentUsd', 'brentDeltaPct', 'brentMode', 'brentAtPhaseMin', 'brentSavingsVsMaxPct', 'brentHistoryCount', 'repricedOnExpiry', 'approvedAt'] as $bKey) {
+                                            if (array_key_exists($bKey, $sOrdMatch)) $iOrd[$bKey] = $sOrdMatch[$bKey];
+                                            else unset($iOrd[$bKey]);
+                                        }
+                                        if (in_array((string)($sOrdMatch['status'] ?? ''), ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO'], true)) {
+                                            $iOrd['status'] = $sOrdMatch['status'];
+                                        } elseif ((string)($iOrd['status'] ?? '') === 'APROBADO_FINANZAS') {
+                                            $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
+                                        }
+                                        $cleanOrders[] = $iOrd;
+                                    } elseif (!$sOrdMatch && ($iOrd['type'] ?? '') === 'B2C_ORDER') {
+                                        // Rechazar creación de B2C_ORDER vía POST /api/state (debe pasar por CREATE_B2C_ORDER)
+                                        continue;
+                                    } else {
+                                        $cleanOrders[] = $iOrd;
+                                    }
+                                }
+                                $incCo['orders'] = $cleanOrders;
+                            }
+                            if (isset($otherCo['dividendHistory'])) {
+                                $incCo['dividendHistory'] = $otherCo['dividendHistory'];
+                            } else {
+                                unset($incCo['dividendHistory']);
                             }
                             // Blindar ledger y balance de alumno: asientos previos inmutables, solo nuevas salidas (delta < 0) y saldo recalculado en servidor
                             $srvLedger = is_array($otherCo['ledger'] ?? null) ? $otherCo['ledger'] : [];
@@ -4338,6 +4514,271 @@ try {
                 ]);
                 break;
 
+            case 'CREATE_B2C_ORDER':
+                if ($effectiveRole !== 'TECNICO' && empty($auth['isCoordinator'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo el Departamento Técnico (I+D) puede enviar pedidos al carrito.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $curBalCreate = $calcBalance($co['ledger'] ?? []);
+                if ($curBalCreate <= 0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'BANKRUPT', 'message' => 'Empresa bloqueada en números rojos (saldo <= 0 €v).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $rawItems = is_array($inner['items'] ?? null) ? $inner['items'] : [];
+                $driveUrlOrd = trim((string)($inner['driveUrl'] ?? ''));
+                if (count($rawItems) === 0 || $driveUrlOrd === '' || !isValidDriveUrlServer($driveUrlOrd)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_B2C_ORDER', 'message' => 'El pedido requiere partidas válidas y enlace oficial de Google Drive (DOC_9).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $stRowB2c = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                $stateB2c = ($stRowB2c && !empty($stRowB2c['data'])) ? json_decode($stRowB2c['data'], true) : [];
+                if (!is_array($stateB2c)) $stateB2c = [];
+                $brentInfoCreate = getEffectiveBrentMultiplierServer($stateB2c, $co, $cid);
+                if (!empty($brentInfoCreate['active'])) {
+                    $activeLocks = 0;
+                    foreach (($co['orders'] ?? []) as $exOrd) {
+                        if (!is_array($exOrd)) continue;
+                        if (($exOrd['status'] ?? '') === 'PENDIENTE_FINANZAS' && (int)($exOrd['priceLockUntil'] ?? 0) > $now) {
+                            $activeLocks++;
+                        }
+                    }
+                    if ($activeLocks >= 2) {
+                        rollbackQuietly($pdo);
+                        http_response_code(409);
+                        echo json_encode(['error' => 'MAX_LOCKED_ORDERS', 'message' => 'Máximo 2 pedidos pendientes con precio Brent bloqueado (72h) simultáneamente.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+                $catalogById = [];
+                foreach (($stateB2c['catalog'] ?? []) as $catIt) {
+                    if (is_array($catIt) && isset($catIt['id'])) {
+                        $catalogById[(string)$catIt['id']] = $catIt;
+                    }
+                }
+                $verifiedItems = [];
+                $computedTotal = 0.0;
+                $hasBrentIndexedItem = false;
+                foreach ($rawItems as $rIt) {
+                    if (!is_array($rIt) || empty($rIt['id'])) continue;
+                    $itId = (string)$rIt['id'];
+                    $catDef = $catalogById[$itId] ?? null;
+                    if (!$catDef) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'CATALOG_ITEM_NOT_FOUND', 'message' => 'Artículo no encontrado en catálogo oficial: ' . $itId], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if (!empty($catDef['exclusiveFor']) && (string)$catDef['exclusiveFor'] !== $cid) {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'FORBIDDEN_EXCLUSIVE_ITEM', 'message' => 'Material exclusivo de otra startup: ' . $itId], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if (!isCustomOrIdCatalogItemServer($catDef)) {
+                        $hasBrentIndexedItem = true;
+                    }
+                    $qtyOrd = max(1, min(100, (int)($rIt['qty'] ?? 1)));
+                    $unitPrice = getEffectiveCatalogPriceServer($catDef, $brentInfoCreate);
+                    $itCopy = $catDef;
+                    $itCopy['qty'] = $qtyOrd;
+                    $itCopy['basePrice'] = (float)($catDef['price'] ?? $unitPrice);
+                    $itCopy['price'] = $unitPrice;
+                    $verifiedItems[] = $itCopy;
+                    $computedTotal += ($unitPrice * $qtyOrd);
+                }
+                if (count($verifiedItems) === 0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'EMPTY_ITEMS', 'message' => 'No hay artículos válidos en el pedido.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $co['orders'] = is_array($co['orders'] ?? null) ? $co['orders'] : [];
+                $maxOrdNum = 0;
+                foreach ($co['orders'] as $eo) {
+                    if (is_array($eo) && preg_match('/^(\d+)$/', (string)($eo['id'] ?? ''), $mOrd)) {
+                        $maxOrdNum = max($maxOrdNum, (int)$mOrd[1]);
+                    }
+                }
+                $ordId = trim((string)($inner['orderId'] ?? ''));
+                if ($ordId === '') $ordId = str_pad((string)($maxOrdNum + 1), 3, '0', STR_PAD_LEFT);
+                $lockUntil = !empty($brentInfoCreate['active']) ? ($now + (72 * 3600 * 1000)) : 0;
+                $newB2cOrder = [
+                    'id' => $ordId,
+                    'type' => 'B2C_ORDER',
+                    'items' => $verifiedItems,
+                    'total' => round($computedTotal, 2),
+                    'lockedPriceEv' => round($computedTotal, 2),
+                    'priceLockUntil' => $lockUntil,
+                    'brentSessionKey' => $brentInfoCreate['sessionKey'] ?? null,
+                    'brentUsd' => $brentInfoCreate['currentUsd'] ?? null,
+                    'brentDeltaPct' => $brentInfoCreate['deltaPct'] ?? 0,
+                    'brentMode' => $brentInfoCreate['mode'] ?? 'capped15',
+                    'brentEligible' => $hasBrentIndexedItem,
+                    'brentAtPhaseMin' => ($hasBrentIndexedItem && !empty($brentInfoCreate['isAtPhaseMin'])),
+                    'brentSavingsVsMaxPct' => $hasBrentIndexedItem ? (float)($brentInfoCreate['savingsVsMaxPct'] ?? 0) : 0.0,
+                    'brentHistoryCount' => (int)($brentInfoCreate['historyCount'] ?? 0),
+                    'driveUrl' => $driveUrlOrd,
+                    'status' => 'PENDIENTE_FINANZAS',
+                    'date' => date('d/m/Y, H:i:s'),
+                    'timestamp' => $now,
+                    'updatedAt' => $now
+                ];
+                array_unshift($co['orders'], $newB2cOrder);
+                $co['cart'] = [];
+                $co['cartUpdatedAt'] = $now;
+                $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                array_unshift($co['notifications'], [
+                    'id' => 'N-' . $now . '-' . mt_rand(100, 999),
+                    'role' => 'FINANZAS',
+                    'message' => 'Nueva orden #' . $ordId . ' (' . number_format($computedTotal, 2, '.', '') . ' €v) recibida de I+D. Requiere validación urgente.',
+                    'type' => 'warning',
+                    'date' => date('H:i'),
+                    'read' => false,
+                    'action' => ['view' => 'orders', 'filter' => 'EN_PROCESO', 'dept' => 'TECNICO']
+                ]);
+                break;
+
+            case 'APPROVE_B2C_ORDER':
+                if ($effectiveRole !== 'FINANZAS' && empty($auth['isCoordinator'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo Finanzas puede aprobar órdenes.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $curBalApp = $calcBalance($co['ledger'] ?? []);
+                if ($curBalApp <= 0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'BANKRUPT', 'message' => 'Empresa bloqueada en números rojos (saldo <= 0 €v).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $targetOid = trim((string)($inner['orderId'] ?? ''));
+                $co['orders'] = is_array($co['orders'] ?? null) ? $co['orders'] : [];
+                $ordIdx = null;
+                foreach ($co['orders'] as $idxO => $oItem) {
+                    if (is_array($oItem) && (string)($oItem['id'] ?? '') === $targetOid) {
+                        $ordIdx = $idxO;
+                        break;
+                    }
+                }
+                if ($ordIdx === null || ($co['orders'][$ordIdx]['status'] ?? '') !== 'PENDIENTE_FINANZAS') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ORDER_NOT_PENDING', 'message' => 'La orden no existe o ya no está pendiente de Finanzas.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $ordRef = &$co['orders'][$ordIdx];
+                $origItems = is_array($ordRef['items'] ?? null) ? $ordRef['items'] : [];
+                $approvedIndicesRaw = $inner['approvedIndices'] ?? null;
+                if (is_array($approvedIndicesRaw) && count($approvedIndicesRaw) > 0) {
+                    $idxSet = [];
+                    foreach ($approvedIndicesRaw as $ai) {
+                        if (is_numeric($ai)) $idxSet[(int)$ai] = true;
+                    }
+                    $keptItems = [];
+                    $rejItems = [];
+                    foreach ($origItems as $oIdx => $oIt) {
+                        if (isset($idxSet[$oIdx])) $keptItems[] = $oIt;
+                        else $rejItems[] = $oIt;
+                    }
+                    if (count($keptItems) === 0) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'NO_APPROVED_ITEMS', 'message' => 'Debes seleccionar al menos una partida para aprobar.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $ordRef['items'] = $keptItems;
+                    if (count($rejItems) > 0) {
+                        $ordRef['rejectedItems'] = $rejItems;
+                        $ordRef['partialApproval'] = true;
+                        $pUrl = trim((string)($inner['partialDriveUrl'] ?? ''));
+                        if ($pUrl !== '' && isValidDriveUrlServer($pUrl)) {
+                            $ordRef['responseDriveUrl'] = $pUrl;
+                        }
+                    }
+                }
+                $stRowApp = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                $stateApp = ($stRowApp && !empty($stRowApp['data'])) ? json_decode($stRowApp['data'], true) : [];
+                if (!is_array($stateApp)) $stateApp = [];
+                $brentInfoApp = getEffectiveBrentMultiplierServer($stateApp, $co, $cid);
+                $lockUntilApp = (int)($ordRef['priceLockUntil'] ?? 0);
+                if (!empty($brentInfoApp['active']) && ($lockUntilApp === 0 || $now > $lockUntilApp)) {
+                    $catMapApp = [];
+                    foreach (($stateApp['catalog'] ?? []) as $catIt) {
+                        if (is_array($catIt) && isset($catIt['id'])) $catMapApp[(string)$catIt['id']] = $catIt;
+                    }
+                    $newTot = 0.0;
+                    $hasBrentIndexedItemApp = false;
+                    foreach (($ordRef['items'] ?? []) as &$oIt) {
+                        if (!is_array($oIt)) continue;
+                        $catMatch = isset($oIt['id']) ? ($catMapApp[(string)$oIt['id']] ?? $oIt) : $oIt;
+                        if (!isCustomOrIdCatalogItemServer($catMatch)) {
+                            $hasBrentIndexedItemApp = true;
+                        }
+                        $uPr = getEffectiveCatalogPriceServer($catMatch, $brentInfoApp);
+                        $oIt['price'] = $uPr;
+                        $newTot += $uPr * max(1, (int)($oIt['qty'] ?? 1));
+                    }
+                    unset($oIt);
+                    $ordRef['total'] = round($newTot, 2);
+                    $ordRef['lockedPriceEv'] = round($newTot, 2);
+                    $ordRef['repricedOnExpiry'] = ($lockUntilApp > 0);
+                    $ordRef['brentSessionKey'] = $brentInfoApp['sessionKey'] ?? null;
+                    $ordRef['brentUsd'] = $brentInfoApp['currentUsd'] ?? null;
+                    $ordRef['brentDeltaPct'] = $brentInfoApp['deltaPct'] ?? 0;
+                    $ordRef['brentMode'] = $brentInfoApp['mode'] ?? 'capped15';
+                    $ordRef['brentEligible'] = $hasBrentIndexedItemApp;
+                    $ordRef['brentAtPhaseMin'] = ($hasBrentIndexedItemApp && !empty($brentInfoApp['isAtPhaseMin']));
+                    $ordRef['brentSavingsVsMaxPct'] = $hasBrentIndexedItemApp ? (float)($brentInfoApp['savingsVsMaxPct'] ?? 0) : 0.0;
+                    $ordRef['brentHistoryCount'] = (int)($brentInfoApp['historyCount'] ?? 0);
+                } else {
+                    // Recalcular total de las partidas aprobadas (ej. aprobación parcial)
+                    $sumApproved = 0.0;
+                    foreach (($ordRef['items'] ?? []) as $aIt) {
+                        if (is_array($aIt)) {
+                            $sumApproved += ((float)($aIt['price'] ?? 0)) * max(1, (int)($aIt['qty'] ?? 1));
+                        }
+                    }
+                    $ordRef['total'] = round($sumApproved, 2);
+                }
+                $ordTotalFinal = (float)($ordRef['total'] ?? 0);
+                if ($curBalApp < $ordTotalFinal) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Fondos virtuales insuficientes en el saldo corporativo para autorizar esta orden.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $ordRef['status'] = 'APROBADO_FINANZAS';
+                $ordRef['approvedAt'] = $now;
+                $ordRef['updatedAt'] = $now;
+                unset($ordRef);
+                $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                array_unshift($co['notifications'], [
+                    'id' => 'N-' . $now . '-T' . mt_rand(10, 99),
+                    'role' => 'TECNICO',
+                    'message' => 'Finanzas ha APROBADO la orden #' . $targetOid . ' (' . number_format($ordTotalFinal, 2, '.', '') . ' €v). Ya está en Logística.',
+                    'type' => 'success',
+                    'date' => date('H:i'),
+                    'read' => false,
+                    'action' => ['view' => 'orders', 'filter' => 'EN_PROCESO', 'dept' => 'TECNICO']
+                ]);
+                array_unshift($co['notifications'], [
+                    'id' => 'N-' . $now . '-O' . mt_rand(10, 99),
+                    'role' => 'OPERACIONES_IA',
+                    'message' => 'Nueva orden #' . $targetOid . ' aprobada lista para ensamblaje físico.',
+                    'type' => 'info',
+                    'date' => date('H:i'),
+                    'read' => false,
+                    'action' => ['view' => 'cart', 'anchorId' => 'ops-orders-tracking-panel']
+                ]);
+                break;
+
             case 'RECORD_REAL_SPEND':
             case 'EXECUTE_PHYSICAL_ORDER':
                 if ($effectiveRole !== 'OPERACIONES_IA' && empty($auth['isAdmin']) && empty($auth['isCoordinator'])) {
@@ -4358,6 +4799,13 @@ try {
                     $chargeEurV = 0.0;
                     foreach ($co['orders'] as &$ord) {
                         if ((string)($ord['id'] ?? '') === (string)($inner['orderId'])) {
+                            $ordStCheck = strtoupper((string)($ord['status'] ?? ''));
+                            if (!in_array($ordStCheck, ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO'], true)) {
+                                rollbackQuietly($pdo);
+                                http_response_code(409);
+                                echo json_encode(['error' => 'ORDER_NOT_APPROVED', 'message' => 'La orden requiere aprobación previa de Finanzas antes de recepcionarse en taller.'], JSON_UNESCAPED_UNICODE);
+                                exit;
+                            }
                             $itemsArr = is_array($ord['items'] ?? null) ? $ord['items'] : [];
                             $allDone = true;
                             foreach ($itemsArr as $idx => &$it) {
@@ -5398,7 +5846,7 @@ try {
 
         $unlockedAchievements = [];
         $stolenAchievements = [];
-        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND'];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND'];
         $fullStateSaved = false;
 
         if (in_array($action, $evalTriggers, true)) {
@@ -6113,6 +6561,7 @@ try {
                 $co['sanctions'] = [];
                 $co['revokedSanctionIds'] = [];
                 $co['crisisAlerts'] = [];
+                $co['dividendHistory'] = new \stdClass();
                 $co['bom'] = [];
                 $co['deletedFlightTestIds'] = [];
                 $co['achievements'] = new \stdClass();
@@ -6151,6 +6600,7 @@ try {
             $currentState['deletedPendingCustomIds'] = [];
             $currentState['dismissedNotificationIds'] = [];
             $currentState['recordHistory'] = [];
+            $currentState['dividendHistory'] = new \stdClass();
             $currentState['telemetry'] = ['totalLogins' => 0, 'sessions' => []];
             $currentState['finalContest'] = [
                 'finalists' => new \stdClass(),
@@ -6195,6 +6645,235 @@ try {
 
         http_response_code(405);
         echo json_encode(['error' => 'Method Not Allowed']);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // E1b. ENDPOINT ATÓMICO: /api/admin/distribute-dividends (Solo Coordinación)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'admin/distribute-dividends') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede repartir dividendos de Liga.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = json_decode((string)$rawInput, true) ?? [];
+        $dAction = strtolower(trim((string)($body['action'] ?? 'preview')));
+        $scaleRaw = is_array($body['scale'] ?? null) ? $body['scale'] : [100, 65, 35];
+        $scale = [];
+        for ($si = 0; $si < 3; $si++) {
+            $scale[] = max(0, min(100, (int)round((float)($scaleRaw[$si] ?? 0))));
+        }
+
+        $computeDivPlan = function (\PDO $pdo, array $st, array $scaleArr): array {
+            $allM = computeAllCardMetricsServer($pdo, $st);
+            $byClass = [];
+            $finalIgeMap = [];
+            foreach (($st['companies'] ?? []) as $cId => $cObj) {
+                if (!is_array($cObj) || isTestCompanyArr($cObj, (string)$cId)) continue;
+                $m = $allM[(string)$cId]['public'] ?? null;
+                if (!$m) continue;
+                $cls = strtoupper(trim((string)($cObj['classGroup'] ?? 'A')));
+                $finalIgeMap[(string)$cId] = (float)($m['ige'] ?? 0);
+                $byClass[$cls][] = [
+                    'cid' => (string)$cId,
+                    'name' => (string)($cObj['name'] ?? strtoupper((string)$cId)),
+                    'classGroup' => $cls,
+                    'ige' => (float)($m['ige'] ?? 0),
+                    'bestE' => (float)($m['bestE'] ?? 0),
+                    'maxHeightMm' => (float)($m['maxHeightMm'] ?? 0)
+                ];
+            }
+            $awards = [];
+            ksort($byClass);
+            foreach ($byClass as $cls => $list) {
+                usort($list, function ($a, $b) {
+                    if ($a['ige'] !== $b['ige']) return $b['ige'] <=> $a['ige'];
+                    if ($a['bestE'] !== $b['bestE']) return $b['bestE'] <=> $a['bestE'];
+                    if ($a['maxHeightMm'] !== $b['maxHeightMm']) return $b['maxHeightMm'] <=> $a['maxHeightMm'];
+                    return strcmp($a['name'], $b['name']);
+                });
+                $n = count($list);
+                $idx = 0;
+                while ($idx < $n && $idx < 3) {
+                    $tieEnd = $idx + 1;
+                    while ($tieEnd < $n
+                        && $list[$tieEnd]['ige'] === $list[$idx]['ige']
+                        && $list[$tieEnd]['bestE'] === $list[$idx]['bestE']
+                        && $list[$tieEnd]['maxHeightMm'] === $list[$idx]['maxHeightMm']) {
+                        $tieEnd++;
+                    }
+                    $tieCount = $tieEnd - $idx;
+                    $pool = 0;
+                    for ($k = $idx; $k < min(3, $tieEnd); $k++) {
+                        $pool += (int)($scaleArr[$k] ?? 0);
+                    }
+                    $eachAmt = $tieCount > 0 ? (int)round($pool / $tieCount) : 0;
+                    if ($eachAmt > 0) {
+                        for ($k = $idx; $k < $tieEnd; $k++) {
+                            $awards[] = [
+                                'cid' => $list[$k]['cid'],
+                                'name' => $list[$k]['name'],
+                                'classGroup' => $cls,
+                                'rank' => $idx + 1,
+                                'ige' => $list[$k]['ige'],
+                                'bestE' => $list[$k]['bestE'],
+                                'amount' => $eachAmt
+                            ];
+                        }
+                    }
+                    $idx = $tieEnd;
+                }
+            }
+            return ['awards' => $awards, 'phase2FinalIge' => $finalIgeMap];
+        };
+
+        if ($dAction === 'preview') {
+            $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+            $row = $stmt->fetch();
+            $currentState = $row ? json_decode($row['data'], true) : [];
+            if (!is_array($currentState)) $currentState = [];
+            $plan = $computeDivPlan($pdo, $currentState, $scale);
+            echo json_encode([
+                'success' => true,
+                'alreadyDistributed' => !empty($currentState['dividendHistory']['phase2']['distributedAt']),
+                'existing' => $currentState['dividendHistory']['phase2'] ?? null,
+                'scale' => $scale,
+                'awards' => $plan['awards']
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($dAction !== 'execute') {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_ACTION']);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt->fetch();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        if (!empty($currentState['dividendHistory']['phase2']['distributedAt'])) {
+            rollbackQuietly($pdo);
+            http_response_code(409);
+            echo json_encode(['error' => 'ALREADY_DISTRIBUTED', 'message' => 'Los dividendos de Fase II ya fueron repartidos anteriormente.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $plan = $computeDivPlan($pdo, $currentState, $scale);
+        $nowMs = (int)round(microtime(true) * 1000);
+        $nowIso = getMadridDateTime($nowMs)->format('c');
+        $awardsByCid = [];
+        $modifiedCids = [];
+        $calcBalFn = function ($ledger): float {
+            $b = 2400.0;
+            if (!is_array($ledger)) return $b;
+            foreach ($ledger as $tx) {
+                if (is_array($tx)) $b += (float)($tx['delta'] ?? 0);
+            }
+            return round($b, 2);
+        };
+
+        foreach ($plan['awards'] as $aw) {
+            $aCid = $aw['cid'];
+            $amt = (int)$aw['amount'];
+            if ($amt <= 0 || !isset($currentState['companies'][$aCid]) || !is_array($currentState['companies'][$aCid])) continue;
+            $coRef = &$currentState['companies'][$aCid];
+            $txId = 'DIV-F2-' . $aCid;
+            $coRef['ledger'] = is_array($coRef['ledger'] ?? null) ? $coRef['ledger'] : [];
+            $alreadyTx = false;
+            foreach ($coRef['ledger'] as $tx) {
+                if (is_array($tx) && (($tx['id'] ?? '') === $txId || ($tx['tx_id'] ?? '') === $txId)) {
+                    $alreadyTx = true;
+                    break;
+                }
+            }
+            if (!$alreadyTx) {
+                array_unshift($coRef['ledger'], [
+                    'id' => $txId,
+                    'tx_id' => $txId,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'concept' => 'Dividendo Liga Fase II (#' . $aw['rank'] . ' Clase ' . $aw['classGroup'] . ')',
+                    'dept' => 'FINANZAS',
+                    'delta' => $amt,
+                    'timestamp' => $nowMs
+                ]);
+                $coRef['balance'] = $calcBalFn($coRef['ledger']);
+            }
+            $coRef['dividendHistory'] = is_array($coRef['dividendHistory'] ?? null) ? $coRef['dividendHistory'] : [];
+            $coRef['dividendHistory']['phase2'] = [
+                'amount' => $amt,
+                'rank' => $aw['rank'],
+                'classGroup' => $aw['classGroup'],
+                'ige' => $aw['ige'],
+                'distributedAt' => $nowIso
+            ];
+            $coRef['notifications'] = is_array($coRef['notifications'] ?? null) ? $coRef['notifications'] : [];
+            array_unshift($coRef['notifications'], [
+                'id' => 'N-' . $nowMs . '-DIV-' . $aCid,
+                'role' => 'FINANZAS',
+                'message' => '💶 ¡Dividendo Liga Fase II recibido! +' . $amt . ' €v por puesto #' . $aw['rank'] . ' en Clase ' . $aw['classGroup'] . '.',
+                'type' => 'success',
+                'date' => date('H:i'),
+                'read' => false,
+                'action' => ['view' => 'contracts']
+            ]);
+            // Conceder FIN_02 (repetible por fase II) si Medallas y Liga están activas
+            if (isFeatureEnabledServer('medals', $currentState, $coRef, $aCid) && isFeatureEnabledServer('league', $currentState, $coRef, $aCid)) {
+                grantAchievementToCompany($coRef, 'FIN_02', 'II', ['rank' => $aw['rank'], 'amount' => $amt], true, null, $nowIso);
+            }
+            $coRef['updatedAt'] = $nowMs;
+            unset($coRef);
+            $awardsByCid[$aCid] = $aw;
+            $modifiedCids[] = $aCid;
+        }
+
+        $currentState['dividendHistory'] = is_array($currentState['dividendHistory'] ?? null) ? $currentState['dividendHistory'] : [];
+        $currentState['dividendHistory']['phase2'] = [
+            'distributedAt' => $nowIso,
+            'distributedBy' => (string)($auth['teacherKey'] ?? 'COORD'),
+            'scale' => $scale,
+            'awards' => $plan['awards'],
+            'phase2FinalIge' => $plan['phase2FinalIge']
+        ];
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+
+        $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+            ->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        syncStateMeta($pdo, $currentState);
+
+        if (count($modifiedCids) > 0) {
+            $coDivStmt = $pdo->prepare("
+                INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
+                VALUES (:cid, :data, COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :upd)
+            ");
+            foreach ($modifiedCids as $mCid) {
+                $coDivStmt->execute([
+                    ':cid' => $mCid,
+                    ':data' => json_encode($currentState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':upd' => $nowMs
+                ]);
+            }
+        }
+        commitTx($pdo);
+
+        echo json_encode([
+            'success' => true,
+            'distributedAt' => $nowIso,
+            'awards' => $plan['awards'],
+            'version' => $currentState['version']
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

@@ -37,15 +37,24 @@ Object.assign(ui, {
         const canBuy = this.getEffectiveRole() === 'TECNICO' && !state.user?.admin;
         
         const freeBalMkt = (co && state.getFreeVirtualBalance) ? state.getFreeVirtualBalance(co) : Number(co?.balance || 0);
+        if (co && Array.isArray(co.cart) && typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice) {
+            const catMapMkt = new Map((state.data?.catalog || []).map(c => [String(c.id), c]));
+            co.cart.forEach(cIt => {
+                const defIt = catMapMkt.get(String(cIt.id));
+                if (defIt) cIt.price = gamification.getEffectiveCatalogPrice(defIt, state.data?.config, co, co.id);
+            });
+        }
         const cartArrMkt = co?.cart || [];
         const cartTotalEurV = cartArrMkt.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
         const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_DOCENTE').length;
+        const brentPillMkt = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const stickyMarketBarHtml = co ? `
         <div class="sm:sticky sm:top-0 z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
             <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
                 <span class="px-2 py-1 rounded-sm border ${freeBalMkt <= 0 ? 'bg-red-950/70 border-red-500 text-red-300 font-bold' : 'bg-mars-green/10 border-mars-green/40 text-mars-green font-bold'}">
                     Saldo libre: ${freeBalMkt.toFixed(2)} €v
                 </span>
+                ${brentPillMkt}
                 ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">💡 Conseguir fondos ➔</button>` : ''}
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -155,6 +164,11 @@ Object.assign(ui, {
                 const hasCatImg = Boolean(item.imageUrl && /^(https?:\/\/|data:image\/|\/api\/media\/)/i.test(item.imageUrl));
                 const catImgSrc = hasCatImg ? (this.getNewsImageSrc ? this.getNewsImageSrc(item.imageUrl) : item.imageUrl) : '';
                 const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
+                const baseCatPrice = Number(item.price) || 0;
+                const effCatPrice = (typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice)
+                    ? gamification.getEffectiveCatalogPrice(item, state.data?.config, co, co?.id || '')
+                    : baseCatPrice;
+                const priceChangedByBrent = Math.abs(effCatPrice - baseCatPrice) >= 0.01;
                 return `
                 <div class="catalog-item bg-slate-900 border border-slate-700 p-4 hover:border-mars-cyan/60 transition-colors h-full flex flex-col justify-between" data-search="${this.escapeHTML((item.name + ' ' + item.id + ' ' + (item.category || '')).toLowerCase())}">
                     <div>
@@ -163,7 +177,10 @@ Object.assign(ui, {
                                 <span class="font-mono text-slate-300 text-xs">${this.escapeHTML(item.id)}</span>
                                 <span data-catalog-cart-badge="${this.escapeHTML(item.id)}" class="${inCartQty > 0 ? '' : 'hidden '}px-1.5 py-0.5 text-[10px] font-mono font-black bg-mars-cyan/20 border border-mars-cyan text-mars-cyan rounded">En carrito: x${inCartQty}</span>
                             </div>
-                            <span class="text-mars-green font-mono font-bold text-sm">${Number(item.price).toFixed(2)} €v</span>
+                            <div class="text-right shrink-0">
+                                ${priceChangedByBrent ? `<span class="text-[10px] font-mono text-slate-400 line-through block">${baseCatPrice.toFixed(2)} €v</span>` : ''}
+                                <span class="text-mars-green font-mono font-bold text-sm">${effCatPrice.toFixed(2)} €v</span>
+                            </div>
                         </div>
                         ${hasCatImg ? `
                             <div class="w-full h-28 bg-black/70 border border-slate-800 mb-2.5 overflow-hidden flex items-center justify-center rounded-sm">
@@ -369,11 +386,18 @@ Object.assign(ui, {
         const itemDef = state.data.catalog.find(i => i.id === itemId);
         if(!itemDef) return;
         const addQty = Math.max(1, Math.min(100, parseInt(qty, 10) || 1));
+        const effPrice = (typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice)
+            ? gamification.getEffectiveCatalogPrice(itemDef, state.data?.config, co, co.id)
+            : Number(itemDef.price || 0);
 
         co.cart = co.cart || [];
         const exist = co.cart.find(i => i.id === itemId);
-        if (exist) { exist.qty = (Number(exist.qty) || 0) + addQty; } 
-        else { co.cart.push({ ...itemDef, qty: addQty }); }
+        if (exist) {
+            exist.qty = (Number(exist.qty) || 0) + addQty;
+            exist.price = effPrice;
+        } else {
+            co.cart.push({ ...itemDef, price: effPrice, qty: addQty });
+        }
         co.cartUpdatedAt = Date.now();
 
         state.save(state.user.coId);

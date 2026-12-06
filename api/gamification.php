@@ -1,10 +1,10 @@
 <?php
 // api/gamification.php
-// Motor de Gamificación, Liga IGE, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.115)
+// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.116)
 
 declare(strict_types=1);
 
-const IMPLEMENTED_FEATURES_SERVER = ['medals', 'cards', 'league'];
+const IMPLEMENTED_FEATURES_SERVER = ['medals', 'cards', 'league', 'brent'];
 
 const DELIVERABLE_TO_RUBRIC_MAP = [
     'preliminaryReport' => ['FYQ', 'c1'],
@@ -135,6 +135,96 @@ function getActiveAchievementCodesServer(array $state, array $co, string $cid): 
         }
     }
     return $active;
+}
+
+function isCustomOrIdCatalogItemServer(array $item): bool {
+    $id = strtoupper(trim((string)($item['id'] ?? '')));
+    $cat = strtoupper(trim((string)($item['category'] ?? '')));
+    $orig = strtoupper(trim((string)($item['origin'] ?? '')));
+    $name = strtoupper(trim((string)($item['name'] ?? '')));
+    return strpos($id, 'CUST-') === 0
+        || $cat === 'EXTERNO'
+        || $cat === 'I+D'
+        || $cat === 'I+D LOCAL'
+        || strpos($orig, 'I+D') !== false
+        || strpos($name, '[ESP]') === 0
+        || !empty($item['exclusiveFor'])
+        || !empty($item['isCustom'])
+        || !empty($item['isSpecial']);
+}
+
+function getBrentSessionKeyServer(?int $nowMs = null): string {
+    $dt = getMadridDateTime($nowMs);
+    $dow = (int)$dt->format('N'); // 1=Lun .. 7=Dom
+    $hour = (int)$dt->format('G');
+    // Sesiones oficiales: Lunes (1), Miércoles (3), Viernes (5) a las 08:00 Europe/Madrid
+    $cursor = clone $dt;
+    if (!in_array($dow, [1, 3, 5], true) || $hour < 8) {
+        $cursor->modify('-1 day');
+        while (!in_array((int)$cursor->format('N'), [1, 3, 5], true)) {
+            $cursor->modify('-1 day');
+        }
+    }
+    return $cursor->format('Y-m-d');
+}
+
+function getEffectiveBrentMultiplierServer(array $state, ?array $co = null, string $cid = ''): array {
+    $brent = is_array($state['config']['brent'] ?? null) ? $state['config']['brent'] : [];
+    $flagOn = isFeatureEnabledServer('brent', $state, $co, $cid);
+    $enabled = !empty($brent['enabled']);
+    $baseUsd = (float)($brent['baseUsd'] ?? 0);
+    $currentUsd = (float)($brent['currentUsd'] ?? 0);
+    $mode = (($brent['mode'] ?? 'capped15') === 'full') ? 'full' : 'capped15';
+    $history = is_array($brent['history'] ?? null) ? $brent['history'] : [];
+
+    $minUsd = $currentUsd > 0 ? $currentUsd : 0.0;
+    $maxUsd = $currentUsd > 0 ? $currentUsd : 0.0;
+    foreach ($history as $hRow) {
+        if (!is_array($hRow)) continue;
+        $p = (float)($hRow['usd'] ?? 0);
+        if ($p <= 0) continue;
+        if ($minUsd <= 0 || $p < $minUsd) $minUsd = $p;
+        if ($p > $maxUsd) $maxUsd = $p;
+    }
+
+    $active = ($flagOn && $enabled && $baseUsd > 0.0 && $currentUsd > 0.0);
+    $rawDeltaPct = $active ? (($currentUsd - $baseUsd) / $baseUsd) * 100.0 : 0.0;
+    $effDeltaPct = $active
+        ? ($mode === 'capped15' ? max(-15.0, min(15.0, $rawDeltaPct)) : max(-80.0, min(200.0, $rawDeltaPct)))
+        : 0.0;
+    $multiplier = $active ? max(0.20, 1.0 + ($effDeltaPct / 100.0)) : 1.0;
+
+    $savingsVsMaxPct = ($active && $maxUsd > 0.0 && $currentUsd <= $maxUsd)
+        ? round((($maxUsd - $currentUsd) / $maxUsd) * 100.0, 2)
+        : 0.0;
+    $isAtPhaseMin = ($active && count($history) >= 3 && $minUsd > 0.0 && ($maxUsd - $minUsd) >= 0.01 && abs($currentUsd - $minUsd) <= 0.01);
+
+    return [
+        'active' => $active,
+        'flagOn' => $flagOn,
+        'enabled' => $enabled,
+        'mode' => $mode,
+        'baseUsd' => round($baseUsd, 2),
+        'currentUsd' => round($currentUsd, 2),
+        'rawDeltaPct' => round($rawDeltaPct, 2),
+        'deltaPct' => round($effDeltaPct, 2),
+        'multiplier' => round($multiplier, 6),
+        'sessionKey' => (string)($brent['sessionKey'] ?? getBrentSessionKeyServer()),
+        'historyCount' => count($history),
+        'minUsd' => round($minUsd, 2),
+        'maxUsd' => round($maxUsd, 2),
+        'isAtPhaseMin' => $isAtPhaseMin,
+        'savingsVsMaxPct' => $savingsVsMaxPct,
+        'updatedAt' => (int)($brent['updatedAt'] ?? 0)
+    ];
+}
+
+function getEffectiveCatalogPriceServer(array $catItem, array $brentInfo): float {
+    $basePrice = max(0.0, (float)($catItem['price'] ?? 0));
+    if (empty($brentInfo['active']) || isCustomOrIdCatalogItemServer($catItem)) {
+        return $basePrice;
+    }
+    return (float)max(1, (int)round($basePrice * (float)($brentInfo['multiplier'] ?? 1.0)));
 }
 
 function countActiveAchievementsForCompanyServer(array $state, array $co, string $cid): int {
@@ -876,7 +966,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     }
 
     // 7. Ventanas horarias oficiales del servidor (Europe/Madrid) — solo acciones productivas reales
-    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'SAVE_FLIGHT_TEST'];
+    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'SAVE_FLIGHT_TEST'];
     $isProductiveAction = in_array($triggerEvent, $studentUsefulTriggers, true)
         || ($triggerEvent === 'STATE_SYNC' && !empty($ctx['hasProductiveAction']));
     if (!empty($ctx['isStudentActor']) && $isProductiveAction) {
@@ -887,6 +977,27 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         }
         if ($hour >= 6 && $hour < 8) {
             $tryGrant('SEC_06', $curPhase, ['madridTime' => $madridNow->format('Y-m-d H:i')]);
+        }
+    }
+
+    // 7b. Logros del Índice Energético Brent (FIN_01 y SEC_03)
+    $brentInfoEval = getEffectiveBrentMultiplierServer($state, $co, $cid);
+    if (!empty($brentInfoEval['active'])) {
+        foreach (($co['orders'] ?? []) as $bOrd) {
+            if (!is_array($bOrd) || ($bOrd['type'] ?? '') !== 'B2C_ORDER') continue;
+            if (array_key_exists('brentEligible', $bOrd) && empty($bOrd['brentEligible'])) continue;
+            $bSt = strtoupper((string)($bOrd['status'] ?? ''));
+            if (!in_array($bSt, ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO'], true)) continue;
+            $savPct = (float)($bOrd['brentSavingsVsMaxPct'] ?? 0);
+            $histCnt = (int)($bOrd['brentHistoryCount'] ?? 0);
+            $ordMode = (($bOrd['brentMode'] ?? $brentInfoEval['mode']) === 'full') ? 'full' : 'capped15';
+            $finThreshold = ($ordMode === 'capped15') ? 10.0 : 15.0;
+            if (isset($active['FIN_01']) && !isset($co['achievements']['FIN_01']) && $histCnt >= 2 && $savPct >= $finThreshold) {
+                $tryGrant('FIN_01', $curPhase, ['savingsPct' => $savPct, 'mode' => $ordMode]);
+            }
+            if (isset($active['SEC_03']) && !isset($co['achievements']['SEC_03']) && $histCnt >= 3 && !empty($bOrd['brentAtPhaseMin'])) {
+                $tryGrant('SEC_03', $curPhase, ['usd' => $bOrd['brentUsd'] ?? null]);
+            }
         }
     }
 

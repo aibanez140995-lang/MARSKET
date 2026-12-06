@@ -5425,5 +5425,67 @@ const ui = {
         </div>
         </body></html>`);
         w.document.close();
+    },
+
+    renderBrentCompactPill(co = null) {
+        if (typeof gamification === 'undefined' || !gamification.getBrentInfo) return '';
+        const cid = co?.id || state.user?.coId || '';
+        const info = gamification.getBrentInfo(state.data?.config, co, cid);
+        if (!info.active) return '';
+        const sign = info.deltaPct > 0 ? '+' : '';
+        const cls = info.deltaPct > 0
+            ? 'bg-rose-950/70 border-rose-500/60 text-rose-200 hover:border-rose-300'
+            : (info.deltaPct < 0 ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200 hover:border-emerald-300' : 'bg-slate-900 border-amber-400/50 text-amber-200 hover:border-amber-300');
+        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors whitespace-nowrap ${cls}">
+            🛢️ Brent ${sign}${info.deltaPct.toFixed(1)}% · L/X/V · 🔒 72h
+        </button>`;
+    },
+
+    modalBrentMonitor() {
+        const co = (!state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const cid = co?.id || state.user?.coId || '';
+        const info = (typeof gamification !== 'undefined' && gamification.getBrentInfo)
+            ? gamification.getBrentInfo(state.data?.config, co, cid)
+            : { active: false };
+        if (!info.active) {
+            return this.notify("El Índice Energético Brent está actualmente desactivado por Coordinación.", "info");
+        }
+        const sign = info.deltaPct > 0 ? '+' : '';
+        const nextSess = gamification.getNextBrentSessionLabel ? gamification.getNextBrentSessionLabel() : 'L/X/V 08:00';
+        const chartSvg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 120) : '';
+        const html = `
+        <div class="space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-xs">
+                <div class="p-2.5 bg-black border border-slate-800 rounded">
+                    <span class="text-[10px] text-slate-400 uppercase block">Barril Actual</span>
+                    <strong class="text-base text-amber-300">${info.currentUsd.toFixed(2)} $</strong>
+                </div>
+                <div class="p-2.5 bg-black border border-slate-800 rounded">
+                    <span class="text-[10px] text-slate-400 uppercase block">Base 0 %</span>
+                    <strong class="text-base text-white">${info.baseUsd.toFixed(2)} $</strong>
+                </div>
+                <div class="p-2.5 bg-black border border-slate-800 rounded">
+                    <span class="text-[10px] text-slate-400 uppercase block">Impacto Catálogo</span>
+                    <strong class="text-base ${info.deltaPct > 0 ? 'text-rose-400' : (info.deltaPct < 0 ? 'text-emerald-400' : 'text-mars-cyan')}">${sign}${info.deltaPct.toFixed(1)} %</strong>
+                </div>
+                <div class="p-2.5 bg-black border border-slate-800 rounded">
+                    <span class="text-[10px] text-slate-400 uppercase block">Próximo Corte</span>
+                    <strong class="text-sm text-mars-cyan">${this.escapeHTML(nextSess)}</strong>
+                </div>
+            </div>
+            <div class="p-3 bg-slate-950 border border-slate-800 rounded">
+                <div class="flex justify-between items-center text-[11px] font-mono text-slate-400 mb-2">
+                    <span>Histórico (${info.history.length} sesiones)</span>
+                    <span>Modo: ${info.mode === 'capped15' ? '±15 % acotado' : '100 % proporcional'}</span>
+                </div>
+                ${chartSvg}
+            </div>
+            <div class="p-3 bg-cyan-950/30 border border-cyan-500/40 rounded text-xs text-slate-200 space-y-1">
+                <p><strong>Reglas de Aula:</strong></p>
+                <p>• Solo afecta al <strong>Catálogo Oficial B2C</strong> (nunca a piezas I+D a medida ni al Mercado Secundario B2B).</p>
+                <p>• Al enviar tu pedido a Finanzas, el precio queda <strong>congelado 72 horas</strong> (máx. 2 pedidos pendientes bloqueados). Si caduca antes de aprobar, se actualiza al precio Brent vigente.</p>
+            </div>
+        </div>`;
+        this.showModal("🛢️ Monitor Índice Energético Brent", html, "", "max-w-xl");
     }
 };

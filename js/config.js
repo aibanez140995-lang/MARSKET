@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.115) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.116) ---
 
-const APP_VERSION = "2.0.115";
+const APP_VERSION = "2.0.116";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1569,6 +1569,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.116",
+      date: "2026-12-06",
+      title: "Salto a Fase II (Bloque 3): Índice Energético Brent (72h) y Dividendos Fase II",
+      highlights: [
+        { type: "ÍNDICE BRENT", text: "Monitor Brent L/X/V (08:00) con consulta exclusiva en Coordinación y respaldo manual, píldora compacta en Catálogo y Finanzas, gráfica SVG en Órbita. y ajuste automático del catálogo B2C oficial (excl. CUST-)." },
+        { type: "BLOQUEO 72H", text: "Acciones atómicas en servidor (CREATE_B2C_ORDER / APPROVE_B2C_ORDER) que sellan precios al enviar a Finanzas (máx. 2 pedidos pendientes), recalculan si caducan 72h y activan FIN_01 / SEC_03." },
+        { type: "DIVIDENDOS", text: "Asistente en Coordinación con vista previa por clase (A–F, excl. TEST), reparto idempotente DIV-F2 en Ledger, logro FIN_02 y foto congelada del IGE final de Fase II." }
+      ]
+    },
     {
       version: "2.0.115",
       date: "2026-12-06",
