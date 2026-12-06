@@ -664,6 +664,7 @@ Object.assign(ui, {
                                     </td>
                                     <td class="py-3">
                                         <div class="flex items-center gap-2">
+                                            ${state.user?.admin ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(cid)}', true)" title="Ver Carta Coleccionable y Vitrina de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🃏 Carta</button>` : ''}
                                             ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeHTML(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeHTML(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeHTML(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
@@ -1308,7 +1309,7 @@ Object.assign(ui, {
                         <div>
                             <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <h4 class="text-xs font-orbitron font-bold text-white uppercase">${item.icon} ${this.escapeHTML(item.title)}</h4>
-                                ${isImpl ? '' : '<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase">Próximamente (Bloque 2/3)</span>'}
+                                ${isImpl ? '' : '<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase">Próximamente (Bloque 3)</span>'}
                             </div>
                             <p class="text-[11px] text-slate-300 mt-0.5">${this.escapeHTML(item.desc)}</p>
                         </div>
@@ -1328,7 +1329,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const implList = (typeof gamification !== 'undefined' && Array.isArray(gamification.IMPLEMENTED_FEATURES)) ? gamification.IMPLEMENTED_FEATURES : ['medals'];
         if (!implList.includes(String(key))) {
-            return this.notify("⏳ Este módulo se activará en el Bloque 2/3.", "info");
+            return this.notify("⏳ Este módulo se activará en el Bloque 3.", "info");
         }
         const validKeys = ['medals', 'cards', 'league', 'brent'];
         const validModes = ['off', 'test', 'all'];

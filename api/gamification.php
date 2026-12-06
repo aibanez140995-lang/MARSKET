@@ -1,10 +1,10 @@
 <?php
 // api/gamification.php
-// Motor de Gamificación, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.114)
+// Motor de Gamificación, Liga IGE, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.115)
 
 declare(strict_types=1);
 
-const IMPLEMENTED_FEATURES_SERVER = ['medals'];
+const IMPLEMENTED_FEATURES_SERVER = ['medals', 'cards', 'league'];
 
 const DELIVERABLE_TO_RUBRIC_MAP = [
     'preliminaryReport' => ['FYQ', 'c1'],
@@ -991,4 +991,519 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         'modifiedCompanyIds' => array_keys($modifiedCos),
         'recordHistoryChanged' => $recordHistoryChanged
     ];
+}
+
+function getRubricDefaultsServer(): array {
+    return [
+        'globalWeights' => ['FYQ' => 0.25, 'LYE' => 0.40, 'LEN' => 0.15, 'ECO' => 0.10, 'MAT' => 0.05, 'ING' => 0.05],
+        'criteria' => [
+            'FYQ' => ['c1' => 0.10, 'c_ws' => 0.10, 'c2' => 0.30, 'c3' => 0.30, 'c4' => 0.10, 'c5' => 0.10],
+            'ECO' => ['c2' => 0.25, 'c4' => 0.25, 'c3' => 0.25, 'c5' => 0.25],
+            'LYE' => ['c1' => 0.10, 'c2' => 0.10, 'c3' => 0.25, 'c4' => 0.15, 'c5' => 0.10, 'c6' => 0.10, 'c7' => 0.20],
+            'LEN' => ['c1' => 0.50, 'c2' => 0.40, 'c3' => 0.025, 'c4' => 0.025, 'c5' => 0.025, 'c6' => 0.025],
+            'MAT' => ['c1' => 0.25, 'c2' => 0.25, 'c3' => 0.25, 'c4' => 0.25],
+            'ING' => ['c1' => 0.70, 'c2' => 0.30]
+        ]
+    ];
+}
+
+function computeCompanyAcademicSummaryServer(array $co, array $state): array {
+    $defs = getRubricDefaultsServer();
+    $cfgWeights = is_array($state['config']['subjectWeights'] ?? null) ? $state['config']['subjectWeights'] : [];
+    $cfgRubrics = is_array($state['config']['subjectRubrics'] ?? null) ? $state['config']['subjectRubrics'] : [];
+    $grades = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+
+    $bySubject = [];
+    $totalWeighted = 0.0;
+    $totalSubjWeight = 0.0;
+    $evaluatedCount = 0;
+
+    foreach ($defs['globalWeights'] as $subj => $defW) {
+        $g = $grades[$subj] ?? null;
+        if (!is_array($g)) continue;
+
+        $critWeights = $defs['criteria'][$subj] ?? [];
+        if (isset($cfgRubrics[$subj]['criteria']) && is_array($cfgRubrics[$subj]['criteria'])) {
+            $customMap = [];
+            foreach ($cfgRubrics[$subj]['criteria'] as $cItem) {
+                if (is_array($cItem) && !empty($cItem['id']) && is_numeric($cItem['weight'] ?? null)) {
+                    $customMap[(string)$cItem['id']] = (float)$cItem['weight'];
+                }
+            }
+            if (count($customMap) > 0) $critWeights = $customMap;
+        }
+
+        $scores = is_array($g['scores'] ?? null) ? $g['scores'] : [];
+        $evalSum = 0.0;
+        $evalW = 0.0;
+        foreach ($scores as $critId => $rawSc) {
+            if ($rawSc === null || $rawSc === '' || !is_numeric($rawSc)) continue;
+            $w = (float)($critWeights[(string)$critId] ?? 0.0);
+            if ($w <= 0.0) continue;
+            $sc = max(0.0, min(10.0, (float)$rawSc));
+            $evalSum += ($sc * $w);
+            $evalW += $w;
+        }
+
+        $subjScore = null;
+        if ($evalW > 0.0) {
+            $subjScore = max(0.0, min(10.0, $evalSum / $evalW));
+        } elseif (isset($g['final']) && is_numeric($g['final']) && (float)$g['final'] > 0.0) {
+            $subjScore = max(0.0, min(10.0, (float)$g['final']));
+        }
+
+        if ($subjScore !== null) {
+            $bySubject[$subj] = round($subjScore, 2);
+            $evaluatedCount++;
+            $sw = (isset($cfgWeights[$subj]) && is_numeric($cfgWeights[$subj]) && (float)$cfgWeights[$subj] > 0)
+                ? (float)$cfgWeights[$subj]
+                : (float)$defW;
+            $totalWeighted += ($subjScore * $sw);
+            $totalSubjWeight += $sw;
+        }
+    }
+
+    $avg10 = $totalSubjWeight > 0.0 ? ($totalWeighted / $totalSubjWeight) : 0.0;
+    return [
+        'avg10' => round($avg10, 2),
+        'ratio' => max(0.0, min(1.0, $avg10 / 10.0)),
+        'evaluatedSubjects' => $evaluatedCount,
+        'bySubject' => $bySubject
+    ];
+}
+
+function computeTierFromIgeAndBarsServer(float $ige, array $bars): array {
+    $minBar = min(
+        (int)($bars['CEO'] ?? 0),
+        (int)($bars['TEC'] ?? 0),
+        (int)($bars['FIN'] ?? 0),
+        (int)($bars['OPS'] ?? 0),
+        (int)($bars['MKT'] ?? 0)
+    );
+    $tier = 1;
+    $tierKey = 'ACERO';
+    $tierLabel = 'ACERO';
+    if ($ige >= 86.0 && $minBar >= 72) {
+        $tier = 4;
+        $tierKey = 'ELITE';
+        $tierLabel = 'ÉLITE';
+    } elseif ($ige >= 72.0 && $minBar >= 58) {
+        $tier = 3;
+        $tierKey = 'ORO';
+        $tierLabel = 'ORO';
+    } elseif ($ige >= 55.0 && $minBar >= 45) {
+        $tier = 2;
+        $tierKey = 'CIAN';
+        $tierLabel = 'CIAN';
+    }
+
+    $blockedByDept = null;
+    $targetThreshold = null;
+    $targetTierLabel = null;
+    if ($tier < 4 && $ige >= 86.0 && $minBar < 72) {
+        $targetThreshold = 72;
+        $targetTierLabel = 'ÉLITE';
+    } elseif ($tier < 3 && $ige >= 72.0 && $minBar < 58) {
+        $targetThreshold = 58;
+        $targetTierLabel = 'ORO';
+    } elseif ($tier < 2 && $ige >= 55.0 && $minBar < 45) {
+        $targetThreshold = 45;
+        $targetTierLabel = 'CIAN';
+    }
+    if ($targetThreshold !== null) {
+        $laggards = [];
+        foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $dk) {
+            if ((int)($bars[$dk] ?? 0) < $targetThreshold) {
+                $laggards[] = $dk;
+            }
+        }
+        if (count($laggards) > 0) {
+            $blockedByDept = [
+                'targetTier' => $targetTierLabel,
+                'requiredBar' => $targetThreshold,
+                'depts' => $laggards
+            ];
+        }
+    }
+
+    return [
+        'tier' => $tier,
+        'tierKey' => $tierKey,
+        'tierLabel' => $tierLabel,
+        'minBar' => $minBar,
+        'blockedByDept' => $blockedByDept
+    ];
+}
+
+function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
+    $companies = is_array($state['companies'] ?? null) ? $state['companies'] : [];
+    if (count($companies) === 0) return [];
+
+    $curPhase = getCurrentPhaseServer($state);
+    $phaseOrderMap = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5];
+    $curPhaseOrd = $phaseOrderMap[$curPhase] ?? 1;
+
+    // 1. Lecturas reales en Órbita por empresa desde SQLite
+    $orbitaReadsByCo = [];
+    try {
+        $stmtReads = $pdo->query("SELECT company_id, COUNT(DISTINCT article_id) AS cnt FROM orbita_reads GROUP BY company_id");
+        if ($stmtReads) {
+            foreach ($stmtReads->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                $orbitaReadsByCo[(string)$r['company_id']] = (int)$r['cnt'];
+            }
+        }
+    } catch (\Throwable $e) {
+        $orbitaReadsByCo = [];
+    }
+
+    // 2. Máximos globales de la promoción (excluyendo TEST)
+    $promoMaxE = 0.0;
+    $promoMaxH = 0.0;
+    $flightStatsByCo = [];
+    foreach ($companies as $cid => $co) {
+        if (!is_array($co)) continue;
+        $cidStr = (string)$cid;
+        $bomFloor = calculateBomCostServer($co);
+        $bestE = 0.0;
+        $maxH = 0.0;
+        $verifiedVideoCount = 0;
+        foreach (($co['flightTests'] ?? []) as $ft) {
+            if (!is_array($ft) || empty($ft['verified'])) continue;
+            $vUrl = trim((string)($ft['videoUrl'] ?? ''));
+            if ($vUrl === '' || !isValidDriveUrlServer($vUrl)) continue;
+            $verifiedVideoCount++;
+            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ($ft['height'] ?? 0));
+            $c = max((float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0), $bomFloor);
+            $eVal = $c > 0.0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
+            if ($h > $maxH) $maxH = $h;
+            if ($eVal > $bestE) $bestE = $eVal;
+        }
+        $flightStatsByCo[$cidStr] = [
+            'bestE' => $bestE,
+            'maxH' => $maxH,
+            'verifiedVideoCount' => $verifiedVideoCount
+        ];
+        if (!isTestCompanyArr($co, $cidStr)) {
+            if ($bestE > $promoMaxE) $promoMaxE = $bestE;
+            if ($maxH > $promoMaxH) $promoMaxH = $maxH;
+        }
+    }
+
+    // 3. Operaciones B2B completadas por empresa
+    $b2bCountByCo = [];
+    foreach (($state['b2bContracts'] ?? []) as $bc) {
+        if (!is_array($bc)) continue;
+        $st = strtoupper((string)($bc['status'] ?? ''));
+        if (!in_array($st, ['APROBADO', 'EJECUTADO', 'VENDIDO', 'COMPLETADO'], true)) continue;
+        $seller = (string)($bc['sellerCoId'] ?? '');
+        $buyer = (string)($bc['buyerCoId'] ?? '');
+        if ($seller !== '') $b2bCountByCo[$seller] = ($b2bCountByCo[$seller] ?? 0) + 1;
+        if ($buyer !== '' && $buyer !== $seller) $b2bCountByCo[$buyer] = ($b2bCountByCo[$buyer] ?? 0) + 1;
+    }
+
+    // 4. Noticias publicadas en Órbita vinculadas por empresa
+    $newsPubByCo = [];
+    foreach (($state['news'] ?? []) as $nItem) {
+        if (!is_array($nItem)) continue;
+        if (strtoupper((string)($nItem['status'] ?? 'PUBLISHED')) !== 'PUBLISHED') continue;
+        $ncid = trim((string)($nItem['companyId'] ?? ($nItem['coId'] ?? '')));
+        if ($ncid !== '') $newsPubByCo[$ncid] = ($newsPubByCo[$ncid] ?? 0) + 1;
+    }
+
+    // Pesos de Liga (25/20/20/15/20) y sanciones
+    $lw = is_array($state['config']['leagueWeights'] ?? null) ? $state['config']['leagueWeights'] : [];
+    $wTech = (float)($lw['tech'] ?? 25);
+    $wEcon = (float)($lw['econ'] ?? 20);
+    $wAcad = (float)($lw['academic'] ?? 20);
+    $wBrand = (float)($lw['brand'] ?? 15);
+    $wCult = (float)($lw['culture'] ?? 20);
+    $sanctionCap = (float)($lw['sanctionCap'] ?? 15);
+
+    $sponsorPtsMap = ['ORO' => 100.0, 'PLATA' => 80.0, 'BRONCE' => 55.0, 'COBRE' => 35.0, 'COLABORADOR' => 20.0];
+    $phaseDocsMap = getDeliverablesPhaseMapServer($state);
+    $deadlinesCfg = is_array($state['config']['deadlines'] ?? null) ? $state['config']['deadlines'] : [];
+    $schedCfg = is_array($state['config']['deliverableSchedule'] ?? null) ? $state['config']['deliverableSchedule'] : [];
+    $achCatalog = getAchievementCatalogServer();
+
+    $out = [];
+    $promoSortList = [];
+
+    foreach ($companies as $cid => $co) {
+        if (!is_array($co)) continue;
+        $cidStr = (string)$cid;
+        $isTest = isTestCompanyArr($co, $cidStr);
+
+        // --- Técnico ---
+        $fs = $flightStatsByCo[$cidStr] ?? ['bestE' => 0.0, 'maxH' => 0.0, 'verifiedVideoCount' => 0];
+        $eRatio = ($promoMaxE > 0.0) ? min(1.0, $fs['bestE'] / $promoMaxE) : 0.0;
+        $hRatio = ($promoMaxH > 0.0) ? min(1.0, $fs['maxH'] / $promoMaxH) : 0.0;
+        $techRatio = (0.60 * $eRatio) + (0.40 * $hRatio); // 15/25 = 0.60, 10/25 = 0.40
+
+        // --- Económico ---
+        $completedContracts = 0;
+        $failedContractPenalties = [];
+        foreach (($co['contracts'] ?? []) as $cPh => $cData) {
+            if (!is_array($cData)) continue;
+            $cSt = strtoupper((string)($cData['status'] ?? ''));
+            if ($cSt === 'CUMPLIDO') $completedContracts++;
+            elseif ($cSt === 'NO_CUMPLIDO') $failedContractPenalties[] = abs((float)($cData['penalty'] ?? 0));
+        }
+        $contractsDenom = max(1, min(4, $curPhaseOrd));
+        $contractsRatio = min(1.0, $completedContracts / $contractsDenom);
+        $spKey = strtoupper(trim((string)($co['sponsorAwarded'] ?? ($co['sponsorData']['tier'] ?? ''))));
+        $sponsorRatio = ($sponsorPtsMap[$spKey] ?? 0.0) / 100.0;
+        $bal = (float)($co['balance'] ?? 0);
+        $liquidityRatio = min(1.0, max(0.0, $bal) / 1000.0);
+        $econRatio = (0.40 * $contractsRatio) + (0.35 * $sponsorRatio) + (0.25 * $liquidityRatio); // 8/20, 7/20, 5/20
+
+        // --- Académico ---
+        $acad = computeCompanyAcademicSummaryServer($co, $state);
+        $acadRatio = $acad['ratio'];
+
+        // --- Marca y Comunicación ---
+        $mktSum = 0.0;
+        $mktCnt = 0;
+        foreach (($co['marketingCampaigns'] ?? []) as $mc) {
+            if (!is_array($mc)) continue;
+            foreach (($mc['executedActions'] ?? []) as $act) {
+                if (is_array($act) && isset($act['teacherScore']) && is_numeric($act['teacherScore'])) {
+                    $mktSum += max(0.0, min(10.0, (float)$act['teacherScore']));
+                    $mktCnt++;
+                }
+            }
+        }
+        $mktActionRatio = $mktCnt > 0 ? (($mktSum / $mktCnt) / 10.0) : 0.0;
+        $prPubCount = $newsPubByCo[$cidStr] ?? 0;
+        if ($prPubCount === 0 && !empty($co['pressReleases']) && is_array($co['pressReleases'])) {
+            foreach ($co['pressReleases'] as $prVal) {
+                if (is_array($prVal) && ($prVal['status'] ?? '') === 'PUBLISHED') $prPubCount++;
+            }
+        }
+        $orbitaPubRatio = min(1.0, $prPubCount / 2.0);
+        $readsCnt = $orbitaReadsByCo[$cidStr] ?? 0;
+        $orbitaReadsRatio = min(1.0, $readsCnt / 10.0);
+        $brandRatio = ((8.0 / 15.0) * $mktActionRatio) + ((4.0 / 15.0) * $orbitaPubRatio) + ((3.0 / 15.0) * $orbitaReadsRatio);
+
+        // --- Cultura e Innovación ---
+        $medalsOn = isFeatureEnabledServer('medals', $state, $co, $cidStr);
+        $activeDef = getActiveAchievementCodesServer($state, $co, $cidStr);
+        $activeTotal = count($activeDef);
+        $medalsCount = $medalsOn ? countActiveAchievementsForCompanyServer($state, $co, $cidStr) : 0;
+        $medalsRatio = ($medalsOn && $activeTotal > 0) ? min(1.0, $medalsCount / $activeTotal) : 0.0;
+
+        $onTimeCount = 0;
+        $deliveredCount = 0;
+        foreach (['I', 'II', 'III', 'IV'] as $dPh) {
+            if (($phaseOrderMap[$dPh] ?? 9) > $curPhaseOrd) continue;
+            foreach (($phaseDocsMap[$dPh] ?? []) as $dk) {
+                $dv = $co['deliverables'][$dk] ?? null;
+                if (!is_array($dv) || empty($dv['driveUrl']) || ($dv['status'] ?? '') !== 'DELIVERED_TO_TEACHER') continue;
+                $deliveredCount++;
+                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? '');
+                if ($dlStr === '' || empty($dv['firstDeliveredAt'])) {
+                    $onTimeCount++;
+                } else {
+                    $dlMs = parseMsTimestamp($dlStr);
+                    $fdMs = parseMsTimestamp($dv['firstDeliveredAt']);
+                    if ($dlMs <= 0 || $fdMs <= $dlMs) $onTimeCount++;
+                }
+            }
+        }
+        $punctualityRatio = $deliveredCount > 0 ? ($onTimeCount / $deliveredCount) : 0.0;
+
+        $validAiCount = 0;
+        foreach (($co['aiPrompts'] ?? []) as $pr) {
+            if (is_array($pr) && ($pr['status'] ?? '') === 'APROBADO') $validAiCount++;
+        }
+        $aiRatio = min(1.0, $validAiCount / 10.0);
+
+        $b2bOps = $b2bCountByCo[$cidStr] ?? 0;
+        $b2bCurve = [0.0, 0.50, 0.80, 1.0];
+        $b2bRatio = $b2bCurve[min(3, $b2bOps)];
+        $cultureRatio = (0.40 * $medalsRatio) + (0.25 * $punctualityRatio) + (0.20 * $aiRatio) + (0.15 * $b2bRatio); // 8/20, 5/20, 4/20, 3/20
+
+        // --- Sanciones AEE + Contratos NO_CUMPLIDO mapeados por importe ---
+        $penaltyPts = 0.0;
+        $revSancIds = array_flip(is_array($co['revokedSanctionIds'] ?? null) ? array_map('strval', $co['revokedSanctionIds']) : []);
+        foreach (($co['sanctions'] ?? []) as $sanc) {
+            if (!is_array($sanc)) continue;
+            $sid = (string)($sanc['id'] ?? '');
+            if (!empty($sanc['revoked']) || ($sid !== '' && isset($revSancIds[$sid]))) continue;
+            $amt = abs((float)($sanc['amount'] ?? 0));
+            $penaltyPts += ($amt >= 200.0 ? 6.0 : ($amt >= 100.0 ? 3.0 : 1.0));
+        }
+        foreach ($failedContractPenalties as $fAmt) {
+            $penaltyPts += ($fAmt >= 200.0 ? 6.0 : ($fAmt >= 100.0 ? 3.0 : 1.0));
+        }
+        $penaltyPts = min($sanctionCap, $penaltyPts);
+
+        // IGE Privado (completo)
+        $wTotal = max(1.0, $wTech + $wEcon + $wAcad + $wBrand + $wCult);
+        $rawIgePrivate = (
+            ($wTech * $techRatio) +
+            ($wEcon * $econRatio) +
+            ($wAcad * $acadRatio) +
+            ($wBrand * $brandRatio) +
+            ($wCult * $cultureRatio)
+        ) * (100.0 / $wTotal);
+        $igePrivate = round(max(0.0, min(100.0, $rawIgePrivate - $penaltyPts)), 1);
+
+        // IGE Público (Opción A: sin bloque académico si < 2 materias evaluadas)
+        $canShowAcadPublic = ($acad['evaluatedSubjects'] >= 2);
+        if ($canShowAcadPublic) {
+            $igePublic = $igePrivate;
+        } else {
+            $wNoAcad = max(1.0, $wTech + $wEcon + $wBrand + $wCult);
+            $rawIgePublic = (
+                ($wTech * $techRatio) +
+                ($wEcon * $econRatio) +
+                ($wBrand * $brandRatio) +
+                ($wCult * $cultureRatio)
+            ) * (100.0 / $wNoAcad);
+            $igePublic = round(max(0.0, min(100.0, $rawIgePublic - $penaltyPts)), 1);
+        }
+
+        // --- 5 Barras (base 35 + 64 * mérito + 3 * medallas de rol, tope 99) ---
+        $roleMedals = ['CEO' => 0, 'TEC' => 0, 'FIN' => 0, 'OPS' => 0, 'MKT' => 0];
+        if ($medalsOn) {
+            foreach (array_keys((array)($co['achievements'] ?? [])) as $mCode) {
+                $rbd = $achCatalog[$mCode]['roleBonusDept'] ?? null;
+                if ($rbd !== null && isset($roleMedals[$rbd])) {
+                    $roleMedals[$rbd]++;
+                }
+            }
+        }
+
+        // Órdenes ejecutadas y limpias
+        $ordersTotal = 0;
+        $ordersClean = 0;
+        foreach (($co['orders'] ?? []) as $ord) {
+            if (!is_array($ord)) continue;
+            $st = strtoupper((string)($ord['status'] ?? ''));
+            $ordersTotal++;
+            if ($st === 'EJECUTADO' || $st === 'ENTREGADO') $ordersClean++;
+        }
+        $ordersRatio = $ordersTotal > 0 ? ($ordersClean / $ordersTotal) : 0.0;
+
+        $bySubj = $acad['bySubject'];
+        $avgPair = function (string $s1, string $s2) use ($bySubj): ?float {
+            $vals = [];
+            if (isset($bySubj[$s1])) $vals[] = $bySubj[$s1] / 10.0;
+            if (isset($bySubj[$s2])) $vals[] = $bySubj[$s2] / 10.0;
+            if (count($vals) === 0) return null;
+            return array_sum($vals) / count($vals);
+        };
+
+        $ceoCleanBonus = ($deliveredCount > 0 || $completedContracts > 0)
+            ? (0.20 * max(0.0, 1.0 - ($penaltyPts / max(1.0, $sanctionCap))))
+            : 0.0;
+        $opMerits = [
+            'CEO' => (0.40 * $punctualityRatio) + (0.40 * $contractsRatio) + $ceoCleanBonus,
+            'TEC' => (0.50 * $eRatio) + (0.30 * $hRatio) + (0.20 * min(1.0, $fs['verifiedVideoCount'] / 3.0)),
+            'FIN' => (0.45 * $sponsorRatio) + (0.35 * $liquidityRatio) + (0.20 * $ordersRatio),
+            'OPS' => (0.45 * $aiRatio) + (0.35 * $ordersRatio) + (0.20 * $b2bRatio),
+            'MKT' => (0.50 * $mktActionRatio) + (0.30 * $orbitaPubRatio) + (0.20 * $orbitaReadsRatio)
+        ];
+        $acadPairByRole = [
+            'CEO' => $avgPair('LEN', 'LYE'),
+            'TEC' => $avgPair('FYQ', 'MAT'),
+            'FIN' => isset($bySubj['ECO']) ? ($bySubj['ECO'] / 10.0) : null,
+            'OPS' => $avgPair('FYQ', 'LYE'),
+            'MKT' => $avgPair('LYE', 'LEN')
+        ];
+
+        $barsPrivate = [];
+        $barsPublic = [];
+        foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $rk) {
+            $opM = $opMerits[$rk];
+            $acM = $acadPairByRole[$rk];
+            $combPrivate = ($acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
+            $valPriv = (int)min(99, max(35, round(35.0 + (64.0 * $combPrivate) + (3.0 * $roleMedals[$rk]))));
+            $barsPrivate[$rk] = $valPriv;
+
+            $combPub = ($canShowAcadPublic && $acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
+            $valPubRaw = min(99, max(35, round(35.0 + (64.0 * $combPub) + (3.0 * $roleMedals[$rk]))));
+            $barsPublic[$rk] = (int)min(99, max(35, round($valPubRaw / 5.0) * 5));
+        }
+
+        $tierPriv = computeTierFromIgeAndBarsServer($igePrivate, $barsPrivate);
+        $tierPub = computeTierFromIgeAndBarsServer($igePublic, $barsPublic);
+
+        $clsGroup = strtoupper(trim((string)($co['classGroup'] ?? 'A')));
+        $out[$cidStr] = [
+            'isTest' => $isTest,
+            'classGroup' => $clsGroup,
+            'name' => (string)($co['name'] ?? strtoupper($cidStr)),
+            'bestE' => round($fs['bestE'], 2),
+            'maxHeightMm' => round($fs['maxH'], 0),
+            'verifiedFlights' => (int)$fs['verifiedVideoCount'],
+            'medalsCount' => $medalsCount,
+            'activeMedalsTotal' => $activeTotal,
+            'orbitaReads' => $readsCnt,
+            'private' => [
+                'ige' => $igePrivate,
+                'igePublic' => $igePublic,
+                'bars' => $barsPrivate,
+                'tier' => $tierPriv['tier'],
+                'tierKey' => $tierPriv['tierKey'],
+                'tierLabel' => $tierPriv['tierLabel'],
+                'blockedByDept' => $tierPriv['blockedByDept'],
+                'penaltyPts' => round($penaltyPts, 1),
+                'evaluatedSubjects' => $acad['evaluatedSubjects'],
+                'rankPromo' => null,
+                'rankClass' => null
+            ],
+            'public' => [
+                'ige' => $igePublic,
+                'bars' => $barsPublic,
+                'tier' => $tierPub['tier'],
+                'tierKey' => $tierPub['tierKey'],
+                'tierLabel' => $tierPub['tierLabel'],
+                'bestE' => round($fs['bestE'], 2),
+                'maxHeightMm' => round($fs['maxH'], 0),
+                'medalsCount' => $medalsCount,
+                'activeMedalsTotal' => $activeTotal,
+                'rankPromo' => null,
+                'rankClass' => null
+            ]
+        ];
+        // Copiar bestE, maxHeightMm, medalsCount, activeMedalsTotal también en private
+        $out[$cidStr]['private']['bestE'] = round($fs['bestE'], 2);
+        $out[$cidStr]['private']['maxHeightMm'] = round($fs['maxH'], 0);
+        $out[$cidStr]['private']['medalsCount'] = $medalsCount;
+        $out[$cidStr]['private']['activeMedalsTotal'] = $activeTotal;
+
+        if (!$isTest) {
+            $promoSortList[] = [
+                'cid' => $cidStr,
+                'cls' => $clsGroup,
+                'ige' => $igePublic,
+                'bestE' => $fs['bestE'],
+                'maxH' => $fs['maxH'],
+                'name' => (string)($co['name'] ?? $cidStr)
+            ];
+        }
+    }
+
+    // 5. Ranking de promoción y por clase (excluye TEST)
+    usort($promoSortList, function ($a, $b) {
+        if ($a['ige'] !== $b['ige']) return $b['ige'] <=> $a['ige'];
+        if ($a['bestE'] !== $b['bestE']) return $b['bestE'] <=> $a['bestE'];
+        if ($a['maxH'] !== $b['maxH']) return $b['maxH'] <=> $a['maxH'];
+        return strcmp($a['name'], $b['name']);
+    });
+    $classCounters = [];
+    foreach ($promoSortList as $idx => $item) {
+        $cId = $item['cid'];
+        $cls = $item['cls'];
+        $classCounters[$cls] = ($classCounters[$cls] ?? 0) + 1;
+        $rankP = $idx + 1;
+        $rankC = $classCounters[$cls];
+        $out[$cId]['private']['rankPromo'] = $rankP;
+        $out[$cId]['private']['rankClass'] = $rankC;
+        $out[$cId]['public']['rankPromo'] = $rankP;
+        $out[$cId]['public']['rankClass'] = $rankC;
+    }
+
+    return $out;
 }

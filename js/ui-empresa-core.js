@@ -3812,10 +3812,27 @@ Object.assign(ui, {
         this.render();
     },
 
+    setContractsSubTab(tab) {
+        this.contractsSubTab = ['contracts', 'sponsors', 'league'].includes(tab) ? tab : 'contracts';
+        this.render();
+    },
+
+    setLeagueScopeFilter(scope) {
+        this.leagueScopeFilter = (scope === 'promo') ? 'promo' : 'class';
+        this.render();
+    },
+
     viewContracts(el) {
         if (!el || !state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
+
+        const leagueOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId);
+        const cardsOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, co, state.user.coId);
+        if (!['contracts', 'sponsors', 'league'].includes(this.contractsSubTab)) this.contractsSubTab = 'contracts';
+        if (this.contractsSubTab === 'league' && !leagueOn) this.contractsSubTab = 'contracts';
+        const activeSubTab = this.contractsSubTab;
+        const leagueScope = this.leagueScopeFilter === 'promo' ? 'promo' : 'class';
 
         const isCEO = this.getEffectiveRole(co) === 'CEO' || state.user.admin;
         const allPhases = ['I', 'II', 'III', 'IV'];
@@ -3988,10 +4005,114 @@ Object.assign(ui, {
         `;
 
         const wrapper = document.createElement('div');
+        const subTabsHtml = `
+        <div class="flex flex-wrap gap-2 border-b border-mars-border pb-3">
+            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
+                🤝 Contratos
+            </button>
+            <button type="button" onclick="ui.setContractsSubTab('sponsors')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors ${activeSubTab === 'sponsors' ? 'bg-amber-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400'}">
+                🥇 Sponsors &amp; Dividendos
+            </button>
+            ${leagueOn ? `
+            <button type="button" onclick="ui.setContractsSubTab('league')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors ${activeSubTab === 'league' ? 'bg-emerald-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-emerald-400'}">
+                🏆 Clasificación (Liga)
+            </button>` : ''}
+        </div>`;
+
+        const divP2 = co.dividendHistory?.phase2 || null;
+        const dividendsSectionHtml = `
+        <div class="terminal-border p-4 bg-mars-card border-t-4 border-t-emerald-400 space-y-2">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <div>
+                    <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Liga Aeroespacial // Reparto de Cierre</span>
+                    <h3 class="text-sm font-orbitron font-bold text-white uppercase">💶 Dividendos de Clasificación (Tope 100 €v)</h3>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono font-bold rounded ${divP2 ? 'bg-emerald-950/60 border border-emerald-400 text-emerald-300' : 'bg-slate-900 border border-slate-700 text-slate-300'}">
+                    ${divP2 ? `+${Number(divP2.amount || 0).toFixed(0)} €v (#${divP2.rank || '?'} ${this.escapeHTML(divP2.classGroup || '')})` : 'Pendiente de cierre de Fase II'}
+                </span>
+            </div>
+            <p class="text-xs text-slate-300">Al cierre de la Fase II, las empresas mejor posicionadas en el Índice Global de Empresa (IGE) reciben dividendos directos en su caja del taller (escala propuesta: 1.º +100 €v · 2.º +65 €v · 3.º +35 €v por clase).</p>
+        </div>`;
+
+        let leagueTabHtml = '';
+        if (leagueOn && activeSubTab === 'league') {
+            const viewerIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany(co, state.user.coId);
+            const myClass = String(co.classGroup || 'A').toUpperCase();
+            const entries = Object.entries(state.data.companies || {})
+                .filter(([cid, item]) => {
+                    if (!item) return false;
+                    const itemIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany(item, cid);
+                    if (viewerIsTest) return itemIsTest;
+                    if (itemIsTest) return false;
+                    if (leagueScope === 'class') return String(item.classGroup || 'A').toUpperCase() === myClass;
+                    return true;
+                })
+                .map(([cid, item]) => {
+                    const cm = item.cardMetrics || {};
+                    const ige = Number(cm.igePublic ?? cm.ige ?? 0);
+                    const bestE = Number(cm.bestE || 0);
+                    const maxH = Number(cm.maxHeightMm || 0);
+                    const tier = Number(cm.tier || 1);
+                    const mCount = Number(cm.medalsCount ?? item.medalsCount ?? 0);
+                    const mTotal = Number(cm.activeMedalsTotal || 32);
+                    return { cid, item, ige, bestE, maxH, tier, mCount, mTotal };
+                })
+                .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.item.name || a.cid).localeCompare(String(b.item.name || b.cid)));
+
+            leagueTabHtml = `
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-emerald-400 space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div>
+                        <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Parrilla Oficial // IGE 0–100</span>
+                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase">🏆 Clasificación Liga Aeroespacial</h3>
+                        <p class="text-xs text-slate-300">${cardsOn ? 'Pulsa sobre cualquier startup para abrir el Anverso de su Carta Oficial.' : 'Clasificación agregada por Índice Global de Empresa (IGE).'}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
+                        <button type="button" onclick="ui.setLeagueScopeFilter('promo')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'promo' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Promoción</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 bg-slate-950 text-slate-300 font-mono uppercase text-[10px] border-b border-slate-700 z-10">
+                            <tr>
+                                <th class="p-2.5">#</th>
+                                <th class="p-2.5">Startup</th>
+                                <th class="p-2.5">Clase</th>
+                                <th class="p-2.5 text-center">Nivel</th>
+                                <th class="p-2.5 text-right">IGE</th>
+                                <th class="p-2.5 text-right">Mejor E</th>
+                                <th class="p-2.5 text-right">Altura</th>
+                                <th class="p-2.5 text-right">Medallas</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/80">
+                            ${entries.length === 0 ? `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-mono">Sin empresas registradas en este filtro.</td></tr>` : entries.map((row, idx) => {
+                                const isOwn = row.cid === state.user.coId;
+                                const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(row.tier) : { label: 'ACERO', badgeClass: 'bg-slate-800 border-slate-500 text-slate-200' };
+                                const hLabel = row.maxH > 0 ? (row.maxH / 1000).toFixed(2) + ' m' : '--';
+                                return `
+                                <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeAttr(row.cid)}', false)"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
+                                    <td class="p-2.5 font-orbitron font-black ${idx < 3 ? 'text-amber-400' : 'text-slate-300'}">#${idx + 1}</td>
+                                    <td class="p-2.5 font-bold text-white">${this.escapeHTML(row.item.name || row.cid)}${isOwn ? ' <span class="text-[10px] text-mars-cyan font-mono">(Tú)</span>' : ''}</td>
+                                    <td class="p-2.5 font-mono text-slate-300">${this.escapeHTML(row.item.classGroup || 'A')}</td>
+                                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase border rounded ${tierMeta.badgeClass}">${this.escapeHTML(tierMeta.label)}</span></td>
+                                    <td class="p-2.5 text-right font-orbitron font-black text-white">${row.ige.toFixed(1)}</td>
+                                    <td class="p-2.5 text-right font-mono text-mars-cyan">${row.bestE > 0 ? row.bestE.toFixed(2) : '--'}</td>
+                                    <td class="p-2.5 text-right font-mono text-amber-300">${hLabel}</td>
+                                    <td class="p-2.5 text-right font-mono text-amber-300">🏅 ${row.mCount}/${row.mTotal}</td>
+                                </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
+
         wrapper.innerHTML = `
-        <div class="space-y-6">
+        <div class="space-y-5">
             <!-- Cabecera del Módulo -->
-            <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
+            <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                     <div>
                         <div class="flex items-center gap-2 mb-1">
@@ -3999,20 +4120,29 @@ Object.assign(ui, {
                             <span class="text-xs text-slate-400 font-mono">[STARTUP: ${this.escapeHTML(co.name)}]</span>
                         </div>
                         <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight">
-                            🤝 Contratos Comerciales y Misiones del CEO
+                            🤝 Contratos, Sponsors y Liga
                         </h2>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">
-                            Licitaciones estratégicas y contratos por fase emitidos por corporaciones aeroespaciales y medios internacionales.
+                            Licitaciones estratégicas, patrocinios de Micro-Pitch y clasificación aeroespacial.
                         </p>
                     </div>
-                    <div class="flex items-center gap-2 w-full md:w-auto justify-end">
+                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+                        ${cardsOn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                         <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
-                            ${isCEO ? '👑 Rol con Potestad de Firma: CEO' : '👁️ Modo Consulta Departamento'}
+                            ${isCEO ? '👑 Firma: CEO' : '👁️ Consulta'}
                         </span>
                     </div>
                 </div>
             </div>
 
+            ${subTabsHtml}
+
+            ${activeSubTab === 'sponsors' ? `
+                <div id="contracts-sponsor-section" class="space-y-4">
+                    ${sponsorHtml}
+                    ${dividendsSectionHtml}
+                </div>
+            ` : (activeSubTab === 'league' ? leagueTabHtml : `
             <!-- Rendimiento y Estadísticas de Contratos -->
             ${contractsPerformanceBarHtml}
 
@@ -4022,8 +4152,8 @@ Object.assign(ui, {
                     <span class="px-2 py-0.5 text-[10px] font-orbitron font-black uppercase rounded border" ${sponsorStyle}>🏆 Patrocinio ${this.escapeHTML(sponsorAwarded)}</span>
                     <span class="text-mars-green font-mono font-bold">+${sponsorAmount} €v concedidos</span>
                 </div>
-                <button type="button" onclick="document.getElementById('contracts-sponsor-section')?.scrollIntoView({behavior:'smooth'})" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/50 text-amber-300 hover:bg-amber-400 hover:text-black text-xs font-bold uppercase rounded transition-colors">
-                    Ver detalle ↓
+                <button type="button" onclick="ui.setContractsSubTab('sponsors')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/50 text-amber-300 hover:bg-amber-400 hover:text-black text-xs font-bold uppercase rounded transition-colors">
+                    Ver Sponsors →
                 </button>
             </div>` : ''}
 
@@ -4156,7 +4286,9 @@ Object.assign(ui, {
                 ${(() => {
                     const freeContractBal = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
                     const bomContractCost = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
-                    const bestContractE = (co.flightTests || []).reduce((mx, f) => Math.max(mx, Number(f.efficiency) || 0), 0);
+                    const bestContractE = co.cardMetrics?.bestE !== undefined
+                        ? Number(co.cardMetrics.bestE) || 0
+                        : (co.flightTests || []).filter(f => f && f.verified).reduce((mx, f) => Math.max(mx, Number(f.efficiency) || 0), 0);
                     return `
                     <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs">
                         <div class="bg-black/60 border border-mars-green/40 p-2 rounded">
@@ -4339,7 +4471,7 @@ Object.assign(ui, {
                 </div>
                 `}
             `}
-            <div id="contracts-sponsor-section">${sponsorHtml}</div>
+            `)}
         </div>`;
 
         el.appendChild(wrapper);

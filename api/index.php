@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.114
+// Versión: v2.0.115
 
 declare(strict_types=1);
 
@@ -1534,6 +1534,9 @@ try {
             $cleanPayload = $row['clean_data'];
             $decoded = json_decode($cleanPayload, true);
             if (is_array($decoded)) {
+                $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
+                $needCardMetrics = ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
+                $allCardMetrics = $needCardMetrics ? computeAllCardMetricsServer($pdo, $decoded) : [];
                 if ($isVipReader) {
                     $rawVipNews = is_array($decoded['news'] ?? null) ? $decoded['news'] : (is_array($decoded['officialNews'] ?? null) ? $decoded['officialNews'] : []);
                     $vipNews = array_values(array_filter($rawVipNews, function ($it) {
@@ -1574,9 +1577,11 @@ try {
                             $rawLogo = trim((string)($vCo['logo'] ?? ''));
                             $safeLogo = (preg_match('#^(https://|data:image/|/?api/media/)#i', $rawLogo) === 1) ? $rawLogo : '';
                             $vipMedalsOn = isFeatureEnabledServer('medals', $decoded, $vCo, (string)$vCid);
-                            $vipStartups[] = [
+                            $vipCardsOrLeagueOn = isFeatureEnabledServer('cards', $decoded, $vCo, (string)$vCid) || isFeatureEnabledServer('league', $decoded, $vCo, (string)$vCid);
+                            $vipEntry = [
                                 'id' => (string)$vCid,
                                 'name' => (string)($vCo['name'] ?? strtoupper((string)$vCid)),
+                                'classGroup' => (string)($vCo['classGroup'] ?? 'A'),
                                 'slogan' => (string)($vCo['slogan'] ?? ''),
                                 'logo' => $safeLogo,
                                 'bestE' => round($bestE, 4),
@@ -1585,6 +1590,10 @@ try {
                                 'publishedPrCount' => $publishedPrCount,
                                 'medalsCount' => $vipMedalsOn ? countActiveAchievementsForCompanyServer($decoded, $vCo, (string)$vCid) : 0
                             ];
+                            if ($vipCardsOrLeagueOn && isset($allCardMetrics[(string)$vCid]['public'])) {
+                                $vipEntry['cardMetrics'] = $allCardMetrics[(string)$vCid]['public'];
+                            }
+                            $vipStartups[] = $vipEntry;
                         }
                     }
                     $vipRealLogos = (isset($decoded['realCompanyLogos']) && is_array($decoded['realCompanyLogos']) && count($decoded['realCompanyLogos']) > 0)
@@ -1630,6 +1639,7 @@ try {
                         'config' => [
                             'phase' => $decoded['config']['phase'] ?? 'I',
                             'updatedAt' => $decoded['config']['updatedAt'] ?? 0,
+                            'featureFlags' => $ffRaw,
                             'orbita' => [
                                 'currentEditionNumber' => (int)($decoded['config']['orbita']['currentEditionNumber'] ?? 0)
                             ]
@@ -1727,7 +1737,8 @@ try {
                                     ];
                                 }
                             }
-                            $sanitized['companies'][$oCid] = [
+                            $otherCardsOrLeagueOn = isFeatureEnabledServer('cards', $decoded, $oCo, (string)$oCid) || isFeatureEnabledServer('league', $decoded, $oCo, (string)$oCid);
+                            $otherCoPublic = [
                                 'id' => (string)($oCo['id'] ?? $oCid),
                                 'name' => (string)($oCo['name'] ?? strtoupper((string)$oCid)),
                                 'classGroup' => (string)($oCo['classGroup'] ?? 'A'),
@@ -1744,6 +1755,10 @@ try {
                                 'flightTests' => $pubFt,
                                 'marketingCampaigns' => $pubMkt
                             ];
+                            if ($otherCardsOrLeagueOn && isset($allCardMetrics[(string)$oCid]['public'])) {
+                                $otherCoPublic['cardMetrics'] = $allCardMetrics[(string)$oCid]['public'];
+                            }
+                            $sanitized['companies'][$oCid] = $otherCoPublic;
                         }
                     }
                     if (isset($sanitized['suggestionsToAlex']) && is_array($sanitized['suggestionsToAlex'])) {
@@ -1803,6 +1818,22 @@ try {
                             return $viewerIsTest ? ($scope === 'TEST') : ($scope !== 'TEST');
                         }));
                     }
+                    if ($viewerCoArr !== null && isset($sanitized['companies'][$studentReaderCoId]) && is_array($sanitized['companies'][$studentReaderCoId])) {
+                        $ownCardsOn = isFeatureEnabledServer('cards', $decoded, $viewerCoArr, $studentReaderCoId) || isFeatureEnabledServer('league', $decoded, $viewerCoArr, $studentReaderCoId);
+                        if ($ownCardsOn && isset($allCardMetrics[$studentReaderCoId]['private'])) {
+                            $sanitized['companies'][$studentReaderCoId]['cardMetrics'] = $allCardMetrics[$studentReaderCoId]['private'];
+                        }
+                    }
+                } elseif (($isCoordReader || $isTeacherReader) && isset($sanitized['companies']) && is_array($sanitized['companies'])) {
+                    foreach ($sanitized['companies'] as $tCid => &$tCo) {
+                        if (!is_array($tCo)) continue;
+                        $origCo = is_array($decoded['companies'][$tCid] ?? null) ? $decoded['companies'][$tCid] : $tCo;
+                        $tCardsOn = isFeatureEnabledServer('cards', $decoded, $origCo, (string)$tCid) || isFeatureEnabledServer('league', $decoded, $origCo, (string)$tCid);
+                        if ($tCardsOn && isset($allCardMetrics[(string)$tCid]['private'])) {
+                            $tCo['cardMetrics'] = $allCardMetrics[(string)$tCid]['private'];
+                        }
+                    }
+                    unset($tCo);
                 }
                 header('Content-Type: application/json; charset=utf-8');
                 header('ETag: ' . $serverETag);
@@ -1824,6 +1855,12 @@ try {
                 http_response_code(400);
                 echo json_encode(['error' => 'INVALID_JSON', 'message' => 'Cuerpo JSON malformado o vacío']);
                 exit;
+            }
+            if (isset($payload['companies']) && is_array($payload['companies'])) {
+                foreach ($payload['companies'] as &$stripCo) {
+                    if (is_array($stripCo)) unset($stripCo['cardMetrics']);
+                }
+                unset($stripCo);
             }
 
             $action = $payload['action'] ?? '';

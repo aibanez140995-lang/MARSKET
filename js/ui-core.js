@@ -3876,6 +3876,25 @@ const ui = {
                     miniLogo.dataset.src = hudLogoSrc;
                     miniLogo.innerHTML = `<img src="${hudLogoSrc}" alt="Logo startup ${this.escapeHTML(co.name)}" width="36" height="36" onerror="this.onerror=null;this.src='logo.png';" class="w-full h-full ${hasApprovedLogo ? 'object-cover' : 'object-contain p-0.5'}">`;
                 }
+                const canOpenCard = typeof gamification !== 'undefined' && (
+                    gamification.isFeatureEnabled('cards', state.data?.config, co, state.user.coId) ||
+                    gamification.isFeatureEnabled('medals', state.data?.config, co, state.user.coId)
+                );
+                if (canOpenCard) {
+                    miniLogo.classList.add('cursor-pointer', 'hover:border-mars-cyan', 'transition-colors', 'min-h-[44px]', 'min-w-[44px]');
+                    miniLogo.setAttribute('role', 'button');
+                    miniLogo.setAttribute('tabindex', '0');
+                    miniLogo.setAttribute('title', 'Abrir Carta Coleccionable y Vitrina de Medallas');
+                    miniLogo.onclick = () => this.openCompanyCardModal(state.user.coId, true);
+                    miniLogo.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openCompanyCardModal(state.user.coId, true); } };
+                } else {
+                    miniLogo.classList.remove('cursor-pointer', 'hover:border-mars-cyan', 'min-h-[44px]', 'min-w-[44px]');
+                    miniLogo.removeAttribute('role');
+                    miniLogo.removeAttribute('tabindex');
+                    miniLogo.removeAttribute('title');
+                    miniLogo.onclick = null;
+                    miniLogo.onkeydown = null;
+                }
             }
         }
 
@@ -5148,5 +5167,263 @@ const ui = {
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docKey);
         return def?.phase || 'I';
+    },
+
+    _resolveCardStartup(cid) {
+        const idStr = String(cid || '');
+        if (!idStr) return null;
+        if (state.data?.companies?.[idStr]) {
+            return { id: idStr, ...state.data.companies[idStr] };
+        }
+        if (Array.isArray(state.data?.vipStartups)) {
+            const v = state.data.vipStartups.find(x => x && String(x.id) === idStr);
+            if (v) return { ...v, brandApproval: { status: 'APROBADO' } };
+        }
+        return null;
+    },
+
+    _buildCompanyCardFaceHtml(co, isBack = false, absOrigin = '', canSeeBack = false) {
+        const cm = co.cardMetrics || {
+            ige: 0,
+            tier: 1,
+            bars: { CEO: 35, TEC: 35, FIN: 35, OPS: 35, MKT: 35 },
+            bestE: Number(co.bestE || 0),
+            maxHeightMm: Number(co.maxHeight || 0),
+            medalsCount: Number(co.medalsCount || 0),
+            activeMedalsTotal: 32
+        };
+        const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta)
+            ? gamification.getTierMeta(cm.tier)
+            : { tier: 1, label: 'ACERO', frontImg: 'assets/cards/card-t1-front.webp', backImg: 'assets/cards/card-t1-back.webp', accentHex: '#94a3b8' };
+        const prefix = absOrigin ? (absOrigin.replace(/\/+$/, '') + '/') : '';
+        const bgImg = prefix + (isBack ? tierMeta.backImg : tierMeta.frontImg);
+        const logoApp = prefix + 'logo.png';
+
+        const hasApprovedLogo = co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+        const rawLogo = hasApprovedLogo ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : logoApp;
+        const coLogoSrc = (rawLogo && !/^https?:|^data:|^blob:/i.test(rawLogo) && prefix) ? (prefix + rawLogo.replace(/^\/+/, '')) : rawLogo;
+
+        const hasApprovedSlogan = co.slogan && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+        const sloganText = hasApprovedSlogan ? co.slogan : 'MARS-KET 2.0 · AEROSPACE';
+        const mCount = Number(cm.medalsCount ?? co.medalsCount ?? 0);
+        const mTotal = Number(cm.activeMedalsTotal || 32);
+
+        if (!isBack) {
+            const bars = cm.bars || { CEO: 35, TEC: 35, FIN: 35, OPS: 35, MKT: 35 };
+            const roleOrder = ['CEO', 'TEC', 'FIN', 'OPS', 'MKT'];
+            const barsHtml = roleOrder.map(rk => {
+                const val = Math.min(99, Math.max(0, Math.round(Number(bars[rk] ?? 35))));
+                const bMeta = (typeof gamification !== 'undefined' && gamification.getBarColorMeta)
+                    ? gamification.getBarColorMeta(val)
+                    : { color: '#00f0ff' };
+                return `
+                <div style="display:flex;align-items:center;gap:6px;width:100%;height:18%;">
+                    <span style="width:30px;font-family:monospace;font-size:10px;font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
+                    <div style="flex:1;height:7px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
+                        <div style="width:${val}%;height:100%;background:${bMeta.color};border-radius:999px;"></div>
+                    </div>
+                    <span style="width:20px;font-family:monospace;font-size:10px;font-weight:900;color:${bMeta.color};text-align:right;">${val}</span>
+                </div>`;
+            }).join('');
+
+            const bestEStr = Number(cm.bestE || 0) > 0 ? Number(cm.bestE).toFixed(2) : '--';
+            const maxHm = Number(cm.maxHeightMm || 0);
+            const maxHStr = maxHm > 0 ? (maxHm / 1000).toFixed(2) + ' m' : '--';
+
+            return `
+            <div style="position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
+                <img src="${this.escapeAttr(bgImg)}" alt="Carta ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
+                <div style="position:absolute;top:10.1%;left:19%;right:19%;height:4.3%;display:flex;align-items:center;justify-content:center;text-align:center;">
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+                </div>
+                <div style="position:absolute;top:17.6%;left:19%;width:25.8%;height:18.6%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(255,255,255,0.18);">
+                    <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
+                </div>
+                <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:26px;line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Math.round(Number(cm.ige || 0))}</span>
+                    <span style="font-family:monospace;font-size:8px;font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
+                </div>
+                <div style="position:absolute;top:39.2%;left:16.5%;right:16.5%;height:4.2%;display:flex;align-items:center;justify-content:center;text-align:center;">
+                    <span style="font-size:10px;font-style:italic;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">«${this.escapeHTML(sloganText)}»</span>
+                </div>
+                <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+                    <span style="font-family:monospace;font-size:8px;text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:14px;color:#00f0ff;">${this.escapeHTML(bestEStr)}</span>
+                </div>
+                <div style="position:absolute;top:46.2%;left:51.7%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+                    <span style="font-family:monospace;font-size:8px;text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:14px;color:#fbbf24;">${this.escapeHTML(maxHStr)}</span>
+                </div>
+                <div style="position:absolute;top:60.2%;left:17.5%;right:17.5%;height:23.6%;display:flex;flex-direction:column;justify-content:space-between;padding:4px 8px;">
+                    ${barsHtml}
+                </div>
+                <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
+                    <span style="font-family:monospace;font-size:10px;font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
+                    <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:18px;width:auto;object-fit:contain;">
+                    <span style="font-family:monospace;font-size:10px;font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
+                </div>
+            </div>`;
+        }
+
+        // Reverso Privado (solo si canSeeBack)
+        if (!canSeeBack) return '';
+        const activeDefs = (typeof gamification !== 'undefined' && gamification.getActiveAchievementsDef)
+            ? gamification.getActiveAchievementsDef(state.data?.config, co, co.id)
+            : [];
+        const totalShow = activeDefs.length || 32;
+        const gridCols = totalShow <= 12 ? 4 : (totalShow <= 25 ? 5 : 7);
+        const unlockedMap = (co.achievements && typeof co.achievements === 'object') ? co.achievements : {};
+        const radarList = Array.isArray(co.achievementsRadar) ? co.achievementsRadar : [];
+        const radarDepts = new Set(radarList.filter(r => r && r.near).map(r => String(r.dept || '').toUpperCase()));
+        const lockedIcon = prefix + 'assets/medals/SECRET_LOCKED.svg';
+
+        const gridHtml = activeDefs.map(def => {
+            const ach = unlockedMap[def.code];
+            if (ach) {
+                const iconSrc = prefix + String(def.icon || 'assets/medals/SECRET_LOCKED.svg').replace(/^\/+/, '');
+                const repCount = Number(ach.count || 1);
+                const starHtml = (def.repeatable && repCount > 1)
+                    ? `<span style="position:absolute;bottom:-2px;right:-2px;background:#fbbf24;color:#000;font-size:7px;font-weight:900;padding:0 2px;border-radius:4px;">★${repCount}</span>`
+                    : '';
+                return `<button type="button" onclick="event.stopPropagation(); ui.openMedalDetailModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(def.code)}')" title="${this.escapeAttr(def.name)}" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;cursor:pointer;">
+                    <img src="${this.escapeAttr(iconSrc)}" alt="${this.escapeAttr(def.name)}" style="width:100%;height:100%;object-fit:contain;">
+                    ${starHtml}
+                </button>`;
+            }
+            const hasRadar = radarDepts.has(String(def.dept || '').toUpperCase());
+            return `<div title="${hasRadar ? 'Señal detectada en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};">
+                <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
+            </div>`;
+        }).join('');
+
+        return `
+        <div style="position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
+            <img src="${this.escapeAttr(bgImg)}" alt="Reverso ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
+            <div style="position:absolute;top:10.4%;left:16.5%;right:16.5%;height:7.2%;display:flex;align-items:center;justify-content:center;gap:8px;">
+                <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:22px;height:22px;border-radius:4px;object-fit:cover;">
+                <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+            </div>
+            <div style="position:absolute;top:22.2%;left:16.5%;right:16.5%;height:54.8%;display:flex;flex-direction:column;padding:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <span style="font-family:Orbitron,sans-serif;font-size:10px;font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
+                    <span style="font-family:monospace;font-size:9px;color:#94a3b8;">🔒 Privado</span>
+                </div>
+                <div style="flex:1;display:grid;grid-template-columns:repeat(${gridCols}, minmax(0, 1fr));gap:4px;align-content:start;overflow:hidden;">
+                    ${gridHtml}
+                </div>
+            </div>
+            <div style="position:absolute;top:81.8%;left:16.5%;right:16.5%;height:6.6%;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
+                <span style="font-family:monospace;font-size:10px;font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
+                <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:18px;width:auto;object-fit:contain;">
+                <span style="font-family:monospace;font-size:10px;font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
+            </div>
+        </div>`;
+    },
+
+    openCompanyCardModal(cid, allowBack = false) {
+        const co = this._resolveCardStartup(cid);
+        if (!co) return this.notify("Startup no disponible para vista de carta.", "warning");
+        const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
+        const canSeeBack = Boolean(allowBack && isOwnOrAdmin);
+        this._cardModalCid = co.id;
+        this._cardModalAllowBack = canSeeBack;
+        this._cardModalFlipped = false;
+
+        const frontHtml = this._buildCompanyCardFaceHtml(co, false, '', false);
+        const backHtml = canSeeBack ? this._buildCompanyCardFaceHtml(co, true, '', true) : '';
+        const blocked = (isOwnOrAdmin && co.cardMetrics?.blockedByDept) ? co.cardMetrics.blockedByDept : null;
+        const radarList = (isOwnOrAdmin && Array.isArray(co.achievementsRadar)) ? co.achievementsRadar.filter(r => r && r.near) : [];
+
+        const html = `
+        <div class="space-y-3">
+            <div id="company-card-stage" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} class="w-full max-w-[380px] mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
+                <div id="company-card-front">${frontHtml}</div>
+                ${canSeeBack ? `<div id="company-card-back" class="hidden">${backHtml}</div>` : ''}
+            </div>
+            ${blocked ? `
+            <div class="max-w-[380px] mx-auto p-2.5 bg-amber-950/50 border border-amber-500/50 rounded text-xs text-amber-200 font-mono text-center">
+                🔒 <strong>${this.escapeHTML(blocked.targetTier)}</strong> retenido: sube <strong>${this.escapeHTML(blocked.depts.join(', '))}</strong> a <strong>&gt;= ${blocked.requiredBar}</strong>
+            </div>` : ''}
+            ${radarList.length > 0 ? `
+            <div class="max-w-[380px] mx-auto p-2 bg-cyan-950/40 border border-cyan-500/40 rounded text-[11px] text-cyan-200 font-mono text-center">
+                📡 Señal detectada (&gt;=70%) en: <strong>${this.escapeHTML([...new Set(radarList.map(r => r.dept))].join(', '))}</strong>
+            </div>` : ''}
+        </div>`;
+
+        const actions = canSeeBack
+            ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
+               <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar Carta (PDF)</button>`
+            : '';
+
+        this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-lg');
+    },
+
+    toggleCompanyCardFlip() {
+        if (!this._cardModalAllowBack) return;
+        const frontEl = document.getElementById('company-card-front');
+        const backEl = document.getElementById('company-card-back');
+        if (!frontEl || !backEl) return;
+        this._cardModalFlipped = !this._cardModalFlipped;
+        frontEl.classList.toggle('hidden', this._cardModalFlipped);
+        backEl.classList.toggle('hidden', !this._cardModalFlipped);
+    },
+
+    openMedalDetailModal(cid, achCode) {
+        const co = this._resolveCardStartup(cid);
+        if (!co) return;
+        const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
+        if (!isOwnOrAdmin) return;
+        const ach = co.achievements?.[achCode];
+        const def = (typeof gamification !== 'undefined' && gamification.getAchievementDef) ? gamification.getAchievementDef(achCode) : null;
+        if (!ach || !def) return;
+        const earnedStr = ach.earnedAt ? new Date(ach.earnedAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : '--';
+        const desc = ach.desc || def.desc || 'Logro oficial desbloqueado.';
+        const html = `
+        <div class="text-center space-y-4 py-2">
+            <div class="mx-auto w-40 h-40 p-3 bg-slate-900 border-2 border-amber-400/60 rounded-xl flex items-center justify-center shadow-[0_0_25px_rgba(251,191,36,0.2)]">
+                <img src="${this.escapeAttr(def.icon)}" alt="${this.escapeAttr(def.name)}" class="w-full h-full object-contain">
+            </div>
+            <div>
+                <span class="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400/50 text-amber-300 rounded">${this.escapeHTML(def.dept)} · ${this.escapeHTML(def.code)}</span>
+                <h3 class="text-lg font-orbitron font-black text-white uppercase mt-2">${this.escapeHTML(ach.name || def.name)}</h3>
+                <p class="text-xs text-slate-300 mt-2 leading-relaxed">${this.escapeHTML(desc)}</p>
+                <p class="text-[11px] font-mono text-mars-cyan mt-3">Desbloqueada: ${this.escapeHTML(earnedStr)}${Number(ach.count || 1) > 1 ? ` · Veces: ${Number(ach.count)}` : ''}</p>
+            </div>
+        </div>`;
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(co.id)}', true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Carta</button>`;
+        this.showModal(`🏅 Insignia Oficial`, html, actions, 'max-w-md');
+    },
+
+    exportCompanyCardPDF(cid) {
+        const co = this._resolveCardStartup(cid);
+        if (!co) return;
+        const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
+        if (!isOwnOrAdmin) return this.notify("Solo puedes descargar el PDF de tu propia startup.", "error");
+        const origin = new URL('.', window.location.href).href;
+        const frontHtml = this._buildCompanyCardFaceHtml(co, false, origin, false);
+        const backHtml = this._buildCompanyCardFaceHtml(co, true, origin, true);
+        const w = window.open('', '_blank', 'width=1100,height=780');
+        if (!w) return this.notify("El navegador bloqueó la ventana de impresión. Permite ventanas emergentes.", "warning");
+        w.document.open();
+        w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Carta Oficial - ${this.escapeHTML(co.name || co.id)}</title>
+        <style>
+            @page { size: A4 landscape; margin: 10mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { margin: 0; padding: 16px; background: #0b1120; color: #fff; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+            .sheet { display: flex; gap: 28px; align-items: center; justify-content: center; width: 100%; max-width: 960px; }
+            .slot { width: 380px; max-width: 45vw; }
+            .toolbar { margin-top: 16px; display: flex; gap: 10px; }
+            @media print { .toolbar { display: none !important; } body { padding: 0; } }
+        </style></head><body>
+        <div class="sheet">
+            <div class="slot">${frontHtml}</div>
+            <div class="slot">${backHtml}</div>
+        </div>
+        <div class="toolbar">
+            <button onclick="window.print()" style="padding:10px 20px;font-weight:800;cursor:pointer;background:#00f0ff;color:#000;border:none;border-radius:6px;">🖨️ Imprimir / Guardar PDF</button>
+            <button onclick="window.close()" style="padding:10px 16px;font-weight:700;cursor:pointer;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;">Cerrar</button>
+        </div>
+        </body></html>`);
+        w.document.close();
     }
 };

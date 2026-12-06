@@ -69,7 +69,7 @@ Para evitar que el alumnado entre de forma compulsiva todos los días y garantiz
 - **3 ventanas cerradas de 15 días (sin saturar):**
   - Los duelos arrancan el mismo día **`15`** (**`15-F`**, **`15-M`** y **`15-A`**) —no se publican antes de Fase III porque la mecánica se explica al iniciar la fase— y terminan **`15` días después**.
   - Los otros `15` días entre ventanas son de **calma / cotización normal**, evitando fatiga en el aula.
-- **Emparejamiento por nivel:** Grupos de **4 startups de distintas clases (`A–F`)** con nivel similar (ajuste automático a grupos de 3 cuando el total no sea múltiplo de 4; excluye `TEST`).
+- **Emparejamiento por nivel:** Con **28 empresas** salen **7 grupos exactos de 4 startups de distintas clases (`A–F`)** con nivel similar (si alguna cohorte no fuese múltiplo de 4, se completa el grupo con un **«Índice AEE» virtual** usando la mediana de la promoción; excluye `TEST`).
 - **3 Hitos con objetivos distintos:**
   1. **`15-F` · Apertura IPO:** mejor estreno y arranque bursátil de la quincena.
   2. **`15-M` · Rally de Crecimiento:** mayor **`%` de revalorización** en los 15 días (premia a quien más remonta, no solo a quien ya iba primero).
@@ -94,7 +94,7 @@ Módulo opcional con interruptor propio en Coordinación (`🔴 Apagado` / `🧪
 | Modalidad | Cómo funciona | Reglas de control escolar |
 | :--- | :--- | :--- |
 | **Opción A · Solo Cotización + Duelos** | Las empresas compiten por hacer subir su propia acción con su trabajo real y los Duelos quincenales. No hay compraventa de acciones. | Cero pactos entre amigos y mínima carga cognitiva. |
-| **Opción B · Cartera de Inversión (Puente Dividendos)** | Cada startup recibe un **Fondo de Inversión independiente** (separado de la caja del taller) financiado con:<br>• **Capital semilla base igual para todas** (p. ej. `200 €v`, para que nadie quede fuera)<br>• **+ Dividendos ganados al cierre de Fase II** (hasta `+100 €v` extra, saliendo con `300 €v` de poder inversor). | • Prohibido invertir en tu propia startup.<br>• Tope del **`40 %`** del fondo en una sola empresa (obliga a diversificar).<br>• Máximo **`2` operaciones por semana** (en días de sesión L/X/V).<br>• Prohibida la compraventa el mismo día (*anti-especulación*). |
+| **Opción B · Cartera de Inversión (Puente Dividendos)** | Cada startup recibe un **Fondo de Inversión independiente** (separado de la caja del taller) financiado con:<br>• **Capital semilla base igual para todas** (p. ej. `200 €v`, para que nadie quede fuera)<br>• **+ Dividendos ganados al cierre de Fase II** (hasta `+100 €v` extra, saliendo con `300 €v` de poder inversor). | • Prohibido invertir en tu propia startup.<br>• Tope del **`40 %`** del fondo en una sola empresa (obliga a diversificar).<br>• Máximo **`2` operaciones por semana** (ejecución ciega al cierre L/X/V, desacoplada del volumen de compras entre amigos).<br>• Prohibida la compraventa el mismo día (*anti-especulación*). |
 
 ### Reparto de Dividendos al Cierre de Fase III
 Al finalizar la Fase III, la Bolsa reparte un **dividendo final acotado** (p. ej. tope máximo de **`100 €v`** por empresa según su clasificación/capitalización final) que entra en la **caja del taller (`saldo €v`)** para afrontar la Fase IV y la Gran Final.
@@ -115,8 +115,8 @@ Al finalizar la Fase III, la Bolsa reparte un **dividendo final acotado** (p. ej
 
 1. **Interruptores modulares (`config.featureFlags`):**
    - La estructura `config.featureFlags` creada en Fase II (`medals`, `cards`, `league`, `brent` en `'off' | 'test' | 'all'`) se diseña extensible para añadir en Fase III `stockMarket`, `marketEvents` y `portfolio` con el mismo componente de Coordinación.
-2. **Motor único y derivado de `IGE` (`computeCompanyCardMetrics`):**
-   - El cálculo del `IGE (0–100)` vive en una función pura reutilizable; en Fase III, la Bolsa consume ese mismo `IGE` para fijar el precio IPO y calcular el bloque de Fundamentales (`70 %`) sin duplicar lógica.
+2. **Motor único y derivado de `IGE` (`computeCompanyCardMetricsServer`):**
+   - El cálculo del `IGE (0–100)` vive en una función pura reutilizable en servidor; en Fase III, la Bolsa consume el `phase2FinalIge` congelado al cierre de Fase II para fijar el precio IPO sin recalcular retroactivamente.
 3. **Reloj compartido Lunes / Miércoles / Viernes (`Europe/Madrid`):**
    - El mecanismo de corte de sesiones L/X/V implantado en servidor (`api/index.php` + SQLite) para el Índice Brent sirve de reloj único para el cierre de sesiones bursátiles en Fase III.
 4. **Historial de Dividendos (`dividendHistory`) y `requiresFeature` en Medallas/Carta:**

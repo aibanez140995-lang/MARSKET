@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.114) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.115) ---
 
-const APP_VERSION = "2.0.114";
+const APP_VERSION = "2.0.115";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1569,6 +1569,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.115",
+      date: "2026-12-06",
+      title: "Salto a Fase II (Bloque 2): Liga Aeroespacial IGE, Cartas 4 Niveles, Reverso Privado y PDF",
+      highlights: [
+        { type: "LIGA IGE", text: "Motor único en servidor (computeAllCardMetricsServer) con normalización global de E/altura, renormalización académica real por peso evaluado, privacidad Opción A en público y sanciones/contratos mapeados por importe." },
+        { type: "CARTAS F1 & PDF", text: "Cartas coleccionables 3:4 de 4 niveles (Acero, Cian, Oro, Élite) con equilibrio de equipo estricto (45/58/72), reverso privado con vitrina adaptativa al pulsar el logo propio o desde el claustro, y exportación PDF A4 apaisada." },
+        { type: "CONTRATOS & ÓRBITA", text: "Rediseño de Contratos en 3 sub-pestañas (Contratos, Sponsors & Dividendos, Clasificación F1), acceso a Anverso en Quién es quién y botón de 1 clic «📰 Borrador Semanal» para Coordinación." }
+      ]
+    },
     {
       version: "2.0.114",
       date: "2026-12-06",

@@ -2193,11 +2193,58 @@ Object.assign(ui, {
         this.notify("Logo eliminado.", "info");
     },
 
+    generateWeeklyOrbitaDraft() {
+        if (!this.isNewsCoordinator()) return this.notify("Solo Coordinación puede generar el borrador semanal.", "error");
+        const promoList = Object.entries(state.data?.companies || {})
+            .filter(([cid, co]) => co && !(typeof gamification !== 'undefined' && gamification.isTestCompany(co, cid)))
+            .map(([cid, co]) => {
+                const cm = co.cardMetrics || {};
+                return {
+                    cid,
+                    name: co.name || cid,
+                    cls: co.classGroup || 'A',
+                    ige: Number(cm.ige || 0),
+                    bestE: Number(cm.bestE || 0),
+                    maxH: Number(cm.maxHeightMm || 0),
+                    flights: (Array.isArray(co.flightTests) ? co.flightTests : []).filter(ft => ft && ft.verified).length
+                };
+            });
+
+        const topIge = [...promoList].sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE)).slice(0, 5);
+        const topHeight = [...promoList].filter(x => x.maxH > 0).sort((a, b) => b.maxH - a.maxH)[0] || null;
+        const totalVerifiedFlights = promoList.reduce((acc, x) => acc + x.flights, 0);
+        const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+        const topLines = topIge.map((s, idx) => `- #${idx + 1} **${s.name}** (Clase ${s.cls}): IGE ${s.ige.toFixed(1)} · Mejor E ${s.bestE > 0 ? s.bestE.toFixed(2) : '--'}`).join('\n');
+        const recordLine = topHeight
+            ? `El récord provisional de altitud verificada corresponde a **${topHeight.name}** (Clase ${topHeight.cls}) con **${(topHeight.maxH / 1000).toFixed(2)} m** (${Math.round(topHeight.maxH)} mm).`
+            : 'Todavía no se han validado lanzamientos oficiales con récord de altura esta semana.';
+
+        const titleEs = `Pulso Aeroespacial MARS-KET 2.0: balance semanal (${dateStr})`;
+        const subEs = `Repaso a los movimientos de la Liga IGE y los lanzamientos verificados de la promoción.`;
+        const bodyEs = `La competición aeroespacial suma ya **${totalVerifiedFlights} lanzamientos verificados** en el banco de pruebas.\n\n**Top 5 actual en la Liga (IGE):**\n${topLines || '- Pendiente de activación de la Liga.'}\n\n**Récord de Altura:**\n${recordLine}\n\n*(Borrador generado automáticamente — edita o añade detalles antes de publicar en Órbita).*`;
+
+        this.modalPublishOfficialNews(null, 'marsket');
+        setTimeout(() => {
+            const tEl = document.getElementById('offnews-title');
+            const sEl = document.getElementById('offnews-subtitle');
+            const bEl = document.getElementById('offnews-body');
+            if (tEl) tEl.value = titleEs;
+            if (sEl) sEl.value = subEs;
+            if (bEl) bEl.value = bodyEs;
+            if (typeof this.updateOrbitaEditorMetrics === 'function') this.updateOrbitaEditorMetrics('offnews');
+        }, 40);
+    },
+
     renderWhoIsWhoDirectoryView(lang) {
         const isCoord = this.isNewsCoordinator();
         const presets = (typeof this.getWhoIsWhoRealPresets === 'function') ? this.getWhoIsWhoRealPresets() : [];
         const customLogos = (state.data && state.data.realCompanyLogos) || {};
         const isVipMode = state.user && state.user.role === 'VIP_READER';
+        const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const cardsEnabledForWho = isVipMode
+            ? (state.data?.config?.featureFlags?.cards === 'all')
+            : (typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, viewerCo, state.user?.coId || ''));
         let startups = [];
         if (isVipMode && Array.isArray(state.data.vipStartups)) {
             startups = state.data.vipStartups.map(vs => ({
@@ -2207,7 +2254,8 @@ Object.assign(ui, {
                 logo: vs.logo || '',
                 bestE: Number(vs.bestE) || 0,
                 maxHeight: Number(vs.maxHeight) || 0,
-                flightCount: Number(vs.flightCount) || 0
+                flightCount: Number(vs.flightCount) || 0,
+                cardMetrics: vs.cardMetrics || null
             }));
         } else {
             startups = Object.entries(state.data.companies || {})
@@ -2307,6 +2355,7 @@ Object.assign(ui, {
                                     <div class="flex items-center justify-between text-[11px] font-mono text-stone-600 border-t border-stone-200 pt-2">
                                         <span>${lang === 'EN' ? 'Flights' : 'Vuelos'}: <strong>${st.flightCount}</strong></span>
                                         <span>${lang === 'EN' ? 'Max E' : 'Mejor E'}: <strong>${st.bestE > 0 ? st.bestE.toFixed(2) : '--'}</strong></span>
+                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(st.id)}', false)" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
                                     </div>
                                 </article>`;
                             }).join('')}
@@ -2659,10 +2708,13 @@ Object.assign(ui, {
                         </p>
                     </div>
                     ${isCoord ? `
-                        <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
+                        <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
                             <button type="button" onclick="ui.modalPublishOfficialNews()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
                                 ${this.getOrbitaIcon('edit')}
                                 <span>Nuevo Artículo</span>
+                            </button>
+                            <button type="button" onclick="ui.generateWeeklyOrbitaDraft()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-amber-100 border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
+                                <span>📰 Borrador Semanal</span>
                             </button>
                             <button type="button" onclick="ui.openPrintEditionStudio()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 ${this.getOrbitaIcon('portada')}
