@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGLB7" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="rimGLB7" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgGLB7)" stroke="url(#rimGLB7)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Escudo espacial protector -->
+  <path d="M256 132 L346 170 V254 C346 314 306 358 256 384 C206 358 166 314 166 254 V170 Z" fill="#0b1220" stroke="#38bdf8" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M256 158 L322 186 V250 C322 296 292 332 256 354 C220 332 190 296 190 250 V186 Z" fill="#111c33" stroke="#7dd3fc" stroke-width="2" opacity="0.7"/>
+
+  <!-- Meteoro / Alerta AEE desviada -->
+  <line x1="364" y1="138" x2="292" y2="210" stroke="#f97316" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="288" cy="214" r="18" fill="#fbbf24" stroke="#ef4444" stroke-width="5"/>
+  <!-- Destello de rebote cian -->
+  <path d="M262 214 L236 188 M262 214 L224 224 M262 214 L250 250" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+</svg>

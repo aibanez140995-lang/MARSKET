@@ -17,7 +17,7 @@ Eres el **Especialista en Usabilidad, Ergonomía Táctil y Acabado Premium** de 
 ### 1. Ergonomía Táctil y Aula BYOD (Móvil y Tablet)
 - **Área Táctil Mínima Obligatoria**: Todos los elementos interactivos (botones, pestañas de navegación, inputs, selects, switches y casillas) deben tener como mínimo `min-h-[44px]` y `min-w-[44px]`.
 - **Prevención de Zoom Indeseado en iOS/Android**: Todos los campos de entrada de texto (`<input>`, `<select>`, `<textarea>`) deben tener un tamaño de fuente de al menos 16px en móviles (`style="font-size: 16px;"` o clases equivalentes) para evitar que Safari/Chrome hagan zoom automático en el viewport al hacer foco.
-- **Microinteracciones y Touch Action**: Aplicar `style="touch-action: manipulation;"` y feedback táctil inmediato (`active:scale-95 transition-all duration-150`).
+- **Microinteracciones y Touch Action**: Aplicar `style="touch-action: manipulation;"`, feedback táctil inmediato (`active:scale-95 transition-all duration-150`), protección de importes `€v` (`whitespace-nowrap`) y `overflow-wrap: break-word` en móvil vertical (`360px`), evitando el abuso de `animate-pulse`.
 
 ### 2. Paleta Oficial Cyberpunk Marciana y Semántica de Color
 El proyecto se rige por clases Tailwind compiladas localmente y una paleta estricta:
@@ -38,11 +38,11 @@ El proyecto se rige por clases Tailwind compiladas localmente y una paleta estri
 ### 4. Tablas Docentes de Alta Densidad (30 Startups Simultáneas)
 - **Cabeceras Fijas**: Tablas extensas (Acta de notas, Archivo de entregables Drive, Llavero Maestro) deben tener cabeceras congeladas (`sticky top-0 bg-slate-900 z-10`) y columna de nombre de empresa fija a la izquierda (`sticky left-0 bg-slate-950 z-20`).
 - **Contención de Scroll**: El contenedor de la tabla debe limitar su altura con scroll vertical fluido (`max-h-[600px] overflow-y-auto`) y permitir desplazamiento horizontal sin romper la maquetación general (`overflow-x-auto table-responsive-container`).
-- **Filtros Inmediatos de Aula**: Siempre incluir selectores rápidos por grupo de clase (`ALL`, `Clase A`, `Clase B`...).
+- **Filtros Inmediatos de Aula**: Siempre incluir selectores rápidos por grupo de clase (`ALL`, `Clase A`, `Clase B`..., excluyendo `TEST` a profesores de materia; solo visible para Coordinación).
 
 ### 5. Cero Salto de Pantalla (Cero Cumulative Layout Shift - CLS)
-- **Números Tabulares en Telemetría**: Todos los indicadores dinámicos (reloj del HUD, saldo en €v, estado de sincronización D1) deben usar `font-variant-numeric: tabular-nums` para que los números mantengan un ancho fijo y no hagan vibrar los elementos adyacentes al actualizarse.
-- **Espacio Reservado para Asincronía**: Contenedores que cargan datos desde Cloudflare D1 o imágenes de logotipos deben tener dimensiones mínimas fijas (`min-h`, `aspect-ratio: 1/1`) o esqueletos (*skeleton loaders*) para evitar saltos bruscos cuando el dato llega.
+- **Números Tabulares en Telemetría**: Todos los indicadores dinámicos (reloj del HUD, saldo en €v, estado de sincronización CDMON) deben usar `font-variant-numeric: tabular-nums` para que los números mantengan un ancho fijo y no hagan vibrar los elementos adyacentes al actualizarse.
+- **Espacio Reservado para Asincronía**: Contenedores que cargan datos desde el servidor CDMON (SQLite) o imágenes desde `/api/media/` deben tener dimensiones mínimas fijas (`min-h`, `aspect-ratio: 1/1`) o esqueletos (*skeleton loaders*) para evitar saltos bruscos cuando el dato llega.
 
 ### 6. Modales, Drawers (Cajones) y Pila de Capas
 - **Pila de Capas Accesible**: Todo modal o cajón lateral/inferior debe registrarse en la pila de capas (`ui.pushLayer`) y permitir el cierre con tecla `Escape` o clic en el fondo oscurecido (`backdrop-blur-sm bg-black/75`).

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgTEC2" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="cyanTEC2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgTEC2)" stroke="url(#cyanTEC2)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#06b6d4" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#cbd5e1" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Retícula radar cian -->
+  <circle cx="256" cy="256" r="136" stroke="#06b6d4" stroke-width="3" opacity="0.4"/>
+  <circle cx="256" cy="256" r="96" stroke="#22d3ee" stroke-width="4" stroke-dasharray="14 10" opacity="0.75"/>
+  <line x1="256" y1="104" x2="256" y2="152" stroke="#67e8f9" stroke-width="6" stroke-linecap="round"/>
+  <line x1="256" y1="360" x2="256" y2="408" stroke="#67e8f9" stroke-width="6" stroke-linecap="round"/>
+  <line x1="104" y1="256" x2="152" y2="256" stroke="#67e8f9" stroke-width="6" stroke-linecap="round"/>
+  <line x1="360" y1="256" x2="408" y2="256" stroke="#67e8f9" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Módulo / Caja de suministro B2B en el centro -->
+  <polygon points="256,184 320,218 320,294 256,328 192,294 192,218" fill="#0b1220" stroke="#cbd5e1" stroke-width="6" stroke-linejoin="round"/>
+  <polyline points="192,218 256,252 320,218" stroke="#22d3ee" stroke-width="5" stroke-linejoin="round" fill="none"/>
+  <line x1="256" y1="252" x2="256" y2="328" stroke="#22d3ee" stroke-width="5"/>
+  <!-- Etiqueta chollo dorada -->
+  <circle cx="304" cy="198" r="22" fill="#f59e0b" stroke="#fde68a" stroke-width="3"/>
+  <path d="M294 198 L302 206 L316 190" stroke="#0f172a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgMKT4" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="pinkMKT4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#9d174d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgMKT4)" stroke="url(#pinkMKT4)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#ec4899" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fde047" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Portada de periódico Órbita. -->
+  <rect x="152" y="140" width="208" height="236" rx="14" fill="#0b1220" stroke="#e2e8f0" stroke-width="7"/>
+  <!-- Cabecera del periódico -->
+  <rect x="172" y="160" width="168" height="36" rx="6" fill="url(#pinkMKT4)"/>
+  <!-- Planeta anillado en cabecera -->
+  <circle cx="256" cy="178" r="11" fill="#fef08a"/>
+  <ellipse cx="256" cy="178" rx="22" ry="6" transform="rotate(-15 256 178)" stroke="#0f172a" stroke-width="3" fill="none"/>
+
+  <!-- Foto destacada de portada (cohete) -->
+  <rect x="172" y="210" width="90" height="82" rx="6" fill="#1e293b" stroke="#fde047" stroke-width="3"/>
+  <polygon points="217,224 234,274 200,274" fill="#fde047"/>
+
+  <!-- Columnas tipográficas simuladas (líneas limpias) -->
+  <line x1="276" y1="220" x2="338" y2="220" stroke="#f472b6" stroke-width="7" stroke-linecap="round"/>
+  <line x1="276" y1="242" x2="338" y2="242" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="276" y1="262" x2="328" y2="262" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="276" y1="282" x2="338" y2="282" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+
+  <line x1="172" y1="316" x2="338" y2="316" stroke="#cbd5e1" stroke-width="6" stroke-linecap="round"/>
+  <line x1="172" y1="338" x2="306" y2="338" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+</svg>

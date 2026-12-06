@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGLB6" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="rimGLB6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgGLB6)" stroke="url(#rimGLB6)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Anillo orbital de eficiencia -->
+  <ellipse cx="256" cy="256" rx="146" ry="64" transform="rotate(-24 256 256)" stroke="#38bdf8" stroke-width="7" fill="none"/>
+  <ellipse cx="256" cy="256" rx="146" ry="64" transform="rotate(24 256 256)" stroke="#fbbf24" stroke-width="5" opacity="0.65" fill="none"/>
+
+  <!-- Núcleo con rayo dorado de máxima eficiencia -->
+  <circle cx="256" cy="256" r="72" fill="#0b1220" stroke="#38bdf8" stroke-width="6"/>
+  <polygon points="274,188 220,262 254,262 238,324 294,248 258,248" fill="#fbbf24" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/>
+</svg>

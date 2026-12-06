@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgFIN1" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="emeraldFIN1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgFIN1)" stroke="url(#emeraldFIN1)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Gráfica de caída de precio Brent y rebote -->
+  <polyline points="122,200 184,218 242,318 308,266 386,294" stroke="#6ee7b7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="242" cy="318" r="12" fill="#fbbf24" stroke="#0f172a" stroke-width="4"/>
+
+  <!-- Aleta geométrica de tiburón cortando el agua/gráfica -->
+  <path d="M188 264 C210 202 246 154 294 134 C276 184 278 228 304 264 Z" fill="url(#emeraldFIN1)" stroke="#a7f3d0" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Gota energética dorada (petróleo/Brent) -->
+  <path d="M352 150 C352 150 378 182 378 200 C378 214 366 226 352 226 C338 226 326 214 326 200 C326 182 352 150 352 150 Z" fill="#fbbf24" stroke="#fde68a" stroke-width="3"/>
+  <!-- Olas inferiores -->
+  <path d="M128 352 Q192 332 256 352 T384 352" stroke="#10b981" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.8"/>
+</svg>

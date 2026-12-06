@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgMKT3" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="pinkMKT3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#9d174d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgMKT3)" stroke="url(#pinkMKT3)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#ec4899" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fde047" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Imán en herradura cósmico -->
+  <path d="M180 186 V278 C180 322 214 356 256 356 C298 356 332 322 332 278 V186" stroke="url(#pinkMKT3)" stroke-width="36" stroke-linecap="butt" fill="none"/>
+  <rect x="162" y="160" width="36" height="32" rx="4" fill="#e2e8f0"/>
+  <rect x="314" y="160" width="36" height="32" rx="4" fill="#e2e8f0"/>
+
+  <!-- Líneas de campo magnético -->
+  <path d="M198 134 Q256 108 314 134" stroke="#f472b6" stroke-width="4" stroke-dasharray="8 6" fill="none"/>
+
+  <!-- Estrellas atraídas hacia los polos -->
+  <polygon points="256,142 264,162 286,164 270,178 274,200 256,188 238,200 242,178 226,164 248,162" fill="#fde047"/>
+  <circle cx="144" cy="144" r="10" fill="#fde047"/>
+  <circle cx="368" cy="144" r="10" fill="#fde047"/>
+  <circle cx="256" cy="242" r="14" fill="#fef08a"/>
+</svg>

@@ -35,19 +35,46 @@ Object.assign(ui, {
     previewFlightEfficiency() {
         const elCost = document.getElementById('ft-cost');
         const elHeight = document.getElementById('ft-height-mm');
+        const elNa = document.getElementById('ft-nahco3');
+        const elVin = document.getElementById('ft-vinegar');
+        const elConc = document.getElementById('ft-acid-conc');
+        const elH1 = document.getElementById('ft-trig-h1');
+        const elH2 = document.getElementById('ft-trig-h2');
         const elOut = document.getElementById('ft-live-preview');
         if (!elOut) return;
         const c = parseFloat(String(elCost ? elCost.value : '').replace(',', '.'));
         const h = parseFloat(String(elHeight ? elHeight.value : '').replace(',', '.'));
+        const na = parseFloat(String(elNa ? elNa.value : '').replace(',', '.'));
+        const vin = parseFloat(String(elVin ? elVin.value : '').replace(',', '.'));
+        const conc = parseFloat(String(elConc ? elConc.value : '').replace(',', '.'));
+        const h1 = parseFloat(String(elH1 ? elH1.value : '').replace(',', '.'));
+        const h2 = parseFloat(String(elH2 ? elH2.value : '').replace(',', '.'));
+
+        let extraBadges = '';
+        if (typeof gamification !== 'undefined' && typeof gamification.calcStoichiometryDeviationPct === 'function') {
+            const stDev = gamification.calcStoichiometryDeviationPct(na, vin, conc);
+            if (stDev !== null) {
+                const stOk = stDev <= 10;
+                extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] ${stOk ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-300'}">⚗️ Estequiom.: ±${stDev.toFixed(1)}% ${stOk ? '(Óptima ≤10%)' : ''}</span>`;
+            }
+        }
+        if (typeof gamification !== 'undefined' && typeof gamification.calcTrigDeviationPct === 'function') {
+            const trDev = gamification.calcTrigDeviationPct(h1, h2);
+            if (trDev !== null) {
+                const trOk = trDev < 5;
+                extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] ${trOk ? 'bg-indigo-950/60 border-indigo-400/50 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-300'}">📐 Trig.: ${trDev.toFixed(1)}% ${trOk ? '(Precisa <5%)' : ''}</span>`;
+            }
+        }
+
         if (!isNaN(c) && c > 0 && !isNaN(h) && h >= 0) {
             const eVal = h / c;
             const eCls = eVal > 0 ? 'text-mars-yellow' : 'text-amber-400';
             const unitHint = (h > 0 && h < 100)
                 ? `<span class="block text-[10px] text-amber-300 mt-1">⚠️ ¿Seguro que son ${h} mm (&lt; 10 cm)? Recuerda: 1 metro = 1000 mm (ej. 6,5 m = 6500 mm).</span>`
                 : '';
-            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <strong class="${eCls} font-orbitron">E = ${eVal.toFixed(2)} mm/€v</strong> <span class="text-slate-400">(${h.toFixed(0)} mm / ${c.toFixed(2)} €v)</span>${unitHint}`;
+            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <strong class="${eCls} font-orbitron">E = ${eVal.toFixed(2)} mm/€v</strong> <span class="text-slate-400">(${h.toFixed(0)} mm / ${c.toFixed(2)} €v)</span>${extraBadges}${unitHint}`;
         } else {
-            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>`;
+            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>${extraBadges}`;
         }
     },
 
@@ -110,6 +137,11 @@ Object.assign(ui, {
             const { h_mm, naVal, vinVal, costVal, effVal, ratioTxt } = getFlightMetrics(f);
             const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
+            const verBadgeHtml = f.verified
+                ? '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ E Verificada</span>'
+                : (safeVideoUrl
+                    ? '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded uppercase">⏳ Pend. validar</span>'
+                    : '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded uppercase">ℹ️ Sin vídeo</span>');
             const fid = String(f.id || '');
             const mobileVideoBtn = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5 w-full">
@@ -129,6 +161,7 @@ Object.assign(ui, {
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="text-white font-bold uppercase break-words">${this.escapeHTML(f.bottle || 'Prototipo')}</span>
                             ${isRecord ? '<span class="px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}
+                            ${verBadgeHtml}
                         </div>
                         <span class="text-[11px] text-slate-400 font-mono block">${this.escapeHTML(f.date || '--')} · ${naVal}g / ${vinVal}ml (${this.escapeHTML(ratioTxt)})</span>
                     </div>
@@ -171,6 +204,11 @@ Object.assign(ui, {
             const { h_mm, naVal, vinVal, costVal, effVal, ratioTxt } = getFlightMetrics(f);
             const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
+            const verPill = f.verified
+                ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ Oficial</span>'
+                : (safeVideoUrl
+                    ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded">⏳ Pend.</span>'
+                    : '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded">Sin vídeo</span>');
             const fid = String(f.id || '');
             const videoCellHtml = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5">
@@ -187,7 +225,7 @@ Object.assign(ui, {
             return `
             <tr class="border-b border-mars-border/40 hover:bg-slate-900/50 ${isRecord ? 'bg-mars-yellow/5' : ''}">
                 <td class="py-2.5 text-slate-300 pr-3">${this.escapeHTML(f.date || '--')}</td>
-                <td class="py-2.5 font-bold text-white pr-3">${this.escapeHTML(f.bottle || 'Prototipo')}${isRecord ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}</td>
+                <td class="py-2.5 font-bold text-white pr-3">${this.escapeHTML(f.bottle || 'Prototipo')}${isRecord ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}${verPill}</td>
                 <td class="py-2.5 text-mars-cyan pr-3">${naVal}g / ${vinVal}ml <span class="text-slate-400 text-[10px]">(${this.escapeHTML(ratioTxt)})</span></td>
                 <td class="py-2.5 font-mono text-mars-magenta pr-3">${costVal.toFixed(2)}</td>
                 <td class="py-2.5 font-mono text-mars-green font-bold text-sm sm:text-base pr-3">${h_mm.toFixed(0)}</td>
@@ -370,6 +408,9 @@ Object.assign(ui, {
                             const canFlyNow = Boolean(state.user?.admin || (co.launchLicense && co.launchLicense.status === 'APROBADA'));
                             const formFieldsHtml = `
                         <div class="bg-black border border-mars-border p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                            <div class="sm:col-span-2 md:col-span-3 text-[11px] font-sans text-amber-200 bg-amber-950/40 border border-amber-500/50 px-3 py-2 rounded">
+                                🎥 <strong>Aviso sobre el cálculo de E:</strong> El enlace de vídeo en Google Drive sigue siendo <strong>opcional</strong> para registrar ensayos en tu diario, pero es <strong>obligatorio para que el profesorado verifique tu eficiencia E</strong> y cuente en los cálculos oficiales de la Liga y medallas.
+                            </div>
                             <div class="sm:col-span-2 md:col-span-3 text-[11px] font-sans text-cyan-200 bg-cyan-950/30 border border-cyan-500/30 px-2.5 py-1.5 rounded">
                                 ℹ️ <strong>Nota:</strong> El <em>Coste Ensayo (€v)</em> introducido abajo <strong>solo calcula E = H / C</strong>; no descuenta dinero real ni virtual del saldo.
                             </div>
@@ -388,11 +429,15 @@ Object.assign(ui, {
                             </div>
                             <div>
                                 <label for="ft-nahco3" class="text-xs text-slate-300 uppercase block mb-1">Bicarbonato · NaHCO3 (g)</label>
-                                <input type="number" inputmode="decimal" min="0.1" id="ft-nahco3" placeholder="Ej: 15.0" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="0.1">
+                                <input type="number" inputmode="decimal" min="0.1" id="ft-nahco3" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 15.0" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="0.1">
                             </div>
                             <div>
                                 <label for="ft-vinegar" class="text-xs text-slate-300 uppercase block mb-1">Vinagre (ml)</label>
-                                <input type="number" inputmode="numeric" min="1" id="ft-vinegar" placeholder="Ej: 150" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="1">
+                                <input type="number" inputmode="numeric" min="1" id="ft-vinegar" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 150" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full" step="1">
+                            </div>
+                            <div>
+                                <label for="ft-acid-conc" class="text-xs text-slate-300 uppercase block mb-1">% Concentración Ácido</label>
+                                <input type="number" inputmode="decimal" min="0.5" max="100" step="0.1" value="5" id="ft-acid-conc" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Ej: 5" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full">
                             </div>
                             <div>
                                 <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste Ensayo (€v)</label>
@@ -403,8 +448,24 @@ Object.assign(ui, {
                                 <label for="ft-height-mm" class="text-xs text-slate-300 uppercase block mb-1">Altura H (mm)</label>
                                 <input type="number" inputmode="numeric" min="1" id="ft-height-mm" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Altura H (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green font-bold w-full" step="1">
                             </div>
+                            <details class="sm:col-span-2 md:col-span-3 bg-slate-950 border border-slate-800 rounded">
+                                <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between text-[11px] font-mono text-indigo-300 hover:text-white select-none">
+                                    <span>📐 Mediciones Trigonométricas Opcionales (h1 y h2 en mm · Operaciones/MAT)</span>
+                                    <span>▼</span>
+                                </summary>
+                                <div class="p-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="ft-trig-h1" class="text-[11px] text-slate-300 uppercase block mb-1">Medición 1 · h1 (mm)</label>
+                                        <input type="number" inputmode="numeric" min="1" step="1" id="ft-trig-h1" oninput="ui.previewFlightEfficiency()" placeholder="Opcional (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white outline-none focus:border-indigo-400 w-full">
+                                    </div>
+                                    <div>
+                                        <label for="ft-trig-h2" class="text-[11px] text-slate-300 uppercase block mb-1">Medición 2 · h2 (mm)</label>
+                                        <input type="number" inputmode="numeric" min="1" step="1" id="ft-trig-h2" oninput="ui.previewFlightEfficiency()" placeholder="Opcional (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white outline-none focus:border-indigo-400 w-full">
+                                    </div>
+                                </div>
+                            </details>
                             <div class="sm:col-span-2 md:col-span-2">
-                                <label for="ft-video-url" class="text-xs text-slate-300 uppercase block mb-1">Vídeo Cálculo E (Opcional // Drive)</label>
+                                <label for="ft-video-url" class="text-xs text-slate-300 uppercase block mb-1">Vídeo Cálculo E (Opcional · Obligatorio para Liga/Medallas)</label>
                                 <div class="flex flex-col sm:flex-row gap-2">
                                     <input type="url" id="ft-video-url" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional: https://drive.google.com/... (explicación de E = H/C)" class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full">
                                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ft-video-url') : ''}
@@ -1274,6 +1335,18 @@ Object.assign(ui, {
                         <label for="edit-ft-height" class="text-slate-300 uppercase font-bold block mb-1">Altura H (mm)</label>
                         <input type="number" id="edit-ft-height" inputmode="numeric" min="1" step="1" value="${hMm.toFixed(0)}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green">
                     </div>
+                    <div>
+                        <label for="edit-ft-acid-conc" class="text-slate-300 uppercase font-bold block mb-1">% Ácido</label>
+                        <input type="number" id="edit-ft-acid-conc" inputmode="decimal" min="0.5" max="100" step="0.1" value="${Number(f.acidConcPct || 5)}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                    </div>
+                    <div>
+                        <label for="edit-ft-trig-h1" class="text-slate-300 uppercase font-bold block mb-1">Trig h1 (mm)</label>
+                        <input type="number" id="edit-ft-trig-h1" inputmode="numeric" min="1" step="1" value="${f.trigH1Mm ? Number(f.trigH1Mm).toFixed(0) : ''}" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-indigo-400">
+                    </div>
+                    <div class="col-span-2">
+                        <label for="edit-ft-trig-h2" class="text-slate-300 uppercase font-bold block mb-1">Trig h2 (mm)</label>
+                        <input type="number" id="edit-ft-trig-h2" inputmode="numeric" min="1" step="1" value="${f.trigH2Mm ? Number(f.trigH2Mm).toFixed(0) : ''}" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-indigo-400">
+                    </div>
                 </div>
             </div>`;
         const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeHTML(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">💾 Guardar Cambios</button>`;
@@ -1304,12 +1377,32 @@ Object.assign(ui, {
             return this.notify("La altura debe estar entre 1 y 500.000 mm.", "error");
         }
         if (this.acquireActionLock && !this.acquireActionLock('edit-ft-' + flightId, 1000)) return;
+        const elConcE = document.getElementById('edit-ft-acid-conc');
+        const elH1E = document.getElementById('edit-ft-trig-h1');
+        const elH2E = document.getElementById('edit-ft-trig-h2');
+        const concE = elConcE ? parseFloat(String(elConcE.value || '').replace(',', '.')) : NaN;
+        const h1E = elH1E ? parseFloat(String(elH1E.value || '').replace(',', '.')) : NaN;
+        const h2E = elH2E ? parseFloat(String(elH2E.value || '').replace(',', '.')) : NaN;
+        const acidConcPct = (Number.isFinite(concE) && concE > 0 && concE <= 100) ? concE : null;
+        const stoichDevPct = (acidConcPct !== null && typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
+            ? gamification.calcStoichiometryDeviationPct(na, vin, acidConcPct)
+            : null;
+        const trigH1Mm = (Number.isFinite(h1E) && h1E > 0) ? h1E : null;
+        const trigH2Mm = (Number.isFinite(h2E) && h2E > 0) ? h2E : null;
+        const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
+            ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
+            : null;
         const updated = state.updateFlightTest(state.user.coId, flightId, {
             bottle: this.cleanInput(elBottle.value),
             naHCO3: na,
             vinegar: vin,
             costEurV: cost,
-            heightMm: hMm
+            heightMm: hMm,
+            acidConcPct,
+            stoichDevPct,
+            trigH1Mm,
+            trigH2Mm,
+            trigDevPct
         });
         if (!updated) return this.notify("No se pudo actualizar el ensayo.", "error");
         telemetry.log("EDICION VUELO", `Ensayo ${flightId} actualizado: H=${hMm}mm, E=${updated.efficiency.toFixed(2)}`);
@@ -1415,6 +1508,22 @@ Object.assign(ui, {
         // Eficiencia: Milímetros por cada € virtual gastado
         const efficiency = heightMm / costEurV;
         const nowTs = Date.now();
+        const elConc = document.getElementById('ft-acid-conc');
+        const elTrigH1 = document.getElementById('ft-trig-h1');
+        const elTrigH2 = document.getElementById('ft-trig-h2');
+        const concRaw = elConc ? parseFloat(String(elConc.value || '').replace(',', '.')) : NaN;
+        const h1Raw = elTrigH1 ? parseFloat(String(elTrigH1.value || '').replace(',', '.')) : NaN;
+        const h2Raw = elTrigH2 ? parseFloat(String(elTrigH2.value || '').replace(',', '.')) : NaN;
+        const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : 5;
+        const stoichDevPct = (typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
+            ? gamification.calcStoichiometryDeviationPct(naHCO3, vinegar, acidConcPct)
+            : null;
+        const trigH1Mm = (Number.isFinite(h1Raw) && h1Raw > 0) ? h1Raw : null;
+        const trigH2Mm = (Number.isFinite(h2Raw) && h2Raw > 0) ? h2Raw : null;
+        const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
+            ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
+            : null;
+        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
         
         co.flightTests = co.flightTests || [];
         co.flightTests.unshift({
@@ -1422,9 +1531,15 @@ Object.assign(ui, {
             date: new Date().toLocaleDateString(),
             timestamp: nowTs,
             updatedAt: nowTs,
+            phase: (curPhaseKey && curPhaseKey !== 'ALL') ? curPhaseKey : 'II',
             bottle,
             naHCO3,
             vinegar,
+            acidConcPct,
+            stoichDevPct,
+            trigH1Mm,
+            trigH2Mm,
+            trigDevPct,
             costEurV,
             heightMm,
             efficiency,

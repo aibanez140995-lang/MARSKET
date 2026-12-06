@@ -38,11 +38,11 @@ Cualquier alumno que entra con su PIN debe resolver estas 4 dudas en menos de 10
 
 ## 🧭 Mapa de Roles en MARS-KET OS
 - **CEO (Dirección General)**: Valida entregables en el Dossier, autoriza campañas de Marketing, convoca mociones y comunica sanciones.
-- **TÉCNICO (I+D y Propulsión)**: Compra piezas en SUPER-MARSKET, registra ensayos de lanzamiento (en mm) y sube informes FYQ/MAT.
+- **TÉCNICO (I+D y Propulsión)**: Compra piezas en SUPER-MARSKET, registra ensayos de lanzamiento (en mm) y sube informes de `FYQ`.
 - **FINANZAS (Tesorería)**: Autoriza o deniega compras en la Bóveda, audita el Libro Mayor y vigila el balance presupuestario.
 - **MARKETING (Identidad y Marca)**: Propone el eslogan (DOC_11), contrata paquetes de campaña y publica acciones publicitarias (DOC_12).
-- **OPERACIONES_IA (Taller y Ética)**: Recepciona piezas físicas, confecciona la Hoja de Taller (BOM) y audita prompts en la Bitácora de IA.
-- **AUXILIAR (Observador / Calidad)**: Audita permisos públicos de Google Drive, vota en asambleas y apoya al departamento con más carga.
+- **OPERACIONES_IA (Taller y Ética)**: Recepciona piezas físicas, confecciona la Hoja de Taller (BOM), audita prompts en la Bitácora de IA y sube los entregables de `MAT`.
+- **AUXILIAR (Observador / Calidad)**: Audita permisos de Google Drive (**«Fomento centros de enseñanza (Lector)»**), vota en asambleas y apoya al departamento asignado en paridad operativa (`getEffectiveRole()`).
 
 ---
 

@@ -945,6 +945,20 @@ Object.assign(ui, {
                         </select>
                     </div>
                 </div>
+                <div class="bg-slate-900/70 border border-slate-800 p-3 rounded">
+                    <label for="offnews-company-id" class="text-[11px] font-mono text-mars-cyan uppercase block mb-1 font-bold">Startup Protagonista (Opcional · Vincula a Liga y Medallas)</label>
+                    <select id="offnews-company-id" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                        <option value="">-- Sin empresa vinculada (noticia general) --</option>
+                        ${Object.entries(state.data.companies || {})
+                            .filter(([, c]) => Boolean(c))
+                            .sort((a, b) => String(a[1].classGroup || 'A').localeCompare(String(b[1].classGroup || 'A')) || String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0])))
+                            .map(([cId, cObj]) => `<option value="${this.escapeAttr(cId)}">[${this.escapeHTML(cObj.classGroup || 'A')}] ${this.escapeHTML(cObj.name || cId)}</option>`)
+                            .join('')}
+                    </select>
+                    <input type="hidden" id="offnews-source-type" value="">
+                    <input type="hidden" id="offnews-mkt-camp-id" value="">
+                    <input type="hidden" id="offnews-mkt-act-id" value="">
+                </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pt-1">
                     <div class="flex flex-wrap gap-1.5">
@@ -1071,13 +1085,49 @@ Object.assign(ui, {
             const subEl = document.getElementById('offnews-subtitle');
             const srcEl = document.getElementById('offnews-source-name');
             const srcUrlEl = document.getElementById('offnews-source-url');
+            const coSelEl = document.getElementById('offnews-company-id');
+            const srcTypeEl = document.getElementById('offnews-source-type');
             if (originEl) originEl.value = 'SIMULATION';
+            if (coSelEl && coId) coSelEl.value = coId;
+            if (srcTypeEl) srcTypeEl.value = 'DOC_15';
             if (catEl) catEl.value = `MARS-KET 2.0 · FASE ${phase}`;
             if (titleEl && co) titleEl.value = `Comunicado corporativo de ${co.name} (Fase ${phase})`;
             if (subEl && co) subEl.value = `Resumen editorial redactado por Coordinación a partir del documento DOC_15 entregado por ${co.name}.`;
             if (srcEl && co) srcEl.value = `Órbita. / Dossier ${co.name}`;
             const prUrl = pr?.driveUrl || pr?.docUrl || '';
             if (srcUrlEl && prUrl) srcUrlEl.value = prUrl;
+        }, 40);
+    },
+
+    openOrbitaDraftFromMktAction(coId, campId, actId) {
+        if (!this.canModeratePressReleases()) return this.notify("Solo Lengua o Coordinación pueden redactar borradores en Órbita.", "error");
+        const co = state.data.companies?.[coId];
+        const camp = (co?.marketingCampaigns || []).find(c => String(c.id) === String(campId));
+        const act = (camp?.executedActions || []).find(a => String(a.id) === String(actId));
+        if (!co || !camp || !act) return this.notify("Acción publicitaria no encontrada.", "warning");
+        this.modalPublishOfficialNews(null, 'marsket');
+        setTimeout(() => {
+            const originEl = document.getElementById('offnews-origin');
+            const catEl = document.getElementById('offnews-category');
+            const titleEl = document.getElementById('offnews-title');
+            const subEl = document.getElementById('offnews-subtitle');
+            const srcEl = document.getElementById('offnews-source-name');
+            const srcUrlEl = document.getElementById('offnews-source-url');
+            const coSelEl = document.getElementById('offnews-company-id');
+            const srcTypeEl = document.getElementById('offnews-source-type');
+            const mCampEl = document.getElementById('offnews-mkt-camp-id');
+            const mActEl = document.getElementById('offnews-mkt-act-id');
+            if (originEl) originEl.value = 'SIMULATION';
+            if (coSelEl) coSelEl.value = coId;
+            if (srcTypeEl) srcTypeEl.value = 'MKT_ACTION';
+            if (mCampEl) mCampEl.value = campId;
+            if (mActEl) mActEl.value = actId;
+            if (catEl) catEl.value = `MARS-KET 2.0 · MARKETING`;
+            if (titleEl) titleEl.value = `${co.name} lanza campaña: ${act.title}`;
+            if (subEl) subEl.value = act.desc ? `Acción publicitaria (${camp.packageName || 'MKT'}): ${act.desc}` : `Acción publicitaria destacada dentro del paquete ${camp.packageName || 'Marketing'}.`;
+            if (srcEl) srcEl.value = `Órbita. / MKT ${co.name}`;
+            const actUrl = act.url || act.driveUrl || '';
+            if (srcUrlEl && actUrl) srcUrlEl.value = actUrl;
         }, 40);
     },
 
@@ -1129,6 +1179,11 @@ Object.assign(ui, {
 
         const curEd = this.getOrbitaEditionNumber();
         const nowTs = Date.now();
+        const linkedCoId = getVal('offnews-company-id') || null;
+        const linkedCo = linkedCoId ? state.data.companies?.[linkedCoId] : null;
+        const sourceType = getVal('offnews-source-type') || null;
+        const mktCampId = getVal('offnews-mkt-camp-id') || null;
+        const mktActId = getVal('offnews-mkt-act-id') || null;
         const item = state.normalizeNewsItem({
             id: 'NEWS-' + nowTs,
             userEdited: true,
@@ -1158,6 +1213,11 @@ Object.assign(ui, {
             featured: publishMode === 'PUBLISHED' && placementChoice === 'front',
             phase: 'ALL',
             classGroup: 'ALL',
+            coId: linkedCoId,
+            companyName: linkedCo ? (linkedCo.name || linkedCoId) : null,
+            sourceType,
+            mktCampId,
+            mktActId,
             author: state.user?.name || 'Coordinación AEE'
         });
 

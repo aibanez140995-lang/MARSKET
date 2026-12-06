@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgCEO2" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="goldCEO2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgCEO2)" stroke="url(#goldCEO2)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.35"/>
+
+  <circle cx="136" cy="144" r="2.5" fill="#e2e8f0" opacity="0.7"/>
+  <circle cx="376" cy="144" r="2.5" fill="#e2e8f0" opacity="0.7"/>
+  <circle cx="118" cy="288" r="2" fill="#38bdf8" opacity="0.6"/>
+  <circle cx="394" cy="288" r="2" fill="#38bdf8" opacity="0.6"/>
+
+  <!-- Escudo/Candado orbital desbloqueado -->
+  <path d="M206 206 V176 C206 148 228 128 256 128 C280 128 299 144 304 166" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <rect x="176" y="210" width="160" height="128" rx="22" fill="#0b1220" stroke="url(#goldCEO2)" stroke-width="10"/>
+  <circle cx="256" cy="264" r="22" fill="#111c33" stroke="#38bdf8" stroke-width="4"/>
+  <path d="M250 278 L246 306 H266 L262 278 Z" fill="#f59e0b"/>
+
+  <!-- Llave dorada cruzando en diagonal con destello cian -->
+  <g transform="rotate(-32 256 274)">
+    <circle cx="176" cy="274" r="24" fill="#0f172a" stroke="url(#goldCEO2)" stroke-width="8"/>
+    <rect x="198" y="267" width="128" height="14" rx="5" fill="url(#goldCEO2)"/>
+    <rect x="292" y="280" width="12" height="18" rx="3" fill="#fde68a"/>
+    <rect x="312" y="280" width="12" height="24" rx="3" fill="#fde68a"/>
+  </g>
+  <!-- Destello de desbloqueo -->
+  <path d="M350 162 L356 178 L372 184 L356 190 L350 206 L344 190 L328 184 L344 178 Z" fill="#38bdf8"/>
+</svg>

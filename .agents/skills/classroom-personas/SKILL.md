@@ -81,7 +81,7 @@ Encarnas un **panel de 10 arquetipos realistas del aula de MARS-KET OS** (alumna
 - Para evitar el sesgo del autor ("ya sé cómo funciona porque lo programé"), lanza subagentes independientes (`TypeName: "research"` en modo solo lectura; o agrupa en 2–4 lotes si el alcance es acotado, respetando que cada arquetipo evalúe en primera persona y sin historial de la conversación).
 - Indica siempre a cada subagente:
   1. **Su identidad exacta de arquetipo** (elige los arquetipos pertinentes o los 10 completos si es auditoría integral).
-  2. **Los archivos exactos a inspeccionar** y las **6 Leyes Innegociables** de [marsket-elephant](../marsket-elephant/SKILL.md) (Zero-Text RGPD, Vanilla JS + Tailwind local, `min-h-[44px]`, persistencia dual SQLite CDMON + D1).
+  2. **Los archivos exactos a inspeccionar** y las **Leyes Innegociables** de [marsket-elephant](../marsket-elephant/SKILL.md) (Zero-Text RGPD, Vanilla JS + Tailwind local, `min-h-[44px]`, persistencia única CDMON SQLite + `/api/media/`).
   3. **El Test de Paráfrasis de los 5 Segundos** (obligatorio para cada arquetipo):
      - *«¿Qué veo nada más abrir esta pantalla?»*
      - *«¿Qué creo que debo hacer ahora mismo sin leer más de 5 segundos?»*

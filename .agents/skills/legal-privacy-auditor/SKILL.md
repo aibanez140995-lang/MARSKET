@@ -32,17 +32,22 @@ El auditor debe inspeccionar obligatoriamente:
 2. **Comunicaciones y Backend (`/api/index.php`, `fetch`, endpoints REST)**:
    - Comprobar si se registran direcciones IP (`REMOTE_ADDR`) vinculadas a identificadores de alumnos.
    - Verificar si la telemetría es puramente escalar/agregada (`totalLogins++`) o si genera huella de dispositivo (*fingerprinting*).
-   - Verificar que las consultas SQL usen sentencias preparadas (PDO) y que el almacenamiento `/data/` esté sellado perimetralmente.
+   - Verificar que las consultas SQL usen sentencias preparadas (PDO) en SQLite y que el almacenamiento `/data/` esté sellado perimetralmente.
+   - Revisar `sanitizeStateForClient()` en `api/index.php` para garantizar:
+     * Aislamiento total de `inactivityReports` (Buzón HR `DOC_2`) frente a alumnos y CEO, con `ETag` diferenciado por rol y por empresa (`$viewerCompanyId`).
+     * Que nunca se filtren notas académicas crudas (`co.grades`) en *Órbita.* ni hacia otras empresas.
+     * Que el detalle de `co.achievements` (reverso de carta) quede oculto para startups ajenas y *Órbita.* (solo `medalsCount`) y que el radar `???` devuelva únicamente `{ dept, near: true }` sin exponer umbrales ni reglas.
+   - Verificar que la consulta a la API externa del barril Brent se realice **exclusivamente desde PHP en el servidor** (nunca desde el navegador del menor) para evitar fugas de IP hacia terceros.
 3. **Campos de Texto Libre e Interacción (Riesgo de Inyección Accidental de PII)**:
    - Inspeccionar buzones de sugerencias, nombres de empresas y chats internos.
    - Comprobar filtros LOPD / sanitización de nombres reales y palabras no permitidas (`validateSafeText`, moderación de contenido).
 4. **Dependencias Externas y CDN**:
    - Auditar que ningún script externo extraiga datos del navegador del menor hacia servidores de terceros fuera del EEE.
 5. **Enlaces a Terceros (Google Workspace / Drive)**:
-   - Verificar que la plataforma no gestione ficheros directamente, sino únicamente URIs al entorno corporativo seguro del centro educativo.
-6. **Prevención de Inyecciones (XSS) e Integridad de Autorización en D1**:
+   - Verificar que la plataforma no gestione ficheros directamente, sino únicamente URIs al entorno corporativo seguro del centro educativo con permiso oficial **«Fomento centros de enseñanza (Lector)»** (nunca «Cualquier persona con el enlace»).
+6. **Prevención de Inyecciones (XSS) e Integridad de Autorización en CDMON (SQLite)**:
    - Sanitización obligatoria antes de inyectar datos en el DOM (`escapeHTML`, `escapeAttr`).
-   - Validación estricta de sesión, rol y permisos en Cloudflare Functions (`functions/api/state.js`) para evitar manipulaciones directas o bypasses desde la consola del navegador.
+   - Validación estricta de sesión, rol y permisos en `api/index.php` y `api/db.php` para evitar manipulaciones directas o bypasses desde la consola del navegador.
 
 ---
 
@@ -67,7 +72,7 @@ Riesgo Residual Calificado: [NULO / DESPRECIABLE / MEDIO / CRÍTICO]
 | Art. 25 RGPD (Privacy by Design) | Seudonimización y cuentas funcionales | Archivo / Línea | [CUMPLE/FALLA] |
 | Art. 22.2 LSSI (Cookies/Rastreo) | Sin analítica ni trackers externos | Archivo / Línea | [CUMPLE/FALLA] |
 | Art. 7 LOPDGDD (Menores 14+) | Ausencia de perfilado y trazabilidad | Archivo / Línea | [CUMPLE/FALLA] |
-| Art. 32 RGPD (Seguridad Técnica) | Cifrado, sanitización y control D1/SQL | Archivo / Línea | [CUMPLE/FALLA] |
+| Art. 32 RGPD (Seguridad Técnica) | Cifrado, sanitización y control CDMON/SQLite | Archivo / Línea | [CUMPLE/FALLA] |
 
 ### 3. Hallazgos y Vulnerabilidades Detectadas (si las hubiera)
 - **Hallazgo:** Descripción jurídica y técnica.

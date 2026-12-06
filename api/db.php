@@ -1,6 +1,6 @@
 <?php
 // api/db.php
-// Capa de Persistencia SQLite3 (PDO) en modo WAL para Hosting CDMON (v1.1.35)
+// Capa de Persistencia SQLite3 (PDO) en modo WAL para Hosting CDMON (v2.0.113)
 
 declare(strict_types=1);
 
@@ -255,6 +255,27 @@ function getDatabaseConnection(): PDO {
         $pdo->exec("PRAGMA user_version = 1132;");
     }
 
+    if ($isNewDb || $userVersion < 1133) {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS orbita_reads (
+                article_id TEXT NOT NULL,
+                company_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                read_at INTEGER NOT NULL,
+                PRIMARY KEY (article_id, company_id, role)
+            );
+            CREATE INDEX IF NOT EXISTS idx_orbita_reads_co ON orbita_reads(company_id);
+            CREATE TABLE IF NOT EXISTS bitacora_ia_urls (
+                company_id TEXT NOT NULL,
+                normalized_url TEXT NOT NULL,
+                prompt_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (company_id, normalized_url)
+            );
+        ");
+        $pdo->exec("PRAGMA user_version = 1133;");
+    }
+
     return $pdo;
 }
 
@@ -303,6 +324,7 @@ function seedInitialState(PDO $pdo): void {
         'suggestionsToAlex' => [],
         'deletedCompanyIds' => [],
         'pendingCustom' => [],
+        'recordHistory' => [],
         'telemetry' => [
             'totalLogins' => 0,
             'sessions' => []
@@ -310,6 +332,20 @@ function seedInitialState(PDO $pdo): void {
         'catalog' => getOfficialCatalogDefinition(),
         'config' => [
             'nextOrderId' => 1000,
+            'featureFlags' => [
+                'medals' => 'off',
+                'cards' => 'off',
+                'league' => 'off',
+                'brent' => 'off'
+            ],
+            'leagueWeights' => [
+                'tech' => 25,
+                'econ' => 20,
+                'academic' => 20,
+                'brand' => 15,
+                'culture' => 20,
+                'sanctionCap' => 15
+            ],
             'deadlines' => [
                 'preliminaryReport' => '2026-12-15T23:59',
                 'technicalReport' => '2027-04-20T23:59',

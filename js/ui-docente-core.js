@@ -511,7 +511,7 @@ Object.assign(ui, {
                     const isLenOrCoord = state.user.role === 'LEN' || isCoord || Boolean(state.user.isCoordinator) || (state.user.role && String(state.user.role).startsWith('COORD'));
                     const launchLicensePanel = isFyqOrCoord ? this.renderAdminLaunchLicensePanel() : '';
                     const fyqPanel = isFyqOrCoord ? this.renderFyqReceptionPanel() : '';
-                    const mktActionPanel = isLyeOrCoord ? this.renderMktActionReceptionPanel() : '';
+                    const mktActionPanel = (isLyeOrCoord || isLenOrCoord) ? this.renderMktActionReceptionPanel() : '';
                     const pressReleasePanel = isLenOrCoord && typeof this.renderPressReleaseReceptionPanel === 'function' ? this.renderPressReleaseReceptionPanel() : '';
                     subContainer.innerHTML = launchLicensePanel + fyqPanel + mktActionPanel + pressReleasePanel + this.renderAdminDash();
                     break;
@@ -700,6 +700,10 @@ Object.assign(ui, {
     renderMktActionReceptionPanel() {
         const activeFilter = this.currentClassFilter || 'ALL';
         const companies = state.data.companies || {};
+        const roleUpper = String(state.user?.role || '').toUpperCase();
+        const isCoordUser = roleUpper.startsWith('COORD') || Boolean(state.user?.isCoordinator);
+        const canScoreMkt = isCoordUser || roleUpper === 'LEN' || roleUpper === 'LYE';
+        const canDraftOrbita = isCoordUser || roleUpper === 'LEN';
         let rows = '';
 
         for (const cid in companies) {
@@ -712,10 +716,22 @@ Object.assign(ui, {
             campaigns.forEach(c => {
                 const actions = Array.isArray(c.executedActions) ? c.executedActions : [];
                 actions.forEach(act => {
-                    if (act && act.status === 'VALIDADO_CEO') {
+                    if (act && (act.status === 'VALIDADO_CEO' || act.status === 'APROBADO_DOCENTE')) {
                         const actUrl = act.url || act.driveUrl || '';
                         const safeHref = actUrl ? encodeURI(actUrl).replace(/"/g, '&quot;') : '';
                         const dateFormatted = act.reviewedAt ? new Date(act.reviewedAt).toLocaleDateString() : (act.date || '--');
+                        const isApproved = act.status === 'APROBADO_DOCENTE';
+                        const curScore = (act.teacherScore !== undefined && act.teacherScore !== null) ? Number(act.teacherScore) : (isApproved ? 6 : null);
+                        const scoreBtns = canScoreMkt ? `
+                            <div class="flex flex-wrap items-center gap-1 mt-1.5">
+                                <span class="text-[10px] font-mono text-slate-400 mr-0.5">Nota:</span>
+                                ${[
+                                    { v: 4, lbl: '4' },
+                                    { v: 6, lbl: '6' },
+                                    { v: 8, lbl: '8' },
+                                    { v: 10, lbl: '10' }
+                                ].map(s => `<button type="button" onclick="ui.gradeMktActionScore('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}', ${s.v})" class="min-h-[44px] min-w-[44px] px-2 py-1 text-[11px] font-mono font-black rounded border transition-colors ${curScore === s.v ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${s.lbl}</button>`).join('')}
+                            </div>` : '';
 
                         rows += `
                             <tr class="border-b border-slate-800 text-xs hover:bg-slate-900/60 transition-colors">
@@ -727,10 +743,16 @@ Object.assign(ui, {
                                 </td>
                                 <td class="p-2.5 font-mono text-slate-300">${this.escapeHTML(dateFormatted)}</td>
                                 <td class="p-2.5">
-                                    <span class="bg-mars-green/20 text-mars-green border border-mars-green/40 px-2 py-0.5 text-[10px] font-black uppercase">[✓ VALIDADO CEO]</span>
-                                    ${String(state.user?.role || '').startsWith('COORD') ? `
+                                    <span class="${isApproved ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-mars-green/20 text-mars-green border-mars-green/40'} border px-2 py-0.5 text-[10px] font-black uppercase">[✓ ${isApproved ? 'APROBADA' : 'VALIDADO CEO'}]${curScore !== null ? ` · ${curScore}/10 pt` : ''}${act.publishedInOrbita ? ' · 📰 Órbita' : ''}</span>
+                                    ${isCoordUser && !isApproved ? `
                                         <button type="button" onclick="ui.approveMktActionByCoordinator('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}')" class="mt-1.5 min-h-[44px] block bg-mars-cyan text-black px-2.5 py-1 text-[10px] font-black uppercase hover:bg-white transition-colors">
-                                            ✅ Aprobar y Descontar Acción
+                                            ✅ Aprobar (Base 6 pt)
+                                        </button>
+                                    ` : ''}
+                                    ${scoreBtns}
+                                    ${canDraftOrbita && !act.publishedInOrbita ? `
+                                        <button type="button" onclick="ui.openOrbitaDraftFromMktAction('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}')" class="mt-1.5 min-h-[44px] block bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black px-2.5 py-1 text-[10px] font-bold uppercase transition-colors">
+                                            ✍️ Redactar en Órbita
                                         </button>
                                     ` : ''}
                                 </td>
@@ -745,8 +767,7 @@ Object.assign(ui, {
         }
 
         if (!rows) {
-            const isCoordPanel = String(state.user?.role || '').startsWith('COORD');
-            if (isCoordPanel) return '';
+            if (isCoordUser) return '';
             return `
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400 mb-6">
                 <h3 class="font-orbitron text-amber-400 text-xs sm:text-sm uppercase tracking-wider font-bold mb-1">Recepción de Acciones Publicitarias (DOC_12)</h3>
@@ -758,19 +779,19 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400 mb-6">
             <div class="flex justify-between items-center mb-3 border-b border-slate-800 pb-2 flex-wrap gap-2">
                 <div>
-                    <h3 class="font-orbitron text-amber-400 text-xs sm:text-sm uppercase tracking-wider font-bold">Recepción de Acciones Publicitarias (Liderazgo & Coordinación)</h3>
-                    <p class="text-[11px] text-slate-300">Acciones validadas por Dirección General (CEO) para supervisión curricular y feedback docente.</p>
+                    <h3 class="font-orbitron text-amber-400 text-xs sm:text-sm uppercase tracking-wider font-bold">Recepción de Acciones Publicitarias (Liderazgo, Lengua & Coordinación)</h3>
+                    <p class="text-[11px] text-slate-300">Al aprobar parte con 6 pt (base). Usa 4 / 6 / 8 / 10 para valorar o redacta la noticia en Órbita.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-64 border border-slate-800">
+            <div class="overflow-x-auto max-h-72 border border-slate-800">
                 <table class="w-full text-left border-collapse">
-                    <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0">
+                    <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>
                             <th class="p-2.5 border-b border-slate-700">Startup</th>
                             <th class="p-2.5 border-b border-slate-700">Paquete</th>
                             <th class="p-2.5 border-b border-slate-700">Acción Publicitaria</th>
                             <th class="p-2.5 border-b border-slate-700">Aprobación CEO</th>
-                            <th class="p-2.5 border-b border-slate-700">Estado Pipeline</th>
+                            <th class="p-2.5 border-b border-slate-700">Estado, Nota y Órbita</th>
                             <th class="p-2.5 border-b border-slate-700">Enlace Drive</th>
                         </tr>
                     </thead>
@@ -783,27 +804,51 @@ Object.assign(ui, {
         `;
     },
 
-    approveMktActionByCoordinator(coId, campId, actId) {
+    async approveMktActionByCoordinator(coId, campId, actId) {
         if (!this.checkCoordinatorAccess()) return;
         const co = state.data?.companies?.[coId];
         const camp = (co?.marketingCampaigns || []).find(c => String(c.id) === String(campId));
         const act = (camp?.executedActions || []).find(a => String(a.id) === String(actId));
         if (!co || !camp || !act) return this.notify("Acción publicitaria no encontrada.", "warning");
+        if (this.acquireActionLock && !this.acquireActionLock('mkt-approve-' + actId, 1000)) return;
 
+        const res = await state.executeAction('GRADE_MKT_ACTION', { coId, campId, actId, approve: true, score: 6 });
+        if (res && res.success) {
+            this.notify(`✅ Acción aprobada para ${co.name} con nota base 6/10 pt.`, "success");
+            this.render();
+            return;
+        }
         const nowTs = Math.max(Date.now(), (Number(act.updatedAt) || 0) + 1);
         act.status = 'APROBADO_DOCENTE';
+        act.teacherScore = act.teacherScore ?? 6;
         act.approvedByCoordAt = nowTs;
         act.updatedAt = nowTs;
         camp.updatedAt = nowTs;
         co.updatedAt = nowTs;
 
-        this.pushNotification(coId, 'MARKETING', `📰 Coordinación ha APROBADO la acción "${act.title}" (descontada de vuestro paquete ${camp.packageName}).`, 'success', { view: 'campaigns' });
+        this.pushNotification(coId, 'MARKETING', `📰 Coordinación ha APROBADO la acción "${act.title}" (nota base 6/10 pt).`, 'success', { view: 'campaigns' });
         this.pushNotification(coId, 'CEO', `📰 Coordinación ha APROBADO la acción "${act.title}".`, 'success', { view: 'campaigns' });
 
         state.save(coId);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`✅ Acción aprobada para ${co.name} y descontada del paquete.`, "success");
+        this.notify(`✅ Acción aprobada para ${co.name} (guardado local).`, "success");
         this.render();
+    },
+
+    async gradeMktActionScore(coId, campId, actId, score) {
+        const roleUpper = String(state.user?.role || '').toUpperCase();
+        if (!state.user?.admin || (!roleUpper.startsWith('COORD') && roleUpper !== 'LEN' && roleUpper !== 'LYE')) {
+            return this.notify("Solo Coordinación, Lengua o LYE pueden valorar acciones de Marketing.", "error");
+        }
+        const cleanScore = [4, 6, 8, 10].includes(Number(score)) ? Number(score) : 6;
+        if (this.acquireActionLock && !this.acquireActionLock('mkt-grade-' + actId, 800)) return;
+        const res = await state.executeAction('GRADE_MKT_ACTION', { coId, campId, actId, approve: true, score: cleanScore });
+        if (res && res.success) {
+            this.notify(`⭐ Acción publicitaria valorada con ${cleanScore}/10 pt.`, "success");
+            this.render();
+        } else {
+            this.notify(`⚠️ ${res?.error || 'No se pudo guardar la valoración.'}`, "error");
+        }
     },
 
     renderAdminBackups() {

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgOPS1" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="orangeOPS1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fdba74"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgOPS1)" stroke="url(#orangeOPS1)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#f97316" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Mira óptica de precisión -->
+  <circle cx="256" cy="256" r="130" stroke="#38bdf8" stroke-width="3" opacity="0.45"/>
+  <line x1="256" y1="112" x2="256" y2="148" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="256" y1="364" x2="256" y2="400" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="112" y1="256" x2="148" y2="256" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="364" y1="256" x2="400" y2="256" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Triángulo rectángulo trigonométrico -->
+  <polygon points="156,336 346,336 346,166" fill="#0b1220" fill-opacity="0.7" stroke="url(#orangeOPS1)" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Ángulo recto en la base derecha -->
+  <polyline points="322,336 322,312 346,312" stroke="#38bdf8" stroke-width="4" fill="none"/>
+  <!-- Arco de ángulo de elevación -->
+  <path d="M214 336 A58 58 0 0 0 198 298" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- Cohete en el vértice superior -->
+  <polygon points="346,136 360,170 332,170" fill="#fdba74"/>
+  <circle cx="346" cy="166" r="10" fill="#38bdf8"/>
+</svg>

@@ -1259,6 +1259,88 @@ Object.assign(ui, {
         }
     },
 
+    renderFeatureFlagsPanel() {
+        const flags = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
+            ? gamification.getFeatureFlags(state.data.config)
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+        const defs = [
+            { key: 'medals', icon: '🏅', title: '40 Medallas Ocultas', desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
+            { key: 'cards', icon: '🃏', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
+            { key: 'league', icon: '🏆', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
+            { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' }
+        ];
+        const testCo = state.data.companies?.sandbox_master || { id: 'sandbox_master', isTestCompany: true, classGroup: 'TEST' };
+        const realCo = { id: 'astra', isTestCompany: false, classGroup: 'A' };
+        const activeTestCount = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
+            ? gamification.getActiveAchievementsDef(state.data.config, testCo, 'sandbox_master').length
+            : 32;
+        const activeRealCount = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
+            ? gamification.getActiveAchievementsDef(state.data.config, realCo, 'astra').length
+            : 32;
+        const modes = [
+            { id: 'off', label: '🔴 Apagado', activeCls: 'bg-rose-950 border-rose-500 text-rose-200 font-black' },
+            { id: 'test', label: '🧪 Solo TEST', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
+            { id: 'all', label: '🟢 Activo (A–F)', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' }
+        ];
+
+        return `
+        <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
+                <div>
+                    <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold">🎛️ Interruptores de Salto a Fase II (Control por Módulo)</h3>
+                    <p class="text-xs text-slate-300 mt-0.5">Activa cada novedad primero en <strong>Solo TEST</strong> (<code>TEST-0000</code> / <code>TEST-1111</code>) antes de abrirla a las clases <strong>A–F</strong>.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 font-mono text-[11px]">
+                    <span class="px-2.5 py-1 bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded">🧪 N_activas TEST: <strong>${activeTestCount}/40</strong></span>
+                    <span class="px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded">🟢 N_activas A–F: <strong>${activeRealCount}/40</strong></span>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${defs.map(item => {
+                    const curMode = flags[item.key] || 'off';
+                    return `
+                    <div class="bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5">
+                        <div>
+                            <h4 class="text-xs font-orbitron font-bold text-white uppercase">${item.icon} ${this.escapeHTML(item.title)}</h4>
+                            <p class="text-[11px] text-slate-300 mt-0.5">${this.escapeHTML(item.desc)}</p>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            ${modes.map(m => {
+                                const isSel = curMode === m.id;
+                                return `<button type="button" onclick="ui.setFeatureFlag('${item.key}', '${m.id}')" class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${m.label}</button>`;
+                            }).join('')}
+                        </div>
+                    </div>`;
+                }).join('')}
+            </div>
+        </div>`;
+    },
+
+    async setFeatureFlag(key, mode) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const validKeys = ['medals', 'cards', 'league', 'brent'];
+        const validModes = ['off', 'test', 'all'];
+        if (!validKeys.includes(String(key)) || !validModes.includes(String(mode))) return;
+        if (this.acquireActionLock && !this.acquireActionLock('ff-' + key, 800)) return;
+        const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
+            ? gamification.getFeatureFlags(state.data.config)
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+        const nextFlags = { ...current, [key]: mode };
+        state.data.config = state.data.config || {};
+        state.data.config.featureFlags = nextFlags;
+        state.data.config.updatedAt = Date.now();
+        this.render();
+        const res = typeof state.saveFeatureFlags === 'function' ? await state.saveFeatureFlags(nextFlags) : { ok: false };
+        if (res && res.ok) {
+            const labelMap = { off: 'Apagado', test: 'Solo TEST', all: 'Activo (A–F)' };
+            this.notify(`🎛️ Módulo "${key}" actualizado a: ${labelMap[mode] || mode}.`, "success");
+            this.render();
+        } else {
+            state.save();
+            this.notify(`⚠️ Guardado localmente; pendiente de confirmar en servidor (${res?.error || 'sin red'}).`, "warning");
+        }
+    },
+
     renderAdminSettings() {
         const isCoord = state.user && state.user.role && state.user.role.startsWith('COORD');
         const dl = state.data.config.deadlines || {};
@@ -1369,6 +1451,7 @@ Object.assign(ui, {
         return `
         <div class="space-y-6">
             <input type="file" id="cronograma-rubric-csv-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.handleCronogramaCsvUpload(this)">
+            ${isCoord && typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''}
             ${isCoord && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
@@ -3445,6 +3528,12 @@ Object.assign(ui, {
         co.contractWindowOverrides = {};
         co.phaseBalances = {};
         co.pressReleases = {};
+        co.achievements = {};
+        co.medalsCount = 0;
+        co.achievementsRadar = [];
+        if (Array.isArray(state.data.recordHistory)) {
+            state.data.recordHistory = state.data.recordHistory.filter(rh => rh && rh.toCoId !== cid && rh.fromCoId !== cid);
+        }
         delete co.launchLicense;
         delete co.nameChangeRequest;
         delete co.nameChangeStatus;

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgFIN2" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="emeraldFIN2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="goldFIN2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgFIN2)" stroke="url(#emeraldFIN2)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Moneda estelar dorada -->
+  <circle cx="256" cy="212" r="82" fill="#0b1220" stroke="url(#goldFIN2)" stroke-width="10"/>
+  <circle cx="256" cy="212" r="64" fill="#111c33" stroke="#10b981" stroke-width="3"/>
+  <polygon points="256,162 270,192 302,196 278,218 284,250 256,234 228,250 234,218 210,196 242,192" fill="url(#goldFIN2)"/>
+
+  <!-- Podio Top 3 sutil -->
+  <rect x="172" y="308" width="52" height="34" rx="4" fill="#1e293b" stroke="#10b981" stroke-width="3"/>
+  <rect x="230" y="294" width="52" height="48" rx="4" fill="#064e3b" stroke="#fbbf24" stroke-width="3"/>
+  <rect x="288" y="316" width="52" height="26" rx="4" fill="#1e293b" stroke="#10b981" stroke-width="3"/>
+
+  <!-- Banda inferior con 3 estrellas (repetible) -->
+  <path d="M156 356 Q256 382 356 356 L342 406 Q256 426 170 406 Z" fill="#090f1d" stroke="#10b981" stroke-width="3"/>
+  <polygon points="204,370 209,382 222,383 212,391 215,404 204,397 193,404 196,391 186,383 199,382" fill="#fbbf24" stroke="#fde68a" stroke-width="1.5"/>
+  <polygon points="256,374 261,386 274,387 264,395 267,408 256,401 245,408 248,395 238,387 251,386" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+  <polygon points="308,370 313,382 326,383 316,391 319,404 308,397 297,404 300,391 290,383 303,382" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGLB3" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="rimGLB3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgGLB3)" stroke="url(#rimGLB3)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Estrellas en lo alto de la estratosfera -->
+  <circle cx="148" cy="146" r="3" fill="#fde68a"/>
+  <circle cx="364" cy="146" r="3" fill="#fde68a"/>
+  <circle cx="192" cy="118" r="2.5" fill="#7dd3fc"/>
+  <circle cx="320" cy="118" r="2.5" fill="#7dd3fc"/>
+
+  <!-- Curvatura terrestre azul profundo -->
+  <path d="M108 352 Q256 266 404 352 L386 382 Q256 310 126 382 Z" fill="#0369a1" stroke="#38bdf8" stroke-width="4"/>
+  <path d="M116 346 Q256 260 396 346" stroke="#7dd3fc" stroke-width="6" fill="none"/>
+
+  <!-- Cohete ascendiendo sobre la estratosfera -->
+  <path d="M256 122 C276 154 282 190 282 248 H230 C230 190 236 154 256 122 Z" fill="#f8fafc" stroke="#fbbf24" stroke-width="5"/>
+  <polygon points="230,224 206,256 230,248" fill="#fbbf24"/>
+  <polygon points="282,224 306,256 282,248" fill="#fbbf24"/>
+  <path d="M244 248 L256 294 L268 248 Z" fill="#38bdf8"/>
+  <circle cx="256" cy="186" r="12" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/>
+</svg>

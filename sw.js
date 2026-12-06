@@ -1,32 +1,33 @@
-// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.112, excluyendo /api/*)
-const CACHE_NAME = 'marsket-cache-v2.0.112';
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.113, excluyendo /api/*)
+const CACHE_NAME = 'marsket-cache-v2.0.113';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './logo.png',
-  './logo.jpg?v=2.0.112',
-  './manifest.json?v=2.0.112',
-  './css/tailwind.css?v=2.0.112',
+  './logo.jpg?v=2.0.113',
+  './manifest.json?v=2.0.113',
+  './css/tailwind.css?v=2.0.113',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
-  './js/lexicon-data.js?v=2.0.112',
-  './js/config.js?v=2.0.112',
-  './js/state.js?v=2.0.112',
-  './js/auth.js?v=2.0.112',
-  './js/ui-core.js?v=2.0.112',
-  './js/ui-empresa-core.js?v=2.0.112',
-  './js/ui-orbita.js?v=2.0.112',
-  './js/ui-print-newspaper.js?v=2.0.112',
-  './js/ui-empresa-market.js?v=2.0.112',
-  './js/ui-empresa-tech.js?v=2.0.112',
-  './js/ui-empresa-finance.js?v=2.0.112',
-  './js/ui-empresa-ops.js?v=2.0.112',
-  './js/ui-empresa-gov-brand.js?v=2.0.112',
-  './js/ui-docente-core.js?v=2.0.112',
-  './js/ui-docente-eval.js?v=2.0.112',
-  './js/ui-docente-management.js?v=2.0.112',
-  './js/ui-docente-contest.js?v=2.0.112'
+  './js/lexicon-data.js?v=2.0.113',
+  './js/config.js?v=2.0.113',
+  './js/state.js?v=2.0.113',
+  './js/gamification.js?v=2.0.113',
+  './js/auth.js?v=2.0.113',
+  './js/ui-core.js?v=2.0.113',
+  './js/ui-empresa-core.js?v=2.0.113',
+  './js/ui-orbita.js?v=2.0.113',
+  './js/ui-print-newspaper.js?v=2.0.113',
+  './js/ui-empresa-market.js?v=2.0.113',
+  './js/ui-empresa-tech.js?v=2.0.113',
+  './js/ui-empresa-finance.js?v=2.0.113',
+  './js/ui-empresa-ops.js?v=2.0.113',
+  './js/ui-empresa-gov-brand.js?v=2.0.113',
+  './js/ui-docente-core.js?v=2.0.113',
+  './js/ui-docente-eval.js?v=2.0.113',
+  './js/ui-docente-management.js?v=2.0.113',
+  './js/ui-docente-contest.js?v=2.0.113'
 ].map((path) => new URL(path, self.registration.scope).toString());
 
 self.addEventListener('install', (event) => {
@@ -61,7 +62,9 @@ self.addEventListener('fetch', (event) => {
   const isVersionedAsset = isSameOrigin && (
     url.searchParams.has('v') ||
     url.pathname.endsWith('.woff2') ||
-    url.pathname.endsWith('/logo.png')
+    url.pathname.endsWith('/logo.png') ||
+    url.pathname.includes('/assets/cards/') ||
+    url.pathname.includes('/assets/medals/')
   );
 
   // Assets estáticos versionados (?v=..., fuentes, logo): Cache-First para no saturar la Wi-Fi del aula

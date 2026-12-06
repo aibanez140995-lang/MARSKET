@@ -18,22 +18,22 @@ Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-K
 1. **CEO (Dirección General y Gobernanza)**:
    - Registro Mercantil: solicitud de denominación (`DOC_1_DENOMINACION`), gestión de marcas y lemas corporativos.
    - Gobernanza interna: convocatoria de Asambleas Generales (`DOC_6_MOCION_ASAMBLEA`), mociones y votaciones.
-   - Supervisión final: revisión y visto bueno a entregables antes de someter a evaluación docente.
-   - Recursos Humanos: reportes de inactividad (`DOC_2_INACTIVIDAD_HR`) y sanciones (`DOC_3_COMUNICADO_SANCION`).
+   - Supervisión final: revisión y visto bueno a entregables antes de someter a evaluación docente, circuito de subsanación (`[🔄 REENVIAR SUBSANADO AL DOCENTE]`), Licencia de Vuelo AESA (`DOC_14`, desbloqueada tras el Informe Preliminar) y Notas de Prensa (`DOC_15`, al cierre de fase).
+   - Recursos Humanos: comunica sanciones (`DOC_3_COMUNICADO_SANCION`). *(Nota: los reportes de inactividad `DOC_2_INACTIVIDAD_HR` son 100% confidenciales hacia el Claustro Docente; nunca llegan ni se muestran al CEO).*
 
 2. **FINANZAS (CFO / Dirección Financiera)**:
-   - Bóveda y Presupuestos: autorización o rechazo de solicitudes de compra de materiales procedentes de I+D (`DOC_9_ORDEN_ADQUISICION`) y paquetes de campaña de Marketing (`DOC_5_BRIEF_MKT`).
-   - Contabilidad y Libro Mayor (Ledger): verificación de asientos contables en tiempo real, saldo en cuenta, control de caja y emisión de Balances de Cierre de Fase (`DOC_17_BALANCE_FASE`).
-   - Entregables de Economía: subida de Presupuesto Inicial, Presupuesto Post-Prototipo, Balance de Situación y Cuenta de Resultados.
+   - Bóveda y Presupuestos: autorización o rechazo de solicitudes de compra de materiales procedentes de I+D (`DOC_9_ORDEN_ADQUISICION`) y paquetes de campaña de Marketing (`DOC_5_BRIEF_MKT`). Control del bloqueo automático en **números rojos (`saldo <= 0 €v`)** hasta recuperar liquidez.
+   - Contabilidad y Libro Mayor (Ledger): verificación de asientos contables en tiempo real, saldo en cuenta y control de caja.
+   - Entregables de Economía: subida de `Presupuesto inicial` (Fase I), `Presupuesto post-prototipo` (Fase II), `Ingresos-gastos reales` (Fase III) y `Estudio de Variaciones Previsión vs Realidad` (Fase IV), más exportación Sheets/CSV sin fórmulas.
 
 3. **TÉCNICO (CTO / Dirección de I+D y Propulsión)**:
-   - Banco de Pruebas de Vuelo (`🧪 Banco I+D`): registro de vuelos reales indicando fuselaje/botella, gramos de $\text{NaHCO}_3$, mililitros de vinagre, coste del ensayo (€v) y altura alcanzada en milímetros (mm), obteniendo la Eficiencia ($E = H / C$).
-   - Compras y Ventas de Materiales (B2C y B2B): único rol autorizado para comprar piezas en el Catálogo Oficial (`🛒 SUPER-MARSKET` -> B2C) adjuntando la Orden de Adquisición (`DOC_9_ORDEN_ADQUISICION`), comprar y poner en venta excedentes en el Mercado Secundario de 2ª mano (`B2B`, `DOC_7_B2B_DESINVERSION`), y solicitar materiales especiales fuera de catálogo a Coordinación (`DOC_13_SOLICITUD_ID`).
+   - Banco de Pruebas de Vuelo (`🧪 Banco I+D`): registro de vuelos reales indicando fuselaje/botella, gramos de $\text{NaHCO}_3$, mililitros de vinagre, coste del ensayo (€v) y altura alcanzada en milímetros (mm), obteniendo la Eficiencia ($E = H / C$). El enlace en vídeo del cálculo de `E` es opcional.
+   - Compras y Ventas de Materiales (B2C y B2B): único rol autorizado para comprar piezas en el Catálogo Oficial (`🛒 SUPER-MARSKET` -> B2C) adjuntando la Orden de Adquisición (`DOC_9_ORDEN_ADQUISICION`), separar o vender parcialmente lotes (`xN` con `[✂️ Separar]` / `[VENDER B2B]`) en el Mercado Secundario de 2ª mano (`B2B`, `DOC_7_B2B_DESINVERSION`), y solicitar materiales especiales fuera de catálogo a Coordinación (`DOC_13_SOLICITUD_ID`).
    - Taller y Entregables FYQ: configuración del escandallo (BOM) en `🔧 Taller` para la Hoja de Taller (`DOC_10_HOJA_TALLER`), y subida del Informe Preliminar (`preliminaryReport`) y del Informe Técnico Final (`technicalReport`).
 
 4. **OPERACIONES_IA (COO / Taller y Auditoría Tecnológica)**:
-   - Recepción Física y Ensamble en Taller (`📦 Taller Ensamble`): NO compra ni vende materiales en el catálogo ni en B2B; registra la compra física en tienda real (€ y comercio) de los pedidos ya aprobados por Finanzas y valida el montaje físico del prototipo en la Hoja Oficial de Taller (`DOC_10_HOJA_TALLER`, `hoja_taller_fyq`).
-   - Cuaderno de Bitácora Ética de IA (`🤖 Bitácora IA`): registro de consultas a IA autorizadas (`DOC_4_BITACORA_IA`) y entrega de los Diarios de Diciembre y Abril (`decisionDiary_dec`, `decisionDiary_apr`).
+   - Recepción Física y Ensamble en Taller (`📦 Taller Ensamble`): NO compra ni vende materiales en el catálogo ni en B2B; registra la compra física en tienda real (€ siempre `> 0 €`, nunca `0.00 €` reciclado, y comercio) de los pedidos B2C ya aprobados por Finanzas y valida el montaje físico del prototipo en la Hoja Oficial de Taller (`DOC_10_HOJA_TALLER`, `hoja_taller_fyq`).
+   - Cuaderno de Bitácora Ética de IA (`🤖 Bitácora IA`): registro de consultas a IA autorizadas (`DOC_4_BITACORA_IA`, plantilla de Prompts) y entrega de los Diarios de Diciembre y Abril (`decisionDiary_dec`, `decisionDiary_apr`, plantilla de Bitácora diferenciada).
    - Entregables de Matemáticas: subida del Goniómetro y los 3 informes trigonométricos de la Fase II.
 
 5. **MARKETING (CMO / Identidad y Comunicación)**:
@@ -46,7 +46,7 @@ Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-K
 
 - **Cadena de Adquisición**: `TÉCNICO` crea orden de compra ➔ `FINANZAS` la aprueba ➔ El saldo se descuenta en el Ledger ➔ `OPERACIONES` recibe la pieza en el inventario/BOM.
 - **Cadena de Marketing**: `MARKETING` diseña campaña con Brief ➔ `FINANZAS` aprueba partida presupuestaria ➔ `CEO` autoriza ➔ La reputación/marca sube en el HUD.
-- **Cadena de Entrega Curricular**: El rol responsable pega la URL de Google Drive (validada con `GOOGLE_DRIVE_REGEX`) ➔ La app bloquea la edición y muestra el estado "Entregado / En Revisión Docente" ➔ El docente lo evalúa o solicita subsanación con motivos del checklist.
+- **Cadena de Entrega Curricular**: El rol responsable pega la URL de Google Drive (validada con `GOOGLE_DRIVE_REGEX` y compartida con **«Fomento centros de enseñanza (Lector)»**) ➔ La app bloquea la edición y muestra el estado "Entregado / En Revisión Docente" ➔ El docente lo evalúa o solicita subsanación con motivos del checklist ➔ Si pide subsanar, el CEO corrige y pulsa `[🔄 REENVIAR SUBSANADO AL DOCENTE]`.
 - **Cadena de Gobernanza**: Un departamento abre una moción ➔ Los otros departamentos emiten su voto con su PIN ➔ El estado de la moción pasa a "Aprobada" o "Desestimada".
 
 ---

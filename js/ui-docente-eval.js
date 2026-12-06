@@ -843,15 +843,26 @@ Object.assign(ui, {
                     evidenceHtml += this.renderDocBadge('5A. Diario de Vuelo (Fase II)', docs.flightDiary_f2, false, this.evalSelectedCo, 'flightDiary_f2');
                     evidenceHtml += this.renderDocBadge('5B. Diario de Vuelo (Fase III)', docs.flightDiary_f3, false, this.evalSelectedCo, 'flightDiary_f3');
                     if(co.flightTests && co.flightTests.length > 0) {
-                        evidenceHtml += `<div class="mt-4 bg-black p-3 border border-slate-800"><span class="text-mars-yellow text-xs font-bold uppercase block mb-2">Ensayos en Banco de Pruebas:</span><div class="text-xs space-y-2 max-h-56 overflow-y-auto">`;
+                        const verifiedF2 = co.flightTests.filter(x => x && x.verified && String(x.phase || 'II').toUpperCase() === 'II').length;
+                        const verifiedF3 = co.flightTests.filter(x => x && x.verified && String(x.phase || 'II').toUpperCase() === 'III').length;
+                        evidenceHtml += `<div class="mt-4 bg-black p-3 border border-slate-800"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><span class="text-mars-yellow text-xs font-bold uppercase">Ensayos en Banco de Pruebas:</span><span class="text-[11px] font-mono text-slate-300">Verificados: <strong class="text-mars-cyan">F2 ${verifiedF2}/10</strong> · <strong class="text-indigo-300">F3 ${verifiedF3}/6</strong></span></div><div class="text-xs space-y-2 max-h-64 overflow-y-auto">`;
                         co.flightTests.forEach(f => {
-                            const h_mm = f.heightMm !== undefined ? f.heightMm : (f.heightM * 1000);
+                            const h_mm = (f.verified && f.heightVerifiedMm != null) ? Number(f.heightVerifiedMm) : (f.heightMm !== undefined ? f.heightMm : (f.heightM * 1000));
                             const vUrl = typeof f.videoUrl === 'string' ? f.videoUrl.trim() : '';
-                            const hasValidVideo = vUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(vUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(vUrl));
+                            const hasValidVideo = vUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(vUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(vUrl)) && !/\/copy(\?|#|$)/i.test(vUrl);
+                            const isVer = Boolean(f.verified);
+                            const stoichOk = (f.stoichDevPct !== undefined && f.stoichDevPct !== null && Number(f.stoichDevPct) <= 10);
+                            const trigOk = (f.trigDevPct !== undefined && f.trigDevPct !== null && Number(f.trigDevPct) < 5);
                             const videoBadgeHtml = hasValidVideo
                                 ? `<a href="${encodeURI(vUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors shrink-0">🎥 Ver Vídeo E ↗</a>`
-                                : `<span class="text-[11px] font-mono text-slate-500 uppercase">Sin vídeo de cálculo</span>`;
-                            evidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${f.costEurV}€v | E: <strong class="text-mars-yellow">${Number(f.efficiency).toFixed(2)}</strong></div>${videoBadgeHtml}</div>`;
+                                : `<span class="text-[11px] font-mono text-slate-500 uppercase">Sin vídeo E</span>`;
+                            const verifyBtnHtml = hasValidVideo
+                                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(String(f.id || ''))}', ${isVer ? 'false' : 'true'})" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-colors shrink-0 ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300 hover:bg-rose-950/60 hover:border-rose-400 hover:text-rose-200' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '↩ Revocar E' : '✅ Verificar E'}</button>`
+                                : `<button type="button" onclick="ui.notify('ℹ️ Este vuelo no tiene vídeo en Drive: es válido para consulta, pero requiere vídeo para verificar E en Liga y medallas.', 'info')" class="min-h-[44px] px-3 py-1.5 text-[11px] font-mono uppercase rounded border border-slate-700 bg-slate-900 text-slate-400 shrink-0">🔒 Sin vídeo</button>`;
+                            const trigBtnHtml = (trigOk && !f.trigValidated)
+                                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(String(f.id || ''))}', true, true)" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-indigo-400/60 bg-indigo-950/60 text-indigo-200 hover:bg-indigo-400 hover:text-black shrink-0">📐 Validar Trig.</button>`
+                                : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-indigo-950/60 border border-indigo-400/50 text-indigo-300 rounded">📐 Trig. OK</span>` : '');
+                            evidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${f.costEurV}€v | E: <strong class="text-mars-yellow">${Number(f.efficiency).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-indigo-950/60 border-indigo-400/40 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
                         });
                         evidenceHtml += `</div></div>`;
                     }
@@ -3095,6 +3106,31 @@ Object.assign(ui, {
         }
     },
 
+    async verifyFlightTestTeacher(cid, flightId, verify = true, trigValidated = null) {
+        if (!state.user || !state.user.admin) {
+            return this.notify("Acceso restringido al Claustro Docente.", "error");
+        }
+        if (!cid || !flightId) return;
+        if (this.acquireActionLock && !this.acquireActionLock('verify-flight-' + flightId, 1200)) return;
+        const payload = { coId: cid, flightId, verified: Boolean(verify) };
+        if (trigValidated !== null) payload.trigValidated = Boolean(trigValidated);
+        const res = await state.executeAction('VERIFY_FLIGHT', payload);
+        if (res && res.success) {
+            const unlocked = res.data?.unlockedAchievements || [];
+            const stolen = res.data?.stolenAchievements || [];
+            let extra = '';
+            if (unlocked.length > 0) extra += ` · 🏅 Medallas: ${unlocked.join(', ')}`;
+            if (stolen.length > 0) extra += ` · 👑 ¡Nuevo récord absoluto!`;
+            this.notify((verify ? '✅ Eficiencia E verificada oficialmente.' : '↩ Verificación revocada.') + extra, verify ? 'success' : 'info');
+            this.render();
+            if (document.getElementById('modal-overlay') && !document.getElementById('modal-overlay').classList.contains('hidden')) {
+                this.modalInspectContractEvidences(cid);
+            }
+        } else {
+            this.notify(`⚠️ ${res?.error || 'No se pudo verificar el lanzamiento.'}`, "error");
+        }
+    },
+
     modalInspectContractEvidences(cid, ph) {
         if (!state.user || !state.user.admin) {
             return this.notify("Acceso restringido al Claustro Docente.", "error");
@@ -3127,13 +3163,17 @@ Object.assign(ui, {
                 ? this.sanitizeDriveUrl(f.videoUrl)
                 : ((f.videoUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(f.videoUrl)) ? encodeURI(f.videoUrl).replace(/"/g, '&quot;') : '');
             const hasVideo = Boolean(safeVideoHref);
+            const isVer = Boolean(f.verified);
+            const verifyActionHtml = hasVideo
+                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(f.id || ''))}', ${isVer ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
+                : `<span class="text-slate-500 text-[10px]">Requiere vídeo</span>`;
             return `
             <tr class="border-b border-slate-800/80">
                 <td class="py-1.5 pr-2 text-slate-300 font-mono text-[11px]">${this.escapeHTML(f.date || '--')}</td>
                 <td class="py-1.5 pr-2 font-mono text-white font-bold">${Math.round(hVal)} mm</td>
                 <td class="py-1.5 pr-2 font-mono text-mars-cyan">${cVal.toFixed(2)} €v</td>
                 <td class="py-1.5 pr-2 font-mono font-black ${bestE !== null && eVal === bestE && bestE > 0 ? 'text-mars-yellow' : 'text-emerald-300'}">${eVal.toFixed(2)}</td>
-                <td class="py-1.5 text-right">${hasVideo ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-mono text-[11px]">Vídeo Drive ↗</a>` : '<span class="text-slate-500 italic text-[11px]">Sin vídeo</span>'}</td>
+                <td class="py-1.5 text-right"><div class="inline-flex items-center gap-1.5 flex-wrap justify-end">${hasVideo ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-mono text-[11px]">Vídeo Drive ↗</a>` : '<span class="text-slate-500 italic text-[11px]">Sin vídeo</span>'}${verifyActionHtml}</div></td>
             </tr>`;
         }).join('') || `<tr><td colspan="5" class="py-3 text-center text-slate-400 italic text-xs">Sin lanzamientos registrados en el Banco de Pruebas.</td></tr>`;
 

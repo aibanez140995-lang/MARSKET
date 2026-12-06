@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgOPS2" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="orangeOPS2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fdba74"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgOPS2)" stroke="url(#orangeOPS2)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#f97316" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Engranaje 1 (izquierda) -->
+  <circle cx="178" cy="290" r="46" fill="#0b1220" stroke="#38bdf8" stroke-width="10" stroke-dasharray="16 12"/>
+  <circle cx="178" cy="290" r="28" fill="#111c33" stroke="#38bdf8" stroke-width="4"/>
+  <circle cx="178" cy="290" r="10" fill="#38bdf8"/>
+
+  <!-- Engranaje 2 (derecha) -->
+  <circle cx="334" cy="290" r="46" fill="#0b1220" stroke="#38bdf8" stroke-width="10" stroke-dasharray="16 12"/>
+  <circle cx="334" cy="290" r="28" fill="#111c33" stroke="#38bdf8" stroke-width="4"/>
+  <circle cx="334" cy="290" r="10" fill="#38bdf8"/>
+
+  <!-- Engranaje 3 (superior central) -->
+  <circle cx="256" cy="184" r="40" fill="#0b1220" stroke="url(#orangeOPS2)" stroke-width="10" stroke-dasharray="14 10"/>
+  <circle cx="256" cy="184" r="22" fill="#111c33" stroke="#fdba74" stroke-width="4"/>
+
+  <!-- Fuselaje de cohete ensamblado en el eje -->
+  <path d="M256 122 C276 154 282 196 282 268 H230 C230 196 236 154 256 122 Z" fill="url(#orangeOPS2)" stroke="#fef3c7" stroke-width="4"/>
+  <polygon points="230,248 206,282 230,282" fill="#f97316"/>
+  <polygon points="282,248 306,282 282,282" fill="#f97316"/>
+  <circle cx="256" cy="202" r="12" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/>
+</svg>

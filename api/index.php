@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.112
+// Versión: v2.0.113
 
 declare(strict_types=1);
 
@@ -144,7 +144,7 @@ function rollbackQuietly(PDO $pdo): void {
 
 function normalizeCompanyDictsForJson(&$co): void {
     if (!is_array($co)) return;
-    foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles', 'contractWindowOverrides'] as $dictKey) {
+    foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles', 'contractWindowOverrides', 'achievements'] as $dictKey) {
         if (!isset($co[$dictKey]) || !is_array($co[$dictKey]) || count($co[$dictKey]) === 0) {
             $co[$dictKey] = new \stdClass();
         }
@@ -177,6 +177,750 @@ function stripDangerousUrlsRecursive(&$node): void {
         }
     }
     unset($v);
+}
+
+function isTestCompanyArr(array $co, string $cid = ''): bool {
+    $cId = trim($cid !== '' ? $cid : (string)($co['id'] ?? ''));
+    $cls = strtoupper(trim((string)($co['classGroup'] ?? '')));
+    return !empty($co['isTestCompany']) || $cls === 'TEST' || $cId === 'sandbox_master' || $cId === 'sandbox_student';
+}
+
+function isFeatureEnabledServer(string $featureKey, array $state, ?array $co = null, string $cid = ''): bool {
+    if (!in_array($featureKey, ['medals', 'cards', 'league', 'brent'], true)) {
+        return false;
+    }
+    $flags = (isset($state['config']['featureFlags']) && is_array($state['config']['featureFlags']))
+        ? $state['config']['featureFlags']
+        : [];
+    $mode = strtolower(trim((string)($flags[$featureKey] ?? 'off')));
+    if ($mode === 'all') return true;
+    if ($mode === 'test' && $co !== null) return isTestCompanyArr($co, $cid);
+    return false;
+}
+
+function getAchievementCatalogServer(): array {
+    static $catalog = null;
+    if ($catalog !== null) return $catalog;
+    $catalog = [
+        'CEO_01' => ['name' => 'Puntualidad Suiza', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => true, 'stealable' => false, 'requiresFeature' => null],
+        'CEO_02' => ['name' => 'Desbloqueo Ejecutivo (HR)', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'CEO_03' => ['name' => 'Sello de Calidad', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'CEO_04' => ['name' => 'Toque de Campana (IPO)', 'dept' => 'CEO', 'roleBonusDept' => 'CEO', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'ipo'],
+        'TEC_01' => ['name' => 'Cero Peso Muerto', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'TEC_02' => ['name' => 'Cazador de Chollos B2B', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'TEC_03' => ['name' => 'Laboratorio Secreto', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'FIN_01' => ['name' => 'Tiburón del Brent y Ofertas', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
+        'FIN_02' => ['name' => 'Dividendo Estelar', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => true, 'stealable' => false, 'requiresFeature' => 'league'],
+        'OPS_01' => ['name' => 'Francotirador Trigonométrico', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'OPS_02' => ['name' => 'Cadena de Montaje', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'OPS_03' => ['name' => '¿Eres humano o IA?', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_01' => ['name' => 'Ronda de Financiación', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_02' => ['name' => 'Impacto Supernova', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_03' => ['name' => 'Imán de Inversores', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'quiniela'],
+        'MKT_04' => ['name' => 'Portada en Órbita.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_01' => ['name' => 'Primer Encendido', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_02' => ['name' => 'Salto de Troposfera (10 m)', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_03' => ['name' => 'Vuelo Estratosférico (20 m)', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_04' => ['name' => 'Frontera Kármán (35 m)', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_05' => ['name' => 'Récord Jove · Mayo 2026 (38 m)', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_06' => ['name' => 'Eficiencia Orbital', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_07' => ['name' => 'Superviviente del Evento AEE', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_08' => ['name' => 'Liquidez Activa', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_09' => ['name' => 'Unicornio de Aula (IPO)', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'ipo'],
+        'GLB_10' => ['name' => 'Línea de Vida Completa', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_11' => ['name' => 'Sinergia Departamental', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'GLB_12' => ['name' => 'Billete a la Final', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'final'],
+        'GLB_13' => ['name' => 'Leyenda MarsKet Gold', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'final'],
+        'EXC_01' => ['name' => 'Primer Contacto (First Flight)', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'EXC_02' => ['name' => 'Monopolio del Récord (King of the Hill)', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => true, 'requiresFeature' => null],
+        'EXC_03' => ['name' => 'Ingeniero de Reacción Exprés', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'EXC_04' => ['name' => 'Edición Especial (Portada n.º 1)', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'EXC_05' => ['name' => 'Oro Olimpo', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_01' => ['name' => '¿Qué hace este botón?', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_02' => ['name' => 'Resiliencia Apolo 13', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_03' => ['name' => 'Broker de Wall Street', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
+        'SEC_04' => ['name' => 'Equipo Sin Fisuras', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_05' => ['name' => 'Búho Orbital', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_06' => ['name' => 'A quien madruga, Dios le ayuda', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+    ];
+    return $catalog;
+}
+
+function getActiveAchievementCodesServer(array $state, array $co, string $cid): array {
+    $cat = getAchievementCatalogServer();
+    $active = [];
+    foreach ($cat as $code => $meta) {
+        $req = $meta['requiresFeature'];
+        if ($req === null || isFeatureEnabledServer((string)$req, $state, $co, $cid)) {
+            $active[$code] = $meta;
+        }
+    }
+    return $active;
+}
+
+function isValidDriveUrlServer(string $url): bool {
+    $u = trim($url);
+    if ($u === '') return false;
+    if (preg_match('#^https://(docs|drive)\.google\.com/((document|spreadsheets|presentation|file)/(u/\d+/)?(d/)?[a-zA-Z0-9_-]+(/[a-zA-Z0-9_.-]*)*|drive/(u/\d+/)?folders/[a-zA-Z0-9_-]+|open\?id=[a-zA-Z0-9_-]+)(\?[^"\'\s<>]*)?(\#[^"\'\s<>]*)?$#', $u) !== 1) {
+        return false;
+    }
+    if (preg_match('#/copy(\?|$|\#)#i', $u)) {
+        return false;
+    }
+    return true;
+}
+
+function normalizeDriveUrlServer(string $url): string {
+    $raw = trim($url);
+    if ($raw === '') return '';
+    if (preg_match('#/d/([a-zA-Z0-9_-]{10,})#', $raw, $m)) {
+        return strtolower('drive:' . $m[1]);
+    }
+    if (preg_match('#[?&]id=([a-zA-Z0-9_-]{10,})#', $raw, $m)) {
+        return strtolower('drive:' . $m[1]);
+    }
+    $clean = preg_replace('/[?#].*$/', '', $raw);
+    return strtolower(rtrim((string)$clean, '/'));
+}
+
+function calcStoichDevPctServer(float $g, float $ml, float $concPct): ?float {
+    if ($g <= 0 || $ml <= 0 || $concPct <= 0 || $concPct > 100) return null;
+    $molNa = $g / 84.007;
+    $molAcid = ($ml * ($concPct / 100.0)) / 60.052;
+    $denom = max($molNa, $molAcid);
+    if ($denom <= 0) return null;
+    return round((abs($molNa - $molAcid) / $denom) * 100.0, 2);
+}
+
+function calcTrigDevPctServer(float $h1, float $h2): ?float {
+    if ($h1 <= 0 || $h2 <= 0) return null;
+    $denom = max($h1, $h2);
+    return round((abs($h1 - $h2) / $denom) * 100.0, 2);
+}
+
+function getMadridDateTime(?int $tsMs = null): \DateTimeImmutable {
+    $tz = new \DateTimeZone('Europe/Madrid');
+    $sec = $tsMs !== null ? (int)floor($tsMs / 1000) : time();
+    return (new \DateTimeImmutable('@' . $sec))->setTimezone($tz);
+}
+
+function computeRadarForCompanyServer(array $state, array $co, string $cid): array {
+    if (!isFeatureEnabledServer('medals', $state, $co, $cid)) {
+        return [];
+    }
+    $active = getActiveAchievementCodesServer($state, $co, $cid);
+    $owned = (isset($co['achievements']) && is_array($co['achievements'])) ? $co['achievements'] : [];
+    $nearDepts = [];
+
+    // 1. CEO_03: >= 2 entregables seguidos sin devolución (2/3 ~ 67%, tomamos >= 2)
+    if (isset($active['CEO_03']) && !isset($owned['CEO_03'])) {
+        $cleanDelivs = 0;
+        foreach (($co['deliverables'] ?? []) as $dk => $dv) {
+            if (is_array($dv) && !empty($dv['driveUrl']) && ($dv['status'] ?? '') === 'DELIVERED_TO_TEACHER' && (int)($dv['returnCount'] ?? 0) === 0 && empty($dv['returnByTeacher'])) {
+                $cleanDelivs++;
+            }
+        }
+        if ($cleanDelivs >= 2) $nearDepts['CEO'] = true;
+    }
+
+    // 2. OPS_02: >= 4 órdenes ejecutadas sin rechazos (4/5 = 80%)
+    if (isset($active['OPS_02']) && !isset($owned['OPS_02'])) {
+        $streak = 0;
+        foreach (array_reverse(is_array($co['orders'] ?? null) ? $co['orders'] : []) as $ord) {
+            if (!is_array($ord)) continue;
+            $st = strtoupper((string)($ord['status'] ?? ''));
+            if (strpos($st, 'RECHAZ') !== false || strpos($st, 'CANCEL') !== false) {
+                $streak = 0;
+            } elseif ($st === 'EJECUTADO' || $st === 'ENTREGADO') {
+                $streak++;
+            }
+        }
+        if ($streak >= 4) $nearDepts['OPS'] = true;
+    }
+
+    // 3. OPS_03: >= 5 prompts por un rol o >= 11 del equipo (5/7 = 71%, 11/15 = 73%)
+    if (isset($active['OPS_03']) && !isset($owned['OPS_03'])) {
+        $byRole = [];
+        $totalValid = 0;
+        foreach (($co['aiPrompts'] ?? []) as $p) {
+            if (!is_array($p) || ($p['status'] ?? '') !== 'APROBADO') continue;
+            $r = (string)($p['role'] ?? 'TEAM');
+            $byRole[$r] = ($byRole[$r] ?? 0) + 1;
+            $totalValid++;
+        }
+        $maxRole = empty($byRole) ? 0 : max($byRole);
+        if ($maxRole >= 5 || $totalValid >= 11) $nearDepts['OPS'] = true;
+    }
+
+    // 4. Vuelos: alturas GLB_02..05, E GLB_06 y SEC_02 (>13 videos -> >= 10)
+    $maxVerifiedH = 0.0;
+    $bestVerifiedE = 0.0;
+    $videoFlights = 0;
+    foreach (($co['flightTests'] ?? []) as $ft) {
+        if (!is_array($ft)) continue;
+        $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
+        if ($hasVid) $videoFlights++;
+        if (!empty($ft['verified']) && $hasVid) {
+            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? 0);
+            $c = (float)($ft['costEurV'] ?? 0);
+            $e = $c > 0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
+            if ($h > $maxVerifiedH) $maxVerifiedH = $h;
+            if ($e > $bestVerifiedE) $bestVerifiedE = $e;
+        }
+    }
+    if (
+        (isset($active['GLB_02']) && !isset($owned['GLB_02']) && $maxVerifiedH >= 7000) ||
+        (isset($active['GLB_03']) && !isset($owned['GLB_03']) && $maxVerifiedH >= 14000) ||
+        (isset($active['GLB_04']) && !isset($owned['GLB_04']) && $maxVerifiedH >= 24500) ||
+        (isset($active['GLB_05']) && !isset($owned['GLB_05']) && $maxVerifiedH >= 26600) ||
+        (isset($active['GLB_06']) && !isset($owned['GLB_06']) && $bestVerifiedE >= 14.0) ||
+        (isset($active['SEC_02']) && !isset($owned['SEC_02']) && $videoFlights >= 10)
+    ) {
+        $nearDepts['TEC'] = true;
+    }
+
+    // 5. GLB_11: 4 de 5 departamentos con medalla
+    if (isset($active['GLB_11']) && !isset($owned['GLB_11'])) {
+        $deptsWithMedal = [];
+        foreach (array_keys($owned) as $mCode) {
+            $rbd = $active[$mCode]['roleBonusDept'] ?? null;
+            if ($rbd !== null) $deptsWithMedal[$rbd] = true;
+        }
+        if (count($deptsWithMedal) === 4) {
+            foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $reqDept) {
+                if (!isset($deptsWithMedal[$reqDept])) {
+                    $nearDepts[$reqDept] = true;
+                }
+            }
+        }
+    }
+
+    $out = [];
+    foreach (array_keys($nearDepts) as $d) {
+        $out[] = ['dept' => $d, 'near' => true];
+    }
+    return $out;
+}
+
+function grantAchievementToCompany(array &$co, string $code, string $phase = 'II', array $meta = [], bool $repeatable = false, ?string $customTitle = null, ?string $earnedAtIso = null): bool {
+    $catalog = getAchievementCatalogServer();
+    if (!isset($catalog[$code])) return false;
+    $co['achievements'] = (isset($co['achievements']) && is_array($co['achievements'])) ? $co['achievements'] : [];
+    $nowIso = $earnedAtIso ?: getMadridDateTime()->format('c');
+    $nowMs = (int)round(microtime(true) * 1000);
+
+    if (isset($co['achievements'][$code]) && is_array($co['achievements'][$code])) {
+        if (!$repeatable) {
+            return false;
+        }
+        $phases = is_array($co['achievements'][$code]['phases'] ?? null) ? $co['achievements'][$code]['phases'] : [];
+        if (in_array($phase, $phases, true)) {
+            return false;
+        }
+        $phases[] = $phase;
+        $co['achievements'][$code]['phases'] = $phases;
+        $co['achievements'][$code]['count'] = count($phases);
+        $co['achievements'][$code]['lastEarnedAt'] = $nowIso;
+        if (!empty($meta)) {
+            $co['achievements'][$code]['meta'] = array_merge((array)($co['achievements'][$code]['meta'] ?? []), $meta);
+        }
+    } else {
+        $entry = [
+            'earnedAt' => $nowIso,
+            'phase' => $phase,
+            'count' => 1
+        ];
+        if ($repeatable) {
+            $entry['phases'] = [$phase];
+        }
+        if (!empty($meta)) {
+            $entry['meta'] = $meta;
+        }
+        $co['achievements'][$code] = $entry;
+    }
+
+    $co['medalsCount'] = count($co['achievements']);
+    $mName = $customTitle ?: $catalog[$code]['name'];
+    $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+    array_unshift($co['notifications'], [
+        'id' => 'NOTIF-MEDAL-' . $code . '-' . $nowMs . '-' . substr(md5($code . $nowMs), 0, 4),
+        'role' => 'ALL',
+        'message' => "🏅 ¡Medalla desbloqueada: «{$mName}»!",
+        'type' => 'success',
+        'date' => date('d/m/Y, H:i:s'),
+        'timestamp' => $nowMs,
+        'updatedAt' => $nowMs,
+        'read' => false,
+        'target' => ['view' => 'dashboard']
+    ]);
+    $co['notifications'] = array_slice($co['notifications'], 0, 150);
+    return true;
+}
+
+function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string $triggerEvent, array $ctx = []): array {
+    if ($cid === '' || !isset($state['companies'][$cid]) || !is_array($state['companies'][$cid])) {
+        return ['unlocked' => [], 'stolen' => [], 'modifiedCompanyIds' => []];
+    }
+    $co = &$state['companies'][$cid];
+    if (!isFeatureEnabledServer('medals', $state, $co, $cid)) {
+        return ['unlocked' => [], 'stolen' => [], 'modifiedCompanyIds' => []];
+    }
+
+    $active = getActiveAchievementCodesServer($state, $co, $cid);
+    $curPhase = strtoupper(trim((string)($state['config']['currentPhase'] ?? $state['config']['phase'] ?? 'II')));
+    if (!in_array($curPhase, ['I', 'II', 'III', 'IV', 'V'], true)) $curPhase = 'II';
+    $madridNow = getMadridDateTime();
+    $nowIso = $madridNow->format('c');
+    $nowMs = (int)round(microtime(true) * 1000);
+    $unlocked = [];
+    $stolen = [];
+    $modifiedCos = [];
+    $isTestCo = isTestCompanyArr($co, $cid);
+    $coClass = strtoupper(trim((string)($co['classGroup'] ?? 'A')));
+
+    $tryGrant = function (string $code, string $ph, array $meta = [], bool $rep = false) use (&$co, &$unlocked, &$modifiedCos, $cid, $active, $nowIso): void {
+        if (!isset($active[$code])) return;
+        if (grantAchievementToCompany($co, $code, $ph, $meta, $rep, null, $nowIso)) {
+            $unlocked[] = $code;
+            $modifiedCos[$cid] = true;
+        }
+    };
+
+    // 1. Vuelos (VERIFY_FLIGHT o sincronización)
+    $flights = is_array($co['flightTests'] ?? null) ? $co['flightTests'] : [];
+    $videoFlightsCount = 0;
+    $verifiedWithVideo = [];
+    $verifiedF2WithVideo = [];
+    $maxVerifiedH = 0.0;
+    $bestVerifiedE = 0.0;
+    $hasCleanStoichVerified = false;
+    $hasValidTrig = false;
+
+    foreach ($flights as $ft) {
+        if (!is_array($ft)) continue;
+        $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
+        if ($hasVid) $videoFlightsCount++;
+        if (!empty($ft['verified']) && $hasVid) {
+            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? 0);
+            $c = (float)($ft['costEurV'] ?? 0);
+            $e = $c > 0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
+            $verifiedWithVideo[] = $ft;
+            if (strtoupper((string)($ft['phase'] ?? 'II')) === 'II') {
+                $verifiedF2WithVideo[] = $ft;
+            }
+            if ($h > $maxVerifiedH) $maxVerifiedH = $h;
+            if ($e > $bestVerifiedE) $bestVerifiedE = $e;
+            if (isset($ft['stoichDevPct']) && $ft['stoichDevPct'] !== null && is_numeric($ft['stoichDevPct']) && (float)$ft['stoichDevPct'] <= 10.0) {
+                $hasCleanStoichVerified = true;
+            }
+            if (!empty($ft['trigValidated']) || (isset($ft['trigDevPct']) && $ft['trigDevPct'] !== null && is_numeric($ft['trigDevPct']) && (float)$ft['trigDevPct'] < 5.0 && !empty($ctx['trigValidated']))) {
+                $hasValidTrig = true;
+            }
+        } elseif (!empty($ft['verified']) && !empty($ft['trigValidated'])) {
+            $hasValidTrig = true;
+        }
+    }
+
+    if (count($verifiedF2WithVideo) > 0) $tryGrant('GLB_01', 'II');
+    if ($maxVerifiedH >= 10000) $tryGrant('GLB_02', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($maxVerifiedH >= 20000) $tryGrant('GLB_03', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($maxVerifiedH >= 35000) $tryGrant('GLB_04', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($maxVerifiedH > 38000) $tryGrant('GLB_05', $curPhase, ['heightMm' => $maxVerifiedH]);
+    if ($bestVerifiedE > 20.0) $tryGrant('GLB_06', $curPhase, ['bestE' => round($bestVerifiedE, 2)]);
+    if ($hasCleanStoichVerified) $tryGrant('TEC_01', $curPhase);
+    if ($hasValidTrig) $tryGrant('OPS_01', $curPhase);
+    if ($videoFlightsCount > 13) $tryGrant('SEC_02', $curPhase, ['videoFlights' => $videoFlightsCount]);
+
+    // Exclusivos / Robables de vuelo (evaluación atómica cross-company dentro de BEGIN IMMEDIATE)
+    if ($triggerEvent === 'VERIFY_FLIGHT') {
+        // EXC_01: Primera startup de su clase en validar lanzamiento con vídeo en Fase II
+        if (isset($active['EXC_01']) && !isset($co['achievements']['EXC_01']) && count($verifiedF2WithVideo) > 0) {
+            $alreadyTakenInClass = false;
+            foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+                if (!is_array($oCo)) continue;
+                if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestCo) continue;
+                if (strtoupper(trim((string)($oCo['classGroup'] ?? 'A'))) !== $coClass) continue;
+                if (isset($oCo['achievements']['EXC_01'])) {
+                    $alreadyTakenInClass = true;
+                    break;
+                }
+            }
+            if (!$alreadyTakenInClass) {
+                $tryGrant('EXC_01', 'II', ['classGroup' => $coClass]);
+            }
+        }
+
+        // EXC_03: Primeras 3 startups de su clase en validar lanzamiento con vídeo + estequiometría <= ±10 % en F2
+        if (isset($active['EXC_03']) && !isset($co['achievements']['EXC_03']) && count($verifiedF2WithVideo) > 0 && $hasCleanStoichVerified) {
+            $holdersInClass = 0;
+            foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+                if (!is_array($oCo)) continue;
+                if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestCo) continue;
+                if (strtoupper(trim((string)($oCo['classGroup'] ?? 'A'))) !== $coClass) continue;
+                if (isset($oCo['achievements']['EXC_03'])) $holdersInClass++;
+            }
+            if ($holdersInClass < 3) {
+                $tryGrant('EXC_03', 'II', ['classGroup' => $coClass, 'rank' => $holdersInClass + 1]);
+            }
+        }
+
+        // EXC_02: Monopolio del Récord (Robable — mayor altura verificada con vídeo de todo el ámbito)
+        if (isset($active['EXC_02'])) {
+            $bestGlobalH = 0.0;
+            $bestGlobalCid = '';
+            $currentHolders = [];
+            foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+                if (!is_array($oCo)) continue;
+                if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestCo) continue;
+                if (isset($oCo['achievements']['EXC_02'])) {
+                    $currentHolders[] = (string)$oCid;
+                }
+                foreach (($oCo['flightTests'] ?? []) as $oFt) {
+                    if (!is_array($oFt) || empty($oFt['verified'])) continue;
+                    if (empty($oFt['videoUrl']) || !isValidDriveUrlServer((string)$oFt['videoUrl'])) continue;
+                    $oH = (float)($oFt['heightVerifiedMm'] ?? $oFt['heightMm'] ?? 0);
+                    if ($oH > $bestGlobalH) {
+                        $bestGlobalH = $oH;
+                        $bestGlobalCid = (string)$oCid;
+                    }
+                }
+            }
+            if ($bestGlobalCid !== '' && $bestGlobalH > 0 && (!in_array($bestGlobalCid, $currentHolders, true) || count($currentHolders) > 1)) {
+                $prevHolderName = '';
+                $prevHolderCid = '';
+                foreach ($currentHolders as $hCid) {
+                    if ($hCid === $bestGlobalCid) continue;
+                    $prevHolderCid = $hCid;
+                    $prevHolderName = (string)($state['companies'][$hCid]['name'] ?? $hCid);
+                    unset($state['companies'][$hCid]['achievements']['EXC_02']);
+                    $state['companies'][$hCid]['medalsCount'] = count((array)($state['companies'][$hCid]['achievements'] ?? []));
+                    $state['companies'][$hCid]['notifications'] = is_array($state['companies'][$hCid]['notifications'] ?? null) ? $state['companies'][$hCid]['notifications'] : [];
+                    $winnerName = (string)($state['companies'][$bestGlobalCid]['name'] ?? $bestGlobalCid);
+                    array_unshift($state['companies'][$hCid]['notifications'], [
+                        'id' => 'NOTIF-EXC02-LOST-' . $nowMs,
+                        'role' => 'ALL',
+                        'message' => "👑 {$winnerName} ha batido el récord absoluto ({$bestGlobalH} mm) y hereda el «Monopolio del Récord».",
+                        'type' => 'warning',
+                        'date' => date('d/m/Y, H:i:s'),
+                        'timestamp' => $nowMs,
+                        'updatedAt' => $nowMs,
+                        'read' => false,
+                        'target' => ['view' => 'dashboard']
+                    ]);
+                    $state['companies'][$hCid]['updatedAt'] = $nowMs;
+                    $modifiedCos[$hCid] = true;
+                    $stolen[] = ['code' => 'EXC_02', 'from' => $hCid, 'to' => $bestGlobalCid, 'heightMm' => $bestGlobalH];
+                }
+                if (isset($state['companies'][$bestGlobalCid])) {
+                    $winnerCo = &$state['companies'][$bestGlobalCid];
+                    if (grantAchievementToCompany($winnerCo, 'EXC_02', $curPhase, ['heightMm' => $bestGlobalH, 'previousHolder' => $prevHolderCid ?: null], false, null, $nowIso)) {
+                        if ($bestGlobalCid === $cid) $unlocked[] = 'EXC_02';
+                        $modifiedCos[$bestGlobalCid] = true;
+                    }
+                    $state['recordHistory'] = is_array($state['recordHistory'] ?? null) ? $state['recordHistory'] : [];
+                    array_unshift($state['recordHistory'], [
+                        'id' => 'REC-' . $nowMs . '-' . substr(md5($bestGlobalCid . $bestGlobalH), 0, 5),
+                        'code' => 'EXC_02',
+                        'toCoId' => $bestGlobalCid,
+                        'toCoName' => (string)($winnerCo['name'] ?? $bestGlobalCid),
+                        'fromCoId' => $prevHolderCid ?: null,
+                        'fromCoName' => $prevHolderName ?: null,
+                        'heightMm' => $bestGlobalH,
+                        'scope' => $isTestCo ? 'TEST' : 'PROMO',
+                        'timestamp' => $nowMs,
+                        'date' => $nowIso
+                    ]);
+                    $state['recordHistory'] = array_slice($state['recordHistory'], 0, 100);
+                    unset($winnerCo);
+                }
+            }
+        }
+    }
+
+    // 2. Órbita (MKT_04, EXC_04, MKT_02)
+    $hasPublishedNews = false;
+    $hasPublishedMktAction = false;
+    foreach (($state['news'] ?? []) as $nItem) {
+        if (!is_array($nItem) || strtoupper((string)($nItem['status'] ?? '')) !== 'PUBLISHED') continue;
+        if ((string)($nItem['coId'] ?? '') === $cid) {
+            $hasPublishedNews = true;
+            if (($nItem['sourceType'] ?? '') === 'MKT_ACTION' || !empty($nItem['mktActId'])) {
+                $hasPublishedMktAction = true;
+            }
+        }
+    }
+    foreach (($co['marketingCampaigns'] ?? []) as $mc) {
+        if (!is_array($mc)) continue;
+        foreach (($mc['executedActions'] ?? []) as $exAct) {
+            if (is_array($exAct) && !empty($exAct['publishedInOrbita'])) {
+                $hasPublishedMktAction = true;
+            }
+        }
+    }
+    if ($hasPublishedNews) {
+        $tryGrant('MKT_04', $curPhase);
+        if (isset($active['EXC_04']) && !isset($co['achievements']['EXC_04'])) {
+            $takenOrbita = false;
+            foreach (($state['companies'] ?? []) as $oCid => $oCo) {
+                if (!is_array($oCo) || isTestCompanyArr($oCo, (string)$oCid) !== $isTestCo) continue;
+                if (isset($oCo['achievements']['EXC_04'])) {
+                    $takenOrbita = true;
+                    break;
+                }
+            }
+            if (!$takenOrbita) $tryGrant('EXC_04', $curPhase);
+        }
+    }
+    if ($hasPublishedMktAction) $tryGrant('MKT_02', $curPhase);
+
+    // 3. Sponsor (MKT_01, EXC_05)
+    $spTier = strtoupper(trim((string)($co['sponsorData']['tier'] ?? $co['sponsorAwarded'] ?? '')));
+    if (in_array($spTier, ['PLATA', 'ORO'], true)) $tryGrant('MKT_01', $curPhase, ['tier' => $spTier]);
+    if ($spTier === 'ORO') $tryGrant('EXC_05', $curPhase, ['tier' => $spTier]);
+
+    // 4. IA (OPS_03: 7 por un mismo rol en una fase o 15 equipo en una fase)
+    if (isset($active['OPS_03']) && !isset($co['achievements']['OPS_03'])) {
+        $rolePhaseCounts = [];
+        $teamPhaseCounts = [];
+        foreach (($co['aiPrompts'] ?? []) as $pr) {
+            if (!is_array($pr) || ($pr['status'] ?? '') !== 'APROBADO') continue;
+            $ph = strtoupper(trim((string)($pr['phase'] ?? $curPhase)));
+            $r = strtoupper(trim((string)($pr['role'] ?? 'TEAM')));
+            $teamPhaseCounts[$ph] = ($teamPhaseCounts[$ph] ?? 0) + 1;
+            $rolePhaseCounts[$ph . ':' . $r] = ($rolePhaseCounts[$ph . ':' . $r] ?? 0) + 1;
+        }
+        $hitOps03 = false;
+        foreach ($teamPhaseCounts as $cnt) {
+            if ($cnt >= 15) { $hitOps03 = true; break; }
+        }
+        if (!$hitOps03) {
+            foreach ($rolePhaseCounts as $cnt) {
+                if ($cnt >= 7) { $hitOps03 = true; break; }
+            }
+        }
+        if ($hitOps03) $tryGrant('OPS_03', $curPhase);
+    }
+
+    // 5. Calidad documental / Entregables (CEO_03, CEO_01, GLB_10)
+    if (isset($active['CEO_03']) && !isset($co['achievements']['CEO_03'])) {
+        $cleanDelivered = 0;
+        foreach (($co['deliverables'] ?? []) as $dk => $dv) {
+            if (!is_array($dv) || empty($dv['driveUrl'])) continue;
+            if (($dv['status'] ?? '') === 'DELIVERED_TO_TEACHER' && (int)($dv['returnCount'] ?? 0) === 0 && empty($dv['returnByTeacher'])) {
+                $cleanDelivered++;
+            }
+        }
+        if ($cleanDelivered >= 3) $tryGrant('CEO_03', $curPhase, ['cleanCount' => $cleanDelivered]);
+    }
+
+    // 6. Operaciones, B2B, I+D, HR y Eventos (TEC_02, TEC_03, OPS_02, GLB_08, CEO_02, GLB_07, SEC_04)
+    if (isset($active['OPS_02']) && !isset($co['achievements']['OPS_02'])) {
+        $ordStreak = 0;
+        foreach (array_reverse(is_array($co['orders'] ?? null) ? $co['orders'] : []) as $ord) {
+            if (!is_array($ord)) continue;
+            $st = strtoupper((string)($ord['status'] ?? ''));
+            if (strpos($st, 'RECHAZ') !== false || strpos($st, 'CANCEL') !== false) {
+                $ordStreak = 0;
+            } elseif ($st === 'EJECUTADO' || $st === 'ENTREGADO') {
+                $ordStreak++;
+                if ($ordStreak >= 5) break;
+            }
+        }
+        if ($ordStreak >= 5) $tryGrant('OPS_02', $curPhase);
+    }
+
+    if (isset($active['TEC_03']) && !isset($co['achievements']['TEC_03'])) {
+        foreach (($state['pendingCustom'] ?? []) as $pc) {
+            if (!is_array($pc)) continue;
+            $owner = (string)($pc['company'] ?? $pc['coId'] ?? '');
+            $st = strtoupper((string)($pc['status'] ?? ''));
+            if ($owner === $cid && ($st === 'APROBADO' || $st === 'APROBADA')) {
+                $tryGrant('TEC_03', $curPhase);
+                break;
+            }
+        }
+    }
+
+    if (isset($active['GLB_08']) && !isset($co['achievements']['GLB_08'])) {
+        foreach (($state['b2bContracts'] ?? []) as $bc) {
+            if (!is_array($bc)) continue;
+            $st = strtoupper((string)($bc['status'] ?? ''));
+            if ((string)($bc['sellerCoId'] ?? '') === $cid && in_array($st, ['APROBADO', 'EJECUTADO', 'VENDIDO'], true)) {
+                $tryGrant('GLB_08', $curPhase);
+                break;
+            }
+        }
+        if (!isset($co['achievements']['GLB_08'])) {
+            foreach (($state['b2bMarket'] ?? []) as $bm) {
+                if (is_array($bm) && (string)($bm['sellerCoId'] ?? '') === $cid && strtoupper((string)($bm['status'] ?? '')) === 'VENDIDO') {
+                    $tryGrant('GLB_08', $curPhase);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (isset($active['TEC_02']) && !isset($co['achievements']['TEC_02'])) {
+        $catPriceByName = [];
+        foreach (($state['catalog'] ?? []) as $catIt) {
+            if (is_array($catIt) && !empty($catIt['name'])) {
+                $catPriceByName[mb_strtolower(trim((string)$catIt['name']), 'UTF-8')] = (float)($catIt['price'] ?? 0);
+            }
+        }
+        foreach (($state['b2bContracts'] ?? []) as $bc) {
+            if (!is_array($bc)) continue;
+            $st = strtoupper((string)($bc['status'] ?? ''));
+            if ((string)($bc['buyerCoId'] ?? '') === $cid && in_array($st, ['APROBADO', 'EJECUTADO', 'VENDIDO'], true)) {
+                $itNameLow = mb_strtolower(trim((string)($bc['itemName'] ?? '')), 'UTF-8');
+                $qty = max(1, (int)($bc['qty'] ?? 1));
+                $unitPaid = ((float)($bc['price'] ?? 0)) / $qty;
+                if (isset($catPriceByName[$itNameLow]) && $unitPaid > 0 && $unitPaid < $catPriceByName[$itNameLow]) {
+                    $tryGrant('TEC_02', $curPhase);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (isset($active['CEO_02']) && !isset($co['achievements']['CEO_02'])) {
+        foreach (($co['inactivityReports'] ?? []) as $hr) {
+            if (!is_array($hr)) continue;
+            $st = strtoupper((string)($hr['status'] ?? ''));
+            $tStart = parseMsTimestamp($hr['timestamp'] ?? $hr['createdAt'] ?? $hr['date'] ?? 0);
+            $tEnd = parseMsTimestamp($hr['resolvedAt'] ?? 0);
+            if ($st === 'RESUELTO' && $tStart > 0 && $tEnd >= $tStart && ($tEnd - $tStart) < (72 * 3600 * 1000)) {
+                $tryGrant('CEO_02', $curPhase);
+                break;
+            }
+        }
+    }
+
+    if (isset($active['GLB_07']) && !isset($co['achievements']['GLB_07']) && !empty($co['crisisAlerts'])) {
+        foreach ($co['crisisAlerts'] as $ca) {
+            if (!is_array($ca)) continue;
+            $caTs = parseMsTimestamp($ca['timestamp'] ?? $ca['createdAt'] ?? $ca['date'] ?? 0);
+            if ($caTs <= 0) continue;
+            $windowEnd = $caTs + (48 * 3600 * 1000);
+            foreach (($co['orders'] ?? []) as $ord) {
+                if (!is_array($ord)) continue;
+                $oTs = parseMsTimestamp($ord['updatedAt'] ?? $ord['timestamp'] ?? $ord['date'] ?? 0);
+                if ($oTs >= $caTs && $oTs <= $windowEnd) {
+                    $tryGrant('GLB_07', $curPhase);
+                    break 2;
+                }
+            }
+        }
+    }
+
+    // 7. Ventanas horarias oficiales del servidor (Europe/Madrid)
+    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'EXECUTE_PURCHASE', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'STATE_SYNC'];
+    if (!empty($ctx['isStudentActor']) && in_array($triggerEvent, $studentUsefulTriggers, true)) {
+        $hour = (int)$madridNow->format('G');
+        $dow = (int)$madridNow->format('N'); // 6=Sab, 7=Dom
+        if (($hour >= 20 && $hour <= 23) || $dow >= 6) {
+            $tryGrant('SEC_05', $curPhase, ['madridTime' => $madridNow->format('Y-m-d H:i')]);
+        }
+        if ($hour >= 6 && $hour < 8) {
+            $tryGrant('SEC_06', $curPhase, ['madridTime' => $madridNow->format('Y-m-d H:i')]);
+        }
+    }
+
+    // 8. Sinergia Departamental GLB_11 (los 5 departamentos con >= 1 medalla individual)
+    if (isset($active['GLB_11']) && !isset($co['achievements']['GLB_11'])) {
+        $deptsHit = [];
+        foreach (array_keys((array)($co['achievements'] ?? [])) as $mCode) {
+            $rbd = $active[$mCode]['roleBonusDept'] ?? null;
+            if ($rbd !== null) $deptsHit[$rbd] = true;
+        }
+        if (count($deptsHit) >= 5) {
+            $tryGrant('GLB_11', $curPhase);
+        }
+    }
+
+    // 9. Puntualidad Suiza CEO_01 (repetible por fase II/III/IV) y Línea de Vida GLB_10
+    $phaseOrderMap = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5];
+    $curPhaseOrd = $phaseOrderMap[$curPhase] ?? 2;
+    $nonRevokedSanctions = 0;
+    $revSancIds = array_flip(is_array($co['revokedSanctionIds'] ?? null) ? array_map('strval', $co['revokedSanctionIds']) : []);
+    foreach (($co['sanctions'] ?? []) as $sanc) {
+        if (!is_array($sanc)) continue;
+        $sid = (string)($sanc['id'] ?? '');
+        if (!empty($sanc['revoked']) || ($sid !== '' && isset($revSancIds[$sid]))) continue;
+        $nonRevokedSanctions++;
+    }
+    if (isset($active['CEO_01']) && $nonRevokedSanctions === 0) {
+        $phaseDocsMap = [
+            'II' => ['budgetPostProto', 'preliminaryReport', 'flightDiary_f2', 'mathReportTwoPoints'],
+            'III' => ['balanceSheet', 'hoja_taller_fyq', 'flightDiary_f3'],
+            'IV' => ['incomeStatement', 'technicalReport', 'brandIdentity_apr', 'decisionDiary_apr', 'mathReportFinal']
+        ];
+        $deadlinesCfg = is_array($state['config']['deadlines'] ?? null) ? $state['config']['deadlines'] : [];
+        $schedCfg = is_array($state['config']['deliverableSchedule'] ?? null) ? $state['config']['deliverableSchedule'] : [];
+        foreach (['II', 'III', 'IV'] as $checkPh) {
+            if ($curPhaseOrd <= ($phaseOrderMap[$checkPh] ?? 99)) continue;
+            $allOnTime = true;
+            foreach ($phaseDocsMap[$checkPh] as $dk) {
+                $dv = $co['deliverables'][$dk] ?? null;
+                if (!is_array($dv) || empty($dv['driveUrl']) || ($dv['status'] ?? '') !== 'DELIVERED_TO_TEACHER') {
+                    $allOnTime = false;
+                    break;
+                }
+                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? '');
+                if ($dlStr !== '' && !empty($dv['firstDeliveredAt'])) {
+                    $dlMs = parseMsTimestamp($dlStr);
+                    $fdMs = parseMsTimestamp($dv['firstDeliveredAt']);
+                    if ($dlMs > 0 && $fdMs > $dlMs) {
+                        $allOnTime = false;
+                        break;
+                    }
+                }
+            }
+            if ($allOnTime) {
+                $tryGrant('CEO_01', $checkPh, ['phaseClosed' => $checkPh], true);
+            }
+        }
+    }
+    if (isset($active['GLB_10']) && !isset($co['achievements']['GLB_10'])) {
+        $f123Docs = ['budgetInitial', 'businessModelDoc', 'businessModelCanvas', 'brandIdentity_dec', 'decisionDiary_dec', 'goniometerEvidence', 'mathReportDist', 'investorDossier', 'preliminaryReport', 'budgetPostProto', 'flightDiary_f2', 'mathReportTwoPoints', 'balanceSheet', 'hoja_taller_fyq', 'flightDiary_f3'];
+        $allF123Ok = true;
+        foreach ($f123Docs as $dk) {
+            $dv = $co['deliverables'][$dk] ?? null;
+            if (!is_array($dv) || empty($dv['driveUrl']) || ($dv['status'] ?? '') !== 'DELIVERED_TO_TEACHER') {
+                $allF123Ok = false;
+                break;
+            }
+        }
+        if ($allF123Ok) $tryGrant('GLB_10', $curPhase);
+    }
+
+    // 10. SEC_01 (todos los roles activos en <48h desde inicio Fase II) y SEC_04 (0 conflictos HR al cierre F4)
+    if (isset($active['SEC_01']) && !isset($co['achievements']['SEC_01']) && $curPhaseOrd >= 2) {
+        $f2StartStr = (string)($state['config']['phaseDeadlines']['II']['openDate'] ?? '');
+        $f2StartMs = $f2StartStr !== '' ? parseMsTimestamp($f2StartStr) : 0;
+        if ($f2StartMs > 0) {
+            $f2EndMs = $f2StartMs + (48 * 3600 * 1000);
+            $rolesLogin = is_array($co['loginStats']['roles'] ?? null) ? $co['loginStats']['roles'] : [];
+            $allFiveActive = true;
+            foreach (['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA'] as $reqRole) {
+                $rInfo = $rolesLogin[$reqRole] ?? null;
+                $rLast = is_array($rInfo) ? parseMsTimestamp($rInfo['lastLogin'] ?? 0) : 0;
+                if (!$rInfo || (int)($rInfo['count'] ?? 0) <= 0 || $rLast < $f2StartMs || $rLast > $f2EndMs) {
+                    $allFiveActive = false;
+                    break;
+                }
+            }
+            if ($allFiveActive) $tryGrant('SEC_01', 'II');
+        }
+    }
+    if (isset($active['SEC_04']) && !isset($co['achievements']['SEC_04']) && $curPhaseOrd >= 5 && empty($co['inactivityReports'])) {
+        $tryGrant('SEC_04', 'IV');
+    }
+
+    return [
+        'unlocked' => $unlocked,
+        'stolen' => $stolen,
+        'modifiedCompanyIds' => array_keys($modifiedCos)
+    ];
 }
 
 function saveDataUrlToMediaFile(string $dataUrl, int $minBytes = 12288): ?string {
@@ -515,7 +1259,7 @@ function purgeCompanyFromFinalContest(&$fc, string $delCid): void {
     }
 }
 
-function sanitizeStateForClient(array $state, bool $includeContestDraft = false, bool $includeTeacherPrivate = false): array {
+function sanitizeStateForClient(array $state, bool $includeContestDraft = false, bool $includeTeacherPrivate = false, ?string $viewerCompanyId = null): array {
     if (isset($state['config']) && is_array($state['config'])) {
         if (isset($state['config']['teachers']) && is_array($state['config']['teachers'])) {
             foreach ($state['config']['teachers'] as $tk => &$t) {
@@ -525,7 +1269,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             }
             unset($t);
         }
-        foreach (['teachers', 'deadlines', 'deliverableSchedule', 'contractWindows', 'structuredRubrics', 'subjectRubrics', 'subjectWeights'] as $cfgDict) {
+        foreach (['teachers', 'deadlines', 'deliverableSchedule', 'contractWindows', 'structuredRubrics', 'subjectRubrics', 'subjectWeights', 'featureFlags', 'leagueWeights'] as $cfgDict) {
             if (!isset($state['config'][$cfgDict]) || !is_array($state['config'][$cfgDict]) || count($state['config'][$cfgDict]) === 0) {
                 $state['config'][$cfgDict] = new \stdClass();
             }
@@ -535,11 +1279,19 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
         foreach ($state['companies'] as $cid => &$co) {
             if (is_array($co)) {
                 unset($co['authVault'], $co['roles'], $co['accessCode']);
+                $co['medalsCount'] = (isset($co['achievements']) && is_array($co['achievements'])) ? count($co['achievements']) : 0;
                 if (!$includeContestDraft && isset($co['auxRoleRequest']) && is_array($co['auxRoleRequest'])) {
                     unset($co['auxRoleRequest']['pin']);
                 }
                 if (!$includeTeacherPrivate) {
                     unset($co['inactivityReports']);
+                    if ($viewerCompanyId === null || (string)$cid !== $viewerCompanyId) {
+                        unset($co['achievements'], $co['achievementsRadar'], $co['grades']);
+                    } else {
+                        $co['achievementsRadar'] = computeRadarForCompanyServer($state, $co, (string)$cid);
+                    }
+                } else {
+                    $co['achievementsRadar'] = computeRadarForCompanyServer($state, $co, (string)$cid);
                 }
                 normalizeCompanyDictsForJson($co);
             }
@@ -1167,6 +1919,57 @@ try {
         externalizeBase64ImagesInState($currentState);
         stripDangerousUrlsRecursive($currentState);
 
+        $orbitaLinkedCids = [];
+        if (isset($currentState['news']) && is_array($currentState['news'])) {
+            foreach ($currentState['news'] as $nItem) {
+                if (!is_array($nItem) || strtoupper((string)($nItem['status'] ?? '')) !== 'PUBLISHED') continue;
+                $nCid = trim((string)($nItem['coId'] ?? ''));
+                if ($nCid !== '' && isset($currentState['companies'][$nCid]) && is_array($currentState['companies'][$nCid])) {
+                    $mCampId = trim((string)($nItem['mktCampId'] ?? ''));
+                    $mActId = trim((string)($nItem['mktActId'] ?? ''));
+                    if ($mCampId !== '' && $mActId !== '' && !empty($currentState['companies'][$nCid]['marketingCampaigns']) && is_array($currentState['companies'][$nCid]['marketingCampaigns'])) {
+                        foreach ($currentState['companies'][$nCid]['marketingCampaigns'] as &$mcRef) {
+                            if ((string)($mcRef['id'] ?? '') === $mCampId && is_array($mcRef['executedActions'] ?? null)) {
+                                foreach ($mcRef['executedActions'] as &$exRef) {
+                                    if ((string)($exRef['id'] ?? '') === $mActId) {
+                                        $exRef['publishedInOrbita'] = true;
+                                        $exRef['orbitaArticleId'] = (string)($nItem['id'] ?? '');
+                                        $exRef['updatedAt'] = $nowMs;
+                                        $mcRef['updatedAt'] = $nowMs;
+                                        $currentState['companies'][$nCid]['updatedAt'] = $nowMs;
+                                    }
+                                }
+                                unset($exRef);
+                            }
+                        }
+                        unset($mcRef);
+                    }
+                    $orbitaLinkedCids[$nCid] = true;
+                }
+            }
+        }
+        $evalOrbitaModified = [];
+        foreach (array_keys($orbitaLinkedCids) as $oCid) {
+            $evRes = evaluateAchievementsServer($pdo, $currentState, $oCid, 'PUBLISH_ORBITA', []);
+            foreach (($evRes['modifiedCompanyIds'] ?? []) as $mCid) {
+                $evalOrbitaModified[$mCid] = true;
+            }
+            $evalOrbitaModified[$oCid] = true;
+        }
+        if (!empty($evalOrbitaModified) && !empty($currentState['companies'])) {
+            $coSyncStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :ver, :upd)");
+            foreach (array_keys($evalOrbitaModified) as $mCid) {
+                if (isset($currentState['companies'][$mCid]) && is_array($currentState['companies'][$mCid])) {
+                    $coSyncStmt->execute([
+                        ':cid' => $mCid,
+                        ':data' => json_encode($currentState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        ':ver' => (int)$currentState['version'],
+                        ':upd' => $nowMs
+                    ]);
+                }
+            }
+        }
+
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
         $saveStmt->execute([':data' => $jsonString]);
@@ -1184,6 +1987,71 @@ try {
             'version' => $currentState['version'],
             'sharedUpdatedAt' => $nowMs,
             'orbitaUpdatedAt' => $nowMs,
+            'etag' => $savedETag
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0c. ENDPOINT ATÓMICO: POST /api/config/feature-flags (Solo Coordinación)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'config/feature-flags') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized']) || empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Solo Coordinación puede modificar los interruptores de Fase II.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = json_decode((string)$rawInput, true);
+        if (!is_array($body) || !is_array($body['featureFlags'] ?? null)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_PAYLOAD', 'message' => 'Falta featureFlags.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $validModes = ['off', 'test', 'all'];
+        $cleanFlags = [];
+        foreach (['medals', 'cards', 'league', 'brent'] as $fk) {
+            $val = strtolower(trim((string)($body['featureFlags'][$fk] ?? 'off')));
+            $cleanFlags[$fk] = in_array($val, $validModes, true) ? $val : 'off';
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt->fetch();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $currentState['config']['featureFlags'] = $cleanFlags;
+        $currentState['config']['updatedAt'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
+        $saveStmt->execute([':data' => $jsonString]);
+        syncStateMeta($pdo, $currentState);
+        commitTx($pdo);
+
+        $savedETag = 'W/"v-' . $currentState['version'] . '-' . $nowMs . '-coord"';
+        header('ETag: ' . $savedETag);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode([
+            'success' => true,
+            'ok' => true,
+            'featureFlags' => $cleanFlags,
+            'version' => $currentState['version'],
+            'configUpdatedAt' => $nowMs,
+            'sharedUpdatedAt' => $nowMs,
             'etag' => $savedETag
         ], JSON_UNESCAPED_UNICODE);
         exit;
@@ -1329,8 +2197,10 @@ try {
                                 foreach ($vCo['flightTests'] as $ft) {
                                     if (!is_array($ft)) continue;
                                     $flightCount++;
-                                    $h = (float)($ft['height'] ?? $ft['apogee'] ?? 0);
-                                    $c = (float)($ft['cost'] ?? $ft['flightCost'] ?? 0);
+                                    $h = (!empty($ft['verified']) && isset($ft['heightVerifiedMm']))
+                                        ? (float)$ft['heightVerifiedMm']
+                                        : (float)($ft['heightMm'] ?? $ft['height'] ?? $ft['apogee'] ?? 0);
+                                    $c = (float)($ft['costEurV'] ?? $ft['cost'] ?? $ft['flightCost'] ?? 0);
                                     $eVal = isset($ft['efficiency']) ? (float)$ft['efficiency'] : (isset($ft['e']) ? (float)$ft['e'] : ($c > 0 ? ($h / $c) : 0.0));
                                     if ($h > $maxHeight) $maxHeight = $h;
                                     if ($eVal > $bestE) $bestE = $eVal;
@@ -1354,7 +2224,8 @@ try {
                                 'bestE' => round($bestE, 4),
                                 'maxHeight' => round($maxHeight, 2),
                                 'flightCount' => $flightCount,
-                                'publishedPrCount' => $publishedPrCount
+                                'publishedPrCount' => $publishedPrCount,
+                                'medalsCount' => (isset($vCo['achievements']) && is_array($vCo['achievements'])) ? count($vCo['achievements']) : 0
                             ];
                         }
                     }
@@ -1423,7 +2294,7 @@ try {
                     exit;
                 }
                 ensureTestCompaniesInState($decoded);
-                $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader);
+                $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader, $isStudentReader ? $studentReaderCoId : null);
                 if ($readerScope === 'pub') {
                     $pubTeachers = [];
                     foreach (($sanitized['config']['teachers'] ?? []) as $tk => $tVal) {
@@ -1476,9 +2347,13 @@ try {
                                     $pubFt[] = [
                                         'id' => $ft['id'] ?? null,
                                         'height' => $ft['height'] ?? 0,
+                                        'heightMm' => $ft['heightMm'] ?? ($ft['height'] ?? 0),
+                                        'heightVerifiedMm' => $ft['heightVerifiedMm'] ?? null,
                                         'costEurV' => $ft['costEurV'] ?? 0,
                                         'efficiency' => $ft['efficiency'] ?? 0,
                                         'verified' => !empty($ft['verified']),
+                                        'verifiedAt' => $ft['verifiedAt'] ?? null,
+                                        'phase' => $ft['phase'] ?? 'II',
                                         'date' => $ft['date'] ?? ''
                                     ];
                                 }
@@ -1506,6 +2381,7 @@ try {
                                 'updatedAt' => (int)($oCo['updatedAt'] ?? 0),
                                 'sponsorAwarded' => $oCo['sponsorAwarded'] ?? null,
                                 'sponsorData' => $oCo['sponsorData'] ?? null,
+                                'medalsCount' => (int)($oCo['medalsCount'] ?? 0),
                                 'pressReleases' => count($pubPr) > 0 ? $pubPr : new \stdClass(),
                                 'flightTests' => $pubFt,
                                 'marketingCampaigns' => $pubMkt
@@ -2221,7 +3097,7 @@ try {
                 if (isset($currentState['catalog'])) {
                     $payload['catalog'] = $currentState['catalog'];
                 }
-                foreach (['pressReleases', 'finalContest', 'telemetry', 'loginStats', 'securityIncidents'] as $globalROKey) {
+                foreach (['pressReleases', 'finalContest', 'telemetry', 'loginStats', 'securityIncidents', 'recordHistory'] as $globalROKey) {
                     if (isset($currentState[$globalROKey])) {
                         $payload[$globalROKey] = $currentState[$globalROKey];
                     }
@@ -2281,12 +3157,36 @@ try {
                             $payload['companies'][$otherCid] = $otherCo;
                         } elseif (is_array($otherCo) && isset($payload['companies'][$studentCoId]) && is_array($payload['companies'][$studentCoId])) {
                             $incCo = &$payload['companies'][$studentCoId];
-                            foreach (['grades', 'sanctions', 'unlockAllContracts', 'initialBalance', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contractWindowOverrides'] as $docField) {
+                            foreach (['grades', 'sanctions', 'unlockAllContracts', 'initialBalance', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contractWindowOverrides', 'achievements', 'achievementsRadar', 'medalsCount'] as $docField) {
                                 if (array_key_exists($docField, $otherCo)) {
                                     $incCo[$docField] = $otherCo[$docField];
                                 } else {
                                     unset($incCo[$docField]);
                                 }
+                            }
+                            if (!empty($otherCo['flightTests']) && is_array($otherCo['flightTests']) && isset($incCo['flightTests']) && is_array($incCo['flightTests'])) {
+                                $srvFtById = [];
+                                foreach ($otherCo['flightTests'] as $sFt) {
+                                    if (is_array($sFt) && !empty($sFt['id'])) $srvFtById[(string)$sFt['id']] = $sFt;
+                                }
+                                foreach ($incCo['flightTests'] as &$iFt) {
+                                    if (!is_array($iFt) || empty($iFt['id'])) continue;
+                                    $sFtMatch = $srvFtById[(string)$iFt['id']] ?? null;
+                                    if ($sFtMatch) {
+                                        foreach (['verified', 'verifiedAt', 'verifiedBy', 'heightVerifiedMm', 'trigValidated'] as $vKey) {
+                                            if (array_key_exists($vKey, $sFtMatch)) $iFt[$vKey] = $sFtMatch[$vKey];
+                                            else unset($iFt[$vKey]);
+                                        }
+                                    } else {
+                                        unset($iFt['verified'], $iFt['verifiedAt'], $iFt['verifiedBy'], $iFt['heightVerifiedMm'], $iFt['trigValidated']);
+                                    }
+                                }
+                                unset($iFt);
+                            } elseif (isset($incCo['flightTests']) && is_array($incCo['flightTests'])) {
+                                foreach ($incCo['flightTests'] as &$iFt) {
+                                    if (is_array($iFt)) unset($iFt['verified'], $iFt['verifiedAt'], $iFt['verifiedBy'], $iFt['heightVerifiedMm'], $iFt['trigValidated']);
+                                }
+                                unset($iFt);
                             }
                             // Blindar ledger y balance de alumno: asientos previos inmutables, solo nuevas salidas (delta < 0) y saldo recalculado en servidor
                             $srvLedger = is_array($otherCo['ledger'] ?? null) ? $otherCo['ledger'] : [];
@@ -2348,6 +3248,9 @@ try {
                                     }
                                     if (!empty($sDel['firstDeliveredAt']) && is_array($incCo['deliverables'][$dKey] ?? null) && empty($incCo['deliverables'][$dKey]['firstDeliveredAt'])) {
                                         $incCo['deliverables'][$dKey]['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
+                                    }
+                                    if (is_array($incCo['deliverables'][$dKey] ?? null)) {
+                                        $incCo['deliverables'][$dKey]['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($incCo['deliverables'][$dKey]['returnCount'] ?? 0));
                                     }
                                 }
                             }
@@ -2564,7 +3467,14 @@ try {
                 }
             }
 
-            // Blindaje Fase V (finalContest): escritura reservada exclusivamente a roles COORD_*
+            // Blindaje Fase V (finalContest) y recordHistory: escritura reservada exclusivamente a roles COORD_*
+            if (!$isCoord) {
+                if (isset($currentState['recordHistory'])) {
+                    $payload['recordHistory'] = $currentState['recordHistory'];
+                } else {
+                    unset($payload['recordHistory']);
+                }
+            }
             if (!$isCoord) {
                 if (isset($currentState['finalContest'])) {
                     $payload['finalContest'] = $currentState['finalContest'];
@@ -2697,6 +3607,25 @@ try {
                         }
                     }
                     $incCfg['contractWindows'] = $mergedCw;
+                }
+
+                // Protección exclusiva de Coordinación para config.featureFlags y config.leagueWeights
+                if (!$isCoord) {
+                    if (isset($currCfg['featureFlags'])) $incCfg['featureFlags'] = $currCfg['featureFlags'];
+                    if (isset($currCfg['leagueWeights'])) $incCfg['leagueWeights'] = $currCfg['leagueWeights'];
+                } else {
+                    $validModes = ['off', 'test', 'all'];
+                    $rawFf = is_array($incCfg['featureFlags'] ?? null) ? $incCfg['featureFlags'] : [];
+                    $currFf = is_array($currCfg['featureFlags'] ?? null) ? $currCfg['featureFlags'] : [];
+                    $mergedFf = [];
+                    foreach (['medals', 'cards', 'league', 'brent'] as $fk) {
+                        $cand = strtolower(trim((string)($rawFf[$fk] ?? $currFf[$fk] ?? 'off')));
+                        $mergedFf[$fk] = in_array($cand, $validModes, true) ? $cand : 'off';
+                    }
+                    $incCfg['featureFlags'] = $mergedFf;
+                    if (!is_array($incCfg['leagueWeights'] ?? null)) {
+                        $incCfg['leagueWeights'] = is_array($currCfg['leagueWeights'] ?? null) ? $currCfg['leagueWeights'] : ['tech' => 25, 'econ' => 20, 'academic' => 20, 'brand' => 15, 'culture' => 20, 'sanctionCap' => 15];
+                    }
                 }
 
                 // Protección granular LWW + RBAC por asignatura de config.structuredRubrics
@@ -2941,6 +3870,15 @@ try {
                 $payload['companies'] = $currentState['companies'];
             }
             ensureTestCompaniesInState($payload);
+            if (!$isRestoreBackup) {
+                if (!$isTeacher && !empty($studentCoId)) {
+                    evaluateAchievementsServer($pdo, $payload, (string)$studentCoId, 'STATE_SYNC', ['isStudentActor' => true]);
+                } elseif ($isTeacher && isset($payload['companies']) && is_array($payload['companies'])) {
+                    foreach (array_keys($payload['companies']) as $tCid) {
+                        evaluateAchievementsServer($pdo, $payload, (string)$tCid, 'STATE_SYNC', ['isStudentActor' => false]);
+                    }
+                }
+            }
 
             // Control Optimista de Concurrencia: por empresa para alumnos (evita tormenta 409 entre 30 startups), global para docentes
             $serverVersion = isset($currentState['version']) ? (int)$currentState['version'] : 0;
@@ -3293,6 +4231,33 @@ try {
                         if (!empty($sCo['sanctions']) && is_array($sCo['sanctions'])) {
                             $co['sanctions'] = $sCo['sanctions'];
                         }
+                        // Preservar medallas concedidas en servidor
+                        if (!empty($sCo['achievements']) && is_array($sCo['achievements'])) {
+                            $co['achievements'] = is_array($co['achievements'] ?? null) ? $co['achievements'] : [];
+                            foreach ($sCo['achievements'] as $achCode => $achData) {
+                                if (!isset($co['achievements'][$achCode])) {
+                                    $co['achievements'][$achCode] = $achData;
+                                }
+                            }
+                            $co['medalsCount'] = count($co['achievements']);
+                        }
+                        // Preservar verificación docente de vuelos
+                        if (!empty($sCo['flightTests']) && is_array($sCo['flightTests']) && !empty($co['flightTests']) && is_array($co['flightTests'])) {
+                            $sFtMap = [];
+                            foreach ($sCo['flightTests'] as $sFt) {
+                                if (is_array($sFt) && !empty($sFt['id'])) $sFtMap[(string)$sFt['id']] = $sFt;
+                            }
+                            foreach ($co['flightTests'] as &$cFt) {
+                                if (!is_array($cFt) || empty($cFt['id'])) continue;
+                                $sFtMatch = $sFtMap[(string)$cFt['id']] ?? null;
+                                if ($sFtMatch && !empty($sFtMatch['verified']) && empty($cFt['verified'])) {
+                                    foreach (['verified', 'verifiedAt', 'verifiedBy', 'heightVerifiedMm', 'trigValidated'] as $vK) {
+                                        if (array_key_exists($vK, $sFtMatch)) $cFt[$vK] = $sFtMatch[$vK];
+                                    }
+                                }
+                            }
+                            unset($cFt);
+                        }
                         // Preservar entregables devueltos o revisados por docente (LWW)
                         if (!empty($sCo['deliverables']) && is_array($sCo['deliverables'])) {
                             $co['deliverables'] = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
@@ -3306,6 +4271,9 @@ try {
                                 }
                                 if (!empty($sDel['firstDeliveredAt']) && is_array($co['deliverables'][$dKey] ?? null) && empty($co['deliverables'][$dKey]['firstDeliveredAt'])) {
                                     $co['deliverables'][$dKey]['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
+                                }
+                                if (is_array($co['deliverables'][$dKey] ?? null)) {
+                                    $co['deliverables'][$dKey]['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($co['deliverables'][$dKey]['returnCount'] ?? 0));
                                 }
                             }
                         }
@@ -3847,6 +4815,7 @@ try {
                         'returnReason' => $returnReason,
                         'returnDriveUrl' => $inner['returnDriveUrl'] ?? null,
                         'returnByTeacher' => !empty($inner['returnByTeacher']),
+                        'returnCount' => (int)($existingDoc['returnCount'] ?? 0),
                         'updatedAt' => $monoDelivIso
                     ];
                     if (!empty($existingDoc['firstDeliveredAt'])) {
@@ -4027,6 +4996,7 @@ try {
                     'returnDriveUrl' => !empty($returnDriveUrl) ? $returnDriveUrl : null,
                     'returnByTeacher' => true,
                     'returnByTeacherRole' => $returnByTeacherRole !== '' ? $returnByTeacherRole : 'DOCENTE',
+                    'returnCount' => ((int)(is_array($currentDoc) ? ($currentDoc['returnCount'] ?? 0) : 0)) + 1,
                     'updatedAt' => isoMsNow($prevDocMs + 1)
                 ];
                 if (is_array($currentDoc)) {
@@ -4409,6 +5379,241 @@ try {
                 $now = max($now, $monoGradeTs);
                 break;
 
+            case 'VERIFY_FLIGHT':
+                if (empty($auth['isAdmin']) && empty($auth['isTeacher']) && !$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado o Coordinación pueden verificar vuelos.']);
+                    exit;
+                }
+                $flightId = trim((string)($inner['flightId'] ?? $inner['id'] ?? ''));
+                if ($flightId === '') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'MISSING_FLIGHT_ID']);
+                    exit;
+                }
+                $verifyFlag = array_key_exists('verified', $inner) ? !empty($inner['verified']) : true;
+                $co['flightTests'] = is_array($co['flightTests'] ?? null) ? $co['flightTests'] : [];
+                $ftIdx = -1;
+                foreach ($co['flightTests'] as $idx => $ftRow) {
+                    if (is_array($ftRow) && (string)($ftRow['id'] ?? '') === $flightId) {
+                        $ftIdx = $idx;
+                        break;
+                    }
+                }
+                if ($ftIdx < 0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'FLIGHT_NOT_FOUND', 'message' => 'Ensayo de vuelo no encontrado.']);
+                    exit;
+                }
+                $ftTarget = $co['flightTests'][$ftIdx];
+                $ftPhase = strtoupper(trim((string)($ftTarget['phase'] ?? 'II')));
+                if (!in_array($ftPhase, ['I', 'II', 'III', 'IV'], true)) $ftPhase = 'II';
+                $ftVideo = trim((string)($ftTarget['videoUrl'] ?? ''));
+
+                if ($verifyFlag) {
+                    if ($ftVideo === '' || !isValidDriveUrlServer($ftVideo)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'VIDEO_REQUIRED_FOR_VERIFICATION', 'message' => 'El enlace de vídeo en Google Drive es obligatorio para verificar la eficiencia E en Liga y medallas.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $quotaMax = $ftPhase === 'III' ? 6 : ($ftPhase === 'II' ? 10 : 10);
+                    $alreadyVerifiedInPhase = 0;
+                    foreach ($co['flightTests'] as $idx => $ftRow) {
+                        if ($idx === $ftIdx || !is_array($ftRow)) continue;
+                        $rPh = strtoupper(trim((string)($ftRow['phase'] ?? 'II')));
+                        if (!empty($ftRow['verified']) && $rPh === $ftPhase) {
+                            $alreadyVerifiedInPhase++;
+                        }
+                    }
+                    if ($alreadyVerifiedInPhase >= $quotaMax) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'FLIGHT_QUOTA_REACHED', 'message' => "Cupo máximo de vuelos verificables alcanzado en Fase {$ftPhase} ({$alreadyVerifiedInPhase}/{$quotaMax})."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+
+                $hMm = (float)($ftTarget['heightMm'] ?? 0);
+                $hVer = (isset($inner['heightVerifiedMm']) && is_numeric($inner['heightVerifiedMm']) && (float)$inner['heightVerifiedMm'] > 0)
+                    ? (float)$inner['heightVerifiedMm']
+                    : $hMm;
+                $costV = (float)($ftTarget['costEurV'] ?? 0);
+                $effV = ($costV > 0) ? round($hVer / $costV, 4) : (float)($ftTarget['efficiency'] ?? 0);
+                $naG = (float)($ftTarget['naHCO3'] ?? 0);
+                $vinMl = (float)($ftTarget['vinegar'] ?? 0);
+                $concPct = (float)($ftTarget['acidConcPct'] ?? 0);
+                $stoichDev = ($naG > 0 && $vinMl > 0 && $concPct > 0) ? calcStoichDevPctServer($naG, $vinMl, $concPct) : ($ftTarget['stoichDevPct'] ?? null);
+                $h1 = (float)($ftTarget['trigH1Mm'] ?? 0);
+                $h2 = (float)($ftTarget['trigH2Mm'] ?? 0);
+                $trigDev = ($h1 > 0 && $h2 > 0) ? calcTrigDevPctServer($h1, $h2) : ($ftTarget['trigDevPct'] ?? null);
+
+                $co['flightTests'][$ftIdx]['verified'] = $verifyFlag;
+                $co['flightTests'][$ftIdx]['verifiedAt'] = $verifyFlag ? getMadridDateTime()->format('c') : null;
+                $co['flightTests'][$ftIdx]['verifiedBy'] = $verifyFlag ? (string)($auth['role'] ?? 'DOCENTE') : null;
+                $co['flightTests'][$ftIdx]['heightVerifiedMm'] = $verifyFlag ? $hVer : null;
+                $co['flightTests'][$ftIdx]['efficiency'] = $effV;
+                if ($stoichDev !== null) $co['flightTests'][$ftIdx]['stoichDevPct'] = $stoichDev;
+                if ($trigDev !== null) $co['flightTests'][$ftIdx]['trigDevPct'] = $trigDev;
+                if (array_key_exists('trigValidated', $inner) && $inner['trigValidated'] !== null) {
+                    $co['flightTests'][$ftIdx]['trigValidated'] = !empty($inner['trigValidated']);
+                }
+                $co['flightTests'][$ftIdx]['updatedAt'] = $now;
+                break;
+
+            case 'GRADE_MKT_ACTION':
+                $actorUpper = strtoupper(trim((string)($auth['role'] ?? '')));
+                $canGradeMkt = $isCoord || in_array($actorUpper, ['LEN', 'LYE', 'DOCENTE'], true);
+                if (!$canGradeMkt) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo Coordinación, Lengua o LYE pueden valorar acciones de Marketing.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $campIdM = trim((string)($inner['campId'] ?? ''));
+                $actIdM = trim((string)($inner['actId'] ?? ''));
+                $approveM = !empty($inner['approve']);
+                $rawScore = isset($inner['score']) && is_numeric($inner['score']) ? (int)$inner['score'] : 6;
+                if (!in_array($rawScore, [4, 6, 8, 10], true)) {
+                    $rawScore = 6;
+                }
+                $co['marketingCampaigns'] = is_array($co['marketingCampaigns'] ?? null) ? $co['marketingCampaigns'] : [];
+                $foundMkt = false;
+                $actTitle = 'Acción publicitaria';
+                $campName = 'Campaña MKT';
+                foreach ($co['marketingCampaigns'] as &$mcRef) {
+                    if ((string)($mcRef['id'] ?? '') !== $campIdM) continue;
+                    $campName = (string)($mcRef['packageName'] ?? $mcRef['title'] ?? 'Campaña MKT');
+                    if (!is_array($mcRef['executedActions'] ?? null)) continue;
+                    foreach ($mcRef['executedActions'] as &$actRef) {
+                        if ((string)($actRef['id'] ?? '') !== $actIdM) continue;
+                        $foundMkt = true;
+                        $actTitle = (string)($actRef['title'] ?? 'Acción publicitaria');
+                        if ($approveM && ($actRef['status'] ?? '') !== 'APROBADO_DOCENTE') {
+                            $actRef['status'] = 'APROBADO_DOCENTE';
+                            $actRef['approvedByCoordAt'] = $now;
+                        }
+                        $actRef['teacherScore'] = $rawScore;
+                        $actRef['gradedBy'] = $actorUpper ?: 'DOCENTE';
+                        $actRef['gradedAt'] = $now;
+                        $actRef['updatedAt'] = $now;
+                        $mcRef['updatedAt'] = $now;
+                        break 2;
+                    }
+                    unset($actRef);
+                }
+                unset($mcRef);
+                if (!$foundMkt) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'MKT_ACTION_NOT_FOUND', 'message' => 'Acción publicitaria no encontrada.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $notifArr = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                $msgMkt = $approveM
+                    ? "📰 Acción «{$actTitle}» aprobada y valorada con {$rawScore}/10 pt ({$campName})."
+                    : "⭐ Nota docente actualizada para «{$actTitle}»: {$rawScore}/10 pt.";
+                foreach (['MARKETING', 'CEO'] as $rIdx => $rTarget) {
+                    array_unshift($notifArr, [
+                        'id' => 'NOTIF-MKTGRD-' . $now . '-' . $rIdx,
+                        'role' => $rTarget,
+                        'message' => $msgMkt,
+                        'type' => 'success',
+                        'date' => date('d/m/Y, H:i:s'),
+                        'timestamp' => $now,
+                        'updatedAt' => $now,
+                        'read' => false,
+                        'target' => ['view' => 'campaigns']
+                    ]);
+                }
+                $co['notifications'] = array_slice($notifArr, 0, 150);
+                break;
+
+            case 'REGISTER_AI_PROMPT':
+                $toolAi = trim((string)($inner['tool'] ?? ''));
+                $urlAi = trim((string)($inner['bitacoraUrl'] ?? $inner['url'] ?? ''));
+                if ($toolAi === '' || $urlAi === '' || !isValidDriveUrlServer($urlAi)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_AI_PROMPT_DATA', 'message' => 'Se requiere herramienta y un enlace válido de Google Drive (sin /copy).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $normAiUrl = normalizeDriveUrlServer($urlAi);
+                $co['aiPrompts'] = is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [];
+                $isDupAi = false;
+                foreach ($co['aiPrompts'] as $exPrompt) {
+                    if (!is_array($exPrompt)) continue;
+                    $exNorm = normalizeDriveUrlServer((string)($exPrompt['bitacoraUrl'] ?? ''));
+                    if ($exNorm !== '' && $exNorm === $normAiUrl) {
+                        $isDupAi = true;
+                        break;
+                    }
+                }
+                if (!$isDupAi) {
+                    $chkAi = $pdo->prepare("SELECT 1 FROM bitacora_ia_urls WHERE company_id = :cid AND normalized_url = :u LIMIT 1");
+                    $chkAi->execute([':cid' => $cid, ':u' => $normAiUrl]);
+                    if ($chkAi->fetchColumn()) {
+                        $isDupAi = true;
+                    }
+                }
+                if ($isDupAi) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'DUPLICATE_DRIVE_URL', 'message' => 'Este enlace de Google Drive ya fue registrado anteriormente por tu empresa en la Bitácora IA.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $promptId = 'AI-' . $now;
+                $aiPhase = strtoupper(trim((string)($inner['phase'] ?? 'II')));
+                if (!in_array($aiPhase, ['I', 'II', 'III', 'IV', 'V'], true)) $aiPhase = 'II';
+                $insAi = $pdo->prepare("INSERT OR IGNORE INTO bitacora_ia_urls (company_id, normalized_url, prompt_id, created_at) VALUES (:cid, :u, :pid, :ts)");
+                $insAi->execute([':cid' => $cid, ':u' => $normAiUrl, ':pid' => $promptId, ':ts' => $now]);
+                array_unshift($co['aiPrompts'], [
+                    'id' => $promptId,
+                    'role' => $effectiveRole ?: 'OPERACIONES_IA',
+                    'submittedBy' => $rawRole ?: $effectiveRole,
+                    'tool' => $toolAi,
+                    'bitacoraUrl' => $urlAi,
+                    'normalizedUrl' => $normAiUrl,
+                    'phase' => $aiPhase,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'timestamp' => $now,
+                    'updatedAt' => $now,
+                    'status' => 'APROBADO'
+                ]);
+                break;
+
+            case 'INVALIDATE_AI_PROMPT':
+                if (empty($auth['isAdmin']) && empty($auth['isTeacher']) && !$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede anular registros de Bitácora IA.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $pId = trim((string)($inner['promptId'] ?? $inner['id'] ?? ''));
+                $co['aiPrompts'] = is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [];
+                $foundPrompt = false;
+                foreach ($co['aiPrompts'] as &$pRef) {
+                    if (is_array($pRef) && (string)($pRef['id'] ?? '') === $pId) {
+                        $pRef['status'] = 'ANULADO_DOCENTE';
+                        $pRef['invalidatedBy'] = (string)($auth['role'] ?? 'DOCENTE');
+                        $pRef['invalidatedAt'] = $now;
+                        $pRef['updatedAt'] = $now;
+                        $foundPrompt = true;
+                        break;
+                    }
+                }
+                unset($pRef);
+                if (!$foundPrompt) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'AI_PROMPT_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
             default:
                 rollbackQuietly($pdo);
                 http_response_code(400);
@@ -4419,6 +5624,52 @@ try {
         $co['balance'] = $calcBalance($co['ledger']);
         $co['updatedAt'] = $now;
         stripDangerousUrlsRecursive($co);
+
+        $unlockedAchievements = [];
+        $stolenAchievements = [];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND'];
+        $fullStateSaved = false;
+
+        if (in_array($action, $evalTriggers, true)) {
+            $stRowEval = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+            $fullState = ($stRowEval && !empty($stRowEval['data'])) ? json_decode($stRowEval['data'], true) : [];
+            if (!is_array($fullState)) $fullState = [];
+            $fullState['companies'] = is_array($fullState['companies'] ?? null) ? $fullState['companies'] : [];
+            $fullState['companies'][$cid] = $co;
+
+            $evalRes = evaluateAchievementsServer($pdo, $fullState, $cid, $action, [
+                'isStudentActor' => $isStudentOfCompany,
+                'trigValidated' => !empty($inner['trigValidated'])
+            ]);
+            $unlockedAchievements = $evalRes['unlocked'] ?? [];
+            $stolenAchievements = $evalRes['stolen'] ?? [];
+            $co = $fullState['companies'][$cid];
+
+            if (!empty($evalRes['modifiedCompanyIds']) || !empty($stolenAchievements)) {
+                $extraCoStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :ver, :upd)");
+                foreach (($evalRes['modifiedCompanyIds'] ?? []) as $mCid) {
+                    if ((string)$mCid === (string)$cid) continue;
+                    if (isset($fullState['companies'][$mCid]) && is_array($fullState['companies'][$mCid])) {
+                        $extraCoStmt->execute([
+                            ':cid' => $mCid,
+                            ':data' => json_encode($fullState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                            ':ver' => (int)($fullState['version'] ?? 1) + 1,
+                            ':upd' => $now
+                        ]);
+                    }
+                }
+                if (!empty($stolenAchievements)) {
+                    $fullState['version'] = (int)($fullState['version'] ?? 0) + 1;
+                    $fullState['lastUpdated'] = $now;
+                    $fullState['sharedUpdatedAt'] = $now;
+                    $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+                        ->execute([':d' => json_encode($fullState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                    syncStateMeta($pdo, $fullState);
+                    $fullStateSaved = true;
+                }
+            }
+        }
+
         $newVersion = $version + 1;
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -4433,33 +5684,39 @@ try {
             ':updated_at' => $now
         ]);
 
-        if (strpos($cid, '-') === false) {
-            $syncStmt = $pdo->prepare("
-                UPDATE state
-                SET data = json_set(
-                    data,
-                    '$.companies.' || :cid, json(:co_json),
-                    '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1,
-                    '$.lastUpdated', :lu
-                )
-                WHERE id = 'current'
-            ");
-            $syncStmt->execute([
-                ':cid' => $cid,
-                ':co_json' => $coJsonEncoded,
-                ':lu' => $now
-            ]);
-        } else {
-            $stRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
-            $stArr = ($stRow && !empty($stRow['data'])) ? json_decode($stRow['data'], true) : [];
-            if (!is_array($stArr)) $stArr = [];
-            $stArr['companies'] = is_array($stArr['companies'] ?? null) ? $stArr['companies'] : [];
-            $stArr['companies'][$cid] = $co;
-            $stArr['version'] = (int)($stArr['version'] ?? 0) + 1;
-            $stArr['lastUpdated'] = $now;
-            $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
-                ->execute([':d' => json_encode($stArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
-            syncStateMeta($pdo, $stArr);
+        if (!$fullStateSaved) {
+            if (strpos($cid, '-') === false) {
+                $syncStmt = $pdo->prepare("
+                    UPDATE state
+                    SET data = json_set(
+                        data,
+                        '$.companies.' || :cid, json(:co_json),
+                        '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1,
+                        '$.lastUpdated', :lu
+                    )
+                    WHERE id = 'current'
+                ");
+                $syncStmt->execute([
+                    ':cid' => $cid,
+                    ':co_json' => $coJsonEncoded,
+                    ':lu' => $now
+                ]);
+                try {
+                    $pdo->prepare("UPDATE state_meta SET version = COALESCE(version, 0) + 1, last_updated = :lu WHERE id = 'current'")
+                        ->execute([':lu' => $now]);
+                } catch (\Throwable $e) {}
+            } else {
+                $stRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                $stArr = ($stRow && !empty($stRow['data'])) ? json_decode($stRow['data'], true) : [];
+                if (!is_array($stArr)) $stArr = [];
+                $stArr['companies'] = is_array($stArr['companies'] ?? null) ? $stArr['companies'] : [];
+                $stArr['companies'][$cid] = $co;
+                $stArr['version'] = (int)($stArr['version'] ?? 0) + 1;
+                $stArr['lastUpdated'] = $now;
+                $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+                    ->execute([':d' => json_encode($stArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                syncStateMeta($pdo, $stArr);
+            }
         }
         $gMeta = readStateMeta($pdo);
         $newGlobalVersion = $gMeta['version'];
@@ -4479,7 +5736,9 @@ try {
             'etag' => $coETag,
             'balance' => $co['balance'],
             'action' => $action,
-            'updatedAt' => $now
+            'updatedAt' => $now,
+            'unlockedAchievements' => $unlockedAchievements,
+            'stolenAchievements' => $stolenAchievements
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -5110,6 +6369,7 @@ try {
             $currentState['deletedCatalogIds'] = [];
             $currentState['deletedPendingCustomIds'] = [];
             $currentState['dismissedNotificationIds'] = [];
+            $currentState['recordHistory'] = [];
             $currentState['telemetry'] = ['totalLogins' => 0, 'sessions' => []];
             $currentState['finalContest'] = [
                 'finalists' => new \stdClass(),
@@ -5137,6 +6397,8 @@ try {
             $pdo->exec("DELETE FROM company_state");
             $pdo->exec("DELETE FROM news_views");
             try {
+                $pdo->exec("DELETE FROM orbita_reads");
+                $pdo->exec("DELETE FROM bitacora_ia_urls");
                 $pdo->exec("DELETE FROM vip_access_log");
             } catch (\Throwable $e) {}
             commitTx($pdo);
@@ -5424,6 +6686,20 @@ try {
                 ON CONFLICT(article_id) DO UPDATE SET views = views + 1, vip_views = COALESCE(vip_views, 0) + :vip, updated_at = :u
             ");
             $stmtV->execute([':id' => $articleId, ':vip' => $vipInc, ':u' => $nowSec]);
+            if (!empty($vAuth['isStudent']) && !empty($vAuth['coId'])) {
+                try {
+                    $stmtRead = $pdo->prepare("
+                        INSERT OR IGNORE INTO orbita_reads (article_id, company_id, role, read_at)
+                        VALUES (:aid, :cid, :role, :ts)
+                    ");
+                    $stmtRead->execute([
+                        ':aid' => $articleId,
+                        ':cid' => (string)$vAuth['coId'],
+                        ':role' => (string)($vAuth['role'] ?? 'ESTUDIANTE'),
+                        ':ts' => $nowSec
+                    ]);
+                } catch (\Throwable $e) {}
+            }
             $stmtGet = $pdo->prepare("SELECT views, COALESCE(vip_views, 0) AS vip_views FROM news_views WHERE article_id = :id");
             $stmtGet->execute([':id' => $articleId]);
             $vRow = $stmtGet->fetch();

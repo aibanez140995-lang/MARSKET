@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgOPS3" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="orangeOPS3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fdba74"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgOPS3)" stroke="url(#orangeOPS3)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#f97316" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Línea divisoria central -->
+  <line x1="256" y1="126" x2="256" y2="386" stroke="#e2e8f0" stroke-width="4" stroke-dasharray="8 8" opacity="0.6"/>
+
+  <!-- Mitad izquierda: Huella / Mente humana orgánica -->
+  <path d="M244 158 C192 158 156 198 156 254 C156 310 192 350 244 350" stroke="#fdba74" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M244 192 C210 192 186 218 186 254 C186 290 210 316 244 316" stroke="#f97316" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M244 226 C228 226 216 238 216 254 C216 270 228 282 244 282" stroke="#fbbf24" stroke-width="8" stroke-linecap="round" fill="none"/>
+
+  <!-- Mitad derecha: Circuito neuronal IA -->
+  <path d="M268 158 H312 L346 192 V246" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M268 214 H316 L356 254 L316 294 H268" stroke="#67e8f9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M268 350 H312 L346 316 V276" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+  <circle cx="346" cy="192" r="10" fill="#38bdf8"/>
+  <circle cx="356" cy="254" r="12" fill="#67e8f9"/>
+  <circle cx="346" cy="316" r="10" fill="#38bdf8"/>
+  <circle cx="298" cy="254" r="9" fill="#f97316"/>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgTEC3" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="cyanTEC3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgTEC3)" stroke="url(#cyanTEC3)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#06b6d4" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#cbd5e1" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Anillos atómicos orbitales -->
+  <ellipse cx="256" cy="264" rx="142" ry="54" transform="rotate(-28 256 264)" stroke="#67e8f9" stroke-width="3.5" opacity="0.55" fill="none"/>
+  <ellipse cx="256" cy="264" rx="142" ry="54" transform="rotate(28 256 264)" stroke="#cbd5e1" stroke-width="3.5" opacity="0.45" fill="none"/>
+
+  <!-- Matraz Erlenmeyer I+D -->
+  <rect x="224" y="132" width="64" height="16" rx="6" fill="#cbd5e1"/>
+  <path d="M234 148 V204 L172 332 C164 348 176 364 194 364 H318 C336 364 348 348 340 332 L278 204 V148 Z" fill="#0b1220" stroke="#e2e8f0" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Líquido luminoso cian -->
+  <path d="M196 296 H316 L332 330 C336 340 328 352 316 352 H196 C184 352 176 340 180 330 Z" fill="url(#cyanTEC3)"/>
+  <!-- Burbujas -->
+  <circle cx="236" cy="322" r="8" fill="#cffafe"/>
+  <circle cx="272" cy="312" r="6" fill="#cffafe"/>
+  <circle cx="254" cy="276" r="7" fill="#67e8f9"/>
+  <circle cx="262" cy="246" r="5" fill="#67e8f9" opacity="0.8"/>
+</svg>

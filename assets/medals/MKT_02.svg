@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgMKT2" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="pinkMKT2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#9d174d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgMKT2)" stroke="url(#pinkMKT2)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#ec4899" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fde047" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Anillos de onda supernova -->
+  <circle cx="256" cy="256" r="128" stroke="#f472b6" stroke-width="4" stroke-dasharray="16 12" opacity="0.65"/>
+  <circle cx="256" cy="256" r="96" stroke="#fde047" stroke-width="4" opacity="0.75"/>
+
+  <!-- Estrella Supernova radiante de 8 puntas -->
+  <polygon points="256,112 280,216 384,188 296,256 384,324 280,296 256,400 232,296 128,324 216,256 128,188 232,216" fill="url(#pinkMKT2)" stroke="#fde047" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="32" fill="#fef08a"/>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="patchBgA" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="goldRimA" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="cyanOrbitA" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Escudo/Medallón base estilo parche espacial -->
+  <circle cx="256" cy="256" r="224" fill="url(#patchBgA)" stroke="url(#goldRimA)" stroke-width="14"/>
+  <!-- Ribete interior cosido -->
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Estrellas de fondo sutiles -->
+  <circle cx="132" cy="148" r="2.5" fill="#e2e8f0" opacity="0.7"/>
+  <circle cx="380" cy="148" r="2.5" fill="#e2e8f0" opacity="0.7"/>
+  <circle cx="110" cy="260" r="2" fill="#38bdf8" opacity="0.6"/>
+  <circle cx="402" cy="260" r="2" fill="#38bdf8" opacity="0.6"/>
+
+  <!-- Órbita limpia rodeando el cronómetro -->
+  <ellipse cx="256" cy="236" rx="136" ry="52" transform="rotate(-18 256 236)" stroke="url(#cyanOrbitA)" stroke-width="5" fill="none"/>
+  <circle cx="378" cy="196" r="6" fill="#38bdf8"/>
+
+  <!-- Cronómetro de precisión (Puntualidad Suiza) -->
+  <!-- Corona superior del cronómetro -->
+  <rect x="242" y="114" width="28" height="16" rx="4" fill="url(#goldRimA)"/>
+  <rect x="250" y="128" width="12" height="12" fill="#d97706"/>
+  <!-- Pulsador lateral -->
+  <path d="M318 148 L332 136 L340 144 L326 156 Z" fill="#f59e0b"/>
+  <!-- Caja del reloj -->
+  <circle cx="256" cy="232" r="88" fill="#0b1220" stroke="url(#goldRimA)" stroke-width="10"/>
+  <circle cx="256" cy="232" r="72" fill="#111c33" stroke="#38bdf8" stroke-width="2" opacity="0.6"/>
+
+  <!-- Marcas horarias principales -->
+  <line x1="256" y1="168" x2="256" y2="180" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
+  <line x1="256" y1="284" x2="256" y2="296" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
+  <line x1="192" y1="232" x2="204" y2="232" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
+  <line x1="308" y1="232" x2="320" y2="232" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Agujas en posición exacta (en punto) -->
+  <line x1="256" y1="232" x2="256" y2="184" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="256" y1="232" x2="292" y2="232" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="256" cy="232" r="8" fill="#fde68a"/>
+
+  <!-- Banda inferior con 3 estrellas (1 desbloqueada, 2 bloqueadas) -->
+  <path d="M156 356 Q256 382 356 356 L342 406 Q256 426 170 406 Z" fill="#090f1d" stroke="#f59e0b" stroke-width="3"/>
+
+  <!-- Estrella 1 (Activa / Oro) -->
+  <polygon points="204,370 209,382 222,383 212,391 215,404 204,397 193,404 196,391 186,383 199,382" fill="#fbbf24" stroke="#fde68a" stroke-width="1.5"/>
+  <!-- Estrella 2 (Inactiva / Silueta) -->
+  <polygon points="256,374 261,386 274,387 264,395 267,408 256,401 245,408 248,395 238,387 251,386" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+  <!-- Estrella 3 (Inactiva / Silueta) -->
+  <polygon points="308,370 313,382 326,383 316,391 319,404 308,397 297,404 300,391 290,383 303,382" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+</svg>

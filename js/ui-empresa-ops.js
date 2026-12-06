@@ -736,11 +736,12 @@ Object.assign(ui, {
                                 <span class="text-mars-cyan font-bold uppercase">${this.escapeHTML(authorLabel)} • ${this.escapeHTML(p.tool)}</span>
                                 <span class="text-slate-300">${this.escapeHTML(p.date)}</span>
                             </div>
-                            <div class="mt-2">
+                            <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
                                 ${(p.bitacoraUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.bitacoraUrl)) || (p.prompt && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.prompt))
                                     ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(p.bitacoraUrl || p.prompt) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Registro de Prompt / IA ↗</span></a>`
                                     : `<span class="text-xs text-mars-yellow/80 font-mono italic">[Registro legacy archivado por protocolo RGPD]</span>`
                                 }
+                                ${state.user?.admin ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeAttr(state.user.coId)}', '${this.escapeAttr(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
                             </div>
                         </div>
                     `; }).join('') || '<p class="text-slate-300 italic text-xs">No hay registros de IA aprobados todavía.</p>'}
@@ -905,7 +906,7 @@ Object.assign(ui, {
         this.showModal("Registrar Ficha de Prompt IA (DOC_4)", html, actions);
     },
 
-    submitReportAI(addAnother = false) {
+    async submitReportAI(addAnother = false) {
         if (!state.user || state.user.admin) return;
         const elTool = document.getElementById('ai-tool');
         const elUrl = document.getElementById('input-bitacora-url');
@@ -925,43 +926,73 @@ Object.assign(ui, {
         if (this.hasForbiddenWords(tool, 'Herramienta IA', elTool)) {
             return;
         }
-        if (this.acquireActionLock && !this.acquireActionLock('submit-ai-' + state.user.coId, 1500)) return;
-        
         const co = state.data.companies?.[state.user.coId];
         if (!co) return auth.logout();
         co.aiPrompts = co.aiPrompts || [];
+
+        const normUrl = (typeof gamification !== 'undefined' && typeof gamification.normalizeDriveUrl === 'function')
+            ? gamification.normalizeDriveUrl(bitacoraUrl)
+            : bitacoraUrl.toLowerCase();
+        const isLocalDup = co.aiPrompts.some(p => {
+            if (!p) return false;
+            const exNorm = (typeof gamification !== 'undefined' && typeof gamification.normalizeDriveUrl === 'function')
+                ? gamification.normalizeDriveUrl(p.bitacoraUrl || p.prompt || '')
+                : String(p.bitacoraUrl || p.prompt || '').toLowerCase();
+            return exNorm && exNorm === normUrl;
+        });
+        if (isLocalDup) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', elUrl);
+            return this.notify("⚠️ Este enlace de Google Drive ya fue registrado por tu empresa en la Bitácora IA.", "warning");
+        }
+
+        if (this.acquireActionLock && !this.acquireActionLock('submit-ai-' + state.user.coId, 1500)) return;
         
-        const effRole = this.getEffectiveRole(co);
-        const autoApprove = effRole === 'OPERACIONES_IA';
-        const roleLabel = (state.user.role !== effRole) ? `${state.user.role} (${effRole})` : effRole;
-        const newPrompt = {
-            id: 'AI-' + Date.now(),
-            role: effRole,
-            submittedBy: state.user.role,
+        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
+        const phase = (curPhaseKey && curPhaseKey !== 'ALL') ? curPhaseKey : 'II';
+        const res = await state.executeAction('REGISTER_AI_PROMPT', {
+            coId: state.user.coId,
             tool,
             bitacoraUrl,
-            date: new Date().toLocaleString(),
-            status: autoApprove ? 'APROBADO' : 'PENDIENTE_VALIDACION'
-        };
-        co.aiPrompts.unshift(newPrompt);
-        
-        if (!autoApprove) {
-            ui.pushNotification(state.user.coId, 'OPERACIONES_IA', `Nuevo uso de IA reportado por ${roleLabel} pendiente de tu validación.`, 'info', { view: 'ailog', anchorId: 'ailog-section' });
-        }
-        
-        telemetry.log("REPORTE IA", `Declarado uso de ${tool}`);
-        this._lastAiTool = tool;
-        state.save();
-        if (addAnother) {
-            if (elUrl) elUrl.value = '';
-            if (elPerm) elPerm.checked = false;
-            this.notify(autoApprove ? "✅ Ficha guardada. Pega el siguiente enlace para registrar otro prompt." : "✅ Ficha enviada a Operaciones. Puedes registrar otro prompt ahora.", "success");
+            phase
+        });
+
+        if (res && res.success) {
+            telemetry.log("REPORTE IA", `Declarado uso de ${tool}`);
+            this._lastAiTool = tool;
+            const unlocked = res.data?.unlockedAchievements || [];
+            const medalSuffix = unlocked.length > 0 ? ` · 🏅 ¡Medalla desbloqueada!` : '';
+            if (addAnother) {
+                if (elUrl) elUrl.value = '';
+                if (elPerm) elPerm.checked = false;
+                this.notify(`✅ Prompt registrado y validado en el servidor. Pega otro enlace si deseas añadir más.${medalSuffix}`, "success");
+                this.render();
+                return;
+            }
+            this.closeModal();
+            this.notify(`✅ Uso de IA registrado y validado en la Bitácora.${medalSuffix}`, "success");
             this.render();
             return;
         }
-        this.closeModal();
-        this.notify(autoApprove ? "✅ Uso de IA registrado y aprobado en la Bitácora." : "✅ Reporte enviado al Director de Operaciones e IA para su validación.", "success");
-        this.render();
+        if (res && res.status === 409) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', elUrl);
+            return this.notify(`⚠️ ${res.error || 'Enlace Drive duplicado en tu empresa.'}`, "warning");
+        }
+        this.notify(`⚠️ ${res?.error || 'No se pudo registrar el uso de IA en el servidor.'}`, "error");
+    },
+
+    async invalidateAIPromptTeacher(cid, promptId) {
+        if (!state.user || !state.user.admin) {
+            return this.notify("Acceso restringido al Claustro Docente.", "error");
+        }
+        if (!cid || !promptId) return;
+        if (this.acquireActionLock && !this.acquireActionLock('inv-ai-' + promptId, 1000)) return;
+        const res = await state.executeAction('INVALIDATE_AI_PROMPT', { coId: cid, promptId });
+        if (res && res.success) {
+            this.notify("🚫 Registro de IA anulado por el profesorado.", "info");
+            this.render();
+        } else {
+            this.notify(`⚠️ ${res?.error || 'No se pudo anular el registro.'}`, "error");
+        }
     },
 
     toggleAllOrderReceiptItems(orderId, checked) {

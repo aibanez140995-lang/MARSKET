@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgMKT1" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="pinkMKT1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#9d174d"/>
+    </linearGradient>
+    <linearGradient id="goldMKT1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgMKT1)" stroke="url(#pinkMKT1)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#ec4899" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fde047" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Ondas de patrocinio -->
+  <path d="M148 332 Q256 376 364 332" stroke="#f472b6" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.7"/>
+  <path d="M174 362 Q256 396 338 362" stroke="#ec4899" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.45"/>
+
+  <!-- Diamante dorado de patrocinio -->
+  <polygon points="204,174 308,174 344,226 256,330 168,226" fill="#0b1220" stroke="url(#goldMKT1)" stroke-width="9" stroke-linejoin="round"/>
+  <polyline points="168,226 344,226" stroke="#fde047" stroke-width="4"/>
+  <polyline points="204,174 226,226 256,330 286,226 308,174" stroke="#f472b6" stroke-width="4" fill="none"/>
+
+  <!-- Cohete impulsado en el centro superior -->
+  <path d="M256 118 C270 140 274 164 274 190 H238 C238 164 242 140 256 118 Z" fill="url(#goldMKT1)"/>
+</svg>

@@ -20,6 +20,7 @@ const DEFAULT_STATE = {
     securityIncidents: [],
     suggestionsToAlex: [],
     pendingCustom: [],
+    recordHistory: [],
     finalContest: {
         finalists: { A: null, B: null, C: null, D: null, E: null, F: null },
         launches: {},
@@ -75,6 +76,8 @@ const DEFAULT_STATE = {
         catalogBaselineVersion: 1131,
         deadlines: typeof DEFAULT_DEADLINES !== 'undefined' ? DEFAULT_DEADLINES : {},
         deliverableSchedule: {},
+        featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off' },
+        leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
         guidelines: { techReportDocUrl: "", techReportNotes: "Guía oficial redactada por FYQ." },
         teachers: {
             FYQ: { name: "Física y Química", canSponsor: false },
@@ -895,6 +898,9 @@ const state = {
             classGroup: String(item.classGroup || 'ALL'),
             coId: item.coId || null,
             companyName: item.companyName || null,
+            sourceType: item.sourceType || null,
+            mktCampId: item.mktCampId || null,
+            mktActId: item.mktActId || null,
             author: String(item.author || 'Coordinación AEE')
         };
     },
@@ -1152,6 +1158,24 @@ const state = {
         if (!d.config.contractWindows || typeof d.config.contractWindows !== 'object' || Array.isArray(d.config.contractWindows)) {
             d.config.contractWindows = {};
         }
+        const rawFlags = (d.config.featureFlags && typeof d.config.featureFlags === 'object' && !Array.isArray(d.config.featureFlags)) ? d.config.featureFlags : {};
+        const validFlagModes = ['off', 'test', 'all'];
+        d.config.featureFlags = {
+            medals: validFlagModes.includes(String(rawFlags.medals || '').toLowerCase()) ? String(rawFlags.medals).toLowerCase() : 'off',
+            cards: validFlagModes.includes(String(rawFlags.cards || '').toLowerCase()) ? String(rawFlags.cards).toLowerCase() : 'off',
+            league: validFlagModes.includes(String(rawFlags.league || '').toLowerCase()) ? String(rawFlags.league).toLowerCase() : 'off',
+            brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off'
+        };
+        const rawLw = (d.config.leagueWeights && typeof d.config.leagueWeights === 'object' && !Array.isArray(d.config.leagueWeights)) ? d.config.leagueWeights : {};
+        d.config.leagueWeights = {
+            tech: Number.isFinite(Number(rawLw.tech)) ? Number(rawLw.tech) : 25,
+            econ: Number.isFinite(Number(rawLw.econ)) ? Number(rawLw.econ) : 20,
+            academic: Number.isFinite(Number(rawLw.academic)) ? Number(rawLw.academic) : 20,
+            brand: Number.isFinite(Number(rawLw.brand)) ? Number(rawLw.brand) : 15,
+            culture: Number.isFinite(Number(rawLw.culture)) ? Number(rawLw.culture) : 20,
+            sanctionCap: Number.isFinite(Number(rawLw.sanctionCap)) ? Number(rawLw.sanctionCap) : 15
+        };
+        d.recordHistory = Array.isArray(d.recordHistory) ? d.recordHistory : [];
         d.catalog = d.catalog && d.catalog.length > 0 ? d.catalog : JSON.parse(JSON.stringify(DEFAULT_STATE.catalog));
         d.companies = d.companies || JSON.parse(JSON.stringify(DEFAULT_STATE.companies));
         d.telemetry = d.telemetry || { totalLogins: 0, sessions: [] };
@@ -1601,9 +1625,17 @@ const state = {
                             co.deliverables[docKey].status = 'DELIVERED_TO_TEACHER';
                         }
                         co.deliverables[docKey].updatedAt = co.deliverables[docKey].updatedAt || new Date().toISOString();
+                        co.deliverables[docKey].returnCount = Number(co.deliverables[docKey].returnCount) || 0;
+                        if (co.deliverables[docKey].firstDeliveredAt === undefined) {
+                            co.deliverables[docKey].firstDeliveredAt = null;
+                        }
                     }
                 }
             }
+
+            co.achievements = (co.achievements && typeof co.achievements === 'object' && !Array.isArray(co.achievements)) ? co.achievements : {};
+            co.medalsCount = Number.isFinite(Number(co.medalsCount)) ? Number(co.medalsCount) : Object.keys(co.achievements).length;
+            co.achievementsRadar = Array.isArray(co.achievementsRadar) ? co.achievementsRadar : [];
 
             co.flightTests = (Array.isArray(co.flightTests) ? co.flightTests : []).map(f => ({
                 ...f,
@@ -1612,7 +1644,18 @@ const state = {
                 costEurV: !isNaN(Number(f?.costEurV)) ? Number(f.costEurV) : 0,
                 heightMm: !isNaN(Number(f?.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f?.heightM)) ? Number(f.heightM) * 1000 : 0),
                 efficiency: !isNaN(Number(f?.efficiency)) ? Number(f.efficiency) : 0,
-                videoUrl: typeof f?.videoUrl === 'string' ? f.videoUrl.trim() : ''
+                videoUrl: typeof f?.videoUrl === 'string' ? f.videoUrl.trim() : '',
+                verified: Boolean(f?.verified),
+                verifiedAt: f?.verifiedAt || null,
+                verifiedBy: f?.verifiedBy || null,
+                heightVerifiedMm: (f?.heightVerifiedMm !== undefined && f?.heightVerifiedMm !== null && !isNaN(Number(f.heightVerifiedMm))) ? Number(f.heightVerifiedMm) : null,
+                acidConcPct: (f?.acidConcPct !== undefined && f?.acidConcPct !== null && !isNaN(Number(f.acidConcPct))) ? Number(f.acidConcPct) : null,
+                stoichDevPct: (f?.stoichDevPct !== undefined && f?.stoichDevPct !== null && !isNaN(Number(f.stoichDevPct))) ? Number(f.stoichDevPct) : null,
+                trigH1Mm: (f?.trigH1Mm !== undefined && f?.trigH1Mm !== null && !isNaN(Number(f.trigH1Mm))) ? Number(f.trigH1Mm) : null,
+                trigH2Mm: (f?.trigH2Mm !== undefined && f?.trigH2Mm !== null && !isNaN(Number(f.trigH2Mm))) ? Number(f.trigH2Mm) : null,
+                trigDevPct: (f?.trigDevPct !== undefined && f?.trigDevPct !== null && !isNaN(Number(f.trigDevPct))) ? Number(f.trigDevPct) : null,
+                trigValidated: Boolean(f?.trigValidated),
+                phase: f?.phase || 'II'
             }));
             co.deletedFlightTestIds = Array.isArray(co.deletedFlightTestIds) ? co.deletedFlightTestIds.map(String) : [];
             if (co.deletedFlightTestIds.length > 0) {
@@ -1722,6 +1765,9 @@ const state = {
                             act.returnDriveUrl = act.returnDriveUrl || '';
                             act.url = act.url || act.driveUrl || '';
                             act.driveUrl = act.driveUrl || act.url || '';
+                            act.teacherScore = (act.teacherScore !== undefined && act.teacherScore !== null && !isNaN(Number(act.teacherScore))) ? Number(act.teacherScore) : null;
+                            act.publishedInOrbita = Boolean(act.publishedInOrbita);
+                            act.orbitaArticleId = act.orbitaArticleId || null;
                         }
                     });
                 }
@@ -2128,7 +2174,14 @@ const state = {
                     ...(mergedVotes ? { votes: mergedVotes } : {}),
                     ...(mergedItems !== undefined ? { items: mergedItems } : {}),
                     status: status || newer.status || older.status,
-                    ...(executedActions ? { executedActions } : {})
+                    ...(executedActions ? { executedActions } : {}),
+                    ...(arrName === 'flightTests' && (sItem.verified || sItem.verifiedAt) && !lItem.verified ? {
+                        verified: Boolean(sItem.verified),
+                        verifiedAt: sItem.verifiedAt || null,
+                        verifiedBy: sItem.verifiedBy || null,
+                        heightVerifiedMm: sItem.heightVerifiedMm ?? null,
+                        trigValidated: Boolean(sItem.trigValidated)
+                    } : {})
                 };
             };
 
@@ -2223,6 +2276,9 @@ const state = {
             if (winner.nameChangeStatus !== undefined) target.nameChangeStatus = winner.nameChangeStatus;
             else delete target.nameChangeStatus;
             target.loginStats = JSON.parse(JSON.stringify(winner.loginStats || { totalLogins: 0, roles: {} }));
+            target.achievements = JSON.parse(JSON.stringify(winner.achievements || {}));
+            target.medalsCount = Number(winner.medalsCount) || 0;
+            target.achievementsRadar = Array.isArray(winner.achievementsRadar) ? JSON.parse(JSON.stringify(winner.achievementsRadar)) : [];
         };
 
         // Al recibir serverData de la red con Reset Epoch superior: retorno puro migrado sin mutar UI directamente aquí
@@ -2316,6 +2372,17 @@ const state = {
                 }
             }
             merged.config.updatedAt = Math.max(localCfgTime, serverCfgTime);
+            const isCoordMerge = Boolean(this.user && this.user.admin && String(this.user.role || '').startsWith('COORD'));
+            if (isCoordMerge && localCfgTime > serverCfgTime && localData.config.featureFlags) {
+                merged.config.featureFlags = JSON.parse(JSON.stringify(localData.config.featureFlags));
+            } else if (serverData.config?.featureFlags) {
+                merged.config.featureFlags = JSON.parse(JSON.stringify(serverData.config.featureFlags));
+            }
+            if (isCoordMerge && localCfgTime > serverCfgTime && localData.config.leagueWeights) {
+                merged.config.leagueWeights = JSON.parse(JSON.stringify(localData.config.leagueWeights));
+            } else if (serverData.config?.leagueWeights) {
+                merged.config.leagueWeights = JSON.parse(JSON.stringify(serverData.config.leagueWeights));
+            }
             if (localData.config.teachers) {
                 merged.config.teachers = merged.config.teachers || {};
                 for (let tk in localData.config.teachers) {
@@ -2599,6 +2666,15 @@ const state = {
                         }
                     }
                     merged.companies[k].balance = this.calculateBalance(merged.companies[k]);
+                    if (!isTestResetPair) {
+                        if (sCo.achievements && typeof sCo.achievements === 'object') {
+                            merged.companies[k].achievements = JSON.parse(JSON.stringify(sCo.achievements));
+                        }
+                        if (sCo.medalsCount !== undefined) merged.companies[k].medalsCount = Number(sCo.medalsCount) || 0;
+                        if (Array.isArray(sCo.achievementsRadar)) {
+                            merged.companies[k].achievementsRadar = JSON.parse(JSON.stringify(sCo.achievementsRadar));
+                        }
+                    }
                 } else {
                     if (lAuthTime > sAuthTime) {
                         if (lCo.authVault) sCo.authVault = JSON.parse(JSON.stringify(lCo.authVault));
@@ -2793,6 +2869,9 @@ const state = {
             return [...missing, ...mergedGlobal];
         };
 
+        if (Array.isArray(serverData.recordHistory) || Array.isArray(localData.recordHistory)) {
+            merged.recordHistory = mergeArraysGlobal(serverData.recordHistory || [], localData.recordHistory || []);
+        }
         if (localData.telemetry && localData.telemetry.sessions) {
             merged.telemetry = merged.telemetry || { sessions: [] };
             merged.telemetry.sessions = mergeArraysGlobal(merged.telemetry.sessions, localData.telemetry.sessions).slice(0, 100);
@@ -5339,6 +5418,39 @@ const state = {
         }
     },
 
+    async saveFeatureFlags(featureFlags) {
+        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        if (!token) return { ok: false, error: 'NO_AUTH_TOKEN' };
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const res = await fetch('/api/config/feature-flags', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                body: JSON.stringify({ featureFlags })
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && (json.ok || json.success)) {
+                this.data.config = this.data.config || {};
+                if (json.featureFlags) this.data.config.featureFlags = json.featureFlags;
+                if (json.configUpdatedAt) this.data.config.updatedAt = Number(json.configUpdatedAt);
+                if (json.sharedUpdatedAt) this.data.sharedUpdatedAt = Number(json.sharedUpdatedAt);
+                if (json.version) this.data.version = Number(json.version);
+                if (json.etag) this.lastETag = json.etag;
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                this.saveLocalOnly();
+                return { ok: true, data: json };
+            }
+            return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
+        } catch (err) {
+            return { ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
     getContractWindow(phase) {
         const base = (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' && CONTRACTS_PHASE_WINDOWS[phase])
             ? CONTRACTS_PHASE_WINDOWS[phase]
@@ -5762,6 +5874,11 @@ const state = {
         f.costEurV = Number(patch.costEurV);
         f.heightMm = Number(patch.heightMm);
         f.efficiency = f.costEurV > 0 ? (f.heightMm / f.costEurV) : 0;
+        if ('acidConcPct' in patch) f.acidConcPct = patch.acidConcPct;
+        if ('stoichDevPct' in patch) f.stoichDevPct = patch.stoichDevPct;
+        if ('trigH1Mm' in patch) f.trigH1Mm = patch.trigH1Mm;
+        if ('trigH2Mm' in patch) f.trigH2Mm = patch.trigH2Mm;
+        if ('trigDevPct' in patch) f.trigDevPct = patch.trigDevPct;
         f.updatedAt = now;
         co.updatedAt = now;
         this.save(coId);

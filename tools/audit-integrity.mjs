@@ -15,6 +15,7 @@ const FILES = [
     'index.html',
     'js/config.js',
     'js/state.js',
+    'js/gamification.js',
     'js/auth.js',
     'js/ui-core.js',
     'js/ui-empresa-core.js',
@@ -99,8 +100,8 @@ function runAudit() {
         timestamp: new Date().toISOString(),
         version: '1.0.19b',
         files: {},
-        definedFunctions: { ui: [], state: [], auth: [], telemetry: [], dev: [] },
-        calledFunctions: { ui: [], state: [], auth: [], telemetry: [], dev: [] },
+        definedFunctions: { ui: [], state: [], auth: [], telemetry: [], dev: [], gamification: [] },
+        calledFunctions: { ui: [], state: [], auth: [], telemetry: [], dev: [], gamification: [] },
         brokenReferences: [],
         handlers: { total: 0, broken: [], list: [] },
         tabMap: {
@@ -191,7 +192,7 @@ function runAudit() {
         const content = fileContents[f];
         // Reemplazar const al nivel superior con var para adjuntarse al sandbox
         const modContent = content.replace(
-            /^const (state|telemetry|auth|dev|ui|APP_VERSION|ROLES_EXTRA|REGULATORY_AGENCIES|GLOBAL_WEIGHTS|RUBRIC_CONFIG|DELIVERABLES_DEF|MARKETING_PACKAGES|FORBIDDEN_WORDS|APP_CHANGELOG|DEFAULT_DEADLINES|INITIAL_DATA|MASTER_TEACHER_DIGESTS)\b/gm,
+            /^const (state|telemetry|auth|dev|ui|gamification|APP_VERSION|ROLES_EXTRA|REGULATORY_AGENCIES|GLOBAL_WEIGHTS|RUBRIC_CONFIG|DELIVERABLES_DEF|MARKETING_PACKAGES|FORBIDDEN_WORDS|APP_CHANGELOG|DEFAULT_DEADLINES|INITIAL_DATA|MASTER_TEACHER_DIGESTS|ACHIEVEMENTS_DEF|FEATURE_FLAGS_DEFAULT|FLIGHT_QUOTAS_DEF|DEFAULT_LEAGUE_WEIGHTS|TACTICAL_HINTS_F2_DEF)\b/gm,
             'var $1'
         );
         try {
@@ -201,7 +202,7 @@ function runAudit() {
         }
     }
 
-    for (const objName of ['ui', 'state', 'auth', 'telemetry', 'dev']) {
+    for (const objName of ['ui', 'state', 'auth', 'telemetry', 'dev', 'gamification']) {
         if (sandbox[objName]) {
             report.definedFunctions[objName] = Object.keys(sandbox[objName])
                 .filter(k => typeof sandbox[objName][k] === 'function')
@@ -209,10 +210,10 @@ function runAudit() {
         }
     }
 
-    // 2. EXTRAER LLAMADAS A FUNCIONES (ui.X, state.X, auth.X, telemetry.X, dev.X, this.X)
-    const callRegex = /\b(ui|state|auth|telemetry|dev)\.([a-zA-Z0-9_]+)\s*\(/g;
+    // 2. EXTRAER LLAMADAS A FUNCIONES (ui.X, state.X, auth.X, telemetry.X, dev.X, gamification.X, this.X)
+    const callRegex = /\b(ui|state|auth|telemetry|dev|gamification)\.([a-zA-Z0-9_]+)\s*\(/g;
     let cm;
-    const calledSet = { ui: new Set(), state: new Set(), auth: new Set(), telemetry: new Set(), dev: new Set() };
+    const calledSet = { ui: new Set(), state: new Set(), auth: new Set(), telemetry: new Set(), dev: new Set(), gamification: new Set() };
     while ((cm = callRegex.exec(allCode)) !== null) {
         calledSet[cm[1]].add(cm[2]);
     }
@@ -257,7 +258,7 @@ function runAudit() {
     }
 
     // Verificar referencias rotas
-    for (const objName of ['ui', 'state', 'auth', 'telemetry', 'dev']) {
+    for (const objName of ['ui', 'state', 'auth', 'telemetry', 'dev', 'gamification']) {
         const defSet = new Set(report.definedFunctions[objName] || []);
         for (const fn of report.calledFunctions[objName]) {
             if (!defSet.has(fn)) {
@@ -278,7 +279,7 @@ function runAudit() {
             report.handlers.list.push({ file: f, attr, target });
 
             // Extraer llamadas en el handler: ej. ui.foo(...), auth.bar(...)
-            const targetCallRegex = /\b(ui|state|auth|telemetry|dev)\.([a-zA-Z0-9_]+)\s*\(/g;
+            const targetCallRegex = /\b(ui|state|auth|telemetry|dev|gamification)\.([a-zA-Z0-9_]+)\s*\(/g;
             let tcm;
             while ((tcm = targetCallRegex.exec(target)) !== null) {
                 const targetObj = tcm[1];

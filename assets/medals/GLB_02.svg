@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGLB2" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="rimGLB2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgGLB2)" stroke="url(#rimGLB2)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Arco atmosférico troposfera -->
+  <path d="M116 274 A168 168 0 0 1 396 274" stroke="#38bdf8" stroke-width="6" stroke-dasharray="12 8" fill="none" opacity="0.7"/>
+
+  <!-- Nubes bajas estilizadas -->
+  <path d="M132 332 C132 312 148 298 168 298 C178 280 202 276 220 288 C236 274 268 274 284 290 C306 282 332 294 338 312 C356 312 372 324 372 342 H132 Z" fill="#1e3a8a" stroke="#7dd3fc" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Estela y cohete atravesando las nubes -->
+  <path d="M248 240 L256 314 L264 240 Z" fill="#f59e0b"/>
+  <path d="M256 118 C276 150 282 186 282 246 H230 C230 186 236 150 256 118 Z" fill="#e2e8f0" stroke="#38bdf8" stroke-width="5"/>
+  <polygon points="230,222 206,254 230,246" fill="#38bdf8"/>
+  <polygon points="282,222 306,254 282,246" fill="#38bdf8"/>
+  <circle cx="256" cy="184" r="12" fill="#0f172a" stroke="#fbbf24" stroke-width="4"/>
+</svg>

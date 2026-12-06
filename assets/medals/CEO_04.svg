@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgCEO4" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="goldCEO4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgCEO4)" stroke="url(#goldCEO4)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Ondas sonoras cian -->
+  <path d="M138 206 A126 126 0 0 0 138 306" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <path d="M114 186 A154 154 0 0 0 114 326" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.45"/>
+  <path d="M374 206 A126 126 0 0 1 374 306" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <path d="M398 186 A154 154 0 0 1 398 326" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.45"/>
+
+  <!-- Campana bursátil dorada -->
+  <circle cx="256" cy="136" r="14" fill="url(#goldCEO4)"/>
+  <path d="M196 226 C196 176 220 150 256 150 C292 150 316 176 316 226 L340 294 H172 Z" fill="url(#goldCEO4)" stroke="#fde68a" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="160" y="294" width="192" height="20" rx="10" fill="#d97706" stroke="#fde68a" stroke-width="3"/>
+  <circle cx="256" cy="326" r="18" fill="#fbbf24"/>
+
+  <!-- Flecha bursátil ascendente IPO -->
+  <path d="M148 378 L206 346 L246 364 L344 306" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <polygon points="354,300 326,302 342,326" fill="#38bdf8"/>
+</svg>
