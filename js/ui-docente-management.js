@@ -1456,6 +1456,19 @@ Object.assign(ui, {
         </div>`;
     },
 
+    _getCoordAuthHeaders() {
+        const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-Marsket-Auth': token
+        };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const tk = auth.getSessionToken();
+            if (tk) headers['Authorization'] = `Bearer ${tk}`;
+        }
+        return headers;
+    },
+
     async refreshBrentAdmin(actionType = 'manual') {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const curEl = document.getElementById('admin-brent-current');
@@ -1468,21 +1481,32 @@ Object.assign(ui, {
             enabled: enEl ? (enEl.value === '1') : true
         };
         if (actionType !== 'fetch') {
-            if (curEl && curEl.value) payload.currentUsd = Number(curEl.value);
-            if (baseEl && baseEl.value) payload.baseUsd = Number(baseEl.value);
+            if (curEl && curEl.value) {
+                const parsedCur = Number(String(curEl.value).replace(',', '.'));
+                if (Number.isFinite(parsedCur)) payload.currentUsd = parsedCur;
+            }
+            if (baseEl && baseEl.value) {
+                const parsedBase = Number(String(baseEl.value).replace(',', '.'));
+                if (Number.isFinite(parsedBase)) payload.baseUsd = parsedBase;
+            }
+        } else {
+            this.notify("⏳ Consultando cotización oficial del Brent...", "info");
         }
         try {
-            const headers = {
-                'Content-Type': 'application/json',
-                'X-Marsket-Auth': state.user?.authToken || ''
-            };
-            if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
-                const tk = auth.getSessionToken();
-                if (tk) headers['Authorization'] = `Bearer ${tk}`;
+            const headers = this._getCoordAuthHeaders();
+            if (!headers['X-Marsket-Auth'] && !headers['Authorization']) {
+                return this.notify("❌ Sesión de Coordinación expirada. Vuelve a iniciar sesión.", "error");
             }
             const res = await fetch('/api/brent/refresh', { method: 'POST', headers, body: JSON.stringify(payload) });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) return this.notify("❌ " + (data.message || data.error || "Error actualizando Brent."), "error");
+            if (!res.ok) return this.notify("❌ " + (data.message || data.error || `Error HTTP ${res.status} actualizando Brent.`), "error");
+            if (data.brent && typeof data.brent === 'object') {
+                state.data.config = state.data.config || {};
+                state.data.config.brent = data.brent;
+                if (data.configUpdatedAt) state.data.config.updatedAt = Number(data.configUpdatedAt);
+                if (data.version) state.data.version = Number(data.version);
+                if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+            }
             await state.fetchFromCloud(true);
             this.render();
             if (data.warning) this.notify("⚠️ " + data.warning, "warning");
@@ -1500,14 +1524,10 @@ Object.assign(ui, {
             Number(document.getElementById('div-scale-3')?.value ?? 35)
         ];
         try {
-            const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': state.user?.authToken || '' };
-            if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
-                const tk = auth.getSessionToken();
-                if (tk) headers['Authorization'] = `Bearer ${tk}`;
-            }
+            const headers = this._getCoordAuthHeaders();
             const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'preview', scale }) });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) return this.notify("❌ " + (data.message || "Error al previsualizar dividendos."), "error");
+            if (!res.ok) return this.notify("❌ " + (data.message || data.error || "Error al previsualizar dividendos."), "error");
             const box = document.getElementById('dividends-preview-box');
             if (!box) return;
             const rows = (data.awards || []).map(a =>
@@ -1534,11 +1554,7 @@ Object.assign(ui, {
             Number(document.getElementById('div-scale-3')?.value ?? 35)
         ];
         try {
-            const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': state.user?.authToken || '' };
-            if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
-                const tk = auth.getSessionToken();
-                if (tk) headers['Authorization'] = `Bearer ${tk}`;
-            }
+            const headers = this._getCoordAuthHeaders();
             const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'execute', scale }) });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) return this.notify("❌ " + (data.message || data.error || "No se pudo ejecutar el reparto."), "error");

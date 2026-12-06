@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.117) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.118) ---
 
-const APP_VERSION = "2.0.117";
+const APP_VERSION = "2.0.118";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1569,6 +1569,14 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.118",
+      date: "2026-12-06",
+      title: "Hotfix Botones Brent y Dividendos en Coordinación",
+      highlights: [
+        { type: "COORDINACIÓN", text: "Corregida la lectura del token de sesión (marsket_token) en los botones Consultar Brent, Guardar Brent y Reparto de Dividendos para evitar bloqueos 403 tras recargar." }
+      ]
+    },
     {
       version: "2.0.117",
       date: "2026-12-06",
