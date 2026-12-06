@@ -1,6 +1,6 @@
 <?php
 // api/gamification.php
-// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.119)
+// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.120)
 
 declare(strict_types=1);
 
@@ -158,11 +158,13 @@ function getBrentSessionKeyServer(?int $nowMs = null): string {
     $dow = (int)$dt->format('N'); // 1=Lun .. 7=Dom
     $hour = (int)$dt->format('G');
     // Sesiones oficiales: Lunes (1), Miércoles (3), Viernes (5) a las 08:00 Europe/Madrid
-    $cursor = clone $dt;
+    $cursor = $dt;
     if (!in_array($dow, [1, 3, 5], true) || $hour < 8) {
-        $cursor->modify('-1 day');
-        while (!in_array((int)$cursor->format('N'), [1, 3, 5], true)) {
-            $cursor->modify('-1 day');
+        $cursor = $cursor->modify('-1 day');
+        $guard = 0;
+        while (!in_array((int)$cursor->format('N'), [1, 3, 5], true) && $guard < 7) {
+            $cursor = $cursor->modify('-1 day');
+            $guard++;
         }
     }
     return $cursor->format('Y-m-d');
@@ -231,23 +233,30 @@ function fetchLiveBrentUsdServer(): array {
     if (!function_exists('curl_init')) {
         return ['usd' => null, 'source' => 'manual', 'warning' => 'cURL no disponible en este servidor PHP.'];
     }
-    // 1. Primario: Yahoo Finance BZ=F
-    $ch = curl_init('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1d&interval=1d');
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 3,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT => 'MARS-KET-OS/2.0',
-        CURLOPT_FOLLOWLOCATION => false
-    ]);
-    $respBody = curl_exec($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    if (is_string($respBody) && $httpCode === 200) {
-        $yJson = json_decode($respBody, true);
-        $priceCandidate = $yJson['chart']['result'][0]['meta']['regularMarketPrice'] ?? null;
-        if (is_numeric($priceCandidate) && (float)$priceCandidate >= 30.0 && (float)$priceCandidate <= 250.0) {
-            return ['usd' => round((float)$priceCandidate, 2), 'source' => 'yahoo', 'warning' => null];
+    // 1. Primario y respaldo: Yahoo Finance BZ=F (query1 y query2, range=5d para cubrir fines de semana)
+    foreach ([
+        'https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=5d&interval=1d',
+        'https://query2.finance.yahoo.com/v8/finance/chart/BZ=F?range=5d&interval=1d'
+    ] as $yUrl) {
+        $ch = curl_init($yUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MARS-KET-OS/2.0)',
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_FOLLOWLOCATION => false
+        ]);
+        $respBody = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (is_string($respBody) && $httpCode === 200) {
+            $yJson = json_decode($respBody, true);
+            $meta = is_array($yJson['chart']['result'][0]['meta'] ?? null) ? $yJson['chart']['result'][0]['meta'] : [];
+            $priceCandidate = $meta['regularMarketPrice'] ?? $meta['chartPreviousClose'] ?? $meta['previousClose'] ?? null;
+            if (is_numeric($priceCandidate) && (float)$priceCandidate >= 20.0 && (float)$priceCandidate <= 300.0) {
+                return ['usd' => round((float)$priceCandidate, 2), 'source' => 'yahoo', 'warning' => null];
+            }
         }
     }
     // 2. Respaldo gratuito: Stooq Brent Futures (cb.f)
@@ -256,8 +265,9 @@ function fetchLiveBrentUsdServer(): array {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 3,
         CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT => 'MARS-KET-OS/2.0',
-        CURLOPT_FOLLOWLOCATION => false
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MARS-KET-OS/2.0)',
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 3
     ]);
     $csvBody = curl_exec($ch2);
     $httpCode2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
@@ -268,7 +278,7 @@ function fetchLiveBrentUsdServer(): array {
             $cols = str_getcsv($lines[1]);
             // Symbol,Date,Time,Open,High,Low,Close,Volume -> index 6 = Close
             $closeVal = $cols[6] ?? null;
-            if (is_numeric($closeVal) && (float)$closeVal >= 30.0 && (float)$closeVal <= 250.0) {
+            if (is_numeric($closeVal) && (float)$closeVal >= 20.0 && (float)$closeVal <= 300.0) {
                 return ['usd' => round((float)$closeVal, 2), 'source' => 'stooq', 'warning' => null];
             }
         }

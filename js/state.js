@@ -2408,6 +2408,13 @@ const state = {
             } else if (serverData.config?.leagueWeights) {
                 merged.config.leagueWeights = JSON.parse(JSON.stringify(serverData.config.leagueWeights));
             }
+            const localBrentTs = Number(localData.config.brent?.updatedAt) || 0;
+            const serverBrentTs = Number(serverData.config?.brent?.updatedAt) || 0;
+            if (isCoordMerge && localBrentTs > serverBrentTs && localData.config.brent) {
+                merged.config.brent = JSON.parse(JSON.stringify(localData.config.brent));
+            } else if (serverData.config?.brent) {
+                merged.config.brent = JSON.parse(JSON.stringify(serverData.config.brent));
+            }
             if (localData.config.teachers) {
                 merged.config.teachers = merged.config.teachers || {};
                 for (let tk in localData.config.teachers) {

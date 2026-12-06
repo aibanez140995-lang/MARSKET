@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.119) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.120) ---
 
-const APP_VERSION = "2.0.119";
+const APP_VERSION = "2.0.120";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1569,6 +1569,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.120",
+      date: "2026-12-06",
+      title: "Hotfix Definitivo Botones Consultar/Guardar Brent (Bucle Fecha Inmutable)",
+      highlights: [
+        { type: "COORDINACIÓN", text: "Corregido el bucle infinito silencioso en getBrentSessionKeyServer() (api/gamification.php) al operar sobre DateTimeImmutable en martes, jueves, fines de semana o antes de las 08:00, que dejaba bloqueado SQLite (database is locked) al pulsar Consultar o Guardar Brent." },
+        { type: "COORDINACIÓN", text: "Reforzada la consulta automática del Brent en Yahoo Finance (query1/query2 con cierre de 5 días para fines de semana) y Stooq, además de liberación segura del bloqueo visual (releaseActionLock) y fusión LWW de config.brent." }
+      ]
+    },
     {
       version: "2.0.119",
       date: "2026-12-06",

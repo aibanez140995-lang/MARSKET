@@ -1509,7 +1509,7 @@ Object.assign(ui, {
 
     async refreshBrentAdmin(actionType = 'manual') {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
-        if (this.acquireActionLock && !this.acquireActionLock('brent-admin-refresh', 1200)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('brent-admin-refresh', 12000)) return;
         const curEl = document.getElementById('admin-brent-current');
         const baseEl = document.getElementById('admin-brent-base');
         const modeEl = document.getElementById('admin-brent-mode');
@@ -1549,9 +1549,12 @@ Object.assign(ui, {
             await state.fetchFromCloud(true);
             this.render();
             if (data.warning) this.notify("⚠️ " + data.warning, "warning");
-            else this.notify(`✅ Índice Brent actualizado (${Number(data.brent?.currentUsd || 0).toFixed(2)} $/bbl).`, "success");
+            else if (Number(data.brent?.currentUsd || 0) > 0) this.notify(`✅ Índice Brent actualizado (${Number(data.brent.currentUsd).toFixed(2)} $/bbl).`, "success");
+            else this.notify(`✅ Configuración Brent guardada (${data.brent?.enabled ? 'Activado' : 'Pausado'}).`, "success");
         } catch (e) {
             this.notify("❌ Error de red al consultar Brent.", "error");
+        } finally {
+            if (this.releaseActionLock) this.releaseActionLock('brent-admin-refresh');
         }
     },
 
