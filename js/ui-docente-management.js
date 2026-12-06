@@ -1377,7 +1377,7 @@ Object.assign(ui, {
                 <div class="flex flex-wrap justify-between items-start gap-2 border-b border-mars-border pb-2.5">
                     <div>
                         <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold">🛢️ Índice Energético Brent (L/X/V · 08:00)</h3>
-                        <p class="text-[11px] text-slate-300 mt-0.5">Actualiza el catálogo B2C oficial con bloqueo 72h en pedidos. Solo Coordinación consulta/edita el barril.</p>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Se consulta y actualiza automáticamente Lunes, Miércoles y Viernes a las 08:00 (con respaldo manual aquí si lo necesitas).</p>
                     </div>
                     <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${enabled ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${enabled ? 'ACTIVO' : 'PAUSADO'}</span>
                 </div>

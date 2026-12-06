@@ -3927,17 +3927,12 @@ Object.assign(ui, {
                 </div>
             </div>
         ` : `
-            <div class="terminal-border p-4 mb-4 bg-slate-900/50 border border-slate-800">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl">🤝</span>
-                        <div>
-                            <span class="text-[10px] font-mono uppercase text-slate-400 font-bold">Patrocinio Oficial Fase I (Pitch en Lengua Inglesa)</span>
-                            <p class="text-xs text-slate-300">En proceso de asignación docente tras el micro-pitch en inglés. Concede entre <strong>+100 €v y +500 €v</strong> según la rúbrica oficial.</p>
-                        </div>
-                    </div>
-                    <span class="text-xs font-mono text-amber-400 bg-amber-950/40 border border-amber-500/30 px-3 py-1 font-bold animate-pulse">En Evaluación</span>
+            <div class="terminal-border px-3 py-2 mb-3 bg-slate-900/60 border border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-base shrink-0">🤝</span>
+                    <span class="text-xs text-slate-200 font-mono truncate"><strong>Micro-Pitch Inglés:</strong> +100 a +500 €v</span>
                 </div>
+                <span class="text-[10px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/40 px-2 py-0.5 font-bold uppercase rounded shrink-0">⏳ En Evaluación</span>
             </div>
         `;
 

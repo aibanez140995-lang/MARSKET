@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.116) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.117) ---
 
-const APP_VERSION = "2.0.116";
+const APP_VERSION = "2.0.117";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1569,6 +1569,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.117",
+      date: "2026-12-06",
+      title: "Logo de Empresa Clicable a Carta, Brent Automático L/X/V 08:00 y Sponsor Compacto",
+      highlights: [
+        { type: "CARTAS F1", text: "El logo principal de la empresa en Sala de Mando y en todas las cabeceras departamentales abre ahora directamente la Carta Coleccionable, el Reverso privado y la descarga PDF." },
+        { type: "ÍNDICE BRENT", text: "Consulta automática en servidor los Lunes, Miércoles y Viernes a las 08:00 (Yahoo Finance + respaldo Stooq, sin bloqueos en aula ni carga para el profesorado)." },
+        { type: "ERGONOMÍA", text: "Compactado el banner de Patrocinio Micro-Pitch en evaluación para reducir altura en móvil." }
+      ]
+    },
     {
       version: "2.0.116",
       date: "2026-12-06",

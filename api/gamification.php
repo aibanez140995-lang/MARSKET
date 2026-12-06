@@ -1,6 +1,6 @@
 <?php
 // api/gamification.php
-// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.116)
+// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.117)
 
 declare(strict_types=1);
 
@@ -225,6 +225,158 @@ function getEffectiveCatalogPriceServer(array $catItem, array $brentInfo): float
         return $basePrice;
     }
     return (float)max(1, (int)round($basePrice * (float)($brentInfo['multiplier'] ?? 1.0)));
+}
+
+function fetchLiveBrentUsdServer(): array {
+    if (!function_exists('curl_init')) {
+        return ['usd' => null, 'source' => 'manual', 'warning' => 'cURL no disponible en este servidor PHP.'];
+    }
+    // 1. Primario: Yahoo Finance BZ=F
+    $ch = curl_init('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1d&interval=1d');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 3,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_USERAGENT => 'MARS-KET-OS/2.0',
+        CURLOPT_FOLLOWLOCATION => false
+    ]);
+    $respBody = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if (is_string($respBody) && $httpCode === 200) {
+        $yJson = json_decode($respBody, true);
+        $priceCandidate = $yJson['chart']['result'][0]['meta']['regularMarketPrice'] ?? null;
+        if (is_numeric($priceCandidate) && (float)$priceCandidate >= 30.0 && (float)$priceCandidate <= 250.0) {
+            return ['usd' => round((float)$priceCandidate, 2), 'source' => 'yahoo', 'warning' => null];
+        }
+    }
+    // 2. Respaldo gratuito: Stooq Brent Futures (cb.f)
+    $ch2 = curl_init('https://stooq.com/q/l/?s=cb.f&f=sd2t2ohlcv&h&e=csv');
+    curl_setopt_array($ch2, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 3,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_USERAGENT => 'MARS-KET-OS/2.0',
+        CURLOPT_FOLLOWLOCATION => false
+    ]);
+    $csvBody = curl_exec($ch2);
+    $httpCode2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+    curl_close($ch2);
+    if (is_string($csvBody) && $httpCode2 === 200) {
+        $lines = preg_split('/\r\n|\r|\n/', trim($csvBody));
+        if (is_array($lines) && count($lines) >= 2) {
+            $cols = str_getcsv($lines[1]);
+            // Symbol,Date,Time,Open,High,Low,Close,Volume -> index 6 = Close
+            $closeVal = $cols[6] ?? null;
+            if (is_numeric($closeVal) && (float)$closeVal >= 30.0 && (float)$closeVal <= 250.0) {
+                return ['usd' => round((float)$closeVal, 2), 'source' => 'stooq', 'warning' => null];
+            }
+        }
+    }
+    return [
+        'usd' => null,
+        'source' => 'manual',
+        'warning' => 'No se pudo obtener la cotización automática (Yahoo/Stooq); introduce o ajusta el precio manualmente.'
+    ];
+}
+
+function maybeAutoRefreshBrentServer(\PDO $pdo, array &$decoded): bool {
+    $brentFlag = strtolower(trim((string)($decoded['config']['featureFlags']['brent'] ?? 'off')));
+    if ($brentFlag !== 'test' && $brentFlag !== 'all') return false;
+    $brent = is_array($decoded['config']['brent'] ?? null) ? $decoded['config']['brent'] : [];
+    if (empty($brent['enabled'])) return false;
+
+    $nowMs = (int)round(microtime(true) * 1000);
+    $sessionKey = getBrentSessionKeyServer($nowMs);
+    if ((string)($brent['sessionKey'] ?? '') === $sessionKey && !empty($brent['currentUsd'])) {
+        return false;
+    }
+    $lastAttempt = (int)($brent['lastAutoAttemptAt'] ?? 0);
+    if ($lastAttempt > 0 && ($nowMs - $lastAttempt) < (15 * 60 * 1000)) {
+        return false;
+    }
+
+    $lockPath = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'marsket_brent_auto.lock';
+    $fp = @fopen($lockPath, 'c');
+    if (!$fp) return false;
+    if (!@flock($fp, LOCK_EX | LOCK_NB)) {
+        @fclose($fp);
+        return false;
+    }
+
+    try {
+        // Consulta HTTP SIEMPRE fuera de la transacción SQLite
+        $res = fetchLiveBrentUsdServer();
+        $fetchedUsd = $res['usd'] ?? null;
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt->fetch();
+        $freshState = ($row && !empty($row['data'])) ? json_decode($row['data'], true) : null;
+        if (!is_array($freshState)) {
+            rollbackQuietly($pdo);
+            return false;
+        }
+        if (!isset($freshState['config']) || !is_array($freshState['config'])) $freshState['config'] = [];
+        $bCfg = is_array($freshState['config']['brent'] ?? null) ? $freshState['config']['brent'] : [];
+        if (empty($bCfg['enabled']) || ((string)($bCfg['sessionKey'] ?? '') === $sessionKey && !empty($bCfg['currentUsd']))) {
+            rollbackQuietly($pdo);
+            return false;
+        }
+
+        $nowSave = (int)round(microtime(true) * 1000);
+        $bCfg['lastAutoAttemptAt'] = $nowSave;
+        if ($fetchedUsd !== null) {
+            $bCfg['currentUsd'] = $fetchedUsd;
+            if (empty($bCfg['baseUsd']) || (float)$bCfg['baseUsd'] <= 0) {
+                $bCfg['baseUsd'] = $fetchedUsd;
+            }
+            $bCfg['sessionKey'] = $sessionKey;
+            $bCfg['source'] = (string)($res['source'] ?? 'auto');
+            $bCfg['updatedAt'] = $nowSave;
+            $hist = is_array($bCfg['history'] ?? null) ? $bCfg['history'] : [];
+            $foundIdx = null;
+            foreach ($hist as $idx => $hItem) {
+                if (is_array($hItem) && (string)($hItem['sessionKey'] ?? '') === $sessionKey) {
+                    $foundIdx = $idx;
+                    break;
+                }
+            }
+            $entry = [
+                'sessionKey' => $sessionKey,
+                'usd' => $fetchedUsd,
+                'source' => $bCfg['source'],
+                'updatedAt' => $nowSave
+            ];
+            if ($foundIdx !== null) $hist[$foundIdx] = $entry;
+            else $hist[] = $entry;
+            if (count($hist) > 120) $hist = array_slice($hist, -120);
+            $bCfg['history'] = array_values($hist);
+            $freshState['config']['updatedAt'] = $nowSave;
+            $freshState['sharedUpdatedAt'] = $nowSave;
+            $freshState['lastUpdated'] = $nowSave;
+            $freshState['version'] = ((int)($freshState['version'] ?? 0)) + 1;
+        }
+        $freshState['config']['brent'] = $bCfg;
+        $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+            ->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        syncStateMeta($pdo, $freshState);
+        commitTx($pdo);
+
+        if ($fetchedUsd !== null) {
+            $decoded['config']['brent'] = $bCfg;
+            $decoded['config']['updatedAt'] = $freshState['config']['updatedAt'];
+            $decoded['version'] = $freshState['version'];
+            return true;
+        }
+        return false;
+    } catch (\Throwable $e) {
+        rollbackQuietly($pdo);
+        return false;
+    } finally {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
 }
 
 function countActiveAchievementsForCompanyServer(array $state, array $co, string $cid): int {

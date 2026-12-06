@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.116
+// Versión: v2.0.117
 
 declare(strict_types=1);
 
@@ -1438,30 +1438,10 @@ try {
 
         // Consulta externa SIEMPRE fuera de transacción SQLite (timeout <= 3s)
         if ($bAction === 'fetch') {
-            if (function_exists('curl_init')) {
-                $ch = curl_init('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1d&interval=1d');
-                curl_setopt_array($ch, [
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_TIMEOUT => 3,
-                    CURLOPT_CONNECTTIMEOUT => 2,
-                    CURLOPT_USERAGENT => 'MARS-KET-OS/2.0',
-                    CURLOPT_FOLLOWLOCATION => false
-                ]);
-                $respBody = curl_exec($ch);
-                $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
-                if (is_string($respBody) && $httpCode === 200) {
-                    $yJson = json_decode($respBody, true);
-                    $priceCandidate = $yJson['chart']['result'][0]['meta']['regularMarketPrice'] ?? null;
-                    if (is_numeric($priceCandidate) && (float)$priceCandidate >= 30.0 && (float)$priceCandidate <= 250.0) {
-                        $fetchedUsd = round((float)$priceCandidate, 2);
-                        $fetchSource = 'yahoo';
-                    }
-                }
-            }
-            if ($fetchedUsd === null) {
-                $fetchWarning = 'No se pudo obtener la cotización automática desde Yahoo Finance; introduce o ajusta el precio manualmente.';
-            }
+            $liveRes = fetchLiveBrentUsdServer();
+            $fetchedUsd = $liveRes['usd'] ?? null;
+            $fetchSource = (string)($liveRes['source'] ?? 'manual');
+            $fetchWarning = $liveRes['warning'] ?? null;
         }
 
         beginImmediateTx($pdo);
@@ -1671,6 +1651,9 @@ try {
             $cleanPayload = $row['clean_data'];
             $decoded = json_decode($cleanPayload, true);
             if (is_array($decoded)) {
+                if (maybeAutoRefreshBrentServer($pdo, $decoded)) {
+                    $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-' . $readerScope . '"';
+                }
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
                 $needCardMetrics = ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
                 $allCardMetrics = $needCardMetrics ? computeAllCardMetricsServer($pdo, $decoded) : [];
