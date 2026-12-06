@@ -73,6 +73,7 @@ function getServerSigningSecret(PDO $pdo): string {
     try {
         $stmt = $pdo->query("SELECT data FROM state WHERE id = '_server_hmac_secret'");
         $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
         if ($row && !empty($row['data']) && strlen((string)$row['data']) >= 32) {
             $cached = (string)$row['data'];
             return $cached;
@@ -82,6 +83,7 @@ function getServerSigningSecret(PDO $pdo): string {
         $ins->execute([':sec' => $generated]);
         $stmt2 = $pdo->query("SELECT data FROM state WHERE id = '_server_hmac_secret'");
         $row2 = $stmt2 ? $stmt2->fetch() : null;
+        if ($stmt2) $stmt2->closeCursor();
         $cached = ($row2 && !empty($row2['data'])) ? (string)$row2['data'] : $generated;
         return $cached;
     } catch (\Throwable $e) {
@@ -560,6 +562,7 @@ function readStateMeta(PDO $pdo): array {
     try {
         $stmt = $pdo->query("SELECT version, last_updated, config_updated_at, shared_updated_at, reset_epoch FROM state_meta WHERE id = 'current'");
         $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
     } catch (\Throwable $e) {}
     if (!$row) {
         $stmtFb = $pdo->query("
@@ -572,6 +575,7 @@ function readStateMeta(PDO $pdo): array {
             FROM state WHERE id = 'current'
         ");
         $row = $stmtFb ? $stmtFb->fetch() : null;
+        if ($stmtFb) $stmtFb->closeCursor();
         if ($row) {
             try {
                 $ins = $pdo->prepare("

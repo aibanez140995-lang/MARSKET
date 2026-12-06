@@ -281,7 +281,7 @@ Object.assign(ui, {
         const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher || isMatTeacher;
         this.adminMode = isCoord ? (this.adminMode || 'aula') : 'aula';
         let currentTab = this.adminTab || (this.adminMode === 'coord' ? 'startups' : (isCoord ? 'dash' : 'eval'));
-        const coordOnlyTabs = ['contest', 'startups', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
+        const coordOnlyTabs = ['contest', 'startups', 'contract_windows', 'gamification', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
             currentTab = 'eval';
             this.adminTab = 'eval';
@@ -437,6 +437,24 @@ Object.assign(ui, {
                     }">
                     <span>⏳ Cronograma Maestro (Plazos)</span>
                 </button>
+                <button type="button" role="tab" aria-selected="${currentTab === 'contract_windows'}"
+                    onclick="ui.adminTab = 'contract_windows'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        currentTab === 'contract_windows'
+                            ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>🤝 Contratos</span>
+                </button>
+                <button type="button" role="tab" aria-selected="${currentTab === 'gamification'}"
+                    onclick="ui.adminTab = 'gamification'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        currentTab === 'gamification'
+                            ? 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>🚀 Gamificación</span>
+                </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'inbox'}"
                     onclick="ui.adminTab = 'inbox'; ui.render();"
                     class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
@@ -500,7 +518,7 @@ Object.assign(ui, {
             `;
         }
 
-        const hideRadar = (this.adminMode === 'coord' && ['settings', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab));
+        const hideRadar = (this.adminMode === 'coord' && ['settings', 'contract_windows', 'gamification', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab));
         wrapper.innerHTML = modeSwitchHtml + (hideRadar ? '' : radarBarHtml) + tabsHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
@@ -527,6 +545,8 @@ Object.assign(ui, {
                 case 'hr': subContainer.innerHTML = this.renderAdminHR(); break;
                 case 'catalog': subContainer.innerHTML = this.renderAdminCatalog(); break;
                 case 'settings': subContainer.innerHTML = this.renderAdminSettings(); break;
+                case 'contract_windows': subContainer.innerHTML = typeof this.renderAdminContractWindowsTab === 'function' ? this.renderAdminContractWindowsTab() : ''; break;
+                case 'gamification': subContainer.innerHTML = typeof this.renderAdminGamificationTab === 'function' ? this.renderAdminGamificationTab() : ''; break;
                 case 'inbox': subContainer.innerHTML = this.renderAdminInbox(); break;
                 case 'backups': subContainer.innerHTML = this.renderAdminBackups(); break;
                 case 'sanctions': subContainer.innerHTML = this.renderAdminSanctions(); break;

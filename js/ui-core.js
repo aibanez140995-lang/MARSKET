@@ -2268,7 +2268,7 @@ const ui = {
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
                     <li>[ ] <strong>1. Bandeja de Visado:</strong> En <strong>[👑 Sala de Mando]</strong>, abre los Google Docs de tu equipo, revisa permisos y pulsa <strong>[✓ VISAR Y ENTREGAR AL DOCENTE]</strong>.</li>
-                    <li>[ ] <strong>2. AESA y Contratos:</strong> Cuando Técnico entregue el <em>Informe Preliminar</em>, tramita la <strong>Licencia AESA (50 €v)</strong>; cuando Finanzas entregue el <em>Presupuesto inicial</em>, firma un <strong>Contrato</strong> en <strong>[🤝 Contratos]</strong>.</li>
+                    <li>[ ] <strong>2. AESA y Contratos:</strong> Cuando Técnico entregue el <em>Informe Preliminar</em>, tramita la <strong>Licencia AESA (50 €v)</strong>; cuando Finanzas entregue el <em>Presupuesto inicial</em>, firma un <strong>Contrato</strong> en <strong>[🚀 MI STARTUP]</strong>.</li>
                     <li>[ ] <strong>3. Prensa y Trámites:</strong> Al cierre de fase envía la <strong>Nota de Prensa (DOC_15)</strong> y entra en <strong>[⚖️ Trámites]</strong> para avalar el Eslogan (DOC_11), Actas (DOC_16) o votaciones.</li>
                 </ul>`;
                 teamChain = `Tus directores (Técnico, Finanzas, Marketing, Operaciones) redactan en Google Drive ➔ Tú revisas y visas ➔ Elevas la entrega al Claustro Docente.`;
@@ -2283,7 +2283,7 @@ const ui = {
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.navigate('dashboard'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Sala de Mando</button>
-                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Contratos</button>
+                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a 🚀 MI STARTUP</button>
                     <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites &amp; Slogan</button>
                 `;
                 roleWarning = 'Nunca apruebes un documento sin abrir su enlace de Google Drive para comprobar que está completo y compartido con «Fomento centros de enseñanza (Lector)».';
@@ -5227,12 +5227,12 @@ const ui = {
                     ? gamification.getBarColorMeta(val)
                     : { color: '#00f0ff' };
                 return `
-                <div style="display:flex;align-items:center;gap:6px;width:100%;height:18%;">
-                    <span style="width:30px;font-family:monospace;font-size:10px;font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
-                    <div style="flex:1;height:7px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
+                <div style="display:flex;align-items:center;gap:1.6cqw;width:100%;height:18%;">
+                    <span style="width:8.5cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
+                    <div style="flex:1;height:1.9cqw;min-height:4px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
                         <div style="width:${val}%;height:100%;background:${bMeta.color};border-radius:999px;"></div>
                     </div>
-                    <span style="width:20px;font-family:monospace;font-size:10px;font-weight:900;color:${bMeta.color};text-align:right;">${val}</span>
+                    <span style="width:5.8cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;color:${bMeta.color};text-align:right;">${val}</span>
                 </div>`;
             }).join('');
 
@@ -5241,36 +5241,36 @@ const ui = {
             const maxHStr = maxHm > 0 ? (maxHm / 1000).toFixed(2) + ' m' : '--';
 
             return `
-            <div style="position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
+            <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
                 <img src="${this.escapeAttr(bgImg)}" alt="Carta ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
                 <div style="position:absolute;top:10.1%;left:19%;right:19%;height:4.3%;display:flex;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(8px,3.2cqw,13px);letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
                 </div>
                 <div style="position:absolute;top:17.6%;left:19%;width:25.8%;height:18.6%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(255,255,255,0.18);">
                     <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
                 </div>
                 <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:26px;line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Math.round(Number(cm.ige || 0))}</span>
-                    <span style="font-family:monospace;font-size:8px;font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(16px,7.2cqw,28px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Math.round(Number(cm.ige || 0))}</span>
+                    <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
                 <div style="position:absolute;top:39.2%;left:16.5%;right:16.5%;height:4.2%;display:flex;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-size:10px;font-style:italic;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">«${this.escapeHTML(sloganText)}»</span>
+                    <span style="font-size:clamp(7px,2.6cqw,10.5px);font-style:italic;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">«${this.escapeHTML(sloganText)}»</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:monospace;font-size:8px;text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:14px;color:#00f0ff;">${this.escapeHTML(bestEStr)}</span>
+                    <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#00f0ff;">${this.escapeHTML(bestEStr)}</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:51.7%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:monospace;font-size:8px;text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:14px;color:#fbbf24;">${this.escapeHTML(maxHStr)}</span>
+                    <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#fbbf24;">${this.escapeHTML(maxHStr)}</span>
                 </div>
-                <div style="position:absolute;top:60.2%;left:17.5%;right:17.5%;height:23.6%;display:flex;flex-direction:column;justify-content:space-between;padding:4px 8px;">
+                <div style="position:absolute;top:60.2%;left:17.5%;right:17.5%;height:23.6%;display:flex;flex-direction:column;justify-content:space-between;padding:1% 2%;">
                     ${barsHtml}
                 </div>
-                <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
-                    <span style="font-family:monospace;font-size:10px;font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
-                    <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:18px;width:auto;object-fit:contain;">
-                    <span style="font-family:monospace;font-size:10px;font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
+                <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
+                    <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
+                    <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
+                    <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
                 </div>
             </div>`;
         }
@@ -5295,7 +5295,7 @@ const ui = {
                 const starHtml = (def.repeatable && repCount > 1)
                     ? `<span style="position:absolute;bottom:-2px;right:-2px;background:#fbbf24;color:#000;font-size:7px;font-weight:900;padding:0 2px;border-radius:4px;">★${repCount}</span>`
                     : '';
-                return `<button type="button" onclick="event.stopPropagation(); ui.openMedalDetailModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(def.code)}')" title="${this.escapeAttr(def.name)}" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;cursor:pointer;">
+                return `<button type="button" onclick="event.stopPropagation(); ui.openMedalDetailModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(def.code)}')" title="${this.escapeAttr(def.name)}" class="company-card-medal-btn" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;cursor:pointer;">
                     <img src="${this.escapeAttr(iconSrc)}" alt="${this.escapeAttr(def.name)}" style="width:100%;height:100%;object-fit:contain;">
                     ${starHtml}
                 </button>`;
@@ -5307,25 +5307,25 @@ const ui = {
         }).join('');
 
         return `
-        <div style="position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
+        <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
             <img src="${this.escapeAttr(bgImg)}" alt="Reverso ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
-            <div style="position:absolute;top:10.4%;left:16.5%;right:16.5%;height:7.2%;display:flex;align-items:center;justify-content:center;gap:8px;">
-                <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:22px;height:22px;border-radius:4px;object-fit:cover;">
-                <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+            <div style="position:absolute;top:10.4%;left:16.5%;right:16.5%;height:7.2%;display:flex;align-items:center;justify-content:center;gap:2cqw;">
+                <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:5.8cqw;height:5.8cqw;border-radius:4px;object-fit:cover;">
+                <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(8px,3.2cqw,13px);text-transform:uppercase;letter-spacing:0.06em;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
             </div>
-            <div style="position:absolute;top:22.2%;left:16.5%;right:16.5%;height:54.8%;display:flex;flex-direction:column;padding:6px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                    <span style="font-family:Orbitron,sans-serif;font-size:10px;font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
-                    <span style="font-family:monospace;font-size:9px;color:#94a3b8;">🔒 Privado</span>
+            <div style="position:absolute;top:22.2%;left:16.5%;right:16.5%;height:54.8%;display:flex;flex-direction:column;padding:1.5%;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5%;">
+                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
+                    <span style="font-family:monospace;font-size:clamp(6px,2.4cqw,9.5px);color:#94a3b8;">🔒 Privado</span>
                 </div>
-                <div style="flex:1;display:grid;grid-template-columns:repeat(${gridCols}, minmax(0, 1fr));gap:4px;align-content:start;overflow:hidden;">
+                <div style="flex:1;display:grid;grid-template-columns:repeat(${gridCols}, minmax(0, 1fr));gap:1cqw;align-content:start;overflow:hidden;">
                     ${gridHtml}
                 </div>
             </div>
-            <div style="position:absolute;top:81.8%;left:16.5%;right:16.5%;height:6.6%;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
-                <span style="font-family:monospace;font-size:10px;font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
-                <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:18px;width:auto;object-fit:contain;">
-                <span style="font-family:monospace;font-size:10px;font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
+            <div style="position:absolute;top:81.8%;left:16.5%;right:16.5%;height:6.6%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
+                <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
+                <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
+                <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
             </div>
         </div>`;
     },
@@ -5344,25 +5344,28 @@ const ui = {
         const blocked = (isOwnOrAdmin && co.cardMetrics?.blockedByDept) ? co.cardMetrics.blockedByDept : null;
         const radarList = (isOwnOrAdmin && Array.isArray(co.achievementsRadar)) ? co.achievementsRadar.filter(r => r && r.near) : [];
 
+        const bannerCount = (blocked ? 1 : 0) + (radarList.length > 0 ? 1 : 0);
+        const cardWidthExpr = `min(360px, 100%, max(168px, calc((90dvh - ${224 + bannerCount * 44}px) * 0.75)))`;
+
         const html = `
-        <div class="space-y-3">
-            <div id="company-card-stage" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} class="w-full max-w-[380px] mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
+        <div class="space-y-1.5">
+            <div id="company-card-stage" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
                 <div id="company-card-front">${frontHtml}</div>
                 ${canSeeBack ? `<div id="company-card-back" class="hidden">${backHtml}</div>` : ''}
             </div>
             ${blocked ? `
-            <div class="max-w-[380px] mx-auto p-2.5 bg-amber-950/50 border border-amber-500/50 rounded text-xs text-amber-200 font-mono text-center">
+            <div style="width: ${cardWidthExpr};" class="mx-auto px-2.5 py-1.5 bg-amber-950/50 border border-amber-500/50 rounded text-[11px] leading-tight text-amber-200 font-mono text-center">
                 🔒 <strong>${this.escapeHTML(blocked.targetTier)}</strong> retenido: sube <strong>${this.escapeHTML(blocked.depts.join(', '))}</strong> a <strong>&gt;= ${blocked.requiredBar}</strong>
             </div>` : ''}
             ${radarList.length > 0 ? `
-            <div class="max-w-[380px] mx-auto p-2 bg-cyan-950/40 border border-cyan-500/40 rounded text-[11px] text-cyan-200 font-mono text-center">
-                📡 Señal detectada (&gt;=70%) en: <strong>${this.escapeHTML([...new Set(radarList.map(r => r.dept))].join(', '))}</strong>
+            <div style="width: ${cardWidthExpr};" class="mx-auto px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 rounded text-[11px] leading-tight text-cyan-200 font-mono text-center">
+                📡 Señal (&gt;=70%): <strong>${this.escapeHTML([...new Set(radarList.map(r => r.dept))].join(', '))}</strong>
             </div>` : ''}
         </div>`;
 
         const actions = canSeeBack
-            ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
-               <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar Carta (PDF)</button>`
+            ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
+               <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
             : '';
 
         this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-lg');

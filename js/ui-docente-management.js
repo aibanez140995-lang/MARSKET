@@ -1260,6 +1260,31 @@ Object.assign(ui, {
         }
     },
 
+    renderAdminContractWindowsTab() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
+            return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+        }
+        return `
+        <div class="space-y-6">
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
+                <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold">🤝 Apertura y Cierre de Formalización de Contratos (Fases I–IV)</h3>
+                <p class="text-xs text-slate-300 mt-1">Control centralizado de las fechas y horarios en los que las startups pueden suscribir contratos comerciales en cada fase. Los contratos ya firmados permanecen intactos e inmutables.</p>
+            </div>
+            ${typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
+        </div>`;
+    },
+
+    renderAdminGamificationTab() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
+            return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+        }
+        return `
+        <div class="space-y-6">
+            ${typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''}
+            ${typeof this.renderBrentAndDividendsAdminPanel === 'function' ? this.renderBrentAndDividendsAdminPanel() : ''}
+        </div>`;
+    },
+
     renderFeatureFlagsPanel() {
         const flags = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
@@ -1369,7 +1394,8 @@ Object.assign(ui, {
             : '';
 
         const divP2 = state.data?.dividendHistory?.phase2 || null;
-        const divScale = Array.isArray(divP2?.scale) ? divP2.scale : [100, 65, 35];
+        const defaultDivScale = [100, 90, 80, 60, 40, 20];
+        const divScale = Array.isArray(divP2?.scale) && divP2.scale.length >= 6 ? divP2.scale : defaultDivScale;
 
         return `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1423,23 +1449,35 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-emerald-400 space-y-4">
                 <div class="flex flex-wrap justify-between items-start gap-2 border-b border-mars-border pb-2.5">
                     <div>
-                        <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold">💶 Dividendos de Liga · Cierre Fase II</h3>
-                        <p class="text-[11px] text-slate-300 mt-0.5">Reparto por clase (A–F, sin TEST) con desempate por mejor E verificada. Congela el IGE final para Fase III.</p>
+                        <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold">💶 Dividendos de Liga · Clasificación General</h3>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Reparto por percentil sobre toda la promoción (sin TEST). En caso de empate exacto se suman y dividen a medias.</p>
                     </div>
                     <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${divP2 ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${divP2 ? 'REPARTIDO' : 'PENDIENTE'}</span>
                 </div>
-                <div class="grid grid-cols-3 gap-2 text-xs">
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
                     <div>
-                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">1.º (€v, máx 100)</label>
-                        <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                        <label class="text-[10px] font-mono text-amber-300 uppercase block mb-1">🥇 1.º (€v)</label>
+                        <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
-                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">2.º (€v, máx 100)</label>
-                        <input type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 65)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                        <label class="text-[10px] font-mono text-slate-200 uppercase block mb-1">🥈 2.º (€v)</label>
+                        <input type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 90)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
-                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">3.º (€v, máx 100)</label>
-                        <input type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 35)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono">
+                        <label class="text-[10px] font-mono text-amber-500 uppercase block mb-1">🥉 3.º (€v)</label>
+                        <input type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 80)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-emerald-300 uppercase block mb-1">Top 25 %</label>
+                        <input type="number" min="0" max="100" id="div-scale-4" value="${Number(divScale[3] ?? 60)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-cyan-300 uppercase block mb-1">P 50–75 %</label>
+                        <input type="number" min="0" max="100" id="div-scale-5" value="${Number(divScale[4] ?? 40)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">P 25–50 %</label>
+                        <input type="number" min="0" max="100" id="div-scale-6" value="${Number(divScale[5] ?? 20)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                 </div>
                 ${divP2 ? `
@@ -1471,6 +1509,7 @@ Object.assign(ui, {
 
     async refreshBrentAdmin(actionType = 'manual') {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('brent-admin-refresh', 1200)) return;
         const curEl = document.getElementById('admin-brent-current');
         const baseEl = document.getElementById('admin-brent-base');
         const modeEl = document.getElementById('admin-brent-mode');
@@ -1516,13 +1555,21 @@ Object.assign(ui, {
         }
     },
 
+    _readDividendScaleFromInputs() {
+        const defaults = [100, 90, 80, 60, 40, 20];
+        return defaults.map((defVal, idx) => {
+            const raw = document.getElementById(`div-scale-${idx + 1}`)?.value;
+            if (raw === undefined || raw === null || String(raw).trim() === '') return defVal;
+            const parsed = Number(raw);
+            if (!Number.isFinite(parsed)) return defVal;
+            return Math.max(0, Math.min(100, Math.round(parsed)));
+        });
+    },
+
     async previewPhase2Dividends() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
-        const scale = [
-            Number(document.getElementById('div-scale-1')?.value ?? 100),
-            Number(document.getElementById('div-scale-2')?.value ?? 65),
-            Number(document.getElementById('div-scale-3')?.value ?? 35)
-        ];
+        const scale = this._readDividendScaleFromInputs();
+        this._lastDividendPreviewScale = scale;
         try {
             const headers = this._getCoordAuthHeaders();
             const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'preview', scale }) });
@@ -1531,28 +1578,32 @@ Object.assign(ui, {
             const box = document.getElementById('dividends-preview-box');
             if (!box) return;
             const rows = (data.awards || []).map(a =>
-                `<div class="flex justify-between text-[11px] font-mono py-1 border-b border-slate-800">
-                    <span class="text-white">Clase ${this.escapeHTML(a.classGroup)} #${a.rank} · <strong>${this.escapeHTML(a.name)}</strong> (IGE ${Number(a.ige).toFixed(1)})</span>
-                    <span class="text-emerald-400 font-bold">+${a.amount} €v</span>
+                `<div class="flex justify-between items-center gap-2 text-[11px] font-mono py-1 border-b border-slate-800">
+                    <span class="text-white">#${a.rank} · <strong>${this.escapeHTML(a.name)}</strong> (${this.escapeHTML(a.classGroup)}) · <span class="text-cyan-300">${this.escapeHTML(a.tierLabel || '')}</span> · IGE ${Number(a.ige).toFixed(1)}</span>
+                    <span class="text-emerald-400 font-bold shrink-0">+${a.amount} €v</span>
                 </div>`
             ).join('') || '<p class="text-xs text-slate-400">Sin empresas elegibles.</p>';
             box.classList.remove('hidden');
+            const alreadyDone = Boolean(data.alreadyDistributed);
+            const execBtn = (!alreadyDone && (data.awards || []).length > 0)
+                ? `<button type="button" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v según la Clasificación General (${scale.join('/')} €v) y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(ui._lastDividendPreviewScale), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors">💶 Ejecutar Reparto Oficial</button>`
+                : (alreadyDone ? `<p class="text-[11px] font-mono text-emerald-400 font-bold text-center py-1">✅ Reparto oficial de Fase II ya ejecutado.</p>` : '');
             box.innerHTML = `
-                <div class="max-h-44 overflow-y-auto bg-black/70 border border-slate-700 p-2.5 rounded">${rows}</div>
-                ${(data.awards || []).length > 0 ? `<button type="button" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors">💶 Ejecutar Reparto Oficial</button>` : ''}
+                <div class="max-h-48 overflow-y-auto bg-black/70 border border-slate-700 p-2.5 rounded">${rows}</div>
+                ${execBtn}
             `;
         } catch (e) {
             this.notify("❌ Error de red al previsualizar dividendos.", "error");
         }
     },
 
-    async executePhase2Dividends() {
+    async executePhase2Dividends(scaleOverride = null) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
-        const scale = [
-            Number(document.getElementById('div-scale-1')?.value ?? 100),
-            Number(document.getElementById('div-scale-2')?.value ?? 65),
-            Number(document.getElementById('div-scale-3')?.value ?? 35)
-        ];
+        const scale = Array.isArray(scaleOverride) && scaleOverride.length === 6
+            ? scaleOverride
+            : (Array.isArray(this._lastDividendPreviewScale) && this._lastDividendPreviewScale.length === 6
+                ? this._lastDividendPreviewScale
+                : this._readDividendScaleFromInputs());
         try {
             const headers = this._getCoordAuthHeaders();
             const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'execute', scale }) });
@@ -1676,9 +1727,6 @@ Object.assign(ui, {
         return `
         <div class="space-y-6">
             <input type="file" id="cronograma-rubric-csv-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.handleCronogramaCsvUpload(this)">
-            ${isCoord && typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''}
-            ${isCoord && typeof this.renderBrentAndDividendsAdminPanel === 'function' ? this.renderBrentAndDividendsAdminPanel() : ''}
-            ${isCoord && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                     <div>

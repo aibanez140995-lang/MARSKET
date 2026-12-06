@@ -621,7 +621,7 @@ const auth = (function() {
             const isCeoNav = (role === 'CEO') || (role === 'AUXILIAR' && auxDept === 'CEO');
             const tabDefs = {
                 'dashboard': { id: 'dashboard', label: '🎖️ Sala de Mando', badge: 'badge-dashboard' },
-                'contracts': { id: 'contracts', label: '🤝 Contratos & Patrocinios' },
+                'contracts': { id: 'contracts', label: '🚀 MI STARTUP' },
                 'orders': { id: 'orders', label: '📡 Seguimiento de Órdenes', badge: 'badge-orders' },
                 'role_deliverables': { id: 'role_deliverables', label: isCeoNav ? '📋 Supervisión Entregas' : '📤 Entregables & Dossier', badge: 'badge-deliverables' },
                 'finance': { id: 'finance', label: '💰 Finanzas & ECO', badge: 'badge-finance' },

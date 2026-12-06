@@ -1,6 +1,6 @@
 <?php
 // api/gamification.php
-// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.117)
+// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.119)
 
 declare(strict_types=1);
 
@@ -311,7 +311,8 @@ function maybeAutoRefreshBrentServer(\PDO $pdo, array &$decoded): bool {
 
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
-        $row = $stmt->fetch();
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
         $freshState = ($row && !empty($row['data'])) ? json_decode($row['data'], true) : null;
         if (!is_array($freshState)) {
             rollbackQuietly($pdo);
@@ -358,8 +359,12 @@ function maybeAutoRefreshBrentServer(\PDO $pdo, array &$decoded): bool {
             $freshState['version'] = ((int)($freshState['version'] ?? 0)) + 1;
         }
         $freshState['config']['brent'] = $bCfg;
-        $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
-            ->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        }
         syncStateMeta($pdo, $freshState);
         commitTx($pdo);
 

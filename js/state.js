@@ -2590,6 +2590,10 @@ const state = {
                     }
                     // Preservar siempre calificaciones docentes usando LWW por asignatura sin depender del updatedAt de alumnos
                     mergeGradesDict(merged.companies[k], sCo, lCo);
+                    // Preservar dividendos oficiales asignados en servidor
+                    if (sCo.dividendHistory?.phase2?.distributedAt && !merged.companies[k].dividendHistory?.phase2?.distributedAt) {
+                        merged.companies[k].dividendHistory = JSON.parse(JSON.stringify(sCo.dividendHistory));
+                    }
                     // Preservar asignación docente de patrocinio por LWW (sponsorUpdatedAt)
                     const sSpTs = Number(sCo.sponsorUpdatedAt || sCo.sponsorData?.updatedAt || this._parseSafeTs(sCo.sponsorData?.date) || 0);
                     const lSpTs = Number(lCo.sponsorUpdatedAt || lCo.sponsorData?.updatedAt || this._parseSafeTs(lCo.sponsorData?.date) || 0);

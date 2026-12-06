@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.118) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.119) ---
 
-const APP_VERSION = "2.0.118";
+const APP_VERSION = "2.0.119";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1569,6 +1569,18 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.119",
+      date: "2026-12-06",
+      title: "Fix SQLite Brent, Carta sin Scroll, MI STARTUP, Dividendos Generales y Pestañas Admin",
+      highlights: [
+        { type: "COORDINACIÓN", text: "Solucionado el bloqueo SQLite (database is locked) en Consultar/Guardar Brent, Feature Flags y Dividendos mediante cierre de cursores PDO, UPDATE directo y reintentos automáticos en transacciones inmediatas." },
+        { type: "ALUMNADO", text: "La pestaña «🤝 Contratos & Patrocinios» pasa a llamarse «🚀 MI STARTUP» conservando intactos todos los contratos firmados, notificaciones y accesos rápidos." },
+        { type: "INTERFAZ", text: "Ajuste automático de altura (100dvh + tipografía proporcional cqw) en la Carta Oficial MARS-X para visualizarla íntegra de arriba a abajo sin necesidad de hacer scroll vertical." },
+        { type: "GAMIFICACIÓN", text: "Dividendos de Liga calculados sobre el Ranking General de toda la promoción (A–F sin TEST) con tramo mejorado en el Top 3 (1.º 100 €v · 2.º 90 €v · 3.º 80 €v · Top 25 % 60 €v · P50–75 % 40 €v · P25–50 % 20 €v) y reparto exacto a medias en caso de empate." },
+        { type: "COORDINACIÓN", text: "Reorganizada la Administración del Centro en dos nuevas pestañas dedicadas: «🤝 Contratos» (ventanas globales de apertura/cierre) y «🚀 Gamificación» (interruptores, Índice Brent y Dividendos), manteniendo Modo Aula intacto." }
+      ]
+    },
     {
       version: "2.0.118",
       date: "2026-12-06",

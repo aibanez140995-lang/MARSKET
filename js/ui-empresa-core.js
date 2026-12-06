@@ -4015,6 +4015,19 @@ Object.assign(ui, {
         </div>`;
 
         const divP2 = co.dividendHistory?.phase2 || null;
+        const globalDivP2 = state.data?.dividendHistory?.phase2 || null;
+        const formatDivAmt = (val) => {
+            const num = Number(val || 0);
+            return Number.isInteger(num) ? num.toFixed(0) : num.toFixed(2).replace('.', ',');
+        };
+        const activeDivScale = Array.isArray(globalDivP2?.scale) && globalDivP2.scale.length >= 6
+            ? globalDivP2.scale
+            : [100, 90, 80, 60, 40, 20];
+        const divBadgeHtml = divP2
+            ? `<span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-emerald-950/60 border border-emerald-400 text-emerald-300">+${formatDivAmt(divP2.amount)} €v (#${divP2.rank || '?'} General · ${this.escapeHTML(divP2.tierLabel || '')})</span>`
+            : (globalDivP2?.distributedAt
+                ? `<span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-slate-600 text-slate-300">Fase II cerrada · 0 €v (sin dividendo)</span>`
+                : `<span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-slate-700 text-slate-300">Pendiente de cierre de Fase II</span>`);
         const dividendsSectionHtml = `
         <div class="terminal-border p-4 bg-mars-card border-t-4 border-t-emerald-400 space-y-2">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
@@ -4022,11 +4035,9 @@ Object.assign(ui, {
                     <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Liga Aeroespacial // Reparto de Cierre</span>
                     <h3 class="text-sm font-orbitron font-bold text-white uppercase">💶 Dividendos de Clasificación (Tope 100 €v)</h3>
                 </div>
-                <span class="px-2.5 py-1 text-xs font-mono font-bold rounded ${divP2 ? 'bg-emerald-950/60 border border-emerald-400 text-emerald-300' : 'bg-slate-900 border border-slate-700 text-slate-300'}">
-                    ${divP2 ? `+${Number(divP2.amount || 0).toFixed(0)} €v (#${divP2.rank || '?'} ${this.escapeHTML(divP2.classGroup || '')})` : 'Pendiente de cierre de Fase II'}
-                </span>
+                ${divBadgeHtml}
             </div>
-            <p class="text-xs text-slate-300">Al cierre de la Fase II, las empresas mejor posicionadas en el Índice Global de Empresa (IGE) reciben dividendos directos en su caja del taller (escala propuesta: 1.º +100 €v · 2.º +65 €v · 3.º +35 €v por clase).</p>
+            <p class="text-xs text-slate-300">Al cierre de la Fase II, las empresas reciben dividendos según su posición y percentil en la <strong>Clasificación General de la promoción</strong> (escala: 1.º +${activeDivScale[0]} €v · 2.º +${activeDivScale[1]} €v · 3.º +${activeDivScale[2]} €v · Top 25 % +${activeDivScale[3]} €v · P50–75 % +${activeDivScale[4]} €v · P25–50 % +${activeDivScale[5]} €v; los empates se dividen a medias).</p>
         </div>`;
 
         let leagueTabHtml = '';
@@ -4115,7 +4126,7 @@ Object.assign(ui, {
                             <span class="text-xs text-slate-400 font-mono">[STARTUP: ${this.escapeHTML(co.name)}]</span>
                         </div>
                         <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight">
-                            🤝 Contratos, Sponsors y Liga
+                            🚀 MI STARTUP · Contratos, Sponsors y Liga
                         </h2>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">
                             Licitaciones estratégicas, patrocinios de Micro-Pitch y clasificación aeroespacial.

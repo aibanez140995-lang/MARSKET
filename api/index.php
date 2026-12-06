@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.118
+// Versión: v2.0.119
 
 declare(strict_types=1);
 
@@ -141,8 +141,21 @@ function isValidTeacherRole(string $role): bool {
 }
 
 function beginImmediateTx(PDO $pdo): void {
-    if (!$pdo->inTransaction()) {
-        $pdo->exec('BEGIN IMMEDIATE');
+    if ($pdo->inTransaction()) return;
+    $delays = [80000, 150000, 250000];
+    for ($attempt = 0; $attempt <= count($delays); $attempt++) {
+        try {
+            $pdo->exec('BEGIN IMMEDIATE');
+            return;
+        } catch (\PDOException $e) {
+            $msg = strtolower($e->getMessage());
+            $isLocked = (strpos($msg, 'locked') !== false || strpos($msg, 'busy') !== false);
+            if ($isLocked && $attempt < count($delays)) {
+                usleep($delays[$attempt]);
+                continue;
+            }
+            throw $e;
+        }
     }
 }
 
@@ -422,6 +435,7 @@ function verifySession(?PDO $pdo = null): array {
                 $stT = $pdo->prepare("SELECT json_extract(data, '$.config.teachers.' || :role || '.pinUpdatedAt') FROM state WHERE id = 'current'");
                 $stT->execute([':role' => $role]);
                 $srvPinStamp = (int)($stT->fetchColumn() ?: 0);
+                $stT->closeCursor();
                 if ($srvPinStamp > 0 && $tokenStamp < $srvPinStamp) {
                     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
                 }
@@ -458,6 +472,7 @@ function verifySession(?PDO $pdo = null): array {
                 $stS = $pdo->prepare("SELECT json_extract(data, '$.\"companies\".\"' || :cid || '\".authUpdatedAt') AS ast, json_extract(data, '$.\"companies\".\"' || :cid || '\".authVault.roles.AUXILIAR') AS aux_v, json_extract(data, '$.\"companies\".\"' || :cid || '\".roles.AUXILIAR') AS aux_r FROM state WHERE id = 'current'");
                 $stS->execute([':cid' => $coId]);
                 $rowS = $stS->fetch();
+                $stS->closeCursor();
                 $srvAuthStamp = (int)($rowS['ast'] ?? 0);
                 if ($srvAuthStamp > 0 && $tokenStamp < $srvAuthStamp) {
                     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
@@ -1073,6 +1088,7 @@ try {
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
         $row = $stmt->fetch();
+        $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
 
@@ -1108,8 +1124,12 @@ try {
         $currentState['lastUpdated'] = $nowMs;
 
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
+        $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
         $saveStmt->execute([':data' => $jsonString]);
+        if ($saveStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
@@ -1160,6 +1180,7 @@ try {
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
         $row = $stmt->fetch();
+        $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
 
@@ -1333,8 +1354,12 @@ try {
         }
 
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
+        $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
         $saveStmt->execute([':data' => $jsonString]);
+        if ($saveStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
@@ -1378,7 +1403,8 @@ try {
         }
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
-        $row = $stmt->fetch();
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
@@ -1393,8 +1419,12 @@ try {
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
 
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $saveStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)");
-        $saveStmt->execute([':data' => $jsonString]);
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => $jsonString]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
@@ -1446,7 +1476,8 @@ try {
 
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
-        $row = $stmt->fetch();
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
@@ -1515,8 +1546,13 @@ try {
         $currentState['lastUpdated'] = $nowMs;
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
 
-        $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
-            ->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        $brentJson = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $updBrentStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updBrentStmt->execute([':data' => $brentJson]);
+        if ($updBrentStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $brentJson]);
+        }
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
@@ -1638,7 +1674,8 @@ try {
                     '$.companies.vortex.accessCode'
                 ) AS clean_data FROM state WHERE id = 'current'
             ");
-            $row = $stmtClean->fetch();
+            $row = $stmtClean ? $stmtClean->fetch() : null;
+            if ($stmtClean) $stmtClean->closeCursor();
             if (!$row || empty($row['clean_data'])) {
                 header('Content-Type: application/json; charset=utf-8');
                 header('ETag: ' . $serverETag);
@@ -2353,8 +2390,10 @@ try {
                     echo json_encode(['error' => 'UNAUTHORIZED_BACKUP', 'message' => 'Solo Coordinación puede generar backups en servidor.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                beginImmediateTx($pdo);
                 $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
                 $row = $stmt->fetch();
+                $stmt->closeCursor();
                 if ($row && !empty($row['data'])) {
                     $insertStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES (:id, :data, CURRENT_TIMESTAMP)");
                     $insertStmt->execute([':id' => 'backup_daily', ':data' => $row['data']]);
@@ -2362,9 +2401,11 @@ try {
                         $weeklyId = 'backup_weekly_' . date('Y-m-d');
                         $insertStmt->execute([':id' => $weeklyId, ':data' => $row['data']]);
                     }
+                    commitTx($pdo);
                     echo json_encode(['success' => true, 'message' => 'Backup SQLite completado de forma nativa']);
                     exit;
                 }
+                rollbackQuietly($pdo);
                 http_response_code(400);
                 echo json_encode(['error' => 'No hay datos en estado corriente']);
                 exit;
@@ -2388,6 +2429,7 @@ try {
                 $bkStmt = $pdo->prepare("SELECT data FROM state WHERE id = :id");
                 $bkStmt->execute([':id' => $backupId]);
                 $bkRow = $bkStmt->fetch();
+                $bkStmt->closeCursor();
                 if (!$bkRow || empty($bkRow['data'])) {
                     rollbackQuietly($pdo);
                     http_response_code(404);
@@ -2395,7 +2437,9 @@ try {
                     exit;
                 }
                 $bkData = json_decode($bkRow['data'], true);
-                $currRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                $currStmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+                $currRow = $currStmt ? $currStmt->fetch() : null;
+                if ($currStmt) $currStmt->closeCursor();
                 $currData = ($currRow && !empty($currRow['data'])) ? json_decode($currRow['data'], true) : [];
                 if (!is_array($bkData)) {
                     rollbackQuietly($pdo);
@@ -2464,6 +2508,7 @@ try {
             beginImmediateTx($pdo);
             $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
             $row = $stmt->fetch();
+            $stmt->closeCursor();
             $currentState = $row ? json_decode($row['data'], true) : [];
             if (!is_array($currentState)) {
                 $currentState = [];
@@ -2874,8 +2919,16 @@ try {
                             if (isset($otherCo['contracts']) && is_array($otherCo['contracts'])) {
                                 $incCont = is_array($incCo['contracts'] ?? null) ? $incCo['contracts'] : [];
                                 foreach ($otherCo['contracts'] as $ph => $sC) {
-                                    if (is_array($sC) && !empty($sC['settledAt'])) {
+                                    if (!is_array($sC)) continue;
+                                    $lC = is_array($incCont[$ph] ?? null) ? $incCont[$ph] : null;
+                                    if (!empty($sC['settledAt'])) {
                                         $incCont[$ph] = $sC;
+                                    } elseif (!empty($sC['contractId'])) {
+                                        $sCTime = max((int)($sC['updatedAt'] ?? 0), (int)($sC['signedAt'] ?? 0));
+                                        $lCTime = $lC ? max((int)($lC['updatedAt'] ?? 0), (int)($lC['signedAt'] ?? 0), (int)($lC['settledAt'] ?? 0)) : 0;
+                                        if (!$lC || empty($lC['contractId']) || $sCTime >= $lCTime) {
+                                            $incCont[$ph] = $sC;
+                                        }
                                     }
                                 }
                                 $incCo['contracts'] = $incCont;
@@ -3148,6 +3201,11 @@ try {
                     $payload['finalContest'] = $currentState['finalContest'];
                 }
             }
+            // Preservar siempre historial oficial de dividendos asignado en servidor
+            if (!empty($currentState['dividendHistory']['phase2']['distributedAt'])) {
+                $payload['dividendHistory'] = is_array($payload['dividendHistory'] ?? null) ? $payload['dividendHistory'] : [];
+                $payload['dividendHistory']['phase2'] = $currentState['dividendHistory']['phase2'];
+            }
 
             // Fusión de Secretos en Servidor (Evitar que el payload sanitizado borre PINs)
             $defaultTeacherPins = [
@@ -3389,6 +3447,27 @@ try {
                         $clientResetNewer = ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
                             $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
+                        }
+                        // Preservar contratos comerciales firmados o liquidados por LWW
+                        if (!$clientResetNewer && !empty($sCo['contracts']) && is_array($sCo['contracts'])) {
+                            $co['contracts'] = is_array($co['contracts'] ?? null) ? $co['contracts'] : [];
+                            foreach ($sCo['contracts'] as $ph => $sC) {
+                                if (!is_array($sC)) continue;
+                                $iC = is_array($co['contracts'][$ph] ?? null) ? $co['contracts'][$ph] : null;
+                                if (!empty($sC['settledAt']) && empty($iC['settledAt'])) {
+                                    $co['contracts'][$ph] = $sC;
+                                } elseif (!empty($sC['contractId'])) {
+                                    $sCTime = max((int)($sC['updatedAt'] ?? 0), (int)($sC['signedAt'] ?? 0), (int)($sC['settledAt'] ?? 0));
+                                    $iCTime = $iC ? max((int)($iC['updatedAt'] ?? 0), (int)($iC['signedAt'] ?? 0), (int)($iC['settledAt'] ?? 0)) : 0;
+                                    if (!$iC || empty($iC['contractId']) || $sCTime > $iCTime) {
+                                        $co['contracts'][$ph] = $sC;
+                                    }
+                                }
+                            }
+                        }
+                        if (!$clientResetNewer && !empty($sCo['dividendHistory']['phase2']['distributedAt'])) {
+                            $co['dividendHistory'] = is_array($co['dividendHistory'] ?? null) ? $co['dividendHistory'] : [];
+                            $co['dividendHistory']['phase2'] = $sCo['dividendHistory']['phase2'];
                         }
                         // Protección LWW por asignatura de calificaciones docentes (evita que un POST /api/state obsoleto pise notas más recientes)
                         if (!$clientResetNewer && !empty($sCo['grades']) && is_array($sCo['grades'])) {
@@ -3683,6 +3762,7 @@ try {
                     $coVerStmt = $pdo->prepare("SELECT version FROM company_state WHERE company_id = :cid");
                     $coVerStmt->execute([':cid' => (string)$studentCoId]);
                     $coVerRow = $coVerStmt->fetch();
+                    $coVerStmt->closeCursor();
                     $serverCoVer = $coVerRow ? (int)$coVerRow['version'] : 0;
                     if ($serverCoVer > 0 && (int)$incomingCompanyVersion < $serverCoVer) {
                         $hasConflict = true;
@@ -3759,7 +3839,9 @@ try {
             // Auto-backup diario lazy + retención de últimos 4 backups semanales
             if (!$isRestoreBackup) {
                 try {
-                    $bkCheck = $pdo->query("SELECT updated_at FROM state WHERE id = 'backup_daily'")->fetch();
+                    $bkCheckStmt = $pdo->query("SELECT updated_at FROM state WHERE id = 'backup_daily'");
+                    $bkCheck = $bkCheckStmt ? $bkCheckStmt->fetch() : null;
+                    if ($bkCheckStmt) $bkCheckStmt->closeCursor();
                     $bkAgeSec = $bkCheck && !empty($bkCheck['updated_at']) ? (time() - strtotime((string)$bkCheck['updated_at'])) : 999999;
                     if ($bkAgeSec >= 86400) {
                         $bkIns = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES (:id, :data, CURRENT_TIMESTAMP)");
@@ -3767,7 +3849,9 @@ try {
                         $weeklyId = 'backup_weekly_' . date('Y-m-d', strtotime('monday this week'));
                         $hasWeekly = $pdo->prepare("SELECT 1 FROM state WHERE id = :id");
                         $hasWeekly->execute([':id' => $weeklyId]);
-                        if (!$hasWeekly->fetch()) {
+                        $hasWeeklyRow = $hasWeekly->fetch();
+                        $hasWeekly->closeCursor();
+                        if (!$hasWeeklyRow) {
                             $bkIns->execute([':id' => $weeklyId, ':data' => $jsonString]);
                             $pdo->exec("DELETE FROM state WHERE id LIKE 'backup_weekly_%' AND id NOT IN (SELECT id FROM state WHERE id LIKE 'backup_weekly_%' ORDER BY id DESC LIMIT 4)");
                         }
@@ -3933,6 +4017,7 @@ try {
         $stmt = $pdo->prepare("SELECT data, version FROM company_state WHERE company_id = :cid");
         $stmt->execute([':cid' => $cid]);
         $row = $stmt->fetch();
+        $stmt->closeCursor();
 
         $co = null;
         $version = 1;
@@ -3943,7 +4028,8 @@ try {
 
         if (!$co) {
             $stmtLegacy = $pdo->query("SELECT data FROM state WHERE id = 'current'");
-            $sRow = $stmtLegacy->fetch();
+            $sRow = $stmtLegacy ? $stmtLegacy->fetch() : null;
+            if ($stmtLegacy) $stmtLegacy->closeCursor();
             if ($sRow && !empty($sRow['data'])) {
                 $legacyData = json_decode($sRow['data'], true);
                 if (!empty($legacyData['companies'][$cid])) {
@@ -3979,6 +4065,7 @@ try {
             ");
             $stmtAuth->execute([':cid' => $cid]);
             $aRow = $stmtAuth->fetch();
+            $stmtAuth->closeCursor();
             if ($aRow) {
                 if (!empty($aRow['state_co'])) {
                     $sCo = json_decode($aRow['state_co'], true);
@@ -4180,6 +4267,27 @@ try {
                         $clientResetNewer = ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
                             $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
+                        }
+                        // Preservar contratos comerciales firmados o liquidados por LWW
+                        if (!$clientResetNewer && !empty($sCo['contracts']) && is_array($sCo['contracts'])) {
+                            $co['contracts'] = is_array($co['contracts'] ?? null) ? $co['contracts'] : [];
+                            foreach ($sCo['contracts'] as $ph => $sC) {
+                                if (!is_array($sC)) continue;
+                                $iC = is_array($co['contracts'][$ph] ?? null) ? $co['contracts'][$ph] : null;
+                                if (!empty($sC['settledAt']) && empty($iC['settledAt'])) {
+                                    $co['contracts'][$ph] = $sC;
+                                } elseif (!empty($sC['contractId'])) {
+                                    $sCTime = max((int)($sC['updatedAt'] ?? 0), (int)($sC['signedAt'] ?? 0), (int)($sC['settledAt'] ?? 0));
+                                    $iCTime = $iC ? max((int)($iC['updatedAt'] ?? 0), (int)($iC['signedAt'] ?? 0), (int)($iC['settledAt'] ?? 0)) : 0;
+                                    if (!$iC || empty($iC['contractId']) || $sCTime > $iCTime) {
+                                        $co['contracts'][$ph] = $sC;
+                                    }
+                                }
+                            }
+                        }
+                        if (!$clientResetNewer && !empty($sCo['dividendHistory']['phase2']['distributedAt'])) {
+                            $co['dividendHistory'] = is_array($co['dividendHistory'] ?? null) ? $co['dividendHistory'] : [];
+                            $co['dividendHistory']['phase2'] = $sCo['dividendHistory']['phase2'];
                         }
                         // Protección LWW por asignatura de calificaciones docentes (evita que un POST /api/state obsoleto pise notas más recientes)
                         if (!$clientResetNewer && !empty($sCo['grades']) && is_array($sCo['grades'])) {
@@ -5760,6 +5868,7 @@ try {
                     if ($chkAi->fetchColumn()) {
                         $isDupAi = true;
                     }
+                    $chkAi->closeCursor();
                 }
                 if ($isDupAi) {
                     rollbackQuietly($pdo);
@@ -5915,7 +6024,9 @@ try {
                         ->execute([':lu' => $now]);
                 } catch (\Throwable $e) {}
             } else {
-                $stRow = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                $stRowStmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+                $stRow = $stRowStmt ? $stRowStmt->fetch() : null;
+                if ($stRowStmt) $stRowStmt->closeCursor();
                 $stArr = ($stRow && !empty($stRow['data'])) ? json_decode($stRow['data'], true) : [];
                 if (!is_array($stArr)) $stArr = [];
                 $stArr['companies'] = is_array($stArr['companies'] ?? null) ? $stArr['companies'] : [];
@@ -6021,6 +6132,7 @@ try {
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
         $row = $stmt->fetch();
+        $stmt->closeCursor();
         if (!$row) {
             rollbackQuietly($pdo);
             http_response_code(404);
@@ -6177,6 +6289,7 @@ try {
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
         $row = $stmt->fetch();
+        $stmt->closeCursor();
         if (!$row) {
             rollbackQuietly($pdo);
             http_response_code(404);
@@ -6484,6 +6597,7 @@ try {
             beginImmediateTx($pdo);
             $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
             $row = $stmt->fetch();
+            $stmt->closeCursor();
             $currentState = $row ? json_decode($row['data'], true) : [];
             if (!is_array($currentState)) {
                 $currentState = [];
@@ -6649,15 +6763,17 @@ try {
         }
         $body = json_decode((string)$rawInput, true) ?? [];
         $dAction = strtolower(trim((string)($body['action'] ?? 'preview')));
-        $scaleRaw = is_array($body['scale'] ?? null) ? $body['scale'] : [100, 65, 35];
+        $defaultScale = [100, 90, 80, 60, 40, 20];
+        $scaleRaw = is_array($body['scale'] ?? null) ? $body['scale'] : $defaultScale;
         $scale = [];
-        for ($si = 0; $si < 3; $si++) {
-            $scale[] = max(0, min(100, (int)round((float)($scaleRaw[$si] ?? 0))));
+        for ($si = 0; $si < 6; $si++) {
+            $val = array_key_exists($si, $scaleRaw) ? $scaleRaw[$si] : $defaultScale[$si];
+            $scale[] = max(0, min(100, (int)round((float)$val)));
         }
 
         $computeDivPlan = function (\PDO $pdo, array $st, array $scaleArr): array {
             $allM = computeAllCardMetricsServer($pdo, $st);
-            $byClass = [];
+            $promoList = [];
             $finalIgeMap = [];
             foreach (($st['companies'] ?? []) as $cId => $cObj) {
                 if (!is_array($cObj) || isTestCompanyArr($cObj, (string)$cId)) continue;
@@ -6665,7 +6781,7 @@ try {
                 if (!$m) continue;
                 $cls = strtoupper(trim((string)($cObj['classGroup'] ?? 'A')));
                 $finalIgeMap[(string)$cId] = (float)($m['ige'] ?? 0);
-                $byClass[$cls][] = [
+                $promoList[] = [
                     'cid' => (string)$cId,
                     'name' => (string)($cObj['name'] ?? strtoupper((string)$cId)),
                     'classGroup' => $cls,
@@ -6674,53 +6790,86 @@ try {
                     'maxHeightMm' => (float)($m['maxHeightMm'] ?? 0)
                 ];
             }
-            $awards = [];
-            ksort($byClass);
-            foreach ($byClass as $cls => $list) {
-                usort($list, function ($a, $b) {
-                    if ($a['ige'] !== $b['ige']) return $b['ige'] <=> $a['ige'];
-                    if ($a['bestE'] !== $b['bestE']) return $b['bestE'] <=> $a['bestE'];
-                    if ($a['maxHeightMm'] !== $b['maxHeightMm']) return $b['maxHeightMm'] <=> $a['maxHeightMm'];
-                    return strcmp($a['name'], $b['name']);
-                });
-                $n = count($list);
-                $idx = 0;
-                while ($idx < $n && $idx < 3) {
-                    $tieEnd = $idx + 1;
-                    while ($tieEnd < $n
-                        && $list[$tieEnd]['ige'] === $list[$idx]['ige']
-                        && $list[$tieEnd]['bestE'] === $list[$idx]['bestE']
-                        && $list[$tieEnd]['maxHeightMm'] === $list[$idx]['maxHeightMm']) {
-                        $tieEnd++;
-                    }
-                    $tieCount = $tieEnd - $idx;
-                    $pool = 0;
-                    for ($k = $idx; $k < min(3, $tieEnd); $k++) {
-                        $pool += (int)($scaleArr[$k] ?? 0);
-                    }
-                    $eachAmt = $tieCount > 0 ? (int)round($pool / $tieCount) : 0;
-                    if ($eachAmt > 0) {
-                        for ($k = $idx; $k < $tieEnd; $k++) {
-                            $awards[] = [
-                                'cid' => $list[$k]['cid'],
-                                'name' => $list[$k]['name'],
-                                'classGroup' => $cls,
-                                'rank' => $idx + 1,
-                                'ige' => $list[$k]['ige'],
-                                'bestE' => $list[$k]['bestE'],
-                                'amount' => $eachAmt
-                            ];
-                        }
-                    }
-                    $idx = $tieEnd;
+            usort($promoList, function ($a, $b) {
+                if ($a['ige'] !== $b['ige']) return $b['ige'] <=> $a['ige'];
+                if ($a['bestE'] !== $b['bestE']) return $b['bestE'] <=> $a['bestE'];
+                if ($a['maxHeightMm'] !== $b['maxHeightMm']) return $b['maxHeightMm'] <=> $a['maxHeightMm'];
+                return strcmp($a['name'], $b['name']);
+            });
+
+            $n = count($promoList);
+            $top25Cutoff = (int)ceil($n * 0.25);
+            $top50Cutoff = (int)ceil($n * 0.50);
+            $top75Cutoff = (int)ceil($n * 0.75);
+
+            $slotPrize = [];
+            $slotLabel = [];
+            for ($k = 0; $k < $n; $k++) {
+                if ($k === 0) {
+                    $slotPrize[$k] = (int)$scaleArr[0];
+                    $slotLabel[$k] = '1.º General';
+                } elseif ($k === 1) {
+                    $slotPrize[$k] = (int)$scaleArr[1];
+                    $slotLabel[$k] = '2.º General';
+                } elseif ($k === 2) {
+                    $slotPrize[$k] = (int)$scaleArr[2];
+                    $slotLabel[$k] = '3.º General';
+                } elseif ($k < $top25Cutoff) {
+                    $slotPrize[$k] = (int)$scaleArr[3];
+                    $slotLabel[$k] = 'Top 25%';
+                } elseif ($k < $top50Cutoff) {
+                    $slotPrize[$k] = (int)$scaleArr[4];
+                    $slotLabel[$k] = 'Percentil 50–75%';
+                } elseif ($k < $top75Cutoff) {
+                    $slotPrize[$k] = (int)$scaleArr[5];
+                    $slotLabel[$k] = 'Percentil 25–50%';
+                } else {
+                    $slotPrize[$k] = 0;
+                    $slotLabel[$k] = 'Percentil 0–25%';
                 }
             }
-            return ['awards' => $awards, 'phase2FinalIge' => $finalIgeMap];
+
+            $awards = [];
+            $idx = 0;
+            while ($idx < $n) {
+                $tieEnd = $idx + 1;
+                while ($tieEnd < $n
+                    && $promoList[$tieEnd]['ige'] === $promoList[$idx]['ige']
+                    && $promoList[$tieEnd]['bestE'] === $promoList[$idx]['bestE']
+                    && $promoList[$tieEnd]['maxHeightMm'] === $promoList[$idx]['maxHeightMm']) {
+                    $tieEnd++;
+                }
+                $tieCount = $tieEnd - $idx;
+                $pool = 0;
+                for ($k = $idx; $k < $tieEnd; $k++) {
+                    $pool += $slotPrize[$k];
+                }
+                $eachAmt = $tieCount > 0 ? round($pool / $tieCount, 2) : 0.0;
+                if ($eachAmt > 0) {
+                    $rankPos = $idx + 1;
+                    $tLabel = $tieCount > 1 ? ($slotLabel[$idx] . ' (empate)') : $slotLabel[$idx];
+                    for ($k = $idx; $k < $tieEnd; $k++) {
+                        $awards[] = [
+                            'cid' => $promoList[$k]['cid'],
+                            'name' => $promoList[$k]['name'],
+                            'classGroup' => $promoList[$k]['classGroup'],
+                            'rank' => $rankPos,
+                            'tierLabel' => $tLabel,
+                            'ige' => $promoList[$k]['ige'],
+                            'bestE' => $promoList[$k]['bestE'],
+                            'amount' => $eachAmt
+                        ];
+                    }
+                }
+                $idx = $tieEnd;
+            }
+            return ['awards' => $awards, 'phase2FinalIge' => $finalIgeMap, 'totalRanked' => $n];
         };
 
         if ($dAction === 'preview') {
             $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
-            $row = $stmt->fetch();
+            $row = $stmt ? $stmt->fetch() : null;
+            if ($stmt) $stmt->closeCursor();
             $currentState = $row ? json_decode($row['data'], true) : [];
             if (!is_array($currentState)) $currentState = [];
             $plan = $computeDivPlan($pdo, $currentState, $scale);
@@ -6729,6 +6878,7 @@ try {
                 'alreadyDistributed' => !empty($currentState['dividendHistory']['phase2']['distributedAt']),
                 'existing' => $currentState['dividendHistory']['phase2'] ?? null,
                 'scale' => $scale,
+                'totalRanked' => $plan['totalRanked'],
                 'awards' => $plan['awards']
             ], JSON_UNESCAPED_UNICODE);
             exit;
@@ -6742,7 +6892,8 @@ try {
 
         beginImmediateTx($pdo);
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
-        $row = $stmt->fetch();
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
         if (!empty($currentState['dividendHistory']['phase2']['distributedAt'])) {
@@ -6757,18 +6908,29 @@ try {
         $nowIso = getMadridDateTime($nowMs)->format('c');
         $awardsByCid = [];
         $modifiedCids = [];
-        $calcBalFn = function ($ledger): float {
-            $b = 2400.0;
-            if (!is_array($ledger)) return $b;
+        $calcBalFn = function (array $company): float {
+            $b = (isset($company['initialBalance']) && is_numeric($company['initialBalance']))
+                ? (float)$company['initialBalance']
+                : 2400.0;
+            $ledger = $company['ledger'] ?? null;
+            if (!is_array($ledger)) return round($b, 2);
+            $delSet = array_flip(is_array($company['deletedLedgerTxIds'] ?? null) ? array_map('strval', $company['deletedLedgerTxIds']) : []);
+            $seenTx = [];
             foreach ($ledger as $tx) {
-                if (is_array($tx)) $b += (float)($tx['delta'] ?? 0);
+                if (!is_array($tx)) continue;
+                $txIdKey = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
+                if ($txIdKey !== '') {
+                    if (isset($delSet[$txIdKey]) || isset($seenTx[$txIdKey])) continue;
+                    $seenTx[$txIdKey] = true;
+                }
+                $b += (float)($tx['delta'] ?? 0);
             }
             return round($b, 2);
         };
 
         foreach ($plan['awards'] as $aw) {
             $aCid = $aw['cid'];
-            $amt = (int)$aw['amount'];
+            $amt = (float)$aw['amount'];
             if ($amt <= 0 || !isset($currentState['companies'][$aCid]) || !is_array($currentState['companies'][$aCid])) continue;
             $coRef = &$currentState['companies'][$aCid];
             $txId = 'DIV-F2-' . $aCid;
@@ -6780,22 +6942,24 @@ try {
                     break;
                 }
             }
+            $tierLbl = (string)($aw['tierLabel'] ?? ('#' . $aw['rank'] . ' General'));
             if (!$alreadyTx) {
                 array_unshift($coRef['ledger'], [
                     'id' => $txId,
                     'tx_id' => $txId,
                     'date' => date('d/m/Y, H:i:s'),
-                    'concept' => 'Dividendo Liga Fase II (#' . $aw['rank'] . ' Clase ' . $aw['classGroup'] . ')',
+                    'concept' => 'Dividendo Liga Fase II (' . $tierLbl . ' · #' . $aw['rank'] . ' Promoción)',
                     'dept' => 'FINANZAS',
                     'delta' => $amt,
                     'timestamp' => $nowMs
                 ]);
-                $coRef['balance'] = $calcBalFn($coRef['ledger']);
+                $coRef['balance'] = $calcBalFn($coRef);
             }
             $coRef['dividendHistory'] = is_array($coRef['dividendHistory'] ?? null) ? $coRef['dividendHistory'] : [];
             $coRef['dividendHistory']['phase2'] = [
                 'amount' => $amt,
                 'rank' => $aw['rank'],
+                'tierLabel' => $tierLbl,
                 'classGroup' => $aw['classGroup'],
                 'ige' => $aw['ige'],
                 'distributedAt' => $nowIso
@@ -6804,14 +6968,14 @@ try {
             array_unshift($coRef['notifications'], [
                 'id' => 'N-' . $nowMs . '-DIV-' . $aCid,
                 'role' => 'FINANZAS',
-                'message' => '💶 ¡Dividendo Liga Fase II recibido! +' . $amt . ' €v por puesto #' . $aw['rank'] . ' en Clase ' . $aw['classGroup'] . '.',
+                'message' => '💶 ¡Dividendo Liga Fase II recibido! +' . $amt . ' €v (' . $tierLbl . ' · #' . $aw['rank'] . ' General).',
                 'type' => 'success',
                 'date' => date('H:i'),
                 'read' => false,
                 'action' => ['view' => 'contracts']
             ]);
-            // Conceder FIN_02 (repetible por fase II) si Medallas y Liga están activas
-            if (isFeatureEnabledServer('medals', $currentState, $coRef, $aCid) && isFeatureEnabledServer('league', $currentState, $coRef, $aCid)) {
+            // Conceder FIN_02 (repetible por fase II) si Medallas y Liga están activas y está en Top 3 General
+            if ((int)$aw['rank'] <= 3 && isFeatureEnabledServer('medals', $currentState, $coRef, $aCid) && isFeatureEnabledServer('league', $currentState, $coRef, $aCid)) {
                 grantAchievementToCompany($coRef, 'FIN_02', 'II', ['rank' => $aw['rank'], 'amount' => $amt], true, null, $nowIso);
             }
             $coRef['updatedAt'] = $nowMs;
@@ -6889,6 +7053,7 @@ try {
 
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
         $row = $stmt->fetch();
+        $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
 
@@ -7237,6 +7402,7 @@ try {
             $stmtGet = $pdo->prepare("SELECT views, COALESCE(vip_views, 0) AS vip_views FROM news_views WHERE article_id = :id");
             $stmtGet->execute([':id' => $articleId]);
             $vRow = $stmtGet->fetch();
+            $stmtGet->closeCursor();
             commitTx($pdo);
             echo json_encode([
                 'ok' => true,
