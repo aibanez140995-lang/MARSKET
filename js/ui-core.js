@@ -1508,7 +1508,7 @@ const ui = {
     },
 
     renderCompanyLogoHtml(co, sizeClass = 'w-14 h-14 sm:w-16 sm:h-16') {
-        const hasApprovedLogo = co && co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+        const hasApprovedLogo = Boolean(co && typeof co.logo === 'string' && co.logo.trim());
         const logoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
         const altName = this.escapeAttr((co && co.name) ? co.name : 'MARS-KET');
         const coId = String((co && co.id) || state.user?.coId || '').trim();
@@ -2550,7 +2550,12 @@ const ui = {
         try {
             hideToday = typeof localStorage !== 'undefined' && localStorage.getItem('marsket_hide_welcome_date') === todayStr;
         } catch(e) {}
-        if (sessionStorage.getItem('hideWelcome') || hideToday) return;
+        if (sessionStorage.getItem('hideWelcome') || hideToday) {
+            setTimeout(() => {
+                if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
+            }, 180);
+            return;
+        }
         this._lastFocusedElement = document.activeElement;
         const rawRole = state.user ? state.user.role : '';
         let role = rawRole;
@@ -2734,12 +2739,138 @@ const ui = {
         if (this._lastFocusedElement && typeof this._lastFocusedElement.focus === 'function') {
             this._lastFocusedElement.focus();
         }
+        setTimeout(() => {
+            if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
+        }, 180);
+    },
+
+    getActivePhaseAnnouncementForUser(overrideAnn = null, overrideRole = null) {
+        const isPreview = Boolean(overrideAnn);
+        if (!isPreview && (!state.user || state.user.admin || state.user.isVip)) return null;
+        const ann = overrideAnn || state.data?.config?.phaseAnnouncement;
+        if (!ann || typeof ann !== 'object') return null;
+        const mode = String(ann.mode || 'off').toLowerCase();
+        if (!isPreview && mode === 'off') return null;
+
+        const coId = String(state.user?.coId || '').trim();
+        const co = (!isPreview && coId) ? (state.data?.companies?.[coId] || null) : null;
+        if (!isPreview && mode === 'test') {
+            const isTestCo = (typeof gamification !== 'undefined' && gamification.isTestCompany)
+                ? gamification.isTestCompany(co, coId)
+                : Boolean(co && (co.isTestCompany || co.classGroup === 'TEST' || coId === 'sandbox_master' || coId === 'sandbox_student'));
+            if (!isTestCo) return null;
+        }
+
+        const rawHighlights = Array.isArray(ann.highlights) ? ann.highlights : [];
+        const evalCo = (isPreview && mode === 'test') ? { isTestCompany: true, classGroup: 'TEST' } : co;
+        const evalCid = (isPreview && mode === 'test') ? 'sandbox_student' : coId;
+        const visibleHighlights = rawHighlights.filter(h => {
+            if (!h || (!String(h.title || '').trim() && !String(h.text || '').trim())) return false;
+            const reqFeat = String(h.requiresFeature || '').trim().toLowerCase();
+            if (!reqFeat) return true;
+            if (typeof gamification !== 'undefined' && typeof gamification.isFeatureEnabled === 'function') {
+                return gamification.isFeatureEnabled(reqFeat, state.data?.config, evalCo, evalCid);
+            }
+            return false;
+        });
+
+        let effRole = overrideRole || (co && typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : null) || state.user?.role || 'CEO';
+        effRole = String(effRole).toUpperCase().trim();
+        if (effRole === 'OPERACIONES') effRole = 'OPERACIONES_IA';
+        if (effRole === 'SECRETARIO') effRole = 'AUXILIAR';
+
+        const roleTip = String((ann.roleTips && ann.roleTips[effRole]) || '').trim();
+        return {
+            ...ann,
+            visibleHighlights,
+            effRole,
+            roleTip
+        };
+    },
+
+    showPhaseAnnouncementModal(markSeenOnClose = true, overrideAnn = null, overrideRole = null) {
+        const ann = this.getActivePhaseAnnouncementForUser(overrideAnn, overrideRole);
+        if (!ann) return;
+
+        if (markSeenOnClose && !overrideAnn && state.user && !state.user.admin && !state.user.isVip && ann.id) {
+            try {
+                const seenKey = `marsket_seen_phase_ann_${state.user.coId || 'co'}_${state.user.role || 'role'}_${ann.id}`;
+                if (typeof localStorage !== 'undefined') localStorage.setItem(seenKey, '1');
+            } catch (e) {}
+        }
+
+        const roleNames = {
+            CEO: 'CEO / Dirección General',
+            TECNICO: 'Departamento Técnico (I+D)',
+            FINANZAS: 'Finanzas y Economía',
+            MARKETING: 'Marketing y Marca',
+            OPERACIONES_IA: 'Operaciones e IA',
+            AUXILIAR: 'Auxiliar de Flota'
+        };
+        const rawImgSrc = ann.imageUrl ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(ann.imageUrl) : ann.imageUrl) : '';
+        const imgSrc = /^(\/api\/media\/[a-f0-9]{16,40}\.(?:webp|jpg|jpeg|png|gif)|https:\/\/\S+|data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+)$/i.test(String(rawImgSrc || '').trim())
+            ? String(rawImgSrc).trim()
+            : '';
+        const highlightsHtml = (ann.visibleHighlights || []).map(h => `
+            <div class="bg-slate-900/90 border border-slate-700/80 p-3 rounded-sm flex items-start gap-3">
+                <span class="text-xl shrink-0 leading-none mt-0.5">${this.escapeHTML(h.icon || '🚀')}</span>
+                <div class="min-w-0 flex-1">
+                    ${h.title ? `<h4 class="text-mars-cyan font-bold text-xs uppercase tracking-wider">${this.escapeHTML(h.title)}</h4>` : ''}
+                    ${h.text ? `<p class="text-slate-200 text-xs leading-relaxed mt-0.5">${this.escapeHTML(h.text)}</p>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        const html = `
+        <div class="space-y-4 font-mono text-xs">
+            <div class="bg-slate-900 border border-mars-cyan/50 p-4 rounded-sm">
+                <span class="inline-block px-2 py-0.5 bg-mars-cyan text-black font-black text-[10px] uppercase tracking-widest rounded-sm mb-2">FASE ${this.escapeHTML(ann.phase || 'II')} · COMUNICADO OFICIAL</span>
+                <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase leading-snug">${this.escapeHTML(ann.title || 'Novedades de Fase')}</h3>
+                ${ann.subtitle ? `<p class="text-amber-300 text-xs font-bold mt-1">${this.escapeHTML(ann.subtitle)}</p>` : ''}
+                ${ann.intro ? `<p class="text-slate-200 text-xs leading-relaxed mt-2.5" style="white-space:pre-line">${this.escapeHTML(ann.intro)}</p>` : ''}
+            </div>
+            ${imgSrc ? `<div class="bg-black border border-slate-800 rounded-sm overflow-hidden flex justify-center"><img src="${this.escapeAttr(imgSrc)}" alt="Comunicado Fase ${this.escapeAttr(ann.phase || '')}" class="max-h-52 max-w-full object-contain"></div>` : ''}
+            ${highlightsHtml ? `<div class="space-y-2">${highlightsHtml}</div>` : ''}
+            ${ann.roleTip ? `
+            <div class="bg-emerald-950/30 border-2 border-emerald-400/70 p-3.5 rounded-sm">
+                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-300 block mb-1">🎯 TU MISIÓN COMO ${this.escapeHTML(roleNames[ann.effRole] || ann.effRole)}</span>
+                <p class="text-white text-xs leading-relaxed font-semibold">${this.escapeHTML(ann.roleTip)}</p>
+            </div>` : ''}
+        </div>`;
+
+        const actions = `
+            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] w-full sm:w-auto px-6 py-2.5 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wider rounded-sm transition-colors">
+                🚀 ¡Entendido, a por la Fase!
+            </button>
+        `;
+        this.showModal(`📢 Comunicado de Fase ${ann.phase || ''}`, html, actions, 'max-w-2xl');
+    },
+
+    maybeShowPhaseAnnouncement() {
+        const ob = document.getElementById('onboarding-overlay');
+        if (ob && !ob.classList.contains('hidden')) return;
+        const mo = document.getElementById('modal-overlay');
+        if (mo && !mo.classList.contains('hidden')) return;
+        const ann = this.getActivePhaseAnnouncementForUser();
+        if (!ann || !ann.id) return;
+        try {
+            const seenKey = `marsket_seen_phase_ann_${state.user?.coId || 'co'}_${state.user?.role || 'role'}_${ann.id}`;
+            if (typeof localStorage !== 'undefined' && localStorage.getItem(seenKey) === '1') return;
+        } catch (e) {}
+        this.showPhaseAnnouncementModal(true);
     },
 
     modalChangelog() {
         if (state.user && state.user.isVip) return;
         const logs = typeof APP_CHANGELOG !== 'undefined' ? APP_CHANGELOG : [];
+        const activeAnn = this.getActivePhaseAnnouncementForUser ? this.getActivePhaseAnnouncementForUser() : null;
         let html = `<div class="space-y-4 font-mono text-xs">`;
+        if (activeAnn) {
+            html += `
+            <button type="button" onclick="ui.closeModal(); setTimeout(() => ui.showPhaseAnnouncementModal(false), 60);" class="min-h-[44px] w-full bg-mars-cyan/15 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase px-4 py-2.5 tracking-wider transition-all flex items-center justify-center gap-2">
+                📢 Volver a leer el Comunicado de Fase ${this.escapeHTML(activeAnn.phase || '')}
+            </button>`;
+        }
         
         if (logs.length === 0) {
             html += `<p class="text-slate-300 italic">No hay registros de versión disponibles.</p>`;
@@ -3966,7 +4097,7 @@ const ui = {
             
             if(miniLogo && co) {
                 miniLogo.classList.remove('hidden');
-                const hasApprovedLogo = co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+                const hasApprovedLogo = Boolean(co && typeof co.logo === 'string' && co.logo.trim());
                 const hudLogoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
                 if (miniLogo.dataset.src !== hudLogoSrc) {
                     miniLogo.dataset.src = hudLogoSrc;
@@ -5303,7 +5434,7 @@ const ui = {
         const bgImg = prefix + (isBack ? tierMeta.backImg : tierMeta.frontImg);
         const logoApp = prefix + 'logo.png';
 
-        const hasApprovedLogo = co.logo && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+        const hasApprovedLogo = Boolean(co && typeof co.logo === 'string' && co.logo.trim());
         const rawLogo = hasApprovedLogo ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : logoApp;
         const coLogoSrc = (rawLogo && !/^https?:|^data:|^blob:/i.test(rawLogo) && prefix) ? (prefix + rawLogo.replace(/^\/+/, '')) : rawLogo;
 

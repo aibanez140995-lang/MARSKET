@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.129) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.130) ---
 
-const APP_VERSION = "2.0.129";
+const APP_VERSION = "2.0.130";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.130",
+      date: "2026-12-07",
+      title: "Blindaje Atómico de Órbita./A3, Logos CDMON desde Coordinación y Comunicados de Fase",
+      highlights: [
+        { type: "ÓRBITA & A3", text: "Guardado atómico por artículo, edición impresa, anuncio y logo de Quién es quién en /api/orbita/save con cola secuencial, debounce de 350 ms en Estudio A3 y fusión LWW en servidor para evitar pérdidas al recargar o sobrescrituras entre pestañas." },
+        { type: "CSP", text: "Autorizado https://ll.thespacedevs.com en connect-src (.htaccess) para la consulta de próximos lanzamientos del Estudio Impreso A3." },
+        { type: "LOGOS", text: "Nuevo botón 🖼️ Logo en Coordinación (Llavero y revisión de marca) para subir imágenes PNG/JPG/WebP directamente a CDMON (SET_COMPANY_LOGO), y corrección para que el logo aprobado no desaparezca mientras haya una nueva propuesta de eslogan en curso." },
+        { type: "NOVEDADES DE FASE", text: "Nueva subpestaña 📢 Anuncio de Fase en Coordinación (Apagado / Solo TEST / Activo A–F) con plantillas editables para Fases II–V, filtrado automático según interruptores activos, guiño personalizado por rol y modal único de bienvenida para el alumnado." }
+      ]
+    },
     {
       version: "2.0.129",
       date: "2026-12-07",

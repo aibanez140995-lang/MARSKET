@@ -235,13 +235,15 @@ Object.assign(ui, {
                             <div class="mb-1 flex flex-wrap items-center gap-2">
                                 <a href="${encodeURI(co.brandApproval.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(co.brandApproval.driveUrl) : ''}
+                                ${co.brandApproval.pendingLogo && /^https?:\/\//i.test(co.brandApproval.pendingLogo) ? `<a href="${encodeURI(co.brandApproval.pendingLogo).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>↗ Abrir imagen Drive</span></a>` : ''}
                             </div>` : ''}
                             <div>
                                 <label for="coord-official-slogan-${cid}" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Slogan Oficial Aprobado (Extraído del Google Doc):</label>
                                 <input type="text" id="coord-official-slogan-${cid}" placeholder="Escribe el slogan aprobado que se fijará en el HUD..." value="${this.escapeHTML(co.brandApproval.pendingSlogan || co.slogan || '')}" class="w-full min-h-[44px] bg-black border border-mars-yellow/50 p-2.5 text-xs text-mars-yellow font-bold uppercase outline-none focus:border-mars-yellow">
                             </div>
-                            <div class="flex gap-2 mt-2">
+                            <div class="flex flex-wrap gap-2 mt-2">
                                 <button onclick="ui.resolveBrandApproval('${this.escapeHTML(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
+                                ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Subir Logo a CDMON</button>` : ''}
                                 <button onclick="ui.promptDenyBrand('${this.escapeHTML(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
                             </div>
                         </div>`;
@@ -663,6 +665,7 @@ Object.assign(ui, {
                                     <td class="py-3">
                                         <div class="flex items-center gap-2">
                                             ${state.user?.admin ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(cid)}', true)" title="Ver Carta Coleccionable y Vitrina de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🃏 Carta</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeAttr(cid)}')" title="Subir o cambiar logotipo oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🖼️ Logo</button>` : ''}
                                             ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeHTML(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeHTML(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeHTML(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
@@ -1247,7 +1250,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
             return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
         }
-        const subTab = ['league', 'medals', 'control'].includes(this.adminGamifSubTab) ? this.adminGamifSubTab : 'league';
+        const subTab = ['league', 'medals', 'control', 'announcement'].includes(this.adminGamifSubTab) ? this.adminGamifSubTab : 'league';
         const subNavHtml = `
         <div class="flex flex-wrap gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Gamificación">
             <button type="button" role="tab" aria-selected="${subTab === 'league'}"
@@ -1265,6 +1268,11 @@ Object.assign(ui, {
                 class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'control' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
                 🎛️ Control, Brent y Dividendos
             </button>
+            <button type="button" role="tab" aria-selected="${subTab === 'announcement'}"
+                onclick="ui.adminGamifSubTab = 'announcement'; ui.render();"
+                class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                📢 Anuncio de Fase
+            </button>
         </div>`;
 
         if (subTab === 'league') {
@@ -1272,6 +1280,9 @@ Object.assign(ui, {
         }
         if (subTab === 'medals') {
             return `<div class="space-y-5">${subNavHtml}${this.renderAdminGamifMedalsSubTab()}</div>`;
+        }
+        if (subTab === 'announcement') {
+            return `<div class="space-y-5">${subNavHtml}${this.renderAdminGamifAnnouncementSubTab()}</div>`;
         }
         return `
         <div class="space-y-6">
@@ -4249,7 +4260,11 @@ Object.assign(ui, {
         }
 
         if (officialSlogan) co.slogan = officialSlogan;
-        if (co.brandApproval.pendingLogo) co.logo = co.brandApproval.pendingLogo;
+        const nowBrandOk = Date.now();
+        if (co.brandApproval.pendingLogo) {
+            co.logo = co.brandApproval.pendingLogo;
+            co.logoUpdatedAt = nowBrandOk;
+        }
 
         delete co.pendingSlogan;
         delete co.pendingMission;
@@ -4258,7 +4273,6 @@ Object.assign(ui, {
         co.brandApproval.pendingLogo = null;
         co.brandApproval.pendingSlogan = "";
         co.brandApproval.feedback = "";
-        const nowBrandOk = Date.now();
         co.brandApproval.updatedAt = nowBrandOk;
         co.brandUpdatedAt = nowBrandOk;
         co.updatedAt = nowBrandOk;
@@ -6277,6 +6291,421 @@ Object.assign(ui, {
             `;
             this.showModal("CATÁLOGO OFICIAL DE SUMINISTROS (SIN I+D)", modalBody, actionButtons);
         }
+    },
+
+    modalEditStartupLogo(cid) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
+            return this.notify("Solo Coordinación puede gestionar el logotipo oficial de una startup.", "error");
+        }
+        const co = state.data?.companies?.[cid];
+        if (!co) return this.notify("Empresa no encontrada.", "error");
+        const curLogo = (typeof co.logo === 'string') ? co.logo.trim() : '';
+        const curPreview = curLogo ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(curLogo) : curLogo) : '';
+        const html = `
+            <div class="space-y-3 font-mono text-xs">
+                <p class="text-slate-300">Logotipo oficial para <strong class="text-white">${this.escapeHTML(co.name || cid)}</strong> (${this.escapeHTML(co.classGroup || 'A')}). Se sube a CDMON para cargar en todos los móviles, Cartas y PDFs sin depender de permisos de Drive.</p>
+                <div>
+                    <label for="startuplogo-file" class="text-[11px] text-amber-300 uppercase block mb-1 font-bold">Subir imagen PNG / JPG / WebP</label>
+                    <input type="file" id="startuplogo-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'startuplogo-data', 'startuplogo-preview', 'startuplogo-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
+                </div>
+                <div>
+                    <label for="startuplogo-url" class="text-[11px] text-slate-300 uppercase block mb-1">O pegar URL directa (/api/media/... o https://...)</label>
+                    <input type="url" id="startuplogo-url" value="${this.escapeAttr(curLogo && !curLogo.startsWith('data:') ? curLogo : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'startuplogo-preview')" placeholder="https://..." class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
+                </div>
+                <input type="hidden" id="startuplogo-data" value="${this.escapeAttr(curLogo && curLogo.startsWith('data:') ? curLogo : '')}">
+                <div id="startuplogo-preview" class="${curPreview ? '' : 'hidden'} bg-slate-900 p-3 border border-slate-600 rounded flex items-center justify-center">
+                    ${curPreview ? `<img src="${this.escapeAttr(curPreview)}" alt="${this.escapeAttr(co.name || cid)}" onerror="this.onerror=null;this.src='logo.png';" class="max-h-28 object-contain">` : ''}
+                </div>
+            </div>
+        `;
+        const actions = `
+            <button type="button" onclick="ui.clearStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase hover:bg-red-800">Quitar Logo</button>
+            <button type="button" onclick="ui.saveStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] px-6 py-2 bg-amber-400 text-black text-xs font-black uppercase hover:bg-white">Guardar Logo</button>
+        `;
+        this.showModal(`🖼️ Logotipo // ${co.name || cid}`, html, actions);
+    },
+
+    async saveStartupLogo(cid) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('startuplogo-data');
+        }
+        const urlVal = (document.getElementById('startuplogo-url')?.value || '').trim();
+        const dataVal = (document.getElementById('startuplogo-data')?.value || '').trim();
+        const logoUrl = urlVal || dataVal || '';
+        if (!logoUrl) {
+            return this.notify("Selecciona una imagen o pega una URL antes de guardar (o pulsa Quitar Logo).", "warning");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('set-logo-' + cid, 1500)) return;
+        const res = await state.executeAction('SET_COMPANY_LOGO', { coId: cid, logoUrl });
+        if (res && res.ok) {
+            this.closeModal();
+            this.render();
+            this.notify("✅ Logotipo oficial guardado y confirmado en el servidor.", "success");
+        } else {
+            this.notify(`❌ No se pudo guardar el logotipo: ${(res && res.error) || 'Error de servidor'}`, "error");
+        }
+    },
+
+    async clearStartupLogo(cid) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('clear-logo-' + cid, 1500)) return;
+        const res = await state.executeAction('SET_COMPANY_LOGO', { coId: cid, logoUrl: '' });
+        if (res && res.ok) {
+            this.closeModal();
+            this.render();
+            this.notify("🗑️ Logotipo oficial retirado.", "info");
+        } else {
+            this.notify(`❌ No se pudo retirar el logotipo: ${(res && res.error) || 'Error de servidor'}`, "error");
+        }
+    },
+
+    getPhaseAnnouncementPresets() {
+        return {
+            II: {
+                phase: 'II',
+                title: '¡Despega la Fase II: Prototipado, Vuelos y Competición!',
+                subtitle: 'Del papel al Banco de Pruebas: vuestro cohete empieza a competir.',
+                intro: 'Arranca la segunda fase de MARS-KET 2.0. Ya podéis validar vuestros lanzamientos reales, firmar nuevos contratos de fase y seguir vuestra evolución en el ecosistema aeroespacial.',
+                imageUrl: '',
+                highlights: [
+                    { icon: '🚀', title: 'Banco de Pruebas y Eficiencia E', text: 'Montad el prototipo en Taller y registrad vuestros vuelos con enlace de vídeo para validar vuestra eficiencia E = Altura / Coste.', requiresFeature: '' },
+                    { icon: '🤝', title: 'Contratos Comerciales Fase II', text: 'Nuevas misiones disponibles en 🚀 MI STARTUP. Revisad bien requisitos y fechas límite antes de firmar.', requiresFeature: '' },
+                    { icon: '🃏', title: 'Cartas Coleccionables de Startup', text: '¡Pulsa sobre el logo de tu empresa para abrir vuestra Carta Oficial con sus 5 barras y exportar la lámina en PDF!', requiresFeature: 'cards' },
+                    { icon: '🏅', title: '40 Medallas de Logro', text: 'Desbloquead insignias de departamento, globales, secretas y exclusivas robables a otras startups.', requiresFeature: 'medals' },
+                    { icon: '🏆', title: 'Liga Aeroespacial (IGE 0–100)', text: 'Clasificación general de toda la promoción con reparto de dividendos en €v al cierre de la Fase II.', requiresFeature: 'league' },
+                    { icon: '🛢️', title: 'Índice Energético Brent', text: 'Los precios del Catálogo B2C fluctúan Lunes, Miércoles y Viernes a las 08:00 según el barril Brent (con bloqueo de 72 h al pedir).', requiresFeature: 'brent' }
+                ],
+                roleTips: {
+                    CEO: 'Coordina los Contratos de Fase II, vigila las fechas límite y revisa que ningún departamento quede bloqueado.',
+                    TECNICO: 'En tu nueva pestaña Ingeniería tienes SUPER-MARSKET, Taller y Banco I+D. Monta el BOM antes de registrar vuelos.',
+                    FINANZAS: 'Revisa precios del catálogo antes de autorizar compras B2C, controla el saldo de tesorería y prepara el Presupuesto post-prototipo.',
+                    MARKETING: 'Prepara los mensajes comerciales de fase y coordina las campañas en Órbita. para ganar visibilidad.',
+                    OPERACIONES_IA: 'Recepciona piezas a tiempo, documenta la Bitácora IA y colabora con el Técnico en la Hoja de Taller.',
+                    AUXILIAR: 'Apoya al departamento asignado y mantén al día las entregas para evitar retrasos de fase.'
+                }
+            },
+            III: {
+                phase: 'III',
+                title: '¡Arranca la Fase III: Producción, Finanzas y Mercado B2B!',
+                subtitle: 'Consolidamos la ingeniería y ajustamos cuentas reales.',
+                intro: 'Entramos en la fase de producción y control financiero. Toca cerrar la Hoja de Taller definitiva, cuadrar los ingresos y gastos reales y optimizar vuestros recursos.',
+                imageUrl: '',
+                highlights: [
+                    { icon: '🔧', title: 'Hoja de Taller Definitiva (FYQ)', text: 'Elevad el histórico de montaje al CEO y al profesorado de Física y Química con las tolerancias y el BOM final.', requiresFeature: '' },
+                    { icon: '⚖️', title: 'Mercado Secundario B2B', text: 'Podéis vender lotes sobrantes (incluso por unidades separadas) o comprar componentes a otras startups pasando por Aduana.', requiresFeature: '' },
+                    { icon: '💰', title: 'Ingresos y Gastos Reales (ECO)', text: 'Toca cuadrar la contabilidad real en Finanzas y demostrar la rentabilidad de vuestra startup.', requiresFeature: '' },
+                    { icon: '🏆', title: 'Carrera por el IGE y Dividendos', text: 'Cada entrega, vuelo verificado y medalla sigue sumando en la Clasificación General.', requiresFeature: 'league' }
+                ],
+                roleTips: {
+                    CEO: 'Supervisa la elevación de la Hoja de Taller y firma los contratos de Fase III sin perder de vista el Dossier.',
+                    TECNICO: 'Cierra los últimos ensayos de vuelo y documenta cada ajuste mecánico en la Hoja de Taller.',
+                    FINANZAS: 'Audita el Libro Mayor, autoriza operaciones B2B rentables y presenta Ingresos-gastos reales.',
+                    MARKETING: 'Lanza las acciones promocionales de Fase III y prepara el Reportaje para Lengua.',
+                    OPERACIONES_IA: 'Verifica el montaje final junto al Técnico y registra los prompts clave en la Bitácora IA.',
+                    AUXILIAR: 'Refuerza los entregables críticos de tu área para llegar al cierre sin penalizaciones.'
+                }
+            },
+            IV: {
+                phase: 'IV',
+                title: '¡Fase IV: Validación Científica y Rumbo a la Final!',
+                subtitle: 'Última recta para pulir resultados y elegir finalista de clase.',
+                intro: 'Llegamos a la fase decisiva antes del Gran Concurso Final. Es el momento de comparar previsiones contra realidad y defender vuestro proyecto.',
+                imageUrl: '',
+                highlights: [
+                    { icon: '📊', title: 'Estudio de Variaciones (ECO)', text: 'Comparad vuestro presupuesto inicial frente al resultado real obtenido durante el proyecto.', requiresFeature: '' },
+                    { icon: '📰', title: 'Noticia Final y Dossier', text: 'Completad las últimas entregas de Lengua, Inglés y Dossier para optar a la selección final de vuestra clase.', requiresFeature: '' },
+                    { icon: '🏆', title: 'Selección de Finalistas (1 por clase)', text: 'Solo una startup por clase representará a su grupo en el Concurso Final de Fase V.', requiresFeature: '' }
+                ],
+                roleTips: {
+                    CEO: 'Asegura el cierre limpio de todos los entregables y lidera la preparación del Pitch.',
+                    TECNICO: 'Resume vuestras mejores marcas verificadas de altura y eficiencia E para la defensa técnica.',
+                    FINANZAS: 'Redacta el Estudio de Variaciones Previsión vs Realidad con datos exactos de tesorería.',
+                    MARKETING: 'Pule la identidad visual, la noticia final y el atractivo comercial del equipo.',
+                    OPERACIONES_IA: 'Cierra la Bitácora IA de abril con evidencias reales de mejora durante el proyecto.',
+                    AUXILIAR: 'Revisa que no quede ningún trámite pendiente en tu departamento.'
+                }
+            },
+            V: {
+                phase: 'V',
+                title: '¡Gran Concurso Final — Fase V!',
+                subtitle: 'Lanzamiento oficial y entrega de galardones MARS-KET 2.0.',
+                intro: 'Las startups finalistas de cada clase se miden hoy en el Concurso Final. ¡Mucha suerte a todos los equipos en el lanzamiento oficial y la defensa ante el jurado!',
+                imageUrl: '',
+                highlights: [
+                    { icon: '🚀', title: 'Lanzamiento Oficial en Vivo', text: 'Validación final de eficiencia E ante el claustro y la promoción completa.', requiresFeature: '' },
+                    { icon: '🏅', title: '6 Galardones Oficiales', text: 'MarsKet Gold, Dirección General CEO, Innovación Técnica, Excelencia Financiera, Mejor Estrategia Marketing y Excelencia Operativa e IA.', requiresFeature: '' }
+                ],
+                roleTips: {
+                    CEO: 'Defiende la visión global de la startup ante el jurado.',
+                    TECNICO: '¡Todo listo en la rampa de lanzamiento para clavar la eficiencia E!',
+                    FINANZAS: 'Ten a mano los datos clave de costes y rentabilidad para el Pitch.',
+                    MARKETING: 'Haz brillar vuestra marca e historia ante toda la promoción.',
+                    OPERACIONES_IA: 'Asegura que el prototipo y la logística de lanzamiento estén al 100 %.',
+                    AUXILIAR: 'Apoya al equipo en cada detalle de la presentación final.'
+                }
+            }
+        };
+    },
+
+    _getPhaseAnnDraft() {
+        if (!this._phaseAnnDraft) {
+            const saved = state.data?.config?.phaseAnnouncement;
+            if (saved && typeof saved === 'object') {
+                this._phaseAnnDraft = JSON.parse(JSON.stringify(saved));
+            } else {
+                const preset = this.getPhaseAnnouncementPresets().II;
+                this._phaseAnnDraft = { id: 'ANN-' + Date.now(), mode: 'off', ...JSON.parse(JSON.stringify(preset)) };
+            }
+        }
+        this._phaseAnnDraft.highlights = Array.isArray(this._phaseAnnDraft.highlights) ? this._phaseAnnDraft.highlights : [];
+        this._phaseAnnDraft.roleTips = (this._phaseAnnDraft.roleTips && typeof this._phaseAnnDraft.roleTips === 'object') ? this._phaseAnnDraft.roleTips : {};
+        return this._phaseAnnDraft;
+    },
+
+    setPhaseAnnouncementMode(mode) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const draft = this._readPhaseAnnouncementFormData(false);
+        draft.mode = ['off', 'test', 'all'].includes(mode) ? mode : 'off';
+        this._phaseAnnDraft = draft;
+        this.render();
+    },
+
+    loadPhaseAnnouncementPreset() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const ph = document.getElementById('phase-ann-preset-select')?.value || 'II';
+        const presets = this.getPhaseAnnouncementPresets();
+        const preset = presets[ph] || presets.II;
+        const curDraft = this._getPhaseAnnDraft();
+        this._phaseAnnDraft = {
+            id: curDraft.id || ('ANN-' + Date.now()),
+            mode: curDraft.mode || 'off',
+            ...JSON.parse(JSON.stringify(preset))
+        };
+        this.render();
+        this.notify(`⚡ Plantilla de Fase ${ph} cargada en el editor (recuerda pulsar Guardar).`, "info");
+    },
+
+    clearPhaseAnnouncementImage() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const draft = this._readPhaseAnnouncementFormData(false);
+        draft.imageUrl = '';
+        this._phaseAnnDraft = draft;
+        this.render();
+    },
+
+    _readPhaseAnnouncementFormData(forceNewId = false) {
+        const cur = this._getPhaseAnnDraft();
+        const getV = (id) => (document.getElementById(id)?.value ?? '').trim();
+        const highlights = [];
+        for (let i = 0; i < 6; i++) {
+            const title = getV(`phase-ann-hl-title-${i}`);
+            const text = getV(`phase-ann-hl-text-${i}`);
+            if (!title && !text) continue;
+            highlights.push({
+                icon: getV(`phase-ann-hl-icon-${i}`) || '🚀',
+                title,
+                text,
+                requiresFeature: getV(`phase-ann-hl-req-${i}`)
+            });
+        }
+        const roleTips = {};
+        ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].forEach(rk => {
+            roleTips[rk] = getV(`phase-ann-tip-${rk}`);
+        });
+        const imgUrlEl = document.getElementById('phase-ann-img-url');
+        const imgUrlInput = getV('phase-ann-img-url');
+        const imgDataInput = getV('phase-ann-img-data');
+        const resolvedImg = imgUrlEl ? (imgUrlInput || imgDataInput || '') : (cur.imageUrl || '');
+        const newId = (forceNewId || !cur.id) ? ('ANN-' + Date.now()) : cur.id;
+        return {
+            id: newId,
+            phase: getV('phase-ann-phase') || cur.phase || 'II',
+            mode: cur.mode || 'off',
+            title: getV('phase-ann-title'),
+            subtitle: getV('phase-ann-subtitle'),
+            intro: getV('phase-ann-intro'),
+            imageUrl: resolvedImg,
+            highlights,
+            roleTips,
+            updatedAt: Date.now()
+        };
+    },
+
+    async previewPhaseAnnouncementFromForm() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('phase-ann-img-data');
+        }
+        const draft = this._readPhaseAnnouncementFormData(false);
+        this._phaseAnnDraft = draft;
+        const previewRole = document.getElementById('phase-ann-preview-role')?.value || 'CEO';
+        if (typeof this.showPhaseAnnouncementModal === 'function') {
+            this.showPhaseAnnouncementModal(false, draft, previewRole);
+        }
+    },
+
+    async savePhaseAnnouncementFromForm(forceNewId = false) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('phase-ann-img-data');
+        }
+        const payload = this._readPhaseAnnouncementFormData(forceNewId);
+        if (!payload.title) {
+            return this.notify("Escribe un título para el comunicado antes de guardar.", "warning");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('save-phase-ann', 1500)) return;
+        const res = await state.saveConfigPatch({ phaseAnnouncement: payload });
+        if (res && res.ok) {
+            this._phaseAnnDraft = JSON.parse(JSON.stringify(res.data?.config?.phaseAnnouncement || payload));
+            this.render();
+            this.notify(
+                forceNewId
+                    ? "🔄 Comunicado guardado con nuevo ID: volverá a mostrarse 1 vez al alumnado."
+                    : "✅ Comunicado de Fase guardado en el servidor.",
+                "success"
+            );
+        } else {
+            this.notify(`❌ Error al guardar comunicado: ${(res && res.error) || 'Error de servidor'}`, "error");
+        }
+    },
+
+    renderAdminGamifAnnouncementSubTab() {
+        const draft = this._getPhaseAnnDraft();
+        const mode = ['off', 'test', 'all'].includes(draft.mode) ? draft.mode : 'off';
+        const curImg = draft.imageUrl ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(draft.imageUrl) : draft.imageUrl) : '';
+        const hls = Array.isArray(draft.highlights) ? draft.highlights : [];
+        const roleLabels = [
+            { key: 'CEO', label: 'CEO / Dirección General' },
+            { key: 'TECNICO', label: 'Técnico (I+D)' },
+            { key: 'FINANZAS', label: 'Finanzas & ECO' },
+            { key: 'MARKETING', label: 'Marketing & Marca' },
+            { key: 'OPERACIONES_IA', label: 'Operaciones e IA' },
+            { key: 'AUXILIAR', label: 'Auxiliar' }
+        ];
+
+        const hlRows = Array.from({ length: 6 }, (_, i) => {
+            const h = hls[i] || { icon: '🚀', title: '', text: '', requiresFeature: '' };
+            return `
+            <div class="bg-slate-950/80 border border-slate-800 p-3 rounded grid grid-cols-1 lg:grid-cols-12 gap-2 items-center">
+                <div class="lg:col-span-1">
+                    <label for="phase-ann-hl-icon-${i}" class="text-[10px] text-slate-400 uppercase block">Icono</label>
+                    <input type="text" id="phase-ann-hl-icon-${i}" value="${this.escapeAttr(h.icon || '🚀')}" maxlength="6" class="min-h-[44px] w-full bg-black border border-slate-700 text-center text-base p-1 text-white">
+                </div>
+                <div class="lg:col-span-3">
+                    <label for="phase-ann-hl-title-${i}" class="text-[10px] text-slate-400 uppercase block">Título tarjeta ${i + 1}</label>
+                    <input type="text" id="phase-ann-hl-title-${i}" value="${this.escapeAttr(h.title || '')}" placeholder="Ej. Liga Aeroespacial..." class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 py-1 text-xs text-white">
+                </div>
+                <div class="lg:col-span-5">
+                    <label for="phase-ann-hl-text-${i}" class="text-[10px] text-slate-400 uppercase block">Descripción</label>
+                    <input type="text" id="phase-ann-hl-text-${i}" value="${this.escapeAttr(h.text || '')}" placeholder="Texto breve para el alumnado..." class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 py-1 text-xs text-slate-200">
+                </div>
+                <div class="lg:col-span-3">
+                    <label for="phase-ann-hl-req-${i}" class="text-[10px] text-slate-400 uppercase block">Visibilidad</label>
+                    <select id="phase-ann-hl-req-${i}" class="min-h-[44px] w-full bg-black border border-slate-700 px-2 py-1 text-xs text-amber-300 font-mono">
+                        <option value="" ${!h.requiresFeature ? 'selected' : ''}>Mostrar siempre</option>
+                        <option value="medals" ${h.requiresFeature === 'medals' ? 'selected' : ''}>Solo si Medallas activo</option>
+                        <option value="cards" ${h.requiresFeature === 'cards' ? 'selected' : ''}>Solo si Cartas activo</option>
+                        <option value="league" ${h.requiresFeature === 'league' ? 'selected' : ''}>Solo si Liga activo</option>
+                        <option value="brent" ${h.requiresFeature === 'brent' ? 'selected' : ''}>Solo si Brent activo</option>
+                    </select>
+                </div>
+            </div>`;
+        }).join('');
+
+        return `
+        <div class="terminal-border bg-mars-card p-5 space-y-5 border-t-4 border-t-mars-magenta">
+            <div class="flex flex-wrap justify-between items-start gap-3 border-b border-mars-border pb-4">
+                <div>
+                    <h3 class="text-base font-orbitron font-black text-white uppercase">📢 Comunicado de Novedades de Fase</h3>
+                    <p class="text-xs text-slate-300 mt-1">Modal de bienvenida que aparece <strong>1 sola vez</strong> al entrar cada alumno. Oculta automáticamente las tarjetas cuyos interruptores sigan apagados.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="ui.setPhaseAnnouncementMode('off')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'off' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 text-slate-300 border-slate-700'}">⚫ Apagado</button>
+                    <button type="button" onclick="ui.setPhaseAnnouncementMode('test')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'test' ? 'bg-amber-400 text-black border-amber-300' : 'bg-slate-900 text-amber-300 border-slate-700'}">🧪 Solo TEST</button>
+                    <button type="button" onclick="ui.setPhaseAnnouncementMode('all')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'all' ? 'bg-mars-green text-black border-mars-green' : 'bg-slate-900 text-emerald-300 border-slate-700'}">🚀 Activo A–F</button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 p-3 rounded">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono text-mars-cyan font-bold uppercase">Plantillas rápidas:</span>
+                    <select id="phase-ann-preset-select" aria-label="Seleccionar plantilla de fase" class="min-h-[44px] bg-black border border-slate-700 px-3 py-1.5 text-xs text-white font-mono">
+                        <option value="II" ${draft.phase === 'II' ? 'selected' : ''}>Fase II — Prototipado, Vuelos y Liga</option>
+                        <option value="III" ${draft.phase === 'III' ? 'selected' : ''}>Fase III — Producción, Taller y B2B</option>
+                        <option value="IV" ${draft.phase === 'IV' ? 'selected' : ''}>Fase IV — Validación y Finalistas</option>
+                        <option value="V" ${draft.phase === 'V' ? 'selected' : ''}>Fase V — Gran Concurso Final</option>
+                    </select>
+                    <button type="button" onclick="ui.loadPhaseAnnouncementPreset()" class="min-h-[44px] px-4 py-2 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm transition-colors">⚡ Cargar plantilla</button>
+                </div>
+                <span class="text-[11px] font-mono text-slate-400">ID activo: ${this.escapeHTML(draft.id || 'Nuevo')}</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-3">
+                <div>
+                    <label for="phase-ann-phase" class="text-xs text-slate-300 uppercase font-bold block mb-1">Fase</label>
+                    <select id="phase-ann-phase" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-xs text-white font-mono">
+                        ${['I', 'II', 'III', 'IV', 'V'].map(p => `<option value="${p}" ${draft.phase === p ? 'selected' : ''}>Fase ${p}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="lg:col-span-3">
+                    <label for="phase-ann-title" class="text-xs text-slate-300 uppercase font-bold block mb-1">Título del comunicado</label>
+                    <input type="text" id="phase-ann-title" value="${this.escapeAttr(draft.title || '')}" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-xs text-white font-bold">
+                </div>
+                <div class="col-span-full">
+                    <label for="phase-ann-subtitle" class="text-xs text-slate-300 uppercase font-bold block mb-1">Subtítulo breve</label>
+                    <input type="text" id="phase-ann-subtitle" value="${this.escapeAttr(draft.subtitle || '')}" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-xs text-amber-300">
+                </div>
+                <div class="col-span-full">
+                    <label for="phase-ann-intro" class="text-xs text-slate-300 uppercase font-bold block mb-1">Mensaje introductorio</label>
+                    <textarea id="phase-ann-intro" rows="3" class="w-full bg-black border border-slate-700 p-2.5 text-xs text-slate-200">${this.escapeHTML(draft.intro || '')}</textarea>
+                </div>
+            </div>
+
+            <div class="bg-slate-950/70 border border-slate-800 p-3 rounded space-y-2">
+                <span class="text-xs text-amber-300 uppercase font-bold block">🖼️ Imagen opcional de cabecera</span>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'phase-ann-img-data', 'phase-ann-img-preview', 'phase-ann-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-black border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
+                    <div class="flex gap-2">
+                        <input type="url" id="phase-ann-img-url" value="${this.escapeAttr(draft.imageUrl && !String(draft.imageUrl).startsWith('data:') ? draft.imageUrl : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'phase-ann-img-preview')" placeholder="https://... o /api/media/..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
+                        ${curImg ? `<button type="button" onclick="ui.clearPhaseAnnouncementImage()" class="min-h-[44px] px-3 bg-rose-950 border border-rose-600 text-rose-200 text-xs font-bold uppercase">Quitar</button>` : ''}
+                    </div>
+                </div>
+                <input type="hidden" id="phase-ann-img-data" value="${this.escapeAttr(draft.imageUrl && String(draft.imageUrl).startsWith('data:') ? draft.imageUrl : '')}">
+                <div id="phase-ann-img-preview" class="${curImg ? '' : 'hidden'} bg-black p-2 border border-slate-700 rounded flex justify-center">
+                    ${curImg ? `<img src="${this.escapeAttr(curImg)}" alt="Cabecera anuncio" class="max-h-36 object-contain">` : ''}
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <h4 class="text-xs font-orbitron font-bold text-mars-cyan uppercase">✨ Tarjetas de Novedades (máx. 6)</h4>
+                ${hlRows}
+            </div>
+
+            <div class="space-y-2">
+                <h4 class="text-xs font-orbitron font-bold text-emerald-300 uppercase">🎯 Guiño final personalizado por rol</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    ${roleLabels.map(r => `
+                    <div class="bg-slate-950/70 border border-slate-800 p-2.5 rounded">
+                        <label for="phase-ann-tip-${r.key}" class="text-[11px] font-mono text-emerald-300 uppercase font-bold block mb-1">${r.label}</label>
+                        <input type="text" id="phase-ann-tip-${r.key}" value="${this.escapeAttr(draft.roleTips?.[r.key] || '')}" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 py-1 text-xs text-slate-200">
+                    </div>`).join('')}
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-mars-border">
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="phase-ann-preview-role" aria-label="Rol para vista previa" class="min-h-[44px] bg-black border border-slate-700 px-2.5 py-1 text-xs text-slate-200 font-mono">
+                        ${roleLabels.map(r => `<option value="${r.key}">Vista previa: ${r.label}</option>`).join('')}
+                    </select>
+                    <button type="button" onclick="ui.previewPhaseAnnouncementFromForm()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-500 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">👁️ Vista previa</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="ui.savePhaseAnnouncementFromForm(false)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded-sm">💾 Guardar Comunicado</button>
+                    <button type="button" onclick="ui.savePhaseAnnouncementFromForm(true)" class="min-h-[44px] px-5 py-2 bg-mars-magenta text-white hover:bg-white hover:text-black text-xs font-black uppercase rounded-sm">🔄 Guardar y Volver a Mostrar</button>
+                </div>
+            </div>
+        </div>`;
     }
 });
 

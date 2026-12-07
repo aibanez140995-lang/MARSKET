@@ -1,38 +1,57 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
 - **Fecha:** 2026-12-07
-- **Estado:** Tanda 2 completada ✅ (v2.0.125)
+- **Estado:** Tanda 3 completada ✅ (`v2.0.130`) — Sin bugs pendientes abiertos
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
 
 ---
 
-## Tanda 2 — Completada ✅ (2026-12-07 · v2.0.125)
+## Tanda 3 — Completada ✅ (`v2.0.130` · 2026-12-07)
 
-### 💡 Mejoras Implementadas
+### 🐛 Bugs Detectados (Sub-bloque 3A)
 
-#### M1 — Clasificación General (Liga IGE) en Coordinación (`js/ui-docente-management.js`)
-- Añadida en `🚀 Gamificación` (subpestaña `🏆 Clasificación & IGE`) la tabla de **Clasificación General** con `Promoción` por defecto y filtros rápidos `A–F` y `TEST`.
-- Muestra puesto, startup, clase, nivel, IGE, mejor `E` y medallas.
+#### Bug #1 — Noticias incorporadas en *Órbita.* Digital desaparecen al reabrir (`api/index.php`, `js/state.js`, `js/ui-orbita.js`)
+- *Problema:* `saveOrbitaToCloud('digital')` reenviaba todas las noticias juntas (publicadas + borradores) provocando fallos de tamaño/WAF (`☁️ SIN RED` + pérdida al recargar), y tanto `/api/orbita/save` como `POST /api/state` sobrescribían `$currentState['news']` sin fusión LWW. Además varias acciones llamaban a `_persistOrbitaDigital()` sin cola ni `await`.
+- *Solución:* Guardado atómico por artículo (`upsertNewsItem` / `upsertNewsItems` / `deleteNewsId`), cola secuencial en `state.saveOrbitaToCloud`, fusión LWW en servidor en `/api/orbita/save` y `POST /api/state`, sin fallback destructivo a `pushToCloud` ni ocultación de errores.
 
-#### M2 — Abrir Carta Oficial al clicar cada empresa desde la Clasificación (`js/ui-docente-management.js`)
-- Al pulsar sobre cualquier fila o en `🃏 Carta`, abre directamente su **Carta Oficial completa** (`ui.openCompanyCardModal(cid, true)`).
+#### Bug #2 — Estudio Impreso A3 con guardado masivo y falso éxito (`js/ui-print-newspaper.js`, `api/index.php`)
+- *Problema:* `_persistPrintStudio()` enviaba todas las ediciones A3 y toda la biblioteca de anuncios en cada ajuste, sin debounce y sobrescribiendo en servidor sin LWW; además `saveActivePrintEditionDraft()` mostraba éxito verde aunque fallara el servidor.
+- *Solución:* Guardado atómico por edición activa (`upsertPrintEdition`) y anuncios (`upsertPrintAd`/`upsertPrintAds`/`deletePrintAdId`), debounce ligero (`350 ms`) para ajustes rápidos y confirmación real antes de mostrar éxito.
 
-#### M3 — Sección de Medallas por Empresa en Coordinación (`js/ui-docente-management.js`)
-- Añadida en `🚀 Gamificación` la subpestaña **`🏅 Medallas y Exclusivas`** con titulares actuales de `EXC_01–05` y tabla por empresa (Total, Rol, Global, Exclusivas, Secretas).
+#### Bug #3 — Logos de *Quién es quién* con falso éxito (`js/ui-orbita.js`)
+- *Problema:* `saveRealCompanyLogo()` y `clearRealCompanyLogo()` disparaban `pushToCloud(false)` sin esperar respuesta y notificaban éxito aunque fallase la red.
+- *Solución:* Guardado atómico `setRealCompanyLogo` vía `/api/orbita/save` esperando confirmación real del servidor antes del aviso.
 
-#### M4 — Desglose transparente del IGE (`0–100`) para Coordinación (`api/gamification.php`, `api/index.php`, `js/ui-docente-management.js`, `js/ui-core.js`)
-- `coordBreakdown` calculado en servidor y servido exclusivamente a Coordinación (`igeBreakdown`), accesible desde el botón `🔍 IGE` en Clasificación y desde la Carta Oficial.
+#### Bug #4 — Bloqueo de `ll.thespacedevs.com` por CSP (`.htaccess`)
+- *Problema:* `connect-src` en `.htaccess` no incluía `https://ll.thespacedevs.com`, bloqueando la consulta de próximos lanzamientos en el Estudio A3.
+- *Solución:* Añadir `https://ll.thespacedevs.com` a `connect-src` en `.htaccess`.
 
 ---
 
-### ✅ Checklist de Cierre (Tanda 2)
+### 💡 Mejoras Aprobadas (Sub-bloque 3B)
+
+#### Mejora M1 — Gestión directa de logos de startups por Coordinación (`js/ui-docente-management.js`, `js/ui-core.js`, `api/index.php`)
+- Añadir botón `🖼️ Logo` exclusivo de Coordinación por empresa para subir PNG/JPG/WebP directamente a CDMON (`/api/media/upload` + acción atómica `SET_COMPANY_LOGO`), evitando fallos de enlaces Drive en móviles, `VIP-0000` y Cartas PDF.
+- Corregir `renderCompanyLogoHtml()` para no ocultar el logo aprobado mientras exista una nueva propuesta de eslogan en curso.
+
+#### Mejora M2 — Mensaje / Comunicado de Novedades de Fase (`config.phaseAnnouncement`)
+- Modal de bienvenida que aparece **1 sola vez** al entrar el alumno (sin colisionar con el Onboarding) con botón de cierre y opción de relectura.
+- Control en Coordinación con plantillas precargadas editables por fase (II, III, IV, V), interruptor `Apagado / Solo TEST / Activo A–F`, ocultación automática de bloques cuyos `featureFlags` sigan apagados y guiño final personalizado por rol.
+
+---
+
+### ✅ Checklist de Cierre (Tanda 3)
+- [x] Sub-bloque 3A: Persistencia atómica + LWW en *Órbita.* Digital, Estudio A3, *Quién es quién* y CSP `.htaccess`
+- [x] Sub-bloque 3B: Subida de logos por Coordinación + fix `renderCompanyLogoHtml()` + Mensaje de Novedades de Fase
+- [x] Auditoría de integridad (`node tools/audit-integrity.mjs`) en `PASS`, Tribunal Goldfish unánime y bump de versión (`v2.0.130`)
+
+---
+
+## Tanda 2 — Completada ✅ (2026-12-07)
 - [x] M1: Clasificación General (Liga IGE) en `🚀 Gamificación` de Coordinación
 - [x] M2: Clic en empresa abre su Carta Oficial completa (`openCompanyCardModal`)
-- [x] M3: Sección **🏅 Medallas y Exclusivas** por empresa y exclusivas en Coordinación
+- [x] M3: Sección **🏅 Medallas** por empresa y exclusivas en Coordinación
 - [x] M4: Desglose detallado de puntos del IGE (`0–100`) para Coordinación
-- [x] Auditoría de integridad (`node tools/audit-integrity.mjs`) en `PASS`, Tribunal Goldfish y bump de versión (`v2.0.125`)
-
----
 
 ## Tanda 1 — Completada ✅ (2026-12-07)
 - [x] Bug #1a: `Promoción` primera y por defecto en Clasificación Liga Aeroespacial

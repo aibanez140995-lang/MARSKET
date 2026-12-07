@@ -904,6 +904,7 @@ const state = {
             sourceType: item.sourceType || null,
             mktCampId: item.mktCampId || null,
             mktActId: item.mktActId || null,
+            ...(item.authorRole ? { authorRole: String(item.authorRole) } : {}),
             author: String(item.author || 'Coordinación AEE')
         };
     },
@@ -1183,6 +1184,24 @@ const state = {
             culture: Number.isFinite(Number(rawLw.culture)) ? Number(rawLw.culture) : 20,
             sanctionCap: Number.isFinite(Number(rawLw.sanctionCap)) ? Number(rawLw.sanctionCap) : 15
         };
+        if (d.config.phaseAnnouncement && typeof d.config.phaseAnnouncement === 'object' && !Array.isArray(d.config.phaseAnnouncement)) {
+            const rawAnn = d.config.phaseAnnouncement;
+            const validAnnModes = ['off', 'test', 'all'];
+            d.config.phaseAnnouncement = {
+                id: String(rawAnn.id || ''),
+                phase: ['I', 'II', 'III', 'IV', 'V'].includes(String(rawAnn.phase || '').toUpperCase()) ? String(rawAnn.phase).toUpperCase() : 'II',
+                mode: validAnnModes.includes(String(rawAnn.mode || '').toLowerCase()) ? String(rawAnn.mode).toLowerCase() : 'off',
+                title: String(rawAnn.title || ''),
+                subtitle: String(rawAnn.subtitle || ''),
+                intro: String(rawAnn.intro || ''),
+                imageUrl: String(rawAnn.imageUrl || ''),
+                highlights: Array.isArray(rawAnn.highlights) ? rawAnn.highlights : [],
+                roleTips: (rawAnn.roleTips && typeof rawAnn.roleTips === 'object' && !Array.isArray(rawAnn.roleTips)) ? rawAnn.roleTips : {},
+                updatedAt: Number(rawAnn.updatedAt) || 0
+            };
+        } else {
+            d.config.phaseAnnouncement = null;
+        }
         d.recordHistory = Array.isArray(d.recordHistory) ? d.recordHistory : [];
         d.catalog = d.catalog && d.catalog.length > 0 ? d.catalog : JSON.parse(JSON.stringify(DEFAULT_STATE.catalog));
         d.companies = d.companies || JSON.parse(JSON.stringify(DEFAULT_STATE.companies));
@@ -2414,6 +2433,13 @@ const state = {
             } else if (serverData.config?.brent) {
                 merged.config.brent = JSON.parse(JSON.stringify(serverData.config.brent));
             }
+            const localAnnTs = Number(localData.config?.phaseAnnouncement?.updatedAt) || 0;
+            const serverAnnTs = Number(serverData.config?.phaseAnnouncement?.updatedAt) || 0;
+            if (isCoordMerge && localAnnTs > serverAnnTs && localData.config.phaseAnnouncement) {
+                merged.config.phaseAnnouncement = JSON.parse(JSON.stringify(localData.config.phaseAnnouncement));
+            } else if (serverData.config?.phaseAnnouncement) {
+                merged.config.phaseAnnouncement = JSON.parse(JSON.stringify(serverData.config.phaseAnnouncement));
+            }
             const localSwTs = Number(localData.config?.subjectWeightsUpdatedAt) || 0;
             const serverSwTs = Number(serverData.config?.subjectWeightsUpdatedAt) || 0;
             if (isCoordMerge && localData.config.subjectWeights && ((localSwTs > serverSwTs) || (localSwTs === 0 && serverSwTs === 0 && localCfgTime > serverCfgTime))) {
@@ -2513,7 +2539,16 @@ const state = {
             const sBrTs = Math.max(this._parseSafeTs(sCo.brandUpdatedAt), getBrTs(sCo.brandApproval));
             const lBrTs = Math.max(this._parseSafeTs(lCo.brandUpdatedAt), getBrTs(lCo.brandApproval));
             const srcCo = (sBrTs !== lBrTs) ? (sBrTs > lBrTs ? sCo : lCo) : (lTime > sTime ? lCo : sCo);
-            targetCo.logo = srcCo.logo !== undefined ? srcCo.logo : null;
+            const sLogoTs = this._parseSafeTs(sCo.logoUpdatedAt);
+            const lLogoTs = this._parseSafeTs(lCo.logoUpdatedAt);
+            if (sLogoTs !== lLogoTs) {
+                const logoSrcCo = sLogoTs > lLogoTs ? sCo : lCo;
+                targetCo.logo = logoSrcCo.logo !== undefined ? logoSrcCo.logo : null;
+                targetCo.logoUpdatedAt = Math.max(sLogoTs, lLogoTs);
+            } else {
+                targetCo.logo = srcCo.logo !== undefined ? srcCo.logo : null;
+                if (sLogoTs > 0 || lLogoTs > 0) targetCo.logoUpdatedAt = Math.max(sLogoTs, lLogoTs);
+            }
             targetCo.slogan = srcCo.slogan || '';
             targetCo.valueProposition = srcCo.valueProposition || '';
             if (srcCo.mission !== undefined) targetCo.mission = srcCo.mission;
@@ -5419,7 +5454,7 @@ const state = {
         return res;
     },
 
-    async offloadHeavyDataUrlsToMedia(minLength = 16000) {
+    async offloadHeavyDataUrlsToMedia(minLength = 16000, targetRoots = null) {
         if (!this.user || !this.user.admin || this.user.isVip || !this.data) return 0;
         const token = (typeof this.getAuthToken === 'function' ? this.getAuthToken(this.user, this.data) : '')
             || this.user?.authToken
@@ -5430,7 +5465,7 @@ const state = {
         if (!(this._uploadedMediaUrlCache instanceof Map)) {
             this._uploadedMediaUrlCache = new Map();
         }
-        const roots = ['news', 'printEditions', 'printAdLibrary', 'catalog', 'realCompanyLogos', 'companies'];
+        const defaultRoots = ['news', 'printEditions', 'printAdLibrary', 'catalog', 'realCompanyLogos', 'companies'];
         const refs = [];
         const uniqueUrls = new Map();
 
@@ -5464,11 +5499,18 @@ const state = {
             }
         };
 
-        roots.forEach(r => {
-            if (this.data[r] && typeof this.data[r] === 'object') {
-                walk(this.data[r]);
-            }
-        });
+        if (targetRoots && typeof targetRoots === 'object' && !Array.isArray(targetRoots)) {
+            walk(targetRoots);
+        } else {
+            const roots = Array.isArray(targetRoots) ? targetRoots : defaultRoots;
+            roots.forEach(r => {
+                if (typeof r === 'string' && this.data[r] && typeof this.data[r] === 'object') {
+                    walk(this.data[r]);
+                } else if (r && typeof r === 'object') {
+                    walk(r);
+                }
+            });
+        }
         if (refs.length === 0) return 0;
 
         let replacedCount = 0;
@@ -5664,69 +5706,121 @@ const state = {
         return await this._activePushPromise;
     },
 
-    async saveOrbitaToCloud(scope = 'digital', isRetry = false) {
+    async saveOrbitaToCloud(scope = 'digital', options = null, isRetry = false) {
         if (this.user?.isVip) return { ok: false, error: 'VIP solo lectura' };
-        this.data.lastUpdated = Date.now();
-        this.saveLocalOnly();
-        this.isSyncing = true;
-        try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
-
-        try {
-            if (this.user?.admin && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
-                await this.offloadHeavyDataUrlsToMedia();
-            }
-            const body = {};
-            if (scope === 'digital' || scope === 'all') {
-                body.news = Array.isArray(this.data.news) ? this.data.news : [];
-                body.deletedNewsIds = Array.isArray(this.data.deletedNewsIds) ? this.data.deletedNewsIds : [];
-                body.orbitaConfig = (this.data.config && typeof this.data.config.orbita === 'object') ? this.data.config.orbita : {};
-            }
-            if (scope === 'print' || scope === 'all') {
-                body.printEditions = Array.isArray(this.data.printEditions) ? this.data.printEditions : [];
-                body.deletedPrintEditionIds = Array.isArray(this.data.deletedPrintEditionIds) ? this.data.deletedPrintEditionIds : [];
-                body.printAdLibrary = Array.isArray(this.data.printAdLibrary) ? this.data.printAdLibrary : [];
-                body.deletedPrintAdIds = Array.isArray(this.data.deletedPrintAdIds) ? this.data.deletedPrintAdIds : [];
-            }
-            body.expectedOrbitaUpdatedAt = Number(this.data?.config?.orbita?.updatedAt) || 0;
-            const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
-            const res = await fetch('/api/orbita/save', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
-                body: JSON.stringify(body)
-            });
-            const json = await res.json().catch(() => null);
-            if (res.ok && json && (json.ok || json.success)) {
-                if (json.orbitaUpdatedAt) {
-                    this.data.config = this.data.config || {};
-                    this.data.config.orbita = this.data.config.orbita || {};
-                    this.data.config.orbita.updatedAt = Number(json.orbitaUpdatedAt) || Date.now();
-                }
-                this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
-                this._markUnsyncedDirty(false);
-                this.isCloudOnline = true;
-                this.consecutiveNetworkFailures = 0;
-                this.saveLocalOnly();
-                return { ok: true };
-            }
-            if (res.status === 409 && !isRetry) {
-                await this.fetchFromCloud(true);
-                return await this.saveOrbitaToCloud(scope, true);
-            }
-            if (res.status === 404) {
-                const pushed = await this.pushToCloud(false);
-                return { ok: Boolean(pushed), error: pushed ? null : 'Servidor no alcanzable (guardado solo en local)' };
-            }
-            this._markUnsyncedDirty(true);
-            return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
-        } catch (err) {
-            const pushed = await this.pushToCloud(false);
-            if (pushed) return { ok: true };
-            this._hasUnsyncedChanges = true;
-            return { ok: false, error: 'Sin conexión con el servidor (guardado en local)' };
-        } finally {
-            this.isSyncing = false;
-            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        let opts = options;
+        let retryFlag = Boolean(isRetry);
+        if (typeof options === 'boolean') {
+            retryFlag = options;
+            opts = null;
         }
+
+        const runSave = async (attemptRetry = false) => {
+            this.data.lastUpdated = Date.now();
+            this.saveLocalOnly();
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+
+            try {
+                const atomicKeys = [
+                    'upsertNewsItem', 'upsertNewsItems', 'deleteNewsId',
+                    'upsertPrintEdition', 'deletePrintEditionId',
+                    'upsertPrintAd', 'upsertPrintAds', 'deletePrintAdId',
+                    'setRealCompanyLogo'
+                ];
+                const hasAtomic = Boolean(opts && typeof opts === 'object' && atomicKeys.some(k => opts[k] !== undefined && opts[k] !== null));
+                const body = {};
+
+                if (hasAtomic) {
+                    atomicKeys.forEach(k => {
+                        if (opts[k] !== undefined && opts[k] !== null) {
+                            body[k] = opts[k];
+                        }
+                    });
+                    if (opts.orbitaConfig && typeof opts.orbitaConfig === 'object') {
+                        body.orbitaConfig = opts.orbitaConfig;
+                    }
+                    if (this.user?.admin && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
+                        await this.offloadHeavyDataUrlsToMedia(16000, body);
+                    }
+                } else {
+                    if (this.user?.admin && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
+                        await this.offloadHeavyDataUrlsToMedia();
+                    }
+                    if (scope === 'digital' || scope === 'all') {
+                        body.news = Array.isArray(this.data.news) ? this.data.news : [];
+                        body.deletedNewsIds = Array.isArray(this.data.deletedNewsIds) ? this.data.deletedNewsIds : [];
+                        body.orbitaConfig = (this.data.config && typeof this.data.config.orbita === 'object') ? this.data.config.orbita : {};
+                    }
+                    if (scope === 'print' || scope === 'all') {
+                        body.printEditions = Array.isArray(this.data.printEditions) ? this.data.printEditions : [];
+                        body.deletedPrintEditionIds = Array.isArray(this.data.deletedPrintEditionIds) ? this.data.deletedPrintEditionIds : [];
+                        body.printAdLibrary = Array.isArray(this.data.printAdLibrary) ? this.data.printAdLibrary : [];
+                        body.deletedPrintAdIds = Array.isArray(this.data.deletedPrintAdIds) ? this.data.deletedPrintAdIds : [];
+                    }
+                    body.expectedOrbitaUpdatedAt = Number(this.data?.config?.orbita?.updatedAt) || 0;
+                }
+
+                const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+                const res = await fetch('/api/orbita/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                    body: JSON.stringify(body)
+                });
+                const json = await res.json().catch(() => null);
+                if (res.ok && json && (json.ok || json.success)) {
+                    if (json.orbitaUpdatedAt) {
+                        this.data.config = this.data.config || {};
+                        this.data.config.orbita = this.data.config.orbita || {};
+                        this.data.config.orbita.updatedAt = Number(json.orbitaUpdatedAt) || Date.now();
+                    }
+                    if (json.realCompanyLogosUpdatedAt) {
+                        this.data.realCompanyLogosUpdatedAt = Math.max(
+                            Number(this.data.realCompanyLogosUpdatedAt) || 0,
+                            Number(json.realCompanyLogosUpdatedAt) || 0
+                        );
+                    }
+                    if (body.setRealCompanyLogo && body.setRealCompanyLogo.presetId) {
+                        const rPid = String(body.setRealCompanyLogo.presetId);
+                        const rUrl = (json.savedRealLogoUrl !== undefined) ? String(json.savedRealLogoUrl) : String(body.setRealCompanyLogo.url || '');
+                        this.data.realCompanyLogos = this.data.realCompanyLogos || {};
+                        this.data.realCompanyLogos[rPid] = rUrl;
+                    }
+                    this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
+                    if (!this._pushDirty) {
+                        this._markUnsyncedDirty(false);
+                    }
+                    this.isCloudOnline = true;
+                    this.consecutiveNetworkFailures = 0;
+                    this.saveLocalOnly();
+                    return { ok: true, data: json };
+                }
+                if (res.status === 409 && !attemptRetry) {
+                    await this.fetchFromCloud(true);
+                    return await runSave(true);
+                }
+                const errDetail = (json && (json.message || json.error)) || `HTTP ${res.status}`;
+                console.warn('[OrbitaSave] Respuesta no OK del servidor:', res.status, errDetail);
+                this._markUnsyncedDirty(true);
+                return { ok: false, error: errDetail };
+            } catch (err) {
+                console.warn('[OrbitaSave] Error guardando en servidor:', err);
+                const errMsg = (err && err.message) ? err.message : 'Error de red';
+                this._markUnsyncedDirty(true);
+                return { ok: false, error: errMsg };
+            } finally {
+                this.isSyncing = false;
+                try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            }
+        };
+
+        if (retryFlag) {
+            return await runSave(true);
+        }
+        const prevQueue = this._orbitaSaveQueue || Promise.resolve();
+        const nextPromise = prevQueue.catch(() => null).then(() => runSave(false));
+        this._orbitaSaveQueue = nextPromise;
+        return await nextPromise;
     },
 
     async saveFeatureFlags(featureFlags) {

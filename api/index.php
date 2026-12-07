@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.129
+// Versión: v2.0.130
 
 declare(strict_types=1);
 
@@ -664,6 +664,55 @@ function parseMadridDateMsServer(string $isoStr): int {
     }
 }
 
+function mergeOrbitaCollectionLWWServer(array $existing, array $incoming, array $tombstoneSet): array {
+    $existingById = [];
+    foreach ($existing as $item) {
+        if (!is_array($item) || empty($item['id'])) continue;
+        $id = (string)$item['id'];
+        if (isset($tombstoneSet[$id])) continue;
+        $existingById[$id] = $item;
+    }
+
+    $newFront = [];
+    foreach ($incoming as $inc) {
+        if (!is_array($inc) || empty($inc['id'])) continue;
+        $id = (string)$inc['id'];
+        if (isset($tombstoneSet[$id])) continue;
+
+        $incTs = max(
+            parseMsTimestamp($inc['updatedAt'] ?? 0),
+            parseMsTimestamp($inc['publishedAt'] ?? 0),
+            parseMsTimestamp($inc['createdAt'] ?? 0)
+        );
+
+        if (isset($existingById[$id])) {
+            $prev = $existingById[$id];
+            $prevTs = max(
+                parseMsTimestamp($prev['updatedAt'] ?? 0),
+                parseMsTimestamp($prev['publishedAt'] ?? 0),
+                parseMsTimestamp($prev['createdAt'] ?? 0)
+            );
+            if ($incTs >= $prevTs) {
+                $existingById[$id] = $inc;
+            }
+        } elseif (isset($newFront[$id])) {
+            $prevNew = $newFront[$id];
+            $prevNewTs = max(
+                parseMsTimestamp($prevNew['updatedAt'] ?? 0),
+                parseMsTimestamp($prevNew['publishedAt'] ?? 0),
+                parseMsTimestamp($prevNew['createdAt'] ?? 0)
+            );
+            if ($incTs >= $prevNewTs) {
+                $newFront[$id] = $inc;
+            }
+        } else {
+            $newFront[$id] = $inc;
+        }
+    }
+
+    return array_values(array_merge(array_values($newFront), array_values($existingById)));
+}
+
 function isDeliverableUnlockedServer(string $docKey, array $co, array $config, int $nowMs): bool {
     if (!empty($co['unlockAllContracts'])) return true;
     $existing = $co['deliverables'][$docKey] ?? null;
@@ -1160,9 +1209,16 @@ function reconcileCompanyFromStateToCompanyState(
     if ($sBrandTs > $lBrandTs) {
         if (isset($sCo['brandApproval'])) $co['brandApproval'] = $sCo['brandApproval'];
         if (isset($sCo['brandStatus'])) $co['brandStatus'] = $sCo['brandStatus'];
-        if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
         if (array_key_exists('slogan', $sCo)) $co['slogan'] = $sCo['slogan'];
         $co['brandUpdatedAt'] = $sBrandTs;
+    }
+    $sLogoTs = (int)($sCo['logoUpdatedAt'] ?? 0);
+    $lLogoTs = (int)($co['logoUpdatedAt'] ?? 0);
+    if ($sLogoTs > $lLogoTs) {
+        if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
+        $co['logoUpdatedAt'] = $sLogoTs;
+    } elseif ($sLogoTs === 0 && $lLogoTs === 0 && $sBrandTs > $lBrandTs) {
+        if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
     }
 
     if (!empty($sCo['inactivityReports']) && is_array($sCo['inactivityReports'])) {
@@ -1346,6 +1402,31 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
     }
     if (!$includeTeacherPrivate) {
         unset($state['securityIncidents']);
+        if (isset($state['config']['phaseAnnouncement']) && is_array($state['config']['phaseAnnouncement'])) {
+            $ann = $state['config']['phaseAnnouncement'];
+            $annMode = strtolower(trim((string)($ann['mode'] ?? 'off')));
+            $viewerCid = trim((string)($viewerCompanyId ?? ''));
+            $viewerCo = ($viewerCid !== '' && is_array($state['companies'] ?? null) && isset($state['companies'][$viewerCid]) && is_array($state['companies'][$viewerCid]))
+                ? $state['companies'][$viewerCid]
+                : null;
+            $isViewerTest = ($viewerCo !== null) && (
+                function_exists('isTestCompanyArr')
+                    ? isTestCompanyArr($viewerCo, $viewerCid)
+                    : ($viewerCid === 'sandbox_master' || $viewerCid === 'sandbox_student' || strtoupper((string)($viewerCo['classGroup'] ?? '')) === 'TEST' || !empty($viewerCo['isTestCompany']))
+            );
+            if ($viewerCid === '' || $annMode === 'off' || ($annMode === 'test' && !$isViewerTest)) {
+                unset($state['config']['phaseAnnouncement']);
+            } elseif (isset($ann['highlights']) && is_array($ann['highlights'])) {
+                $ff = is_array($state['config']['featureFlags'] ?? null) ? $state['config']['featureFlags'] : [];
+                $state['config']['phaseAnnouncement']['highlights'] = array_values(array_filter($ann['highlights'], function ($h) use ($ff, $isViewerTest) {
+                    if (!is_array($h)) return false;
+                    $req = strtolower(trim((string)($h['requiresFeature'] ?? '')));
+                    if ($req === '') return true;
+                    $fMode = strtolower(trim((string)($ff[$req] ?? 'off')));
+                    return ($fMode === 'all') || ($fMode === 'test' && $isViewerTest);
+                }));
+            }
+        }
     }
     if (isset($state['finalContest']) && is_array($state['finalContest'])) {
         $state['finalContest'] = redactFinalContestForClient($state['finalContest'], $includeContestDraft);
@@ -2042,14 +2123,26 @@ try {
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
 
+        $hasAtomicOp = isset($body['upsertNewsItem'])
+            || isset($body['upsertNewsItems'])
+            || isset($body['deleteNewsId'])
+            || isset($body['upsertPrintEdition'])
+            || isset($body['deletePrintEditionId'])
+            || isset($body['upsertPrintAd'])
+            || isset($body['upsertPrintAds'])
+            || isset($body['deletePrintAdId'])
+            || isset($body['setRealCompanyLogo']);
+
         $expectedOrbitaUpd = (int)($body['expectedOrbitaUpdatedAt'] ?? 0);
         $serverOrbitaUpd = (int)($currentState['config']['orbita']['updatedAt'] ?? 0);
-        if ($expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
+        if (!$hasAtomicOp && $expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
             rollbackQuietly($pdo);
             http_response_code(409);
             echo json_encode(['error' => 'ORBITA_CONFLICT', 'message' => 'Órbita fue actualizada desde otro dispositivo. Recarga antes de guardar.', 'orbitaUpdatedAt' => $serverOrbitaUpd], JSON_UNESCAPED_UNICODE);
             exit;
         }
+
+        $nowMs = (int)round(microtime(true) * 1000);
 
         if ($isLenOrbDraftOnly) {
             // Modo borrador seguro para LEN: no borra noticias publicadas ni modifica configuración/ediciones impresas
@@ -2061,18 +2154,31 @@ try {
                 }
             }
             $delNewsSet = array_flip(is_array($currentState['deletedNewsIds'] ?? null) ? $currentState['deletedNewsIds'] : []);
-            $incNews = is_array($body['news'] ?? null) ? $body['news'] : [];
+            $incNews = [];
+            if (isset($body['upsertNewsItem']) && is_array($body['upsertNewsItem'])) {
+                $incNews[] = $body['upsertNewsItem'];
+            }
+            if (isset($body['upsertNewsItems']) && is_array($body['upsertNewsItems'])) {
+                foreach ($body['upsertNewsItems'] as $uiIt) {
+                    if (is_array($uiIt)) $incNews[] = $uiIt;
+                }
+            }
+            if (isset($body['news']) && is_array($body['news'])) {
+                foreach ($body['news'] as $nIt) {
+                    if (is_array($nIt)) $incNews[] = $nIt;
+                }
+            }
             $addedOrUpdatedDrafts = [];
             foreach ($incNews as $it) {
                 if (!is_array($it) || empty($it['id'])) continue;
                 $nid = (string)$it['id'];
                 if (isset($delNewsSet[$nid])) continue;
                 $prev = $existingById[$nid] ?? null;
-                if ($prev && strtoupper((string)($prev['status'] ?? '')) === 'PUBLISHED') {
-                    // LEN no puede alterar noticias ya publicadas
+                if ($prev && strtoupper((string)($prev['status'] ?? 'PUBLISHED')) !== 'DRAFT') {
+                    // LEN no puede alterar noticias ya publicadas o sin estado borrador explícito
                     continue;
                 }
-                if ($prev && strtoupper((string)($prev['authorRole'] ?? 'LEN')) !== 'LEN') {
+                if ($prev && strtoupper((string)($prev['authorRole'] ?? '')) !== 'LEN') {
                     // LEN no puede sobrescribir borradores creados por otros roles/coordinación
                     continue;
                 }
@@ -2098,54 +2204,126 @@ try {
             $currentState['news'] = $mergedNews;
             unset($currentState['officialNews']);
         } else {
-            if (isset($body['deletedNewsIds']) && is_array($body['deletedNewsIds'])) {
+            $delNewsId = trim((string)($body['deleteNewsId'] ?? ''));
+            if ($delNewsId !== '' || (isset($body['deletedNewsIds']) && is_array($body['deletedNewsIds']))) {
                 $currTomb = is_array($currentState['deletedNewsIds'] ?? null) ? $currentState['deletedNewsIds'] : [];
-                $mergedTomb = array_values(array_unique(array_map('strval', array_merge($currTomb, $body['deletedNewsIds']))));
+                $incTomb = is_array($body['deletedNewsIds'] ?? null) ? $body['deletedNewsIds'] : [];
+                if ($delNewsId !== '') $incTomb[] = $delNewsId;
+                $mergedTomb = array_values(array_unique(array_map('strval', array_merge($currTomb, $incTomb))));
                 $currentState['deletedNewsIds'] = $mergedTomb;
                 $currentState['deletedOfficialNewsIds'] = $mergedTomb;
             }
+            $incNews = [];
+            if (isset($body['upsertNewsItem']) && is_array($body['upsertNewsItem'])) {
+                $incNews[] = $body['upsertNewsItem'];
+            }
+            if (isset($body['upsertNewsItems']) && is_array($body['upsertNewsItems'])) {
+                foreach ($body['upsertNewsItems'] as $uiIt) {
+                    if (is_array($uiIt)) $incNews[] = $uiIt;
+                }
+            }
             if (isset($body['news']) && is_array($body['news'])) {
+                foreach ($body['news'] as $nIt) {
+                    if (is_array($nIt)) $incNews[] = $nIt;
+                }
+            }
+            if (!empty($incNews) || $delNewsId !== '' || isset($body['deletedNewsIds'])) {
                 $delNewsSet = array_flip(is_array($currentState['deletedNewsIds'] ?? null) ? $currentState['deletedNewsIds'] : []);
-                $currentState['news'] = array_values(array_filter($body['news'], function ($it) use ($delNewsSet) {
-                    return is_array($it) && !empty($it['id']) && !isset($delNewsSet[(string)$it['id']]);
-                }));
+                $existingNews = is_array($currentState['news'] ?? null) ? $currentState['news'] : [];
+                $currentState['news'] = mergeOrbitaCollectionLWWServer($existingNews, $incNews, $delNewsSet);
                 unset($currentState['officialNews']);
             }
             if (isset($body['orbitaConfig']) && is_array($body['orbitaConfig'])) {
                 if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
-                $currentState['config']['orbita'] = $body['orbitaConfig'];
+                $prevOrbCfg = (isset($currentState['config']['orbita']) && is_array($currentState['config']['orbita'])) ? $currentState['config']['orbita'] : [];
+                $mergedOrbCfg = array_merge($prevOrbCfg, $body['orbitaConfig']);
+                if (isset($prevOrbCfg['currentEditionNumber']) || isset($body['orbitaConfig']['currentEditionNumber'])) {
+                    $mergedOrbCfg['currentEditionNumber'] = max(
+                        (int)($prevOrbCfg['currentEditionNumber'] ?? 0),
+                        (int)($body['orbitaConfig']['currentEditionNumber'] ?? 0)
+                    );
+                }
+                $currentState['config']['orbita'] = $mergedOrbCfg;
             }
-            if (isset($body['deletedPrintEditionIds']) && is_array($body['deletedPrintEditionIds'])) {
+            $delPrintId = trim((string)($body['deletePrintEditionId'] ?? ''));
+            if ($delPrintId !== '' || (isset($body['deletedPrintEditionIds']) && is_array($body['deletedPrintEditionIds']))) {
                 $currPt = is_array($currentState['deletedPrintEditionIds'] ?? null) ? $currentState['deletedPrintEditionIds'] : [];
-                $currentState['deletedPrintEditionIds'] = array_values(array_unique(array_map('strval', array_merge($currPt, $body['deletedPrintEditionIds']))));
+                $incPt = is_array($body['deletedPrintEditionIds'] ?? null) ? $body['deletedPrintEditionIds'] : [];
+                if ($delPrintId !== '') $incPt[] = $delPrintId;
+                $currentState['deletedPrintEditionIds'] = array_values(array_unique(array_map('strval', array_merge($currPt, $incPt))));
+            }
+            $incEditions = [];
+            if (isset($body['upsertPrintEdition']) && is_array($body['upsertPrintEdition'])) {
+                $incEditions[] = $body['upsertPrintEdition'];
             }
             if (isset($body['printEditions']) && is_array($body['printEditions'])) {
-                $delPrintSet = array_flip(is_array($currentState['deletedPrintEditionIds'] ?? null) ? $currentState['deletedPrintEditionIds'] : []);
-                $currentState['printEditions'] = array_values(array_filter($body['printEditions'], function ($pe) use ($delPrintSet) {
-                    return is_array($pe) && !empty($pe['id']) && !isset($delPrintSet[(string)$pe['id']]);
-                }));
+                foreach ($body['printEditions'] as $pe) {
+                    if (is_array($pe)) $incEditions[] = $pe;
+                }
             }
-            if (isset($body['deletedPrintAdIds']) && is_array($body['deletedPrintAdIds'])) {
+            if (!empty($incEditions) || $delPrintId !== '' || isset($body['deletedPrintEditionIds'])) {
+                $delPrintSet = array_flip(is_array($currentState['deletedPrintEditionIds'] ?? null) ? $currentState['deletedPrintEditionIds'] : []);
+                $existingEditions = is_array($currentState['printEditions'] ?? null) ? $currentState['printEditions'] : [];
+                $currentState['printEditions'] = mergeOrbitaCollectionLWWServer($existingEditions, $incEditions, $delPrintSet);
+            }
+            $delAdId = trim((string)($body['deletePrintAdId'] ?? ''));
+            if ($delAdId !== '' || (isset($body['deletedPrintAdIds']) && is_array($body['deletedPrintAdIds']))) {
                 $currAdTomb = is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : [];
-                $mergedAdTomb = array_values(array_unique(array_map('strval', array_merge($currAdTomb, $body['deletedPrintAdIds']))));
+                $incAdTomb = is_array($body['deletedPrintAdIds'] ?? null) ? $body['deletedPrintAdIds'] : [];
+                if ($delAdId !== '') $incAdTomb[] = $delAdId;
+                $mergedAdTomb = array_values(array_unique(array_map('strval', array_merge($currAdTomb, $incAdTomb))));
                 $currentState['deletedPrintAdIds'] = $mergedAdTomb;
-                if (isset($currentState['printAdLibrary']) && is_array($currentState['printAdLibrary'])) {
-                    $delAdSet = array_flip($mergedAdTomb);
-                    $currentState['printAdLibrary'] = array_values(array_filter($currentState['printAdLibrary'], function ($ad) use ($delAdSet) {
-                        return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
-                    }));
+            }
+            $incAds = [];
+            if (isset($body['upsertPrintAd']) && is_array($body['upsertPrintAd'])) {
+                $incAds[] = $body['upsertPrintAd'];
+            }
+            if (isset($body['upsertPrintAds']) && is_array($body['upsertPrintAds'])) {
+                foreach ($body['upsertPrintAds'] as $pa) {
+                    if (is_array($pa)) $incAds[] = $pa;
                 }
             }
             if (isset($body['printAdLibrary']) && is_array($body['printAdLibrary'])) {
-                $mergedAdTomb = is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : [];
-                $delAdSet = array_flip($mergedAdTomb);
-                $currentState['printAdLibrary'] = array_values(array_filter($body['printAdLibrary'], function ($ad) use ($delAdSet) {
-                    return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
-                }));
+                foreach ($body['printAdLibrary'] as $pa) {
+                    if (is_array($pa)) $incAds[] = $pa;
+                }
+            }
+            if (!empty($incAds) || $delAdId !== '' || isset($body['deletedPrintAdIds'])) {
+                $delAdSet = array_flip(is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : []);
+                $existingAds = is_array($currentState['printAdLibrary'] ?? null) ? $currentState['printAdLibrary'] : [];
+                $currentState['printAdLibrary'] = mergeOrbitaCollectionLWWServer($existingAds, $incAds, $delAdSet);
+            }
+            $savedRealLogoPresetId = null;
+            $savedRealLogoUrl = null;
+            if (isset($body['setRealCompanyLogo']) && is_array($body['setRealCompanyLogo'])) {
+                $presetId = trim((string)($body['setRealCompanyLogo']['presetId'] ?? ''));
+                if ($presetId !== '' && strlen($presetId) <= 80) {
+                    $logoVal = trim((string)($body['setRealCompanyLogo']['url'] ?? ''));
+                    if ($logoVal !== '') {
+                        if (stripos($logoVal, 'data:image/') === 0) {
+                            $extRealLogo = saveDataUrlToMediaFile($logoVal, 0);
+                            if ($extRealLogo) $logoVal = $extRealLogo;
+                        }
+                        $isValidRealMedia = (bool)preg_match('#^/api/media/[a-f0-9]{16,40}\.(webp|jpg|jpeg|png|gif)$#i', $logoVal);
+                        $isValidRealHttps = (bool)preg_match('/^https:\/\/\S+$/i', $logoVal);
+                        if (strlen($logoVal) > 500 || (!$isValidRealMedia && !$isValidRealHttps)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_LOGO_URL', 'message' => 'URL de logotipo inválida.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    }
+                    if (!isset($currentState['realCompanyLogos']) || !is_array($currentState['realCompanyLogos'])) {
+                        $currentState['realCompanyLogos'] = [];
+                    }
+                    $currentState['realCompanyLogos'][$presetId] = $logoVal;
+                    $currentState['realCompanyLogosUpdatedAt'] = $nowMs;
+                    $savedRealLogoPresetId = $presetId;
+                    $savedRealLogoUrl = $logoVal;
+                }
             }
         }
 
-        $nowMs = (int)round(microtime(true) * 1000);
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
         if (!isset($currentState['config']['orbita']) || !is_array($currentState['config']['orbita'])) $currentState['config']['orbita'] = [];
         $currentState['config']['orbita']['updatedAt'] = $nowMs;
@@ -2236,13 +2414,19 @@ try {
 
         header('Cache-Control: private, no-cache');
         header('Vary: X-Marsket-Auth');
-        echo json_encode([
+        $orbResp = [
             'success' => true,
             'ok' => true,
             'version' => $currentState['version'],
             'sharedUpdatedAt' => $nowMs,
-            'orbitaUpdatedAt' => $nowMs
-        ], JSON_UNESCAPED_UNICODE);
+            'orbitaUpdatedAt' => $nowMs,
+            'realCompanyLogosUpdatedAt' => (int)($currentState['realCompanyLogosUpdatedAt'] ?? 0)
+        ];
+        if (!empty($savedRealLogoPresetId)) {
+            $orbResp['savedRealLogoPresetId'] = $savedRealLogoPresetId;
+            $orbResp['savedRealLogoUrl'] = $savedRealLogoUrl;
+        }
+        echo json_encode($orbResp, JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -2763,6 +2947,84 @@ try {
             }
             $currentState['config']['subjectWeights'] = $cleanWeights;
             $currentState['config']['subjectWeightsUpdatedAt'] = $nowMs;
+        }
+
+        if (isset($patch['phaseAnnouncement']) && is_array($patch['phaseAnnouncement'])) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede configurar el comunicado de fase.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $subStrSafe = function (string $s, int $len): string {
+                return function_exists('mb_substr') ? mb_substr($s, 0, $len, 'UTF-8') : substr($s, 0, $len);
+            };
+            $rawAnn = $patch['phaseAnnouncement'];
+            $annId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($rawAnn['id'] ?? ''));
+            if ($annId === '') $annId = 'ANN-' . $nowMs;
+            $annId = $subStrSafe($annId, 64);
+
+            $annPhase = strtoupper(trim((string)($rawAnn['phase'] ?? 'II')));
+            if (!in_array($annPhase, ['I', 'II', 'III', 'IV', 'V'], true)) $annPhase = 'II';
+
+            $annMode = strtolower(trim((string)($rawAnn['mode'] ?? 'off')));
+            if (!in_array($annMode, ['off', 'test', 'all'], true)) $annMode = 'off';
+
+            $annTitle = $subStrSafe(trim((string)($rawAnn['title'] ?? '')), 140);
+            $annSubtitle = $subStrSafe(trim((string)($rawAnn['subtitle'] ?? '')), 220);
+            $annIntro = $subStrSafe(trim((string)($rawAnn['intro'] ?? '')), 1200);
+
+            $annImg = trim((string)($rawAnn['imageUrl'] ?? ''));
+            if ($annImg !== '' && stripos($annImg, 'data:image/') === 0) {
+                $extImg = saveDataUrlToMediaFile($annImg, 0);
+                $annImg = $extImg ?: '';
+            }
+            $isAnnMedia = (bool)preg_match('#^/api/media/[a-f0-9]{16,40}\.(webp|jpg|jpeg|png|gif)$#i', $annImg);
+            $isAnnHttps = (bool)preg_match('/^https:\/\/\S+$/i', $annImg);
+            if ($annImg !== '' && (!$isAnnMedia && !$isAnnHttps)) {
+                $annImg = '';
+            }
+            $annImg = $subStrSafe($annImg, 500);
+
+            $cleanHighlights = [];
+            $validReqFeatures = ['', 'medals', 'cards', 'league', 'brent'];
+            if (isset($rawAnn['highlights']) && is_array($rawAnn['highlights'])) {
+                foreach ($rawAnn['highlights'] as $hItem) {
+                    if (!is_array($hItem)) continue;
+                    $hTitle = $subStrSafe(trim((string)($hItem['title'] ?? '')), 100);
+                    $hText = $subStrSafe(trim((string)($hItem['text'] ?? '')), 320);
+                    if ($hTitle === '' && $hText === '') continue;
+                    $hIcon = $subStrSafe(trim((string)($hItem['icon'] ?? '🚀')), 8);
+                    $hReq = strtolower(trim((string)($hItem['requiresFeature'] ?? '')));
+                    if (!in_array($hReq, $validReqFeatures, true)) $hReq = '';
+                    $cleanHighlights[] = [
+                        'icon' => $hIcon !== '' ? $hIcon : '🚀',
+                        'title' => $hTitle,
+                        'text' => $hText,
+                        'requiresFeature' => $hReq
+                    ];
+                    if (count($cleanHighlights) >= 8) break;
+                }
+            }
+
+            $cleanRoleTips = [];
+            $rawTips = is_array($rawAnn['roleTips'] ?? null) ? $rawAnn['roleTips'] : [];
+            foreach (['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'] as $rk) {
+                $cleanRoleTips[$rk] = $subStrSafe(trim((string)($rawTips[$rk] ?? '')), 320);
+            }
+
+            $currentState['config']['phaseAnnouncement'] = [
+                'id' => $annId,
+                'phase' => $annPhase,
+                'mode' => $annMode,
+                'title' => $annTitle,
+                'subtitle' => $annSubtitle,
+                'intro' => $annIntro,
+                'imageUrl' => $annImg,
+                'highlights' => $cleanHighlights,
+                'roleTips' => $cleanRoleTips,
+                'updatedAt' => $nowMs
+            ];
         }
 
         $currentState['config']['updatedAt'] = $nowMs;
@@ -4075,34 +4337,42 @@ try {
                         $payload['realCompanyLogosUpdatedAt'] = $currentState['realCompanyLogosUpdatedAt'];
                     }
                 } else {
+                    $currLogoTs = (int)($currentState['realCompanyLogosUpdatedAt'] ?? 0);
+                    $incLogoTs = (int)($payload['realCompanyLogosUpdatedAt'] ?? 0);
                     $currLogos = (isset($currentState['realCompanyLogos']) && is_array($currentState['realCompanyLogos'])) ? $currentState['realCompanyLogos'] : [];
-                    $incLogos = (isset($payload['realCompanyLogos']) && is_array($payload['realCompanyLogos'])) ? $payload['realCompanyLogos'] : [];
-                    $mergedLogos = $currLogos;
-                    foreach ($incLogos as $k => $v) {
-                        $kStr = (string)$k;
-                        $vStr = is_string($v) ? trim($v) : '';
-                        if ($vStr === '') {
-                            $mergedLogos[$kStr] = '';
-                        } else {
-                            $mergedLogos[$kStr] = $vStr;
+                    if ($currLogoTs > $incLogoTs) {
+                        $payload['realCompanyLogos'] = $currLogos;
+                        $payload['realCompanyLogosUpdatedAt'] = $currLogoTs;
+                    } else {
+                        $incLogos = (isset($payload['realCompanyLogos']) && is_array($payload['realCompanyLogos'])) ? $payload['realCompanyLogos'] : [];
+                        $mergedLogos = $currLogos;
+                        foreach ($incLogos as $k => $v) {
+                            $kStr = (string)$k;
+                            $vStr = is_string($v) ? trim($v) : '';
+                            if ($vStr === '') {
+                                $mergedLogos[$kStr] = '';
+                            } else {
+                                $mergedLogos[$kStr] = $vStr;
+                            }
                         }
+                        $payload['realCompanyLogos'] = $mergedLogos;
+                        $payload['realCompanyLogosUpdatedAt'] = max($currLogoTs, $incLogoTs);
                     }
-                    $payload['realCompanyLogos'] = $mergedLogos;
-                    $payload['realCompanyLogosUpdatedAt'] = max(
-                        (int)($currentState['realCompanyLogosUpdatedAt'] ?? 0),
-                        (int)($payload['realCompanyLogosUpdatedAt'] ?? 0)
-                    );
                     if (isset($payload['printEditions']) && is_array($payload['printEditions'])) {
                         $delPrintSet = array_flip($mergedPrintTomb);
-                        $payload['printEditions'] = array_values(array_filter($payload['printEditions'], function ($pe) use ($delPrintSet) {
-                            return is_array($pe) && !empty($pe['id']) && !isset($delPrintSet[(string)$pe['id']]);
-                        }));
+                        $payload['printEditions'] = mergeOrbitaCollectionLWWServer(
+                            is_array($currentState['printEditions'] ?? null) ? $currentState['printEditions'] : [],
+                            $payload['printEditions'],
+                            $delPrintSet
+                        );
                     }
                     if (isset($payload['printAdLibrary']) && is_array($payload['printAdLibrary'])) {
                         $delAdSet = array_flip($mergedAdTomb);
-                        $payload['printAdLibrary'] = array_values(array_filter($payload['printAdLibrary'], function ($ad) use ($delAdSet) {
-                            return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
-                        }));
+                        $payload['printAdLibrary'] = mergeOrbitaCollectionLWWServer(
+                            is_array($currentState['printAdLibrary'] ?? null) ? $currentState['printAdLibrary'] : [],
+                            $payload['printAdLibrary'],
+                            $delAdSet
+                        );
                     }
                 }
                 if (!$isCoord) {
@@ -4119,9 +4389,11 @@ try {
                     }
                 } elseif (isset($payload['news']) && is_array($payload['news'])) {
                     $delNewsSet = array_flip($mergedNewsTomb);
-                    $payload['news'] = array_values(array_filter($payload['news'], function ($it) use ($delNewsSet) {
-                        return is_array($it) && !empty($it['id']) && !isset($delNewsSet[(string)$it['id']]);
-                    }));
+                    $payload['news'] = mergeOrbitaCollectionLWWServer(
+                        is_array($currentState['news'] ?? null) ? $currentState['news'] : [],
+                        $payload['news'],
+                        $delNewsSet
+                    );
                 }
                 unset($payload['officialNews']);
                 $currDismissed = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
@@ -4278,7 +4550,7 @@ try {
                             'achievements', 'achievementsRadar', 'medalsCount', 'aiPrompts', 'dividendHistory',
                             'auxRoleDept', 'classGroup', 'isTestCompany', 'revokedSanctionIds', 'deletedLedgerTxIds',
                             'contracts', 'name', 'previousNames', 'nameUpdatedAt',
-                            'logo', 'slogan', 'brandStatus', 'brandUpdatedAt', 'mission', 'valueProposition'
+                            'logo', 'logoUpdatedAt', 'slogan', 'brandStatus', 'brandUpdatedAt', 'mission', 'valueProposition'
                         ] as $docField) {
                             if (array_key_exists($docField, $otherCo)) {
                                 $incCo[$docField] = $otherCo[$docField];
@@ -5208,6 +5480,11 @@ try {
                         $incCfg['subjectWeights'] = $currCfg['subjectWeights'];
                         $incCfg['subjectWeightsUpdatedAt'] = $srvSwUpd;
                     }
+                    $srvAnnUpd = (int)($currCfg['phaseAnnouncement']['updatedAt'] ?? 0);
+                    $incAnnUpd = (int)($incCfg['phaseAnnouncement']['updatedAt'] ?? 0);
+                    if ($srvAnnUpd > 0 && $incAnnUpd < $srvAnnUpd && isset($currCfg['phaseAnnouncement'])) {
+                        $incCfg['phaseAnnouncement'] = $currCfg['phaseAnnouncement'];
+                    }
                 }
                 $currSubjRubrics = (isset($currCfg['subjectRubrics']) && is_array($currCfg['subjectRubrics'])) ? $currCfg['subjectRubrics'] : [];
                 $incSubjRubrics = (isset($incCfg['subjectRubrics']) && is_array($incCfg['subjectRubrics'])) ? $incCfg['subjectRubrics'] : [];
@@ -5384,7 +5661,7 @@ try {
                         }
                         $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$isCoord) {
-                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
+                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'logoUpdatedAt', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
                                 if (array_key_exists($coordProtectedField, $sCo)) {
                                     $co[$coordProtectedField] = $sCo[$coordProtectedField];
                                 } else {
@@ -5563,9 +5840,16 @@ try {
                             if ($sBrandTsC > $iBrandTsC) {
                                 if (isset($sCo['brandApproval'])) $co['brandApproval'] = $sCo['brandApproval'];
                                 if (isset($sCo['brandStatus'])) $co['brandStatus'] = $sCo['brandStatus'];
-                                if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
                                 if (array_key_exists('slogan', $sCo)) $co['slogan'] = $sCo['slogan'];
                                 $co['brandUpdatedAt'] = $sBrandTsC;
+                            }
+                            $sLogoTsC = (int)($sCo['logoUpdatedAt'] ?? 0);
+                            $iLogoTsC = (int)($co['logoUpdatedAt'] ?? 0);
+                            if ($sLogoTsC > $iLogoTsC) {
+                                if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
+                                $co['logoUpdatedAt'] = $sLogoTsC;
+                            } elseif ($sLogoTsC === 0 && $iLogoTsC === 0 && $sBrandTsC > $iBrandTsC) {
+                                if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
                             }
                             if (isset($sCo['nameChangeRequest']) && is_array($sCo['nameChangeRequest'])) {
                                 $getNcrTsC = function ($r): int {
@@ -8483,8 +8767,10 @@ try {
                     $co['slogan'] = $incSlogan !== '' ? $incSlogan : ($pendingSl !== '' ? $pendingSl : $currSlogan);
                     if (array_key_exists('logo', $inner) && $inner['logo']) {
                         $co['logo'] = $inner['logo'];
+                        $co['logoUpdatedAt'] = $now;
                     } elseif (!empty($co['brandApproval']['pendingLogo'])) {
                         $co['logo'] = $co['brandApproval']['pendingLogo'];
+                        $co['logoUpdatedAt'] = $now;
                     }
                     $co['mission'] = $co['pendingMission'] ?? ($co['valueProposition'] ?? ($co['mission'] ?? ''));
                     $co['valueProposition'] = $co['mission'];
@@ -10332,6 +10618,61 @@ try {
                 );
                 break;
 
+            case 'SET_COMPANY_LOGO':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede gestionar directamente el logotipo oficial de una startup.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $logoUrl = trim((string)($inner['logoUrl'] ?? ''));
+                if ($logoUrl !== '') {
+                    if (stripos($logoUrl, 'data:image/') === 0) {
+                        $savedMedia = saveDataUrlToMediaFile($logoUrl, 0);
+                        if ($savedMedia) {
+                            $logoUrl = $savedMedia;
+                        }
+                    }
+                    $isSafeMedia = (bool)preg_match('#^/api/media/[a-f0-9]{16,40}\.(webp|jpg|jpeg|png|gif)$#i', $logoUrl);
+                    $isSafeHttps = (bool)preg_match('/^https:\/\/\S+$/i', $logoUrl);
+                    if (strlen($logoUrl) > 500 || (!$isSafeMedia && !$isSafeHttps)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_LOGO_URL', 'message' => 'El logotipo debe ser una imagen subida a CDMON (/api/media/...) o una URL https:// válida.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $co['logo'] = $logoUrl;
+                    $co['logoUpdatedAt'] = $now;
+                    if (is_array($co['brandApproval'] ?? null) && in_array(strtoupper((string)($co['brandApproval']['status'] ?? '')), ['PENDIENTE', 'PENDIENTE_CEO'], true)) {
+                        $co['brandApproval']['pendingLogo'] = $logoUrl;
+                        $co['brandApproval']['updatedAt'] = max($now, (int)($co['brandApproval']['updatedAt'] ?? 0) + 1);
+                    }
+                    pushCompanyNotificationServer(
+                        $co,
+                        'ALL',
+                        '🖼️ Coordinación ha actualizado el logotipo oficial de tu startup.',
+                        'info',
+                        $now,
+                        ['view' => 'brand']
+                    );
+                } else {
+                    $co['logo'] = null;
+                    $co['logoUpdatedAt'] = $now;
+                    if (is_array($co['brandApproval'] ?? null) && in_array(strtoupper((string)($co['brandApproval']['status'] ?? '')), ['PENDIENTE', 'PENDIENTE_CEO'], true)) {
+                        $co['brandApproval']['pendingLogo'] = null;
+                        $co['brandApproval']['updatedAt'] = max($now, (int)($co['brandApproval']['updatedAt'] ?? 0) + 1);
+                    }
+                    pushCompanyNotificationServer(
+                        $co,
+                        'ALL',
+                        '🖼️ Coordinación ha retirado el logotipo actual de tu startup.',
+                        'info',
+                        $now,
+                        ['view' => 'brand']
+                    );
+                }
+                break;
+
             default:
                 rollbackQuietly($pdo);
                 http_response_code(400);
@@ -10409,7 +10750,7 @@ try {
 
         $gMetaPre = readStateMeta($pdo);
         $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
-        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP'], true);
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO'], true);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("

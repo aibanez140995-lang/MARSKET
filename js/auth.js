@@ -705,11 +705,21 @@ const auth = (function() {
                 const savedDelCat = localStorage.getItem('marsket_deleted_catalog_ids');
                 const savedFocusMode = localStorage.getItem('marsket_focus_mode');
                 const savedTextZoom = localStorage.getItem('marsket_text_zoom');
+                const savedPhaseAnns = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const lk = localStorage.key(i);
+                    if (lk && lk.startsWith('marsket_seen_phase_ann_')) {
+                        savedPhaseAnns[lk] = localStorage.getItem(lk);
+                    }
+                }
                 localStorage.clear();
                 if (savedEpoch !== null) localStorage.setItem('marsket_reset_epoch', savedEpoch);
                 if (savedDelCat !== null) localStorage.setItem('marsket_deleted_catalog_ids', savedDelCat);
                 if (savedFocusMode !== null) localStorage.setItem('marsket_focus_mode', savedFocusMode);
                 if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
+                Object.keys(savedPhaseAnns).forEach(lk => {
+                    if (savedPhaseAnns[lk] !== null) localStorage.setItem(lk, savedPhaseAnns[lk]);
+                });
             } catch(e) {}
             if (typeof state !== 'undefined') {
                 state._hasUnsyncedChanges = false;
@@ -751,6 +761,7 @@ const auth = (function() {
                 ui.ordersFilterTab = 'EN_PROCESO';
                 ui.ledgerFilter = 'ALL';
                 ui.roleDeliverablesScope = null;
+                ui._phaseAnnDraft = null;
             }
             ui.current = 'login';
             ui.render();

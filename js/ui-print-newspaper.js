@@ -20,17 +20,82 @@ Object.assign(ui, {
         return resolved;
     },
 
-    async _persistPrintStudio() {
-        if (typeof state.saveOrbitaToCloud === 'function') {
-            const res = await state.saveOrbitaToCloud('print');
-            if (!res.ok) {
-                this.notify(`⚠️ Edición A3 guardada en local, pero falló la subida al servidor: ${res.error || 'Sin red'}`, 'warning');
+    async _persistPrintStudio(opts = {}) {
+        const buildAtomicOpts = (o = {}) => {
+            const payload = {};
+            if (o.deleteEditionId) {
+                payload.deletePrintEditionId = String(o.deleteEditionId);
+            } else {
+                const ed = o.edition || (typeof this.getActivePrintEdition === 'function' ? this.getActivePrintEdition() : null);
+                if (ed) payload.upsertPrintEdition = ed;
             }
-            return res;
+            if (Array.isArray(o.upsertAds) && o.upsertAds.length > 0) {
+                payload.upsertPrintAds = o.upsertAds;
+            }
+            if (o.deleteAdId) {
+                payload.deletePrintAdId = String(o.deleteAdId);
+            }
+            return payload;
+        };
+
+        const runNow = async (o) => {
+            if (typeof state.saveOrbitaToCloud === 'function') {
+                const atomicPayload = buildAtomicOpts(o);
+                const res = await state.saveOrbitaToCloud('print', atomicPayload);
+                if (!res.ok) {
+                    this.notify(`⚠️ Edición A3 guardada en local, pero falló la subida al servidor: ${res.error || 'Sin red'}`, 'warning');
+                }
+                return res;
+            }
+            state.save();
+            return { ok: true };
+        };
+
+        const mergePersistOpts = (baseOpts = {}, nextOpts = {}) => {
+            const out = { ...baseOpts, ...nextOpts };
+            if (!Array.isArray(nextOpts.upsertAds) || nextOpts.upsertAds.length === 0) {
+                if (Array.isArray(baseOpts.upsertAds) && baseOpts.upsertAds.length > 0) {
+                    out.upsertAds = baseOpts.upsertAds;
+                } else {
+                    delete out.upsertAds;
+                }
+            } else if (Array.isArray(baseOpts.upsertAds) && baseOpts.upsertAds.length > 0) {
+                const byId = new Map();
+                baseOpts.upsertAds.forEach(a => a && a.id && byId.set(String(a.id), a));
+                nextOpts.upsertAds.forEach(a => a && a.id && byId.set(String(a.id), a));
+                out.upsertAds = Array.from(byId.values());
+            }
+            return out;
+        };
+
+        const capturedEdition = (opts && opts.edition)
+            || (!opts?.deleteEditionId && typeof this.getActivePrintEdition === 'function' ? this.getActivePrintEdition() : null);
+        const normalizedOpts = { ...(opts || {}) };
+        if (capturedEdition && !normalizedOpts.deleteEditionId) {
+            normalizedOpts.edition = capturedEdition;
         }
-        state.save();
-        if (typeof state.pushToCloud === 'function') return await state.pushToCloud(false);
-        return { ok: true };
+
+        if (opts && opts.immediate) {
+            if (this._printPersistTimer) {
+                clearTimeout(this._printPersistTimer);
+                this._printPersistTimer = null;
+            }
+            const mergedOpts = mergePersistOpts(this._pendingPrintPersistOpts || {}, normalizedOpts);
+            this._pendingPrintPersistOpts = null;
+            return await runNow(mergedOpts);
+        }
+
+        const nextPending = mergePersistOpts(this._pendingPrintPersistOpts || {}, normalizedOpts);
+        this._pendingPrintPersistOpts = nextPending;
+
+        if (this._printPersistTimer) clearTimeout(this._printPersistTimer);
+        this._printPersistTimer = setTimeout(() => {
+            this._printPersistTimer = null;
+            const pendingToSend = this._pendingPrintPersistOpts || {};
+            this._pendingPrintPersistOpts = null;
+            runNow(pendingToSend);
+        }, 350);
+        return { ok: true, queued: true };
     },
 
     openPrintEditionStudio() {
@@ -1592,6 +1657,7 @@ Object.assign(ui, {
         const idx = state.data.printAdLibrary.findIndex(x => x && String(x.id) === libId);
         if (idx >= 0) state.data.printAdLibrary[idx] = entry;
         else state.data.printAdLibrary.unshift(entry);
+        return entry;
     },
 
     applySavedAdFromLibrary(libId) {
@@ -1634,14 +1700,18 @@ Object.assign(ui, {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         if (!ed) return;
+        const updatedAds = [];
         (ed.pages || []).forEach(pg => {
             if (pg?.adSlot && (pg.adSlot.companyName || pg.adSlot.imageUrl || pg.adSlot.slogan)) {
-                this.saveAdToLibrary(pg.adSlot);
+                const saved = this.saveAdToLibrary(pg.adSlot);
+                if (saved) updatedAds.push(saved);
             }
         });
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
-        this.notify("💾 Borrador de edición y anuncios guardados en la nube.", "success");
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed, upsertAds: updatedAds });
+        if (res && res.ok) {
+            this.notify("💾 Borrador de edición y anuncios guardados en la nube.", "success");
+        }
     },
 
     finalizePrintEdition() {
@@ -1652,18 +1722,22 @@ Object.assign(ui, {
             "🔒 Guardar Edición Definitiva",
             `¿Confirmas que «${ed.issueLabel}» ya está maquetada y revisada? Se guardará en la nube con todos sus anuncios y quedará marcada como Edición Definitiva lista para imprenta.`,
             async () => {
+                const updatedAds = [];
                 (ed.pages || []).forEach(pg => {
                     if (pg?.adSlot && (pg.adSlot.companyName || pg.adSlot.imageUrl || pg.adSlot.slogan)) {
-                        this.saveAdToLibrary(pg.adSlot);
+                        const saved = this.saveAdToLibrary(pg.adSlot);
+                        if (saved) updatedAds.push(saved);
                     }
                 });
                 ed.status = 'FINALIZED';
                 ed.finalizedAt = Date.now();
                 ed.updatedAt = Date.now();
-                await this._persistPrintStudio();
+                const res = await this._persistPrintStudio({ immediate: true, edition: ed, upsertAds: updatedAds });
                 this.closeModal();
                 this.render();
-                this.notify("🔒 Edición definitiva guardada y lista para imprimir.", "success");
+                if (res && res.ok) {
+                    this.notify("🔒 Edición definitiva guardada y lista para imprimir.", "success");
+                }
             }
         );
     },
@@ -1845,15 +1919,23 @@ Object.assign(ui, {
         ad.campId = document.getElementById('print-ad-camp-id')?.value || '';
         ad.actId = document.getElementById('print-ad-act-id')?.value || '';
         ed.updatedAt = Date.now();
-        this.saveAdToLibrary(ad);
+        const savedAd = this.saveAdToLibrary(ad);
+        const persistRes = await this._persistPrintStudio({
+            immediate: true,
+            edition: ed,
+            upsertAds: savedAd ? [savedAd] : undefined
+        });
 
         if (approveDoc12 && cid && ad.campId && ad.actId) {
-            this.approveMktActionByCoordinator(cid, ad.campId, ad.actId);
-        } else {
-            this._persistPrintStudio();
+            await this.approveMktActionByCoordinator(cid, ad.campId, ad.actId);
             this.closeModal();
             this.render();
-            this.notify("✅ Hueco publicitario actualizado.", "success");
+        } else {
+            this.closeModal();
+            this.render();
+            if (persistRes && persistRes.ok) {
+                this.notify("✅ Hueco publicitario actualizado.", "success");
+            }
         }
     },
 
@@ -2811,7 +2893,7 @@ Object.assign(ui, {
             const startupEntries = (cfg.startups || []).map(s => {
                 const co = companies[s.coId];
                 if (!co) return null;
-                const isLogoAllowed = !co.brandStatus || co.brandStatus === 'APROBADO' || co.brandApproval?.status === 'APROBADO';
+                const isLogoAllowed = Boolean(co && typeof co.logo === 'string' && co.logo.trim());
                 const rawCoLogo = (isLogoAllowed && co.logo && (/^https?:\/\//i.test(co.logo) || co.logo.startsWith('data:image/') || co.logo.startsWith('/api/media/')))
                     ? this.resolvePrintImageUrl(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo, forPrint)
                     : '';

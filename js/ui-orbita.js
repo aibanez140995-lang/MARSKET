@@ -856,12 +856,23 @@ Object.assign(ui, {
                 author: state.user?.name || 'Coordinación AEE'
             });
             if (item) {
+                const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
                 state.data.news.unshift(item);
                 state.data.news = state.resolveFeaturedNews(state.data.news);
+                const changedItems = this._collectModifiedOrbitaNews
+                    ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [item.id])
+                    : [item];
+                this.newsSectionTab = targetSection;
+                this.render();
+                await this._persistOrbitaDigital(
+                    `Artículo incorporado a «${secMeta.titleEs}» (Edición N.º ${curEd}).`,
+                    'success',
+                    changedItems.length === 1 ? { upsertNewsItem: changedItems[0] } : { upsertNewsItems: changedItems }
+                );
+            } else {
+                this.newsSectionTab = targetSection;
+                this.render();
             }
-            this.newsSectionTab = targetSection;
-            this.render();
-            await this._persistOrbitaDigital(`Artículo incorporado a «${secMeta.titleEs}» (Edición N.º ${curEd}).`, 'success');
         } catch (err) {
             this.notify("No se pudo extraer el artículo completo. Prueba con otro o usa el editor manual.", "error");
         } finally {
@@ -1226,19 +1237,28 @@ Object.assign(ui, {
             ...(doc15Phase ? { doc15Phase } : {}),
             mktCampId,
             mktActId,
+            authorRole: state.user?.role || 'COORD',
             author: state.user?.name || 'Coordinación AEE'
         });
 
         state.data.news = state.data.news || [];
+        let changedItems = [];
         if (item) {
+            const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
             state.data.news.unshift(item);
             state.data.news = state.resolveFeaturedNews(state.data.news);
+            changedItems = this._collectModifiedOrbitaNews
+                ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [item.id])
+                : [item];
         }
         try { sessionStorage.removeItem('orbita_editor_autosave_offnews'); } catch (e) {}
         this.newsSectionTab = section;
         this.closeModal();
         this.render();
-        const saveRes = await state.saveOrbitaToCloud('digital');
+        const saveOpts = changedItems.length === 1
+            ? { upsertNewsItem: changedItems[0] }
+            : { upsertNewsItems: changedItems.length > 0 ? changedItems : (item ? [item] : []) };
+        const saveRes = await state.saveOrbitaToCloud('digital', saveOpts);
         if (saveRes.ok) {
             if (publishMode === 'DRAFT') {
                 this.notify(`Borrador guardado en redacción (oculto al alumnado y VIP-0000).`, "success");
@@ -1271,6 +1291,8 @@ Object.assign(ui, {
                 const nowTs = Date.now();
                 const isoDate = state._toMadridIsoDate(nowTs);
                 const dateLabel = new Date(nowTs).toLocaleDateString('es-ES');
+                const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(list) : null;
+                const publishedIds = drafts.map(d => d && d.id).filter(Boolean);
                 state.data.news = list.map(n => {
                     if (!n || n.status !== 'DRAFT') return n;
                     return {
@@ -1286,9 +1308,15 @@ Object.assign(ui, {
                 state.data.config = state.data.config || {};
                 state.data.config.orbita = { ...(state.data.config.orbita || {}), currentEditionNumber: nextEd };
                 state.data.news = state.resolveFeaturedNews(state.data.news);
+                const changedItems = this._collectModifiedOrbitaNews
+                    ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, publishedIds)
+                    : state.data.news.filter(n => n && publishedIds.includes(n.id));
                 this.orbitaDraftPreview = false;
                 this.render();
-                const saveRes = await state.saveOrbitaToCloud('digital');
+                const saveRes = await state.saveOrbitaToCloud('digital', {
+                    upsertNewsItems: changedItems,
+                    orbitaConfig: state.data.config.orbita
+                });
                 if (saveRes.ok) {
                     ui.pushNotification('ALL', 'ALL', `📰 Órbita: ${drafts.length} ${drafts.length === 1 ? 'nueva noticia publicada' : 'nuevas noticias publicadas'} en el periódico.`, 'info', { view: 'news', groupKey: 'orbita_news', count: drafts.length });
                     this.notify(`Publicados ${drafts.length} artículo(s) y confirmados en el servidor.`, "success");
@@ -1303,9 +1331,36 @@ Object.assign(ui, {
         );
     },
 
-    async _persistOrbitaDigital(okMsg, okType = 'success') {
+    _snapshotOrbitaNewsFlags(list) {
+        const map = new Map();
+        (Array.isArray(list) ? list : []).forEach(n => {
+            if (!n || !n.id) return;
+            map.set(String(n.id), `${n.placement || ''}|${n.featured ? 1 : 0}|${Number(n.subOrder) || 0}|${n.status || ''}|${Number(n.updatedAt) || 0}`);
+        });
+        return map;
+    },
+
+    _collectModifiedOrbitaNews(beforeMap, afterList, primaryIds = []) {
+        const primarySet = new Set((Array.isArray(primaryIds) ? primaryIds : [primaryIds]).filter(Boolean).map(String));
+        const changed = [];
+        const nowTs = Date.now();
+        (Array.isArray(afterList) ? afterList : []).forEach(n => {
+            if (!n || !n.id) return;
+            const idStr = String(n.id);
+            const sig = `${n.placement || ''}|${n.featured ? 1 : 0}|${Number(n.subOrder) || 0}|${n.status || ''}|${Number(n.updatedAt) || 0}`;
+            if (primarySet.has(idStr)) {
+                changed.push(n);
+            } else if (!beforeMap || beforeMap.get(idStr) !== sig) {
+                n.updatedAt = Math.max(Number(n.updatedAt) || 0, nowTs);
+                changed.push(n);
+            }
+        });
+        return changed;
+    },
+
+    async _persistOrbitaDigital(okMsg, okType = 'success', atomicOpts = null) {
         if (typeof state.saveOrbitaToCloud === 'function') {
-            const res = await state.saveOrbitaToCloud('digital');
+            const res = await state.saveOrbitaToCloud('digital', atomicOpts);
             if (res.ok) {
                 if (okMsg) this.notify(okMsg, okType);
             } else {
@@ -1323,16 +1378,22 @@ Object.assign(ui, {
         this.confirmAction(
             "¿Retirar artículo de Órbita?",
             "Se eliminará el artículo de todas las sesiones y se añadirá a la lista de borrados para evitar que vuelva a aparecer.",
-            () => {
+            async () => {
+                const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
                 state.data.deletedNewsIds = Array.from(new Set([...(state.data.deletedNewsIds || []), String(newsId)]));
                 state.data.deletedOfficialNewsIds = state.data.deletedNewsIds;
                 state.data.news = (state.data.news || []).filter(n => String(n.id) !== String(newsId));
                 state.data.news = state.resolveFeaturedNews(state.data.news);
+                const changedByResolve = this._collectModifiedOrbitaNews
+                    ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [])
+                    : [];
                 if (this.activeFullArticleReader && String(this.activeFullArticleReader.id) === String(newsId)) {
                     this.activeFullArticleReader = null;
                 }
                 this.render();
-                this._persistOrbitaDigital("Artículo retirado de Órbita.", "info");
+                const delOpts = { deleteNewsId: String(newsId) };
+                if (changedByResolve.length > 0) delOpts.upsertNewsItems = changedByResolve;
+                await this._persistOrbitaDigital("Artículo retirado de Órbita.", "info", delOpts);
             }
         );
     },
@@ -1550,10 +1611,18 @@ Object.assign(ui, {
         news.imageFit = getVal('offnews-edit-img-fit') === 'contain' ? 'contain' : 'cover';
         news.updatedAt = Date.now();
 
+        const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
         state.data.news = state.resolveFeaturedNews(state.data.news);
+        const changedItems = this._collectModifiedOrbitaNews
+            ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [news.id])
+            : [news];
         this.closeModal();
         this.render();
-        this._persistOrbitaDigital("Artículo actualizado y confirmado en el servidor.", "success");
+        this._persistOrbitaDigital(
+            "Artículo actualizado y confirmado en el servidor.",
+            "success",
+            changedItems.length === 1 ? { upsertNewsItem: changedItems[0] } : { upsertNewsItems: changedItems }
+        );
     },
 
     modalOrbitaDraftsList() {
@@ -1584,10 +1653,17 @@ Object.assign(ui, {
         n.updatedAt = nowTs;
         n.publishedDate = new Date(nowTs).toLocaleDateString('es-ES');
         n.publishedIsoDate = (typeof state._toMadridIsoDate === 'function') ? state._toMadridIsoDate(nowTs) : new Date(nowTs).toISOString().slice(0, 10);
+        const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
         state.data.news = state.resolveFeaturedNews(state.data.news);
+        const changedItems = this._collectModifiedOrbitaNews
+            ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [n.id])
+            : [n];
         this.closeModal();
         this.render();
-        const res = await state.saveOrbitaToCloud('digital');
+        const res = await state.saveOrbitaToCloud(
+            'digital',
+            changedItems.length === 1 ? { upsertNewsItem: changedItems[0] } : { upsertNewsItems: changedItems }
+        );
         if (res.ok) {
             if (typeof ui.pushNotification === 'function') {
                 ui.pushNotification('ALL', 'ALL', `📰 Nueva publicación en «Órbita.»: ${n.title}`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
@@ -1636,7 +1712,7 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         this.closeModal();
         this.render();
-        this._persistOrbitaDigital("Imagen actualizada en Órbita.", "success");
+        await this._persistOrbitaDigital("Imagen actualizada en Órbita.", "success", { upsertNewsItem: news });
     },
 
     clearNewsImageOnly(newsId) {
@@ -1648,46 +1724,70 @@ Object.assign(ui, {
         news.updatedAt = Date.now();
         this.closeModal();
         this.render();
-        this._persistOrbitaDigital("Imagen eliminada.", "info");
+        this._persistOrbitaDigital("Imagen eliminada.", "info", { upsertNewsItem: news });
     },
 
     setNewsFeatured(newsId) {
         if (!this.isNewsCoordinator()) return;
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news || news.status === 'DRAFT') return this.notify("Publica primero el artículo antes de fijarlo en portada.", "info");
+        const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
         news.placement = 'front';
         news.featured = true;
         news.placementUpdatedAt = Date.now();
         news.updatedAt = Date.now();
         state.data.news = state.resolveFeaturedNews(state.data.news);
+        const changedItems = this._collectModifiedOrbitaNews
+            ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [news.id])
+            : [news];
         this.render();
-        this._persistOrbitaDigital("Noticia fijada en Portada.", "success");
+        this._persistOrbitaDigital(
+            "Noticia fijada en Portada.",
+            "success",
+            changedItems.length === 1 ? { upsertNewsItem: changedItems[0] } : { upsertNewsItems: changedItems }
+        );
     },
 
     promoteNewsToSubCover(newsId) {
         if (!this.isNewsCoordinator()) return;
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news || news.status === 'DRAFT') return this.notify("Publica primero el artículo antes de destacarlo.", "info");
+        const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
         news.placement = 'sub';
         news.featured = false;
         news.placementUpdatedAt = Date.now();
         news.updatedAt = Date.now();
         state.data.news = state.resolveFeaturedNews(state.data.news);
+        const changedItems = this._collectModifiedOrbitaNews
+            ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [news.id])
+            : [news];
         this.render();
-        this._persistOrbitaDigital("Noticia movida a Sub-portada.", "success");
+        this._persistOrbitaDigital(
+            "Noticia movida a Sub-portada.",
+            "success",
+            changedItems.length === 1 ? { upsertNewsItem: changedItems[0] } : { upsertNewsItems: changedItems }
+        );
     },
 
     demoteNewsToArchive(newsId) {
         if (!this.isNewsCoordinator()) return;
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news) return;
+        const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
         news.placement = 'archive';
         news.featured = false;
         news.placementUpdatedAt = Date.now();
         news.updatedAt = Date.now();
         state.data.news = state.resolveFeaturedNews(state.data.news);
+        const changedItems = this._collectModifiedOrbitaNews
+            ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [news.id])
+            : [news];
         this.render();
-        this._persistOrbitaDigital("Noticia devuelta a su sección.", "info");
+        this._persistOrbitaDigital(
+            "Noticia devuelta a su sección.",
+            "info",
+            changedItems.length === 1 ? { upsertNewsItem: changedItems[0] } : { upsertNewsItems: changedItems }
+        );
     },
 
     recordOrbitaArticleView(articleId) {
@@ -2170,30 +2270,43 @@ Object.assign(ui, {
         }
         const urlVal = (document.getElementById('reallogo-url')?.value || '').trim();
         const dataVal = (document.getElementById('reallogo-data')?.value || '').trim();
+        const finalLogoVal = urlVal || dataVal || '';
         state.data.realCompanyLogos = state.data.realCompanyLogos || {};
-        if (urlVal || dataVal) {
-            state.data.realCompanyLogos[presetId] = urlVal || dataVal;
-        } else {
-            state.data.realCompanyLogos[presetId] = '';
-        }
+        state.data.realCompanyLogos[presetId] = finalLogoVal;
         state.data.realCompanyLogosUpdatedAt = Date.now();
         this.closeModal();
         this.render();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify("Logo de empresa real guardado en la nube.", "success");
+        if (typeof state.saveOrbitaToCloud === 'function') {
+            const saveRes = await state.saveOrbitaToCloud('logo', { setRealCompanyLogo: { presetId, url: finalLogoVal } });
+            if (saveRes && saveRes.ok) {
+                this.notify("Logo de empresa real guardado y confirmado en el servidor.", "success");
+            } else {
+                this.notify(`⚠️ Guardado en local, pero falló la subida al servidor: ${saveRes?.error || 'Error de red'}`, "warning");
+            }
+        } else {
+            state.save();
+            this.notify("Logo de empresa real guardado en local.", "info");
+        }
     },
 
-    clearRealCompanyLogo(presetId) {
+    async clearRealCompanyLogo(presetId) {
         if (!this.isNewsCoordinator()) return;
         state.data.realCompanyLogos = state.data.realCompanyLogos || {};
         state.data.realCompanyLogos[presetId] = '';
         state.data.realCompanyLogosUpdatedAt = Date.now();
         this.closeModal();
         this.render();
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify("Logo eliminado.", "info");
+        if (typeof state.saveOrbitaToCloud === 'function') {
+            const saveRes = await state.saveOrbitaToCloud('logo', { setRealCompanyLogo: { presetId, url: '' } });
+            if (saveRes && saveRes.ok) {
+                this.notify("Logo eliminado y confirmado en el servidor.", "info");
+            } else {
+                this.notify(`⚠️ Eliminado en local, pero falló la confirmación en el servidor: ${saveRes?.error || 'Error de red'}`, "warning");
+            }
+        } else {
+            state.save();
+            this.notify("Logo eliminado en local.", "info");
+        }
     },
 
     renderOrbitaBrentBlock(lang) {
