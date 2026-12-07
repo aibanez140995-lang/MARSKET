@@ -1279,11 +1279,358 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
             return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
         }
+        const subTab = ['league', 'medals', 'control'].includes(this.adminGamifSubTab) ? this.adminGamifSubTab : 'league';
+        const subNavHtml = `
+        <div class="flex flex-wrap gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Gamificación">
+            <button type="button" role="tab" aria-selected="${subTab === 'league'}"
+                onclick="ui.adminGamifSubTab = 'league'; ui.render();"
+                class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'league' ? 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                🏆 Clasificación & IGE
+            </button>
+            <button type="button" role="tab" aria-selected="${subTab === 'medals'}"
+                onclick="ui.adminGamifSubTab = 'medals'; ui.render();"
+                class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'medals' ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                🏅 Medallas y Exclusivas
+            </button>
+            <button type="button" role="tab" aria-selected="${subTab === 'control'}"
+                onclick="ui.adminGamifSubTab = 'control'; ui.render();"
+                class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'control' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                🎛️ Control, Brent y Dividendos
+            </button>
+        </div>`;
+
+        if (subTab === 'league') {
+            return `<div class="space-y-5">${subNavHtml}${this.renderAdminGamifLeagueSubTab()}</div>`;
+        }
+        if (subTab === 'medals') {
+            return `<div class="space-y-5">${subNavHtml}${this.renderAdminGamifMedalsSubTab()}</div>`;
+        }
         return `
         <div class="space-y-6">
+            ${subNavHtml}
             ${typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''}
             ${typeof this.renderBrentAndDividendsAdminPanel === 'function' ? this.renderBrentAndDividendsAdminPanel() : ''}
         </div>`;
+    },
+
+    _renderGamifClassFilterBar() {
+        const clsFilter = this.adminGamifClassFilter || 'PROMO';
+        const opts = [
+            { id: 'PROMO', label: '🌐 Promoción (A–F)' },
+            { id: 'A', label: 'A' },
+            { id: 'B', label: 'B' },
+            { id: 'C', label: 'C' },
+            { id: 'D', label: 'D' },
+            { id: 'E', label: 'E' },
+            { id: 'F', label: 'F' },
+            { id: 'TEST', label: '🧪 TEST' }
+        ];
+        return `
+        <div class="flex flex-wrap gap-1.5">
+            ${opts.map(o => `
+                <button type="button" onclick="ui.adminGamifClassFilter='${o.id}'; ui.render();"
+                    class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-colors ${clsFilter === o.id ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                    ${o.label}
+                </button>
+            `).join('')}
+        </div>`;
+    },
+
+    _getGamifFilteredCompanies() {
+        const clsFilter = this.adminGamifClassFilter || 'PROMO';
+        const companies = state.data?.companies || {};
+        return Object.entries(companies).filter(([cid, co]) => {
+            if (!co) return false;
+            const isTest = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST' || cid === 'sandbox_master' || cid === 'sandbox_student');
+            if (clsFilter === 'PROMO') return !isTest;
+            if (clsFilter === 'TEST') return isTest;
+            return !isTest && String(co.classGroup || 'A').toUpperCase() === clsFilter;
+        });
+    },
+
+    renderAdminGamifLeagueSubTab() {
+        const filtered = this._getGamifFilteredCompanies();
+        const rows = filtered.map(([cid, co]) => {
+            const cm = co.cardMetrics || {};
+            const ige = Number(cm.ige ?? 0);
+            const tierNum = Number(cm.tier || 1);
+            const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(tierNum) : { badgeLabel: `N${tierNum}/4`, badgeClass: 'bg-slate-800 border-slate-600 text-slate-200' };
+            const bestE = Number(cm.bestE ?? 0);
+            const medalsCount = Number(cm.medalsCount ?? Object.keys(co.achievements || {}).length);
+            const activeTotal = Number(cm.activeMedalsTotal ?? 0);
+            const hasBreakdown = Boolean(cm.igeBreakdown);
+            return {
+                cid,
+                co,
+                name: co.name || cid,
+                cls: String(co.classGroup || 'A').toUpperCase(),
+                ige,
+                tierMeta,
+                bestE,
+                medalsCount,
+                activeTotal,
+                hasMetrics: Boolean(co.cardMetrics),
+                hasBreakdown
+            };
+        }).sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || a.name.localeCompare(b.name, 'es'));
+
+        return `
+        <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-emerald-400 space-y-4">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 border-b border-mars-border pb-3">
+                <div>
+                    <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold">🏆 Clasificación General — Liga Aeroespacial (IGE 0–100)</h3>
+                    <p class="text-xs text-slate-300 mt-0.5">Pulsa cualquier fila para abrir su <strong>Carta Oficial completa</strong> (anverso + reverso exacto + PDF) o usa <strong>🔍 IGE</strong> para inspeccionar el cálculo punto a punto.</p>
+                </div>
+                ${this._renderGamifClassFilterBar()}
+            </div>
+            ${rows.length === 0 ? `
+                <div class="p-6 text-center text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded">
+                    No hay startups en el filtro seleccionado.
+                </div>
+            ` : `
+            <div class="overflow-x-auto table-responsive-container max-h-[600px] overflow-y-auto border border-slate-800 rounded">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="sticky top-0 bg-slate-900 z-10 border-b border-slate-700 text-[11px] font-mono uppercase text-slate-300">
+                        <tr>
+                            <th class="p-2.5 w-12 text-center">#</th>
+                            <th class="p-2.5 sticky left-0 bg-slate-900 z-20">Startup</th>
+                            <th class="p-2.5 text-center">Clase</th>
+                            <th class="p-2.5">Nivel</th>
+                            <th class="p-2.5 text-right">IGE</th>
+                            <th class="p-2.5 text-right">Mejor E</th>
+                            <th class="p-2.5 text-center">Medallas</th>
+                            <th class="p-2.5 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/80">
+                        ${rows.map((r, idx) => `
+                        <tr onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
+                            <td class="p-2.5 text-center font-mono font-black ${idx === 0 ? 'text-amber-300' : (idx === 1 ? 'text-slate-200' : (idx === 2 ? 'text-amber-600' : 'text-slate-400'))}">${idx + 1}</td>
+                            <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">${this.escapeHTML(r.name)}</td>
+                            <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
+                            <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${r.tierMeta.badgeClass}">${this.escapeHTML(r.tierMeta.badgeLabel)}</span></td>
+                            <td class="p-2.5 text-right font-mono font-black text-white whitespace-nowrap">${r.hasMetrics ? r.ige.toFixed(1) : '--'}</td>
+                            <td class="p-2.5 text-right font-mono text-emerald-300 whitespace-nowrap">${r.bestE.toFixed(2)}</td>
+                            <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">🏅 ${r.medalsCount}${r.activeTotal > 0 ? ` / ${r.activeTotal}` : ''}</td>
+                            <td class="p-2.5 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5" onclick="event.stopPropagation()">
+                                    <button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeAttr(r.cid)}')" ${r.hasBreakdown ? '' : 'disabled'} title="Ver desglose detallado del IGE"
+                                        class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border transition-colors ${r.hasBreakdown ? 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">
+                                        🔍 IGE
+                                    </button>
+                                    <button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" title="Abrir Carta Oficial"
+                                        class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors">
+                                        🃏 Carta
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>`}
+        </div>`;
+    },
+
+    renderAdminGamifMedalsSubTab() {
+        const allCompanies = state.data?.companies || {};
+        const defs = (typeof ACHIEVEMENTS_DEF !== 'undefined' && Array.isArray(ACHIEVEMENTS_DEF)) ? ACHIEVEMENTS_DEF : [];
+        const defMap = {};
+        defs.forEach(d => { if (d && d.code) defMap[d.code] = d; });
+
+        // 5 Exclusivas / Robables (EXC_01–05) en Promoción (excluyendo TEST)
+        const exclusives = defs.filter(d => d && d.category === 'EXCLUSIVO');
+        const excHolders = {};
+        Object.entries(allCompanies).forEach(([cid, co]) => {
+            if (!co) return;
+            const isTest = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST' || cid === 'sandbox_master' || cid === 'sandbox_student');
+            if (isTest) return;
+            const achs = co.achievements || {};
+            exclusives.forEach(ex => {
+                if (achs[ex.code]) {
+                    excHolders[ex.code] = excHolders[ex.code] || [];
+                    excHolders[ex.code].push({ cid, name: co.name || cid, cls: String(co.classGroup || 'A').toUpperCase() });
+                }
+            });
+        });
+
+        const filtered = this._getGamifFilteredCompanies();
+        const rows = filtered.map(([cid, co]) => {
+            const achs = co.achievements || {};
+            const codes = Object.keys(achs);
+            let rolCnt = 0, glbCnt = 0, excCnt = 0, secCnt = 0;
+            codes.forEach(c => {
+                const cat = defMap[c]?.category || '';
+                if (cat === 'ROL') rolCnt++;
+                else if (cat === 'GLOBAL') glbCnt++;
+                else if (cat === 'EXCLUSIVO') excCnt++;
+                else if (cat === 'SECRETO') secCnt++;
+            });
+            const activeTotal = Number(co.cardMetrics?.activeMedalsTotal ?? ((typeof gamification !== 'undefined' && gamification.getActiveAchievementsDef) ? gamification.getActiveAchievementsDef(state.data?.config, co, cid).length : 0));
+            return {
+                cid,
+                name: co.name || cid,
+                cls: String(co.classGroup || 'A').toUpperCase(),
+                total: codes.length,
+                activeTotal,
+                rolCnt,
+                glbCnt,
+                excCnt,
+                secCnt
+            };
+        }).sort((a, b) => (b.total - a.total) || a.name.localeCompare(b.name, 'es'));
+
+        return `
+        <div class="space-y-5">
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400 space-y-3">
+                <div>
+                    <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold">👑 Medallas Exclusivas y Robables (EXC_01–05 · Promoción A–F)</h3>
+                    <p class="text-xs text-slate-300 mt-0.5">Titulares actuales de las 5 distinciones competitivas de la promoción.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    ${exclusives.map(ex => {
+                        const holders = excHolders[ex.code] || [];
+                        return `
+                        <div class="bg-slate-950/80 border border-slate-800 rounded p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-mono text-[10px] font-bold text-amber-300">${this.escapeHTML(ex.code)}</span>
+                                ${ex.stealable ? '<span class="px-1.5 py-0.5 text-[9px] font-mono bg-rose-950/70 border border-rose-500/40 text-rose-200 rounded uppercase">Robable</span>' : ''}
+                            </div>
+                            <div class="text-xs font-bold text-white leading-snug">${this.escapeHTML(ex.name)}</div>
+                            ${holders.length > 0 ? holders.map(h => `
+                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(h.cid)}', true)"
+                                    class="min-h-[44px] w-full text-left px-2.5 py-1.5 rounded bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60 text-[11px] font-bold uppercase transition-colors">
+                                    🏅 ${this.escapeHTML(h.name)} (${this.escapeHTML(h.cls)})
+                                </button>
+                            `).join('') : `<div class="text-[11px] font-mono text-slate-500 py-1">Vacante</div>`}
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>
+
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 border-b border-mars-border pb-3">
+                    <div>
+                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold">🏅 Medallero por Empresa</h3>
+                        <p class="text-xs text-slate-300 mt-0.5">Resumen por categoría (Rol, Global, Exclusivas, Secretas). Pulsa una fila para abrir su Carta y Vitrina.</p>
+                    </div>
+                    ${this._renderGamifClassFilterBar()}
+                </div>
+                ${rows.length === 0 ? `
+                    <div class="p-6 text-center text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded">
+                        No hay startups en el filtro seleccionado.
+                    </div>
+                ` : `
+                <div class="overflow-x-auto table-responsive-container max-h-[600px] overflow-y-auto border border-slate-800 rounded">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 bg-slate-900 z-10 border-b border-slate-700 text-[11px] font-mono uppercase text-slate-300">
+                            <tr>
+                                <th class="p-2.5 sticky left-0 bg-slate-900 z-20">Startup</th>
+                                <th class="p-2.5 text-center">Clase</th>
+                                <th class="p-2.5 text-center">Total</th>
+                                <th class="p-2.5 text-center">Rol</th>
+                                <th class="p-2.5 text-center">Global</th>
+                                <th class="p-2.5 text-center">Exclusivas</th>
+                                <th class="p-2.5 text-center">Secretas</th>
+                                <th class="p-2.5 text-right">Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/80">
+                            ${rows.map(r => `
+                            <tr onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
+                                <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">${this.escapeHTML(r.name)}</td>
+                                <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
+                                <td class="p-2.5 text-center font-mono font-black text-amber-300 whitespace-nowrap">${r.total}${r.activeTotal > 0 ? ` / ${r.activeTotal}` : ''}</td>
+                                <td class="p-2.5 text-center font-mono text-slate-200">${r.rolCnt}</td>
+                                <td class="p-2.5 text-center font-mono text-slate-200">${r.glbCnt}</td>
+                                <td class="p-2.5 text-center font-mono ${r.excCnt > 0 ? 'text-amber-300 font-bold' : 'text-slate-500'}">${r.excCnt}</td>
+                                <td class="p-2.5 text-center font-mono ${r.secCnt > 0 ? 'text-fuchsia-300 font-bold' : 'text-slate-500'}">${r.secCnt}</td>
+                                <td class="p-2.5 text-right whitespace-nowrap">
+                                    <button type="button" onclick="event.stopPropagation(); ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)"
+                                        class="min-h-[44px] px-3 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors">
+                                        🃏 Vitrina / Carta
+                                    </button>
+                                </td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                `}
+            </div>
+        </div>`;
+    },
+
+    openIgeBreakdownModal(cid) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data?.companies?.[cid];
+        const bd = co?.cardMetrics?.igeBreakdown;
+        if (!co || !bd) {
+            return this.notify("Desglose IGE aún no disponible para esta empresa (recarga o espera a la próxima sincronización).", "info");
+        }
+        const blocks = Array.isArray(bd.blocks) ? bd.blocks : [];
+        const pen = bd.penalties || { totalPts: 0, capPts: 15, items: [] };
+        const formatBlockDetail = (b) => {
+            const d = b.detail || {};
+            if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}`;
+            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 1} · Sponsor: ${d.sponsorTier || 'Ninguno'}`;
+            if (b.key === 'acad') {
+                const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => `${k}: ${Number(v).toFixed(1)}`).join(' · ');
+                return `Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;
+            }
+            if (b.key === 'brand') return `Acciones MKT: ${Math.round(Number(d.mktActionRatio || 0) * 100)}% · Notas prensa pub.: ${d.prPubCount || 0} · Lecturas Órbita: ${d.orbitaReads || 0}`;
+            if (b.key === 'culture') return `Medallas: ${d.medalsCount || 0}/${d.activeTotal || 0} · Puntualidad: ${Math.round(Number(d.punctualityRatio || 0) * 100)}% · IA aprob.: ${d.validAiCount || 0} · B2B: ${d.b2bOps || 0}`;
+            return '';
+        };
+
+        const html = `
+        <div class="space-y-4 text-xs">
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-950 border border-slate-800 rounded p-2.5">
+                    <div class="text-[10px] font-mono text-slate-400 uppercase">Suma Bruta</div>
+                    <div class="text-lg font-orbitron font-black text-white">${Number(bd.rawIge || 0).toFixed(1)}</div>
+                </div>
+                <div class="bg-slate-950 border border-rose-900/50 rounded p-2.5">
+                    <div class="text-[10px] font-mono text-rose-300 uppercase">Penalizaciones</div>
+                    <div class="text-lg font-orbitron font-black text-rose-400">-${Number(pen.totalPts || 0).toFixed(1)}</div>
+                </div>
+                <div class="bg-emerald-950/30 border border-emerald-500/50 rounded p-2.5">
+                    <div class="text-[10px] font-mono text-emerald-300 uppercase">IGE Final</div>
+                    <div class="text-lg font-orbitron font-black text-emerald-300">${Number(bd.finalIge || 0).toFixed(1)}</div>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                ${blocks.map(b => {
+                    const pct = b.maxPoints > 0 ? Math.min(100, Math.round((b.points / b.maxPoints) * 100)) : 0;
+                    return `
+                    <div class="bg-slate-950/80 border border-slate-800 rounded p-3 space-y-1.5">
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="font-bold text-white uppercase">${this.escapeHTML(b.label)} <span class="text-[10px] font-mono text-slate-400">(peso ${b.weight}%)</span></span>
+                            <span class="font-mono font-black text-mars-cyan">${Number(b.points).toFixed(1)} / ${Number(b.maxPoints).toFixed(1)} pts</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-900 rounded overflow-hidden">
+                            <div class="h-full bg-mars-cyan" style="width: ${pct}%;"></div>
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-300">${this.escapeHTML(formatBlockDetail(b))}</div>
+                    </div>`;
+                }).join('')}
+            </div>
+
+            <div class="bg-slate-950/80 border border-rose-900/40 rounded p-3 space-y-1.5">
+                <div class="flex justify-between items-center">
+                    <span class="font-bold text-rose-300 uppercase">⚖️ Penalizaciones (tope -${Number(pen.capPts || 15)} pts)</span>
+                    <span class="font-mono text-rose-300">${pen.sanctionsCount || 0} sanción(es) · ${pen.failedContractsCount || 0} contrato(s) incumplido(s)</span>
+                </div>
+                ${(pen.items && pen.items.length > 0) ? `
+                    <ul class="space-y-1 text-[11px] font-mono text-slate-300">
+                        ${pen.items.map(it => `<li class="flex justify-between gap-2"><span>• ${this.escapeHTML(it.label)} (${Number(it.amount || 0).toFixed(0)} €v)</span><span class="text-rose-400 font-bold">-${Number(it.pts || 0).toFixed(1)} pts</span></li>`).join('')}
+                    </ul>
+                ` : `<div class="text-[11px] font-mono text-emerald-400">Sin sanciones ni contratos incumplidos activos.</div>`}
+            </div>
+            ${!bd.canShowAcadPublic ? `<div class="text-[11px] font-mono text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded p-2">ℹ️ En vista pública (rivales / Órbita), el bloque académico aún está oculto (&lt; 2 materias evaluadas). IGE público actual: <strong>${Number(bd.finalIgePublic || 0).toFixed(1)}</strong>.</div>` : ''}
+        </div>`;
+
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(cid)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">🃏 Abrir Carta Oficial</button>`;
+        this.showModal(`🔍 Desglose IGE // ${co.name || cid}`, html, actions, 'max-w-2xl');
     },
 
     renderFeatureFlagsPanel() {

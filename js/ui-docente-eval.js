@@ -2122,6 +2122,28 @@ Object.assign(ui, {
         const companies = state.data.companies || {};
 
         const isCoordContracts = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        if (isCoordContracts) {
+            const subTab = this.adminContractsSubTab === 'windows' ? 'windows' : 'list';
+            const subTabsBar = `
+            <div class="flex flex-wrap gap-2 mb-4 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones de Contratos">
+                <button type="button" role="tab" aria-selected="${subTab === 'list'}"
+                    onclick="ui.adminContractsSubTab = 'list'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'list' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    📋 Contratos y Seguimiento
+                </button>
+                <button type="button" role="tab" aria-selected="${subTab === 'windows'}"
+                    onclick="ui.adminContractsSubTab = 'windows'; ui.render();"
+                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'windows' ? 'bg-amber-400 text-black border-amber-400' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    ⏳ Ventanas de Apertura (Fases I–IV)
+                </button>
+            </div>`;
+            if (subTab === 'windows') {
+                return subTabsBar + (typeof this.renderAdminContractWindowsTab === 'function' ? this.renderAdminContractWindowsTab() : '');
+            }
+            this._coordContractsSubTabsBar = subTabsBar;
+        } else {
+            this._coordContractsSubTabsBar = '';
+        }
         const allClasses = isCoordContracts ? ['ALL', 'A', 'B', 'C', 'D', 'E', 'F', 'TEST'] : ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'];
         const allPhases = ['ALL', 'I', 'II', 'III', 'IV'];
 
@@ -2167,7 +2189,7 @@ Object.assign(ui, {
 
         return `
         <div class="space-y-6">
-            ${isCoordContracts && typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('ctr') : ''}
+            ${this._coordContractsSubTabsBar || ''}
             <!-- Barra Superior de Filtros Rápidos (Clase, Fase y Solo con contrato) -->
             <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-amber-400 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>

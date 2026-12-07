@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.124) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.125) ---
 
-const APP_VERSION = "2.0.124";
+const APP_VERSION = "2.0.125";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.125",
+      date: "2026-12-07",
+      title: "Panel de Coordinación Nivel B, Liga IGE, Medallero y Desglose Transparente",
+      highlights: [
+        { type: "COORDINACIÓN", text: "Reorganizado el Modo TIC en 4 grupos lógicos (Empresas, Liga y Catálogo, Gestión y Buzón, Sistema) con barra superior en 2 niveles sin saltos de Radar (cero CLS), contador completo con solicitudes de retirada de sanción y unificación de Ventanas de Contratos dentro de Retos y Contratos." },
+        { type: "VALIDACIONES", text: "Añadida barra de píldoras por bloque en Validaciones y Aduana con filtro 'Solo pendientes' por defecto y estados vacíos claros para evitar el scroll largo en hora punta." },
+        { type: "LIGA & MEDALLAS", text: "Añadida en 🚀 Gamificación la Clasificación General (Promoción por defecto y filtros A–F / TEST) con apertura directa de la Carta Oficial completa al clicar cada startup, y nueva pestaña 🏅 Medallas y Exclusivas (incluyendo titulares de EXC_01–05)." },
+        { type: "TRANSPARENCIA IGE", text: "Nuevo desglose punto a punto del IGE (0–100) en servidor exclusivo para Coordinación (5 bloques ponderados + penalizaciones), accesible desde la Clasificación General y desde la Carta Oficial." }
+      ]
+    },
     {
       version: "2.0.124",
       date: "2026-12-07",

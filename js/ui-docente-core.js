@@ -299,7 +299,18 @@ Object.assign(ui, {
         const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher || isMatTeacher;
         this.adminMode = isCoord ? (this.adminMode || 'aula') : 'aula';
         let currentTab = this.adminTab || (this.adminMode === 'coord' ? 'startups' : (isCoord ? 'dash' : 'eval'));
-        const coordOnlyTabs = ['contest', 'startups', 'contract_windows', 'gamification', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
+        if (currentTab === 'contract_windows') {
+            if (isCoord) {
+                this.adminMode = 'aula';
+                this.adminTab = 'contracts';
+                this.adminContractsSubTab = 'windows';
+                currentTab = 'contracts';
+            } else {
+                currentTab = 'eval';
+                this.adminTab = 'eval';
+            }
+        }
+        const coordOnlyTabs = ['contest', 'startups', 'gamification', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
             currentTab = 'eval';
             this.adminTab = 'eval';
@@ -351,7 +362,7 @@ Object.assign(ui, {
         const pendingAuxAll = activeStats?.pendingAux ?? stats.ALL?.pendingAux ?? 0;
         const pendingHrAll = activeStats?.pendingHR ?? stats.ALL?.pendingHR ?? 0;
         const pendingCustomCount = (state.data.pendingCustom || []).length;
-        const ticBadgeCount = pendingAuxAll + activeSuggsCount + pendingCustomCount;
+        const ticBadgeCount = pendingAuxAll + activeSuggsCount + pendingCustomCount + pendingSanctionWithdrawals;
 
         let modeSwitchHtml = '';
         if (isCoord) {
@@ -432,112 +443,98 @@ Object.assign(ui, {
             </div>
             `;
         } else {
-            // MODO COORDINACIÓN Y TIC
-            const isContest = (currentTab === 'contest');
+            // MODO COORDINACIÓN Y TIC — Barra superior en 2 niveles (4 grupos lógicos)
+            const coordGroups = [
+                {
+                    id: 'empresas',
+                    label: '🏢 Empresas',
+                    badge: pendingAuxAll + pendingSanctionWithdrawals,
+                    tabs: [
+                        { id: 'startups', label: '🚀 Startups & Llavero (PINs)', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingAuxAll > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : '' },
+                        { id: 'sanctions', label: '⚖️ Sanciones', activeCls: 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.35)]', badge: pendingSanctionWithdrawals > 0 ? `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${pendingSanctionWithdrawals} sol.</span>` : (activeSanctionsCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '') },
+                        { id: 'telemetry', label: '📈 Telemetría de Red', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' }
+                    ]
+                },
+                {
+                    id: 'liga',
+                    label: '🎮 Liga y Catálogo',
+                    badge: pendingCustomCount,
+                    tabs: [
+                        { id: 'gamification', label: '🚀 Gamificación', activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]', badge: '' },
+                        { id: 'catalog', label: '🛒 Gestión Catálogo', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingCustomCount > 0 ? `<span class="bg-blue-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : '' },
+                        { id: 'contest', label: '🏆 Fase V: Concurso Final', activeCls: 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]', badge: '' }
+                    ]
+                },
+                {
+                    id: 'gestion',
+                    label: '📅 Gestión y Buzón',
+                    badge: activeSuggsCount,
+                    tabs: [
+                        { id: 'inbox', label: '💡 Buzón de Consultas', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
+                        { id: 'settings', label: '⏳ Cronograma Maestro', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' }
+                    ]
+                },
+                {
+                    id: 'sistema',
+                    label: '💾 Sistema',
+                    badge: 0,
+                    tabs: [
+                        { id: 'backups', label: '💾 Copias de Seguridad (CDMON)', activeCls: 'bg-blue-500 text-white border-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.3)]', badge: '' }
+                    ]
+                }
+            ];
+            let activeGroup = coordGroups.find(g => g.tabs.some(t => t.id === currentTab));
+            if (!activeGroup) {
+                activeGroup = coordGroups[0];
+                currentTab = activeGroup.tabs[0].id;
+                this.adminTab = currentTab;
+            }
+            this._lastGroupTab = this._lastGroupTab || {};
+            this._lastGroupTab[activeGroup.id] = currentTab;
+
+            const groupBtnsHtml = coordGroups.map(g => {
+                const isGrpActive = g.id === activeGroup.id;
+                const fallbackTab = this._lastGroupTab[g.id] || g.tabs[0].id;
+                return `<button type="button" role="tab" aria-selected="${isGrpActive}"
+                    onclick="ui.adminTab = '${fallbackTab}'; ui.render();"
+                    class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        isGrpActive
+                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white hover:border-slate-500'
+                    }">
+                    <span>${g.label}</span>
+                    ${g.badge > 0 ? `<span class="bg-mars-magenta text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${g.badge}</span>` : ''}
+                </button>`;
+            }).join('');
+
+            const subTabsHtml = activeGroup.tabs.map(t => {
+                const isSubActive = t.id === currentTab;
+                return `<button type="button" role="tab" aria-selected="${isSubActive}"
+                    onclick="ui.adminTab = '${t.id}'; ui.render();"
+                    class="min-h-[44px] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
+                        isSubActive
+                            ? t.activeCls
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>${t.label}</span>
+                    ${t.badge || ''}
+                </button>`;
+            }).join('');
+
             tabsHtml = `
-            <div role="tablist" aria-label="Administración del Centro TIC" class="flex flex-wrap gap-2 mb-6 border-b border-mars-border pb-3">
-                <button type="button" role="tab" aria-selected="${currentTab === 'startups'}"
-                    onclick="ui.adminTab = 'startups'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'startups'
-                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🚀 Startups & Llavero Maestro (PINs)</span>
-                    ${pendingAuxAll > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : ''}
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'settings'}"
-                    onclick="ui.adminTab = 'settings'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'settings'
-                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>⏳ Cronograma Maestro (Plazos)</span>
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'contract_windows'}"
-                    onclick="ui.adminTab = 'contract_windows'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'contract_windows'
-                            ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🤝 Contratos</span>
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'gamification'}"
-                    onclick="ui.adminTab = 'gamification'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'gamification'
-                            ? 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🚀 Gamificación</span>
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'inbox'}"
-                    onclick="ui.adminTab = 'inbox'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'inbox'
-                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>💡 Buzón de Consultas y Bugs</span>
-                    ${activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>`}
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'backups'}"
-                    onclick="ui.adminTab = 'backups'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${
-                        currentTab === 'backups'
-                            ? 'bg-blue-500 text-white border-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    💾 Copias de Seguridad (CDMON)
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'telemetry'}"
-                    onclick="ui.adminTab = 'telemetry'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${
-                        currentTab === 'telemetry'
-                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    📈 Telemetría de Red y Accesos
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'catalog'}"
-                    onclick="ui.adminTab = 'catalog'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'catalog'
-                            ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🛒 Gestión Catálogo</span>
-                    ${pendingCustomCount > 0 ? `<span class="bg-blue-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : ''}
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'sanctions'}"
-                    onclick="ui.adminTab = 'sanctions'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        currentTab === 'sanctions'
-                            ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.35)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>⚖️ Sanciones</span>
-                    ${pendingSanctionWithdrawals > 0
-                        ? `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${pendingSanctionWithdrawals} sol.</span>`
-                        : (activeSanctionsCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '')}
-                </button>
-                <button type="button" role="tab" aria-selected="${isContest}"
-                    onclick="ui.adminTab = 'contest'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                        isContest
-                            ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🏆 Fase V: Concurso Final</span>
-                </button>
+            <div class="space-y-2 mb-4 border-b border-mars-border pb-3">
+                <div role="tablist" aria-label="Grupos Administración TIC" class="flex flex-wrap gap-2">
+                    ${groupBtnsHtml}
+                </div>
+                <div role="tablist" aria-label="Subsecciones TIC" class="flex flex-wrap gap-2 pl-0 sm:pl-2 pt-1 border-t border-slate-800/80">
+                    ${subTabsHtml}
+                </div>
             </div>
             `;
         }
 
-        const hideRadar = (this.adminMode === 'coord' && ['settings', 'contract_windows', 'gamification', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab));
-        wrapper.innerHTML = modeSwitchHtml + (hideRadar ? '' : radarBarHtml) + tabsHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
+        const hideRadar = (this.adminMode === 'coord' && ['settings', 'gamification', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab));
+        wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + '<div id="admin-subtab-container" role="tabpanel"></div>';
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
         try {
@@ -552,7 +549,111 @@ Object.assign(ui, {
                     const fyqPanel = isFyqOrCoord ? this.renderFyqReceptionPanel() : '';
                     const mktActionPanel = (isLyeOrCoord || isLenOrCoord) ? this.renderMktActionReceptionPanel() : '';
                     const pressReleasePanel = isLenOrCoord && typeof this.renderPressReleaseReceptionPanel === 'function' ? this.renderPressReleaseReceptionPanel() : '';
-                    subContainer.innerHTML = launchLicensePanel + flightVerifPanel + fyqPanel + mktActionPanel + pressReleasePanel + this.renderAdminDash();
+                    const dashPanel = this.renderAdminDash();
+
+                    if (!isCoord) {
+                        subContainer.innerHTML = launchLicensePanel + flightVerifPanel + fyqPanel + mktActionPanel + pressReleasePanel + dashPanel;
+                        break;
+                    }
+
+                    // Filtro de bloques en Validaciones y Aduana para Coordinación (evita sábana vertical)
+                    const clsF = this.currentClassFilter || 'ALL';
+                    let flightsPend = 0;
+                    let fyqDeliverablesPend = 0;
+                    const fyqDefKeys = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF))
+                        ? DELIVERABLES_DEF.filter(d => d && d.subject === 'FYQ').map(d => d.key)
+                        : [];
+                    Object.values(state.data.companies || {}).forEach(coF => {
+                        if (!coF) return;
+                        const cCls = String(coF.classGroup || 'A').toUpperCase();
+                        if (clsF === 'ALL' && (coF.isTestCompany || cCls === 'TEST')) return;
+                        if (clsF !== 'ALL' && cCls !== clsF) return;
+                        (coF.flightTests || []).forEach(fl => {
+                            if (!fl || fl.verified) return;
+                            const hasVid = Boolean(fl.videoUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(fl.videoUrl));
+                            const hasTr = Number(fl.trigH1Mm) > 0 && Number(fl.trigH2Mm) > 0;
+                            if (hasVid || hasTr) flightsPend++;
+                        });
+                        fyqDefKeys.forEach(dKey => {
+                            const dv = coF.deliverables?.[dKey];
+                            if (dv && (dv.status === 'DELIVERED_TO_TEACHER' || (dKey !== 'hoja_taller_fyq' && typeof dv === 'string' && dv.length > 0))) {
+                                fyqDeliverablesPend++;
+                            }
+                        });
+                    });
+
+                    const aesaPend = Number(activeStats?.pendingAesa || 0);
+                    const fyqPend = fyqDeliverablesPend;
+                    const mktPend = Number(activeStats?.pendingMkt || 0);
+                    const pressPend = Number(activeStats?.pendingPressReleases || 0);
+                    const b2bPend = Number(activeStats?.pendingB2B || 0) + Number(activeStats?.pendingBrands || 0) + Number(activeStats?.pendingNameChanges || 0) + Number(activeStats?.pendingIncidents || 0) + Number(activeStats?.pendingCustom || 0);
+                    const totalDashPend = aesaPend + flightsPend + fyqPend + mktPend + pressPend + b2bPend;
+
+                    const activeDashFilter = this.dashFilter || 'PENDING';
+                    const dashBlocks = [
+                        { id: 'aesa', label: '🚀 AESA', count: aesaPend, html: launchLicensePanel },
+                        { id: 'flights', label: '📐 Vuelos', count: flightsPend, html: flightVerifPanel },
+                        { id: 'fyq', label: '🔬 Entregas FyQ', count: fyqPend, html: fyqPanel },
+                        { id: 'mkt', label: '📢 Marketing', count: mktPend, html: mktActionPanel },
+                        { id: 'press', label: '📰 Prensa', count: pressPend, html: pressReleasePanel },
+                        { id: 'b2b', label: '🛃 Aduana, I+D y Marca', count: b2bPend, html: dashPanel }
+                    ];
+
+                    const pillsHtml = `
+                    <div class="terminal-border bg-mars-card/90 p-3 mb-4 flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-all flex items-center gap-1.5 ${activeDashFilter === 'PENDING' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                            <span>⚡ Solo pendientes</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${totalDashPend > 0 ? 'bg-black text-amber-300' : 'bg-emerald-950 text-emerald-300'}">${totalDashPend}</span>
+                        </button>
+                        <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-all ${activeDashFilter === 'ALL' ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                            📋 Ver todos (6)
+                        </button>
+                        <span class="hidden sm:inline-block h-6 w-px bg-slate-700 mx-1"></span>
+                        ${dashBlocks.map(b => {
+                            const isSel = activeDashFilter === b.id;
+                            return `<button type="button" onclick="ui.dashFilter='${b.id}'; ui.render();" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border transition-all flex items-center gap-1.5 ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'}">
+                                <span>${b.label}</span>
+                                ${b.count > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${b.count}</span>` : `<span class="text-slate-500 font-mono text-[10px]">0</span>`}
+                            </button>`;
+                        }).join('')}
+                    </div>`;
+
+                    let blocksHtml = '';
+                    if (activeDashFilter === 'ALL') {
+                        blocksHtml = dashBlocks.map(b => b.html).join('');
+                    } else if (activeDashFilter === 'PENDING') {
+                        const withPend = dashBlocks.filter(b => b.count > 0 && b.html);
+                        if (withPend.length > 0) {
+                            blocksHtml = withPend.map(b => b.html).join('');
+                        } else {
+                            blocksHtml = `
+                            <div class="terminal-border bg-mars-card p-6 text-center space-y-3 border-t-4 border-t-emerald-400">
+                                <div class="text-2xl">✅</div>
+                                <h3 class="font-orbitron text-emerald-300 text-sm uppercase font-bold">Todo al día en Validaciones y Aduana</h3>
+                                <p class="text-xs text-slate-300">No hay licencias AESA, vuelos, solicitudes I+D, marketing, notas de prensa ni compraventas B2B pendientes en este filtro.</p>
+                                <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">
+                                    📋 Ver todos los paneles igualmente
+                                </button>
+                            </div>`;
+                        }
+                    } else {
+                        const chosen = dashBlocks.find(b => b.id === activeDashFilter);
+                        if (chosen && chosen.html) {
+                            blocksHtml = chosen.html;
+                        } else {
+                            blocksHtml = `
+                            <div class="terminal-border bg-mars-card p-6 text-center space-y-3 border-t-4 border-t-emerald-400">
+                                <div class="text-2xl">✅</div>
+                                <h3 class="font-orbitron text-emerald-300 text-sm uppercase font-bold">Sin pendientes en ${this.escapeHTML(chosen ? chosen.label : 'esta sección')}</h3>
+                                <p class="text-xs text-slate-300">No hay elementos que requieran validación en este bloque para el filtro de clase actual.</p>
+                                <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">
+                                    ⚡ Volver a Solo pendientes
+                                </button>
+                            </div>`;
+                        }
+                    }
+
+                    subContainer.innerHTML = pillsHtml + blocksHtml;
                     break;
                 }
                 case 'contracts': subContainer.innerHTML = this.renderAdminContracts(); break;

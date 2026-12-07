@@ -5459,8 +5459,10 @@ const ui = {
             </div>` : ''}
         </div>`;
 
+        const isCoordUser = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
         const actions = canSeeBack
             ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
+               ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
                <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
             : '';
 

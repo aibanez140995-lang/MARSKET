@@ -1,7 +1,7 @@
-<?php
+﻿<?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.124
+// Versión: v2.0.125
 
 declare(strict_types=1);
 
@@ -1930,7 +1930,7 @@ try {
                     $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-' . $readerScope . '"';
                 }
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
-                $needCardMetrics = ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
+                $needCardMetrics = $isCoordReader || ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
                 $allCardMetrics = $needCardMetrics ? computeAllCardMetricsServer($pdo, $decoded) : [];
                 if ($isVipReader) {
                     $rawVipNews = is_array($decoded['news'] ?? null) ? $decoded['news'] : (is_array($decoded['officialNews'] ?? null) ? $decoded['officialNews'] : []);
@@ -2231,9 +2231,12 @@ try {
                     foreach ($sanitized['companies'] as $tCid => &$tCo) {
                         if (!is_array($tCo)) continue;
                         $origCo = is_array($decoded['companies'][$tCid] ?? null) ? $decoded['companies'][$tCid] : $tCo;
-                        $tCardsOn = isFeatureEnabledServer('cards', $decoded, $origCo, (string)$tCid) || isFeatureEnabledServer('league', $decoded, $origCo, (string)$tCid);
+                        $tCardsOn = $isCoordReader || isFeatureEnabledServer('cards', $decoded, $origCo, (string)$tCid) || isFeatureEnabledServer('league', $decoded, $origCo, (string)$tCid);
                         if ($tCardsOn && isset($allCardMetrics[(string)$tCid]['private'])) {
                             $tCo['cardMetrics'] = $allCardMetrics[(string)$tCid]['private'];
+                            if ($isCoordReader && isset($allCardMetrics[(string)$tCid]['coordBreakdown'])) {
+                                $tCo['cardMetrics']['igeBreakdown'] = $allCardMetrics[(string)$tCid]['coordBreakdown'];
+                            }
                         }
                     }
                     unset($tCo);

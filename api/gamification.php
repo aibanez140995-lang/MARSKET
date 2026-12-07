@@ -1559,11 +1559,16 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         // --- Económico ---
         $completedContracts = 0;
         $failedContractPenalties = [];
+        $failedContractItems = [];
         foreach (($co['contracts'] ?? []) as $cPh => $cData) {
             if (!is_array($cData)) continue;
             $cSt = strtoupper((string)($cData['status'] ?? ''));
             if ($cSt === 'CUMPLIDO') $completedContracts++;
-            elseif ($cSt === 'NO_CUMPLIDO') $failedContractPenalties[] = abs((float)($cData['penalty'] ?? 0));
+            elseif ($cSt === 'NO_CUMPLIDO') {
+                $fAmt = abs((float)($cData['penalty'] ?? 0));
+                $failedContractPenalties[] = $fAmt;
+                $failedContractItems[] = ['phase' => (string)$cPh, 'amount' => $fAmt];
+            }
         }
         $contractsDenom = max(1, min(4, $curPhaseOrd));
         $contractsRatio = min(1.0, $completedContracts / $contractsDenom);
@@ -1641,16 +1646,34 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
         // --- Sanciones AEE + Contratos NO_CUMPLIDO mapeados por importe ---
         $penaltyPts = 0.0;
+        $sanctionsCount = 0;
+        $penaltyItems = [];
         $revSancIds = array_flip(is_array($co['revokedSanctionIds'] ?? null) ? array_map('strval', $co['revokedSanctionIds']) : []);
         foreach (($co['sanctions'] ?? []) as $sanc) {
             if (!is_array($sanc)) continue;
             $sid = (string)($sanc['id'] ?? '');
             if (!empty($sanc['revoked']) || ($sid !== '' && isset($revSancIds[$sid]))) continue;
+            $sanctionsCount++;
             $amt = abs((float)($sanc['amount'] ?? 0));
-            $penaltyPts += ($amt >= 200.0 ? 6.0 : ($amt >= 100.0 ? 3.0 : 1.0));
+            $pts = ($amt >= 200.0 ? 6.0 : ($amt >= 100.0 ? 3.0 : 1.0));
+            $penaltyPts += $pts;
+            $penaltyItems[] = [
+                'type' => 'SANCION',
+                'label' => (string)($sanc['reason'] ?? ($sanc['title'] ?? 'Sanción AEE')),
+                'amount' => round($amt, 2),
+                'pts' => $pts
+            ];
         }
-        foreach ($failedContractPenalties as $fAmt) {
-            $penaltyPts += ($fAmt >= 200.0 ? 6.0 : ($fAmt >= 100.0 ? 3.0 : 1.0));
+        foreach ($failedContractItems as $fItem) {
+            $fAmt = (float)$fItem['amount'];
+            $pts = ($fAmt >= 200.0 ? 6.0 : ($fAmt >= 100.0 ? 3.0 : 1.0));
+            $penaltyPts += $pts;
+            $penaltyItems[] = [
+                'type' => 'CONTRATO_NO_CUMPLIDO',
+                'label' => 'Contrato Fase ' . $fItem['phase'] . ' incumplido',
+                'amount' => round($fAmt, 2),
+                'pts' => $pts
+            ];
         }
         $penaltyPts = min($sanctionCap, $penaltyPts);
 
@@ -1789,6 +1812,97 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $out[$cidStr]['private']['maxHeightMm'] = round($fs['maxH'], 0);
         $out[$cidStr]['private']['medalsCount'] = $medalsCount;
         $out[$cidStr]['private']['activeMedalsTotal'] = $activeTotal;
+
+        // Desglose transparente del IGE exclusivo para Coordinación
+        $scaleW = 100.0 / $wTotal;
+        $out[$cidStr]['coordBreakdown'] = [
+            'wTotal' => round($wTotal, 1),
+            'rawIge' => round($rawIgePrivate, 1),
+            'finalIge' => $igePrivate,
+            'finalIgePublic' => $igePublic,
+            'canShowAcadPublic' => $canShowAcadPublic,
+            'blocks' => [
+                [
+                    'key' => 'tech',
+                    'label' => 'Técnico (E y Altura)',
+                    'weight' => round($wTech, 1),
+                    'ratio' => round($techRatio, 4),
+                    'points' => round($wTech * $techRatio * $scaleW, 1),
+                    'maxPoints' => round($wTech * $scaleW, 1),
+                    'detail' => [
+                        'bestE' => round($fs['bestE'], 2),
+                        'maxHeightMm' => round($fs['maxH'], 0),
+                        'verifiedFlights' => (int)$fs['verifiedVideoCount'],
+                        'eRatio' => round($eRatio, 4),
+                        'hRatio' => round($hRatio, 4)
+                    ]
+                ],
+                [
+                    'key' => 'econ',
+                    'label' => 'Económico y Contratos',
+                    'weight' => round($wEcon, 1),
+                    'ratio' => round($econRatio, 4),
+                    'points' => round($wEcon * $econRatio * $scaleW, 1),
+                    'maxPoints' => round($wEcon * $scaleW, 1),
+                    'detail' => [
+                        'balance' => round($bal, 2),
+                        'completedContracts' => $completedContracts,
+                        'contractsDenom' => $contractsDenom,
+                        'sponsorTier' => $spKey,
+                        'sponsorRatio' => round($sponsorRatio, 4),
+                        'liquidityRatio' => round($liquidityRatio, 4),
+                        'contractsRatio' => round($contractsRatio, 4)
+                    ]
+                ],
+                [
+                    'key' => 'acad',
+                    'label' => 'Académico LOMLOE',
+                    'weight' => round($wAcad, 1),
+                    'ratio' => round($acadRatio, 4),
+                    'points' => round($wAcad * $acadRatio * $scaleW, 1),
+                    'maxPoints' => round($wAcad * $scaleW, 1),
+                    'detail' => [
+                        'evaluatedSubjects' => (int)$acad['evaluatedSubjects'],
+                        'bySubject' => $bySubj
+                    ]
+                ],
+                [
+                    'key' => 'brand',
+                    'label' => 'Marca y Comunicación',
+                    'weight' => round($wBrand, 1),
+                    'ratio' => round($brandRatio, 4),
+                    'points' => round($wBrand * $brandRatio * $scaleW, 1),
+                    'maxPoints' => round($wBrand * $scaleW, 1),
+                    'detail' => [
+                        'mktActionRatio' => round($mktActionRatio, 4),
+                        'prPubCount' => (int)$prPubCount,
+                        'orbitaReads' => (int)$readsCnt
+                    ]
+                ],
+                [
+                    'key' => 'culture',
+                    'label' => 'Cultura, Medallas e IA',
+                    'weight' => round($wCult, 1),
+                    'ratio' => round($cultureRatio, 4),
+                    'points' => round($wCult * $cultureRatio * $scaleW, 1),
+                    'maxPoints' => round($wCult * $scaleW, 1),
+                    'detail' => [
+                        'medalsCount' => $medalsCount,
+                        'activeTotal' => $activeTotal,
+                        'punctualityRatio' => round($punctualityRatio, 4),
+                        'validAiCount' => $validAiCount,
+                        'b2bOps' => $b2bOps
+                    ]
+                ]
+            ],
+            'penalties' => [
+                'totalPts' => round($penaltyPts, 1),
+                'capPts' => round($sanctionCap, 1),
+                'sanctionsCount' => $sanctionsCount,
+                'failedContractsCount' => count($failedContractItems),
+                'items' => $penaltyItems
+            ]
+        ];
 
         if (!$isTest) {
             $promoSortList[] = [
