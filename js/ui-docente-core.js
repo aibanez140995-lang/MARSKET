@@ -95,11 +95,15 @@ Object.assign(ui, {
         const b2bList = state.data.b2bContracts || [];
         b2bList.forEach(contract => {
             if (contract && contract.status === 'PENDIENTE_ADUANA') {
-                stats['ALL'].pendingB2B++;
-                stats['ALL'].totalPending++;
-
                 const buyer = companies[contract.buyerCoId || contract.buyerId];
                 const seller = companies[contract.sellerCoId || contract.sellerId];
+                const buyerIsTest = buyer ? Boolean(buyer.isTestCompany || (buyer.classGroup || 'A') === 'TEST') : false;
+                const sellerIsTest = seller ? Boolean(seller.isTestCompany || (seller.classGroup || 'A') === 'TEST') : false;
+                if (!buyerIsTest || !sellerIsTest) {
+                    stats['ALL'].pendingB2B++;
+                    stats['ALL'].totalPending++;
+                }
+
                 const buyerCls = buyer ? (buyer.classGroup || 'A') : null;
                 const sellerCls = seller ? (seller.classGroup || 'A') : null;
 
@@ -116,10 +120,13 @@ Object.assign(ui, {
 
         const incidents = (state.data.securityIncidents || []).filter(i => !i.resolved);
         incidents.forEach(inc => {
-            stats['ALL'].pendingIncidents++;
-            stats['ALL'].totalPending++;
             const co = companies[inc.coId];
             const cls = co ? (co.classGroup || 'A') : null;
+            const isTestInc = co ? Boolean(co.isTestCompany || cls === 'TEST') : false;
+            if (!isTestInc) {
+                stats['ALL'].pendingIncidents++;
+                stats['ALL'].totalPending++;
+            }
             if (cls && stats[cls]) {
                 stats[cls].pendingIncidents++;
                 stats[cls].totalPending++;
@@ -129,10 +136,13 @@ Object.assign(ui, {
         const customList = state.data.pendingCustom || [];
         customList.forEach(req => {
             if (!req) return;
-            stats['ALL'].pendingCustom++;
-            stats['ALL'].totalPending++;
             const co = companies[req.company || req.coId];
             const cls = co ? (co.classGroup || 'A') : null;
+            const isTestReq = co ? Boolean(co.isTestCompany || cls === 'TEST') : false;
+            if (!isTestReq) {
+                stats['ALL'].pendingCustom++;
+                stats['ALL'].totalPending++;
+            }
             if (cls && stats[cls]) {
                 stats[cls].pendingCustom++;
                 stats[cls].totalPending++;
@@ -232,6 +242,14 @@ Object.assign(ui, {
                 ${pillsHtml}
             </div>
         </div>`;
+    },
+
+    matchesClassFilter(co, filter = null) {
+        if (!co) return false;
+        const f = filter || this.currentClassFilter || 'ALL';
+        const isTest = Boolean(co.isTestCompany || (co.classGroup || 'A') === 'TEST');
+        if (f === 'ALL') return !isTest;
+        return (co.classGroup || 'A') === f;
     },
 
     setClassFilter(cls) {
@@ -935,14 +953,14 @@ Object.assign(ui, {
         <details class="terminal-border bg-mars-card border-t-4 border-t-red-600 mt-6 shadow-[0_0_20px_rgba(255,0,0,0.15)]">
             <summary class="cursor-pointer p-4 sm:p-5 flex justify-between items-center flex-wrap gap-2 hover:bg-red-950/30 transition-colors select-none">
                 <div>
-                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">⚠️ ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 18 Entregables)</h3>
+                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">⚠️ ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 22 Entregables)</h3>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Inicialización limpia de toda la simulación para un nuevo arranque oficial del curso.</p>
                 </div>
                 <span class="bg-red-950/80 border border-red-500 text-red-400 px-3 py-1 text-xs font-black uppercase">ACCIÓN DESTRUCTIVA PROTEGIDA</span>
             </summary>
             <div class="p-6 pt-2 border-t border-red-900/50">
                 <p class="text-xs text-slate-200 mb-4 leading-relaxed">
-                    Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 18 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
+                    Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 22 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
                 </p>
                 <div class="bg-red-950/40 border border-red-600/40 p-4 mb-4 text-xs font-mono text-red-300 space-y-1">
                     <p>⚠️ Requiere clave de autorización docente maestra y confirmación doble.</p>
@@ -1227,7 +1245,7 @@ Object.assign(ui, {
             <div class="space-y-3 font-mono text-xs">
                 <div class="bg-red-950/40 border border-red-500/60 p-3 text-red-200">
                     <p class="font-bold uppercase text-red-400 mb-1">⚠️ PROTOCOLO DE RESET GLOBAL DE FÁBRICA</p>
-                    <p>Esta acción ejecutará una transacción estricta en servidor (órdenes, buzón, sugerencias, 18 entregables pendientes, balances a 2400.00 €v y catálogo por defecto) y forzará la recarga en todos los clientes.</p>
+                    <p>Esta acción ejecutará una transacción estricta en servidor (órdenes, buzón, sugerencias, 22 entregables pendientes, balances a 2400.00 €v y catálogo por defecto) y forzará la recarga en todos los clientes.</p>
                 </div>
                 <div>
                     <label for="reset-master-code-input" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Introduce el Código Maestro de Coordinador:</label>

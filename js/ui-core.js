@@ -2125,7 +2125,7 @@ const ui = {
                         <span class="text-[10px] bg-black text-mars-green border border-mars-green/40 px-2 py-0.5 font-bold uppercase">v${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '2.0.02'} OFICIAL</span>
                     </div>
                     <p class="text-white text-xs font-semibold leading-relaxed mb-3">
-                        Supervisar el aprendizaje competencial de las 6 materias LOMLOE, evaluar los <strong>18 entregables oficiales</strong> en Google Drive mediante rúbricas ponderadas (0-10), arbitrar trámites aduaneros y coordinar las startups del consorcio.
+                        Supervisar el aprendizaje competencial de las 6 materias LOMLOE, evaluar los <strong>22 entregables oficiales</strong> en Google Drive mediante rúbricas ponderadas (0-10), arbitrar trámites aduaneros y coordinar las startups del consorcio.
                     </p>
 
                     <!-- Bloque Checklist de Aula en 3 Minutos -->
@@ -2150,11 +2150,11 @@ const ui = {
                     </div>
                 </div>
 
-                <!-- 2. Matriz Oficial de Evaluación por Asignaturas (18 Entregables y 100% Ponderado) -->
+                <!-- 2. Matriz Oficial de Evaluación por Asignaturas (22 Entregables y 100% Ponderado) -->
                 <div class="bg-slate-950 border border-slate-800 p-3.5">
                     <div class="flex justify-between items-center mb-2 flex-wrap gap-1">
                         <p class="text-mars-cyan font-bold uppercase text-xs flex items-center gap-1.5">
-                            <span>📁 Matriz Oficial de Evaluación por Asignatura (18 Entregables):</span>
+                            <span>📁 Matriz Oficial de Evaluación por Asignatura (22 Entregables):</span>
                         </p>
                         <span class="text-[10px] text-slate-400 font-mono">100% ACTA GENERAL LOMLOE</span>
                     </div>

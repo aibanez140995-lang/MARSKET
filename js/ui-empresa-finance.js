@@ -1,5 +1,5 @@
 // js/ui-empresa-finance.js
-// --- MÓDULO FINANCIERO Y BÓVEDA DE ÓRDENES: CRONOGRAMA MAESTRO (17 ENTREGABLES), AUDITORÍA Y LEDGER (v1.1.34) ---
+// --- MÓDULO FINANCIERO Y BÓVEDA DE ÓRDENES: CRONOGRAMA MAESTRO (22 ENTREGABLES), AUDITORÍA Y LEDGER (v2.0.124) ---
 
 Object.assign(ui, {
     cronogramaFilter: 'ALL',
@@ -511,27 +511,32 @@ Object.assign(ui, {
             b2bOffers.forEach(offer => {
                 const ost = offer.status;
                 let matchesB2BTab = false;
-                if (ordersTab === 'EN_PROCESO') matchesB2BTab = (ost === 'PENDIENTE_FINANZAS' || ost === 'EN_VENTA');
+                if (ordersTab === 'EN_PROCESO') matchesB2BTab = (ost === 'PENDIENTE_FINANZAS' || ost === 'EN_VENTA' || ost === 'EN_ADUANA');
                 else if (ordersTab === 'COMPLETADAS') matchesB2BTab = (ost === 'VENDIDO');
-                else if (ordersTab === 'DENEGADAS') matchesB2BTab = (ost === 'RECHAZADO_FINANZAS' || ost === 'RETIRADO');
+                else if (ordersTab === 'DENEGADAS') matchesB2BTab = (ost === 'RECHAZADO_FINANZAS' || ost === 'RETIRADO' || ost === 'CANCELADO');
 
                 if (matchesB2BTab) {
                     const isPending = ost === 'PENDIENTE_FINANZAS';
                     const isEnVenta = ost === 'EN_VENTA';
+                    const isEnAduana = ost === 'EN_ADUANA';
                     const isSold = ost === 'VENDIDO';
                     const isRejected = ost === 'RECHAZADO_FINANZAS';
                     const isRetirado = ost === 'RETIRADO';
+                    const isCancelado = ost === 'CANCELADO';
 
                     let trackerIdx = 0;
                     if (isPending) trackerIdx = 1;
                     else if (isSold) trackerIdx = 3;
-                    else if (isEnVenta) trackerIdx = 2;
+                    else if (isEnVenta || isEnAduana) trackerIdx = 2;
 
                     let b2bBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     let b2bStatusLabel = 'PROPUESTA DE VENTA B2B';
                     if (isEnVenta) {
                         b2bBadge = 'bg-cyan-500/20 text-cyan-300 border-cyan-500';
                         b2bStatusLabel = 'PUBLICADO EN MERCADO B2B';
+                    } else if (isEnAduana) {
+                        b2bBadge = 'bg-indigo-500/20 text-indigo-300 border-indigo-400';
+                        b2bStatusLabel = '🛃 EN ADUANA DOCENTE';
                     } else if (isSold) {
                         b2bBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
                         b2bStatusLabel = 'VENDIDO Y TRANSFERIDO';
@@ -541,6 +546,9 @@ Object.assign(ui, {
                     } else if (isRetirado) {
                         b2bBadge = 'bg-slate-800 text-slate-400 border-slate-700';
                         b2bStatusLabel = 'RETIRADO DEL MERCADO';
+                    } else if (isCancelado) {
+                        b2bBadge = 'bg-slate-800 text-slate-400 border-slate-700';
+                        b2bStatusLabel = 'CANCELADO EN ADUANA';
                     }
 
                     let finB2BActions = '';

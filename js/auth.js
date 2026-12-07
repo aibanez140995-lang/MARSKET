@@ -738,6 +738,12 @@ const auth = (function() {
                 ui.selectedKeychainClass = 'ALL';
                 ui.telemetryClassFilter = 'ALL';
                 ui._snapshotSelectedClass = 'ALL';
+                ui.engineeringSubTab = 'tech_workshop';
+                ui.contractsSubTab = 'contracts';
+                ui.leagueScopeFilter = 'promo';
+                ui.ordersFilterTab = 'EN_PROCESO';
+                ui.ledgerFilter = 'ALL';
+                ui.roleDeliverablesScope = null;
             }
             ui.current = 'login';
             ui.render();

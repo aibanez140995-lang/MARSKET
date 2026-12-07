@@ -559,12 +559,7 @@ Object.assign(ui, {
                         <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
                             <tr>
                                 <th class="py-2.5 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Startups</th>
-                                <th class="pr-3">FYQ <span class="text-mars-cyan">(25%)</span></th>
-                                <th class="pr-3">LYE <span class="text-mars-cyan">(40%)</span></th>
-                                <th class="pr-3">LEN <span class="text-mars-cyan">(15%)</span></th>
-                                <th class="pr-3">ECO <span class="text-mars-cyan">(10%)</span></th>
-                                <th class="pr-3">MAT <span class="text-mars-cyan">(5%)</span></th>
-                                <th class="pr-3">ING <span class="text-mars-cyan">(5%)</span></th>
+                                ${subOrder.map(s => `<th class="pr-3">${s} <span class="text-mars-cyan">(${Math.round((weights[s] || 0) * 100)}%)</span></th>`).join('')}
                                 <th class="pr-3 text-slate-300">% Eval.</th>
                                 <th class="pr-3 text-mars-yellow">Nota Global (sobre 10)</th>
                                 <th class="pr-2 text-right text-emerald-300">Boletín</th>
@@ -3352,7 +3347,7 @@ Object.assign(ui, {
                     <span class="text-slate-400 font-mono ml-1">· ${this.escapeHTML(p.tool || 'IA')} (F${this.escapeHTML(String(p.phase || 'II'))}) · ${this.escapeHTML(p.date || '')}</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    ${safeAiHref ? `<a href="${safeAiHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 text-cyan-300 rounded font-mono text-[11px]">Drive ↗</a>` : ''}
+                    ${safeAiHref ? `<a href="${safeAiHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 text-cyan-300 rounded font-mono text-[11px]">Drive ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(rawUrl, true) : ''}` : ''}
                     ${!isVoid ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeAttr(cid)}', '${this.escapeAttr(String(p.id || ''))}', '${this.escapeAttr(targetPhase)}')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase text-[10px] rounded">🚫 Anular</button>` : ''}
                 </div>
             </div>`;
@@ -4419,7 +4414,11 @@ Object.assign(ui, {
             </div>`;
         }
 
-        const returnActionHtml = docKey
+        const coGrader = state.data?.companies?.[st.cid];
+        const canReturnGrader = docKey && (isPressRelease
+            ? Boolean(coGrader?.pressReleases?.[prPhase]?.driveUrl)
+            : Boolean(coGrader?.deliverables?.[docKey] && (typeof coGrader.deliverables[docKey] === 'string' || coGrader.deliverables[docKey].status === 'DELIVERED_TO_TEACHER')));
+        const returnActionHtml = canReturnGrader
             ? (isPressRelease
                 ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeAttr(st.cid)}', '${this.escapeAttr(prPhase)}')" class="min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`
                 : `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeAttr(st.cid)}', '${this.escapeAttr(docKey)}')" class="min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`)

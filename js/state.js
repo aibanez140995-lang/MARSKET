@@ -978,7 +978,8 @@ const state = {
             const lid = String(l.id || l.tx_id || '');
             const c = String(l.concept || '').toUpperCase();
             return lid.startsWith('MKT-ADJ-') || lid.startsWith('REV-SANC-') || lid.startsWith('REV-TX-')
-                || c.includes('[AJUSTE TARIFA AEE]') || c.includes('[ANULACIÓN SANCIÓN]') || c.includes('[ANULACIÓN PENALIZACIÓN CONTRATO]');
+                || c.includes('[AJUSTE TARIFA AEE]') || c.includes('[ANULACIÓN SANCIÓN]') || c.includes('[ANULACIÓN PENALIZACIÓN CONTRATO]')
+                || c.includes('[REEMBOLSO ADUANA B2B]') || c.includes('[REEMBOLSO B2B]');
         };
         const virtualSpend = ledger
             .filter(l => l && Number(l.delta) < 0)

@@ -1959,7 +1959,7 @@ Object.assign(ui, {
         // 4. Filtrado por Rol / Ámbito
         let myRolePhaseDefs = phaseDefs;
         if (isCEO) {
-            myRolePhaseDefs = phaseDefs.filter(d => docs[d.key] && (docs[d.key].status === 'SUBMITTED_TO_CEO' || ((docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && Boolean(docs[d.key].returnByTeacher))));
+            myRolePhaseDefs = phaseDefs.filter(d => d.role === 'CEO' || (docs[d.key] && (docs[d.key].status === 'SUBMITTED_TO_CEO' || ((docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && Boolean(docs[d.key].returnByTeacher)))));
         } else if (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES') {
             myRolePhaseDefs = phaseDefs.filter(d => d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES');
         } else {

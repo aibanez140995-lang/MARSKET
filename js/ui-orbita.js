@@ -2235,7 +2235,7 @@ Object.assign(ui, {
                     cid,
                     name: co.name || cid,
                     cls: co.classGroup || 'A',
-                    ige: Number(cm.ige || 0),
+                    ige: Number(cm.igePublic ?? cm.ige ?? 0),
                     bestE: Number(cm.bestE || 0),
                     maxH: Number(cm.maxHeightMm || 0),
                     flights: (Array.isArray(co.flightTests) ? co.flightTests : []).filter(ft => ft && ft.verified).length

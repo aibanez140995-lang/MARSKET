@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.123) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.124) ---
 
-const APP_VERSION = "2.0.123";
+const APP_VERSION = "2.0.124";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1184,7 +1184,7 @@ const PROJECT_PHASES_DEF = Object.freeze({
     }
 });
 
-// Definición Maestra Oficial de los 18 Entregables Curriculares en Google Drive
+// Definición Maestra Oficial de los 22 Entregables Curriculares en Google Drive
 const DELIVERABLES_DEF = [
     // Física y Química (3)
     {
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.124",
+      date: "2026-12-07",
+      title: "Reset Atómico TEST/Global, Filtros ALL sin TEST y Pulido Integral",
+      highlights: [
+        { type: "COORDINACIÓN", text: "Reseteo atómico en servidor para TEST-0000/TEST-1111 y Reset Global (purgando moderation_alerts, company_state, recordHistory y tombstones sin resurrección), y nueva opción 🗑️ Retirar Patrocinio desde el modal de Patrocinios." },
+        { type: "FILTROS & PRIVACIDAD", text: "Helper único matchesClassFilter() para excluir startups TEST en la vista global ALL (Radar, Dashboard, HR y Llavero Maestro sincronizado en 1 clic), borrador semanal de Órbita usando igePublic y limpieza completa de estado UI al cerrar sesión." },
+        { type: "CONTABILIDAD & EVALUACIÓN", text: "Reembolsos B2B descontados del Coste Operativo Bruto, cabeceras dinámicas del Acta General según ponderaciones activas, botón [⬇️ PDF] en Evidencias IA de Contratos y visibilidad de ↩ Subsanar únicamente en entregas elevadas al docente." },
+        { type: "SEGUIMIENTO & UX", text: "Visibilidad de ofertas B2B en estados EN_ADUANA y CANCELADO en Seguimiento de Órdenes, filtro MY_ROLE del CEO incluyendo entregas propias y textos actualizados a 22 Entregables." }
+      ]
+    },
     {
       version: "2.0.123",
       date: "2026-12-07",

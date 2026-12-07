@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.123
+// Versión: v2.0.124
 
 declare(strict_types=1);
 
@@ -7627,9 +7627,46 @@ try {
                 if (!$isCoord) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
-                    echo json_encode(['error' => 'COORDINATOR_ONLY', 'message' => 'Solo Coordinación puede asignar patrocinios.'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'COORDINATOR_ONLY', 'message' => 'Solo Coordinación puede asignar o retirar patrocinios.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                $co['deletedLedgerTxIds'] = is_array($co['deletedLedgerTxIds'] ?? null) ? $co['deletedLedgerTxIds'] : [];
+                $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+                $filteredSpLedger = [];
+                foreach ($co['ledger'] as $spTx) {
+                    if (!is_array($spTx)) continue;
+                    $spConcept = (string)($spTx['concept'] ?? '');
+                    if (strpos($spConcept, '[PATROCINIO') === 0) {
+                        $oldSpId = (string)($spTx['id'] ?? $spTx['tx_id'] ?? '');
+                        if ($oldSpId !== '' && !in_array($oldSpId, $co['deletedLedgerTxIds'], true)) {
+                            $co['deletedLedgerTxIds'][] = $oldSpId;
+                        }
+                        continue;
+                    }
+                    $filteredSpLedger[] = $spTx;
+                }
+                $co['ledger'] = $filteredSpLedger;
+                $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+
+                if (!empty($inner['remove'])) {
+                    $co['sponsorAwarded'] = null;
+                    $co['sponsorData'] = null;
+                    $co['sponsorUpdatedAt'] = $now;
+                    array_unshift($co['notifications'], [
+                        'id' => 'N-' . $now . '-SPREM-' . mt_rand(10, 99),
+                        'role' => 'CEO',
+                        'message' => '⚖️ Coordinación ha retirado el patrocinio asignado y ajustado el Libro Mayor.',
+                        'type' => 'warning',
+                        'date' => date('H:i'),
+                        'timestamp' => $now,
+                        'updatedAt' => $now,
+                        'read' => false,
+                        'target' => ['view' => 'contracts']
+                    ]);
+                    $co['notifications'] = array_slice($co['notifications'], 0, 150);
+                    break;
+                }
+
                 $spTier = strtoupper(trim((string)($inner['tier'] ?? '')));
                 if (!in_array($spTier, ['ORO', 'PLATA', 'BRONCE', 'COBRE', 'COLABORADOR'], true)) {
                     rollbackQuietly($pdo);
@@ -7661,22 +7698,6 @@ try {
                     'logo' => $spLogo
                 ];
 
-                $co['deletedLedgerTxIds'] = is_array($co['deletedLedgerTxIds'] ?? null) ? $co['deletedLedgerTxIds'] : [];
-                $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
-                $filteredSpLedger = [];
-                foreach ($co['ledger'] as $spTx) {
-                    if (!is_array($spTx)) continue;
-                    $spConcept = (string)($spTx['concept'] ?? '');
-                    if (strpos($spConcept, '[PATROCINIO') === 0) {
-                        $oldSpId = (string)($spTx['id'] ?? $spTx['tx_id'] ?? '');
-                        if ($oldSpId !== '' && !in_array($oldSpId, $co['deletedLedgerTxIds'], true)) {
-                            $co['deletedLedgerTxIds'][] = $oldSpId;
-                        }
-                        continue;
-                    }
-                    $filteredSpLedger[] = $spTx;
-                }
-                $co['ledger'] = $filteredSpLedger;
                 if ($spAmount > 0) {
                     $spTxId = 'TX-' . strtoupper(base_convert((string)$now, 10, 36)) . '-' . strtoupper(substr(md5(uniqid('', true)), 0, 5));
                     array_unshift($co['ledger'], [
@@ -7692,7 +7713,6 @@ try {
                     $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
                 }
 
-                $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
                 array_unshift($co['notifications'], [
                     'id' => 'N-' . $now . '-SP-' . mt_rand(10, 99),
                     'role' => 'CEO',
@@ -8870,6 +8890,9 @@ try {
                 $co['revokedSanctionIds'] = [];
                 $co['crisisAlerts'] = [];
                 $co['dividendHistory'] = new \stdClass();
+                $co['contractWindowOverrides'] = new \stdClass();
+                $co['previousNames'] = [];
+                unset($co['cardMetrics']);
                 $co['bom'] = [];
                 $co['deletedFlightTestIds'] = [];
                 $co['achievements'] = new \stdClass();
@@ -8883,6 +8906,7 @@ try {
                     'feedback' => '',
                     'updatedAt' => 0
                 ];
+                $co['resetAt'] = $now;
                 $co['updatedAt'] = $now;
             }
             unset($co);
@@ -8939,6 +8963,7 @@ try {
                 $pdo->exec("DELETE FROM orbita_reads");
                 $pdo->exec("DELETE FROM bitacora_ia_urls");
                 $pdo->exec("DELETE FROM vip_access_log");
+                $pdo->exec("DELETE FROM moderation_alerts");
             } catch (\Throwable $e) {}
             commitTx($pdo);
 
@@ -9261,35 +9286,290 @@ try {
         beginImmediateTx($pdo);
         $pdo->prepare("DELETE FROM bitacora_ia_urls WHERE company_id = :cid")->execute([':cid' => $targetCid]);
         $pdo->prepare("DELETE FROM orbita_reads WHERE company_id = :cid")->execute([':cid' => $targetCid]);
+        try {
+            $pdo->prepare("DELETE FROM moderation_alerts WHERE team_id = :cid")->execute([':cid' => $targetCid]);
+        } catch (\Throwable $e) {}
 
         $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
         $row = $stmt->fetch();
         $stmt->closeCursor();
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
+        ensureTestCompaniesInState($currentState);
 
         $now = (int)round(microtime(true) * 1000);
+        $extraModifiedCids = [$targetCid => true];
+
+        $loadCoReset = function (string $cidLoad) use ($pdo, &$currentState) {
+            $cStmt = $pdo->prepare("SELECT data FROM company_state WHERE company_id = :cid");
+            $cStmt->execute([':cid' => $cidLoad]);
+            $cRow = $cStmt->fetch();
+            $cStmt->closeCursor();
+            if ($cRow && !empty($cRow['data'])) {
+                $dec = json_decode($cRow['data'], true);
+                if (is_array($dec)) return $dec;
+            }
+            return (isset($currentState['companies'][$cidLoad]) && is_array($currentState['companies'][$cidLoad]))
+                ? $currentState['companies'][$cidLoad]
+                : null;
+        };
+        $recalcBalReset = function (array &$coR): float {
+            $initB = (isset($coR['initialBalance']) && is_numeric($coR['initialBalance'])) ? (float)$coR['initialBalance'] : 2400.0;
+            $delSet = array_flip(array_map('strval', is_array($coR['deletedLedgerTxIds'] ?? null) ? $coR['deletedLedgerTxIds'] : []));
+            $seen = [];
+            $sum = 0.0;
+            foreach ((is_array($coR['ledger'] ?? null) ? $coR['ledger'] : []) as $tx) {
+                if (!is_array($tx)) continue;
+                $tid = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
+                if ($tid !== '' && (isset($delSet[$tid]) || isset($seen[$tid]))) continue;
+                if ($tid !== '') $seen[$tid] = true;
+                $sum += (float)($tx['delta'] ?? 0);
+            }
+            $coR['balance'] = round($initB + $sum, 2);
+            return $coR['balance'];
+        };
+
+        // 1. Limpiar contratos B2B PENDIENTE_ADUANA donde TEST era vendedor o comprador
+        if (!empty($currentState['b2bContracts']) && is_array($currentState['b2bContracts'])) {
+            foreach ($currentState['b2bContracts'] as &$c) {
+                if (!is_array($c) || ($c['status'] ?? '') !== 'PENDIENTE_ADUANA') continue;
+                $sCid = (string)($c['sellerCoId'] ?? '');
+                $bCid = (string)($c['buyerCoId'] ?? '');
+                if ($sCid !== $targetCid && $bCid !== $targetCid) continue;
+
+                $c['status'] = 'CANCELADO_BAJA';
+                $c['updatedAt'] = $now;
+                if ($sCid === $targetCid && $bCid !== '' && $bCid !== $targetCid) {
+                    $price = round(max(0.0, (float)($c['price'] ?? 0)), 2);
+                    $buyerCo = $loadCoReset($bCid);
+                    if (is_array($buyerCo)) {
+                        if ($price > 0) {
+                            $buyerCo['ledger'] = is_array($buyerCo['ledger'] ?? null) ? $buyerCo['ledger'] : [];
+                            $rTxId = 'TX-' . strtoupper(base_convert((string)$now, 10, 36)) . '-' . strtoupper(substr(md5(uniqid('', true)), 0, 5));
+                            array_unshift($buyerCo['ledger'], [
+                                'id' => $rTxId,
+                                'tx_id' => $rTxId,
+                                'date' => date('d/m/Y, H:i:s'),
+                                'concept' => '[REEMBOLSO B2B] Cancelación por reseteo de sandbox de pruebas: ' . ($c['itemName'] ?? 'Componente'),
+                                'dept' => 'ADUANA_B2B',
+                                'delta' => $price,
+                                'timestamp' => $now,
+                                'final' => 0
+                            ]);
+                            $buyerCo['ledger'][0]['final'] = $recalcBalReset($buyerCo);
+                        }
+                        if (!empty($buyerCo['orders']) && is_array($buyerCo['orders'])) {
+                            foreach ($buyerCo['orders'] as &$bOrd) {
+                                if (!is_array($bOrd)) continue;
+                                if ((string)($bOrd['b2bContractId'] ?? '') === (string)($c['id'] ?? '') || (!empty($c['offerId']) && (string)($bOrd['offerId'] ?? '') === (string)$c['offerId'])) {
+                                    $bOrd['status'] = 'CANCELADO_DOCENTE';
+                                    $bOrd['updatedAt'] = $now;
+                                }
+                            }
+                            unset($bOrd);
+                        }
+                        $buyerCo['notifications'] = is_array($buyerCo['notifications'] ?? null) ? $buyerCo['notifications'] : [];
+                        array_unshift($buyerCo['notifications'], [
+                            'id' => 'N-' . $now . '-RSTB-' . mt_rand(10, 99),
+                            'role' => 'FINANZAS',
+                            'message' => 'La compra B2B de "' . ($c['itemName'] ?? 'Componente') . '" ha sido cancelada por reseteo del sandbox de pruebas. Fondos reembolsados (+' . number_format($price, 2, '.', '') . ' €v).',
+                            'type' => 'warning',
+                            'date' => date('H:i'),
+                            'timestamp' => $now,
+                            'updatedAt' => $now,
+                            'read' => false,
+                            'target' => ['view' => 'finance']
+                        ]);
+                        $buyerCo['notifications'] = array_slice($buyerCo['notifications'], 0, 150);
+                        $buyerCo['updatedAt'] = $now;
+                        $currentState['companies'][$bCid] = $buyerCo;
+                        $extraModifiedCids[$bCid] = true;
+                    }
+                } elseif ($bCid === $targetCid && $sCid !== '' && $sCid !== $targetCid) {
+                    $cOfferId = (string)($c['offerId'] ?? '');
+                    $cSourceKey = (string)($c['sourceOrderKey'] ?? '');
+                    $hasOther = false;
+                    foreach ($currentState['b2bContracts'] as $otherC) {
+                        if (!is_array($otherC) || (string)($otherC['id'] ?? '') === (string)($c['id'] ?? '') || ($otherC['status'] ?? '') !== 'PENDIENTE_ADUANA') continue;
+                        if (($cOfferId !== '' && (string)($otherC['offerId'] ?? '') === $cOfferId) || ($cSourceKey !== '' && (string)($otherC['sourceOrderKey'] ?? '') === $cSourceKey)) {
+                            $hasOther = true;
+                            break;
+                        }
+                    }
+                    if (!$hasOther) {
+                        $sellerCo = $loadCoReset($sCid);
+                        if (is_array($sellerCo)) {
+                            if ($cSourceKey !== '' && !empty($sellerCo['orders']) && is_array($sellerCo['orders'])) {
+                                $lastDash = strrpos($cSourceKey, '-');
+                                $sOrdId = $lastDash !== false ? substr($cSourceKey, 0, $lastDash) : $cSourceKey;
+                                $sItemIdx = $lastDash !== false ? (int)substr($cSourceKey, $lastDash + 1) : -1;
+                                foreach ($sellerCo['orders'] as &$sOrd) {
+                                    if (is_array($sOrd) && (string)($sOrd['id'] ?? '') === $sOrdId && isset($sOrd['items'][$sItemIdx]) && is_array($sOrd['items'][$sItemIdx])) {
+                                        unset($sOrd['items'][$sItemIdx]['b2bStatus']);
+                                        $sOrd['updatedAt'] = $now;
+                                        break;
+                                    }
+                                }
+                                unset($sOrd);
+                            }
+                            $sellerCo['notifications'] = is_array($sellerCo['notifications'] ?? null) ? $sellerCo['notifications'] : [];
+                            array_unshift($sellerCo['notifications'], [
+                                'id' => 'N-' . $now . '-RSTS-' . mt_rand(10, 99),
+                                'role' => 'TECNICO',
+                                'message' => 'La venta B2B de "' . ($c['itemName'] ?? 'Componente') . '" fue cancelada por reseteo de empresa de pruebas. Pieza devuelta a Taller.',
+                                'type' => 'info',
+                                'date' => date('H:i'),
+                                'timestamp' => $now,
+                                'updatedAt' => $now,
+                                'read' => false,
+                                'target' => ['view' => 'tech_workshop']
+                            ]);
+                            $sellerCo['notifications'] = array_slice($sellerCo['notifications'], 0, 150);
+                            $sellerCo['updatedAt'] = $now;
+                            $currentState['companies'][$sCid] = $sellerCo;
+                            $extraModifiedCids[$sCid] = true;
+                        }
+                        if (!empty($currentState['b2bMarket']) && is_array($currentState['b2bMarket'])) {
+                            foreach ($currentState['b2bMarket'] as &$mOff) {
+                                if (!is_array($mOff)) continue;
+                                if (($cOfferId !== '' && (string)($mOff['id'] ?? '') === $cOfferId) || ($cSourceKey !== '' && (string)($mOff['sourceOrderKey'] ?? '') === $cSourceKey)) {
+                                    $mOff['status'] = 'CANCELADO';
+                                    $mOff['updatedAt'] = $now;
+                                    break;
+                                }
+                            }
+                            unset($mOff);
+                        }
+                    }
+                }
+            }
+            unset($c);
+        }
+
+        // 2. Limpiar ofertas B2B, pendingCustom, pressReleases raíz, telemetría y recordHistory de TEST
+        if (!empty($currentState['b2bMarket']) && is_array($currentState['b2bMarket'])) {
+            $currentState['b2bMarket'] = array_values(array_filter($currentState['b2bMarket'], function ($item) use ($targetCid) {
+                return is_array($item) && (string)($item['sellerCoId'] ?? '') !== $targetCid;
+            }));
+        }
+        if (!empty($currentState['pendingCustom']) && is_array($currentState['pendingCustom'])) {
+            $currentState['deletedPendingCustomIds'] = is_array($currentState['deletedPendingCustomIds'] ?? null) ? $currentState['deletedPendingCustomIds'] : [];
+            $keptPc = [];
+            foreach ($currentState['pendingCustom'] as $req) {
+                if (!is_array($req)) continue;
+                $reqCid = (string)($req['company'] ?? $req['coId'] ?? '');
+                if ($reqCid === $targetCid) {
+                    if (isset($req['id']) && $req['id'] !== '') {
+                        $rid = (string)$req['id'];
+                        if (!in_array($rid, $currentState['deletedPendingCustomIds'], true)) {
+                            $currentState['deletedPendingCustomIds'][] = $rid;
+                        }
+                    }
+                    continue;
+                }
+                $keptPc[] = $req;
+            }
+            $currentState['pendingCustom'] = $keptPc;
+        }
+        if (!empty($currentState['pressReleases']) && is_array($currentState['pressReleases'])) {
+            $currentState['pressReleases'] = array_values(array_filter($currentState['pressReleases'], function ($pr) use ($targetCid) {
+                if (!is_array($pr)) return true;
+                return (string)($pr['authorCoId'] ?? $pr['coId'] ?? '') !== $targetCid;
+            }));
+        }
         if (!empty($currentState['recordHistory']) && is_array($currentState['recordHistory'])) {
             $currentState['recordHistory'] = array_values(array_filter($currentState['recordHistory'], function ($rh) use ($targetCid) {
                 if (!is_array($rh)) return false;
                 return (string)($rh['toCoId'] ?? '') !== $targetCid && (string)($rh['fromCoId'] ?? '') !== $targetCid;
             }));
         }
+        if (!empty($currentState['telemetry']['sessions']) && is_array($currentState['telemetry']['sessions'])) {
+            $coNameTestLow = strtolower(trim((string)($currentState['companies'][$targetCid]['name'] ?? '')));
+            $cidTestLow = strtolower($targetCid);
+            $currentState['telemetry']['sessions'] = array_values(array_filter($currentState['telemetry']['sessions'], function ($sess) use ($coNameTestLow, $cidTestLow) {
+                $ent = strtolower(trim((string)($sess['entity'] ?? '')));
+                return $ent !== $coNameTestLow && $ent !== $cidTestLow;
+            }));
+        }
+
+        // 3. Resetear atómicamente la empresa TEST en state + company_state (conservando credenciales maestras)
+        $isMasterSandbox = ($targetCid === 'sandbox_master');
+        $isStudentSandbox = ($targetCid === 'sandbox_student');
+        $coT = is_array($currentState['companies'][$targetCid] ?? null) ? $currentState['companies'][$targetCid] : [];
+        $coT['id'] = $targetCid;
+        $coT['name'] = $isStudentSandbox ? 'MARS-X ALUMNO (ESTÁNDAR)' : ($isMasterSandbox ? 'MARS-X SANDBOX (PRUEBAS)' : (string)($coT['name'] ?? $targetCid));
+        $coT['balance'] = 2400;
+        $coT['logo'] = null;
+        $coT['slogan'] = $isMasterSandbox ? 'BANCO MAESTRO DE PRUEBAS' : '';
+        $coT['valueProposition'] = $isMasterSandbox ? 'Entorno de evaluación y pruebas' : '';
+        $coT['classGroup'] = 'TEST';
+        $coT['isTestCompany'] = true;
+        $coT['unlockAllContracts'] = $isStudentSandbox ? false : ($isMasterSandbox ? true : !empty($coT['unlockAllContracts']));
+        $coT['brandApproval'] = ['status' => 'APROBADO', 'pendingLogo' => null, 'pendingSlogan' => '', 'feedback' => '', 'driveUrl' => '', 'expId' => '', 'updatedAt' => $now];
+        $coT['brandStatus'] = 'APPROVED';
+        $coT['auxRoleDept'] = null;
+        $coT['auxRoleRequest'] = ['status' => 'INACTIVO', 'dept' => '', 'pin' => '', 'updatedAt' => $now];
+        $coT['sponsorAwarded'] = null;
+        $coT['sponsorData'] = ['name' => null, 'logo' => null];
+        $coT['aiPrompts'] = [];
+        $coT['executiveResolutions'] = [];
+        $coT['flightTests'] = [];
+        $coT['votingMotions'] = [];
+        $coT['cart'] = [];
+        $coT['cartUpdatedAt'] = $now;
+        $coT['orders'] = [];
+        $coT['ledger'] = [];
+        $coT['deletedLedgerTxIds'] = [];
+        $coT['deletedFlightTestIds'] = [];
+        $coT['revokedSanctionIds'] = [];
+        $coT['realCosts'] = [];
+        $coT['grades'] = new \stdClass();
+        $coT['marketingCampaigns'] = [];
+        $coT['inactivityReports'] = [];
+        $coT['notifications'] = [];
+        $coT['sanctions'] = [];
+        $coT['crisisAlerts'] = [];
+        $coT['meetingMinutes'] = [];
+        $coT['specialItemRequests'] = [];
+        $coT['coordinatorReports'] = [];
+        $coT['previousNames'] = [];
+        $coT['bom'] = [];
+        $coT['bomUpdatedAt'] = $now;
+        $coT['brandUpdatedAt'] = $now;
+        $coT['deliverables'] = new \stdClass();
+        $coT['contracts'] = new \stdClass();
+        $coT['contractWindowOverrides'] = new \stdClass();
+        $coT['dividendHistory'] = new \stdClass();
+        $coT['phaseBalances'] = new \stdClass();
+        $coT['pressReleases'] = new \stdClass();
+        $coT['achievements'] = new \stdClass();
+        $coT['medalsCount'] = 0;
+        $coT['achievementsRadar'] = [];
+        unset($coT['cardMetrics'], $coT['launchLicense'], $coT['nameChangeRequest'], $coT['nameChangeStatus']);
+        $coT['loginStats'] = ['totalLogins' => 0, 'roles' => new \stdClass()];
+        $coT['resetAt'] = $now;
+        $coT['updatedAt'] = $now;
+        $currentState['companies'][$targetCid] = $coT;
+
         $curPh = getCurrentPhaseServer($currentState, $now);
         $recRes = reconcileExclusiveMedalsServer($currentState, true, $now, getMadridDateTime($now)->format('c'), $curPh);
+        foreach (($recRes['modifiedCompanyIds'] ?? []) as $mCid) {
+            $extraModifiedCids[(string)$mCid] = true;
+        }
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
         $currentState['lastUpdated'] = $now;
+        $currentState['sharedUpdatedAt'] = $now;
 
         $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
             ->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
         syncStateMeta($pdo, $currentState);
 
-        if (!empty($recRes['modifiedCompanyIds']) && !empty($currentState['companies'])) {
+        if (!empty($currentState['companies'])) {
             $coUpdStmt = $pdo->prepare("
                 INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
                 VALUES (:cid, :data, COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :upd)
             ");
-            foreach ($recRes['modifiedCompanyIds'] as $mCid) {
+            foreach (array_keys($extraModifiedCids) as $mCid) {
                 if (isset($currentState['companies'][$mCid]) && is_array($currentState['companies'][$mCid])) {
                     $coUpdStmt->execute([
                         ':cid' => $mCid,

@@ -53,16 +53,15 @@ Object.assign(ui, {
         const pendingAuxList = Object.keys(state.data.companies || {}).filter(cid => {
             const co = state.data.companies[cid];
             if (!co || !co.auxRoleRequest) return false;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return false;
+            if (!this.matchesClassFilter(co, activeFilter)) return false;
             return co.auxRoleRequest.status === 'PENDIENTE';
         });
 
         const pendingCustomList = (state.data.pendingCustom || []).filter(req => {
             if (!req) return false;
             const reqCid = req.company || req.coId;
-            if (activeFilter === 'ALL') return true;
             const co = state.data.companies?.[reqCid];
-            return co && (co.classGroup || 'A') === activeFilter;
+            return this.matchesClassFilter(co, activeFilter);
         });
 
         let quickQueueBannersHtml = '';
@@ -86,7 +85,7 @@ Object.assign(ui, {
                 ${isCoord ? `<button type="button" onclick="ui.adminMode='coord'; ui.adminTab='catalog'; ui.render();" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">Ir a Solicitudes DOC_13 ➔</button>` : `<span class="text-[11px] font-mono text-mars-cyan font-bold shrink-0">Pendiente en Gestión Catálogo (Coord.)</span>`}
             </div>`;
         }
-        const pendingHrDashCount = Object.values(state.data.companies || {}).filter(c => c && (activeFilter === 'ALL' || (c.classGroup || 'A') === activeFilter))
+        const pendingHrDashCount = Object.values(state.data.companies || {}).filter(c => this.matchesClassFilter(c, activeFilter))
             .reduce((sum, c) => sum + (c.inactivityReports || []).filter(r => r && r.status !== 'RESUELTO').length, 0);
         if (pendingHrDashCount > 0) {
             quickQueueBannersHtml += `
@@ -102,31 +101,27 @@ Object.assign(ui, {
         state.data.b2bContracts = state.data.b2bContracts || [];
         const pendingB2B = state.data.b2bContracts.filter(c => {
             if (c.status !== 'PENDIENTE_ADUANA') return false;
-            if (activeFilter === 'ALL') return true;
             const buyer = state.data.companies[c.buyerCoId || c.buyerId];
             const seller = state.data.companies[c.sellerCoId || c.sellerId];
-            return (buyer && (buyer.classGroup || 'A') === activeFilter) || 
-                   (seller && (seller.classGroup || 'A') === activeFilter);
+            return this.matchesClassFilter(buyer, activeFilter) || this.matchesClassFilter(seller, activeFilter);
         });
         
         const pendingBrands = Object.keys(state.data.companies).filter(cid => {
             const co = state.data.companies[cid];
-            if (!co) return false;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return false;
+            if (!this.matchesClassFilter(co, activeFilter)) return false;
             return co.brandApproval && co.brandApproval.status === 'PENDIENTE';
         });
 
         const pendingNameChanges = Object.keys(state.data.companies).filter(cid => {
             const co = state.data.companies[cid];
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return false;
+            if (!this.matchesClassFilter(co, activeFilter)) return false;
             return co && co.nameChangeRequest && co.nameChangeRequest.status === 'PENDIENTE';
         });
 
         const incidents = (state.data.securityIncidents || []).filter(i => {
             if (i.resolved) return false;
-            if (activeFilter === 'ALL') return true;
             const co = state.data.companies[i.coId];
-            return co && (co.classGroup || 'A') === activeFilter;
+            return this.matchesClassFilter(co, activeFilter);
         });
 
         let incidentsHtml = '';
@@ -685,6 +680,9 @@ Object.assign(ui, {
     },
 
     filterKeychainClass(cls) {
+        if (typeof this.setClassFilter === 'function') {
+            return this.setClassFilter(cls);
+        }
         this.selectedKeychainClass = cls;
         this.currentClassFilter = cls;
         this.evalClassFilter = cls;
@@ -2820,8 +2818,7 @@ Object.assign(ui, {
         let allReports = [];
         Object.keys(state.data.companies).forEach(cid => {
             const co = state.data.companies[cid];
-            if (!co) return;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return;
+            if (!this.matchesClassFilter(co, activeFilter)) return;
             (co.inactivityReports || []).forEach(r => allReports.push({...r, cid, coName: co.name, classGroup: co.classGroup || 'A'}));
         });
         allReports.sort((a, b) => String(b?.id || '').localeCompare(String(a?.id || '')));
@@ -3722,153 +3719,45 @@ Object.assign(ui, {
         this.render(); 
     },
 
-    resetTestCompany(cid = 'sandbox_master') {
+    async resetTestCompany(cid = 'sandbox_master') {
         if (!state.user || !state.user.role || !state.user.role.startsWith('COORD')) {
             return this.notify("Solo Coordinación puede resetear la empresa de pruebas.", "error");
         }
+        if (!['sandbox_master', 'sandbox_student'].includes(cid)) {
+            return this.notify("Solo se permite resetear sandbox_master o sandbox_student.", "error");
+        }
         const co = state.data.companies?.[cid];
-        if (!co) return;
+        const coName = co?.name || cid;
 
-        const now = Date.now();
-        const coName = co.name || 'MARS-X SANDBOX (PRUEBAS)';
-
-        // 1. Reembolso de fondos a compradores si TEST tenía ventas pendientes en Aduana B2B
-        if (Array.isArray(state.data.b2bContracts)) {
-            state.data.b2bContracts.forEach(c => {
-                if (c && c.sellerCoId === cid && c.status === 'PENDIENTE_ADUANA') {
-                    c.status = 'CANCELADO_BAJA';
-                    c.updatedAt = now;
-                    const price = parseFloat(c.price) || 0;
-                    const buyerCo = state.data.companies[c.buyerCoId];
-                    if (buyerCo && price > 0) {
-                        state.addToLedger(c.buyerCoId, `[REEMBOLSO B2B] Cancelación por reseteo de sandbox de pruebas: ${c.itemName}`, 'ADUANA_B2B', price);
-                        const buyerOrd = (buyerCo.orders || []).find(o => (o.b2bContractId && o.b2bContractId === c.id) || (o.offerId && o.offerId === c.offerId));
-                        if (buyerOrd) buyerOrd.status = 'CANCELADO_DOCENTE';
-                        ui.pushNotification(c.buyerCoId, 'FINANZAS', `La compra B2B de "${c.itemName}" ha sido cancelada por reseteo del sandbox de pruebas. Fondos reembolsados (+${price.toFixed(2)} €v).`, 'warning', { view: 'finance' });
-                    }
-                }
-            });
-        }
-
-        // 2. Limpieza de ofertas y residuos globales de TEST
-        if (Array.isArray(state.data.b2bMarket)) {
-            state.data.b2bMarket = state.data.b2bMarket.filter(item => item && item.sellerCoId !== cid);
-        }
-        if (Array.isArray(state.data.pendingCustom)) {
-            state.data.deletedPendingCustomIds = Array.isArray(state.data.deletedPendingCustomIds) ? state.data.deletedPendingCustomIds : [];
-            state.data.pendingCustom.forEach(req => {
-                if (req && (req.company === cid || req.coId === cid) && req.id !== undefined && req.id !== null) {
-                    if (!state.data.deletedPendingCustomIds.includes(String(req.id))) {
-                        state.data.deletedPendingCustomIds.push(String(req.id));
-                    }
-                }
-            });
-            state.data.pendingCustom = state.data.pendingCustom.filter(req => req && req.company !== cid && req.coId !== cid);
-        }
-        if (Array.isArray(state.data.pressReleases)) {
-            state.data.pressReleases = state.data.pressReleases.filter(pr => pr && pr.authorCoId !== cid && pr.coId !== cid);
-        }
-
-        // 3. Reseteo atómico de propiedades de simulación a estado limpio de fábrica
-        const isMasterSandbox = (cid === 'sandbox_master');
-        const isStudentSandbox = (cid === 'sandbox_student');
-        const defaultCode = isStudentSandbox ? 'TEST-1111' : 'TEST-0000';
-        co.id = cid;
-        co.name = isStudentSandbox ? "MARS-X ALUMNO (ESTÁNDAR)" : (isMasterSandbox ? "MARS-X SANDBOX (PRUEBAS)" : coName);
-        co.balance = 2400;
-        co.logo = null;
-        co.slogan = isMasterSandbox ? "BANCO MAESTRO DE PRUEBAS" : "";
-        co.valueProposition = isMasterSandbox ? "Entorno de evaluación y pruebas" : "";
-        co.classGroup = 'TEST';
-        co.isTestCompany = true;
-        co.unlockAllContracts = isStudentSandbox ? false : (isMasterSandbox ? true : Boolean(co.unlockAllContracts));
-        co.brandApproval = { status: 'APROBADO', pendingLogo: null, pendingSlogan: "", feedback: "", driveUrl: "", expId: "", updatedAt: now };
-        co.brandStatus = 'APPROVED';
-        co.auxRoleDept = null;
-        co.auxRoleRequest = { status: 'INACTIVO', dept: '', pin: '', updatedAt: now };
-        co.sponsorAwarded = null;
-        co.sponsorData = { name: null, logo: null };
-        co.aiPrompts = [];
-        co.executiveResolutions = [];
-        co.flightTests = [];
-        co.votingMotions = [];
-        co.cart = [];
-        co.cartUpdatedAt = now;
-        co.orders = [];
-        co.ledger = [];
-        co.deletedLedgerTxIds = [];
-        co.realCosts = [];
-        co.grades = {};
-        co.marketingCampaigns = [];
-        co.inactivityReports = [];
-        co.notifications = [];
-        co.sanctions = [];
-        co.crisisAlerts = [];
-        co.meetingMinutes = [];
-        co.specialItemRequests = [];
-        co.coordinatorReports = [];
-        co.previousNames = [];
-        co.bom = [];
-        co.bomUpdatedAt = now;
-        co.brandUpdatedAt = now;
-        co.deliverables = {};
-        co.contracts = {};
-        co.contractWindowOverrides = {};
-        co.phaseBalances = {};
-        co.pressReleases = {};
-        co.achievements = {};
-        co.medalsCount = 0;
-        co.achievementsRadar = [];
-        if (Array.isArray(state.data.recordHistory)) {
-            state.data.recordHistory = state.data.recordHistory.filter(rh => rh && rh.toCoId !== cid && rh.fromCoId !== cid);
-        }
-        delete co.launchLicense;
-        delete co.nameChangeRequest;
-        delete co.nameChangeStatus;
-        co.loginStats = { totalLogins: 0, roles: {} };
-        co.resetAt = now;
-        co.updatedAt = now;
-
-        if (state.data.telemetry && Array.isArray(state.data.telemetry.sessions)) {
-            const coNameLow = String(coName || '').trim().toLowerCase();
-            const cidLow = String(cid || '').trim().toLowerCase();
-            state.data.telemetry.sessions = state.data.telemetry.sessions.filter(sess => {
-                const ent = String(sess?.entity || '').trim().toLowerCase();
-                return ent !== coNameLow && ent !== cidLow;
-            });
-        }
-
-        // Mantener credenciales maestras intactas
-        if (!state.getCompanyCode(co)) {
-            state.setCompanyCode(co, defaultCode, false);
-        }
-        ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].forEach(r => {
-            if (!state.getRolePin(co, r)) {
-                state.setRolePin(co, r, '1234', false);
-            }
-        });
-
-        state.save(cid);
-        const purgeServerTestTables = async () => {
-            if (typeof state.pushToCloud === 'function') {
-                await state.pushToCloud(false);
-            }
-            const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
-            if (token) {
-                try {
-                    await fetch('/api/admin/reset-test-company', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
-                        body: JSON.stringify({ coId: cid })
-                    });
-                } catch (e) {
-                    console.warn('[RESET TEST] Error purgando tablas SQLite:', e);
-                }
-            }
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-Marsket-Auth': state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || ''
         };
-        purgeServerTestTables();
-        this.notify(`Empresa de pruebas "${coName}" reseteada a estado limpio de fábrica (2400 €v).`, "success");
-        this.render();
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const t = auth.getSessionToken();
+            if (t) headers['Authorization'] = `Bearer ${t}`;
+        }
+
+        try {
+            const res = await fetch('/api/admin/reset-test-company', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ coId: cid })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                return this.notify(`❌ ${data.message || data.error || 'Error al resetear empresa de pruebas en el servidor.'}`, "error");
+            }
+            if (typeof state.fetchFromCloud === 'function') {
+                await state.fetchFromCloud(true);
+            }
+            state.saveLocalOnly();
+            this.notify(`🔄 Empresa "${coName}" reseteada atómicamente a estado limpio de fábrica (2400 €v).`, "success");
+            this.render();
+        } catch (e) {
+            console.warn('[RESET TEST] Error:', e);
+            this.notify("❌ Error de red al resetear empresa TEST.", "error");
+        }
     },
 
     async updatePIN(coId, role, val) { 
@@ -4469,7 +4358,9 @@ Object.assign(ui, {
         };
         const currentTier = co.sponsorAwarded || 'ORO';
         const currentName = co.sponsorData?.name || '';
-        const currentAmount = co.sponsorData?.amount || tiersDef[currentTier]?.amount || 100;
+        const currentAmount = (co.sponsorData && co.sponsorData.amount !== undefined && co.sponsorData.amount !== null)
+            ? co.sponsorData.amount
+            : (tiersDef[currentTier]?.amount || 100);
 
         const html = `
             <p class="text-xs text-slate-300 mb-4 uppercase leading-relaxed">Inyecta capital virtual de patrocinio (Fase I) y personaliza la marca patrocinadora.</p>
@@ -4494,8 +4385,27 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button onclick="ui.confirmAssignSponsor('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Conceder Patrocinio</button>`;
+        const actions = `
+            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-rose-950/70 border border-rose-500/60 text-rose-200 px-4 py-2 text-xs font-bold uppercase hover:bg-rose-600 hover:text-white transition-all">🗑️ Retirar Patrocinio</button>` : ''}
+            <button type="button" onclick="ui.confirmAssignSponsor('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Conceder Patrocinio</button>
+        `;
         this.showModal(`Asignar Patrocinio: ${this.escapeHTML(co.name)}`, html, actions);
+    },
+
+    async confirmRemoveSponsor(cid) {
+        if (!this.checkCoordinatorAccess()) return;
+        const co = state.data.companies[cid];
+        if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('remove-sponsor-' + cid, 1500)) return;
+        const res = await state.executeAction('ASSIGN_SPONSOR', { coId: cid, remove: true });
+        if (res && res.ok) {
+            state.saveLocalOnly();
+            this.closeModal();
+            this.notify(`🗑️ Patrocinio retirado en ${co.name} y Ledger ajustado.`, "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'Error al retirar patrocinio.'}`, "error");
+        }
     },
 
     confirmAssignSponsor(cid) {
