@@ -1,4 +1,4 @@
-﻿// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.125, excluyendo /api/*)
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.125, excluyendo /api/*)
 const CACHE_NAME = 'marsket-cache-v2.0.125';
 const STATIC_ASSETS = [
   './',
