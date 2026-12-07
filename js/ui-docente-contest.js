@@ -654,9 +654,9 @@ Object.assign(ui, {
             const p1 = fc.podium?.first ? companies[fc.podium.first] : null;
             const p2 = fc.podium?.second ? companies[fc.podium.second] : null;
             const p3 = fc.podium?.third ? companies[fc.podium.third] : null;
-            const l1 = p1 ? fc.launches?.[p1.id] : null;
-            const l2 = p2 ? fc.launches?.[p2.id] : null;
-            const l3 = p3 ? fc.launches?.[p3.id] : null;
+            const l1 = fc.podium?.first ? fc.launches?.[fc.podium.first] : null;
+            const l2 = fc.podium?.second ? fc.launches?.[fc.podium.second] : null;
+            const l3 = fc.podium?.third ? fc.launches?.[fc.podium.third] : null;
 
             const rev = Number(this.contestRevealStep || 0);
             const podiumCard = (rankLabel, co, launch, hex, visible) => `
@@ -1057,9 +1057,9 @@ Object.assign(ui, {
         };
 
         const step1CardsHtml = classes.map(cls => {
-            const classCompanies = Object.values(companies)
-                .filter(c => c && (c.classGroup || 'A').toUpperCase() === cls)
-                .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            const classCompanies = Object.entries(companies)
+                .filter(([, c]) => c && (c.classGroup || 'A').toUpperCase() === cls)
+                .sort((a, b) => (a[1].name || '').localeCompare(b[1].name || ''));
             const currentCid = fc.finalists?.[cls] || '';
             const selectedCo = currentCid ? companies[currentCid] : null;
             const summary = selectedCo ? this.getCompanyActaSummary(selectedCo) : null;
@@ -1075,11 +1075,11 @@ Object.assign(ui, {
                     <select id="contest-finalist-${cls}" onchange="ui.setContestFinalist('${cls}', this.value)"
                         class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-bold outline-none focus:border-mars-cyan">
                         <option value="">-- Ninguna elegida todavía --</option>
-                        ${classCompanies.map(c => {
+                        ${classCompanies.map(([cid, c]) => {
                             const s = this.getCompanyActaSummary(c);
                             const notaStr = s.nota !== null ? `${s.nota.toFixed(2)}` : '--';
                             const eStr = s.bestE !== null ? `${s.bestE.toFixed(4)}` : '--';
-                            return `<option value="${this.escapeAttr(c.id)}" ${currentCid === c.id ? 'selected' : ''}>${this.escapeHTML(c.name)} [Acta: ${notaStr} | Mejor E: ${eStr}]</option>`;
+                            return `<option value="${this.escapeAttr(cid)}" ${currentCid === cid ? 'selected' : ''}>${this.escapeHTML(c.name)} [Acta: ${notaStr} | Mejor E: ${eStr}]</option>`;
                         }).join('')}
                     </select>
                 </div>
@@ -1386,7 +1386,8 @@ Object.assign(ui, {
                     ${classes.map(cls => {
                         const cid = fc.finalists?.[cls];
                         const co = cid ? companies[cid] : null;
-                        const isMine = Boolean(currentCo && co && currentCo.id === co.id);
+                        const myCid = state.user?.coId || currentCo?.id || '';
+                        const isMine = Boolean(myCid && cid && myCid === cid);
                         return `
                         <div class="bg-slate-950 p-3.5 rounded border ${isMine ? 'border-mars-yellow bg-amber-400/10' : (co ? 'border-mars-cyan/40' : 'border-slate-800 border-dashed')}">
                             <div class="flex items-center justify-between gap-2 mb-1">
@@ -1410,7 +1411,8 @@ Object.assign(ui, {
             const co = cid ? companies[cid] : null;
             const launch = cid ? fc.launches?.[cid] : null;
             const hasEff = launch && launch.efficiency !== null && launch.efficiency !== undefined;
-            const isMine = Boolean(currentCo && co && currentCo.id === co.id);
+            const myCid = state.user?.coId || currentCo?.id || '';
+            const isMine = Boolean(myCid && cid && myCid === cid);
             return `
             <div class="bg-slate-950 p-4 rounded border-2 ${isMine ? 'shadow-[0_0_15px_rgba(255,215,0,0.2)]' : ''}" style="border-color: ${hex};">
                 <span class="text-xs font-black uppercase tracking-wider block mb-1" style="color: ${hex};">${rankLabel}</span>
@@ -1457,7 +1459,8 @@ Object.assign(ui, {
                     ${awardsDef.ROLE_AWARDS.map(item => {
                         const wCid = fc.roleAwards?.[item.id];
                         const wCo = wCid ? companies[wCid] : null;
-                        const isMine = Boolean(currentCo && wCo && currentCo.id === wCo.id);
+                        const myCid = state.user?.coId || currentCo?.id || '';
+                        const isMine = Boolean(myCid && wCid && myCid === wCid);
                         return `
                         <div class="bg-slate-950 border ${isMine ? 'border-mars-yellow' : 'border-slate-800'} p-3 rounded flex flex-col justify-between" style="border-top: 3px solid ${item.colorHex};">
                             <div>
@@ -1498,7 +1501,8 @@ Object.assign(ui, {
                                 const safeVideo = (vUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(vUrl))
                                     ? encodeURI(vUrl).replace(/"/g, '&quot;')
                                     : '';
-                                const isMine = Boolean(currentCo && currentCo.id === item.cid);
+                                const myCid = state.user?.coId || currentCo?.id || '';
+                                const isMine = Boolean(myCid && item.cid && myCid === item.cid);
                                 return `
                                 <tr class="${isMine ? 'bg-amber-400/10' : ''}">
                                     <td class="p-3 font-orbitron font-black tabular-nums ${idx === 0 && hasLaunch ? 'text-mars-yellow' : 'text-white'}">${hasLaunch ? (idx + 1) + 'º' : '--'}</td>
@@ -1526,7 +1530,8 @@ Object.assign(ui, {
         const fc = this.getContestState();
         const classes = this.getContestClasses();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
-        const isFinalist = classes.some(cls => fc.finalists?.[cls] === co.id);
+        const coCid = co.id || state.user?.coId || '';
+        const isFinalist = Boolean(coCid && classes.some(cls => fc.finalists?.[cls] === coCid));
         const anyFinalist = classes.some(cls => Boolean(fc.finalists?.[cls] && companies[fc.finalists[cls]]));
 
         if (!fc.published) {
@@ -1561,7 +1566,7 @@ Object.assign(ui, {
             </div>`;
         }
 
-        const awards = this.getCompanyContestAwards(co.id, false);
+        const awards = coCid ? this.getCompanyContestAwards(coCid, false) : [];
         if (awards.length > 0) {
             return `
             <div class="terminal-border bg-mars-card p-4 border-2 mb-5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" style="border-color: #FFD700;">

@@ -1077,6 +1077,9 @@ Object.assign(ui, {
     openOrbitaDraftFromDoc15(coId, phase) {
         if (!this.canModeratePressReleases()) return this.notify("Solo Lengua o Coordinación pueden redactar borradores DOC_15 en Órbita.", "error");
         const co = state.data.companies?.[coId];
+        const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const dKey = lenPrMap[String(phase || '').toUpperCase()];
+        const delivPr = dKey ? co?.deliverables?.[dKey] : null;
         const pr = co?.pressReleases?.[phase] || null;
         this.modalPublishOfficialNews(null, 'marsket');
         setTimeout(() => {
@@ -1097,7 +1100,7 @@ Object.assign(ui, {
             if (titleEl && co) titleEl.value = `Comunicado corporativo de ${co.name} (Fase ${phase})`;
             if (subEl && co) subEl.value = `Resumen editorial redactado por Coordinación a partir del documento DOC_15 entregado por ${co.name}.`;
             if (srcEl && co) srcEl.value = `Órbita. / Dossier ${co.name}`;
-            const prUrl = pr?.driveUrl || pr?.docUrl || '';
+            const prUrl = pr?.driveUrl || pr?.docUrl || delivPr?.driveUrl || delivPr?.url || '';
             if (srcUrlEl && prUrl) srcUrlEl.value = prUrl;
         }, 40);
     },

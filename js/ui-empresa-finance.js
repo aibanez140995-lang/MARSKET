@@ -971,6 +971,33 @@ Object.assign(ui, {
         }
     },
 
+    _getEffectiveB2COrderPricing(order, co) {
+        const items = Array.isArray(order?.items) ? order.items : [];
+        const lockedTotal = Number(order?.total || 0);
+        if (!order || order.type !== 'B2C_ORDER' || typeof gamification === 'undefined' || typeof gamification.getBrentInfo !== 'function') {
+            return { expired: false, items, effectiveTotal: lockedTotal, lockedTotal };
+        }
+        const brentInfo = gamification.getBrentInfo(state.data?.config, co, state.user?.coId);
+        const lockUntil = Number(order.priceLockUntil || 0);
+        const expired = Boolean(brentInfo?.active && (lockUntil === 0 || Date.now() > lockUntil));
+        if (!expired) {
+            return { expired: false, items, effectiveTotal: lockedTotal, lockedTotal };
+        }
+        const catalogList = Array.isArray(state.data?.catalog) ? state.data.catalog : [];
+        let effectiveTotal = 0;
+        const mappedItems = items.map(it => {
+            const catMatch = (it && it.id) ? (catalogList.find(c => c && String(c.id) === String(it.id)) || it) : it;
+            const unitPrice = typeof gamification.getEffectiveCatalogPrice === 'function'
+                ? gamification.getEffectiveCatalogPrice(catMatch, state.data?.config, co, state.user?.coId)
+                : (Number(it?.price) || 0);
+            const q = Math.max(1, Number(it?.qty) || 1);
+            effectiveTotal += unitPrice * q;
+            return { ...it, effectivePrice: unitPrice };
+        });
+        effectiveTotal = Math.round(effectiveTotal * 100) / 100;
+        return { expired: true, items: mappedItems, effectiveTotal, lockedTotal };
+    },
+
     async approveOrder(oid, skipLowBalanceConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return this.notify("Solo Finanzas puede aprobar órdenes.", "warning");
         const co = state.data.companies[state.user.coId];
@@ -983,21 +1010,25 @@ Object.assign(ui, {
         const order = co.orders.find(o => String(o.id) === String(oid));
         if (!order || order.status !== 'PENDIENTE_FINANZAS') return;
 
+        const pricing = this._getEffectiveB2COrderPricing(order, co);
+        const effectiveTotal = pricing.effectiveTotal;
         const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-        if (co.balance < order.total) {
-            return this.notify("Fondos virtuales insuficientes en el saldo corporativo para autorizar esta orden.", "error");
+        if (co.balance < effectiveTotal) {
+            return this.notify(`Fondos virtuales insuficientes (${co.balance.toFixed(2)} €v disponibles para ${effectiveTotal.toFixed(2)} €v).`, "error");
         }
-        const freeAfter = freeBal - Number(order.total || 0);
+        if (freeBal < effectiveTotal) {
+            return this.notify(`Saldo libre insuficiente (${freeBal.toFixed(2)} €v libres descontando pedidos ya aprobados pendientes de Taller).`, "error");
+        }
+        const freeAfter = freeBal - effectiveTotal;
+        const expiryNote = pricing.expired ? `\n⚠️ El bloqueo Brent 72h ha caducado: se aplicará el precio vigente actual (${effectiveTotal.toFixed(2)} €v en lugar de ${pricing.lockedTotal.toFixed(2)} €v).` : '';
         if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
             if (freeAfter <= 0) {
-                const msg = freeBal < order.total
-                    ? `Tienes ${freeBal.toFixed(2)} €v libres (descontando órdenes ya aprobadas pendientes de taller). Autorizar ${Number(order.total).toFixed(2)} €v dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará bloqueo de Números Rojos. ¿Continuar?`
-                    : `Esta autorización dejará el saldo libre en 0.00 €v y activará el bloqueo de Números Rojos hasta conseguir nuevos ingresos. ¿Continuar?`;
+                const msg = `Esta autorización (${effectiveTotal.toFixed(2)} €v) dejará el saldo libre en 0.00 €v y activará el bloqueo de Números Rojos hasta conseguir nuevos ingresos.${expiryNote} ¿Continuar?`;
                 return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveOrder(oid, true), 'Autorizar Igualmente', true);
             }
             return this.confirmAction(
                 `✓ Confirmar Autorización de Orden #${order.id}`,
-                `Vas a autorizar un gasto de ${Number(order.total).toFixed(2)} €v. Tu saldo libre pasará de ${freeBal.toFixed(2)} €v a ${freeAfter.toFixed(2)} €v. ¿Confirmar?`,
+                `Vas a autorizar un gasto de ${effectiveTotal.toFixed(2)} €v. Tu saldo libre pasará de ${freeBal.toFixed(2)} €v a ${freeAfter.toFixed(2)} €v.${expiryNote} ¿Confirmar?`,
                 () => this.approveOrder(oid, true),
                 'Sí, Autorizar Orden'
             );
@@ -1173,6 +1204,7 @@ Object.assign(ui, {
             const ord = co.orders.find(o => String(o.id) === ordId);
             if (ord && ord.items && ord.items[Number(itemIdx)]) {
                 ord.items[Number(itemIdx)].b2bStatus = 'EN_VENTA';
+                ord.updatedAt = Date.now();
             }
         }
 
@@ -1258,6 +1290,7 @@ Object.assign(ui, {
                 it.b2bStatus = 'RECHAZADO_FINANZAS';
                 it.b2bRejectReason = reason;
                 it.b2bSuggestedPrice = counterPrice;
+                ord.updatedAt = Date.now();
             }
         }
 
@@ -1305,13 +1338,16 @@ Object.assign(ui, {
         offer.updatedAt = Date.now();
 
         if (co.orders && offer.sourceOrderKey) {
-            const [ordId, itemIdx] = offer.sourceOrderKey.split('-');
-            const ord = co.orders.find(o => String(o.id) === String(ordId));
+            const dashPos = String(offer.sourceOrderKey).lastIndexOf('-');
+            const ordId = dashPos >= 0 ? String(offer.sourceOrderKey).slice(0, dashPos) : String(offer.sourceOrderKey);
+            const itemIdx = dashPos >= 0 ? String(offer.sourceOrderKey).slice(dashPos + 1) : '';
+            const ord = co.orders.find(o => String(o.id) === ordId);
             if (ord && ord.items && ord.items[Number(itemIdx)]) {
                 delete ord.items[Number(itemIdx)].b2bStatus;
                 delete ord.items[Number(itemIdx)].b2bProposedPrice;
                 delete ord.items[Number(itemIdx)].b2bSuggestedPrice;
                 delete ord.items[Number(itemIdx)].b2bRejectReason;
+                ord.updatedAt = Date.now();
             }
         }
 
@@ -1566,7 +1602,8 @@ Object.assign(ui, {
                     ${pendingOrdersList.map(order => {
                         const isB2BBuy = order.type === 'B2B_BUY_REQUEST';
                         const itemsSummary = (order.items || []).map(i => `${this.escapeHTML(i.name)} ×${Number(i.qty) || 1}`).join(' · ');
-                        const ordTotal = Number(order.total || 0);
+                        const pricing = isB2BBuy ? { expired: false, effectiveTotal: Number(order.total || 0), lockedTotal: Number(order.total || 0) } : this._getEffectiveB2COrderPricing(order, co);
+                        const ordTotal = pricing.effectiveTotal;
                         const freeAfterOrd = freeBalFin - ordTotal;
                         return `
                         <div class="bg-black/70 border border-amber-500/50 p-3.5 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
@@ -1576,6 +1613,7 @@ Object.assign(ui, {
                                         ${isB2BBuy ? '🤝 MERCADO B2B • COMPRA DE 2ª MANO' : '🧪 I+D • PEDIDO DE MATERIALES'}
                                     </span>
                                     <span class="text-xs text-slate-400 font-mono">Orden #${this.escapeHTML(order.id)}</span>
+                                    ${pricing.expired ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-950/70 border border-amber-400/60 text-amber-300 rounded">⏱️ Bloqueo 72h caducado (antes ${pricing.lockedTotal.toFixed(2)} €v)</span>` : ''}
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">
                                     ${isB2BBuy ? `${this.escapeHTML(order.items[0]?.name || 'Pieza B2B')} (Vendedor: ${this.escapeHTML(order.sellerName || 'Otra Empresa')})` : `${(order.items || []).length} Partidas solicitadas por I+D`}
@@ -1800,20 +1838,28 @@ Object.assign(ui, {
         const order = co.orders.find(o => String(o.id) === String(orderId));
         if (!order || order.status !== 'PENDIENTE_FINANZAS') return;
 
-        const items = order.items || [];
-        const itemsHtml = items.map((it, idx) => `
+        const pricing = this._getEffectiveB2COrderPricing(order, co);
+        const items = pricing.items || [];
+        const itemsHtml = items.map((it, idx) => {
+            const unitPr = Number(it.effectivePrice ?? it.price) || 0;
+            const qtyIt = Number(it.qty) || 1;
+            return `
             <div class="border border-slate-800 bg-slate-900/90 p-3 rounded flex items-center justify-between gap-3">
                 <label class="mars-checkbox-label flex items-center gap-2.5 text-xs text-white font-bold cursor-pointer min-h-[44px] flex-1">
-                    <input type="checkbox" id="order-item-cb-${idx}" checked data-price="${Number(it.price) || 0}" data-qty="${Number(it.qty) || 1}" onchange="ui.recalcOrderReviewTotal()" class="mars-touch-input">
+                    <input type="checkbox" id="order-item-cb-${idx}" checked data-price="${unitPr}" data-qty="${qtyIt}" onchange="ui.recalcOrderReviewTotal()" class="mars-touch-input">
                     <span class="mars-checkbox-visual"></span>
-                    <span>${this.escapeHTML(it.name)} (x${Number(it.qty) || 1})</span>
+                    <span>${this.escapeHTML(it.name)} (x${qtyIt})</span>
                 </label>
-                <span class="text-mars-cyan font-mono font-bold text-xs shrink-0">${((Number(it.price) || 0) * (Number(it.qty) || 1)).toFixed(2)} €v</span>
-            </div>
-        `).join('');
+                <span class="text-mars-cyan font-mono font-bold text-xs shrink-0">${(unitPr * qtyIt).toFixed(2)} €v</span>
+            </div>`;
+        }).join('');
 
         const html = `
             <div class="space-y-4 font-mono text-xs">
+                ${pricing.expired ? `
+                <div class="p-2.5 bg-amber-950/50 border border-amber-400/60 text-amber-200 rounded text-[11px] font-sans">
+                    ⏱️ <strong>Bloqueo Brent 72h caducado:</strong> se muestran los precios vigentes actuales (${pricing.effectiveTotal.toFixed(2)} €v en lugar de ${pricing.lockedTotal.toFixed(2)} €v).
+                </div>` : ''}
                 <p class="text-slate-300 font-sans leading-relaxed">
                     Revisa las partidas solicitadas por I+D. Puedes desmarcar partidas no prioritarias para realizar una <strong>aprobación parcial</strong>.
                 </p>
@@ -1823,7 +1869,7 @@ Object.assign(ui, {
                 <div class="bg-black/60 p-3 border border-slate-800 space-y-1 rounded">
                     <div class="flex justify-between items-center">
                         <span class="text-xs text-slate-300 uppercase font-bold">Total Partidas Seleccionadas:</span>
-                        <span id="order-review-total-badge" class="text-base font-bold text-mars-green font-mono">${Number(order.total).toFixed(2)} €v</span>
+                        <span id="order-review-total-badge" class="text-base font-bold text-mars-green font-mono">${pricing.effectiveTotal.toFixed(2)} €v</span>
                     </div>
                     <div class="flex justify-between items-center text-[11px] text-slate-400 font-mono">
                         <span>Saldo Libre Real (tras pedidos ya aprobados):</span>
@@ -1831,7 +1877,7 @@ Object.assign(ui, {
                     </div>
                     ${(() => {
                         const fb = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-                        const afterFb = fb - Number(order.total || 0);
+                        const afterFb = fb - pricing.effectiveTotal;
                         return `
                         <div class="flex justify-between items-center text-[11px] font-mono pt-1 border-t border-slate-800/80">
                             <span class="text-slate-300">Saldo libre tras aprobar:</span>
@@ -1929,23 +1975,30 @@ Object.assign(ui, {
         let partialDriveUrl = precomputed ? precomputed.partialDriveUrl : null;
 
         if (!precomputed) {
-            (order.items || []).forEach((it, idx) => {
+            const pricing = this._getEffectiveB2COrderPricing(order, co);
+            (pricing.items || []).forEach((it, idx) => {
                 const cb = document.getElementById(`order-item-cb-${idx}`);
                 if (cb && cb.checked) {
                     approvedItems.push(it);
                     approvedIndices.push(idx);
-                    newTotal += (Number(it.price) || 0) * (Number(it.qty) || 1);
+                    const unitPr = Number(cb.getAttribute('data-price') || it.effectivePrice || it.price || 0);
+                    newTotal += unitPr * (Number(it.qty) || 1);
                 } else {
                     rejectedItems.push(it);
                 }
             });
+            newTotal = Math.round(newTotal * 100) / 100;
 
             if (approvedItems.length === 0) {
                 return this.notify("No has seleccionado ninguna partida para aprobar. Si deseas rechazar la orden completa, pulsa Denegar Orden.", "warning");
             }
 
+            const freeBalCheck = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
             if (co.balance < newTotal) {
                 return this.notify(`Fondos virtuales insuficientes (${co.balance.toFixed(2)} €v disponibles para un total de ${newTotal.toFixed(2)} €v).`, "error");
+            }
+            if (freeBalCheck < newTotal) {
+                return this.notify(`Saldo libre insuficiente (${freeBalCheck.toFixed(2)} €v libres descontando pedidos ya aprobados pendientes de Taller).`, "error");
             }
 
             if (rejectedItems.length > 0) {
@@ -1958,12 +2011,12 @@ Object.assign(ui, {
                 partialDriveUrl = urlCheck.url;
             }
 
-            const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+            const freeBal = freeBalCheck;
             const freeAfter = freeBal - newTotal;
             if (freeAfter <= 0) {
                 this._pendingFinReview = { orderId, approvedItems, approvedIndices, rejectedItems, newTotal, partialDriveUrl };
                 const warnEl = document.getElementById('fin-lowbal-inline-confirm');
-                const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar esta orden (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (riesgo de Números Rojos).`;
+                const msg = `Esta autorización (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos.`;
                 if (warnEl) {
                     warnEl.classList.remove('hidden');
                     warnEl.innerHTML = `
@@ -1978,8 +2031,9 @@ Object.assign(ui, {
                 return;
             }
         }
-        if (co.balance < newTotal) {
-            return this.notify(`Fondos virtuales insuficientes (${co.balance.toFixed(2)} €v disponibles para un total de ${newTotal.toFixed(2)} €v).`, "error");
+        const freeBalFinal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        if (co.balance < newTotal || freeBalFinal < newTotal) {
+            return this.notify(`Saldo libre insuficiente (${freeBalFinal.toFixed(2)} €v libres para un total de ${newTotal.toFixed(2)} €v).`, "error");
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-review-' + orderId, 1500)) return;
 
@@ -2163,6 +2217,7 @@ Object.assign(ui, {
         order.status = 'PENDIENTE_DOCENTE';
         order.b2bContractId = contractId;
         order.approvedByFinanzasAt = now;
+        order.updatedAt = now;
         co.updatedAt = now;
 
         // Cancelar solicitudes competidoras en otras empresas para la misma oferta
@@ -2172,6 +2227,8 @@ Object.assign(ui, {
                 (otherCo?.orders || []).forEach(otherOrd => {
                     if (otherOrd.offerId === offerId && otherOrd.status === 'PENDIENTE_FINANZAS') {
                         otherOrd.status = 'CANCELADO_OTRA_EMPRESA';
+                        otherOrd.updatedAt = now;
+                        otherCo.updatedAt = now;
                         ui.pushNotification(otherCoId, 'TECNICO', `⚠️ La pieza B2B "${offer.itemName}" ha sido adquirida por otra empresa. Tu solicitud se ha cancelado.`, 'warning', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
                         ui.pushNotification(otherCoId, 'FINANZAS', `⚠️ La pieza B2B "${offer.itemName}" ha sido adquirida por otra empresa. Solicitud cancelada.`, 'info', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
                     }

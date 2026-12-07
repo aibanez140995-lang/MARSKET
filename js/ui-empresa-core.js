@@ -1409,8 +1409,13 @@ Object.assign(ui, {
                     </p>
                     <div class="mt-3 space-y-2">
                         ${prPhases.map(p => {
+                            const lenKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+                            const dKey = p.deliverableKey || lenKeyMap[p.phase];
+                            const deliv = dKey ? co.deliverables?.[dKey] : null;
                             const published = coReleases[p.phase];
                             const isPrUnlocked = this.isPressReleaseUnlocked(p.phase, co);
+                            const isMarketingItem = (p.role === 'MARKETING' || dKey === 'lenAd');
+                            const isWaitingCeoFromMkt = Boolean(isMarketingItem && deliv && deliv.status === 'SUBMITTED_TO_CEO' && !published);
                             return `
                             <div class="p-2.5 bg-black/60 border border-slate-800 rounded text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">
                                 <div class="min-w-0 w-full sm:flex-1">
@@ -1438,7 +1443,13 @@ Object.assign(ui, {
                                             <span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded">✓ Publicada</span>
                                             <a href="${encodeURI(published.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-cyan-300 underline font-mono">Ver DOC_15 ↗</a>
                                         </div>
-                                    `) : (!isPrUnlocked ? `
+                                    `) : (isWaitingCeoFromMkt ? `
+                                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full sm:w-auto bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-[11px] px-2.5 py-1 transition-all">
+                                            ⏳ Visar envío de Marketing ➔
+                                        </button>
+                                    ` : (isMarketingItem ? `
+                                        <span class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300 font-mono text-[10px] uppercase">📢 Elabora Marketing → Visado CEO</span>
+                                    ` : (!isPrUnlocked ? `
                                         <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-800 text-slate-500 font-bold uppercase text-[11px] px-2.5 py-1 cursor-not-allowed text-center" title="Disponible a partir del ${this.escapeHTML(p.phaseCutoffLabel || '')}">
                                             🔒 Bloqueada hasta ${this.escapeHTML(p.phaseCutoffLabel || '')}
                                         </button>
@@ -1449,7 +1460,7 @@ Object.assign(ui, {
                                                 + Redactar y Publicar
                                             </button>
                                         </div>
-                                    `)}
+                                    `)))}
                                 </div>
                             </div>`;
                         }).join('')}
@@ -2833,17 +2844,19 @@ Object.assign(ui, {
             }
             co.deliverables.hoja_taller_fyq = newDoc;
             state.save(state.user.coId);
+            let actionOkHoja = false;
             try {
                 if (typeof state.executeAction === 'function') {
-                    await state.executeAction('SUBMIT_DELIVERABLE', {
+                    const resH = await state.executeAction('SUBMIT_DELIVERABLE', {
                         key: 'hoja_taller_fyq',
                         driveUrl: url,
                         status: nextStatus,
                         history: newDoc.history
                     });
+                    actionOkHoja = Boolean(resH && (resH.success || resH.ok));
                 }
             } catch(e) {}
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            if (!actionOkHoja && typeof state.pushToCloud === 'function') state.pushToCloud(false);
             ui.pushNotification(state.user.coId, 'OPERACIONES_IA', '⚙️ Hoja de Taller enviada al operario para comprobación de ensamble.', 'info', { view: 'cart' });
             ui.closeModal();
             this.notify("✅ Hoja de Taller remitida a taller para comprobación de ensamble.", "success");
@@ -2851,35 +2864,54 @@ Object.assign(ui, {
             return;
         }
 
-        // Entregable general: remite al CEO (o al Docente únicamente si quien lo envía es Coordinación/Admin)
+        // Entregable general: remite al CEO (o al Docente únicamente si quien lo envía es Coordinación/Admin o el propio CEO en entregas CEO)
         co.deliverables = co.deliverables || {};
+        const prevDoc = (co.deliverables[docKey] && typeof co.deliverables[docKey] === 'object') ? co.deliverables[docKey] : {};
+        const prevMs = state._parseSafeTs ? state._parseSafeTs(prevDoc.updatedAt) : (Date.parse(prevDoc.updatedAt) || 0);
+        const monoIso = new Date(Math.max(Date.now(), prevMs + 1)).toISOString();
         const isCEO = Boolean(state.user.admin) || (effectiveRole === 'CEO' && def.role === 'CEO');
         const targetStatus = isCEO ? 'DELIVERED_TO_TEACHER' : 'SUBMITTED_TO_CEO';
+        const cameFromTeacher = Boolean(prevDoc.returnByTeacher || prevDoc.wasTeacherReturned);
         const newDoc = {
             driveUrl: url,
             url: url,
             status: targetStatus,
             submittedBy: (effectiveRole !== state.user.role) ? `${state.user.role} (${effectiveRole})` : state.user.role,
-            updatedAt: new Date().toISOString()
+            returnCount: Number(prevDoc.returnCount) || 0,
+            updatedAt: monoIso
         };
-        // Limpieza de banderas de devolución anteriores
-        delete newDoc.returnReasonId;
-        delete newDoc.returnReason;
-        delete newDoc.returnDriveUrl;
-        delete newDoc.returnByTeacher;
+        if (prevDoc.firstDeliveredAt) {
+            newDoc.firstDeliveredAt = prevDoc.firstDeliveredAt;
+        } else if (targetStatus === 'DELIVERED_TO_TEACHER') {
+            newDoc.firstDeliveredAt = monoIso;
+        }
+        if (targetStatus === 'DELIVERED_TO_TEACHER' && cameFromTeacher) {
+            newDoc.resubmittedAfterTeacherReturn = true;
+            newDoc.resubmittedAt = monoIso;
+        } else if (targetStatus === 'SUBMITTED_TO_CEO' && cameFromTeacher) {
+            newDoc.wasTeacherReturned = true;
+            if (prevDoc.returnByTeacherRole) newDoc.returnByTeacherRole = prevDoc.returnByTeacherRole;
+        }
         co.deliverables[docKey] = newDoc;
+        if (typeof state.syncCompanyLenDeliverables === 'function') {
+            state.syncCompanyLenDeliverables(co, state.user.coId);
+        }
 
         state.save(state.user.coId);
+        let actionOk = false;
         try {
             if (typeof state.executeAction === 'function') {
-                await state.executeAction('SUBMIT_DELIVERABLE', {
+                const resSub = await state.executeAction('SUBMIT_DELIVERABLE', {
                     key: docKey,
                     driveUrl: url,
-                    status: targetStatus
+                    status: targetStatus,
+                    ...(cameFromTeacher && targetStatus === 'SUBMITTED_TO_CEO' ? { wasTeacherReturned: true, returnByTeacherRole: prevDoc.returnByTeacherRole || '' } : {}),
+                    ...(cameFromTeacher && targetStatus === 'DELIVERED_TO_TEACHER' ? { resubmittedAfterTeacherReturn: true } : {})
                 });
+                actionOk = Boolean(resSub && (resSub.success || resSub.ok));
             }
         } catch(e) {}
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        if (!actionOk && typeof state.pushToCloud === 'function') state.pushToCloud(false);
 
         if (!isCEO) {
             const senderLabel = (effectiveRole !== state.user.role) ? `${state.user.role} (${effectiveRole})` : state.user.role;
@@ -3227,7 +3259,7 @@ Object.assign(ui, {
         this.showModal(`Publicar Nota de Prensa (${phaseDef.title})`, html, actions);
     },
 
-    submitPressRelease(phaseKey) {
+    async submitPressRelease(phaseKey) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const shareChk = document.getElementById('press-release-share-ok');
         if (shareChk && !shareChk.checked) {
@@ -3271,6 +3303,27 @@ Object.assign(ui, {
         };
         co.updatedAt = nowTs;
 
+        const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const mappedDocKey = lenPrMap[phaseKey];
+        if (mappedDocKey) {
+            const prevDeliv = (co.deliverables?.[mappedDocKey] && typeof co.deliverables[mappedDocKey] === 'object') ? co.deliverables[mappedDocKey] : {};
+            co.deliverables = co.deliverables || {};
+            co.deliverables[mappedDocKey] = {
+                ...prevDeliv,
+                driveUrl: driveUrl,
+                url: driveUrl,
+                status: 'DELIVERED_TO_TEACHER',
+                returnByTeacher: false,
+                returnReason: null,
+                returnReasonId: null,
+                returnDriveUrl: null,
+                resubmittedAfterTeacherReturn: wasReturned,
+                resubmittedAt: wasReturned ? new Date(nowTs).toISOString() : undefined,
+                firstDeliveredAt: prevDeliv.firstDeliveredAt || new Date(nowTs).toISOString(),
+                updatedAt: new Date(nowTs).toISOString()
+            };
+        }
+
         // Registro en listado global para el Órbita. (pendiente de aprobación LEN / COORD)
         state.data.pressReleases = Array.isArray(state.data.pressReleases)
             ? state.data.pressReleases.filter(p => !(p && String(p.coId) === String(coId) && String(p.phase) === String(phaseKey)))
@@ -3294,7 +3347,19 @@ Object.assign(ui, {
         ui.pushNotification('ADMIN', 'ALL', `📰 [${co.name}] Nota de Prensa DOC_15 de Fase ${phaseKey} pendiente de aprobación editorial (LEN / COORD).`, 'info', { view: 'news' });
 
         state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        let prActionOk = false;
+        try {
+            if (mappedDocKey && typeof state.executeAction === 'function') {
+                const resPr = await state.executeAction('SUBMIT_DELIVERABLE', {
+                    key: mappedDocKey,
+                    driveUrl: driveUrl,
+                    status: 'DELIVERED_TO_TEACHER',
+                    ...(wasReturned ? { resubmittedAfterTeacherReturn: true } : {})
+                });
+                prActionOk = Boolean(resPr && (resPr.success || resPr.ok));
+            }
+        } catch(e) {}
+        if (!prActionOk && typeof state.pushToCloud === 'function') state.pushToCloud(false);
 
         this.closeModal();
         this.notify("✅ Nota de Prensa enviada a Lengua y Coordinación. Coordinación podrá redactar la noticia en Órbita tras revisar vuestro documento.", "success");

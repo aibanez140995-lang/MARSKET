@@ -409,23 +409,30 @@ Object.assign(ui, {
             }
         });
 
-        if (subject === 'LEN' && co.pressReleases) {
-            const phaseCritMap = { I: 'c3', II: 'c4', III: 'c5', IV: 'c6' };
+        if (subject === 'LEN') {
+            const phaseCritMap = { I: { cId: 'c3', dKey: 'lenPressRelease' }, II: { cId: 'c4', dKey: 'lenAd' }, III: { cId: 'c5', dKey: 'lenReportage' }, IV: { cId: 'c6', dKey: 'lenNews' } };
             ['I', 'II', 'III', 'IV'].forEach(ph => {
-                const pr = co.pressReleases[ph];
-                if (!pr) return;
-                if (pr.status === 'RETURNED') {
+                const { cId, dKey } = phaseCritMap[ph];
+                const deliv = (docs[dKey] && typeof docs[dKey] === 'object') ? docs[dKey] : null;
+                const pr = co.pressReleases?.[ph] || null;
+                const isRet = Boolean(deliv?.returnByTeacher || pr?.status === 'RETURNED');
+                if (isRet) {
                     awaitingSubsanacionCount++;
                     return;
                 }
-                if (!pr.driveUrl) return;
+                const hasDelivered = Boolean(
+                    (deliv && deliv.status === 'DELIVERED_TO_TEACHER' && (deliv.driveUrl || deliv.url)) ||
+                    (pr && pr.driveUrl)
+                );
+                if (!hasDelivered) return;
                 readyTotal++;
-                const isResub = Boolean(pr.resubmittedAfterTeacherReturn);
+                const isResub = Boolean(deliv?.resubmittedAfterTeacherReturn || pr?.resubmittedAfterTeacherReturn);
                 if (isResub) resubmittedCount++;
-                const cId = phaseCritMap[ph];
                 const hasPrScore = scores[cId] !== undefined && scores[cId] !== null && scores[cId] !== '';
-                const prTs = Math.max(Number(pr.updatedAt || 0), Number(pr.publishedAt || 0));
-                if (isResub || !hasPrScore || (prTs && gradeTs && prTs > gradeTs)) {
+                const delivTs = deliv?.updatedAt ? (Date.parse(deliv.updatedAt) || 0) : 0;
+                const prTs = pr ? Math.max(Number(pr.updatedAt || 0), Number(pr.publishedAt || 0)) : 0;
+                const docTs = Math.max(delivTs, prTs);
+                if (isResub || !hasPrScore || (docTs && gradeTs && docTs > gradeTs)) {
                     pendingCount++;
                 }
             });
@@ -859,7 +866,7 @@ Object.assign(ui, {
                             const verifyBtnHtml = hasValidVideo
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(String(f.id || ''))}', ${isVer ? 'false' : 'true'})" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-colors shrink-0 ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300 hover:bg-rose-950/60 hover:border-rose-400 hover:text-rose-200' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '↩ Revocar E' : '✅ Verificar E'}</button>`
                                 : `<button type="button" onclick="ui.notify('ℹ️ Este vuelo no tiene vídeo en Drive: es válido para consulta, pero requiere vídeo para verificar E en Liga y medallas.', 'info')" class="min-h-[44px] px-3 py-1.5 text-[11px] font-mono uppercase rounded border border-slate-700 bg-slate-900 text-slate-400 shrink-0">🔒 Sin vídeo</button>`;
-                            const trigBtnHtml = (trigOk && !f.trigValidated)
+                            const trigBtnHtml = (isVer && hasValidVideo && trigOk && !f.trigValidated)
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeAttr(this.evalSelectedCo)}', '${this.escapeAttr(String(f.id || ''))}', true, true)" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-indigo-400/60 bg-indigo-950/60 text-indigo-200 hover:bg-indigo-400 hover:text-black shrink-0">📐 Validar Trig.</button>`
                                 : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-indigo-950/60 border border-indigo-400/50 text-indigo-300 rounded">📐 Trig. OK</span>` : '');
                             evidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${f.costEurV}€v | E: <strong class="text-mars-yellow">${Number(f.efficiency).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-indigo-950/60 border-indigo-400/40 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
@@ -2051,6 +2058,25 @@ Object.assign(ui, {
         pr.returnedAt = nowTs;
         pr.updatedAt = nowTs;
 
+        const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const dKey = lenPrMap[phaseKey];
+        if (dKey) {
+            co.deliverables = co.deliverables || {};
+            const prevD = (co.deliverables[dKey] && typeof co.deliverables[dKey] === 'object') ? co.deliverables[dKey] : {};
+            co.deliverables[dKey] = {
+                ...prevD,
+                driveUrl: pr.driveUrl || prevD.driveUrl || '',
+                status: 'CEO_REVISION',
+                returnReason: reason,
+                returnDriveUrl: validatedUrl || null,
+                returnByTeacher: true,
+                returnByTeacherRole: teacherName,
+                resubmittedAfterTeacherReturn: false,
+                returnCount: (Number(prevD.returnCount) || 0) + 1,
+                updatedAt: new Date(nowTs).toISOString()
+            };
+        }
+
         if (Array.isArray(state.data.pressReleases)) {
             const globalPr = state.data.pressReleases.find(p => p.coId === coId && p.phase === phaseKey);
             if (globalPr) {
@@ -2068,7 +2094,24 @@ Object.assign(ui, {
         this.pushNotification(coId, 'MARKETING', notifMsg, 'warning', { view: 'dashboard', subTab: 'press' });
 
         state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        let revOk = false;
+        if (dKey && typeof state.executeAction === 'function') {
+            state.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
+                coId,
+                key: dKey,
+                reasonText: reason,
+                returnDriveUrl: validatedUrl,
+                returnByTeacherRole: teacherName
+            }).then(res => {
+                if (!res || (!res.success && !res.ok)) {
+                    if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+                }
+            }).catch(() => {
+                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            });
+            revOk = true;
+        }
+        if (!revOk && typeof state.pushToCloud === 'function') state.pushToCloud(false);
 
         this.closeModal();
         this.notify(`Nota de Prensa Fase ${phaseKey} devuelta a ${co.name || coId} para subsanación.`, "info");
@@ -3608,12 +3651,17 @@ Object.assign(ui, {
         }
 
         state.pausePolling = true;
+        const nowSw = Date.now();
         state.data.config = state.data.config || {};
         state.data.config.subjectWeights = nextWeights;
-        state.data.config.updatedAt = Date.now();
+        state.data.config.subjectWeightsUpdatedAt = nowSw;
+        state.data.config.updatedAt = nowSw;
         state.saveLocalOnly();
         try {
-            const pushed = await state.pushToCloud(false);
+            let pushed = await state.pushToCloud(false);
+            if (!pushed && state._hasUnsyncedChanges) {
+                pushed = await state.pushToCloud(false);
+            }
             this.closeModal();
             if (pushed) {
                 this.notify("⚖️ Ponderaciones globales actualizadas y sincronizadas.", "success");
@@ -3644,13 +3692,19 @@ Object.assign(ui, {
         }
 
         state.pausePolling = true;
+        const nowSr = Date.now();
         state.data.config = state.data.config || {};
         state.data.config.subjectRubrics = state.data.config.subjectRubrics || {};
+        state.data.config.subjectRubricsUpdatedAt = state.data.config.subjectRubricsUpdatedAt || {};
         state.data.config.subjectRubrics[subject] = url;
-        state.data.config.updatedAt = Date.now();
+        state.data.config.subjectRubricsUpdatedAt[subject] = nowSr;
+        state.data.config.updatedAt = nowSr;
         state.saveLocalOnly();
         try {
-            const pushed = await state.pushToCloud(false);
+            let pushed = await state.pushToCloud(false);
+            if (!pushed && state._hasUnsyncedChanges) {
+                pushed = await state.pushToCloud(false);
+            }
             if (pushed) {
                 this.notify(url ? `📋 Rúbrica general de ${subject} guardada.` : `🗑️ Rúbrica general de ${subject} eliminada.`, "success");
             } else {
@@ -3750,9 +3804,15 @@ Object.assign(ui, {
         const lenPrMap = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
         const prPh = lenPrMap[docKey];
         if (prPh) {
+            const dObjLen = co.deliverables?.[docKey];
+            const dUrlLen = typeof dObjLen === 'string' ? dObjLen : (dObjLen?.driveUrl || dObjLen?.url || '');
+            const dStLen = (dObjLen && typeof dObjLen === 'object') ? (dObjLen.status || '') : '';
             const pr = co.pressReleases?.[prPh];
-            const url = pr?.driveUrl || '';
-            return { docKey, driveUrl: url, status: pr?.status || 'NONE', isPressRelease: true, prPhase: prPh };
+            const prUrl = pr?.driveUrl || '';
+            if (dUrlLen && (dStLen === 'DELIVERED_TO_TEACHER' || dObjLen?.returnByTeacher || !prUrl)) {
+                return { docKey, driveUrl: dUrlLen, status: dStLen || 'DELIVERED_TO_TEACHER', isPressRelease: true, prPhase: prPh };
+            }
+            return { docKey, driveUrl: prUrl, status: pr?.status || 'NONE', isPressRelease: true, prPhase: prPh };
         }
         const dObj = co.deliverables?.[docKey];
         const url = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
@@ -4067,11 +4127,16 @@ Object.assign(ui, {
         }
 
         const critSanctions = (co.sanctions || []).filter(s => s && !s.revoked && s.subject === st.subject && s.critId === st.critId);
-        const pendingPenaltyPts = critSanctions
-            .filter(s => !s.gradePenaltyApplied && Number(s.gradePenalty) < 0)
-            .reduce((acc, s) => acc + Number(s.gradePenalty), 0);
+        const pendingSanctions = critSanctions.filter(s => !s.gradePenaltyApplied && Number(s.gradePenalty) < 0);
+        const pendingPenaltyPts = pendingSanctions.reduce((acc, s) => acc + Number(s.gradePenalty), 0);
         if (pendingPenaltyPts < 0) {
+            const prePenScore = critScore;
             critScore = Math.max(0, Math.round((critScore + pendingPenaltyPts + Number.EPSILON) * 100) / 100);
+            if (breakdownSnap) {
+                breakdownSnap.prePenaltyScore = prePenScore;
+                breakdownSnap.penaltyPts = pendingPenaltyPts;
+                breakdownSnap.totalScore = critScore;
+            }
         }
 
         co.grades = co.grades || {};
@@ -4107,18 +4172,18 @@ Object.assign(ui, {
                 co.deliverables[docKey].resubmittedAfterTeacherReturn = false;
                 co.deliverables[docKey].wasTeacherReturned = false;
                 clearDocKeys.push(docKey);
-                maxDocTs = Number(co.deliverables[docKey].updatedAt) || 0;
+                maxDocTs = Date.parse(co.deliverables[docKey].updatedAt) || Number(co.deliverables[docKey].updatedAt) || 0;
             }
         }
 
         const prevGradeTs = Number(prevSubjGrade.updatedAt) || 0;
         const monoTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
+        const appliedSanctionIds = [];
         if (pendingPenaltyPts < 0) {
-            critSanctions.forEach(s => {
-                if (!s.gradePenaltyApplied && Number(s.gradePenalty) < 0) {
-                    s.gradePenaltyApplied = true;
-                    s.updatedAt = monoTs;
-                }
+            pendingSanctions.forEach(s => {
+                s.gradePenaltyApplied = true;
+                s.updatedAt = monoTs;
+                if (s.id) appliedSanctionIds.push(String(s.id));
             });
         }
 
@@ -4159,6 +4224,7 @@ Object.assign(ui, {
                 grade: co.grades[st.subject],
                 clearDocKeys,
                 clearPressReleasePhases: (isPressRelease && prPhase) ? [prPhase] : [],
+                appliedSanctionIds,
                 notifyMsg: msg
             });
             cloudOk = Boolean(actRes && (actRes.success || actRes.ok));

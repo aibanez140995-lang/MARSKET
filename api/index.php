@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.120
+// Versión: v2.0.121
 
 declare(strict_types=1);
 
@@ -550,6 +550,74 @@ function purgeCompanyFromFinalContest(&$fc, string $delCid): void {
     }
 }
 
+function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
+    $co['deliverables'] = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
+    $co['pressReleases'] = is_array($co['pressReleases'] ?? null) ? $co['pressReleases'] : [];
+    $lenPrMap = ['I' => 'lenPressRelease', 'II' => 'lenAd', 'III' => 'lenReportage', 'IV' => 'lenNews'];
+    foreach ($lenPrMap as $ph => $dKey) {
+        $deliv = (isset($co['deliverables'][$dKey]) && is_array($co['deliverables'][$dKey])) ? $co['deliverables'][$dKey] : null;
+        $pr = (isset($co['pressReleases'][$ph]) && is_array($co['pressReleases'][$ph])) ? $co['pressReleases'][$ph] : null;
+        $delivUrl = $deliv ? trim((string)($deliv['driveUrl'] ?? $deliv['url'] ?? '')) : '';
+        $prUrl = $pr ? trim((string)($pr['driveUrl'] ?? $pr['docUrl'] ?? '')) : '';
+        $delivMs = $deliv ? parseMsTimestamp($deliv['updatedAt'] ?? 0) : 0;
+        $prMs = $pr ? max(parseMsTimestamp($pr['updatedAt'] ?? 0), parseMsTimestamp($pr['publishedAt'] ?? 0), parseMsTimestamp($pr['returnedAt'] ?? 0)) : 0;
+
+        if ($deliv && $delivUrl !== '' && (!$pr || $prUrl === '' || $delivMs > $prMs)) {
+            if (!empty($deliv['returnByTeacher'])) {
+                $co['pressReleases'][$ph] = array_merge($pr ?? [], [
+                    'id' => $pr['id'] ?? ('PR-' . ($cid !== '' ? $cid : 'CO') . '-' . $ph),
+                    'phase' => $ph,
+                    'status' => 'RETURNED',
+                    'driveUrl' => $delivUrl,
+                    'returnReason' => $deliv['returnReason'] ?? ($pr['returnReason'] ?? 'Subsanación requerida por el docente.'),
+                    'returnReasonId' => $deliv['returnReasonId'] ?? ($pr['returnReasonId'] ?? null),
+                    'returnDriveUrl' => $deliv['returnDriveUrl'] ?? ($pr['returnDriveUrl'] ?? null),
+                    'returnedByTeacher' => $deliv['returnByTeacherRole'] ?? ($pr['returnedByTeacher'] ?? 'LEN'),
+                    'resubmittedAfterTeacherReturn' => false,
+                    'updatedAt' => $delivMs > 0 ? $delivMs : (int)round(microtime(true) * 1000)
+                ]);
+            } elseif (($deliv['status'] ?? '') === 'DELIVERED_TO_TEACHER') {
+                $keepPublished = ($pr && ($pr['status'] ?? '') === 'PUBLISHED' && $prUrl === $delivUrl);
+                $tsUse = $delivMs > 0 ? $delivMs : (int)round(microtime(true) * 1000);
+                $co['pressReleases'][$ph] = array_merge($pr ?? [], [
+                    'id' => $pr['id'] ?? ('PR-' . ($cid !== '' ? $cid : 'CO') . '-' . $ph),
+                    'phase' => $ph,
+                    'status' => $keepPublished ? 'PUBLISHED' : 'PENDING_REVIEW',
+                    'title' => $pr['title'] ?? ('Nota de Prensa Oficial Fase ' . $ph . ' — ' . ($co['name'] ?? $cid)),
+                    'driveUrl' => $delivUrl,
+                    'returnReason' => '',
+                    'returnDriveUrl' => '',
+                    'resubmittedAfterTeacherReturn' => !empty($deliv['resubmittedAfterTeacherReturn']),
+                    'resubmittedAt' => !empty($deliv['resubmittedAt']) ? parseMsTimestamp($deliv['resubmittedAt']) : (int)($pr['resubmittedAt'] ?? 0),
+                    'publishedAt' => (int)($pr['publishedAt'] ?? $tsUse),
+                    'publishedDate' => $pr['publishedDate'] ?? date('d/m/Y', (int)floor($tsUse / 1000)),
+                    'updatedAt' => $tsUse
+                ]);
+            }
+        } elseif ($pr && $prUrl !== '' && (!$deliv || $delivUrl === '' || $prMs > $delivMs)) {
+            $isRet = in_array((string)($pr['status'] ?? ''), ['RETURNED', 'RETURNED_BY_TEACHER'], true);
+            $tsUse = $prMs > 0 ? $prMs : (int)round(microtime(true) * 1000);
+            $mergedD = array_merge($deliv ?? [], [
+                'driveUrl' => $prUrl,
+                'url' => $prUrl,
+                'status' => $isRet ? 'CEO_REVISION' : 'DELIVERED_TO_TEACHER',
+                'returnByTeacher' => $isRet,
+                'returnReason' => $isRet ? ($pr['returnReason'] ?? null) : null,
+                'returnReasonId' => $isRet ? ($pr['returnReasonId'] ?? null) : null,
+                'returnDriveUrl' => $isRet ? ($pr['returnDriveUrl'] ?? null) : null,
+                'returnByTeacherRole' => $isRet ? ($pr['returnedByTeacher'] ?? $pr['returnByTeacherRole'] ?? 'LEN') : null,
+                'resubmittedAfterTeacherReturn' => !$isRet && !empty($pr['resubmittedAfterTeacherReturn']),
+                'firstDeliveredAt' => $deliv['firstDeliveredAt'] ?? isoMsNow((int)($pr['publishedAt'] ?? $tsUse)),
+                'updatedAt' => isoMsNow($tsUse)
+            ]);
+            if (!$isRet && !empty($pr['resubmittedAt'])) {
+                $mergedD['resubmittedAt'] = isoMsNow((int)$pr['resubmittedAt']);
+            }
+            $co['deliverables'][$dKey] = $mergedD;
+        }
+    }
+}
+
 function sanitizeStateForClient(array $state, bool $includeContestDraft = false, bool $includeTeacherPrivate = false, ?string $viewerCompanyId = null): array {
     if (isset($state['config']) && is_array($state['config'])) {
         if (isset($state['config']['teachers']) && is_array($state['config']['teachers'])) {
@@ -570,6 +638,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
         $achCatalog = getAchievementCatalogServer();
         foreach ($state['companies'] as $cid => &$co) {
             if (is_array($co)) {
+                $co['id'] = (string)$cid;
                 unset($co['authVault'], $co['roles'], $co['accessCode']);
                 $medalsOnForCo = isFeatureEnabledServer('medals', $state, $co, (string)$cid);
                 $co['medalsCount'] = $medalsOnForCo ? countActiveAchievementsForCompanyServer($state, $co, (string)$cid) : 0;
@@ -2854,13 +2923,69 @@ try {
                                     $oid = (string)($iOrd['id'] ?? '');
                                     $sOrdMatch = ($oid !== '' && isset($srvOrdersById[$oid])) ? $srvOrdersById[$oid] : null;
                                     if ($sOrdMatch && ($sOrdMatch['type'] ?? '') === 'B2C_ORDER') {
-                                        foreach (['items', 'total', 'lockedPriceEv', 'priceLockUntil', 'brentEligible', 'brentSessionKey', 'brentUsd', 'brentDeltaPct', 'brentMode', 'brentAtPhaseMin', 'brentSavingsVsMaxPct', 'brentHistoryCount', 'repricedOnExpiry', 'approvedAt'] as $bKey) {
+                                        foreach (['total', 'lockedPriceEv', 'priceLockUntil', 'brentEligible', 'brentSessionKey', 'brentUsd', 'brentDeltaPct', 'brentMode', 'brentAtPhaseMin', 'brentSavingsVsMaxPct', 'brentHistoryCount', 'repricedOnExpiry', 'approvedAt', 'executedAt', 'partialExecuted', 'lastPartialAt'] as $bKey) {
                                             if (array_key_exists($bKey, $sOrdMatch)) $iOrd[$bKey] = $sOrdMatch[$bKey];
                                             else unset($iOrd[$bKey]);
                                         }
-                                        if (in_array((string)($sOrdMatch['status'] ?? ''), ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO'], true)) {
+                                        $srvItemsList = is_array($sOrdMatch['items'] ?? null) ? $sOrdMatch['items'] : [];
+                                        $hasExecutedSrv = false;
+                                        foreach ($srvItemsList as $sItChk) {
+                                            if (is_array($sItChk) && !empty($sItChk['executed'])) {
+                                                $hasExecutedSrv = true;
+                                                break;
+                                            }
+                                        }
+                                        $allowItemSplit = false;
+                                        if ($hasExecutedSrv && isset($iOrd['items']) && is_array($iOrd['items'])) {
+                                            $srvSigCounts = [];
+                                            $srvExecMeta = [];
+                                            foreach ($srvItemsList as $sIt) {
+                                                if (!is_array($sIt)) continue;
+                                                $sig = (string)($sIt['id'] ?? '') . '|' . (string)($sIt['name'] ?? '') . '|' . number_format((float)($sIt['price'] ?? 0), 4, '.', '') . '|' . (!empty($sIt['executed']) ? '1' : '0');
+                                                $qS = max(1, (int)($sIt['qty'] ?? 1));
+                                                $srvSigCounts[$sig] = ($srvSigCounts[$sig] ?? 0) + $qS;
+                                                if (!empty($sIt['executed']) && !isset($srvExecMeta[$sig])) {
+                                                    $srvExecMeta[$sig] = [
+                                                        'realEur' => $sIt['realEur'] ?? null,
+                                                        'realShop' => $sIt['realShop'] ?? null,
+                                                        'executedAt' => $sIt['executedAt'] ?? null
+                                                    ];
+                                                }
+                                            }
+                                            $incSigCounts = [];
+                                            $validIncItems = true;
+                                            foreach ($iOrd['items'] as &$incItRef) {
+                                                if (!is_array($incItRef) || !isset($incItRef['qty']) || !is_numeric($incItRef['qty']) || (int)$incItRef['qty'] < 1 || (float)$incItRef['qty'] != (int)$incItRef['qty']) {
+                                                    $validIncItems = false;
+                                                    break;
+                                                }
+                                                $sig = (string)($incItRef['id'] ?? '') . '|' . (string)($incItRef['name'] ?? '') . '|' . number_format((float)($incItRef['price'] ?? 0), 4, '.', '') . '|' . (!empty($incItRef['executed']) ? '1' : '0');
+                                                $incSigCounts[$sig] = ($incSigCounts[$sig] ?? 0) + (int)$incItRef['qty'];
+                                                if (!empty($incItRef['executed']) && isset($srvExecMeta[$sig])) {
+                                                    if ($srvExecMeta[$sig]['realEur'] !== null) $incItRef['realEur'] = $srvExecMeta[$sig]['realEur'];
+                                                    if ($srvExecMeta[$sig]['realShop'] !== null) $incItRef['realShop'] = $srvExecMeta[$sig]['realShop'];
+                                                    if ($srvExecMeta[$sig]['executedAt'] !== null) $incItRef['executedAt'] = $srvExecMeta[$sig]['executedAt'];
+                                                }
+                                            }
+                                            unset($incItRef);
+                                            if ($validIncItems && count($srvSigCounts) === count($incSigCounts)) {
+                                                $allMatch = true;
+                                                foreach ($srvSigCounts as $sigK => $sumQ) {
+                                                    if (!isset($incSigCounts[$sigK]) || $incSigCounts[$sigK] !== $sumQ) {
+                                                        $allMatch = false;
+                                                        break;
+                                                    }
+                                                }
+                                                $allowItemSplit = $allMatch;
+                                            }
+                                        }
+                                        if (!$allowItemSplit) {
+                                            if (array_key_exists('items', $sOrdMatch)) $iOrd['items'] = $sOrdMatch['items'];
+                                            else unset($iOrd['items']);
+                                        }
+                                        if (in_array((string)($sOrdMatch['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO'], true)) {
                                             $iOrd['status'] = $sOrdMatch['status'];
-                                        } elseif ((string)($iOrd['status'] ?? '') === 'APROBADO_FINANZAS') {
+                                        } elseif (in_array((string)($iOrd['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO'], true)) {
                                             $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
                                         }
                                         $cleanOrders[] = $iOrd;
@@ -3041,6 +3166,7 @@ try {
                                 }
                                 $incCo['specialItemRequests'] = array_values($spMap);
                             }
+                            syncCompanyLenDeliverablesServer($incCo, (string)$studentCoId);
                             unset($incCo);
                         }
                     }
@@ -3060,7 +3186,14 @@ try {
                         $existingSt = $existing ? (string)($existing['status'] ?? '') : '';
                         $isOwnExisting = $existing && (string)($existing['sellerCoId'] ?? '') === (string)$studentCoId && !in_array($existingSt, ['EN_ADUANA', 'VENDIDO'], true);
                         $isOwnBuyClaim = $existing && $existingSt === 'EN_VENTA' && ($im['status'] ?? '') === 'EN_ADUANA' && (string)($im['buyerCoId'] ?? '') === (string)$studentCoId;
-                        if ((!$existing && $isOwnOffer) || $isOwnExisting || $isOwnBuyClaim) {
+                        if ($isOwnBuyClaim) {
+                            $mergedOffer = $existing;
+                            $mergedOffer['status'] = 'EN_ADUANA';
+                            $mergedOffer['buyerCoId'] = (string)$studentCoId;
+                            $mergedOffer['buyerName'] = (string)($im['buyerName'] ?? $existing['buyerName'] ?? '');
+                            $mergedOffer['updatedAt'] = (int)($im['updatedAt'] ?? round(microtime(true) * 1000));
+                            $marketMap[$mid] = $mergedOffer;
+                        } elseif ((!$existing && $isOwnOffer) || $isOwnExisting) {
                             $marketMap[$mid] = $im;
                         }
                     }
@@ -3082,6 +3215,10 @@ try {
                         }
                         $involvesMe = ((string)($ic['buyerCoId'] ?? '') === (string)$studentCoId) || ((string)($ic['sellerCoId'] ?? '') === (string)$studentCoId);
                         if ($involvesMe) {
+                            if (empty($ic['driveUrl'])) {
+                                $refOfferId = (string)($ic['offerId'] ?? '');
+                                $ic['driveUrl'] = (string)($marketMap[$refOfferId]['driveUrl'] ?? ($existingC['driveUrl'] ?? ''));
+                            }
                             $b2bCMap[$cidB2b] = $ic;
                         }
                     }
@@ -3347,6 +3484,40 @@ try {
                     }
                 }
 
+                // Protección de subjectWeights (exclusivo Coordinación + LWW) y subjectRubrics (RBAC por asignatura + LWW)
+                if (!$isCoord) {
+                    if (array_key_exists('subjectWeights', $currCfg)) $incCfg['subjectWeights'] = $currCfg['subjectWeights'];
+                    else unset($incCfg['subjectWeights']);
+                    if (array_key_exists('subjectWeightsUpdatedAt', $currCfg)) $incCfg['subjectWeightsUpdatedAt'] = $currCfg['subjectWeightsUpdatedAt'];
+                    else unset($incCfg['subjectWeightsUpdatedAt']);
+                } else {
+                    $srvSwUpd = (int)($currCfg['subjectWeightsUpdatedAt'] ?? 0);
+                    $incSwUpd = (int)($incCfg['subjectWeightsUpdatedAt'] ?? 0);
+                    if ($srvSwUpd > 0 && $incSwUpd < $srvSwUpd && isset($currCfg['subjectWeights'])) {
+                        $incCfg['subjectWeights'] = $currCfg['subjectWeights'];
+                        $incCfg['subjectWeightsUpdatedAt'] = $srvSwUpd;
+                    }
+                }
+                $currSubjRubrics = (isset($currCfg['subjectRubrics']) && is_array($currCfg['subjectRubrics'])) ? $currCfg['subjectRubrics'] : [];
+                $incSubjRubrics = (isset($incCfg['subjectRubrics']) && is_array($incCfg['subjectRubrics'])) ? $incCfg['subjectRubrics'] : [];
+                $currSrUpdMap = (isset($currCfg['subjectRubricsUpdatedAt']) && is_array($currCfg['subjectRubricsUpdatedAt'])) ? $currCfg['subjectRubricsUpdatedAt'] : [];
+                $incSrUpdMap = (isset($incCfg['subjectRubricsUpdatedAt']) && is_array($incCfg['subjectRubricsUpdatedAt'])) ? $incCfg['subjectRubricsUpdatedAt'] : [];
+                $teacherRoleUpperSr = strtoupper(trim((string)($auth['role'] ?? '')));
+                $mergedSubjRubrics = $currSubjRubrics;
+                $mergedSrUpdMap = $currSrUpdMap;
+                foreach (['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'] as $srSubj) {
+                    if (!array_key_exists($srSubj, $incSubjRubrics)) continue;
+                    if (!$isCoord && $teacherRoleUpperSr !== 'DOCENTE' && $teacherRoleUpperSr !== $srSubj) continue;
+                    $sSrTs = (int)($currSrUpdMap[$srSubj] ?? 0);
+                    $iSrTs = (int)($incSrUpdMap[$srSubj] ?? 0);
+                    if ($iSrTs >= $sSrTs) {
+                        $mergedSubjRubrics[$srSubj] = is_string($incSubjRubrics[$srSubj]) ? trim($incSubjRubrics[$srSubj]) : '';
+                        if ($iSrTs > 0) $mergedSrUpdMap[$srSubj] = $iSrTs;
+                    }
+                }
+                if (!empty($mergedSubjRubrics)) $incCfg['subjectRubrics'] = $mergedSubjRubrics;
+                if (!empty($mergedSrUpdMap)) $incCfg['subjectRubricsUpdatedAt'] = $mergedSrUpdMap;
+
                 // Protección granular LWW + RBAC por asignatura de config.structuredRubrics
                 $safeSlice = function (string $s, int $len): string {
                     return function_exists('mb_substr') ? mb_substr($s, 0, $len, 'UTF-8') : substr($s, 0, $len);
@@ -3486,11 +3657,12 @@ try {
                                 }
                             }
                         }
-                        if ($isTeacher && !$isCoord) {
+                        if ($isTeacherAdmin && !$isCoord) {
                             $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
-                            if ($teacherSubjUpper !== '' && isset($co['grades']) && is_array($co['grades'])) {
+                            if ($teacherSubjUpper !== '' && $teacherSubjUpper !== 'DOCENTE') {
+                                $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
                                 $sGradesMap = is_array($sCo['grades'] ?? null) ? $sCo['grades'] : [];
-                                foreach (array_keys($co['grades']) as $gSubjKey) {
+                                foreach (array_unique(array_merge(array_keys($co['grades']), array_keys($sGradesMap))) as $gSubjKey) {
                                     if (strtoupper((string)$gSubjKey) !== $teacherSubjUpper) {
                                         if (isset($sGradesMap[$gSubjKey])) {
                                             $co['grades'][$gSubjKey] = $sGradesMap[$gSubjKey];
@@ -3517,9 +3689,9 @@ try {
                                         if ($sCnt > $iCnt) $mergedAch[$acKey] = $acData;
                                     }
                                 }
-                                if (isset($mergedAch['EXC_02']) && !isset($sAch['EXC_02']) && !empty($currentState['recordHistory']) && is_array($currentState['recordHistory'])) {
+                                if (isset($mergedAch['EXC_02']) && !isset($sAch['EXC_02']) && !empty($actionStateCtx['recordHistory']) && is_array($actionStateCtx['recordHistory'])) {
                                     $coUpdMs = (int)($co['updatedAt'] ?? 0);
-                                    foreach ($currentState['recordHistory'] as $rhItem) {
+                                    foreach ($actionStateCtx['recordHistory'] as $rhItem) {
                                         if (is_array($rhItem) && ($rhItem['fromCoId'] ?? '') === $cid && (int)($rhItem['timestamp'] ?? 0) >= $coUpdMs) {
                                             unset($mergedAch['EXC_02']);
                                             break;
@@ -3527,7 +3699,7 @@ try {
                                     }
                                 }
                                 $co['achievements'] = $mergedAch;
-                                $co['medalsCount'] = countActiveAchievementsForCompanyServer($currentState, $co, (string)$cid);
+                                $co['medalsCount'] = countActiveAchievementsForCompanyServer($actionStateCtx, $co, (string)$cid);
                             }
                             // Vuelos: LWW por vuelo individual para no pisar verificaciones recientes de otro docente
                             if (!empty($sCo['flightTests']) && is_array($sCo['flightTests']) && isset($co['flightTests']) && is_array($co['flightTests'])) {
@@ -3711,6 +3883,7 @@ try {
                             return is_array($nt) && !isset($dNotifSet[(string)($nt['id'] ?? '')]);
                         }));
                     }
+                    syncCompanyLenDeliverablesServer($co, (string)$cid);
                 }
             }
         } elseif (isset($currentState['companies'])) {
@@ -4060,12 +4233,19 @@ try {
                     json_extract(data, '$.\"companies\".\"' || :cid || '\".authVault') AS vlt,
                     json_extract(data, '$.\"companies\".\"' || :cid || '\".authUpdatedAt') AS au,
                     json_extract(data, '$.\"companies\".\"' || :cid || '\".accessCode') AS ac,
+                    json_extract(data, '$.config') AS st_cfg,
                     json_extract(data, '$.recordHistory') AS rec_hist
                 FROM state WHERE id = 'current'
             ");
             $stmtAuth->execute([':cid' => $cid]);
             $aRow = $stmtAuth->fetch();
             $stmtAuth->closeCursor();
+            $parsedCfgAct = (!empty($aRow['st_cfg']) && is_string($aRow['st_cfg'])) ? json_decode($aRow['st_cfg'], true) : ($aRow['st_cfg'] ?? []);
+            $parsedRecHistAct = (!empty($aRow['rec_hist']) && is_string($aRow['rec_hist'])) ? json_decode($aRow['rec_hist'], true) : ($aRow['rec_hist'] ?? []);
+            $actionStateCtx = [
+                'config' => is_array($parsedCfgAct) ? $parsedCfgAct : [],
+                'recordHistory' => is_array($parsedRecHistAct) ? $parsedRecHistAct : []
+            ];
             if ($aRow) {
                 if (!empty($aRow['state_co'])) {
                     $sCo = json_decode($aRow['state_co'], true);
@@ -4306,11 +4486,12 @@ try {
                                 }
                             }
                         }
-                        if ($isTeacher && !$isCoord) {
+                        if ($isTeacherAdmin && !$isCoord) {
                             $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
-                            if ($teacherSubjUpper !== '' && isset($co['grades']) && is_array($co['grades'])) {
+                            if ($teacherSubjUpper !== '' && $teacherSubjUpper !== 'DOCENTE') {
+                                $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
                                 $sGradesMap = is_array($sCo['grades'] ?? null) ? $sCo['grades'] : [];
-                                foreach (array_keys($co['grades']) as $gSubjKey) {
+                                foreach (array_unique(array_merge(array_keys($co['grades']), array_keys($sGradesMap))) as $gSubjKey) {
                                     if (strtoupper((string)$gSubjKey) !== $teacherSubjUpper) {
                                         if (isset($sGradesMap[$gSubjKey])) {
                                             $co['grades'][$gSubjKey] = $sGradesMap[$gSubjKey];
@@ -4337,9 +4518,9 @@ try {
                                         if ($sCnt > $iCnt) $mergedAch[$acKey] = $acData;
                                     }
                                 }
-                                if (isset($mergedAch['EXC_02']) && !isset($sAch['EXC_02']) && !empty($currentState['recordHistory']) && is_array($currentState['recordHistory'])) {
+                                if (isset($mergedAch['EXC_02']) && !isset($sAch['EXC_02']) && !empty($actionStateCtx['recordHistory']) && is_array($actionStateCtx['recordHistory'])) {
                                     $coUpdMs = (int)($co['updatedAt'] ?? 0);
-                                    foreach ($currentState['recordHistory'] as $rhItem) {
+                                    foreach ($actionStateCtx['recordHistory'] as $rhItem) {
                                         if (is_array($rhItem) && ($rhItem['fromCoId'] ?? '') === $cid && (int)($rhItem['timestamp'] ?? 0) >= $coUpdMs) {
                                             unset($mergedAch['EXC_02']);
                                             break;
@@ -4347,7 +4528,7 @@ try {
                                     }
                                 }
                                 $co['achievements'] = $mergedAch;
-                                $co['medalsCount'] = countActiveAchievementsForCompanyServer($currentState, $co, (string)$cid);
+                                $co['medalsCount'] = countActiveAchievementsForCompanyServer($actionStateCtx, $co, (string)$cid);
                             }
                             // Vuelos: LWW por vuelo individual para no pisar verificaciones recientes de otro docente
                             if (!empty($sCo['flightTests']) && is_array($sCo['flightTests']) && isset($co['flightTests']) && is_array($co['flightTests'])) {
@@ -4470,7 +4651,7 @@ try {
                 if (!empty($aRow['ac']) && empty($co['accessCode'])) $co['accessCode'] = $aRow['ac'];
                 if (!empty($aRow['au'])) $co['authUpdatedAt'] = (int)$aRow['au'];
             }
-        } catch(\Exception $e) {
+        } catch(\Throwable $e) {
             error_log('[MARS-KET] company_state state merge error: ' . $e->getMessage());
         }
 
@@ -4764,6 +4945,12 @@ try {
                     echo json_encode(['error' => 'ORDER_NOT_PENDING', 'message' => 'La orden no existe o ya no está pendiente de Finanzas.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                if (($co['orders'][$ordIdx]['type'] ?? '') !== 'B2C_ORDER') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_ORDER_TYPE', 'message' => 'Solo los pedidos de catálogo B2C pueden aprobarse por esta vía.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 $ordRef = &$co['orders'][$ordIdx];
                 $origItems = is_array($ordRef['items'] ?? null) ? $ordRef['items'] : [];
                 $approvedIndicesRaw = $inner['approvedIndices'] ?? null;
@@ -4829,20 +5016,45 @@ try {
                     $ordRef['brentSavingsVsMaxPct'] = $hasBrentIndexedItemApp ? (float)($brentInfoApp['savingsVsMaxPct'] ?? 0) : 0.0;
                     $ordRef['brentHistoryCount'] = (int)($brentInfoApp['historyCount'] ?? 0);
                 } else {
-                    // Recalcular total de las partidas aprobadas (ej. aprobación parcial)
+                    // Recalcular total y elegibilidad Brent de las partidas aprobadas (ej. aprobación parcial)
                     $sumApproved = 0.0;
+                    $hasBrentIndexedItemKeep = false;
+                    $catMapKeep = [];
+                    foreach (($stateApp['catalog'] ?? []) as $catItK) {
+                        if (is_array($catItK) && isset($catItK['id'])) $catMapKeep[(string)$catItK['id']] = $catItK;
+                    }
                     foreach (($ordRef['items'] ?? []) as $aIt) {
                         if (is_array($aIt)) {
+                            $catMatchK = isset($aIt['id']) ? ($catMapKeep[(string)$aIt['id']] ?? $aIt) : $aIt;
+                            if (!isCustomOrIdCatalogItemServer($catMatchK)) {
+                                $hasBrentIndexedItemKeep = true;
+                            }
                             $sumApproved += ((float)($aIt['price'] ?? 0)) * max(1, (int)($aIt['qty'] ?? 1));
                         }
                     }
                     $ordRef['total'] = round($sumApproved, 2);
+                    if (!$hasBrentIndexedItemKeep) {
+                        $ordRef['brentEligible'] = false;
+                        $ordRef['brentAtPhaseMin'] = false;
+                        $ordRef['brentSavingsVsMaxPct'] = 0.0;
+                    }
                 }
                 $ordTotalFinal = (float)($ordRef['total'] ?? 0);
-                if ($curBalApp < $ordTotalFinal) {
+                $committedB2C = 0.0;
+                foreach ($co['orders'] as $cIdx => $cOrd) {
+                    if ($cIdx === $ordIdx || !is_array($cOrd)) continue;
+                    if (($cOrd['type'] ?? '') !== 'B2C_ORDER') continue;
+                    if (!in_array((string)($cOrd['status'] ?? ''), ['APROBADO_FINANZAS', 'PARCIAL_EJECUTADO'], true)) continue;
+                    foreach (($cOrd['items'] ?? []) as $cIt) {
+                        if (!is_array($cIt) || !empty($cIt['executed'])) continue;
+                        $committedB2C += ((float)($cIt['price'] ?? 0)) * max(1, (int)($cIt['qty'] ?? 1));
+                    }
+                }
+                $freeBalApp = round($curBalApp - $committedB2C, 2);
+                if ($curBalApp < $ordTotalFinal || $freeBalApp < $ordTotalFinal) {
                     rollbackQuietly($pdo);
                     http_response_code(400);
-                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Fondos virtuales insuficientes en el saldo corporativo para autorizar esta orden.'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalApp, 2, '.', '') . ' €v libres tras descontar pedidos ya aprobados pendientes de Taller).'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $ordRef['status'] = 'APROBADO_FINANZAS';
@@ -4875,61 +5087,214 @@ try {
                 if ($effectiveRole !== 'OPERACIONES_IA' && empty($auth['isAdmin']) && empty($auth['isCoordinator'])) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
-                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Acceso restringido: Solo Operaciones o Administrador puede registrar compras físicas reales.']);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Acceso restringido: Solo Operaciones o Administrador puede registrar compras físicas reales.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                if (!empty($inner['realCosts']) && is_array($inner['realCosts'])) {
-                    $co['realCosts'] = is_array($co['realCosts'] ?? null) ? $co['realCosts'] : [];
-                    foreach ($inner['realCosts'] as $rc) {
-                        $co['realCosts'][] = $rc;
+                $targetExecOid = trim((string)($inner['orderId'] ?? ''));
+                if ($targetExecOid === '') {
+                    if (!empty($inner['realCosts']) && is_array($inner['realCosts'])) {
+                        $co['realCosts'] = is_array($co['realCosts'] ?? null) ? $co['realCosts'] : [];
+                        foreach ($inner['realCosts'] as $rc) {
+                            $co['realCosts'][] = $rc;
+                        }
+                        break;
+                    }
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'MISSING_ORDER_ID', 'message' => 'Falta el identificador de la orden.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $co['orders'] = is_array($co['orders'] ?? null) ? $co['orders'] : [];
+                $execOrdIdx = null;
+                foreach ($co['orders'] as $oIdx => $oRow) {
+                    if (is_array($oRow) && (string)($oRow['id'] ?? '') === $targetExecOid) {
+                        $execOrdIdx = $oIdx;
+                        break;
                     }
                 }
-                if (!empty($inner['orderId'])) {
-                    $co['orders'] = is_array($co['orders'] ?? null) ? $co['orders'] : [];
-                    $executedIndices = is_array($inner['executedIndices'] ?? null) ? array_map('intval', $inner['executedIndices']) : null;
-                    $chargeEurV = 0.0;
-                    foreach ($co['orders'] as &$ord) {
-                        if ((string)($ord['id'] ?? '') === (string)($inner['orderId'])) {
-                            $ordStCheck = strtoupper((string)($ord['status'] ?? ''));
-                            if (!in_array($ordStCheck, ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO'], true)) {
-                                rollbackQuietly($pdo);
-                                http_response_code(409);
-                                echo json_encode(['error' => 'ORDER_NOT_APPROVED', 'message' => 'La orden requiere aprobación previa de Finanzas antes de recepcionarse en taller.'], JSON_UNESCAPED_UNICODE);
-                                exit;
-                            }
-                            $itemsArr = is_array($ord['items'] ?? null) ? $ord['items'] : [];
-                            $allDone = true;
-                            foreach ($itemsArr as $idx => &$it) {
-                                if (!empty($it['executed'])) continue;
-                                if ($executedIndices === null || in_array((int)$idx, $executedIndices, true)) {
-                                    $it['executed'] = true;
-                                    $chargeEurV += ((float)($it['price'] ?? 0)) * ((float)($it['qty'] ?? 1));
-                                } else {
-                                    $allDone = false;
-                                }
-                            }
-                            unset($it);
-                            $ord['items'] = $itemsArr;
-                            $ord['status'] = $allDone ? 'EJECUTADO' : ($ord['status'] ?? 'APROBADO_FINANZAS');
-                            if (!$allDone) $ord['partialExecuted'] = true;
-                            $ord['updatedAt'] = $now;
+                if ($execOrdIdx === null) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'ORDER_NOT_FOUND', 'message' => 'Orden no encontrada en la empresa.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $ord = &$co['orders'][$execOrdIdx];
+                $ordStCheck = strtoupper((string)($ord['status'] ?? ''));
+                if (!in_array($ordStCheck, ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ORDER_NOT_APPROVED', 'message' => 'La orden ya fue ejecutada o requiere aprobación previa antes de recepcionarse.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $isB2BOrd = (($ord['type'] ?? '') === 'B2B_BUY_REQUEST' || !empty($ord['offerId']));
+                $executedIndices = is_array($inner['executedIndices'] ?? null) ? array_map('intval', $inner['executedIndices']) : null;
+                $itemDetailsMap = [];
+                if (!empty($inner['itemDetails']) && is_array($inner['itemDetails'])) {
+                    foreach ($inner['itemDetails'] as $det) {
+                        if (is_array($det) && isset($det['idx']) && is_numeric($det['idx'])) {
+                            $itemDetailsMap[(int)$det['idx']] = $det;
                         }
                     }
+                }
+                $itemsArr = is_array($ord['items'] ?? null) ? $ord['items'] : [];
+                $chargeEurV = 0.0;
+                $executedCount = 0;
+                $remainingPendingAfter = 0;
+                $newRealCosts = [];
+                foreach ($itemsArr as $idx => &$it) {
+                    if (!is_array($it)) continue;
+                    if (!empty($it['executed'])) continue;
+                    if ($executedIndices === null || in_array((int)$idx, $executedIndices, true)) {
+                        $det = $itemDetailsMap[(int)$idx] ?? [];
+                        $valEur = $isB2BOrd ? 0.0 : (isset($det['valEur']) && is_numeric($det['valEur']) ? round((float)$det['valEur'], 2) : -1.0);
+                        $valShop = $isB2BOrd ? 'Mercado B2B' : trim((string)($det['valShop'] ?? ''));
+                        if (!$isB2BOrd && ($valEur < 0.01 || $valEur > 10000 || $valShop === '')) {
+                            unset($it, $ord);
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_REAL_COST', 'message' => 'Cada partida B2C debe indicar coste real (> 0.00 €) y comercio oficial.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $it['_markExecNow'] = true;
+                        $it['_realEurTmp'] = $valEur;
+                        $it['_realShopTmp'] = $valShop;
+                        $itemQty = max(1.0, (float)($it['qty'] ?? 1));
+                        $chargeEurV += ((float)($it['price'] ?? 0)) * $itemQty;
+                        $executedCount++;
+                        $newRealCosts[] = [
+                            'id' => 'RC-' . $now . '-' . $idx,
+                            'date' => date('d/m/Y'),
+                            'item' => (string)($it['name'] ?? 'Material'),
+                            'eur' => $valEur,
+                            'shop' => $valShop,
+                            'ticketUrl' => null,
+                            'qty' => (int)$itemQty
+                        ];
+                    } else {
+                        $remainingPendingAfter++;
+                    }
+                }
+                unset($it);
+                if ($executedCount === 0) {
                     unset($ord);
-                    if ($chargeEurV > 0 && (!$isTeacherAdmin || empty($inner['skipLedger']))) {
-                        $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
-                        $txId = 'TX-' . $now . '-' . substr(md5((string)$inner['orderId'] . $now), 0, 5);
-                        array_unshift($co['ledger'], [
-                            'id' => $txId,
-                            'tx_id' => $txId,
-                            'date' => date('d/m/Y, H:i:s'),
-                            'concept' => 'Recepción física Orden #' . $inner['orderId'],
-                            'dept' => 'OPERACIONES_IA',
-                            'delta' => -round($chargeEurV, 2),
-                            'timestamp' => $now
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'NO_ITEMS_SELECTED', 'message' => 'Debes seleccionar al menos una partida pendiente para recepcionar.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $chargeRounded = round($chargeEurV, 2);
+                if (!$isB2BOrd && (!$isTeacherAdmin || empty($inner['skipLedger']))) {
+                    $curBalExec = $calcBalance($co['ledger'] ?? []);
+                    if ($curBalExec <= 0) {
+                        unset($ord);
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'BANKRUPT', 'message' => 'Empresa bloqueada en números rojos (saldo <= 0 €v).'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if ($curBalExec < $chargeRounded) {
+                        unset($ord);
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Fondos virtuales insuficientes en la cuenta de la empresa.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+                foreach ($itemsArr as &$itFin) {
+                    if (!is_array($itFin) || empty($itFin['_markExecNow'])) continue;
+                    $itFin['executed'] = true;
+                    $itFin['realEur'] = $itFin['_realEurTmp'];
+                    $itFin['realShop'] = $itFin['_realShopTmp'];
+                    $itFin['ticketUrl'] = null;
+                    $itFin['executedAt'] = $now;
+                    unset($itFin['_markExecNow'], $itFin['_realEurTmp'], $itFin['_realShopTmp']);
+                }
+                unset($itFin);
+                $wasPartialBefore = !empty($ord['partialExecuted']);
+                $ord['items'] = $itemsArr;
+                if ($remainingPendingAfter === 0) {
+                    $ord['status'] = 'EJECUTADO';
+                    $ord['executedAt'] = $now;
+                } else {
+                    $ord['partialExecuted'] = true;
+                    $ord['lastPartialAt'] = $now;
+                }
+                $ord['updatedAt'] = $now;
+                unset($ord);
+
+                $co['realCosts'] = is_array($co['realCosts'] ?? null) ? $co['realCosts'] : [];
+                foreach ($newRealCosts as $rcNew) {
+                    $co['realCosts'][] = $rcNew;
+                }
+                if (!$isB2BOrd && $chargeRounded > 0 && (!$isTeacherAdmin || empty($inner['skipLedger']))) {
+                    $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+                    $txId = 'TX-' . $now . '-' . substr(md5($targetExecOid . $now), 0, 5);
+                    $ledgerDesc = $remainingPendingAfter === 0
+                        ? ($wasPartialBefore ? 'Liquidación Final Logística Orden #' . $targetExecOid : 'Ejecución Logística Orden #' . $targetExecOid)
+                        : 'Recepción Parcial Logística Orden #' . $targetExecOid . ' (' . $executedCount . ' part.)';
+                    array_unshift($co['ledger'], [
+                        'id' => $txId,
+                        'tx_id' => $txId,
+                        'date' => date('d/m/Y, H:i:s'),
+                        'concept' => $ledgerDesc,
+                        'dept' => 'OPERACIONES_IA',
+                        'delta' => -$chargeRounded,
+                        'timestamp' => $now
+                    ]);
+                }
+                $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                if ($remainingPendingAfter === 0) {
+                    array_unshift($co['notifications'], [
+                        'id' => 'N-' . $now . '-EXCT-' . mt_rand(10, 99),
+                        'role' => 'TECNICO',
+                        'message' => '📦 Orden #' . $targetExecOid . ' (' . ($isB2BOrd ? 'Pieza B2B' : 'Material') . ') completada y disponible en Taller & BOM.',
+                        'type' => 'success',
+                        'date' => date('H:i'),
+                        'timestamp' => $now,
+                        'updatedAt' => $now,
+                        'read' => false,
+                        'action' => ['view' => 'orders', 'filter' => 'COMPLETADAS', 'dept' => 'TECNICO']
+                    ]);
+                    if (!$isB2BOrd) {
+                        array_unshift($co['notifications'], [
+                            'id' => 'N-' . $now . '-EXCF-' . mt_rand(10, 99),
+                            'role' => 'FINANZAS',
+                            'message' => '📦 Orden #' . $targetExecOid . ' completada en Taller: ' . number_format($chargeRounded, 2, '.', '') . ' €v descontados en el Libro Mayor.',
+                            'type' => 'info',
+                            'date' => date('H:i'),
+                            'timestamp' => $now,
+                            'updatedAt' => $now,
+                            'read' => false,
+                            'action' => ['view' => 'finance']
+                        ]);
+                    }
+                } else {
+                    array_unshift($co['notifications'], [
+                        'id' => 'N-' . $now . '-EXPT-' . mt_rand(10, 99),
+                        'role' => 'TECNICO',
+                        'message' => '📦 Recepción parcial en Orden #' . $targetExecOid . ': ' . $executedCount . ' partida(s) ya disponibles en Taller & BOM (' . $remainingPendingAfter . ' quedan pendientes de compra).',
+                        'type' => 'info',
+                        'date' => date('H:i'),
+                        'timestamp' => $now,
+                        'updatedAt' => $now,
+                        'read' => false,
+                        'action' => ['view' => 'tech_workshop']
+                    ]);
+                    if (!$isB2BOrd) {
+                        array_unshift($co['notifications'], [
+                            'id' => 'N-' . $now . '-EXPF-' . mt_rand(10, 99),
+                            'role' => 'FINANZAS',
+                            'message' => '📦 Recepción parcial en Orden #' . $targetExecOid . ': descontados ' . number_format($chargeRounded, 2, '.', '') . ' €v de las piezas compradas (' . $remainingPendingAfter . ' quedan pendientes en Taller sin nueva autorización).',
+                            'type' => 'info',
+                            'date' => date('H:i'),
+                            'timestamp' => $now,
+                            'updatedAt' => $now,
+                            'read' => false,
+                            'action' => ['view' => 'finance']
                         ]);
                     }
                 }
+                $co['notifications'] = array_slice($co['notifications'], 0, 150);
                 break;
 
             case 'UPDATE_MARKETING':
@@ -5128,7 +5493,7 @@ try {
                     if ($status === 'DELIVERED_TO_TEACHER' && (!empty($inner['resubmittedAfterTeacherReturn']) || $prevTeacherReturned)) {
                         $newDelivObj['resubmittedAfterTeacherReturn'] = true;
                         $newDelivObj['resubmittedAt'] = !empty($inner['resubmittedAt']) ? (string)$inner['resubmittedAt'] : $monoDelivIso;
-                    } elseif ($status === 'SUBMITTED_TO_CEO' && (!empty($inner['wasTeacherReturned']) || $prevTeacherReturned)) {
+                    } elseif (in_array($status, ['SUBMITTED_TO_CEO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'DRAFT_TECNICO'], true) && (!empty($inner['wasTeacherReturned']) || $prevTeacherReturned)) {
                         $newDelivObj['wasTeacherReturned'] = true;
                         $tRole = trim((string)($inner['returnByTeacherRole'] ?? $prevTeacherRole ?? ''));
                         if ($tRole !== '') {
@@ -5142,6 +5507,7 @@ try {
                         }
                     }
                     $co['deliverables'][$rawKey] = $newDelivObj;
+                    syncCompanyLenDeliverablesServer($co, (string)$cid);
                 }
                 break;
 
@@ -5265,6 +5631,7 @@ try {
                     echo json_encode(['error' => 'INVALID_REVIEW_ACTION']);
                     exit;
                 }
+                syncCompanyLenDeliverablesServer($co, (string)$cid);
                 break;
 
             case 'DOCENTE_REVIEW_DELIVERABLE':
@@ -5307,6 +5674,7 @@ try {
                     if (!empty($currentDoc['lastWorkshopCheckAt'])) $preservedDoc['lastWorkshopCheckAt'] = $currentDoc['lastWorkshopCheckAt'];
                 }
                 $co['deliverables'][$rawKey] = $preservedDoc;
+                syncCompanyLenDeliverablesServer($co, (string)$cid);
                 break;
 
             case 'COORDINATOR_DECIDE_BRAND':
@@ -5629,13 +5997,29 @@ try {
                     $co['grades'][$subj]['rubricBreakdowns'] = $mergedBreakdowns;
                 }
 
+                if (!empty($inner['appliedSanctionIds']) && is_array($inner['appliedSanctionIds']) && isset($co['sanctions']) && is_array($co['sanctions'])) {
+                    $appSancSet = array_flip(array_map('strval', $inner['appliedSanctionIds']));
+                    foreach ($co['sanctions'] as &$sRef) {
+                        if (!is_array($sRef) || empty($sRef['id'])) continue;
+                        if (isset($appSancSet[(string)$sRef['id']]) && strtoupper((string)($sRef['subject'] ?? '')) === $subj) {
+                            $sRef['gradePenaltyApplied'] = true;
+                            $sRef['updatedAt'] = $monoGradeTs;
+                        }
+                    }
+                    unset($sRef);
+                }
+
+                $maxClearedMs = 0;
                 if (!empty($inner['clearDocKeys']) && is_array($inner['clearDocKeys']) && isset($co['deliverables']) && is_array($co['deliverables'])) {
                     foreach ($inner['clearDocKeys'] as $dk) {
                         $dkStr = (string)$dk;
                         if (isset($co['deliverables'][$dkStr]) && is_array($co['deliverables'][$dkStr])) {
                             unset($co['deliverables'][$dkStr]['resubmittedAfterTeacherReturn']);
                             unset($co['deliverables'][$dkStr]['wasTeacherReturned']);
-                            $co['deliverables'][$dkStr]['updatedAt'] = date('c');
+                            $prevDkMs = parseMsTimestamp($co['deliverables'][$dkStr]['updatedAt'] ?? 0);
+                            $clearMs = max($now, $prevDkMs + 1);
+                            $co['deliverables'][$dkStr]['updatedAt'] = isoMsNow($clearMs);
+                            if ($clearMs > $maxClearedMs) $maxClearedMs = $clearMs;
                         }
                     }
                 }
@@ -5646,6 +6030,10 @@ try {
                             if ($prPh !== '' && isset($co['pressReleases'][$prPh]) && is_array($co['pressReleases'][$prPh])) {
                                 $co['pressReleases'][$prPh]['resubmittedAfterTeacherReturn'] = false;
                                 $co['pressReleases'][$prPh]['wasTeacherReturned'] = false;
+                                $prevPrMs = (int)($co['pressReleases'][$prPh]['updatedAt'] ?? 0);
+                                $clrPrMs = max($now, $prevPrMs + 1);
+                                $co['pressReleases'][$prPh]['updatedAt'] = $clrPrMs;
+                                if ($clrPrMs > $maxClearedMs) $maxClearedMs = $clrPrMs;
                             }
                         }
                     } else {
@@ -5653,11 +6041,20 @@ try {
                             if (is_array($prRef)) {
                                 $prRef['resubmittedAfterTeacherReturn'] = false;
                                 $prRef['wasTeacherReturned'] = false;
+                                $prevPrMs = (int)($prRef['updatedAt'] ?? 0);
+                                $clrPrMs = max($now, $prevPrMs + 1);
+                                $prRef['updatedAt'] = $clrPrMs;
+                                if ($clrPrMs > $maxClearedMs) $maxClearedMs = $clrPrMs;
                             }
                         }
                         unset($prRef);
                     }
                 }
+                if ($maxClearedMs >= $monoGradeTs) {
+                    $monoGradeTs = $maxClearedMs + 1;
+                    $co['grades'][$subj]['updatedAt'] = $monoGradeTs;
+                }
+                syncCompanyLenDeliverablesServer($co, (string)$cid);
 
                 if (!empty($inner['notifyMsg'])) {
                     $notifArr = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
@@ -5739,13 +6136,31 @@ try {
                     }
                 }
 
+                $wasAlreadyVerified = !empty($ftTarget['verified']);
                 $hMm = (float)($ftTarget['heightMm'] ?? ((float)($ftTarget['heightM'] ?? 0) * 1000.0));
-                $hVer = (isset($inner['heightVerifiedMm']) && is_numeric($inner['heightVerifiedMm']) && (float)$inner['heightVerifiedMm'] > 0)
-                    ? (float)$inner['heightVerifiedMm']
-                    : $hMm;
+                $hasExplicitHVer = (isset($inner['heightVerifiedMm']) && is_numeric($inner['heightVerifiedMm']) && (float)$inner['heightVerifiedMm'] > 0);
+                if ($hasExplicitHVer) {
+                    $hVer = (float)$inner['heightVerifiedMm'];
+                } elseif ($wasAlreadyVerified && !empty($ftTarget['heightVerifiedMm']) && (float)$ftTarget['heightVerifiedMm'] > 0) {
+                    $hVer = (float)$ftTarget['heightVerifiedMm'];
+                } else {
+                    $hVer = $hMm;
+                }
                 $costDeclared = (float)($ftTarget['costEurV'] ?? 0);
                 $bomCostSrv = calculateBomCostServer($co);
-                $costVerified = max($costDeclared, $bomCostSrv);
+                if ($verifyFlag && !$wasAlreadyVerified && $bomCostSrv <= 0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'BOM_REQUIRED_FOR_VERIFICATION', 'message' => 'La startup debe tener su BOM montado (> 0 €v) en Taller antes de verificar el vuelo.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($wasAlreadyVerified && $verifyFlag && !$hasExplicitHVer && !empty($ftTarget['costVerifiedEurV']) && (float)$ftTarget['costVerifiedEurV'] > 0) {
+                    $costVerified = (float)$ftTarget['costVerifiedEurV'];
+                    $bomAtVerify = isset($ftTarget['bomCostAtVerifyEurV']) ? (float)$ftTarget['bomCostAtVerifyEurV'] : $bomCostSrv;
+                } else {
+                    $costVerified = max($costDeclared, $bomCostSrv);
+                    $bomAtVerify = $bomCostSrv;
+                }
                 $effV = $verifyFlag
                     ? (($costVerified > 0) ? round($hVer / $costVerified, 4) : (float)($ftTarget['efficiency'] ?? 0))
                     : (($costDeclared > 0) ? round($hMm / $costDeclared, 4) : 0.0);
@@ -5758,11 +6173,11 @@ try {
                 $trigDev = ($h1 > 0 && $h2 > 0) ? calcTrigDevPctServer($h1, $h2) : ($ftTarget['trigDevPct'] ?? null);
 
                 $co['flightTests'][$ftIdx]['verified'] = $verifyFlag;
-                $co['flightTests'][$ftIdx]['verifiedAt'] = $verifyFlag ? getMadridDateTime()->format('c') : null;
-                $co['flightTests'][$ftIdx]['verifiedBy'] = $verifyFlag ? (string)($auth['role'] ?? 'DOCENTE') : null;
+                $co['flightTests'][$ftIdx]['verifiedAt'] = $verifyFlag ? ($wasAlreadyVerified && !empty($ftTarget['verifiedAt']) ? $ftTarget['verifiedAt'] : getMadridDateTime()->format('c')) : null;
+                $co['flightTests'][$ftIdx]['verifiedBy'] = $verifyFlag ? ($wasAlreadyVerified && !empty($ftTarget['verifiedBy']) ? $ftTarget['verifiedBy'] : (string)($auth['role'] ?? 'DOCENTE')) : null;
                 $co['flightTests'][$ftIdx]['heightVerifiedMm'] = $verifyFlag ? $hVer : null;
                 $co['flightTests'][$ftIdx]['costVerifiedEurV'] = $verifyFlag ? $costVerified : null;
-                $co['flightTests'][$ftIdx]['bomCostAtVerifyEurV'] = $verifyFlag ? $bomCostSrv : null;
+                $co['flightTests'][$ftIdx]['bomCostAtVerifyEurV'] = $verifyFlag ? $bomAtVerify : null;
                 $co['flightTests'][$ftIdx]['efficiency'] = $effV;
                 if ($stoichDev !== null) $co['flightTests'][$ftIdx]['stoichDevPct'] = $stoichDev;
                 if ($trigDev !== null) $co['flightTests'][$ftIdx]['trigDevPct'] = $trigDev;
@@ -5786,7 +6201,8 @@ try {
                 $campIdM = trim((string)($inner['campId'] ?? ''));
                 $actIdM = trim((string)($inner['actId'] ?? ''));
                 $approveM = $isCoord && !empty($inner['approve']);
-                $rawScore = isset($inner['score']) && is_numeric($inner['score']) ? (int)$inner['score'] : 6;
+                $hasExplicitScore = isset($inner['score']) && is_numeric($inner['score']);
+                $rawScore = $hasExplicitScore ? (int)$inner['score'] : 6;
                 if (!in_array($rawScore, [4, 6, 8, 10], true)) {
                     $rawScore = 6;
                 }
@@ -5806,7 +6222,12 @@ try {
                             $actRef['status'] = 'APROBADO_DOCENTE';
                             $actRef['approvedByCoordAt'] = $now;
                         }
-                        $actRef['teacherScore'] = $rawScore;
+                        $existingMktScore = isset($actRef['teacherScore']) && is_numeric($actRef['teacherScore']) ? (int)$actRef['teacherScore'] : null;
+                        $finalMktScore = ($approveM && !$hasExplicitScore && $existingMktScore !== null && in_array($existingMktScore, [4, 6, 8, 10], true))
+                            ? $existingMktScore
+                            : $rawScore;
+                        $actRef['teacherScore'] = $finalMktScore;
+                        $rawScore = $finalMktScore;
                         $actRef['gradedBy'] = $actorUpper ?: 'DOCENTE';
                         $actRef['gradedAt'] = $now;
                         $actRef['updatedAt'] = $now;

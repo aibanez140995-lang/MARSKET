@@ -770,7 +770,7 @@ Object.assign(ui, {
                                     <span class="${isApproved ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-mars-green/20 text-mars-green border-mars-green/40'} border px-2 py-0.5 text-[10px] font-black uppercase">[✓ ${isApproved ? 'APROBADA' : 'VALIDADO CEO'}]${curScore !== null ? ` · ${curScore}/10 pt` : ''}${act.publishedInOrbita ? ' · 📰 Órbita' : ''}</span>
                                     ${isCoordUser && !isApproved ? `
                                         <button type="button" onclick="ui.approveMktActionByCoordinator('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}')" class="mt-1.5 min-h-[44px] block bg-mars-cyan text-black px-2.5 py-1 text-[10px] font-black uppercase hover:bg-white transition-colors">
-                                            ✅ Aprobar (Base 6 pt)
+                                            ✅ Aprobar (${curScore ?? 6} pt)
                                         </button>
                                     ` : ''}
                                     ${scoreBtns}
@@ -836,9 +836,10 @@ Object.assign(ui, {
         if (!co || !camp || !act) return this.notify("Acción publicitaria no encontrada.", "warning");
         if (this.acquireActionLock && !this.acquireActionLock('mkt-approve-' + actId, 1000)) return;
 
-        const res = await state.executeAction('GRADE_MKT_ACTION', { coId, campId, actId, approve: true, score: 6 });
+        const keepScore = [4, 6, 8, 10].includes(Number(act.teacherScore)) ? Number(act.teacherScore) : 6;
+        const res = await state.executeAction('GRADE_MKT_ACTION', { coId, campId, actId, approve: true, score: keepScore });
         if (res && res.success) {
-            this.notify(`✅ Acción aprobada para ${co.name} con nota base 6/10 pt.`, "success");
+            this.notify(`✅ Acción aprobada para ${co.name} con nota ${keepScore}/10 pt.`, "success");
             this.render();
             return;
         }

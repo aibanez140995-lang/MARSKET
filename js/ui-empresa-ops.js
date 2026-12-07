@@ -270,17 +270,35 @@ Object.assign(ui, {
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 1)}
                 <p class="text-xs text-slate-300 font-sans mb-3">Revisa el montaje físico del cohete respecto al BOM documentado por Técnico. Cada validación o incidencia queda guardada en el histórico para elaborar la entrega final en Fase III.</p>
-                ${(Array.isArray(co.bom) && co.bom.length > 0) ? `
+                ${(() => {
+                    const resolvedBom = (Array.isArray(co.bom) ? co.bom : []).map(b => {
+                        if (b && typeof b === 'object') {
+                            return { name: b.name || 'Pieza', qty: Number(b.qty) || 1, price: Number(b.price) || 0 };
+                        }
+                        const keyStr = String(b || '');
+                        const dashIdx = keyStr.lastIndexOf('-');
+                        if (dashIdx <= 0) return null;
+                        const ordId = keyStr.slice(0, dashIdx);
+                        const itemIdx = Number(keyStr.slice(dashIdx + 1));
+                        const ord = (co.orders || []).find(o => String(o.id) === ordId);
+                        const it = ord?.items?.[itemIdx];
+                        if (!it || (!it.executed && ord.status !== 'EJECUTADO' && ord.status !== 'COMPLETADO')) return null;
+                        if (['VENDIDO', 'EN_VENTA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(it.b2bStatus)) return null;
+                        return { name: it.name || 'Pieza', qty: Number(it.qty) || 1, price: Number(it.price) || 0 };
+                    }).filter(Boolean);
+                    if (resolvedBom.length === 0) return '';
+                    const bomSum = resolvedBom.reduce((acc, r) => acc + (r.price * r.qty), 0);
+                    return `
                 <div class="mb-4 bg-black/60 border border-slate-800 p-3 rounded">
-                    <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase block mb-2">🔩 Lista de Piezas del Cohete (BOM · Solo Lectura):</span>
+                    <div class="flex justify-between items-center gap-2 mb-2">
+                        <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase">🔩 Lista de Piezas del Cohete (BOM · Solo Lectura):</span>
+                        <span class="text-xs font-mono font-black text-mars-green">${bomSum.toFixed(2)} €v</span>
+                    </div>
                     <ul class="space-y-1 text-xs font-mono">
-                        ${co.bom.map(b => {
-                            const q = Number(b.qty) || 1;
-                            const p = Number(b.price) || 0;
-                            return `<li class="flex justify-between gap-2 text-slate-200 border-b border-slate-900 pb-1 last:border-0"><span>• ${this.escapeHTML(b.name || 'Pieza')} (x${q})</span><span class="text-mars-green shrink-0">${(p * q).toFixed(2)} €v</span></li>`;
-                        }).join('')}
+                        ${resolvedBom.map(r => `<li class="flex justify-between gap-2 text-slate-200 border-b border-slate-900 pb-1 last:border-0"><span>• ${this.escapeHTML(r.name)} (x${r.qty})</span><span class="text-mars-green shrink-0">${(r.price * r.qty).toFixed(2)} €v</span></li>`).join('')}
                     </ul>
-                </div>` : ''}
+                </div>`;
+                })()}
                 <div class="mb-4">
                     <a href="${encodeURI(hojaUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/60 transition-colors">
                         <span>📄 Inspeccionar Hoja de Taller y BOM en Docs ↗</span>
@@ -413,7 +431,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    executePhysicalOrder(oid, skipPartialConfirm = false) {
+    async executePhysicalOrder(oid, skipPartialConfirm = false) {
         if (!state.user) return;
         const isOperario = (this.getEffectiveRole() === 'OPERACIONES_IA' || Boolean(state.user.admin));
         if (!isOperario) {
@@ -492,56 +510,26 @@ Object.assign(ui, {
 
         if (this.acquireActionLock && !this.acquireActionLock('exec-order-' + order.id, 1500)) return;
 
-        checkedEntries.forEach(entry => {
-            order.items[entry.idx] = {
-                ...order.items[entry.idx],
-                executed: true,
-                realEur: entry.valEur,
-                realShop: entry.valShop,
-                ticketUrl: null,
-                executedAt: Date.now()
-            };
-        });
-
-        const remainingPendingAfter = (order.items || []).filter(it => !it || !it.executed).length;
-        const nowTs = Date.now();
-        if (remainingPendingAfter === 0) {
-            order.status = 'EJECUTADO';
-            order.executedAt = nowTs;
-        } else {
-            order.partialExecuted = true;
-            order.lastPartialAt = nowTs;
-        }
-        order.updatedAt = nowTs;
-
-        if (!isB2B) {
-            const ledgerDesc = remainingPendingAfter === 0
-                ? (order.partialExecuted ? `Liquidación Final Logística Orden #${order.id}` : `Ejecución Logística Orden #${order.id}`)
-                : `Recepción Parcial Logística Orden #${order.id} (${checkedEntries.length} part.)`;
-            state.addToLedger(state.user.coId, ledgerDesc, 'OPERACIONES_IA', -chargeNowEurV);
-        }
-        co.realCosts.push(...realCostsToLog);
-        co.updatedAt = nowTs;
-
-        telemetry.log("EJECUCIÓN LOGÍSTICA", `Orden ${isB2B ? 'B2B ' : ''}#${order.id} (${remainingPendingAfter === 0 ? 'completada' : `parcial, quedan ${remainingPendingAfter}`}) por ${chargeNowEurV.toFixed(2)}€v`);
-
-        if (remainingPendingAfter === 0) {
-            ui.pushNotification(state.user.coId, 'TECNICO', `📦 Orden #${order.id} (${isB2B ? 'Pieza B2B' : 'Material'}) completada y disponible en Taller & BOM.`, 'success', { view: 'orders', filter: 'COMPLETADAS', dept: 'TECNICO' });
-            if (!isB2B) {
-                ui.pushNotification(state.user.coId, 'FINANZAS', `📦 Orden #${order.id} completada en Taller: ${chargeNowEurV.toFixed(2)} €v descontados en el Libro Mayor.`, 'info', { view: 'finance' });
+        if (typeof state.executeAction === 'function') {
+            const res = await state.executeAction('EXECUTE_PHYSICAL_ORDER', {
+                orderId: order.id,
+                executedIndices: checkedEntries.map(e => e.idx),
+                itemDetails: checkedEntries
+            });
+            if (res && (res.success || res.ok)) {
+                const remainingPendingAfter = uncheckedPendingCount;
+                telemetry.log("EJECUCIÓN LOGÍSTICA", `Orden ${isB2B ? 'B2B ' : ''}#${order.id} (${remainingPendingAfter === 0 ? 'completada' : `parcial, quedan ${remainingPendingAfter}`}) por ${chargeNowEurV.toFixed(2)}€v`);
+                if (remainingPendingAfter === 0) {
+                    this.notify(`✅ Orden #${order.id} completada. Todos los componentes han pasado a Taller & BOM.`, "success");
+                } else {
+                    this.notify(`✅ Registradas ${checkedEntries.length} partida(s). Quedan ${remainingPendingAfter} pendiente(s) en esta misma orden hasta que las compréis.`, "success");
+                }
+                this.render();
+            } else {
+                this.notify("❌ " + (res?.message || res?.error || "No se pudo registrar la recepción en el servidor."), "error");
             }
-            this.notify(`✅ Orden #${order.id} completada. Todos los componentes han pasado a Taller & BOM.`, "success");
-        } else {
-            ui.pushNotification(state.user.coId, 'TECNICO', `📦 Recepción parcial en Orden #${order.id}: ${checkedEntries.length} partida(s) ya disponibles en Taller & BOM (${remainingPendingAfter} quedan pendientes de compra).`, 'info', { view: 'tech_workshop' });
-            if (!isB2B) {
-                ui.pushNotification(state.user.coId, 'FINANZAS', `📦 Recepción parcial en Orden #${order.id}: descontados ${chargeNowEurV.toFixed(2)} €v de las piezas compradas (${remainingPendingAfter} quedan pendientes en Taller sin nueva autorización).`, 'info', { view: 'finance' });
-            }
-            this.notify(`✅ Registradas ${checkedEntries.length} partida(s). Quedan ${remainingPendingAfter} pendiente(s) en esta misma orden hasta que las compréis.`, "success");
+            return;
         }
-
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.render();
     },
 
     viewAILog(el) {

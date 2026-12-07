@@ -281,10 +281,13 @@ Object.assign(ui, {
                                     <a href="${encodeURI(c.buyerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 DOC_9 Adquisición (Comprador) ↗</span></a>
                                     ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(c.buyerDriveUrl) : ''}
                                 ` : ''}
-                                ${c.driveUrl ? `
-                                    <a href="${encodeURI(c.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>📄 Memoria Venta (Vendedor) ↗</span></a>
-                                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(c.driveUrl) : ''}
-                                ` : ''}
+                                ${(() => {
+                                    const sellerDriveUrl = c.driveUrl || (state.data.b2bMarket || []).find(o => o && o.id === c.offerId)?.driveUrl || '';
+                                    if (!sellerDriveUrl) return '';
+                                    return `
+                                    <a href="${encodeURI(sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>📄 Memoria Venta (Vendedor) ↗</span></a>
+                                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sellerDriveUrl) : ''}`;
+                                })()}
                             </div>
                         </div>
                         <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end shrink-0 border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
@@ -1896,6 +1899,7 @@ Object.assign(ui, {
         if (clean.length < 4) return this.notify("Código demasiado corto.", "warning");
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const inputEl = document.getElementById(`co-code-input-${cid}`);
         if (inputEl) inputEl.disabled = true;
         try {
@@ -1915,6 +1919,7 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const newCode = state.generateCompanyCode(co.name);
         const btnEl = document.getElementById(`co-code-regen-${cid}`);
         if (btnEl) btnEl.disabled = true;
@@ -1936,6 +1941,7 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const allRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
         const existingPins = allRoles.map(r => state.getRolePin(co, r)).filter(Boolean);
@@ -1970,6 +1976,7 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const newPins = state.generateCompanyPins(co);
         const btnEl = document.getElementById(`co-pins-regen-${cid}`);
@@ -2877,6 +2884,7 @@ Object.assign(ui, {
     sendHrWarningToDept(cid, dept, repId, confirmed = false) {
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const cleanDept = (dept || '').trim().split(/\s+/)[0].toUpperCase();
         const normalizedDept = cleanDept === 'OPERACIONES' ? 'OPERACIONES_IA' : cleanDept;
         const validDepts = ['CEO', 'FINANZAS', 'TECNICO', 'OPERACIONES_IA', 'MARKETING'];
@@ -3572,7 +3580,7 @@ Object.assign(ui, {
         const generatedCode = state.generateCompanyCode(name);
 
         const newCo = { 
-            name, initialBalance: cap, balance: cap, logo: null, sponsorAwarded: null, sponsorData: {name: null, logo: null}, valueProposition: "", slogan: "", classGroup,
+            id: cid, name, initialBalance: cap, balance: cap, logo: null, sponsorAwarded: null, sponsorData: {name: null, logo: null}, valueProposition: "", slogan: "", classGroup,
             brandApproval: { status: 'APROBADO', pendingLogo: null, pendingSlogan: "", feedback: "", driveUrl: "", expId: "", updatedAt: 0 },
             auxRoleRequest: { status: 'INACTIVO', dept: '', pin: '', updatedAt: 0 },
             roles: {}, authVault: { code: '', roles: {} },
@@ -3765,6 +3773,7 @@ Object.assign(ui, {
         const isMasterSandbox = (cid === 'sandbox_master');
         const isStudentSandbox = (cid === 'sandbox_student');
         const defaultCode = isStudentSandbox ? 'TEST-1111' : 'TEST-0000';
+        co.id = cid;
         co.name = isStudentSandbox ? "MARS-X ALUMNO (ESTÁNDAR)" : (isMasterSandbox ? "MARS-X SANDBOX (PRUEBAS)" : coName);
         co.balance = 2400;
         co.logo = null;
@@ -3901,6 +3910,7 @@ Object.assign(ui, {
     showCompanyLogins(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const s = co.loginStats || { totalLogins: 0, roles: {} };
         
         let html = `
@@ -4289,6 +4299,7 @@ Object.assign(ui, {
     modalVirtualSpend(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(co) : { gross: (co.ledger || []).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta) || 0), 0), sponsorReduction: 0, net: (co.ledger || []).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta) || 0), 0) };
         const isCostAdj = (l) => {
             if (!l || !(Number(l.delta) > 0)) return false;
@@ -4601,6 +4612,7 @@ Object.assign(ui, {
     modalAssignSponsor(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const tiersDef = (typeof SPONSOR_TIERS_DEF !== 'undefined') ? SPONSOR_TIERS_DEF : {
             ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', emoji: '🥇' },
@@ -4644,6 +4656,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess()) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const elTier = document.getElementById('sp-tier');
         const elAmount = document.getElementById('sp-amount');
@@ -4756,6 +4769,7 @@ Object.assign(ui, {
     promptRenameStartup(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const html = `
             <p class="text-xs text-slate-300 mb-4 leading-relaxed uppercase">Modifica la denominación social oficial de esta startup forzosamente. El historial contable y rúbricas se mantendrán intactos.</p>
             <label for="rename-startup-input" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Nueva Denominación Social</label>
@@ -4775,6 +4789,7 @@ Object.assign(ui, {
 
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const nowRen = Date.now();
         const oldName = co.name;
         co.name = newName;
@@ -4852,7 +4867,10 @@ Object.assign(ui, {
             ui.pushNotification(cid, 'CEO', `¡El Registro Mercantil ha aprobado vuestra nueva denominación social: "${co.name}"!`, 'success', { view: 'resolutions' });
             this.notify(`La empresa ${oldName} ahora se llama ${co.name}.`, "success");
         } else {
-            if (customReason) co.nameChangeRequest.rejectionReason = customReason;
+            if (customReason) {
+                co.nameChangeRequest.rejectReason = customReason;
+                co.nameChangeRequest.rejectionReason = customReason;
+            }
             const reasonTxt = customReason ? ` Motivo: ${customReason}` : '';
             ui.pushNotification(cid, 'CEO', `El Registro Mercantil ha RECHAZADO la solicitud de cambio de denominación social.${reasonTxt}`, 'error', { view: 'resolutions' });
             this.notify(`Solicitud de renombramiento denegada.`, "warning");
@@ -4872,6 +4890,7 @@ Object.assign(ui, {
     modalAEEFine(cid, evalCtx = null) {
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         this._pendingSanctionEvalCtx = (evalCtx && evalCtx.subject && evalCtx.critId) ? evalCtx : null;
         const agency = REGULATORY_AGENCIES[state.user.role] || "Agencia Reguladora Central";
         const evalBannerHtml = this._pendingSanctionEvalCtx ? `
@@ -4941,6 +4960,7 @@ Object.assign(ui, {
 
         const co = state.data.companies[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const evalCtx = this._pendingSanctionEvalCtx || null;
         this._pendingSanctionEvalCtx = null;
@@ -5197,7 +5217,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess()) return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
         const activeCls = this.currentClassFilter || 'ALL';
         const statusFilter = this.adminSanctionsFilter || 'ALL';
-        const companies = Object.values(state.data.companies || {}).filter(co => {
+        const companies = Object.entries(state.data.companies || {}).filter(([, co]) => {
             if (!co) return false;
             const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
             if (activeCls === 'ALL') return !isT;
@@ -5207,13 +5227,13 @@ Object.assign(ui, {
         const withdrawalRequests = [];
         const allRows = [];
 
-        companies.forEach(co => {
+        companies.forEach(([cid, co]) => {
             (co.sanctions || []).forEach(s => {
                 if (!s) return;
                 const isRevoked = Boolean(s.revoked);
                 const hasPendingReq = Boolean(!isRevoked && s.withdrawalRequest && s.withdrawalRequest.status === 'PENDIENTE');
                 if (hasPendingReq) {
-                    withdrawalRequests.push({ co, s });
+                    withdrawalRequests.push({ cid, co, s });
                 }
                 if (statusFilter === 'ACTIVE' && isRevoked) return;
                 if (statusFilter === 'WITHDRAWAL' && !hasPendingReq) return;
@@ -5221,6 +5241,7 @@ Object.assign(ui, {
                 allRows.push({
                     kind: 'SANCTION',
                     ts: Number(s.updatedAt || 0) || 0,
+                    cid,
                     co,
                     s,
                     isRevoked,
@@ -5240,6 +5261,7 @@ Object.assign(ui, {
                 allRows.push({
                     kind: 'CONTRACT',
                     ts: Number(tx.timestamp || 0) || 0,
+                    cid,
                     co,
                     tx,
                     txId,
@@ -5255,7 +5277,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-amber-950/35 border-2 border-amber-400 p-4 mb-4 space-y-3">
                 <h3 class="font-orbitron text-xs sm:text-sm font-black text-amber-300 uppercase">📩 Solicitudes Docentes de Retirada de Sanción (${withdrawalRequests.length})</h3>
                 <div class="space-y-2">
-                    ${withdrawalRequests.map(({ co, s }) => `
+                    ${withdrawalRequests.map(({ cid, co, s }) => `
                         <div class="bg-black/60 border border-amber-500/40 p-3 rounded flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-mono">
                             <div class="space-y-1">
                                 <div class="text-white font-bold">🚀 ${this.escapeHTML(co.name)} (Clase ${this.escapeHTML(co.classGroup || 'A')}) · <span class="text-rose-300">${Number(s.amount || 0)} €v</span>${Number(s.gradePenalty || 0) < 0 ? ` · <span class="text-rose-300">${Number(s.gradePenalty).toFixed(2).replace('.', ',')} pt (${this.escapeHTML(s.subject || '')})</span>` : ''}</div>
@@ -5263,8 +5285,8 @@ Object.assign(ui, {
                                 <div class="text-amber-200">Solicita <strong class="text-white">${this.escapeHTML(s.withdrawalRequest?.requestedBy || 'DOCENTE')}</strong>: "${this.escapeHTML(s.withdrawalRequest?.reason || '')}"</div>
                             </div>
                             <div class="flex flex-wrap gap-2 shrink-0">
-                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(co.id)}', '${this.escapeAttr(s.id)}')" class="min-h-[40px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
-                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeAttr(co.id)}', '${this.escapeAttr(s.id)}')" class="min-h-[40px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-rose-900">❌ Mantener</button>
+                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
+                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeAttr(cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-rose-900">❌ Mantener</button>
                             </div>
                         </div>
                     `).join('')}
@@ -5277,12 +5299,12 @@ Object.assign(ui, {
             { id: 'WITHDRAWAL', label: `Solicitudes (${withdrawalRequests.length})` },
             { id: 'REVOKED', label: 'Retiradas' }
         ].map(f => `
-            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="min-h-[38px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-rose-500 text-white border-rose-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
+            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-rose-500 text-white border-rose-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
         `).join('');
 
         const tableRowsHtml = allRows.map(row => {
             if (row.kind === 'SANCTION') {
-                const { co, s, isRevoked, hasPendingReq } = row;
+                const { cid, co, s, isRevoked, hasPendingReq } = row;
                 const penPts = Number(s.gradePenalty || 0);
                 const statusBadge = isRevoked
                     ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">RETIRADA</span>`
@@ -5298,11 +5320,11 @@ Object.assign(ui, {
                         <td class="p-2.5 font-mono font-bold whitespace-nowrap"><span class="text-rose-400">${Number(s.amount || 0)} €v</span>${penPts < 0 ? `<div class="text-[11px] text-amber-300">${penPts.toFixed(2).replace('.', ',')} pt</div>` : ''}</td>
                         <td class="p-2.5 text-[10px] font-mono">${statusBadge}</td>
                         <td class="p-2.5 text-right whitespace-nowrap">
-                            ${!isRevoked ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(co.id)}', '${this.escapeAttr(s.id)}')" class="min-h-[38px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Retirar</button>` : `<span class="text-[10px] text-slate-400">${this.escapeHTML(s.revokedBy || 'COORD')}</span>`}
+                            ${!isRevoked ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Retirar</button>` : `<span class="text-[10px] text-slate-400">${this.escapeHTML(s.revokedBy || 'COORD')}</span>`}
                         </td>
                     </tr>`;
             }
-            const { co, tx, txId, isRevoked } = row;
+            const { cid, co, tx, txId, isRevoked } = row;
             return `
                 <tr class="border-b border-slate-800/80 ${isRevoked ? 'opacity-60' : 'hover:bg-slate-900/50'}">
                     <td class="p-2.5"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
@@ -5312,7 +5334,7 @@ Object.assign(ui, {
                     <td class="p-2.5 font-mono font-bold text-rose-400 whitespace-nowrap">${Number(tx.delta || 0).toFixed(2)} €v</td>
                     <td class="p-2.5 text-[10px] font-mono">${isRevoked ? '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">ANULADA</span>' : '<span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/60">ACTIVA</span>'}</td>
                     <td class="p-2.5 text-right whitespace-nowrap">
-                        ${!isRevoked && txId ? `<button type="button" onclick="ui.confirmRevokeContractPenalty('${this.escapeAttr(co.id)}', '${this.escapeAttr(txId)}')" class="min-h-[38px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Anular</button>` : ''}
+                        ${!isRevoked && txId ? `<button type="button" onclick="ui.confirmRevokeContractPenalty('${this.escapeAttr(cid)}', '${this.escapeAttr(txId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Anular</button>` : ''}
                     </td>
                 </tr>`;
         }).join('') || `<tr><td colspan="7" class="p-6 text-center text-slate-400 italic">No hay sanciones registradas para el filtro actual.</td></tr>`;

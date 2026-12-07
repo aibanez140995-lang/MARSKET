@@ -1551,6 +1551,7 @@ const state = {
             let co = d.companies[k];
             if (!co) continue;
             
+            co.id = k;
             co.name = co.name || k.toUpperCase();
             co.ledger = Array.isArray(co.ledger) ? co.ledger : [];
             co.balance = this.calculateBalance(co);
@@ -1685,25 +1686,8 @@ const state = {
             co.valueProposition = co.valueProposition || "";
             co.logo = co.logo || null;
             co.deliverables = co.deliverables || {};
-            if (co.pressReleases && typeof co.pressReleases === 'object') {
-                const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
-                Object.entries(lenPrMap).forEach(([ph, dKey]) => {
-                    const pr = co.pressReleases[ph];
-                    if (pr && pr.driveUrl && !co.deliverables[dKey]) {
-                        const isRet = pr.status === 'RETURNED' || pr.status === 'RETURNED_BY_TEACHER';
-                        co.deliverables[dKey] = {
-                            driveUrl: pr.driveUrl,
-                            status: isRet ? 'CEO_REVISION' : 'DELIVERED_TO_TEACHER',
-                            returnByTeacher: isRet,
-                            returnReason: pr.returnReason || null,
-                            returnReasonId: pr.returnReasonId || null,
-                            returnDriveUrl: pr.returnDriveUrl || null,
-                            returnByTeacherRole: isRet ? (pr.returnByTeacherRole || 'LEN') : null,
-                            resubmittedAfterTeacherReturn: Boolean(pr.resubmittedAfterTeacherReturn),
-                            updatedAt: pr.updatedAt ? new Date(Number(pr.updatedAt) || Date.now()).toISOString() : new Date().toISOString()
-                        };
-                    }
-                });
+            if (typeof this.syncCompanyLenDeliverables === 'function') {
+                this.syncCompanyLenDeliverables(co, k);
             }
             co.bom = Array.isArray(co.bom) ? co.bom : [];
             co.bomUpdatedAt = Number(co.bomUpdatedAt) || 0;
@@ -2133,6 +2117,7 @@ const state = {
                 this._parseSafeTs(it?.executedAt),
                 this._parseSafeTs(it?.lastPartialAt),
                 this._parseSafeTs(it?.approvedAt),
+                this._parseSafeTs(it?.approvedByFinanzasAt),
                 this._parseSafeTs(it?.rejectedAt),
                 this._parseSafeTs(it?.resolvedAt),
                 this._parseSafeTs(it?.reviewedAt),
@@ -2414,6 +2399,36 @@ const state = {
                 merged.config.brent = JSON.parse(JSON.stringify(localData.config.brent));
             } else if (serverData.config?.brent) {
                 merged.config.brent = JSON.parse(JSON.stringify(serverData.config.brent));
+            }
+            const localSwTs = Number(localData.config?.subjectWeightsUpdatedAt) || 0;
+            const serverSwTs = Number(serverData.config?.subjectWeightsUpdatedAt) || 0;
+            if (isCoordMerge && localData.config.subjectWeights && ((localSwTs > serverSwTs) || (localSwTs === 0 && serverSwTs === 0 && localCfgTime > serverCfgTime))) {
+                merged.config.subjectWeights = JSON.parse(JSON.stringify(localData.config.subjectWeights));
+                if (localSwTs > 0) merged.config.subjectWeightsUpdatedAt = localSwTs;
+            } else if (serverData.config?.subjectWeights) {
+                merged.config.subjectWeights = JSON.parse(JSON.stringify(serverData.config.subjectWeights));
+                if (serverSwTs > 0) merged.config.subjectWeightsUpdatedAt = serverSwTs;
+            }
+            if (localData.config.subjectRubrics || serverData.config?.subjectRubrics) {
+                merged.config.subjectRubrics = (merged.config.subjectRubrics && typeof merged.config.subjectRubrics === 'object')
+                    ? merged.config.subjectRubrics
+                    : {};
+                merged.config.subjectRubricsUpdatedAt = (merged.config.subjectRubricsUpdatedAt && typeof merged.config.subjectRubricsUpdatedAt === 'object')
+                    ? merged.config.subjectRubricsUpdatedAt
+                    : {};
+                const lSr = (localData.config.subjectRubrics && typeof localData.config.subjectRubrics === 'object') ? localData.config.subjectRubrics : {};
+                const lSrTsMap = (localData.config.subjectRubricsUpdatedAt && typeof localData.config.subjectRubricsUpdatedAt === 'object') ? localData.config.subjectRubricsUpdatedAt : {};
+                const sSrTsMap = (serverData.config?.subjectRubricsUpdatedAt && typeof serverData.config.subjectRubricsUpdatedAt === 'object') ? serverData.config.subjectRubricsUpdatedAt : {};
+                const actorRoleMerge = String(this.user?.role || '').toUpperCase();
+                for (const subjKey in lSr) {
+                    if (!isCoordMerge && actorRoleMerge !== 'DOCENTE' && actorRoleMerge !== subjKey) continue;
+                    const lTs = Number(lSrTsMap[subjKey]) || 0;
+                    const sTs = Number(sSrTsMap[subjKey]) || 0;
+                    if ((lTs > sTs) || (lTs === 0 && sTs === 0 && localCfgTime > serverCfgTime)) {
+                        merged.config.subjectRubrics[subjKey] = lSr[subjKey];
+                        if (lTs > 0) merged.config.subjectRubricsUpdatedAt[subjKey] = lTs;
+                    }
+                }
             }
             if (localData.config.teachers) {
                 merged.config.teachers = merged.config.teachers || {};
@@ -2855,6 +2870,7 @@ const state = {
                 this._parseSafeTs(it?.placementUpdatedAt),
                 this._parseSafeTs(it?.resolvedAt),
                 this._parseSafeTs(it?.approvedAt),
+                this._parseSafeTs(it?.approvedByFinanzasAt),
                 this._parseSafeTs(it?.rejectedAt),
                 this._parseSafeTs(it?.releasedAt),
                 this._parseSafeTs(it?.createdAt),
@@ -5576,6 +5592,78 @@ const state = {
         return true;
     },
 
+    syncCompanyLenDeliverables(co, cid = '') {
+        if (!co || typeof co !== 'object') return;
+        co.deliverables = (co.deliverables && typeof co.deliverables === 'object') ? co.deliverables : {};
+        co.pressReleases = (co.pressReleases && typeof co.pressReleases === 'object') ? co.pressReleases : {};
+        const lenPrMap = [
+            { ph: 'I', dKey: 'lenPressRelease' },
+            { ph: 'II', dKey: 'lenAd' },
+            { ph: 'III', dKey: 'lenReportage' },
+            { ph: 'IV', dKey: 'lenNews' }
+        ];
+        lenPrMap.forEach(({ ph, dKey }) => {
+            const deliv = (co.deliverables[dKey] && typeof co.deliverables[dKey] === 'object') ? co.deliverables[dKey] : null;
+            const pr = (co.pressReleases[ph] && typeof co.pressReleases[ph] === 'object') ? co.pressReleases[ph] : null;
+            const delivUrl = deliv ? String(deliv.driveUrl || deliv.url || '').trim() : '';
+            const prUrl = pr ? String(pr.driveUrl || pr.docUrl || '').trim() : '';
+            const delivMs = deliv ? this._parseSafeTs(deliv.updatedAt) : 0;
+            const prMs = pr ? Math.max(this._parseSafeTs(pr.updatedAt), this._parseSafeTs(pr.publishedAt), this._parseSafeTs(pr.returnedAt)) : 0;
+
+            if (deliv && delivUrl && (!pr || !prUrl || delivMs > prMs)) {
+                if (deliv.returnByTeacher) {
+                    co.pressReleases[ph] = {
+                        ...(pr || {}),
+                        id: pr?.id || `PR-${cid || co.id || 'CO'}-${ph}`,
+                        phase: ph,
+                        status: 'RETURNED',
+                        driveUrl: delivUrl,
+                        returnReason: deliv.returnReason || pr?.returnReason || 'Subsanación requerida por el docente.',
+                        returnReasonId: deliv.returnReasonId || pr?.returnReasonId || null,
+                        returnDriveUrl: deliv.returnDriveUrl || pr?.returnDriveUrl || null,
+                        returnedByTeacher: deliv.returnByTeacherRole || pr?.returnedByTeacher || 'LEN',
+                        resubmittedAfterTeacherReturn: false,
+                        updatedAt: delivMs || Date.now()
+                    };
+                } else if (deliv.status === 'DELIVERED_TO_TEACHER') {
+                    const keepPublished = Boolean(pr && pr.status === 'PUBLISHED' && prUrl === delivUrl);
+                    co.pressReleases[ph] = {
+                        ...(pr || {}),
+                        id: pr?.id || `PR-${cid || co.id || 'CO'}-${ph}`,
+                        phase: ph,
+                        status: keepPublished ? 'PUBLISHED' : 'PENDING_REVIEW',
+                        title: pr?.title || `Nota de Prensa Oficial Fase ${ph} — ${co.name || cid}`,
+                        driveUrl: delivUrl,
+                        returnReason: '',
+                        returnDriveUrl: '',
+                        resubmittedAfterTeacherReturn: Boolean(deliv.resubmittedAfterTeacherReturn),
+                        resubmittedAt: deliv.resubmittedAt ? this._parseSafeTs(deliv.resubmittedAt) : (pr?.resubmittedAt || 0),
+                        publishedAt: pr?.publishedAt || delivMs || Date.now(),
+                        publishedDate: pr?.publishedDate || new Date(delivMs || Date.now()).toLocaleDateString('es-ES'),
+                        updatedAt: delivMs || Date.now()
+                    };
+                }
+            } else if (pr && prUrl && (!deliv || !delivUrl || prMs > delivMs)) {
+                const isRet = pr.status === 'RETURNED' || pr.status === 'RETURNED_BY_TEACHER';
+                co.deliverables[dKey] = {
+                    ...(deliv || {}),
+                    driveUrl: prUrl,
+                    url: prUrl,
+                    status: isRet ? 'CEO_REVISION' : 'DELIVERED_TO_TEACHER',
+                    returnByTeacher: isRet,
+                    returnReason: isRet ? (pr.returnReason || null) : null,
+                    returnReasonId: isRet ? (pr.returnReasonId || null) : null,
+                    returnDriveUrl: isRet ? (pr.returnDriveUrl || null) : null,
+                    returnByTeacherRole: isRet ? (pr.returnedByTeacher || pr.returnByTeacherRole || 'LEN') : null,
+                    resubmittedAfterTeacherReturn: !isRet && Boolean(pr.resubmittedAfterTeacherReturn),
+                    resubmittedAt: (!isRet && pr.resubmittedAt) ? new Date(Number(pr.resubmittedAt) || Date.now()).toISOString() : (deliv?.resubmittedAt || undefined),
+                    firstDeliveredAt: deliv?.firstDeliveredAt || new Date(pr.publishedAt || prMs || Date.now()).toISOString(),
+                    updatedAt: new Date(prMs || Date.now()).toISOString()
+                };
+            }
+        });
+    },
+
     isPressReleaseUnlocked(phaseKey, co) {
         if (!co && this.user) {
             co = this.data.companies?.[this.user.coId];
@@ -5583,6 +5671,11 @@ const state = {
         if (!co) return false;
         if (co.unlockAllContracts === true || (this.user && this.user.admin)) {
             return true;
+        }
+        const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const dKey = lenPrMap[phaseKey];
+        if (dKey && typeof ui !== 'undefined' && typeof ui.isDeliverableLocked === 'function') {
+            return !ui.isDeliverableLocked(dKey, co);
         }
         const prPhases = typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : [];
         const p = prPhases.find(item => item.phase === phaseKey);

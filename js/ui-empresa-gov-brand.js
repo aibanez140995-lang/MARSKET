@@ -183,7 +183,7 @@ Object.assign(ui, {
                     <div class="mt-3 p-3 bg-red-950/40 border border-red-500/50 rounded flex flex-col gap-2.5">
                         <div class="min-w-0">
                             <span class="text-xs font-bold text-red-400 uppercase tracking-wide block">❌ Modificación Estatutaria Denegada por Coordinación</span>
-                            <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Dictamen: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios del Registro Mercantil.')}</em></p>
+                            <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Dictamen: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.rejectionReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios del Registro Mercantil.')}</em></p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             ${(co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? `<a href="${encodeURI(co.nameChangeRequest.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Dictamen ↗</span></a>` : ''}

@@ -3140,8 +3140,13 @@ const ui = {
             : Boolean(docs.preliminaryReport && docs.preliminaryReport.status === 'DELIVERED_TO_TEACHER');
         const aesaSt = co?.launchLicense?.status || 'SIN_SOLICITAR';
         const aesaUnlockedPending = aesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA' || aesaSt === 'NO_SOLICITADA');
-        const prList = Array.isArray(co?.pressReleases) ? co.pressReleases : [];
-        const returnedPress = prList.filter(p => p && p.status === 'RETURNED');
+        const lenPrKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const teacherReturnedKeySet = new Set(teacherReturnedDefs.map(d => d.key));
+        const prObj = (co?.pressReleases && typeof co.pressReleases === 'object') ? co.pressReleases : {};
+        const returnedPress = ['I', 'II', 'III', 'IV']
+            .map(ph => ({ ph, p: prObj[ph], dKey: lenPrKeyMap[ph] }))
+            .filter(x => x.p && x.p.status === 'RETURNED' && !teacherReturnedKeySet.has(x.dKey))
+            .map(x => x.p);
         const totalVisados = submittedCeoDefs.length + pendingMktActions.length + pendingSlogan + pendingSpecialItems.length;
         return {
             submittedCeoDefs,

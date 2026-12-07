@@ -701,7 +701,8 @@ Object.assign(ui, {
                     statusAction = `
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="text-[10px] bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 font-bold uppercase">REVISAR PRECIO</span>
-                        ${canEditWorkshop ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>` : ''}
+                        ${canEditWorkshop ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>
+                        <button type="button" onclick="ui.cancelRejectedB2BSell('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors" title="Desistir de la venta y devolver la pieza a stock/BOM">[↩ VOLVER A STOCK]</button>` : ''}
                     </div>`;
                 } else {
                     const splitBtn = (canEditWorkshop && itemQty > 1)
@@ -1084,7 +1085,9 @@ Object.assign(ui, {
         delete cloned.b2bBuyerName;
         ord.items.push(cloned);
 
-        co.updatedAt = Date.now();
+        const nowSplit = Date.now();
+        ord.updatedAt = nowSplit;
+        co.updatedAt = nowSplit;
         state.save(state.user.coId);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.closeModal();
@@ -1260,8 +1263,8 @@ Object.assign(ui, {
                 qty: sellQty,
                 price: price,
                 driveUrl: driveUrl,
-                obs: 'Propuesta de excedente I+D: ' + driveUrl,
-                notes: 'Propuesta de excedente I+D: ' + driveUrl,
+                obs: 'Propuesta de excedente I+D (DOC_7 adjunto)',
+                notes: 'Propuesta de excedente I+D (DOC_7 adjunto)',
                 status: 'PENDIENTE_FINANZAS',
                 sourceOrderKey: itemKey,
                 date: new Date().toLocaleDateString(),
@@ -1273,8 +1276,8 @@ Object.assign(ui, {
             offer.qty = sellQty;
             offer.price = price;
             offer.driveUrl = driveUrl;
-            offer.obs = 'Propuesta de excedente I+D: ' + driveUrl;
-            offer.notes = 'Propuesta de excedente I+D: ' + driveUrl;
+            offer.obs = 'Propuesta de excedente I+D (DOC_7 adjunto)';
+            offer.notes = 'Propuesta de excedente I+D (DOC_7 adjunto)';
             offer.status = 'PENDIENTE_FINANZAS';
             delete offer.rejectReason;
             offer.updatedAt = Date.now();
@@ -1282,11 +1285,47 @@ Object.assign(ui, {
 
         ui.pushNotification(state.user.coId, 'FINANZAS', `I+D propone venta B2B de "${targetItem.name}" (x${sellQty}) por ${price.toFixed(2)} €v. Revisa la propuesta en Órdenes.`, 'info', { view: 'finance' });
         telemetry.log("PROPUESTA B2B", `I+D propone venta B2B: ${targetItem.name} (x${sellQty}) por ${price}€v`);
-        co.updatedAt = Date.now();
+        const nowSell = Date.now();
+        ord.updatedAt = nowSell;
+        co.updatedAt = nowSell;
         state.save(state.user.coId);
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.closeModal();
         this.notify(`✅ Propuesta de venta de "${targetItem.name}" (x${sellQty}) enviada a Finanzas por ${price.toFixed(2)} €v.`, "success");
+        this.render();
+    },
+
+    cancelRejectedB2BSell(orderId, itemIdx) {
+        if (!state.user || state.user.admin) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || !co.orders) return;
+        if (this.getEffectiveRole(co) !== 'TECNICO') {
+            return this.notify("Solo el Departamento Técnico (I+D) puede devolver esta pieza a stock.", "warning");
+        }
+        const ord = co.orders.find(o => String(o.id) === String(orderId));
+        const item = ord?.items?.[itemIdx];
+        if (!ord || !item || item.b2bStatus !== 'RECHAZADO_FINANZAS') return;
+        if (this.acquireActionLock && !this.acquireActionLock(`cancel-rej-b2b-${orderId}-${itemIdx}`, 1000)) return;
+
+        const nowTs = Date.now();
+        const itemKey = `${orderId}-${itemIdx}`;
+        delete item.b2bStatus;
+        delete item.b2bProposedPrice;
+        delete item.b2bSuggestedPrice;
+        delete item.b2bRejectReason;
+
+        (state.data.b2bMarket || []).forEach(off => {
+            if (off && off.sellerCoId === state.user.coId && off.sourceOrderKey === itemKey && off.status === 'RECHAZADO_FINANZAS') {
+                off.status = 'RETIRADO';
+                off.updatedAt = nowTs;
+            }
+        });
+
+        ord.updatedAt = nowTs;
+        co.updatedAt = nowTs;
+        state.save(state.user.coId);
+        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        this.notify(`↩ "${item.name}" devuelto a stock. Ya puedes usarlo en el BOM o separarlo.`, "success");
         this.render();
     },
 
@@ -1408,6 +1447,9 @@ Object.assign(ui, {
         const cost = parseFloat(String(elCost.value || '').replace(',', '.'));
         const hMm = parseFloat(String(elH.value || '').replace(',', '.'));
         const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
+        if (!state.user?.admin && bomFloor <= 0) {
+            return this.notify("Debes tener tu prototipo (BOM > 0 €v) marcado en Taller antes de editar un ensayo de vuelo.", "warning");
+        }
         if (!Number.isFinite(na) || na <= 0 || !Number.isFinite(vin) || vin <= 0) {
             return this.notify("Masa (NaHCO3) y volumen (vinagre) deben ser mayores que cero.", "error");
         }

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.120) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.121) ---
 
-const APP_VERSION = "2.0.120";
+const APP_VERSION = "2.0.121";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -500,44 +500,52 @@ const NAME_CHANGE_FEE = 50;
 const PRESS_RELEASE_PHASES = Object.freeze([
     {
         phase: 'I',
+        deliverableKey: 'lenPressRelease',
+        role: 'CEO',
         phaseName: 'Fase I: Fundación y Viabilidad',
-        phaseCutoff: '2026-12-15T00:00',
-        phaseCutoffLabel: '15/12/2026',
+        phaseCutoff: '2026-12-01T00:00',
+        phaseCutoffLabel: '01/12/2026',
         deadline: '2026-12-22T23:59',
-        deadlineLabel: '22/12/2026 (Corte: 15/12 + 7 días)',
+        deadlineLabel: '22/12/2026',
         title: 'Nota de prensa — Cierre Fase I',
         requiredContent: 'Presentación del concepto de cohete, capital obtenido por patrocinio y objetivos corporativos.',
         docKey: 'DOC_15_NOTA_PRENSA'
     },
     {
         phase: 'II',
+        deliverableKey: 'lenAd',
+        role: 'MARKETING',
         phaseName: 'Fase II: I+D y Prototipado Aeroespacial',
-        phaseCutoff: '2027-02-15T00:00',
-        phaseCutoffLabel: '15/02/2027',
-        deadline: '2027-02-22T23:59',
-        deadlineLabel: '22/02/2027 (Corte: 15/02 + 7 días)',
-        title: 'Anuncio publicitario — Cierre Fase II',
-        requiredContent: 'Resultados preliminares de las pruebas de vuelo, mediciones angulares y estado financiero a mitad del proyecto.',
+        phaseCutoff: '2026-12-22T00:00',
+        phaseCutoffLabel: '22/12/2026',
+        deadline: '2027-02-15T23:59',
+        deadlineLabel: '15/02/2027',
+        title: 'Anuncio publicitario — Fase II (Marketing)',
+        requiredContent: 'Anuncio publicitario corporativo elaborado por Marketing (con visado del CEO) sobre avances técnicos y propuesta de valor.',
         docKey: 'DOC_15_NOTA_PRENSA'
     },
     {
         phase: 'III',
+        deliverableKey: 'lenReportage',
+        role: 'CEO',
         phaseName: 'Fase III: Producción y Finanzas B2B',
-        phaseCutoff: '2027-03-31T00:00',
-        phaseCutoffLabel: '31/03/2027',
-        deadline: '2027-04-07T23:59',
-        deadlineLabel: '07/04/2027 (Corte: 31/03 + 7 días)',
+        phaseCutoff: '2027-02-15T00:00',
+        phaseCutoffLabel: '15/02/2027',
+        deadline: '2027-03-31T23:59',
+        deadlineLabel: '31/03/2027',
         title: 'Reportaje — Cierre Fase III',
         requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.',
         docKey: 'DOC_15_NOTA_PRENSA'
     },
     {
         phase: 'IV',
+        deliverableKey: 'lenNews',
+        role: 'CEO',
         phaseName: 'Fase IV: Validación Científica y Comercialización',
         phaseCutoff: '2027-04-23T00:00',
         phaseCutoffLabel: '23/04/2027',
         deadline: '2027-04-30T23:59',
-        deadlineLabel: '30/04/2027 (Corte: 23/04 + 7 días)',
+        deadlineLabel: '30/04/2027',
         title: 'Noticia — Cierre Fase IV',
         requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.',
         docKey: 'DOC_15_NOTA_PRENSA'
@@ -1569,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.121",
+      date: "2026-12-07",
+      title: "Estabilidad de Aula: Compras B2C, Taller/BOM, Aduana B2B, Lengua (LEN), Visor, Sanciones y Fase V",
+      highlights: [
+        { type: "SERVIDOR", text: "Corregido el error HTTP 500 al activar medallas en /api/company/:cid/action y conectada la recepción física de Operaciones a EXECUTE_PHYSICAL_ORDER sin cobros dobles." },
+        { type: "TALLER & B2B", text: "Arreglados [✂️ Separar] y [VENDER B2B] en pedidos B2C, corregida la vista del BOM en Operaciones, añadido botón para devolver a stock tras rechazo de Finanzas, restaurado DOC_7 en Aduana y gestionados precios Brent >72h y sobre-compromiso en Finanzas." },
+        { type: "EVALUACIÓN", text: "Unificados los 4 entregables de Lengua (con Anuncio publicitario en Marketing 22/12–15/02), evitada la doble resta de sanciones en el Visor, preservados [🔄 Subsanado], heightVerifiedMm al validar trigonometría y notas previas de LEN/LYE en MKT." },
+        { type: "COORDINACIÓN", text: "Activados todos los botones de la pestaña Sanciones y el selector de finalistas/podio de Fase V (co.id), y blindada la sincronización de ponderaciones y rúbricas frente a conflictos 409." }
+      ]
+    },
     {
       version: "2.0.120",
       date: "2026-12-06",
