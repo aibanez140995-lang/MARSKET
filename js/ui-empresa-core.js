@@ -2830,10 +2830,10 @@ Object.assign(ui, {
                 newDoc.wasTeacherReturned = true;
                 if (prev.returnByTeacherRole) newDoc.returnByTeacherRole = prev.returnByTeacherRole;
             }
-            delete newDoc.returnReasonId;
-            delete newDoc.returnReason;
-            delete newDoc.returnDriveUrl;
-            delete newDoc.returnByTeacher;
+            newDoc.returnReasonId = null;
+            newDoc.returnReason = null;
+            newDoc.returnDriveUrl = null;
+            newDoc.returnByTeacher = null;
             if (typeof state._appendHojaHistoryEntry === 'function') {
                 state._appendHojaHistoryEntry(newDoc, co, {
                     actor: this.getActorRoleLabel ? this.getActorRoleLabel(co) : effectiveRole,
@@ -3119,7 +3119,7 @@ Object.assign(ui, {
         this.showModal("Tramitación de Licencia de Lanzamiento AESA (DOC_14)", html, actions);
     },
 
-    submitLaunchLicense() {
+    async submitLaunchLicense() {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const elUrl = document.getElementById('launch-license-drive-url');
         const elCheck = document.getElementById('launch-license-sign-check');
@@ -3156,44 +3156,18 @@ Object.assign(ui, {
             return this.notify(`Saldo insuficiente: se requieren ${feeToPay} €v de tesorería para la ${isResubmission ? 'tasa de subsanación' : 'tasa administrativa'} de la licencia AESA.`, "error");
         }
 
-        if (feeToPay > 0) {
-            state.addToLedger(
-                coId,
-                isResubmission
-                    ? 'Tasa Administrativa de Subsanación // Licencia AESA (DOC_14)'
-                    : 'Tasa Administrativa AESA // Licencia de Lanzamiento (DOC_14)',
-                'TASAS_ADMINISTRATIVAS',
-                -feeToPay
-            );
+        const res = await state.executeAction('REQUEST_LAUNCH_LICENSE', {
+            coId,
+            driveUrl
+        });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify(isResubmission ? `✅ Subsanación de Licencia AESA reenviada al claustro (-${feeToPay} €v).` : `✅ Licencia AESA tramitada exitosamente. Tasa de ${feeToPay} €v abonada y remitida al claustro para su validación.`, "success");
+            this.updateHUD();
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo tramitar la Licencia AESA en el servidor.'}`, "error");
         }
-
-        const prevFeePaid = Number(co.launchLicense?.feePaid || 0);
-        const prevResubCount = Number(co.launchLicense?.resubmissionCount || 0);
-
-        co.launchLicense = {
-            id: co.launchLicense?.id || ('AESA-' + Date.now()),
-            driveUrl: driveUrl,
-            status: 'PENDIENTE_DOCENTE',
-            appliedAt: Date.now(),
-            appliedDate: new Date().toLocaleDateString(),
-            feePaid: prevFeePaid + feeToPay,
-            resubmissionCount: isResubmission ? (prevResubCount + 1) : 0,
-            signedBy: this.getActorRoleLabel ? this.getActorRoleLabel(co) : 'CEO',
-            rejectReason: '',
-            rejectReportUrl: ''
-        };
-        co.updatedAt = Date.now();
-
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        ui.pushNotification('ADMIN', 'ALL', `🚀 [${co.name}] El CEO ha tramitado ${isResubmission ? `una subsanación (${feeToPay} €v) de ` : `y abonado (${feeToPay} €v) `}la Licencia de Lanzamiento AESA. Pendiente de validación.`, 'info', { view: 'coordination' });
-        ui.pushNotification(coId, 'ALL', `🚀 El CEO ha tramitado ${isResubmission ? `la subsanación de la Licencia AESA (-${feeToPay} €v)` : `la Licencia de Lanzamiento AESA (-${feeToPay} €v)`}. Pendiente de validación por Coordinación Docente.`, 'info', { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' });
-
-        this.closeModal();
-        this.notify(isResubmission ? `✅ Subsanación de Licencia AESA reenviada al claustro (-${feeToPay} €v).` : `✅ Licencia AESA tramitada exitosamente. Tasa de ${feeToPay} €v abonada y remitida al claustro para su validación.`, "success");
-        this.updateHUD();
-        this.render();
     },
 
     modalPublishPressRelease(phaseKey) {

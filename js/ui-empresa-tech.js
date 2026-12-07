@@ -1279,7 +1279,7 @@ Object.assign(ui, {
             offer.obs = 'Propuesta de excedente I+D (DOC_7 adjunto)';
             offer.notes = 'Propuesta de excedente I+D (DOC_7 adjunto)';
             offer.status = 'PENDIENTE_FINANZAS';
-            delete offer.rejectReason;
+            offer.rejectReason = null;
             offer.updatedAt = Date.now();
         }
 
@@ -1899,8 +1899,8 @@ Object.assign(ui, {
         const nowTs = Date.now();
         req.driveUrl = driveUrl;
         req.status = 'PENDIENTE_CEO';
-        delete req.returnReason;
-        delete req.rejectedAt;
+        req.returnReason = null;
+        req.rejectedAt = null;
         req.resubmittedAt = nowTs;
         req.updatedAt = nowTs;
 

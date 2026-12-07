@@ -4332,8 +4332,8 @@ const state = {
         const hoja = co.deliverables.hoja_taller_fyq;
         hoja.status = 'DRAFT_TECNICO';
         hoja.lastWorkshopCheckAt = new Date().toISOString();
-        delete hoja.returnReasonId;
-        delete hoja.returnReason;
+        hoja.returnReasonId = null;
+        hoja.returnReason = null;
         hoja.updatedAt = new Date().toISOString();
         this._appendHojaHistoryEntry(hoja, co, {
             actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
@@ -4377,8 +4377,8 @@ const state = {
             return 'CHECKPOINT_SAVED';
         }
         hoja.status = 'SUBMITTED_TO_CEO';
-        delete hoja.returnReasonId;
-        delete hoja.returnReason;
+        hoja.returnReasonId = null;
+        hoja.returnReason = null;
         hoja.updatedAt = new Date().toISOString();
         this._appendHojaHistoryEntry(hoja, co, {
             actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
@@ -4467,12 +4467,12 @@ const state = {
 
         const cameFromTeacher = Boolean(co.deliverables[docType].returnByTeacher || co.deliverables[docType].wasTeacherReturned);
         co.deliverables[docType].status = 'DELIVERED_TO_TEACHER';
-        delete co.deliverables[docType].returnReasonId;
-        delete co.deliverables[docType].returnReason;
-        delete co.deliverables[docType].returnDriveUrl;
-        delete co.deliverables[docType].returnByTeacher;
-        delete co.deliverables[docType].returnByTeacherRole;
-        delete co.deliverables[docType].wasTeacherReturned;
+        co.deliverables[docType].returnReasonId = null;
+        co.deliverables[docType].returnReason = null;
+        co.deliverables[docType].returnDriveUrl = null;
+        co.deliverables[docType].returnByTeacher = false;
+        co.deliverables[docType].returnByTeacherRole = null;
+        co.deliverables[docType].wasTeacherReturned = false;
         const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
         const monoIso = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
         co.deliverables[docType].updatedAt = monoIso;
@@ -4554,12 +4554,12 @@ const state = {
         doc.resubmittedAfterTeacherReturn = true;
         doc.resubmittedAt = monoIso;
         doc.updatedAt = monoIso;
-        delete doc.returnReasonId;
-        delete doc.returnReason;
-        delete doc.returnDriveUrl;
-        delete doc.returnByTeacher;
-        delete doc.returnByTeacherRole;
-        delete doc.wasTeacherReturned;
+        doc.returnReasonId = null;
+        doc.returnReason = null;
+        doc.returnDriveUrl = null;
+        doc.returnByTeacher = null;
+        doc.returnByTeacherRole = null;
+        doc.wasTeacherReturned = false;
 
         if (docType === 'hoja_taller_fyq') {
             this._appendHojaHistoryEntry(doc, co, {
@@ -4623,7 +4623,7 @@ const state = {
         co.deliverables[docType].returnReasonId = reasonId;
         co.deliverables[docType].returnReason = reasonText;
         co.deliverables[docType].returnDriveUrl = returnDriveUrl || null;
-        delete co.deliverables[docType].returnByTeacher;
+        co.deliverables[docType].returnByTeacher = false;
         const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
         co.deliverables[docType].updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
         if (docType === 'hoja_taller_fyq') {
@@ -4688,9 +4688,9 @@ const state = {
         co.deliverables[docType].returnDriveUrl = returnDriveUrl || null;
         co.deliverables[docType].returnByTeacher = true;
         co.deliverables[docType].returnByTeacherRole = teacherRoleLabel;
-        delete co.deliverables[docType].resubmittedAfterTeacherReturn;
-        delete co.deliverables[docType].resubmittedAt;
-        delete co.deliverables[docType].wasTeacherReturned;
+        co.deliverables[docType].resubmittedAfterTeacherReturn = false;
+        co.deliverables[docType].resubmittedAt = null;
+        co.deliverables[docType].wasTeacherReturned = false;
         const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
         co.deliverables[docType].updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
 
@@ -4728,8 +4728,9 @@ const state = {
             ui.notify("↩️ Entregable devuelto a la startup para subsanación.", "warning");
         }
 
+        let revActionOk = false;
         try {
-            await this.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
+            const revRes = await this.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
                 coId: coId,
                 key: docType,
                 action: 'RETURN',
@@ -4738,10 +4739,11 @@ const state = {
                 returnDriveUrl: returnDriveUrl || null,
                 returnByTeacherRole: teacherRoleLabel
             });
+            revActionOk = Boolean(revRes && (revRes.ok || revRes.success));
         } catch(e) {
             console.warn("[ACTION] Error sincronizando devolución docente:", e);
         }
-        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        if (!revActionOk && typeof this.pushToCloud === 'function') this.pushToCloud(false);
     },
 
     async decideMktAction(campId, actId, approved, feedback = '', returnDriveUrl = '') {
@@ -5753,6 +5755,92 @@ const state = {
                 return { ok: true, data: json };
             }
             return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
+        } catch (err) {
+            return { ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
+    async saveConfigPatch(patch) {
+        if (this.syncTimer) {
+            clearTimeout(this.syncTimer);
+            this.syncTimer = null;
+        }
+        if (this._activePushPromise) {
+            try { await this._activePushPromise; } catch (e) {}
+        }
+        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        if (!token) return { ok: false, error: 'NO_AUTH_TOKEN' };
+        const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const bTok = auth.getSessionToken();
+            if (bTok) headers['Authorization'] = `Bearer ${bTok}`;
+        }
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const res = await fetch('/api/config/update', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ patch })
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && (json.ok || json.success)) {
+                if (json.config) this.data.config = json.config;
+                if (typeof this.applyPartialServerVersion === 'function') {
+                    this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
+                }
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                this.saveLocalOnly();
+                return { ok: true, data: json };
+            }
+            return { ok: false, status: res.status, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
+        } catch (err) {
+            return { ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
+    async saveFinalContest(finalContest) {
+        if (this.syncTimer) {
+            clearTimeout(this.syncTimer);
+            this.syncTimer = null;
+        }
+        if (this._activePushPromise) {
+            try { await this._activePushPromise; } catch (e) {}
+        }
+        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        if (!token) return { ok: false, error: 'NO_AUTH_TOKEN' };
+        const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const bTok = auth.getSessionToken();
+            if (bTok) headers['Authorization'] = `Bearer ${bTok}`;
+        }
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const res = await fetch('/api/contest/save', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ finalContest })
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && (json.ok || json.success)) {
+                if (json.finalContest) this.data.finalContest = json.finalContest;
+                if (typeof this.applyPartialServerVersion === 'function') {
+                    this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
+                }
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                this.saveLocalOnly();
+                return { ok: true, data: json };
+            }
+            return { ok: false, status: res.status, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
         } catch (err) {
             return { ok: false, error: err?.message || 'NETWORK_ERROR' };
         } finally {

@@ -64,8 +64,17 @@ Object.assign(ui, {
         state.data.finalContest = normalized;
         if (!state.data.config) state.data.config = {};
         state.data.config.updatedAt = now;
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+        else state.save();
+        if (typeof state.saveFinalContest === 'function') {
+            state.saveFinalContest(normalized).then(res => {
+                if (!res || !res.ok) {
+                    this.notify(`⚠️ ${res?.error || 'No se pudo confirmar el Concurso Final en el servidor.'}`, "warning");
+                }
+            }).catch(() => {});
+        } else if (typeof state.pushToCloud === 'function') {
+            state.pushToCloud(false);
+        }
         return normalized;
     },
 

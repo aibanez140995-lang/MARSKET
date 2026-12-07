@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.127
+// Versión: v2.0.128
 
 declare(strict_types=1);
 
@@ -1472,6 +1472,35 @@ function pushCompanyNotificationServer(array &$co, string $role, string $message
     $co['notifications'] = array_slice($co['notifications'], 0, 150);
 }
 
+function getDeliverableSubjectMapServer(): array {
+    return [
+        'preliminaryReport' => 'FYQ',
+        'hoja_taller_fyq' => 'FYQ',
+        'technicalReport' => 'FYQ',
+        'flightDiary_f2' => 'FYQ',
+        'flightDiary_f3' => 'FYQ',
+        'brandIdentity_dec' => 'LYE',
+        'decisionDiary_dec' => 'LYE',
+        'brandIdentity_apr' => 'LYE',
+        'businessModelDoc' => 'LYE',
+        'businessModelCanvas' => 'LYE',
+        'decisionDiary_apr' => 'LYE',
+        'investorDossier' => 'LEN',
+        'lenPressRelease' => 'LEN',
+        'lenAd' => 'LEN',
+        'lenReportage' => 'LEN',
+        'lenNews' => 'LEN',
+        'goniometerEvidence' => 'MAT',
+        'mathReportDist' => 'MAT',
+        'mathReportTwoPoints' => 'MAT',
+        'mathReportFinal' => 'MAT',
+        'budgetInitial' => 'ECO',
+        'budgetPostProto' => 'ECO',
+        'balanceSheet' => 'ECO',
+        'incomeStatement' => 'ECO'
+    ];
+}
+
 function ensureMarketingTariffsInState(array &$state): bool {
     if (!isset($state['companies']) || !is_array($state['companies'])) {
         return false;
@@ -2504,6 +2533,340 @@ try {
         header('Cache-Control: private, no-cache');
         header('Vary: X-Marsket-Auth');
         echo json_encode($respPayload, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0c3. ENDPOINT ATÓMICO: POST /api/config/update (Calendario, Ventanas, Pesos - v2.0.128)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'config/update') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        $isTeacher = !empty($auth['authorized']);
+        $isCoord = !empty($auth['isCoordinator']);
+        $actorRole = strtoupper(trim((string)($auth['role'] ?? '')));
+        if (!$isTeacher) {
+            http_response_code(403);
+            echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede modificar la configuración docente.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $body = json_decode((string)$rawInput, true);
+        if (!is_array($body)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_PAYLOAD']);
+            exit;
+        }
+        $patch = (isset($body['patch']) && is_array($body['patch'])) ? $body['patch'] : $body;
+        if (empty($patch)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'EMPTY_CONFIG_PATCH']);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $subjMap = getDeliverableSubjectMapServer();
+
+        if (isset($patch['deliverableSchedule']) && is_array($patch['deliverableSchedule'])) {
+            $currentState['config']['deliverableSchedule'] = is_array($currentState['config']['deliverableSchedule'] ?? null)
+                ? $currentState['config']['deliverableSchedule']
+                : [];
+            $currentState['config']['deadlines'] = is_array($currentState['config']['deadlines'] ?? null)
+                ? $currentState['config']['deadlines']
+                : [];
+
+            foreach ($patch['deliverableSchedule'] as $docKey => $entry) {
+                if (!is_array($entry)) continue;
+                $dk = trim((string)$docKey);
+                if ($dk === '') continue;
+                if (!$isCoord && $actorRole !== 'DOCENTE') {
+                    if (!isset($subjMap[$dk]) || $subjMap[$dk] !== $actorRole) {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'SUBJECT_FORBIDDEN', 'message' => "No tienes permisos para editar el entregable {$dk}."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+                $prev = is_array($currentState['config']['deliverableSchedule'][$dk] ?? null)
+                    ? $currentState['config']['deliverableSchedule'][$dk]
+                    : [];
+
+                $cleanEntry = [];
+                if (array_key_exists('openDate', $entry)) {
+                    $od = trim((string)($entry['openDate'] ?? ''));
+                    $cleanEntry['openDate'] = $od !== '' ? $od : null;
+                }
+                if (array_key_exists('deadline', $entry)) {
+                    $dl = trim((string)($entry['deadline'] ?? ''));
+                    $cleanEntry['deadline'] = $dl !== '' ? $dl : null;
+                    if ($dl !== '') {
+                        $currentState['config']['deadlines'][$dk] = $dl;
+                    } else {
+                        unset($currentState['config']['deadlines'][$dk]);
+                    }
+                }
+                if (array_key_exists('guideDocUrl', $entry)) {
+                    $gUrl = trim((string)($entry['guideDocUrl'] ?? ''));
+                    if ($gUrl !== '' && !isValidDriveUrlServer($gUrl)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => "La plantilla de {$dk} debe ser una URL válida de Google Drive / Docs."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $cleanEntry['guideDocUrl'] = $gUrl;
+                }
+                if (array_key_exists('rubricUrl', $entry)) {
+                    $rUrl = trim((string)($entry['rubricUrl'] ?? ''));
+                    if ($rUrl !== '' && !isValidDriveUrlServer($rUrl)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => "La rúbrica de {$dk} debe ser una URL válida de Google Drive / Docs."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $cleanEntry['rubricUrl'] = $rUrl;
+                }
+                if (array_key_exists('clearedGuide', $entry)) {
+                    $cleanEntry['clearedGuide'] = !empty($entry['clearedGuide']);
+                }
+                if (array_key_exists('phase', $entry)) {
+                    $phIn = strtoupper(trim((string)($entry['phase'] ?? '')));
+                    if (in_array($phIn, ['I', 'II', 'III', 'IV'], true)) {
+                        if ($isCoord || empty($prev['phase'])) {
+                            $cleanEntry['phase'] = $phIn;
+                        }
+                    }
+                }
+                $merged = array_merge($prev, $cleanEntry);
+                $merged['updatedAt'] = max($nowMs, (int)($prev['updatedAt'] ?? 0) + 1);
+                $currentState['config']['deliverableSchedule'][$dk] = $merged;
+            }
+        }
+
+        if (isset($patch['deadlines']) && is_array($patch['deadlines'])) {
+            $currentState['config']['deadlines'] = is_array($currentState['config']['deadlines'] ?? null)
+                ? $currentState['config']['deadlines']
+                : [];
+            $currentState['config']['deliverableSchedule'] = is_array($currentState['config']['deliverableSchedule'] ?? null)
+                ? $currentState['config']['deliverableSchedule']
+                : [];
+            foreach ($patch['deadlines'] as $docKey => $dlVal) {
+                $dk = trim((string)$docKey);
+                if ($dk === '') continue;
+                if (!$isCoord && $actorRole !== 'DOCENTE') {
+                    if (!isset($subjMap[$dk]) || $subjMap[$dk] !== $actorRole) {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'SUBJECT_FORBIDDEN', 'message' => "No tienes permisos para editar el plazo de {$dk}."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+                $dlStr = $dlVal === null ? '' : trim((string)$dlVal);
+                if ($dlStr === '') {
+                    unset($currentState['config']['deadlines'][$dk]);
+                } else {
+                    $currentState['config']['deadlines'][$dk] = $dlStr;
+                }
+                $prev = is_array($currentState['config']['deliverableSchedule'][$dk] ?? null)
+                    ? $currentState['config']['deliverableSchedule'][$dk]
+                    : [];
+                $prev['deadline'] = $dlStr !== '' ? $dlStr : null;
+                $prev['updatedAt'] = max($nowMs, (int)($prev['updatedAt'] ?? 0) + 1);
+                $currentState['config']['deliverableSchedule'][$dk] = $prev;
+            }
+        }
+
+        if (isset($patch['contractWindows']) && is_array($patch['contractWindows'])) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede modificar las ventanas de contratos.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['contractWindows'] = is_array($currentState['config']['contractWindows'] ?? null)
+                ? $currentState['config']['contractWindows']
+                : [];
+            foreach ($patch['contractWindows'] as $ph => $win) {
+                $phKey = strtoupper(trim((string)$ph));
+                if (!in_array($phKey, ['I', 'II', 'III', 'IV'], true) || !is_array($win)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_CONTRACT_WINDOW']);
+                    exit;
+                }
+                $openDate = trim((string)($win['openDate'] ?? ''));
+                $closeDate = trim((string)($win['closeDate'] ?? ''));
+                $openTs = $openDate !== '' ? strtotime($openDate) : false;
+                $closeTs = $closeDate !== '' ? strtotime($closeDate) : false;
+                if ($openTs === false || $closeTs === false || $closeTs <= $openTs) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_WINDOW_DATES', 'message' => "Fechas no válidas para la ventana de Fase {$phKey}."], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $prevW = is_array($currentState['config']['contractWindows'][$phKey] ?? null)
+                    ? $currentState['config']['contractWindows'][$phKey]
+                    : [];
+                $currentState['config']['contractWindows'][$phKey] = [
+                    'openDate' => $openDate,
+                    'closeDate' => $closeDate,
+                    'bypassBudget' => ($phKey === 'I' && !empty($win['bypassBudget'])),
+                    'updatedAt' => max($nowMs, (int)($prevW['updatedAt'] ?? 0) + 1)
+                ];
+            }
+        }
+
+        if (isset($patch['subjectWeights']) && is_array($patch['subjectWeights'])) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede modificar las ponderaciones globales.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $reqSubjs = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+            $cleanWeights = [];
+            $wSum = 0.0;
+            foreach ($reqSubjs as $rs) {
+                if (!isset($patch['subjectWeights'][$rs]) || !is_numeric($patch['subjectWeights'][$rs])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_WEIGHTS', 'message' => "Falta ponderación válida para {$rs}."], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $wv = (float)$patch['subjectWeights'][$rs];
+                if (!is_finite($wv) || $wv < 0.0 || $wv > 1.0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_WEIGHTS_RANGE']);
+                    exit;
+                }
+                $cleanWeights[$rs] = round($wv, 4);
+                $wSum += $cleanWeights[$rs];
+            }
+            if ($wSum < 0.995 || $wSum > 1.005) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_WEIGHTS_SUM', 'message' => 'Las ponderaciones globales deben sumar exactamente 100%.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['subjectWeights'] = $cleanWeights;
+            $currentState['config']['subjectWeightsUpdatedAt'] = $nowMs;
+        }
+
+        $currentState['config']['updatedAt'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+        stripDangerousUrlsRecursive($currentState['config']);
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => $jsonString]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
+        syncStateMeta($pdo, $currentState);
+        commitTx($pdo);
+
+        $respConfig = $currentState['config'];
+        if (isset($respConfig['teachers']) && is_array($respConfig['teachers'])) {
+            foreach ($respConfig['teachers'] as $tk => &$tRef) {
+                if (is_array($tRef)) unset($tRef['pin']);
+            }
+            unset($tRef);
+        }
+
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode([
+            'ok' => true,
+            'success' => true,
+            'config' => $respConfig,
+            'version' => $currentState['version'],
+            'configUpdatedAt' => $nowMs,
+            'sharedUpdatedAt' => $nowMs
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0c4. ENDPOINT ATÓMICO: POST /api/contest/save (Concurso Final Fase V - v2.0.128)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'contest/save') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized']) || empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede guardar el Concurso Final (Fase V).'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = json_decode((string)$rawInput, true);
+        if (!is_array($body) || !is_array($body['finalContest'] ?? null)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_CONTEST_PAYLOAD']);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $fc = $body['finalContest'];
+        stripDangerousUrlsRecursive($fc);
+        foreach ((is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : []) as $delCid) {
+            purgeCompanyFromFinalContest($fc, (string)$delCid);
+        }
+        $prevFcUpd = (int)($currentState['finalContest']['updatedAt'] ?? 0);
+        $fc['updatedAt'] = max($nowMs, $prevFcUpd + 1);
+
+        $currentState['finalContest'] = $fc;
+        $currentState['config']['updatedAt'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => $jsonString]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
+        syncStateMeta($pdo, $currentState);
+        commitTx($pdo);
+
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode([
+            'ok' => true,
+            'success' => true,
+            'finalContest' => $fc,
+            'version' => $currentState['version'],
+            'sharedUpdatedAt' => $nowMs
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -9582,6 +9945,393 @@ try {
                 }
                 break;
 
+            case 'REQUEST_LAUNCH_LICENSE':
+                if (!$isStudentOfCompany || $effectiveRole !== 'CEO' || !empty($auth['isVip'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'CEO_ONLY', 'message' => 'Solo el CEO de la startup puede tramitar la Licencia AESA (DOC_14).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (is_array($co['launchLicense'] ?? null) && strtoupper((string)($co['launchLicense']['status'] ?? '')) === 'PENDIENTE_DOCENTE') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ALREADY_PENDING', 'message' => 'La Licencia AESA ya se encuentra enviada y pendiente de resolución docente.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $prelim = $co['deliverables']['preliminaryReport'] ?? null;
+                $isAesaUnlocked = !empty($co['unlockAllContracts'])
+                    || (is_array($prelim) && (string)($prelim['status'] ?? '') === 'DELIVERED_TO_TEACHER' && trim((string)($prelim['driveUrl'] ?? '')) !== '')
+                    || (is_string($prelim) && trim($prelim) !== '');
+                if (!$isAesaUnlocked) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'AESA_LOCKED', 'message' => 'Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) antes de tramitar la Licencia AESA.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+                if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar un enlace válido de Google Drive / Docs para DOC_14.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $initFee = 50.0;
+                $resubFee = 10.0;
+                $prevLic = is_array($co['launchLicense'] ?? null) ? $co['launchLicense'] : [];
+                $prevFeePaid = (float)($prevLic['feePaid'] ?? 0);
+                $prevResubCount = (int)($prevLic['resubmissionCount'] ?? 0);
+                $isResub = (strtoupper((string)($prevLic['status'] ?? '')) === 'DENEGADA' && $prevFeePaid >= $initFee);
+                $feeToPay = $isResub ? $resubFee : $initFee;
+
+                $curBalAesa = $calcBalance($co['ledger']);
+                if ($curBalAesa <= 0.0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'BANKRUPT_LOCK', 'message' => 'Empresa en números rojos: recupera liquidez antes de abonar tasas administrativas.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($curBalAesa < $feeToPay) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => "Saldo insuficiente: se requieren {$feeToPay} €v para la licencia AESA."], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $txAesaId = 'TX-AESA-' . $now;
+                array_unshift($co['ledger'], [
+                    'id' => $txAesaId,
+                    'tx_id' => $txAesaId,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'concept' => $isResub
+                        ? 'Tasa Administrativa de Subsanación // Licencia AESA (DOC_14)'
+                        : 'Tasa Administrativa AESA // Licencia de Lanzamiento (DOC_14)',
+                    'dept' => 'TASAS_ADMINISTRATIVAS',
+                    'delta' => -$feeToPay,
+                    'timestamp' => $now,
+                    'updatedAt' => $now,
+                    'final' => 0
+                ]);
+                $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
+
+                $actorLabel = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;
+                $co['launchLicense'] = [
+                    'id' => !empty($prevLic['id']) ? (string)$prevLic['id'] : ('AESA-' . $now),
+                    'driveUrl' => $driveUrl,
+                    'status' => 'PENDIENTE_DOCENTE',
+                    'appliedAt' => $now,
+                    'appliedDate' => date('d/m/Y'),
+                    'feePaid' => $prevFeePaid + $feeToPay,
+                    'resubmissionCount' => $isResub ? ($prevResubCount + 1) : 0,
+                    'signedBy' => $actorLabel,
+                    'rejectReason' => '',
+                    'rejectReportUrl' => '',
+                    'updatedAt' => $now
+                ];
+                $feeLabel = $isResub
+                    ? "la subsanación de la Licencia AESA (-{$feeToPay} €v)"
+                    : "la Licencia de Lanzamiento AESA (-{$feeToPay} €v)";
+                pushCompanyNotificationServer(
+                    $co,
+                    'ALL',
+                    "🚀 El CEO ha tramitado {$feeLabel}. Pendiente de validación por Coordinación Docente.",
+                    'info',
+                    $now,
+                    ['view' => 'resolutions', 'anchorId' => 'aesa-license-tramite-panel']
+                );
+                break;
+
+            case 'RESOLVE_LAUNCH_LICENSE':
+                if (!$isTeacherAdmin) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede validar o denegar la Licencia AESA.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (!is_array($co['launchLicense'] ?? null)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'LAUNCH_LICENSE_NOT_FOUND']);
+                    exit;
+                }
+                $decision = strtoupper(trim((string)($inner['decision'] ?? '')));
+                if (!in_array($decision, ['APPROVE', 'DENY'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DECISION']);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? 'DOCENTE')));
+                $teacherName = trim((string)($actionStateCtx['config']['teachers'][$actorRole]['name'] ?? ''));
+                $validatorLabel = $teacherName !== '' ? $teacherName : ($actorRole !== '' ? $actorRole : 'Coordinación');
+                $prevLicTs = (int)($co['launchLicense']['updatedAt'] ?? 0);
+
+                if ($decision === 'APPROVE') {
+                    $co['launchLicense']['status'] = 'APROBADA';
+                    $co['launchLicense']['approvedAt'] = $now;
+                    $co['launchLicense']['validatedBy'] = $validatorLabel;
+                    $co['launchLicense']['rejectReason'] = '';
+                    $co['launchLicense']['rejectReportUrl'] = '';
+                    $co['launchLicense']['updatedAt'] = max($now, $prevLicTs + 1);
+                    if (empty($co['launchLicense']['licenseNumber'])) {
+                        $clsClean = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '', (string)($co['classGroup'] ?? 'A'))) ?: 'A';
+                        $idClean = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '', (string)$cid));
+                        $idSuffix = str_pad(substr($idClean, -4) ?: '001', 3, '0', STR_PAD_LEFT);
+                        $co['launchLicense']['licenseNumber'] = "AESA-2026-{$clsClean}-{$idSuffix}";
+                    }
+                    pushCompanyNotificationServer(
+                        $co,
+                        'ALL',
+                        '🚀 ¡Licencia de Lanzamiento AESA aprobada por Coordinación Docente! Ya puedes descargar el certificado oficial PDF.',
+                        'success',
+                        $now,
+                        ['view' => 'resolutions', 'anchorId' => 'aesa-license-tramite-panel']
+                    );
+                } else {
+                    $reason = trim((string)($inner['reason'] ?? ''));
+                    $reportUrl = trim((string)($inner['reportUrl'] ?? ''));
+                    if ($reason === '') {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'MISSING_REJECT_REASON', 'message' => 'Debes indicar el motivo de denegación.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if ($reportUrl !== '' && !isValidDriveUrlServer($reportUrl)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'El enlace del informe debe ser una URL válida de Google Drive / Docs.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $co['launchLicense']['status'] = 'DENEGADA';
+                    $co['launchLicense']['rejectReason'] = $reason;
+                    $co['launchLicense']['rejectReportUrl'] = $reportUrl;
+                    $co['launchLicense']['rejectedAt'] = $now;
+                    $co['launchLicense']['rejectedBy'] = $validatorLabel;
+                    $co['launchLicense']['updatedAt'] = max($now, $prevLicTs + 1);
+                    $reportNote = $reportUrl !== '' ? ' Incluye informe adjunto en Drive.' : '';
+                    pushCompanyNotificationServer(
+                        $co,
+                        'ALL',
+                        "❌ Licencia de Lanzamiento AESA denegada por Coordinación. Motivo: \"{$reason}\".{$reportNote} El CEO debe subsanar y reenviar la solicitud (tasa de subsanación: 10 €v).",
+                        'error',
+                        $now,
+                        ['view' => 'resolutions', 'anchorId' => 'aesa-license-tramite-panel']
+                    );
+                }
+                break;
+
+            case 'REQUEST_NAME_CHANGE':
+                if (!$isStudentOfCompany || $effectiveRole !== 'CEO' || !empty($auth['isVip'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'CEO_ONLY', 'message' => 'Solo el CEO puede solicitar el cambio de denominación social (DOC_1).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (is_array($co['nameChangeRequest'] ?? null) && strtoupper((string)($co['nameChangeRequest']['status'] ?? '')) === 'PENDIENTE') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ALREADY_PENDING', 'message' => 'Ya hay una solicitud de cambio de denominación social pendiente de resolución.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $reason = trim((string)($inner['reason'] ?? ''));
+                $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+                if ($reason === '' || mb_strlen($reason, 'UTF-8') > 300) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_REASON', 'message' => 'Debes seleccionar el motivo de la modificación estatutaria.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar el enlace válido de Google Drive de DOC_1.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $curBalStat = $calcBalance($co['ledger']);
+                if ($curBalStat <= 0.0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'BANKRUPT_LOCK', 'message' => 'Empresa en números rojos: recupera liquidez antes de abonar la tasa mercantil.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($curBalStat < 50.0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo insuficiente: se requieren 50 €v para la tasa mercantil.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $txStatId = 'TX-STAT-' . $now;
+                array_unshift($co['ledger'], [
+                    'id' => $txStatId,
+                    'tx_id' => $txStatId,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'concept' => "Tasa Registro Mercantil — Trámite Modificación Estatutaria (DOC_1: {$reason})",
+                    'dept' => 'REGISTRO_MERCANTIL',
+                    'delta' => -50.0,
+                    'timestamp' => $now,
+                    'updatedAt' => $now,
+                    'final' => 0
+                ]);
+                $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
+
+                $actorLabel = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;
+                $co['nameChangeRequest'] = [
+                    'id' => 'STAT-' . $now,
+                    'status' => 'PENDIENTE',
+                    'reason' => $reason,
+                    'driveUrl' => $driveUrl,
+                    'proposedName' => 'Propuesta en Documento Drive',
+                    'date' => date('d/m/Y'),
+                    'timestamp' => $now,
+                    'updatedAt' => $now,
+                    'feePaid' => 50,
+                    'requestedBy' => $actorLabel,
+                    'rejectReason' => null,
+                    'rejectionReason' => null
+                ];
+                pushCompanyNotificationServer(
+                    $co,
+                    'ALL',
+                    '🏛️ Modificación Estatutaria: El CEO ha tramitado solicitud de renombramiento en el Registro Mercantil. Tasa de 50 €v abonada.',
+                    'info',
+                    $now,
+                    ['view' => 'resolutions']
+                );
+                break;
+
+            case 'CANCEL_NAME_CHANGE':
+                if (!$isStudentOfCompany || $effectiveRole !== 'CEO' || !empty($auth['isVip'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'CEO_ONLY', 'message' => 'Solo el CEO puede cancelar o archivar la solicitud de nombre.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (!is_array($co['nameChangeRequest'] ?? null)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'NAME_CHANGE_NOT_FOUND']);
+                    exit;
+                }
+                $mode = strtoupper(trim((string)($inner['mode'] ?? 'CANCEL')));
+                $prevNcrTs = (int)($co['nameChangeRequest']['updatedAt'] ?? 0);
+                if ($mode === 'DISMISS') {
+                    $co['nameChangeRequest']['status'] = 'ARCHIVADO';
+                    $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
+                } else {
+                    if (strtoupper((string)($co['nameChangeRequest']['status'] ?? '')) !== 'PENDIENTE') {
+                        rollbackQuietly($pdo);
+                        http_response_code(409);
+                        echo json_encode(['error' => 'NOT_PENDING', 'message' => 'La solicitud ya no está pendiente.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $co['nameChangeRequest']['status'] = 'CANCELADO';
+                    $co['nameChangeRequest']['resolvedAt'] = $now;
+                    $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
+                }
+                break;
+
+            case 'RESOLVE_NAME_CHANGE':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede resolver cambios de denominación social.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (!is_array($co['nameChangeRequest'] ?? null) || strtoupper((string)($co['nameChangeRequest']['status'] ?? '')) !== 'PENDIENTE') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'NAME_CHANGE_NOT_PENDING']);
+                    exit;
+                }
+                $isApproved = !empty($inner['approved']);
+                $prevNcrTs = (int)($co['nameChangeRequest']['updatedAt'] ?? 0);
+                if ($isApproved) {
+                    $officialName = trim((string)($inner['officialName'] ?? ''));
+                    if (mb_strlen($officialName, 'UTF-8') < 3 || $officialName === 'Propuesta en Documento Drive') {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_OFFICIAL_NAME', 'message' => 'Debes escribir la nueva denominación social oficial (mínimo 3 caracteres).'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $oldName = (string)($co['name'] ?? '');
+                    $co['name'] = $officialName;
+                    $co['nameUpdatedAt'] = $now;
+                    $co['nameChangeRequest']['proposedName'] = $officialName;
+                    $co['nameChangeRequest']['status'] = 'APROBADO';
+                    $co['nameChangeRequest']['rejectReason'] = null;
+                    $co['nameChangeRequest']['rejectionReason'] = null;
+                    $co['nameChangeRequest']['resolvedAt'] = $now;
+                    $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
+                    $co['previousNames'] = is_array($co['previousNames'] ?? null) ? $co['previousNames'] : [];
+                    array_unshift($co['previousNames'], [
+                        'oldName' => $oldName,
+                        'newName' => $officialName,
+                        'date' => date('d/m/Y')
+                    ]);
+                    pushCompanyNotificationServer(
+                        $co,
+                        'CEO',
+                        "¡El Registro Mercantil ha aprobado vuestra nueva denominación social: \"{$officialName}\"!",
+                        'success',
+                        $now,
+                        ['view' => 'resolutions']
+                    );
+                } else {
+                    $customReason = trim((string)($inner['reason'] ?? 'Denegado por Registro Mercantil.'));
+                    $co['nameChangeRequest']['status'] = 'RECHAZADO';
+                    $co['nameChangeRequest']['rejectReason'] = $customReason;
+                    $co['nameChangeRequest']['rejectionReason'] = $customReason;
+                    $co['nameChangeRequest']['resolvedAt'] = $now;
+                    $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
+                    pushCompanyNotificationServer(
+                        $co,
+                        'CEO',
+                        "El Registro Mercantil ha RECHAZADO la solicitud de cambio de denominación social. Motivo: {$customReason}",
+                        'error',
+                        $now,
+                        ['view' => 'resolutions']
+                    );
+                }
+                break;
+
+            case 'FORCE_RENAME_STARTUP':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede forzar el renombramiento de una startup.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $newName = trim((string)($inner['newName'] ?? ''));
+                if (mb_strlen($newName, 'UTF-8') < 3) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_NAME', 'message' => 'El nombre debe tener al menos 3 caracteres.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $oldName = (string)($co['name'] ?? '');
+                $co['name'] = $newName;
+                $co['nameUpdatedAt'] = $now;
+                $co['previousNames'] = is_array($co['previousNames'] ?? null) ? $co['previousNames'] : [];
+                array_unshift($co['previousNames'], [
+                    'oldName' => $oldName,
+                    'newName' => $newName,
+                    'date' => date('d/m/Y')
+                ]);
+                if (is_array($co['nameChangeRequest'] ?? null) && strtoupper((string)($co['nameChangeRequest']['status'] ?? '')) === 'APROBADO') {
+                    $co['nameChangeRequest']['proposedName'] = $newName;
+                    $co['nameChangeRequest']['updatedAt'] = max($now, (int)($co['nameChangeRequest']['updatedAt'] ?? 0) + 1);
+                }
+                pushCompanyNotificationServer(
+                    $co,
+                    'CEO',
+                    "Coordinación ha forzado el cambio de denominación social a \"{$newName}\".",
+                    'warning',
+                    $now,
+                    ['view' => 'resolutions']
+                );
+                break;
+
             default:
                 rollbackQuietly($pdo);
                 http_response_code(400);
@@ -9600,7 +10350,7 @@ try {
 
         $unlockedAchievements = [];
         $stolenAchievements = [];
-        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT'];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'RESOLVE_LAUNCH_LICENSE'];
         $fullStateSaved = false;
 
         if (in_array($action, $evalTriggers, true)) {
@@ -9659,7 +10409,7 @@ try {
 
         $gMetaPre = readStateMeta($pdo);
         $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
-        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT'], true);
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP'], true);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("

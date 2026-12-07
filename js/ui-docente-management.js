@@ -778,18 +778,14 @@ Object.assign(ui, {
         const gridEl = document.getElementById('cronograma-cards-grid');
         const prevScrollTop = gridEl ? gridEl.scrollTop : null;
 
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        const prevSched = state.data.config.deliverableSchedule[docKey] || {};
+        const prevSched = state.data?.config?.deliverableSchedule?.[docKey] || {};
         const hasDefaultTpl = Boolean(
             def?.defaultGuideDocUrl ||
             (typeof OFFICIAL_DOC_TEMPLATES !== 'undefined' && OFFICIAL_DOC_TEMPLATES[docKey]?.copyUrl)
         );
         const clearedGuide = !guideDocUrl && Boolean(prevSched.guideDocUrl || prevSched.clearedGuide || hasDefaultTpl);
-
-        state.data.config.deliverableSchedule[docKey] = {
+        const schedEntry = {
             ...prevSched,
             phase: prevSched.phase || (this.getDeliverablePhase ? this.getDeliverablePhase(docKey) : (def?.phase || 'I')),
             openDate,
@@ -800,27 +796,20 @@ Object.assign(ui, {
             updatedAt: now
         };
 
-        state.data.config.deadlines = state.data.config.deadlines || {};
-        if (deadline) {
-            state.data.config.deadlines[docKey] = deadline;
-        } else {
-            delete state.data.config.deadlines[docKey];
-        }
-
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
         try {
-            const pushed = await state.pushToCloud(false);
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                deliverableSchedule: { [docKey]: schedEntry },
+                deadlines: { [docKey]: deadline || null }
+            });
+            if (res && res.ok) {
                 this.notify(`✅ Cronograma y plantilla guardados para ${def?.shortName || docKey}.`, "success");
             } else {
-                this.notify(`⚠️ Guardado localmente para ${def?.shortName || docKey}, pero falló la sincronización con la nube. Reintenta en unos segundos.`, "warning");
+                this.notify(`⚠️ ${res?.error || `Falló la sincronización de ${def?.shortName || docKey}.`}`, "warning");
             }
         } catch (e) {
             console.error("Error al persistir cronograma:", e);
             this.notify("❌ Error al guardar el cronograma en la nube.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
             if (prevScrollTop !== null) {
                 const newGridEl = document.getElementById('cronograma-cards-grid');
@@ -854,34 +843,29 @@ Object.assign(ui, {
         const gridEl = document.getElementById('cronograma-cards-grid');
         const prevScrollTop = gridEl ? gridEl.scrollTop : null;
 
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        const prevSched = state.data.config.deliverableSchedule[docKey] || {};
-
-        state.data.config.deliverableSchedule[docKey] = {
+        const prevSched = state.data?.config?.deliverableSchedule?.[docKey] || {};
+        const schedEntry = {
             ...prevSched,
             phase: prevSched.phase || (this.getDeliverablePhase ? this.getDeliverablePhase(docKey) : (def?.phase || 'I')),
             guideDocUrl: "",
             clearedGuide: true,
             updatedAt: now
         };
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
 
         try {
-            const pushed = await state.pushToCloud(false);
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                deliverableSchedule: { [docKey]: schedEntry }
+            });
+            if (res && res.ok) {
                 this.notify(`🗑️ Plantilla oficial retirada de ${def?.shortName || docKey}.`, "info");
             } else {
-                this.notify(`⚠️ Plantilla retirada localmente, pero no se pudo confirmar en la nube.`, "warning");
+                this.notify(`⚠️ ${res?.error || 'No se pudo retirar la plantilla en el servidor.'}`, "warning");
             }
         } catch (e) {
             console.error("Error al retirar plantilla:", e);
             this.notify("❌ Error al retirar plantilla de la nube.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
             if (prevScrollTop !== null) {
                 const newGridEl = document.getElementById('cronograma-cards-grid');
@@ -915,33 +899,28 @@ Object.assign(ui, {
         const gridEl = document.getElementById('cronograma-cards-grid');
         const prevScrollTop = gridEl ? gridEl.scrollTop : null;
 
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        const prevSched = state.data.config.deliverableSchedule[docKey] || {};
-
-        state.data.config.deliverableSchedule[docKey] = {
+        const prevSched = state.data?.config?.deliverableSchedule?.[docKey] || {};
+        const schedEntry = {
             ...prevSched,
             phase: prevSched.phase || (this.getDeliverablePhase ? this.getDeliverablePhase(docKey) : (def?.phase || 'I')),
             rubricUrl: "",
             updatedAt: now
         };
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
 
         try {
-            const pushed = await state.pushToCloud(false);
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                deliverableSchedule: { [docKey]: schedEntry }
+            });
+            if (res && res.ok) {
                 this.notify(`🗑️ Rúbrica de corrección retirada de ${def?.shortName || docKey}.`, "info");
             } else {
-                this.notify(`⚠️ Rúbrica retirada localmente, pero no se pudo confirmar en la nube.`, "warning");
+                this.notify(`⚠️ ${res?.error || 'No se pudo retirar la rúbrica en el servidor.'}`, "warning");
             }
         } catch (e) {
             console.error("Error al retirar rúbrica:", e);
             this.notify("❌ Error al retirar rúbrica de la nube.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
             if (prevScrollTop !== null) {
                 const newGridEl = document.getElementById('cronograma-cards-grid');
@@ -977,11 +956,9 @@ Object.assign(ui, {
         const gridEl = document.getElementById('cronograma-cards-grid');
         const prevScrollTop = gridEl ? gridEl.scrollTop : null;
 
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        state.data.config.deadlines = state.data.config.deadlines || {};
+        const nextSchedPatch = {};
+        const nextDeadlinesPatch = {};
 
         let savedCount = 0;
         defs.forEach(d => {
@@ -996,13 +973,13 @@ Object.assign(ui, {
                 const deadline = elDead.value.trim() || null;
                 const guideDocUrl = elGuide.value.trim();
                 const rubricUrl = elRubric ? elRubric.value.trim() : '';
-                const prevSched = state.data.config.deliverableSchedule[d.key] || {};
+                const prevSched = state.data?.config?.deliverableSchedule?.[d.key] || {};
                 const hasDefaultTpl = Boolean(
                     d.defaultGuideDocUrl ||
                     (typeof OFFICIAL_DOC_TEMPLATES !== 'undefined' && OFFICIAL_DOC_TEMPLATES[d.key]?.copyUrl)
                 );
                 const clearedGuide = !guideDocUrl && Boolean(prevSched.guideDocUrl || prevSched.clearedGuide || hasDefaultTpl);
-                state.data.config.deliverableSchedule[d.key] = {
+                nextSchedPatch[d.key] = {
                     ...prevSched,
                     phase: prevSched.phase || (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')),
                     openDate,
@@ -1012,29 +989,25 @@ Object.assign(ui, {
                     clearedGuide,
                     updatedAt: now
                 };
-                if (deadline) {
-                    state.data.config.deadlines[d.key] = deadline;
-                } else {
-                    delete state.data.config.deadlines[d.key];
-                }
+                nextDeadlinesPatch[d.key] = deadline || null;
                 savedCount++;
             }
         });
 
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
         try {
-            const pushed = await state.pushToCloud(false);
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                deliverableSchedule: nextSchedPatch,
+                deadlines: nextDeadlinesPatch
+            });
+            if (res && res.ok) {
                 this.notify(`✅ Sincronizados ${savedCount} cronogramas y plantillas en la nube.`, "success");
             } else {
-                this.notify(`⚠️ Guardados ${savedCount} cronogramas localmente, pero falló la sincronización con la nube.`, "warning");
+                this.notify(`⚠️ ${res?.error || 'Falló la sincronización de cronogramas con la nube.'}`, "warning");
             }
         } catch (e) {
             console.error("Error al persistir todos los cronogramas:", e);
             this.notify("❌ Error al guardar el cronograma completo en la nube.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
             if (prevScrollTop !== null) {
                 const newGridEl = document.getElementById('cronograma-cards-grid');
@@ -1043,18 +1016,17 @@ Object.assign(ui, {
         }
     },
 
-    updateDeadline(key, val) {
+    async updateDeadline(key, val) {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
-        state.data.config.deadlines = state.data.config.deadlines || {};
-        state.data.config.deadlines[key] = val;
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        const nowDl = Date.now();
-        state.data.config.deliverableSchedule[key] = state.data.config.deliverableSchedule[key] || {};
-        state.data.config.deliverableSchedule[key].deadline = val;
-        state.data.config.deliverableSchedule[key].updatedAt = nowDl;
-        state.data.config.updatedAt = nowDl;
-        state.save();
-        this.notify("Plazo actualizado en el Cronograma Maestro.", "success");
+        const res = await state.saveConfigPatch({
+            deadlines: { [key]: val || null }
+        });
+        if (res && res.ok) {
+            this.notify("Plazo actualizado en el Cronograma Maestro.", "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo actualizar el plazo en el servidor.'}`, "error");
+        }
     },
 
     modalSelectDeliverablePhase(docKey) {
@@ -1106,28 +1078,24 @@ Object.assign(ui, {
         if (!state.user || !state.user.role || !state.user.role.startsWith('COORD')) {
             return this.notify("Acceso restringido a Coordinación Docente.", "error");
         }
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        const prevSched = state.data.config.deliverableSchedule[docKey] || {};
-        state.data.config.deliverableSchedule[docKey] = {
-            ...prevSched,
-            phase: newPhase,
-            updatedAt: now
-        };
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
+        const prevSched = state.data?.config?.deliverableSchedule?.[docKey] || {};
         try {
-            await state.pushToCloud(false);
-            this.notify(`✅ Entregable ${docKey} reasignado a FASE ${newPhase}.`, "success");
-            this.closeModal();
-            this.render();
+            const res = await state.saveConfigPatch({
+                deliverableSchedule: {
+                    [docKey]: { ...prevSched, phase: newPhase, updatedAt: now }
+                }
+            });
+            if (res && res.ok) {
+                this.notify(`✅ Entregable ${docKey} reasignado a FASE ${newPhase}.`, "success");
+                this.closeModal();
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo persistir la fase en el servidor.'}`, "error");
+            }
         } catch(e) {
             console.error("Error al persistir fase del entregable:", e);
             this.notify("Error al persistir la fase en el servidor.", "error");
-        } finally {
-            state.pausePolling = false;
         }
     },
 
@@ -1219,23 +1187,20 @@ Object.assign(ui, {
         const defs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === phaseNum);
         if (defs.length === 0) return this.notify("No se encontraron entregables para la Fase " + phaseNum, "warning");
 
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        state.data.config.deadlines = state.data.config.deadlines || {};
-
         const openIso = isOpen 
             ? new Date(Date.now() - 3600000).toISOString().slice(0, 16) 
             : '2099-12-31T23:59';
 
+        const nextSchedPatch = {};
+        const nextDeadlinesPatch = {};
         defs.forEach(d => {
-            const currentSched = state.data.config.deliverableSchedule[d.key] || {};
-            let currentDeadline = currentSched.deadline || state.data.config.deadlines[d.key] || d.defaultDate;
+            const currentSched = state.data?.config?.deliverableSchedule?.[d.key] || {};
+            let currentDeadline = currentSched.deadline || state.data?.config?.deadlines?.[d.key] || d.defaultDate;
             if (isOpen && (!currentDeadline || currentDeadline < openIso)) {
                 currentDeadline = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16);
             }
-            state.data.config.deliverableSchedule[d.key] = {
+            nextSchedPatch[d.key] = {
                 ...currentSched,
                 openDate: openIso,
                 deadline: currentDeadline,
@@ -1243,21 +1208,24 @@ Object.assign(ui, {
                 updatedAt: now
             };
             if (currentDeadline) {
-                state.data.config.deadlines[d.key] = currentDeadline;
+                nextDeadlinesPatch[d.key] = currentDeadline;
             }
         });
 
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
         try {
-            await state.pushToCloud(false);
-            this.notify(`✅ Fase ${phaseNum} ${isOpen ? 'ABIERTA y desbloqueada' : 'BLOQUEADA'} para todos los alumnos.`, "success");
-            this.modalManagePhases();
+            const res = await state.saveConfigPatch({
+                deliverableSchedule: nextSchedPatch,
+                deadlines: nextDeadlinesPatch
+            });
+            if (res && res.ok) {
+                this.notify(`✅ Fase ${phaseNum} ${isOpen ? 'ABIERTA y desbloqueada' : 'BLOQUEADA'} para todos los alumnos.`, "success");
+                this.modalManagePhases();
+            } else {
+                this.notify(`❌ ${res?.error || 'Error al persistir fase en la nube.'}`, "error");
+            }
         } catch(e) {
             console.error("Error al actualizar estado de fase:", e);
             this.notify("Error al persistir fase en la nube.", "error");
-        } finally {
-            state.pausePolling = false;
         }
     },
 
@@ -4849,7 +4817,7 @@ Object.assign(ui, {
         this.showModal(`Renombrar: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
-    finalizeRenameStartup(cid) {
+    async finalizeRenameStartup(cid) {
         const el = document.getElementById('rename-startup-input');
         if (!el) return;
         const newName = this.cleanInput(el.value);
@@ -4860,23 +4828,17 @@ Object.assign(ui, {
         const co = state.data.companies[cid];
         if (!co) return;
         if (this.acquireActionLock && !this.acquireActionLock('rename-startup-' + cid, 1500)) return;
-        const nowRen = Date.now();
-        const oldName = co.name;
-        co.name = newName;
-        co.nameUpdatedAt = nowRen;
-        co.previousNames = Array.isArray(co.previousNames) ? co.previousNames : [];
-        co.previousNames.unshift({ oldName, newName, date: new Date().toLocaleDateString('es-ES') });
-        if (co.nameChangeRequest && co.nameChangeRequest.status === 'APROBADO') {
-            co.nameChangeRequest.proposedName = newName;
-            co.nameChangeRequest.updatedAt = nowRen;
+        const res = await state.executeAction('FORCE_RENAME_STARTUP', {
+            coId: cid,
+            newName
+        });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify(`✅ Denominación social actualizada a "${newName}".`, "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo renombrar la startup en el servidor.'}`, "error");
         }
-        
-        ui.pushNotification(cid, 'CEO', `Coordinación ha forzado el cambio de denominación social a "${newName}".`, 'warning', { view: 'resolutions' });
-        co.updatedAt = nowRen;
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.closeModal();
-        this.render();
     },
 
     modalDenyNameChange(cid) {
@@ -4909,52 +4871,48 @@ Object.assign(ui, {
         this.showModal("Denegar Denominación Social", html, actions);
     },
 
-    confirmDenyNameChange(cid) {
+    async confirmDenyNameChange(cid) {
         const el = document.getElementById('deny-name-reason');
         const reason = el ? el.value : 'Denegado por Registro Mercantil.';
-        this.closeModal();
-        this.resolveNameChangeRequest(cid, false, reason);
+        const ok = await this.resolveNameChangeRequest(cid, false, reason);
+        if (ok) this.closeModal();
     },
 
-    resolveNameChangeRequest(cid, isApproved, customReason = '') {
-        if (!state.user || !state.user.role.startsWith('COORD')) return;
+    async resolveNameChangeRequest(cid, isApproved, customReason = '') {
+        if (!state.user || !state.user.role.startsWith('COORD')) return false;
         const co = state.data.companies[cid];
-        if (!co || !co.nameChangeRequest || co.nameChangeRequest.status !== 'PENDIENTE') return;
+        if (!co || !co.nameChangeRequest || co.nameChangeRequest.status !== 'PENDIENTE') return false;
 
+        let officialName = '';
         if (isApproved) {
             const inputEl = document.getElementById('coord-new-co-name-' + cid);
-            const officialName = inputEl ? this.cleanInput(inputEl.value) : (co.nameChangeRequest.proposedName || '');
+            officialName = inputEl ? this.cleanInput(inputEl.value) : (co.nameChangeRequest.proposedName || '');
             if (!officialName || officialName === 'Propuesta en Documento Drive') {
-                return this.notify("Debes escribir la nueva denominación social oficial para la empresa.", "warning");
+                this.notify("Debes escribir la nueva denominación social oficial para la empresa.", "warning");
+                return false;
             }
-            if (ui.hasForbiddenWords && ui.hasForbiddenWords(officialName, 'Registro Mercantil (Nombre Oficial)', inputEl)) return;
-
-            const oldName = co.name;
-            co.name = officialName;
-            co.nameChangeRequest.proposedName = officialName;
-            co.previousNames = Array.isArray(co.previousNames) ? co.previousNames : [];
-            co.previousNames.unshift({ oldName, newName: officialName, date: new Date().toLocaleDateString('es-ES') });
-            ui.pushNotification(cid, 'CEO', `¡El Registro Mercantil ha aprobado vuestra nueva denominación social: "${co.name}"!`, 'success', { view: 'resolutions' });
-            this.notify(`La empresa ${oldName} ahora se llama ${co.name}.`, "success");
-        } else {
-            if (customReason) {
-                co.nameChangeRequest.rejectReason = customReason;
-                co.nameChangeRequest.rejectionReason = customReason;
-            }
-            const reasonTxt = customReason ? ` Motivo: ${customReason}` : '';
-            ui.pushNotification(cid, 'CEO', `El Registro Mercantil ha RECHAZADO la solicitud de cambio de denominación social.${reasonTxt}`, 'error', { view: 'resolutions' });
-            this.notify(`Solicitud de renombramiento denegada.`, "warning");
+            if (ui.hasForbiddenWords && ui.hasForbiddenWords(officialName, 'Registro Mercantil (Nombre Oficial)', inputEl)) return false;
         }
-        
-        const nowNcr = Date.now();
-        if (isApproved) co.nameUpdatedAt = nowNcr;
-        co.nameChangeRequest.status = isApproved ? 'APROBADO' : 'RECHAZADO';
-        co.nameChangeRequest.resolvedAt = nowNcr;
-        co.nameChangeRequest.updatedAt = nowNcr;
-        co.updatedAt = nowNcr;
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.render();
+
+        if (this.acquireActionLock && !this.acquireActionLock('resolve-name-' + cid, 1500)) return false;
+        const oldName = co.name;
+        const res = await state.executeAction('RESOLVE_NAME_CHANGE', {
+            coId: cid,
+            approved: Boolean(isApproved),
+            officialName,
+            reason: customReason
+        });
+        if (res && res.ok) {
+            if (isApproved) {
+                this.notify(`La empresa ${oldName} ahora se llama ${officialName}.`, "success");
+            } else {
+                this.notify(`Solicitud de renombramiento denegada.`, "warning");
+            }
+            this.render();
+            return true;
+        }
+        this.notify(`❌ ${res?.error || 'No se pudo resolver el cambio de nombre en el servidor.'}`, "error");
+        return false;
     },
 
     modalAEEFine(cid, evalCtx = null) {

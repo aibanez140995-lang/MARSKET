@@ -1074,28 +1074,32 @@ Object.assign(ui, {
         </details>`;
     },
 
-    saveDeadlines() {
+    async saveDeadlines() {
         const fields = ['technicalReport', 'brandIdentity_dec', 'brandIdentity_apr', 'businessModelDoc', 'investorDossier', 'balanceSheet'];
-        state.data.config.deadlines = state.data.config.deadlines || {};
-        state.data.config.deliverableSchedule = state.data.config.deliverableSchedule || {};
-        
+        const nextDeadlines = {};
+        const nextSched = {};
         const now = Date.now();
         fields.forEach(f => {
             const el = document.getElementById(`dl-${f}`);
             if (el) {
-                state.data.config.deadlines[f] = el.value;
-                state.data.config.deliverableSchedule[f] = {
-                    ...(state.data.config.deliverableSchedule[f] || {}),
+                nextDeadlines[f] = el.value;
+                nextSched[f] = {
+                    ...(state.data?.config?.deliverableSchedule?.[f] || {}),
                     deadline: el.value,
                     updatedAt: now
                 };
             }
         });
-        state.data.config.updatedAt = now;
-
-        state.save();
-        this.notify("Plazos institucionales actualizados.", "success");
-        this.render();
+        const res = await state.saveConfigPatch({
+            deadlines: nextDeadlines,
+            deliverableSchedule: nextSched
+        });
+        if (res && res.ok) {
+            this.notify("Plazos institucionales actualizados.", "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudieron actualizar los plazos en el servidor.'}`, "error");
+        }
     },
 
     async updateSuggestionStatus(suggId, newStatus) {
@@ -1477,31 +1481,25 @@ Object.assign(ui, {
         </div>`;
     },
 
-    approveLaunchLicense(coId, skipReadCheck = false) {
+    async approveLaunchLicense(coId, skipReadCheck = false) {
         if (!state.user || !state.user.admin) return;
         const co = state.data.companies?.[coId];
         if (!co || !co.launchLicense) return;
         if (!skipReadCheck && typeof ui.confirmDocOpenedBeforeAction === 'function') {
             return ui.confirmDocOpenedBeforeAction(co.launchLicense.driveUrl, () => this.approveLaunchLicense(coId, true), 'Sí, Validar Licencia AESA');
         }
+        if (this.acquireActionLock && !this.acquireActionLock('aesa-approve-' + coId, 1500)) return;
 
-        const teacherObj = state.data?.config?.teachers?.[state.user.role];
-        co.launchLicense.status = 'APROBADA';
-        co.launchLicense.approvedAt = Date.now();
-        co.launchLicense.validatedBy = teacherObj?.name || state.user.role || 'Coordinación';
-        if (!co.launchLicense.licenseNumber) {
-            const clsClean = String(co.classGroup || 'A').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'A';
-            const idSuffix = String(coId || '001').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase().padStart(3, '0');
-            co.launchLicense.licenseNumber = `AESA-2026-${clsClean}-${idSuffix}`;
+        const res = await state.executeAction('RESOLVE_LAUNCH_LICENSE', {
+            coId,
+            decision: 'APPROVE'
+        });
+        if (res && res.ok) {
+            this.notify(`✅ Licencia AESA aprobada para "${co.name}". Certificado PDF disponible.`, "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo aprobar la Licencia AESA en el servidor.'}`, "error");
         }
-        co.updatedAt = Date.now();
-
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        ui.pushNotification(coId, 'ALL', '🚀 ¡Licencia de Lanzamiento AESA aprobada por Coordinación Docente! Ya puedes descargar el certificado oficial PDF.', 'success', { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' });
-        this.notify(`✅ Licencia AESA aprobada para "${co.name}". Certificado PDF disponible.`, "success");
-        this.render();
     },
 
     buildAesaLicenseHtml(coId) {
@@ -1734,7 +1732,7 @@ Object.assign(ui, {
         this.showModal("Denegar Licencia de Lanzamiento AESA", html, actions);
     },
 
-    rejectLaunchLicense(coId) {
+    async rejectLaunchLicense(coId) {
         if (!state.user || !state.user.admin) return;
         const elReason = document.getElementById('reject-launch-license-reason');
         const elReportUrl = document.getElementById('reject-launch-license-report-url');
@@ -1748,22 +1746,20 @@ Object.assign(ui, {
 
         const co = state.data.companies?.[coId];
         if (!co || !co.launchLicense) return;
+        if (this.acquireActionLock && !this.acquireActionLock('aesa-deny-' + coId, 1500)) return;
 
-        co.launchLicense.status = 'DENEGADA';
-        co.launchLicense.rejectReason = reason;
-        co.launchLicense.rejectReportUrl = reportUrl;
-        co.launchLicense.rejectedAt = Date.now();
-        co.launchLicense.rejectedBy = state.user.name || 'Coordinación';
-        co.updatedAt = Date.now();
-
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        const resubFee = (typeof LAUNCH_LICENSE_RESUBMISSION_FEE !== 'undefined') ? LAUNCH_LICENSE_RESUBMISSION_FEE : 10;
-        const reportNote = reportUrl ? ' Incluye informe adjunto en Drive.' : '';
-        ui.pushNotification(coId, 'ALL', `❌ Licencia de Lanzamiento AESA denegada por Coordinación. Motivo: "${reason}".${reportNote} El CEO debe subsanar y reenviar la solicitud (tasa de subsanación: ${resubFee} €v).`, 'error', { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' });
-        this.closeModal();
-        this.notify(`Licencia AESA denegada para "${co.name}".`, "info");
-        this.render();
+        const res = await state.executeAction('RESOLVE_LAUNCH_LICENSE', {
+            coId,
+            decision: 'DENY',
+            reason,
+            reportUrl
+        });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify(`Licencia AESA denegada para "${co.name}".`, "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo denegar la Licencia AESA en el servidor.'}`, "error");
+        }
     }
 });

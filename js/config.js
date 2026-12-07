@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.127) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.128) ---
 
-const APP_VERSION = "2.0.127";
+const APP_VERSION = "2.0.128";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.128",
+      date: "2026-12-07",
+      title: "Bloque C — Endpoints Atómicos de AESA, Nombre Estatutario, Configuración y Fase V",
+      highlights: [
+        { type: "LICENCIA AESA (DOC_14)", text: "La solicitud del CEO (-50 €v o -10 €v por subsanación, bloqueada si falta el Preliminar FYQ o hay números rojos) y su validación/denegación docente operan atómicamente en servidor (REQUEST_LAUNCH_LICENSE / RESOLVE_LAUNCH_LICENSE)." },
+        { type: "NOMBRE ESTATUTARIO (DOC_1)", text: "La tasa mercantil (-50 €v), cancelación, resolución por Coordinación y renombrado forzoso se ejecutan en servidor preservando el historial de nombres anteriores (previousNames)." },
+        { type: "AJUSTES & FASE V", text: "Nuevos endpoints atómicos /api/config/update (calendario, fases, ventanas de contratos y ponderaciones con RBAC docente) y /api/contest/save (Concurso Final Fase V solo Coordinación)." },
+        { type: "ANTI-RESURRECCIÓN", text: "Sustituidos los delete de propiedades de subsanación y devolución por null/false para evitar resurrecciones al fusionar cambios locales, y limpieza de doble push en devoluciones docentes." }
+      ]
+    },
     {
       version: "2.0.127",
       date: "2026-12-07",

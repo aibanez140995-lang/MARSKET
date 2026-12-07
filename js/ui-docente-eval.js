@@ -2485,32 +2485,26 @@ Object.assign(ui, {
             ? Boolean(document.getElementById(`cw-${prefix}-bypass-I`)?.checked)
             : false;
 
-        state.pausePolling = true;
         const now = Date.now();
-        state.data.config = state.data.config || {};
-        if (!state.data.config.contractWindows || typeof state.data.config.contractWindows !== 'object' || Array.isArray(state.data.config.contractWindows)) {
-            state.data.config.contractWindows = {};
-        }
-        state.data.config.contractWindows[ph] = {
+        const winObj = {
             openDate,
             closeDate,
             bypassBudget,
             updatedAt: now
         };
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
         try {
-            const pushed = typeof state.pushToCloud === 'function' ? await state.pushToCloud(false) : false;
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                contractWindows: { [ph]: winObj }
+            });
+            if (res && res.ok) {
                 this.notify(`✅ Ventana de Contratos Fase ${ph} guardada y sincronizada con todos los CEOs.`, "success");
             } else {
-                this.notify(`⚠️ Ventana Fase ${ph} guardada en local, pero no se pudo confirmar en el servidor. Reintenta en unos segundos.`, "warning");
+                this.notify(`⚠️ ${res?.error || `No se pudo confirmar la ventana Fase ${ph} en el servidor.`}`, "warning");
             }
         } catch (e) {
             console.error("Error guardando ventana de contratos:", e);
             this.notify("❌ Error al guardar la ventana de contratos en la nube.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
         }
     },
@@ -2537,33 +2531,27 @@ Object.assign(ui, {
             closeDate = this._formatLocalDatetimeInput(closeTs);
         }
 
-        state.pausePolling = true;
-        state.data.config = state.data.config || {};
-        if (!state.data.config.contractWindows || typeof state.data.config.contractWindows !== 'object' || Array.isArray(state.data.config.contractWindows)) {
-            state.data.config.contractWindows = {};
-        }
-        state.data.config.contractWindows[ph] = {
+        const winObj = {
             openDate,
             closeDate,
             bypassBudget,
             updatedAt: now
         };
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
         try {
-            const pushed = typeof state.pushToCloud === 'function' ? await state.pushToCloud(false) : false;
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                contractWindows: { [ph]: winObj }
+            });
+            if (res && res.ok) {
                 this.notify(mode === 'open48'
                     ? `🔓 Ventana de Contratos Fase ${ph} ABIERTA durante 48 horas para todos los CEOs.`
                     : `🔒 Ventana de Contratos Fase ${ph} CERRADA para todos los CEOs.`, mode === 'open48' ? "success" : "info");
             } else {
-                this.notify(`⚠️ Cambio de Fase ${ph} guardado en local, pero falló la sincronización con el servidor.`, "warning");
+                this.notify(`⚠️ ${res?.error || `Falló la sincronización de Fase ${ph} con el servidor.`}`, "warning");
             }
         } catch (e) {
             console.error("Error en cambio rápido de ventana de contratos:", e);
             this.notify("❌ Error al sincronizar la ventana de contratos.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
         }
     },
@@ -2593,26 +2581,19 @@ Object.assign(ui, {
             nextWindows[ph] = { openDate, closeDate, bypassBudget, updatedAt: now };
         }
 
-        state.pausePolling = true;
-        state.data.config = state.data.config || {};
-        if (!state.data.config.contractWindows || typeof state.data.config.contractWindows !== 'object' || Array.isArray(state.data.config.contractWindows)) {
-            state.data.config.contractWindows = {};
-        }
-        Object.assign(state.data.config.contractWindows, nextWindows);
-        state.data.config.updatedAt = now;
-        state.saveLocalOnly();
         try {
-            const pushed = typeof state.pushToCloud === 'function' ? await state.pushToCloud(false) : false;
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                contractWindows: nextWindows
+            });
+            if (res && res.ok) {
                 this.notify("✅ Todas las ventanas de Contratos (Fases I–IV) guardadas y sincronizadas.", "success");
             } else {
-                this.notify("⚠️ Guardado en local, pero falló la sincronización con el servidor.", "warning");
+                this.notify(`⚠️ ${res?.error || 'Falló la sincronización con el servidor.'}`, "warning");
             }
         } catch (e) {
             console.error("Error guardando todas las ventanas de contratos:", e);
             this.notify("❌ Error al guardar las ventanas de contratos.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
         }
     },
@@ -3667,29 +3648,20 @@ Object.assign(ui, {
             return this.notify(`La suma actual es ${Math.round(sum * 10) / 10}%. Debe sumar exactamente 100%.`, "error");
         }
 
-        state.pausePolling = true;
-        const nowSw = Date.now();
-        state.data.config = state.data.config || {};
-        state.data.config.subjectWeights = nextWeights;
-        state.data.config.subjectWeightsUpdatedAt = nowSw;
-        state.data.config.updatedAt = nowSw;
-        state.saveLocalOnly();
         try {
-            let pushed = await state.pushToCloud(false);
-            if (!pushed && state._hasUnsyncedChanges) {
-                pushed = await state.pushToCloud(false);
-            }
-            this.closeModal();
-            if (pushed) {
+            const res = await state.saveConfigPatch({
+                subjectWeights: nextWeights
+            });
+            if (res && res.ok) {
+                this.closeModal();
                 this.notify("⚖️ Ponderaciones globales actualizadas y sincronizadas.", "success");
             } else {
-                this.notify("⚠️ Ponderaciones guardadas localmente, pero no se pudo confirmar en la nube.", "warning");
+                this.notify(`❌ ${res?.error || 'No se pudieron guardar las ponderaciones en la nube.'}`, "error");
             }
         } catch (e) {
             console.error("Error al guardar ponderaciones:", e);
             this.notify("❌ Error al guardar ponderaciones en la nube.", "error");
         } finally {
-            state.pausePolling = false;
             this.render();
         }
     },

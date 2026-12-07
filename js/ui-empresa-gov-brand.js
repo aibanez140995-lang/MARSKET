@@ -722,7 +722,7 @@ Object.assign(ui, {
         this.showModal("Modificación Estatutaria de Denominación Social", html, actions);
     },
 
-    executeStatutoryNameChange() {
+    async executeStatutoryNameChange() {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const elReason = document.getElementById('statutory-name-reason');
         const elUrl = document.getElementById('statutory-drive-url');
@@ -752,34 +752,19 @@ Object.assign(ui, {
             return this.notify("Saldo insuficiente: se requieren 50 €v de tesorería para abonar la tasa mercantil de modificación estatutaria.", "error");
         }
 
-        // Registro en Libro Mayor (recalculateBalance ajusta co.balance automáticamente)
-        state.addToLedger(coId, `Tasa Registro Mercantil — Trámite Modificación Estatutaria (DOC_1: ${reason})`, 'REGISTRO_MERCANTIL', -50);
-
-        const nowTs = Date.now();
-        co.nameChangeRequest = {
-            id: 'STAT-' + nowTs,
-            status: 'PENDIENTE',
-            reason: reason,
-            driveUrl: driveUrl,
-            proposedName: 'Propuesta en Documento Drive',
-            date: new Date().toLocaleDateString(),
-            timestamp: nowTs,
-            updatedAt: nowTs,
-            feePaid: 50,
-            requestedBy: this.getActorRoleLabel ? this.getActorRoleLabel(co) : 'CEO'
-        };
-        co.updatedAt = nowTs;
-
-        ui.pushNotification(coId, 'ALL', `🏛️ Modificación Estatutaria: El CEO ha tramitado solicitud de renombramiento en el Registro Mercantil. Tasa de 50 €v abonada.`, 'info', { view: 'resolutions' });
-        ui.pushNotification('ADMIN', 'ALL', `🏛️ [Modificación Estatutaria] "${co.name}" ha abonado tasa de 50 €v y solicitado cambio de denominación social. Pendiente de resolución.`, 'info');
-
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        this.closeModal();
-        this.notify(`✅ Solicitud de Modificación Estatutaria tramitada con éxito. Tasa mercantil de 50 €v devengada y remitida al Registro Mercantil (Coordinación).`, "success");
-        this.updateHUD();
-        this.render();
+        const res = await state.executeAction('REQUEST_NAME_CHANGE', {
+            coId,
+            reason,
+            driveUrl
+        });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify(`✅ Solicitud de Modificación Estatutaria tramitada con éxito. Tasa mercantil de 50 €v devengada y remitida al Registro Mercantil (Coordinación).`, "success");
+            this.updateHUD();
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo tramitar la modificación estatutaria.'}`, "error");
+        }
     },
 
     modalRegisterMeetingMinute() {
@@ -912,29 +897,38 @@ Object.assign(ui, {
         ui.confirmHUD(
             "Cancelar Solicitud de Nombre",
             "¿Deseas retirar la solicitud de cambio de denominación social enviada al Registro Mercantil?",
-            () => {
-                co.nameChangeRequest.status = 'CANCELADO';
-                co.nameChangeRequest.resolvedAt = Date.now();
-                co.nameChangeRequest.updatedAt = Date.now();
-                co.updatedAt = Date.now();
-                state.save();
-                this.render();
-                this.notify("Solicitud de cambio de nombre cancelada.", "info");
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('cancel-name-' + state.user.coId, 1500)) return;
+                const res = await state.executeAction('CANCEL_NAME_CHANGE', {
+                    coId: state.user.coId,
+                    mode: 'CANCEL'
+                });
+                if (res && res.ok) {
+                    this.render();
+                    this.notify("Solicitud de cambio de nombre cancelada.", "info");
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo cancelar la solicitud.'}`, "error");
+                }
             },
             "Retirar Solicitud",
             true
         );
     },
 
-    dismissNameChangeRejection() {
+    async dismissNameChangeRejection() {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.nameChangeRequest) return;
-        co.nameChangeRequest.status = 'ARCHIVADO';
-        co.nameChangeRequest.updatedAt = Date.now();
-        co.updatedAt = Date.now();
-        state.save();
-        this.render();
+        if (this.acquireActionLock && !this.acquireActionLock('dismiss-name-' + state.user.coId, 1500)) return;
+        const res = await state.executeAction('CANCEL_NAME_CHANGE', {
+            coId: state.user.coId,
+            mode: 'DISMISS'
+        });
+        if (res && res.ok) {
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo archivar la resolución.'}`, "error");
+        }
     },
 
     modalReportInactivity() {
