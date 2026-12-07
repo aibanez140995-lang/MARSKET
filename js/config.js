@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.128) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.129) ---
 
-const APP_VERSION = "2.0.128";
+const APP_VERSION = "2.0.129";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,14 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.129",
+      date: "2026-12-07",
+      title: "Hotfix Urgente — Restauración de Conexión API PHP 8 (Sin Pérdida de Datos)",
+      highlights: [
+        { type: "HOTFIX API", text: "Eliminada la redeclaración duplicada de isValidDriveUrlServer() entre api/index.php y api/gamification.php que provocaba error HTTP 500 en PHP 8 tras v2.0.127, y separado el validador isValidTeacherDriveTemplateUrlServer() para plantillas docentes /copy en /api/config/update." }
+      ]
+    },
     {
       version: "2.0.128",
       date: "2026-12-07",

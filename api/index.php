@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.128
+// Versión: v2.0.129
 
 declare(strict_types=1);
 
@@ -1450,7 +1450,7 @@ function parseSuggestionTimestampMsServer(array $s): int {
     return 0;
 }
 
-function isValidDriveUrlServer(string $url): bool {
+function isValidTeacherDriveTemplateUrlServer(string $url): bool {
     $clean = trim($url);
     if ($clean === '' || strlen($clean) > 1500) return false;
     return (bool)preg_match('#^https://((drive|docs|sheets|slides)\.google\.com/|forms\.gle/)#i', $clean);
@@ -2620,7 +2620,7 @@ try {
                 }
                 if (array_key_exists('guideDocUrl', $entry)) {
                     $gUrl = trim((string)($entry['guideDocUrl'] ?? ''));
-                    if ($gUrl !== '' && !isValidDriveUrlServer($gUrl)) {
+                    if ($gUrl !== '' && !isValidTeacherDriveTemplateUrlServer($gUrl)) {
                         rollbackQuietly($pdo);
                         http_response_code(400);
                         echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => "La plantilla de {$dk} debe ser una URL válida de Google Drive / Docs."], JSON_UNESCAPED_UNICODE);
@@ -2630,7 +2630,7 @@ try {
                 }
                 if (array_key_exists('rubricUrl', $entry)) {
                     $rUrl = trim((string)($entry['rubricUrl'] ?? ''));
-                    if ($rUrl !== '' && !isValidDriveUrlServer($rUrl)) {
+                    if ($rUrl !== '' && !isValidTeacherDriveTemplateUrlServer($rUrl)) {
                         rollbackQuietly($pdo);
                         http_response_code(400);
                         echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => "La rúbrica de {$dk} debe ser una URL válida de Google Drive / Docs."], JSON_UNESCAPED_UNICODE);
