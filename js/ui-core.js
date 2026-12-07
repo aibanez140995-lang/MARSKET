@@ -3002,7 +3002,7 @@ const ui = {
         this.showModal("Canal Directo con Desarrollo (Buzón Alex)", html, actions);
     },
 
-    submitSuggestion() {
+    async submitSuggestion() {
         const isDocente = Boolean(state.user && state.user.admin);
         const elCat = document.getElementById('sugg-category');
         const elUrl = document.getElementById('sugg-drive-url');
@@ -3037,20 +3037,16 @@ const ui = {
         if (driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(driveUrl)) {
             return this.notify("El enlace de Google Drive no tiene un formato válido.", "error");
         }
-        
-        const coId = state.user ? (isDocente ? 'DOCENTE' : state.user.coId) : 'ANON';
-        const entityName = isDocente ? 'CLAUSTRO DOCENTE' : (state.data.companies[coId]?.name || 'STARTUP');
-        const author = state.user ? `${state.user.role} (${entityName})` : 'ANÓNIMO';
-        
-        state.data.suggestionsToAlex = state.data.suggestionsToAlex || [];
-        state.data.suggestionsToAlex.unshift({ 
-            id: 'SUG-' + Date.now(), coId: coId, category: category, status: 'RECIBIDO',
-            author: author, text: text, driveUrl: driveUrl, date: new Date().toLocaleString() 
-        });
-        
-        state.save();
-        this.closeModal();
-        this.notify("✅ Reporte registrado y enviado a Coordinación.", "success");
+        if (this.acquireActionLock && !this.acquireActionLock('submit-suggestion', 1500)) return;
+
+        const res = await state.executeSuggestionAction('SUBMIT_SUGGESTION', { category, text, driveUrl });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify("✅ Reporte registrado y enviado a Coordinación.", "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo enviar el mensaje al servidor.'}`, "error");
+        }
     },
 
     handleHudSuggClick() {
@@ -3067,6 +3063,7 @@ const ui = {
     },
 
     modalCoordinatorInbox(filterCategory = 'TODOS') {
+        const isCoord = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
         const allSuggs = state.data.suggestionsToAlex || [];
         const isResolvedStatus = (s) => s.status === 'IMPLEMENTADO' || s.status === 'RESUELTO' || s.resolved === true;
         const activeSuggs = allSuggs.filter(s => !isResolvedStatus(s));
@@ -3101,12 +3098,13 @@ const ui = {
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[10px] uppercase font-bold px-2 py-0.5 bg-black border border-slate-700 ${statusColor}">[${this.escapeHTML(status)}]</span>
-                        <select aria-label="Cambiar estado" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value); ui.modalCoordinatorInbox('${filterCategory}');" class="min-h-[44px] bg-black border border-slate-700 text-white p-1 text-xs uppercase font-bold outline-none focus:border-mars-cyan">
+                        ${isCoord ? `
+                        <select aria-label="Cambiar estado" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value).then(() => ui.modalCoordinatorInbox('${filterCategory}'));" class="min-h-[44px] bg-black border border-slate-700 text-white p-1 text-xs uppercase font-bold outline-none focus:border-mars-cyan">
                             <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
                             <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
                             <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
                         </select>
-                        <button type="button" onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => { ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Eliminar', true);" aria-label="Eliminar reporte" class="min-h-[44px] px-2.5 bg-black text-mars-magenta border border-mars-magenta/40 hover:bg-mars-magenta hover:text-white font-black text-xs transition-all">✕</button>
+                        <button type="button" onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', async () => { await ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Eliminar', true);" aria-label="Eliminar reporte" class="min-h-[44px] px-2.5 bg-black text-mars-magenta border border-mars-magenta/40 hover:bg-mars-magenta hover:text-white font-black text-xs transition-all">✕</button>` : ''}
                     </div>
                 </div>
                 <p class="text-slate-200 italic mb-2 bg-black/60 p-2.5 border border-slate-800 break-words font-mono">"${this.escapeHTML(sugg.text)}"</p>
@@ -3167,8 +3165,8 @@ const ui = {
                     <button type="button" onclick="ui.modalSuggestion()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-white font-bold px-4 py-2 text-xs uppercase hover:bg-white hover:text-black transition-all">
                         + Redactar Nuevo Mensaje
                     </button>
-                    ${state.user?.admin ? `
-                    <button type="button" onclick="ui.confirmAction('Purgar Mensajes', '¿Deseas purgar permanentemente todos los mensajes resueltos o con más de 7 días del buzón?', () => { ui.purgeResolvedSuggestions(); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Purgar', true);" class="min-h-[44px] bg-red-950/40 border border-red-500 text-red-300 font-bold px-3 py-2 text-xs uppercase hover:bg-red-700 hover:text-white transition-all">
+                    ${isCoord ? `
+                    <button type="button" onclick="ui.confirmAction('Purgar Mensajes', '¿Deseas purgar permanentemente todos los mensajes resueltos o con más de 7 días del buzón?', async () => { await ui.purgeResolvedSuggestions(); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Purgar', true);" class="min-h-[44px] bg-red-950/40 border border-red-500 text-red-300 font-bold px-3 py-2 text-xs uppercase hover:bg-red-700 hover:text-white transition-all">
                         🗑️ Purgar Resueltos / Antiguos
                     </button>` : ''}
                 </div>

@@ -1033,15 +1033,19 @@ Object.assign(ui, {
         if (!['OPERACIONES_IA', 'OPERACIONES'].includes(this.getEffectiveRole(co)) && !state.user.admin) return;
         const p = co.aiPrompts.find(x => String(x.id) === String(pid));
         if (!p) return;
-        const doArchive = () => {
-            if (this.acquireActionLock && !this.acquireActionLock('archive-ai-' + pid, 1000)) return;
-            p.status = 'ARCHIVADO_SUBSANADO';
-            p.updatedAt = Date.now();
-            co.updatedAt = Date.now();
-            state.save(state.user.coId);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            this.notify("✅ Reporte devuelto archivado tras subsanación.", "success");
-            this.render();
+        const doArchive = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('archive-ai-' + pid, 1500)) return;
+            const res = await state.executeAction('REVIEW_AI_PROMPT', {
+                coId: state.user.coId,
+                promptId: pid,
+                decision: 'ARCHIVE'
+            });
+            if (res && res.ok) {
+                this.notify("✅ Reporte devuelto archivado tras subsanación.", "success");
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo archivar el reporte en el servidor.'}`, "error");
+            }
         };
         if (this.confirmAction) {
             this.confirmAction("Archivar Reporte Devuelto", `¿Confirmas archivar el reporte rechazado de ${this.escapeHTML(p.role || '')} (${this.escapeHTML(p.tool || 'IA')})?`, doArchive);
@@ -1050,7 +1054,7 @@ Object.assign(ui, {
         }
     },
 
-    validateAIPrompt(pid, ok) {
+    async validateAIPrompt(pid, ok) {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.aiPrompts) return;
@@ -1062,13 +1066,18 @@ Object.assign(ui, {
 
         if (ok) {
             if (p.status === 'APROBADO') return;
-            p.status = 'APROBADO';
-            delete p.rejectReason;
-            p.updatedAt = Date.now();
-            ui.pushNotification(state.user.coId, p.role, `Tu reporte de uso de IA (${p.tool}) ha sido validado por Operaciones.`, 'success', { view: 'ailog', anchorId: 'ailog-section' });
-            this.notify("Reporte de IA validado y archivado.", "success");
-            state.save();
-            this.render();
+            if (this.acquireActionLock && !this.acquireActionLock('validate-ai-' + pid, 1500)) return;
+            const res = await state.executeAction('REVIEW_AI_PROMPT', {
+                coId: state.user.coId,
+                promptId: pid,
+                decision: 'VALIDATE'
+            });
+            if (res && res.ok) {
+                this.notify("Reporte de IA validado y archivado.", "success");
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo validar el reporte en el servidor.'}`, "error");
+            }
         } else {
             this.modalRejectAIPrompt(pid);
         }
@@ -1100,7 +1109,7 @@ Object.assign(ui, {
         this.showModal("Rechazar Reporte de Uso de IA", html, actions);
     },
 
-    confirmRejectAIPrompt(pid) {
+    async confirmRejectAIPrompt(pid) {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.aiPrompts) return;
@@ -1110,14 +1119,18 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('reject-ai-' + pid, 1500)) return;
         const sel = document.getElementById('reject-ai-reason');
         const reason = sel ? this.cleanInput(sel.value) : 'Falta verificación humana rigurosa';
-        p.status = 'RECHAZADO';
-        p.rejectReason = reason;
-        p.rejectedAt = Date.now();
-        p.updatedAt = Date.now();
-        ui.pushNotification(state.user.coId, p.role, `Tu reporte de uso de IA (${p.tool}) fue rechazado: "${reason}". Registra uno corregido en Bitácora IA.`, 'error', { view: 'ailog', anchorId: 'ailog-section' });
-        state.save();
-        this.closeModal();
-        this.notify("Reporte de IA rechazado con motivo tipificado.", "info");
-        this.render();
+        const res = await state.executeAction('REVIEW_AI_PROMPT', {
+            coId: state.user.coId,
+            promptId: pid,
+            decision: 'REJECT',
+            reason
+        });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify("Reporte de IA rechazado con motivo tipificado.", "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo rechazar el reporte en el servidor.'}`, "error");
+        }
     }
 });

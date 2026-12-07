@@ -4019,6 +4019,81 @@ const state = {
         }
     },
 
+    async executeSuggestionAction(actionName, payload = {}) {
+        const hadPendingSave = Boolean(this.syncTimer) || Boolean(this._hasUnsyncedChanges);
+        if (this.syncTimer) {
+            clearTimeout(this.syncTimer);
+            this.syncTimer = null;
+        }
+        if (this._activePushPromise) {
+            try { await this._activePushPromise; } catch (e) {}
+        }
+
+        const endpoint = '/api/suggestions/action';
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-Marsket-Auth': this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || ''
+        };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const token = auth.getSessionToken();
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ action: actionName, payload })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                if (this.isOfflineContained) this.setOfflineContainment(false);
+
+                if (Array.isArray(data.suggestionsToAlex)) {
+                    this.data.suggestionsToAlex = data.suggestionsToAlex;
+                } else if (data.suggestion && Array.isArray(this.data.suggestionsToAlex)) {
+                    this.data.suggestionsToAlex.unshift(data.suggestion);
+                }
+                if (Array.isArray(data.deletedSuggestionIds)) {
+                    this.data.deletedSuggestionIds = data.deletedSuggestionIds;
+                }
+                if (typeof this.applyPartialServerVersion === 'function') {
+                    this.applyPartialServerVersion(data.version, data.sharedUpdatedAt);
+                }
+                try {
+                    await this.fetchFromCloud(true);
+                } catch (_) {}
+                this.isCloudOnline = true;
+                if (hadPendingSave || this._hasUnsyncedChanges) {
+                    this.pushToCloud(true);
+                }
+                return { success: true, ok: true, data };
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                console.warn("[SUGGESTIONS_ACTION] Error devuelto por servidor:", errData);
+                return {
+                    success: false,
+                    ok: false,
+                    status: res.status,
+                    code: errData.error || '',
+                    error: errData.message || errData.error || res.statusText || ('HTTP ' + res.status)
+                };
+            }
+        } catch (err) {
+            console.error("[SUGGESTIONS_ACTION] Excepción de red:", err);
+            return { success: false, ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
     isDeliverableLocked(docKey, co) {
         if (this.user?.admin) return false;
         const comp = co || (this.data?.companies?.[this.user?.coId]);

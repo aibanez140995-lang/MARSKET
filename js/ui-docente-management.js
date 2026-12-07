@@ -2129,6 +2129,7 @@ Object.assign(ui, {
     },
 
     renderAdminInbox() {
+        const isCoord = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
         const suggestions = state.data.suggestionsToAlex || [];
         const isResolvedStatus = (s) => s.status === 'IMPLEMENTADO' || s.status === 'RESUELTO' || s.resolved === true;
         const activeSuggs = suggestions.filter(s => !isResolvedStatus(s));
@@ -2155,12 +2156,14 @@ Object.assign(ui, {
                         <span class="text-white font-bold uppercase break-words">${this.escapeHTML(sugg.author)}</span>
                     </div>
                     <div class="flex items-center gap-2">
+                        ${isCoord ? `
                         <select aria-label="Estado de sugerencia" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value)" class="min-h-[44px] bg-black border border-slate-700 text-white p-1.5 text-xs uppercase font-bold outline-none">
                             <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
                             <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
                             <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
                         </select>
-                        <button onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'), 'Eliminar', true)" aria-label="Eliminar sugerencia" class="min-h-[44px] min-w-[44px] text-mars-magenta hover:text-white font-bold px-2 border border-mars-magenta/40">X</button>
+                        <button onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'), 'Eliminar', true)" aria-label="Eliminar sugerencia" class="min-h-[44px] min-w-[44px] text-mars-magenta hover:text-white font-bold px-2 border border-mars-magenta/40">X</button>` : `
+                        <span class="text-[10px] uppercase font-bold px-2 py-1 bg-black border border-slate-700 text-slate-300">[${this.escapeHTML(status)}]</span>`}
                     </div>
                 </div>
                 <p class="text-slate-200 italic mb-2 bg-black/50 p-2 border border-slate-800 break-words">"${this.escapeHTML(sugg.text)}"</p>
@@ -2188,6 +2191,10 @@ Object.assign(ui, {
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xs bg-mars-yellow/15 border border-mars-yellow/50 text-mars-yellow px-2.5 py-1 font-bold font-mono">${activeSuggs.length} Activas</span>
                     <span class="text-xs text-slate-400 font-mono">/ ${suggestions.length} Total</span>
+                    ${isCoord ? `
+                    <button type="button" onclick="ui.confirmAction('Purgar Mensajes', '¿Deseas purgar permanentemente todos los mensajes resueltos o con más de 7 días del buzón?', () => ui.purgeResolvedSuggestions(), 'Purgar', true)" class="min-h-[44px] bg-red-950/40 border border-red-500 text-red-300 font-bold px-3 py-1.5 text-xs uppercase hover:bg-red-700 hover:text-white transition-all">
+                        🗑️ Purgar Resueltos / Antiguos
+                    </button>` : ''}
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 mb-4">
@@ -2244,8 +2251,7 @@ Object.assign(ui, {
         if (clean.length < 4) return this.notify("Código demasiado corto.", "warning");
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
-        const inputEl = document.getElementById(`co-code-input-${cid}`);
+        if (this.acquireActionLock && !this.acquireActionLock('co-code-' + cid, 1500)) return;
         if (inputEl) inputEl.disabled = true;
         try {
             const ok = await state.updateCompanyCode(cid, clean);
@@ -2264,7 +2270,7 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('co-code-regen-' + cid, 1500)) return;
         const newCode = state.generateCompanyCode(co.name);
         const btnEl = document.getElementById(`co-code-regen-${cid}`);
         if (btnEl) btnEl.disabled = true;
@@ -2286,7 +2292,7 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('role-pin-regen-' + cid + '-' + role, 1500)) return;
 
         const allRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
         const existingPins = allRoles.map(r => state.getRolePin(co, r)).filter(Boolean);
@@ -2321,7 +2327,7 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('co-pins-regen-' + cid, 1500)) return;
 
         const newPins = state.generateCompanyPins(co);
         const btnEl = document.getElementById(`co-pins-regen-${cid}`);
@@ -3225,10 +3231,9 @@ Object.assign(ui, {
         </div>`;
     },
 
-    sendHrWarningToDept(cid, dept, repId, confirmed = false) {
+    async sendHrWarningToDept(cid, dept, repId, confirmed = false) {
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const cleanDept = (dept || '').trim().split(/\s+/)[0].toUpperCase();
         const normalizedDept = cleanDept === 'OPERACIONES' ? 'OPERACIONES_IA' : cleanDept;
         const validDepts = ['CEO', 'FINANZAS', 'TECNICO', 'OPERACIONES_IA', 'MARKETING'];
@@ -3243,31 +3248,24 @@ Object.assign(ui, {
             );
         }
 
-        const rep = Array.isArray(co.inactivityReports) ? co.inactivityReports.find(r => r.id === repId) : null;
-        if (rep) {
-            rep.warnedAt = Date.now();
-            rep.updatedAt = Date.now();
+        if (this.acquireActionLock && !this.acquireActionLock('hr-warn-' + cid + '-' + repId, 1500)) return;
+        const res = await state.executeAction('WARN_HR_REPORT', {
+            coId: cid,
+            reportId: repId
+        });
+        if (res && res.ok) {
+            this.notify(`Aviso de participación enviado a ${targetRole} de ${co.name || cid}.`, "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo enviar el aviso confidencial HR.'}`, "error");
         }
-        co.updatedAt = Date.now();
-
-        this.pushNotification(
-            cid,
-            targetRole,
-            `Aviso del Claustro Docente (${state.user?.role || 'Profesorado'}): Se ha detectado retraso o falta de actividad en ${dept || targetRole}. Por favor, poned al día vuestras tareas de inmediato.`,
-            'warning',
-            { view: 'dashboard' }
-        );
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`Aviso de participación enviado a ${targetRole} de ${co.name || cid}.`, "success");
-        this.render();
     },
 
     resolveInactivityReport(cid, repId, confirmed = false) {
         return this.resolveHRReport(cid, repId, confirmed);
     },
 
-    resolveHRReport(cid, repId, confirmed = false) {
+    async resolveHRReport(cid, repId, confirmed = false) {
         const co = state.data.companies[cid];
         if (!co || !Array.isArray(co.inactivityReports)) return;
         const rep = co.inactivityReports.find(r => r.id === repId);
@@ -3282,15 +3280,17 @@ Object.assign(ui, {
             );
         }
 
-        const nowHrRes = Date.now();
-        rep.status = 'RESUELTO';
-        rep.resolvedAt = nowHrRes;
-        rep.updatedAt = nowHrRes;
-        co.updatedAt = nowHrRes;
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify("Aviso de participación cerrado por el Claustro.", "success");
-        this.render();
+        if (this.acquireActionLock && !this.acquireActionLock('hr-resolve-' + cid + '-' + repId, 1500)) return;
+        const res = await state.executeAction('RESOLVE_HR_REPORT', {
+            coId: cid,
+            reportId: repId
+        });
+        if (res && res.ok) {
+            this.notify("Aviso de participación cerrado por el Claustro.", "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo cerrar el aviso HR en el servidor.'}`, "error");
+        }
     },
 
     renderAdminCatalog() {
@@ -4148,7 +4148,6 @@ Object.assign(ui, {
     showCompanyLogins(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const s = co.loginStats || { totalLogins: 0, roles: {} };
         
         let html = `
@@ -4384,7 +4383,6 @@ Object.assign(ui, {
     modalVirtualSpend(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(co) : { gross: (co.ledger || []).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta) || 0), 0), sponsorReduction: 0, net: (co.ledger || []).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta) || 0), 0) };
         const isCostAdj = (l) => {
             if (!l || !(Number(l.delta) > 0)) return false;
@@ -4842,7 +4840,6 @@ Object.assign(ui, {
     promptRenameStartup(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         const html = `
             <p class="text-xs text-slate-300 mb-4 leading-relaxed uppercase">Modifica la denominación social oficial de esta startup forzosamente. El historial contable y rúbricas se mantendrán intactos.</p>
             <label for="rename-startup-input" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Nueva Denominación Social</label>
@@ -4862,7 +4859,7 @@ Object.assign(ui, {
 
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('rename-startup-' + cid, 1500)) return;
         const nowRen = Date.now();
         const oldName = co.name;
         co.name = newName;
@@ -4963,7 +4960,6 @@ Object.assign(ui, {
     modalAEEFine(cid, evalCtx = null) {
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
         this._pendingSanctionEvalCtx = (evalCtx && evalCtx.subject && evalCtx.critId) ? evalCtx : null;
         const agency = REGULATORY_AGENCIES[state.user.role] || "Agencia Reguladora Central";
         const evalBannerHtml = this._pendingSanctionEvalCtx ? `
@@ -5017,7 +5013,7 @@ Object.assign(ui, {
         this.showModal(`EXPEDIENTE DISCIPLINARIO: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
-    submitAEEFine(cid) {
+    async submitAEEFine(cid) {
         const elArticle = document.getElementById('aee-article');
         const elReason = document.getElementById('aee-reason');
         const elAmount = document.getElementById('aee-amount');
@@ -5036,76 +5032,27 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const evalCtx = this._pendingSanctionEvalCtx || null;
-        this._pendingSanctionEvalCtx = null;
-        const agency = REGULATORY_AGENCIES[state.user.role] || "Agencia Reguladora Central";
-
-        co.sanctions = co.sanctions || [];
-        co.crisisAlerts = co.crisisAlerts || [];
-
-        const nowFine = Date.now();
-        const sanctionObj = {
-            id: 'SANC-' + nowFine,
-            date: new Date().toLocaleString(),
-            agency: agency,
-            issuedBy: state.user?.role || 'DOCENTE',
-            article: article,
-            reason: reason,
-            amount: amount,
-            gradePenalty: gradePenalty,
+        const res = await state.executeAction('ISSUE_SANCTION', {
+            coId: cid,
+            article,
+            reason,
+            amount,
+            gradePenalty,
             subject: evalCtx?.subject || null,
             critId: evalCtx?.critId || null,
-            critName: evalCtx?.critName || null,
-            gradePenaltyApplied: false,
-            revoked: false,
-            withdrawalRequest: null,
-            updatedAt: nowFine
-        };
-
-        const concept = `[MULTA] ${agency} - ${article}`;
-        const tx = state.addToLedger(cid, concept, 'DOCENTE_AEE', amount);
-        if (tx && tx.id) sanctionObj.ledgerTxId = tx.id;
-
-        if (gradePenalty < 0 && evalCtx?.subject && evalCtx?.critId) {
-            const subjG = co.grades?.[evalCtx.subject];
-            const prevCritVal = subjG?.scores?.[evalCtx.critId];
-            if (prevCritVal !== undefined && prevCritVal !== null && prevCritVal !== '' && Number.isFinite(Number(prevCritVal))) {
-                const nextCritVal = Math.max(0, Math.round((Number(prevCritVal) + gradePenalty + Number.EPSILON) * 100) / 100);
-                subjG.scores[evalCtx.critId] = nextCritVal;
-                const cfgSubj = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[evalCtx.subject] : null;
-                if (cfgSubj && Array.isArray(cfgSubj.criteria)) {
-                    let wSum = 0, eW = 0;
-                    cfgSubj.criteria.forEach(c => {
-                        const v = subjG.scores[c.id];
-                        if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) {
-                            wSum += Number(v) * Number(c.weight || 0);
-                            eW += Number(c.weight || 0);
-                        }
-                    });
-                    subjG.final = eW > 0 ? Math.round((wSum + Number.EPSILON) * 100) / 100 : null;
-                }
-                subjG.updatedAt = nowFine;
-                sanctionObj.gradePenaltyApplied = true;
-            }
-        }
-
-        co.sanctions.unshift(sanctionObj);
-        co.crisisAlerts.unshift({ ...sanctionObj, read: false });
-        co.updatedAt = nowFine;
-
-        const penNotif = gradePenalty < 0 ? ` y ${gradePenalty.toFixed(2).replace('.', ',')} pt en ${evalCtx?.subject || 'entregable'}` : '';
-        ui.pushNotification(cid, 'CEO', `NUEVA SANCIÓN RECIBIDA (${amount} €v${penNotif}). Revisa la Ventanilla Legal urgentemente.`, 'error', {
-            view: 'orders',
-            modal: 'crisis',
-            crisisId: sanctionObj.id
+            critName: evalCtx?.critName || null
         });
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        this.closeModal();
-        this.notify(`⚖️ Sanción registrada (${amount} €v${penNotif}) para ${co.name}.`, "warning");
-        this.render();
-        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
-            this.renderRubricGraderOverlay();
+        if (res && res.ok) {
+            this._pendingSanctionEvalCtx = null;
+            const penNotif = gradePenalty < 0 ? ` y ${gradePenalty.toFixed(2).replace('.', ',')} pt en ${evalCtx?.subject || 'entregable'}` : '';
+            this.closeModal();
+            this.notify(`⚖️ Sanción registrada (${amount} €v${penNotif}) para ${co.name}.`, "warning");
+            this.render();
+            if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+                this.renderRubricGraderOverlay();
+            }
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo registrar la sanción en el servidor.'}`, "error");
         }
     },
 
@@ -5129,30 +5076,29 @@ Object.assign(ui, {
         this.showModal(`Solicitar Retirada de Sanción`, html, actions);
     },
 
-    confirmRequestSanctionWithdrawal(cid, sanctionId) {
+    async confirmRequestSanctionWithdrawal(cid, sanctionId) {
         const elReason = document.getElementById('sanc-withdraw-reason');
         const reason = elReason ? this.cleanInput(elReason.value) : '';
         if (!reason) return this.notify("Escribe un motivo para solicitar la retirada a Coordinación.", "warning");
         const co = state.data.companies?.[cid];
         const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
         if (!co || !s || s.revoked) return;
+        if (this.acquireActionLock && !this.acquireActionLock('req-sanc-wdr-' + sanctionId, 1500)) return;
 
-        const now = Date.now();
-        s.withdrawalRequest = {
-            status: 'PENDIENTE',
-            requestedBy: state.user?.role || 'DOCENTE',
-            reason,
-            requestedAt: now
-        };
-        s.updatedAt = now;
-        co.updatedAt = now;
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.closeModal();
-        this.notify("📩 Solicitud de retirada enviada a Coordinación.", "success");
-        this.render();
-        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
-            this.renderRubricGraderOverlay();
+        const res = await state.executeAction('REQUEST_SANCTION_WITHDRAWAL', {
+            coId: cid,
+            sanctionId,
+            reason
+        });
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify("📩 Solicitud de retirada enviada a Coordinación.", "success");
+            this.render();
+            if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+                this.renderRubricGraderOverlay();
+            }
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo enviar la solicitud de retirada.'}`, "error");
         }
     },
 
@@ -5182,80 +5128,45 @@ Object.assign(ui, {
         this.confirmAction('↩️ Retirar Sanción', msg, () => this.executeRevokeSanction(cid, sanctionId), 'Sí, Retirar Sanción');
     },
 
-    executeRevokeSanction(cid, sanctionId) {
+    async executeRevokeSanction(cid, sanctionId) {
         if (!this.checkCoordinatorAccess()) return;
         const co = state.data.companies?.[cid];
         const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
         if (!co || !s || s.revoked) return;
+        if (this.acquireActionLock && !this.acquireActionLock('revoke-sanc-' + sanctionId, 1500)) return;
 
-        const now = Date.now();
-        s.revoked = true;
-        s.revokedAt = now;
-        s.revokedBy = state.user?.role || 'COORD';
-        s.updatedAt = now;
-        if (s.withdrawalRequest && s.withdrawalRequest.status === 'PENDIENTE') {
-            s.withdrawalRequest.status = 'APROBADA';
-            s.withdrawalRequest.resolvedAt = now;
-            s.withdrawalRequest.resolvedBy = state.user?.role || 'COORD';
-        }
-        co.revokedSanctionIds = Array.isArray(co.revokedSanctionIds) ? co.revokedSanctionIds.map(String) : [];
-        if (!co.revokedSanctionIds.includes(String(s.id))) {
-            co.revokedSanctionIds.push(String(s.id));
-        }
-        co.crisisAlerts = (Array.isArray(co.crisisAlerts) ? co.crisisAlerts : []).filter(a => !a || String(a.id) !== String(s.id));
-
-        const refundAmt = Math.abs(Number(s.amount || 0));
-        if (refundAmt > 0 && !s.refundTxId) {
-            const refundId = 'REV-SANC-' + String(s.id);
-            const alreadyInLedger = (co.ledger || []).some(tx => tx && (String(tx.id) === refundId || String(tx.tx_id) === refundId));
-            if (!alreadyInLedger) {
-                const tx = state.addToLedger(cid, `[ANULACIÓN SANCIÓN] Reembolso ${s.article || s.id}`, 'DOCENTE_AEE', refundAmt);
-                if (tx) {
-                    tx.id = refundId;
-                    tx.tx_id = refundId;
-                }
+        const res = await state.executeAction('REVOKE_SANCTION', {
+            coId: cid,
+            sanctionId
+        });
+        if (res && res.ok) {
+            this.notify(`✅ Sanción retirada en ${co.name}.`, "success");
+            this.render();
+            if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+                this.renderRubricGraderOverlay();
             }
-            s.refundTxId = refundId;
-        }
-
-        const penPts = Number(s.gradePenalty || 0);
-        if (penPts < 0 && s.gradePenaltyApplied && s.subject && s.critId) {
-            const subjG = co.grades?.[s.subject];
-            const curVal = subjG?.scores?.[s.critId];
-            if (curVal !== undefined && curVal !== null && curVal !== '' && Number.isFinite(Number(curVal))) {
-                subjG.scores[s.critId] = Math.min(10, Math.round((Number(curVal) + Math.abs(penPts) + Number.EPSILON) * 100) / 100);
-                this._recalculateSubjectFinalGrade(co, s.subject);
-                subjG.updatedAt = now;
-            }
-            s.gradePenaltyApplied = false;
-        }
-
-        co.updatedAt = now;
-        ui.pushNotification(cid, 'CEO', `⚖️ Coordinación ha retirado una sanción (${s.article || 'Expediente'}).${refundAmt > 0 ? ` Reembolsados +${refundAmt.toFixed(2)} €v.` : ''}`, 'success', { view: 'finance' });
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`✅ Sanción retirada en ${co.name}.`, "success");
-        this.render();
-        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
-            this.renderRubricGraderOverlay();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo retirar la sanción en el servidor.'}`, "error");
         }
     },
 
-    rejectSanctionWithdrawal(cid, sanctionId) {
+    async rejectSanctionWithdrawal(cid, sanctionId) {
         if (!this.checkCoordinatorAccess()) return;
         const co = state.data.companies?.[cid];
         const s = (co?.sanctions || []).find(x => x && String(x.id) === String(sanctionId));
         if (!co || !s || !s.withdrawalRequest) return;
-        const now = Date.now();
-        s.withdrawalRequest.status = 'RECHAZADA';
-        s.withdrawalRequest.resolvedAt = now;
-        s.withdrawalRequest.resolvedBy = state.user?.role || 'COORD';
-        s.updatedAt = now;
-        co.updatedAt = now;
-        state.save(cid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify("Solicitud de retirada denegada. La sanción se mantiene activa.", "info");
-        this.render();
+        if (this.acquireActionLock && !this.acquireActionLock('reject-sanc-wdr-' + sanctionId, 1500)) return;
+
+        const res = await state.executeAction('REJECT_SANCTION_WITHDRAWAL', {
+            coId: cid,
+            sanctionId
+        });
+        if (res && res.ok) {
+            this.notify("Solicitud de retirada denegada. La sanción se mantiene activa.", "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo denegar la solicitud en el servidor.'}`, "error");
+        }
     },
 
     confirmRevokeContractPenalty(cid, txId) {
@@ -5267,20 +5178,18 @@ Object.assign(ui, {
         this.confirmAction(
             '↩️ Anular Penalización de Contrato',
             `¿Devolver +${refundAmt.toFixed(2)} €v a ${co.name} por "${tx.concept}"?`,
-            () => {
-                const refundId = 'REV-TX-' + String(txId);
-                if ((co.ledger || []).some(l => l && (String(l.id) === refundId || String(l.tx_id) === refundId))) return;
-                const revTx = state.addToLedger(cid, `[ANULACIÓN PENALIZACIÓN CONTRATO] ${tx.concept}`, 'CONTRATO_COMERCIAL', refundAmt);
-                if (revTx) {
-                    revTx.id = refundId;
-                    revTx.tx_id = refundId;
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('revoke-tx-' + txId, 1500)) return;
+                const res = await state.executeAction('REVOKE_CONTRACT_PENALTY', {
+                    coId: cid,
+                    txId
+                });
+                if (res && res.ok) {
+                    this.notify(`✅ Penalización de contrato anulada (+${refundAmt.toFixed(2)} €v).`, "success");
+                    this.render();
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo anular la penalización en el servidor.'}`, "error");
                 }
-                co.updatedAt = Date.now();
-                ui.pushNotification(cid, 'CEO', `⚖️ Coordinación ha anulado una penalización de contrato (+${refundAmt.toFixed(2)} €v reembolsados).`, 'success', { view: 'finance' });
-                state.save(cid);
-                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-                this.notify(`✅ Penalización de contrato anulada (+${refundAmt.toFixed(2)} €v).`, "success");
-                this.render();
             },
             'Sí, Devolver €v'
         );

@@ -981,7 +981,7 @@ Object.assign(ui, {
         this.showModal("Buzón HR Confidencial (Docente)", html, actions);
     },
 
-    submitInactivityReport() {
+    async submitInactivityReport() {
         if (!state.user) return;
         const elDept = document.getElementById('inactivity-dept');
         const elReason = document.getElementById('inactivity-reason');
@@ -990,10 +990,8 @@ Object.assign(ui, {
         
         const dept = elDept.value;
         const reason = this.cleanInput(elReason.value);
-        const effRole = this.getEffectiveRole();
-        const roleLabel = (state.user.role !== effRole) ? `${state.user.role} (${effRole})` : effRole;
-        if(!dept || !reason) return this.notify("Debes seleccionar un departamento y el motivo tipificado.", "warning");
-        if(dept === String(state.user.role || '').toUpperCase()) return this.notify("No puedes reportarte a ti mismo.", "warning");
+        if (!dept || !reason) return this.notify("Debes seleccionar un departamento y el motivo tipificado.", "warning");
+        if (dept === String(state.user.role || '').toUpperCase()) return this.notify("No puedes reportarte a ti mismo.", "warning");
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el expediente HR (DOC_2)' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
@@ -1003,28 +1001,20 @@ Object.assign(ui, {
         
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
-        co.inactivityReports = co.inactivityReports || [];
-        
-        const nowHrTs = Date.now();
-        co.inactivityReports.unshift({
-            id: 'REP-' + nowHrTs,
+
+        const res = await state.executeAction('SUBMIT_HR_REPORT', {
+            coId: state.user.coId,
             reportedDept: dept,
-            reportingRole: roleLabel,
-            reason: reason,
-            driveUrl: driveUrl,
-            timestamp: nowHrTs,
-            createdAt: nowHrTs,
-            date: new Date(nowHrTs).toLocaleString(),
-            status: 'PENDIENTE'
+            reason,
+            driveUrl
         });
-        
-        const coNameLabel = co.name || state.user.coId;
-        ui.pushNotification('ADMIN', 'ALL', `⚠️ [HR Confidencial · ${coNameLabel}] ${roleLabel} ha emitido un reporte de bloqueo/inactividad en ${dept} (DOC_2).`, 'warning', { view: 'hr', coId: state.user.coId });
-        
-        state.save();
-        this.closeModal();
-        this.notify("✅ Reporte confidencial enviado exclusivamente al Claustro Docente.", "success");
-        this.render();
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify("✅ Reporte confidencial enviado exclusivamente al Claustro Docente.", "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo enviar el reporte confidencial HR.'}`, "error");
+        }
     },
 
     modalProposeGovernanceMotion() {

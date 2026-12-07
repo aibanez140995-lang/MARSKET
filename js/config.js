@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.126) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.127) ---
 
-const APP_VERSION = "2.0.126";
+const APP_VERSION = "2.0.127";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.127",
+      date: "2026-12-07",
+      title: "Bloque B — Endpoints Atómicos de Sanciones, Buzón, Bitácora IA y HR Confidencial",
+      highlights: [
+        { type: "SANCIONES & CONTRATOS", text: "Las multas AEE (con o sin penalización de nota en rúbrica), solicitudes de retirada, revocaciones con reembolso idempotente (REV-SANC- / REV-TX-) y anulaciones de penalizaciones de contrato ahora se procesan en el servidor de forma atómica sin riesgo de sobrescrituras ni bloqueos cruzados." },
+        { type: "BUZÓN DE CONSULTAS", text: "Nuevo endpoint atómico para enviar, cambiar de estado, borrar y purgar consultas del buzón (/api/suggestions/action), corrigiendo el parseo de fechas españolas (DD/MM/YYYY), asignando IDs deterministas a mensajes antiguos, añadiendo botón de purga en el panel de Coordinación y restringiendo la gestión a Coordinación." },
+        { type: "BITÁCORA IA (OPERACIONES)", text: "Validar, rechazar o archivar registros de Bitácora IA se ejecuta de forma atómica en el servidor (REVIEW_AI_PROMPT), evitando pérdidas silenciosas por la protección de estado y bloqueando modificaciones sobre registros anulados por docentes." },
+        { type: "HR CONFIDENCIAL (DOC_2)", text: "Los reportes de bloqueo/inactividad, avisos anónimos de tutoría y cierres del Claustro operan atómicamente en servidor manteniendo el secreto Zero-PII frente a alumnos y CEO." }
+      ]
+    },
     {
       version: "2.0.126",
       date: "2026-12-07",

@@ -1098,55 +1098,48 @@ Object.assign(ui, {
         this.render();
     },
 
-    updateSuggestionStatus(suggId, newStatus) {
-        state.data.suggestionsToAlex = state.data.suggestionsToAlex || [];
-        const s = state.data.suggestionsToAlex.find(x => x.id === suggId);
-        if (s) {
-            s.status = newStatus;
-            s.updatedAt = Date.now();
-            state.save();
-            this.render();
+    async updateSuggestionStatus(suggId, newStatus) {
+        if (!state.user || !String(state.user.role || '').startsWith('COORD')) {
+            return this.notify("Solo Coordinación puede cambiar el estado de consultas del buzón.", "warning");
         }
-    },
-
-    deleteSuggestion(suggId) {
-        state.data.suggestionsToAlex = state.data.suggestionsToAlex || [];
-        state.data.deletedSuggestionIds = state.data.deletedSuggestionIds || [];
-        if (suggId && !state.data.deletedSuggestionIds.includes(String(suggId))) {
-            state.data.deletedSuggestionIds.push(String(suggId));
+        if (this.acquireActionLock && !this.acquireActionLock('sugg-status-' + suggId, 800)) return;
+        const res = await state.executeSuggestionAction('UPDATE_SUGGESTION_STATUS', { id: suggId, status: newStatus });
+        if (!res || !res.ok) {
+            this.notify(`❌ ${res?.error || 'No se pudo actualizar el estado en el servidor.'}`, "error");
         }
-        state.data.suggestionsToAlex = state.data.suggestionsToAlex.filter(x => String(x.id) !== String(suggId));
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.render();
     },
 
-    purgeResolvedSuggestions() {
-        state.data.suggestionsToAlex = state.data.suggestionsToAlex || [];
-        state.data.deletedSuggestionIds = state.data.deletedSuggestionIds || [];
-        const isResolvedStatus = (s) => s.status === 'IMPLEMENTADO' || s.status === 'RESUELTO' || s.resolved === true;
-        const now = Date.now();
-        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-        const isOlderThan7Days = (s) => {
-            const time = s.timestamp || (s.date ? new Date(s.date).getTime() : 0);
-            return time > 0 && (now - time) > SEVEN_DAYS_MS;
-        };
-
-        const toPurge = state.data.suggestionsToAlex.filter(s => isResolvedStatus(s) || isOlderThan7Days(s));
-        if (toPurge.length === 0) {
-            return this.notify("No hay mensajes resueltos o con más de 7 días para purgar.", "info");
+    async deleteSuggestion(suggId) {
+        if (!state.user || !String(state.user.role || '').startsWith('COORD')) {
+            return this.notify("Solo Coordinación puede eliminar consultas del buzón.", "warning");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('sugg-del-' + suggId, 1200)) return;
+        const res = await state.executeSuggestionAction('DELETE_SUGGESTION', { id: suggId });
+        if (res && res.ok) {
+            this.notify("🗑️ Consulta eliminada permanentemente del buzón.", "success");
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo eliminar la consulta en el servidor.'}`, "error");
+        }
+        this.render();
+    },
 
-        toPurge.forEach(s => {
-            if (s && s.id && !state.data.deletedSuggestionIds.includes(String(s.id))) {
-                state.data.deletedSuggestionIds.push(String(s.id));
+    async purgeResolvedSuggestions() {
+        if (!state.user || !String(state.user.role || '').startsWith('COORD')) {
+            return this.notify("Solo Coordinación puede purgar el buzón.", "warning");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('sugg-purge', 1500)) return;
+        const res = await state.executeSuggestionAction('PURGE_SUGGESTIONS', {});
+        if (res && res.ok) {
+            const count = Number(res.data?.purgedCount || 0);
+            if (count === 0) {
+                this.notify("No hay mensajes resueltos o con más de 7 días para purgar.", "info");
+            } else {
+                this.notify(`🗑️ Se han purgado permanentemente ${count} mensajes del buzón.`, "success");
             }
-        });
-
-        state.data.suggestionsToAlex = state.data.suggestionsToAlex.filter(s => !isResolvedStatus(s) && !isOlderThan7Days(s));
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`🗑️ Se han purgado permanentemente ${toPurge.length} mensajes del buzón.`, "success");
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo purgar el buzón en el servidor.'}`, "error");
+        }
         this.render();
     },
 

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.126
+// Versión: v2.0.127
 
 declare(strict_types=1);
 
@@ -1364,8 +1364,112 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             }));
         }
     }
+    if (isset($state['suggestionsToAlex']) && is_array($state['suggestionsToAlex'])) {
+        $state['suggestionsToAlex'] = array_values(array_map('normalizeSuggestionItemServer', array_filter($state['suggestionsToAlex'], 'is_array')));
+    }
     unset($state['officialNews']);
     return $state;
+}
+
+function recalculateSubjectFinalGradeServer(array &$co, string $subject): void {
+    $weightsMap = [
+        'FYQ' => ['c1' => 0.10, 'c_ws' => 0.10, 'c2' => 0.30, 'c3' => 0.30, 'c4' => 0.10, 'c5' => 0.10],
+        'ECO' => ['c2' => 0.25, 'c4' => 0.25, 'c3' => 0.25, 'c5' => 0.25],
+        'LYE' => ['c1' => 0.10, 'c2' => 0.10, 'c3' => 0.25, 'c4' => 0.15, 'c5' => 0.10, 'c6' => 0.10, 'c7' => 0.20],
+        'LEN' => ['c1' => 0.50, 'c2' => 0.40, 'c3' => 0.025, 'c4' => 0.025, 'c5' => 0.025, 'c6' => 0.025],
+        'MAT' => ['c1' => 0.25, 'c2' => 0.25, 'c3' => 0.25, 'c4' => 0.25],
+        'ING' => ['c1' => 0.70, 'c2' => 0.30]
+    ];
+    if (!isset($weightsMap[$subject]) || !isset($co['grades'][$subject]) || !is_array($co['grades'][$subject])) {
+        return;
+    }
+    $scores = is_array($co['grades'][$subject]['scores'] ?? null) ? $co['grades'][$subject]['scores'] : [];
+    $wSum = 0.0;
+    $eW = 0.0;
+    foreach ($weightsMap[$subject] as $critId => $weight) {
+        if (!array_key_exists($critId, $scores)) continue;
+        $val = $scores[$critId];
+        if ($val === '' || $val === null || !is_numeric($val)) continue;
+        $num = (float)$val;
+        if (!is_finite($num)) continue;
+        $wSum += $num * (float)$weight;
+        $eW += (float)$weight;
+    }
+    $co['grades'][$subject]['final'] = $eW > 0.0 ? round($wSum, 2) : null;
+}
+
+function normalizeSuggestionItemServer(array $s): array {
+    $id = trim((string)($s['id'] ?? ''));
+    if ($id === '') {
+        $seed = ((string)($s['author'] ?? '')) . '|' . ((string)($s['date'] ?? '')) . '|' . ((string)($s['text'] ?? ''));
+        $s['id'] = 'SUG-LEGACY-' . substr(sha1($seed), 0, 12);
+    } else {
+        $s['id'] = $id;
+    }
+    return $s;
+}
+
+function parseSuggestionTimestampMsServer(array $s): int {
+    foreach (['timestamp', 'createdAt'] as $k) {
+        if (isset($s[$k]) && is_numeric($s[$k])) {
+            $num = (float)$s[$k];
+            if ($num > 0) {
+                return ($num < 100000000000.0) ? (int)round($num * 1000) : (int)round($num);
+            }
+        }
+    }
+    $dateStr = trim((string)($s['date'] ?? ''));
+    if ($dateStr === '') return 0;
+    $tz = new \DateTimeZone('Europe/Madrid');
+    if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/', $dateStr, $m)) {
+        $day = (int)$m[1];
+        $month = (int)$m[2];
+        $year = (int)$m[3];
+        $hour = isset($m[4]) ? (int)$m[4] : 0;
+        $min = isset($m[5]) ? (int)$m[5] : 0;
+        $sec = isset($m[6]) ? (int)$m[6] : 0;
+        if (checkdate($month, $day, $year)) {
+            $dtStr = sprintf('%04d-%02d-%02d %02d:%02d:%02d', $year, $month, $day, min(23, $hour), min(59, $min), min(59, $sec));
+            try {
+                $dt = new \DateTimeImmutable($dtStr, $tz);
+                return $dt->getTimestamp() * 1000;
+            } catch (\Throwable $e) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}/', $dateStr)) {
+        try {
+            $dt = new \DateTimeImmutable($dateStr, $tz);
+            return $dt->getTimestamp() * 1000;
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+function isValidDriveUrlServer(string $url): bool {
+    $clean = trim($url);
+    if ($clean === '' || strlen($clean) > 1500) return false;
+    return (bool)preg_match('#^https://((drive|docs|sheets|slides)\.google\.com/|forms\.gle/)#i', $clean);
+}
+
+function pushCompanyNotificationServer(array &$co, string $role, string $message, string $type, int $now, ?array $target = null): void {
+    $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+    array_unshift($co['notifications'], [
+        'id' => 'NOTIF-' . $now . '-' . bin2hex(random_bytes(2)),
+        'role' => $role,
+        'message' => $message,
+        'type' => $type,
+        'date' => date('d/m/Y, H:i:s'),
+        'timestamp' => $now,
+        'updatedAt' => $now,
+        'read' => false,
+        'target' => $target
+    ]);
+    $co['notifications'] = array_slice($co['notifications'], 0, 150);
 }
 
 function ensureMarketingTariffsInState(array &$state): bool {
@@ -2172,6 +2276,234 @@ try {
             'configUpdatedAt' => $nowMs,
             'sharedUpdatedAt' => $nowMs
         ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0c2. ENDPOINT ATÓMICO: POST /api/suggestions/action (Buzón de Consultas - v2.0.127)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'suggestions/action') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        $isCoordSugg = !empty($auth['isCoordinator']);
+        $isTeacherSugg = !empty($auth['authorized']);
+        $isStudentSugg = !empty($auth['isStudent']) && empty($auth['isVip']);
+        if (!$isTeacherSugg && !$isStudentSugg) {
+            http_response_code(403);
+            echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Sesión no autorizada para operar el buzón.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $body = json_decode((string)$rawInput, true);
+        if (!is_array($body) || empty($body['action'])) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_PAYLOAD', 'message' => 'Falta action en el buzón.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $suggAction = strtoupper(trim((string)$body['action']));
+        $inner = (isset($body['payload']) && is_array($body['payload'])) ? $body['payload'] : $body;
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+
+        $rawSuggs = is_array($currentState['suggestionsToAlex'] ?? null) ? $currentState['suggestionsToAlex'] : [];
+        $currentState['suggestionsToAlex'] = array_values(array_map('normalizeSuggestionItemServer', array_filter($rawSuggs, 'is_array')));
+        $rawDelIds = is_array($currentState['deletedSuggestionIds'] ?? null) ? $currentState['deletedSuggestionIds'] : [];
+        $currentState['deletedSuggestionIds'] = array_values(array_unique(array_filter(array_map('strval', $rawDelIds), function ($v) { return $v !== ''; })));
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $respPayload = [
+            'ok' => true,
+            'success' => true,
+            'action' => $suggAction
+        ];
+
+        switch ($suggAction) {
+            case 'SUBMIT_SUGGESTION':
+                $cat = strtoupper(trim((string)($inner['category'] ?? 'MEJORA')));
+                if (!in_array($cat, ['BUG', 'MEJORA', 'REGLAS'], true)) $cat = 'MEJORA';
+                $text = trim((string)($inner['text'] ?? ''));
+                $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+
+                if (!$isTeacherSugg) {
+                    if ($text === '' || mb_strlen($text, 'UTF-8') > 240) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_SUGGESTION_TOPIC', 'message' => 'Debes seleccionar un motivo tipificado válido.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar un enlace válido de Google Drive o Docs.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                } else {
+                    if (mb_strlen($text, 'UTF-8') < 5 || mb_strlen($text, 'UTF-8') > 1200) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_SUGGESTION_TEXT', 'message' => 'El mensaje docente debe tener entre 5 y 1200 caracteres.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if ($driveUrl !== '' && !isValidDriveUrlServer($driveUrl)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'El enlace de Google Drive no tiene un formato válido.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+
+                if ($isTeacherSugg) {
+                    $sCoId = 'DOCENTE';
+                    $author = strtoupper(trim((string)($auth['role'] ?? 'DOCENTE'))) . ' (CLAUSTRO DOCENTE)';
+                } else {
+                    $sCoId = (string)($auth['coId'] ?? '');
+                    $coName = (string)($currentState['companies'][$sCoId]['name'] ?? 'STARTUP');
+                    $author = strtoupper(trim((string)($auth['role'] ?? 'ALUMNO'))) . ' (' . $coName . ')';
+                }
+
+                $newSugg = [
+                    'id' => 'SUG-' . $nowMs . '-' . bin2hex(random_bytes(2)),
+                    'coId' => $sCoId,
+                    'category' => $cat,
+                    'status' => 'RECIBIDO',
+                    'author' => $author,
+                    'text' => $text,
+                    'driveUrl' => $driveUrl,
+                    'timestamp' => $nowMs,
+                    'createdAt' => $nowMs,
+                    'updatedAt' => $nowMs,
+                    'date' => date('d/m/Y, H:i:s')
+                ];
+                array_unshift($currentState['suggestionsToAlex'], $newSugg);
+                $respPayload['suggestion'] = $newSugg;
+                break;
+
+            case 'UPDATE_SUGGESTION_STATUS':
+                if (!$isCoordSugg) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede cambiar el estado de consultas del buzón.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $suggId = trim((string)($inner['id'] ?? $inner['suggId'] ?? ''));
+                $newStatus = strtoupper(trim((string)($inner['status'] ?? '')));
+                if ($suggId === '' || !in_array($newStatus, ['RECIBIDO', 'EN_REVISION', 'IMPLEMENTADO'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_SUGGESTION_STATUS', 'message' => 'ID o estado de sugerencia no válido.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $foundSugg = false;
+                foreach ($currentState['suggestionsToAlex'] as &$sRef) {
+                    if ((string)($sRef['id'] ?? '') === $suggId) {
+                        $sRef['status'] = $newStatus;
+                        $sRef['updatedAt'] = max($nowMs, (int)($sRef['updatedAt'] ?? 0) + 1);
+                        $foundSugg = true;
+                        break;
+                    }
+                }
+                unset($sRef);
+                if (!$foundSugg) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'SUGGESTION_NOT_FOUND', 'message' => 'La consulta ya no existe en el buzón.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                break;
+
+            case 'DELETE_SUGGESTION':
+                if (!$isCoordSugg) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede eliminar consultas del buzón.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $suggId = trim((string)($inner['id'] ?? $inner['suggId'] ?? ''));
+                if ($suggId === '') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'MISSING_SUGGESTION_ID']);
+                    exit;
+                }
+                if (!in_array($suggId, $currentState['deletedSuggestionIds'], true)) {
+                    $currentState['deletedSuggestionIds'][] = $suggId;
+                }
+                $currentState['suggestionsToAlex'] = array_values(array_filter($currentState['suggestionsToAlex'], function ($s) use ($suggId) {
+                    return (string)($s['id'] ?? '') !== $suggId;
+                }));
+                break;
+
+            case 'PURGE_SUGGESTIONS':
+                if (!$isCoordSugg) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede purgar el buzón.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $sevenDaysMs = 7 * 86400 * 1000;
+                $kept = [];
+                $purgedCount = 0;
+                foreach ($currentState['suggestionsToAlex'] as $sg) {
+                    $sgStatus = strtoupper(trim((string)($sg['status'] ?? '')));
+                    $isResolved = in_array($sgStatus, ['IMPLEMENTADO', 'RESUELTO'], true) || !empty($sg['resolved']);
+                    $sgTs = parseSuggestionTimestampMsServer($sg);
+                    $isOlder7d = ($sgTs > 0 && ($nowMs - $sgTs) > $sevenDaysMs);
+                    if ($isResolved || $isOlder7d) {
+                        $sgId = (string)($sg['id'] ?? '');
+                        if ($sgId !== '' && !in_array($sgId, $currentState['deletedSuggestionIds'], true)) {
+                            $currentState['deletedSuggestionIds'][] = $sgId;
+                        }
+                        $purgedCount++;
+                    } else {
+                        $kept[] = $sg;
+                    }
+                }
+                $currentState['suggestionsToAlex'] = $kept;
+                $respPayload['purgedCount'] = $purgedCount;
+                break;
+
+            default:
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'UNKNOWN_SUGGESTION_ACTION', 'action' => $suggAction], JSON_UNESCAPED_UNICODE);
+                exit;
+        }
+
+        stripDangerousUrlsRecursive($currentState['suggestionsToAlex']);
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => $jsonString]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
+        syncStateMeta($pdo, $currentState);
+        commitTx($pdo);
+
+        $respPayload['version'] = $currentState['version'];
+        $respPayload['sharedUpdatedAt'] = $nowMs;
+        if ($isCoordSugg && $suggAction !== 'SUBMIT_SUGGESTION') {
+            $respPayload['suggestionsToAlex'] = $currentState['suggestionsToAlex'];
+            $respPayload['deletedSuggestionIds'] = $currentState['deletedSuggestionIds'];
+        }
+
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode($respPayload, JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -8693,6 +9025,563 @@ try {
                 }
                 break;
 
+            case 'ISSUE_SANCTION':
+                if (!$isTeacherAdmin) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede emitir sanciones.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? '')));
+                $amount = (float)($inner['amount'] ?? 0);
+                if (!in_array($amount, [-10.0, -100.0, -200.0], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_SANCTION_AMOUNT', 'message' => 'Cuantía de sanción no permitida.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $article = trim((string)($inner['article'] ?? ''));
+                $reason = trim((string)($inner['reason'] ?? ''));
+                if ($article === '' || $reason === '') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'MISSING_SANCTION_FIELDS', 'message' => 'El artículo y el dictamen del inspector son obligatorios.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $rawPenalty = (float)($inner['gradePenalty'] ?? 0);
+                $gradePenalty = in_array($rawPenalty, [-0.25, -0.5, -1.0], true) ? $rawPenalty : 0.0;
+                $sSubj = strtoupper(trim((string)($inner['subject'] ?? '')));
+                $sCritId = trim((string)($inner['critId'] ?? ''));
+                $sCritName = trim((string)($inner['critName'] ?? ''));
+
+                if ($gradePenalty < 0.0 && $sSubj !== '') {
+                    if (!in_array($sSubj, ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'], true)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_SUBJECT', 'message' => 'Asignatura no válida para penalización académica.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if (!$isCoord && $actorRole !== 'DOCENTE' && $actorRole !== $sSubj) {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'SUBJECT_FORBIDDEN', 'message' => 'No tienes permisos para penalizar la nota de esta asignatura.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+
+                $regAgencies = [
+                    'FYQ' => 'Agencia Estatal de Seguridad Aérea (AESA)',
+                    'ECO' => 'Ministerio de Hacienda',
+                    'LYE' => 'Comisión Nacional de los Mercados y la Competencia (CNMC)',
+                    'LEN' => 'Ministerio de Justicia',
+                    'ING' => 'Asuntos Internos',
+                    'MAT' => 'Agencia Espacial Española (AEE)',
+                    'COORD_MARIO' => 'Tribunal Supremo de la AEE',
+                    'COORD_ALEX' => 'Tribunal Supremo de la AEE'
+                ];
+                $agency = $regAgencies[$actorRole] ?? 'Agencia Reguladora Central';
+
+                $co['sanctions'] = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+                $co['crisisAlerts'] = is_array($co['crisisAlerts'] ?? null) ? $co['crisisAlerts'] : [];
+                $sancId = 'SANC-' . $now;
+                $txId = 'TX-' . $sancId;
+
+                array_unshift($co['ledger'], [
+                    'id' => $txId,
+                    'tx_id' => $txId,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'concept' => "[MULTA] {$agency} - {$article}",
+                    'dept' => 'DOCENTE_AEE',
+                    'delta' => $amount,
+                    'timestamp' => $now,
+                    'updatedAt' => $now,
+                    'final' => 0
+                ]);
+                $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
+
+                $sanctionObj = [
+                    'id' => $sancId,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'timestamp' => $now,
+                    'createdAt' => $now,
+                    'agency' => $agency,
+                    'issuedBy' => ($actorRole !== '' ? $actorRole : 'DOCENTE'),
+                    'article' => $article,
+                    'reason' => $reason,
+                    'amount' => $amount,
+                    'gradePenalty' => $gradePenalty,
+                    'subject' => ($sSubj !== '' ? $sSubj : null),
+                    'critId' => ($sCritId !== '' ? $sCritId : null),
+                    'critName' => ($sCritName !== '' ? $sCritName : null),
+                    'gradePenaltyApplied' => false,
+                    'revoked' => false,
+                    'withdrawalRequest' => null,
+                    'ledgerTxId' => $txId,
+                    'updatedAt' => $now
+                ];
+
+                if ($gradePenalty < 0.0 && $sSubj !== '' && $sCritId !== '') {
+                    $prevCritVal = $co['grades'][$sSubj]['scores'][$sCritId] ?? null;
+                    if ($prevCritVal !== null && $prevCritVal !== '' && is_numeric($prevCritVal)) {
+                        $nextCritVal = max(0.0, round((float)$prevCritVal + $gradePenalty, 2));
+                        $co['grades'][$sSubj]['scores'][$sCritId] = $nextCritVal;
+                        recalculateSubjectFinalGradeServer($co, $sSubj);
+                        $prevSubjTs = (int)($co['grades'][$sSubj]['updatedAt'] ?? 0);
+                        $co['grades'][$sSubj]['updatedAt'] = max($now, $prevSubjTs + 1);
+                        $sanctionObj['gradePenaltyApplied'] = true;
+                    }
+                }
+
+                array_unshift($co['sanctions'], $sanctionObj);
+                array_unshift($co['crisisAlerts'], array_merge($sanctionObj, ['read' => false]));
+                $penNotif = $gradePenalty < 0.0
+                    ? (' y ' . str_replace('.', ',', number_format($gradePenalty, 2, '.', '')) . ' pt en ' . ($sSubj !== '' ? $sSubj : 'entregable'))
+                    : '';
+                pushCompanyNotificationServer(
+                    $co,
+                    'CEO',
+                    "NUEVA SANCIÓN RECIBIDA ({$amount} €v{$penNotif}). Revisa la Ventanilla Legal urgentemente.",
+                    'error',
+                    $now,
+                    ['view' => 'orders', 'modal' => 'crisis', 'crisisId' => $sancId]
+                );
+                break;
+
+            case 'REQUEST_SANCTION_WITHDRAWAL':
+                if (!$isTeacherAdmin) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede solicitar la retirada de sanciones.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? '')));
+                $sancId = trim((string)($inner['sanctionId'] ?? $inner['id'] ?? ''));
+                $reason = trim((string)($inner['reason'] ?? ''));
+                if ($sancId === '' || $reason === '') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'MISSING_WITHDRAWAL_FIELDS', 'message' => 'El motivo de retirada es obligatorio.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $co['sanctions'] = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+                $foundSanc = false;
+                foreach ($co['sanctions'] as &$sRef) {
+                    if (is_array($sRef) && (string)($sRef['id'] ?? '') === $sancId) {
+                        if (!empty($sRef['revoked'])) {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'SANCTION_ALREADY_REVOKED', 'message' => 'Esta sanción ya fue retirada.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $sRef['withdrawalRequest'] = [
+                            'status' => 'PENDIENTE',
+                            'reason' => $reason,
+                            'requestedBy' => ($actorRole !== '' ? $actorRole : 'DOCENTE'),
+                            'requestedAt' => $now,
+                            'date' => date('d/m/Y, H:i:s')
+                        ];
+                        $sRef['updatedAt'] = max($now, (int)($sRef['updatedAt'] ?? 0) + 1);
+                        $foundSanc = true;
+                        break;
+                    }
+                }
+                unset($sRef);
+                if (!$foundSanc) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'SANCTION_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
+            case 'REVOKE_SANCTION':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede retirar sanciones definitivamente.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? 'COORD')));
+                $sancId = trim((string)($inner['sanctionId'] ?? $inner['id'] ?? ''));
+                $co['sanctions'] = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+                $co['revokedSanctionIds'] = is_array($co['revokedSanctionIds'] ?? null) ? array_values(array_map('strval', $co['revokedSanctionIds'])) : [];
+                $co['crisisAlerts'] = is_array($co['crisisAlerts'] ?? null) ? $co['crisisAlerts'] : [];
+
+                $foundSanc = false;
+                foreach ($co['sanctions'] as &$sRef) {
+                    if (!is_array($sRef) || (string)($sRef['id'] ?? '') !== $sancId) continue;
+                    $foundSanc = true;
+                    if (!empty($sRef['revoked'])) {
+                        break;
+                    }
+                    $sRef['revoked'] = true;
+                    $sRef['revokedAt'] = $now;
+                    $sRef['revokedBy'] = ($actorRole !== '' ? $actorRole : 'COORD');
+                    $sRef['updatedAt'] = max($now, (int)($sRef['updatedAt'] ?? 0) + 1);
+                    if (is_array($sRef['withdrawalRequest'] ?? null) && strtoupper((string)($sRef['withdrawalRequest']['status'] ?? '')) === 'PENDIENTE') {
+                        $sRef['withdrawalRequest']['status'] = 'APROBADA';
+                        $sRef['withdrawalRequest']['resolvedAt'] = $now;
+                        $sRef['withdrawalRequest']['resolvedBy'] = ($actorRole !== '' ? $actorRole : 'COORD');
+                    }
+                    if (!in_array((string)$sRef['id'], $co['revokedSanctionIds'], true)) {
+                        $co['revokedSanctionIds'][] = (string)$sRef['id'];
+                    }
+                    $co['crisisAlerts'] = array_values(array_filter($co['crisisAlerts'], function ($a) use ($sancId) {
+                        return is_array($a) && (string)($a['id'] ?? '') !== $sancId;
+                    }));
+
+                    $refundAmt = abs((float)($sRef['amount'] ?? 0));
+                    if ($refundAmt > 0.0 && empty($sRef['refundTxId'])) {
+                        $refundId = 'REV-SANC-' . (string)$sRef['id'];
+                        $alreadyInLedger = false;
+                        foreach ($co['ledger'] as $lTx) {
+                            if (is_array($lTx) && ((string)($lTx['id'] ?? '') === $refundId || (string)($lTx['tx_id'] ?? '') === $refundId)) {
+                                $alreadyInLedger = true;
+                                break;
+                            }
+                        }
+                        if (!$alreadyInLedger) {
+                            $artTxt = (string)($sRef['article'] ?? $sRef['id']);
+                            array_unshift($co['ledger'], [
+                                'id' => $refundId,
+                                'tx_id' => $refundId,
+                                'date' => date('d/m/Y, H:i:s'),
+                                'concept' => "[ANULACIÓN SANCIÓN] Reembolso {$artTxt}",
+                                'dept' => 'DOCENTE_AEE',
+                                'delta' => $refundAmt,
+                                'timestamp' => $now,
+                                'updatedAt' => $now,
+                                'final' => 0
+                            ]);
+                            $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
+                        }
+                        $sRef['refundTxId'] = $refundId;
+                    }
+
+                    $penPts = (float)($sRef['gradePenalty'] ?? 0);
+                    $sSubj = strtoupper(trim((string)($sRef['subject'] ?? '')));
+                    $sCritId = trim((string)($sRef['critId'] ?? ''));
+                    if ($penPts < 0.0 && !empty($sRef['gradePenaltyApplied']) && $sSubj !== '' && $sCritId !== '') {
+                        $curVal = $co['grades'][$sSubj]['scores'][$sCritId] ?? null;
+                        if ($curVal !== null && $curVal !== '' && is_numeric($curVal)) {
+                            $co['grades'][$sSubj]['scores'][$sCritId] = min(10.0, round((float)$curVal + abs($penPts), 2));
+                            recalculateSubjectFinalGradeServer($co, $sSubj);
+                            $prevSubjTs = (int)($co['grades'][$sSubj]['updatedAt'] ?? 0);
+                            $co['grades'][$sSubj]['updatedAt'] = max($now, $prevSubjTs + 1);
+                        }
+                        $sRef['gradePenaltyApplied'] = false;
+                    }
+
+                    $artLabel = (string)($sRef['article'] ?? 'Expediente');
+                    $refundMsg = $refundAmt > 0.0 ? (' Reembolsados +' . number_format($refundAmt, 2, '.', '') . ' €v.') : '';
+                    pushCompanyNotificationServer(
+                        $co,
+                        'CEO',
+                        "⚖️ Coordinación ha retirado una sanción ({$artLabel}).{$refundMsg}",
+                        'success',
+                        $now,
+                        ['view' => 'finance']
+                    );
+                    break;
+                }
+                unset($sRef);
+                if (!$foundSanc) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'SANCTION_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
+            case 'REJECT_SANCTION_WITHDRAWAL':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede denegar solicitudes de retirada.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? 'COORD')));
+                $sancId = trim((string)($inner['sanctionId'] ?? $inner['id'] ?? ''));
+                $co['sanctions'] = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+                $foundSanc = false;
+                foreach ($co['sanctions'] as &$sRef) {
+                    if (is_array($sRef) && (string)($sRef['id'] ?? '') === $sancId && is_array($sRef['withdrawalRequest'] ?? null)) {
+                        $sRef['withdrawalRequest']['status'] = 'RECHAZADA';
+                        $sRef['withdrawalRequest']['resolvedAt'] = $now;
+                        $sRef['withdrawalRequest']['resolvedBy'] = ($actorRole !== '' ? $actorRole : 'COORD');
+                        $sRef['updatedAt'] = max($now, (int)($sRef['updatedAt'] ?? 0) + 1);
+                        $foundSanc = true;
+                        break;
+                    }
+                }
+                unset($sRef);
+                if (!$foundSanc) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'WITHDRAWAL_REQUEST_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
+            case 'REVOKE_CONTRACT_PENALTY':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede anular penalizaciones de contrato.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $txId = trim((string)($inner['txId'] ?? ''));
+                if ($txId === '') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'MISSING_TX_ID']);
+                    exit;
+                }
+                $targetTx = null;
+                foreach ($co['ledger'] as $lTx) {
+                    if (is_array($lTx) && ((string)($lTx['id'] ?? '') === $txId || (string)($lTx['tx_id'] ?? '') === $txId)) {
+                        $targetTx = $lTx;
+                        break;
+                    }
+                }
+                if (!$targetTx || (float)($targetTx['delta'] ?? 0) >= 0.0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'CONTRACT_PENALTY_NOT_FOUND']);
+                    exit;
+                }
+                $refundId = 'REV-TX-' . $txId;
+                $alreadyRefunded = false;
+                foreach ($co['ledger'] as $lTx) {
+                    if (is_array($lTx) && ((string)($lTx['id'] ?? '') === $refundId || (string)($lTx['tx_id'] ?? '') === $refundId)) {
+                        $alreadyRefunded = true;
+                        break;
+                    }
+                }
+                if (!$alreadyRefunded) {
+                    $refundAmt = abs((float)$targetTx['delta']);
+                    $origConcept = (string)($targetTx['concept'] ?? '');
+                    array_unshift($co['ledger'], [
+                        'id' => $refundId,
+                        'tx_id' => $refundId,
+                        'date' => date('d/m/Y, H:i:s'),
+                        'concept' => "[ANULACIÓN PENALIZACIÓN CONTRATO] {$origConcept}",
+                        'dept' => 'CONTRATO_COMERCIAL',
+                        'delta' => $refundAmt,
+                        'timestamp' => $now,
+                        'updatedAt' => $now,
+                        'final' => 0
+                    ]);
+                    $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
+                    $amtStr = number_format($refundAmt, 2, '.', '');
+                    pushCompanyNotificationServer(
+                        $co,
+                        'CEO',
+                        "⚖️ Coordinación ha anulado una penalización de contrato (+{$amtStr} €v reembolsados).",
+                        'success',
+                        $now,
+                        ['view' => 'finance']
+                    );
+                }
+                break;
+
+            case 'REVIEW_AI_PROMPT':
+                if (!$isTeacherAdmin && !($isStudentOfCompany && $effectiveRole === 'OPERACIONES_IA')) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'OPERACIONES_ONLY', 'message' => 'Solo Operaciones e IA o el profesorado pueden revisar registros de IA.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $decision = strtoupper(trim((string)($inner['decision'] ?? '')));
+                $promptId = trim((string)($inner['promptId'] ?? $inner['id'] ?? ''));
+                if ($promptId === '' || !in_array($decision, ['VALIDATE', 'REJECT', 'ARCHIVE'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_AI_REVIEW_PAYLOAD']);
+                    exit;
+                }
+                $co['aiPrompts'] = is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [];
+                $foundPrompt = false;
+                foreach ($co['aiPrompts'] as &$pRef) {
+                    if (!is_array($pRef) || (string)($pRef['id'] ?? '') !== $promptId) continue;
+                    $foundPrompt = true;
+                    if (!$isTeacherAdmin && strtoupper((string)($pRef['status'] ?? '')) === 'ANULADO_DOCENTE') {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'PROMPT_LOCKED_BY_TEACHER', 'message' => 'Este registro fue anulado por un docente y no puede modificarse.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $pRole = (string)($pRef['role'] ?? 'ALL');
+                    $pTool = (string)($pRef['tool'] ?? 'IA');
+                    if ($decision === 'VALIDATE') {
+                        if (strtoupper((string)($pRef['status'] ?? '')) !== 'APROBADO') {
+                            $pRef['status'] = 'APROBADO';
+                            $pRef['rejectReason'] = null;
+                            $pRef['updatedAt'] = max($now, (int)($pRef['updatedAt'] ?? 0) + 1);
+                            pushCompanyNotificationServer(
+                                $co,
+                                $pRole,
+                                "Tu reporte de uso de IA ({$pTool}) ha sido validado por Operaciones.",
+                                'success',
+                                $now,
+                                ['view' => 'ailog', 'anchorId' => 'ailog-section']
+                            );
+                        }
+                    } elseif ($decision === 'REJECT') {
+                        $reason = trim((string)($inner['reason'] ?? ''));
+                        if ($reason === '') {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'MISSING_REJECT_REASON', 'message' => 'Debes indicar el motivo de devolución.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $pRef['status'] = 'RECHAZADO';
+                        $pRef['rejectReason'] = $reason;
+                        $pRef['rejectedAt'] = $now;
+                        $pRef['updatedAt'] = max($now, (int)($pRef['updatedAt'] ?? 0) + 1);
+                        pushCompanyNotificationServer(
+                            $co,
+                            $pRole,
+                            "Tu reporte de uso de IA ({$pTool}) ha sido DEVUELTO por Operaciones: {$reason}",
+                            'error',
+                            $now,
+                            ['view' => 'ailog', 'anchorId' => 'ailog-section']
+                        );
+                    } else {
+                        $pRef['status'] = 'ARCHIVADO_SUBSANADO';
+                        $pRef['updatedAt'] = max($now, (int)($pRef['updatedAt'] ?? 0) + 1);
+                    }
+                    break;
+                }
+                unset($pRef);
+                if (!$foundPrompt) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'AI_PROMPT_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
+            case 'SUBMIT_HR_REPORT':
+                if (!$isStudentOfCompany || !empty($auth['isVip'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'STUDENT_COMPANY_ONLY', 'message' => 'Solo los miembros de la startup pueden emitir reportes HR.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $reportedDept = strtoupper(trim((string)($inner['reportedDept'] ?? '')));
+                if ($reportedDept === 'OPERACIONES') $reportedDept = 'OPERACIONES_IA';
+                if (!in_array($reportedDept, ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_REPORTED_DEPT', 'message' => 'Departamento seleccionado no válido.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($reportedDept === strtoupper($rawRole) || $reportedDept === strtoupper($effectiveRole)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'CANNOT_REPORT_SELF', 'message' => 'No puedes reportarte a ti mismo.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $reason = trim((string)($inner['reason'] ?? ''));
+                $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+                if ($reason === '' || mb_strlen($reason, 'UTF-8') > 300) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_HR_REASON', 'message' => 'Debes seleccionar un motivo tipificado válido.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar el enlace válido de Google Drive del expediente HR (DOC_2).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $roleLabel = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;
+                $co['inactivityReports'] = is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : [];
+                array_unshift($co['inactivityReports'], [
+                    'id' => 'REP-' . $now,
+                    'reportedDept' => $reportedDept,
+                    'reportingRole' => $roleLabel,
+                    'reason' => $reason,
+                    'driveUrl' => $driveUrl,
+                    'timestamp' => $now,
+                    'createdAt' => $now,
+                    'updatedAt' => $now,
+                    'date' => date('d/m/Y, H:i:s'),
+                    'status' => 'PENDIENTE'
+                ]);
+                break;
+
+            case 'WARN_HR_REPORT':
+                if (!$isTeacherAdmin) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede enviar avisos confidenciales HR.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? 'DOCENTE')));
+                $reportId = trim((string)($inner['reportId'] ?? $inner['id'] ?? ''));
+                $co['inactivityReports'] = is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : [];
+                $foundRep = false;
+                foreach ($co['inactivityReports'] as &$rRef) {
+                    if (!is_array($rRef) || (string)($rRef['id'] ?? '') !== $reportId) continue;
+                    $foundRep = true;
+                    $targetRole = strtoupper(trim((string)($rRef['reportedDept'] ?? '')));
+                    if ($targetRole === 'OPERACIONES') $targetRole = 'OPERACIONES_IA';
+                    $rRef['warnedAt'] = $now;
+                    $rRef['warnedBy'] = ($actorRole !== '' ? $actorRole : 'DOCENTE');
+                    $rRef['updatedAt'] = max($now, (int)($rRef['updatedAt'] ?? 0) + 1);
+                    if ($targetRole !== '') {
+                        pushCompanyNotificationServer(
+                            $co,
+                            $targetRole,
+                            "⚠️ [AVISO CONFIDENCIAL DE TUTORÍA / CLAUSTRO] Se ha detectado un bloqueo o inactividad pendiente en tu departamento ({$targetRole}). Por favor, coordínate hoy mismo con tu equipo y actualiza tus entregables para evitar sanciones.",
+                            'warning',
+                            $now,
+                            ['view' => 'role_deliverables', 'section' => 'deliverables']
+                        );
+                    }
+                    break;
+                }
+                unset($rRef);
+                if (!$foundRep) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'HR_REPORT_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
+            case 'RESOLVE_HR_REPORT':
+                if (!$isTeacherAdmin) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede resolver reportes HR.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $actorRole = strtoupper(trim((string)($auth['role'] ?? 'DOCENTE')));
+                $reportId = trim((string)($inner['reportId'] ?? $inner['id'] ?? ''));
+                $co['inactivityReports'] = is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : [];
+                $foundRep = false;
+                foreach ($co['inactivityReports'] as &$rRef) {
+                    if (!is_array($rRef) || (string)($rRef['id'] ?? '') !== $reportId) continue;
+                    $foundRep = true;
+                    $rRef['status'] = 'RESUELTO';
+                    $rRef['resolvedAt'] = $now;
+                    $rRef['resolvedBy'] = ($actorRole !== '' ? $actorRole : 'DOCENTE');
+                    $rRef['updatedAt'] = max($now, (int)($rRef['updatedAt'] ?? 0) + 1);
+                    break;
+                }
+                unset($rRef);
+                if (!$foundRep) {
+                    rollbackQuietly($pdo);
+                    http_response_code(404);
+                    echo json_encode(['error' => 'HR_REPORT_NOT_FOUND']);
+                    exit;
+                }
+                break;
+
             default:
                 rollbackQuietly($pdo);
                 http_response_code(400);
@@ -8711,7 +9600,7 @@ try {
 
         $unlockedAchievements = [];
         $stolenAchievements = [];
-        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND'];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT'];
         $fullStateSaved = false;
 
         if (in_array($action, $evalTriggers, true)) {
@@ -8770,7 +9659,7 @@ try {
 
         $gMetaPre = readStateMeta($pdo);
         $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
-        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE'], true);
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT'], true);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("
