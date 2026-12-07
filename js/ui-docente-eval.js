@@ -5118,9 +5118,7 @@ Object.assign(ui, {
                     state.data.config.structuredRubrics = state.data.config.structuredRubrics || {};
                     state.data.config.structuredRubrics[rKey] = json.rubric;
                     state.data.config.updatedAt = json.configUpdatedAt || now;
-                    if (json.version) state.data.version = json.version;
-                    if (json.sharedUpdatedAt) state.data.sharedUpdatedAt = json.sharedUpdatedAt;
-                    if (json.etag) state.lastETag = json.etag;
+                    state.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
                     state.saveLocalOnly();
                     savedAtomic = true;
                 } else if (res.status === 404) {

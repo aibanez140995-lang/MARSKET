@@ -3511,7 +3511,9 @@ Object.assign(ui, {
                 }
                 if (res.ok) {
                     const resJson = await res.json().catch(() => ({}));
-                    if (resJson.version) state.data.version = resJson.version;
+                    if (resJson.version && typeof state.applyPartialServerVersion === 'function') {
+                        state.applyPartialServerVersion(resJson.version, resJson.sharedUpdatedAt || 0);
+                    }
                     serverOk = true;
                 }
             } catch(e) {}
@@ -3625,7 +3627,9 @@ Object.assign(ui, {
 
                 if (res.ok) {
                     const resJson = await res.json().catch(() => ({}));
-                    if (resJson.version) state.data.version = resJson.version;
+                    if (resJson.version && typeof state.applyPartialServerVersion === 'function') {
+                        state.applyPartialServerVersion(resJson.version, resJson.sharedUpdatedAt || 0);
+                    }
                     serverOk = true;
                 }
             } catch(e) {}
@@ -3958,10 +3962,8 @@ Object.assign(ui, {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
-                if (resJson && resJson.newVersion) {
-                    state.data.version = resJson.newVersion;
-                    state.lastETag = resJson.etag || null;
-                    state.saveLocalOnly();
+                if (resJson && resJson.newVersion && typeof state.applyPartialServerVersion === 'function') {
+                    state.applyPartialServerVersion(resJson.newVersion, resJson.sharedUpdatedAt || 0);
                 }
             }
         } catch (e) {

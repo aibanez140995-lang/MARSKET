@@ -96,6 +96,9 @@ const auth = (function() {
             state.lastETag = null;
             await state.fetchFromCloud(true).catch(() => {});
         } else if (isTeacher) {
+            state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+            state.lastETag = null;
+            try { localStorage.removeItem('marsket_unsynced_dirty'); } catch (e) {}
             if (typeof state.fetchFromCloud === 'function') {
                 await state.fetchFromCloud(true).catch(e => console.warn("[AUTH] Error hidratando estado docente:", e));
             }
@@ -708,6 +711,10 @@ const auth = (function() {
                 if (savedFocusMode !== null) localStorage.setItem('marsket_focus_mode', savedFocusMode);
                 if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
             } catch(e) {}
+            if (typeof state !== 'undefined') {
+                state._hasUnsyncedChanges = false;
+                state._pushGen = 0;
+            }
 
             const appContainer = document.getElementById('app-container') || document.querySelector('.max-w-7xl');
             if (appContainer) {

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.125) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.126) ---
 
-const APP_VERSION = "2.0.125";
+const APP_VERSION = "2.0.126";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.126",
+      date: "2026-12-07",
+      title: "Bloque A — Blindaje de Sincronización, Doble Tabla SQLite LWW, ETag y Lápidas",
+      highlights: [
+        { type: "SINCRONIZACIÓN", text: "Reintentos automáticos en pushToCloud ante errores transitorios HTTP (408/429/5xx) y 409 sin descartar acciones en cola (_pushGen), persistencia local de cambios pendientes tras F5 (marsket_unsynced_dirty), aviso visible en errores y bloqueo beforeunload si hay datos subiendo." },
+        { type: "ETAG & VERSIONADO", text: "Eliminado el envenenamiento de ETag/304 tras guardados parciales (Órbita, Rúbricas CSV, Interruptores y Catálogo), incorporación de sharedUpdatedAt al ETag global, auto-refresco Brent L/X/V 08:00 antes del 304, limpieza de caché al iniciar sesión docente y companyVersion real por empresa." },
+        { type: "DOBLE TABLA SQLITE", text: "Reconciliador único LWW entre state y company_state (sanciones, ledger y saldo único, crisisAlerts, notificaciones, vuelos, entregables, roles AUXILIAR y patrocinios), actualización selectiva en company_state sin invalidar a las 28 empresas a la vez y persistencia de medallas cruzadas (EXC_04, EXC_02, GLB_08, TEC_02)." },
+        { type: "LÁPIDAS & LWW", text: "Blindaje LWW en servidor para guardados de Coordinación y docentes (protegiendo buzón suggestionsToAlex, pedidos B2C, ofertas B2B, BOM, carrito y fechas límite borradas) y corrección de lápidas de vuelos (deletedFlightTestIds) y catálogo recreado (recreatedAt)." }
+      ]
+    },
     {
       version: "2.0.125",
       date: "2026-12-07",

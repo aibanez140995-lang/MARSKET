@@ -9,11 +9,14 @@ const DEFAULT_STATE = {
     printEditions: [],
     printAdLibrary: [],
     deletedPrintEditionIds: [],
+    deletedPrintAdIds: [],
     officialNews: [],
     deletedOfficialNewsIds: [],
     deletedCompanyIds: [],
     deletedCatalogIds: [],
     deletedPendingCustomIds: [],
+    deletedSuggestionIds: [],
+    dismissedNotificationIds: [],
     pressReleases: [],
     b2bMarket: [],
     b2bContracts: [],
@@ -1186,21 +1189,30 @@ const state = {
         d.telemetry = d.telemetry || { totalLogins: 0, sessions: [] };
         d.telemetry.sessions = Array.isArray(d.telemetry.sessions) ? d.telemetry.sessions : [];
 
-        d.suggestionsToAlex = Array.isArray(d.suggestionsToAlex) ? d.suggestionsToAlex : [];
+        delete d.suggestions;
+        d.suggestionsToAlex = (Array.isArray(d.suggestionsToAlex) ? d.suggestionsToAlex : [])
+            .filter(s => s && typeof s === 'object')
+            .map((s, idx) => {
+                if (!s.id || String(s.id).trim() === '') {
+                    const legacySuffix = String(s.date || idx).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24) || String(idx);
+                    s.id = `SUG-LEGACY-${String(s.coId || 'ANON')}-${legacySuffix}`;
+                }
+                return s;
+            });
         const TTL_MS = 72 * 60 * 60 * 1000;
         const now = Date.now();
         if (Array.isArray(d.coordinatorReports)) {
             d.coordinatorReports = d.coordinatorReports.filter(report => {
-                const reportTime = report.createdAt ? new Date(report.createdAt).getTime() : (report.timestamp || now);
-                return (now - reportTime) < TTL_MS;
+                const reportTime = report.createdAt ? new Date(report.createdAt).getTime() : (Number(report.timestamp) || 0);
+                return reportTime > 0 && (now - reportTime) < TTL_MS;
             });
         }
         Object.keys(d.companies || {}).forEach(cid => {
             const co = d.companies[cid];
             if (Array.isArray(co.coordinatorReports)) {
                 co.coordinatorReports = co.coordinatorReports.filter(report => {
-                    const reportTime = report.createdAt ? new Date(report.createdAt).getTime() : (report.timestamp || now);
-                    return (now - reportTime) < TTL_MS;
+                    const reportTime = report.createdAt ? new Date(report.createdAt).getTime() : (Number(report.timestamp) || 0);
+                    return reportTime > 0 && (now - reportTime) < TTL_MS;
                 });
             }
         });
@@ -2259,6 +2271,7 @@ const state = {
             target.bomUpdatedAt = this._parseSafeTs(winner.bomUpdatedAt);
             target.deletedLedgerTxIds = Array.isArray(winner.deletedLedgerTxIds) ? winner.deletedLedgerTxIds.map(String) : [];
             target.deletedFlightTestIds = Array.isArray(winner.deletedFlightTestIds) ? winner.deletedFlightTestIds.map(String) : [];
+            target.revokedSanctionIds = Array.isArray(winner.revokedSanctionIds) ? winner.revokedSanctionIds.map(String) : [];
             target.brandUpdatedAt = this._parseSafeTs(winner.brandUpdatedAt);
             target.deliverables = JSON.parse(JSON.stringify(winner.deliverables || {}));
             target.contracts = JSON.parse(JSON.stringify(winner.contracts || {}));
@@ -2960,11 +2973,25 @@ const state = {
         ]);
         merged.deletedPendingCustomIds = Array.from(allDeletedPendingCustomIds);
 
+        const serverDeletedCatSet = new Set(Array.isArray(serverData.deletedCatalogIds) ? serverData.deletedCatalogIds.map(String) : []);
+        const recreatedServerCatIds = new Set();
+        if (Array.isArray(serverData.catalog)) {
+            serverData.catalog.forEach(item => {
+                if (item && item.id && Number(item.recreatedAt) > 0 && !serverDeletedCatSet.has(String(item.id))) {
+                    const sid = String(item.id);
+                    recreatedServerCatIds.add(sid);
+                    if (typeof this.unrecordDeletedCatalogItem === 'function') {
+                        this.unrecordDeletedCatalogItem(sid);
+                    }
+                }
+            });
+        }
         const allDeletedCatalogIds = new Set([
             ...(Array.isArray(serverData.deletedCatalogIds) ? serverData.deletedCatalogIds.map(String) : []),
             ...(Array.isArray(localData.deletedCatalogIds) ? localData.deletedCatalogIds.map(String) : []),
             ...(this.getDeletedCatalogItems ? this.getDeletedCatalogItems().map(String) : [])
         ]);
+        recreatedServerCatIds.forEach(sid => allDeletedCatalogIds.delete(sid));
         merged.deletedCatalogIds = Array.from(allDeletedCatalogIds);
 
         const testResetCutoff = (coId) => {
@@ -3050,7 +3077,7 @@ const state = {
         merged.pressReleases = mergeArraysGlobal(merged.pressReleases, localData.pressReleases)
             .filter(pr => pr && !allDeletedCompanyIds.has(String(pr.coId)) && !allDeletedCompanyIds.has(String(pr.authorCoId)) && !isStaleTestArtifact(pr.authorCoId || pr.coId, pr));
         merged.suggestionsToAlex = mergeArraysGlobal(merged.suggestionsToAlex, localData.suggestionsToAlex)
-            .filter(s => s && s.id && !allDeletedSuggestionIds.has(String(s.id)) && !allDeletedCompanyIds.has(String(s.coId)));
+            .filter(s => s && s.id && !allDeletedSuggestionIds.has(String(s.id)) && !allDeletedCompanyIds.has(String(s.coId)) && !isStaleTestArtifact(s.coId, s));
         merged.pendingCustom = mergeArraysGlobal(merged.pendingCustom, localData.pendingCustom)
             .filter(p => p && !allDeletedPendingCustomIds.has(String(p.id)) && !allDeletedCompanyIds.has(String(p.company || p.coId || '')) && !isStaleTestArtifact(p.company || p.coId, p));
         merged.b2bMarket = mergeArraysGlobal(merged.b2bMarket, localData.b2bMarket)
@@ -3718,11 +3745,24 @@ const state = {
                 });
 
                 window.addEventListener('pagehide', () => {
-                    if (this.syncTimer && this.user && !this.isOfflineContained) {
+                    if (this.syncTimer && this.user && !this.user.isVip && !this.isOfflineContained) {
                         clearTimeout(this.syncTimer);
                         this.syncTimer = null;
                         this.saveLocalOnly();
                         this.pushToCloud(false);
+                    }
+                });
+
+                window.addEventListener('beforeunload', (e) => {
+                    if (this.user && !this.user.isVip && !this.isOfflineContained && (this.syncTimer || this._activePushPromise || this._hasUnsyncedChanges)) {
+                        if (this.syncTimer) {
+                            clearTimeout(this.syncTimer);
+                            this.syncTimer = null;
+                            this.saveLocalOnly();
+                            this.pushToCloud(false);
+                        }
+                        e.preventDefault();
+                        e.returnValue = '';
                     }
                 });
             }
@@ -3740,6 +3780,12 @@ const state = {
         }
         
         await this.fetchFromCloud();
+        try {
+            if (this.user && !this.user.isVip && localStorage.getItem('marsket_unsynced_dirty') === '1') {
+                this._hasUnsyncedChanges = true;
+                this.pushToCloud(true);
+            }
+        } catch(e) {}
         if (this.user && this.user.admin && this.user.role && this.user.role.startsWith('COORD')) {
             await this.fetchAdminCredentials().catch(() => {});
         }
@@ -3841,8 +3887,8 @@ const state = {
             return { success: false, error: 'NO_ACTIVE_COMPANY' };
         }
 
-        const hadPendingSave = Boolean(this.syncTimer);
-        if (hadPendingSave) {
+        const hadPendingSave = Boolean(this.syncTimer) || Boolean(this._hasUnsyncedChanges);
+        if (this.syncTimer) {
             clearTimeout(this.syncTimer);
             this.syncTimer = null;
         }
@@ -3885,7 +3931,7 @@ const state = {
                 if (data.balance !== undefined && this.data.companies?.[coId] && data.updatedAt) {
                     this.data.companies[coId].updatedAt = Math.max(Number(this.data.companies[coId].updatedAt) || 0, Number(data.updatedAt) || 0);
                 }
-                if (hadPendingSave) {
+                if (hadPendingSave || this._hasUnsyncedChanges) {
                     this.pushToCloud(true);
                 }
                 return { success: true, ok: true, data };
@@ -3909,8 +3955,8 @@ const state = {
     },
 
     async executeB2BAction(actionName, payload = {}) {
-        const hadPendingSave = Boolean(this.syncTimer);
-        if (hadPendingSave) {
+        const hadPendingSave = Boolean(this.syncTimer) || Boolean(this._hasUnsyncedChanges);
+        if (this.syncTimer) {
             clearTimeout(this.syncTimer);
             this.syncTimer = null;
         }
@@ -4879,13 +4925,28 @@ const state = {
                         return true; // ABORTAR ejecución posterior de mergeData
                     }
 
+                    if (!this.user) {
+                        if (json && json.config && typeof json.config === 'object') {
+                            this.data = this.data || {};
+                            this.data.config = { ...(this.data.config || {}), ...json.config };
+                        }
+                        this.isCloudOnline = true;
+                        this.consecutiveNetworkFailures = 0;
+                        if (this.isOfflineContained) this.setOfflineContainment(false);
+                        return true;
+                    }
+
                     const prevDataStr = JSON.stringify(this.data);
                     const merged = this.mergeData(this.migrate(json), this.data);
                     this.data = merged;
                     this.data.version = json.version || this.data.version;
                     this._lastCloudFetchAt = Date.now();
-                    if (!this.user?.admin && this.user?.coId) {
-                        this.lastCompanyVersion = Math.max(Number(this.lastCompanyVersion) || 0, Number(json.version) || 0);
+                    if (!this.user?.admin && !this.user?.isVip && this.user?.coId) {
+                        if (Number(json.companyVersion) > 0) {
+                            this.lastCompanyVersion = Number(json.companyVersion);
+                        } else if (!this.lastCompanyVersion) {
+                            this.lastCompanyVersion = Number(json.version) || 0;
+                        }
                     }
                     if (json.sharedUpdatedAt) {
                         this.data.sharedUpdatedAt = Math.max(Number(this.data.sharedUpdatedAt) || 0, Number(json.sharedUpdatedAt) || 0);
@@ -5163,6 +5224,37 @@ const state = {
         }
     },
 
+    _markUnsyncedDirty(flag) {
+        if (this.user?.isVip) {
+            this._hasUnsyncedChanges = false;
+            return;
+        }
+        this._hasUnsyncedChanges = Boolean(flag);
+        try {
+            if (this._hasUnsyncedChanges) {
+                localStorage.setItem('marsket_unsynced_dirty', '1');
+            } else {
+                localStorage.removeItem('marsket_unsynced_dirty');
+            }
+        } catch(e) {}
+    },
+
+    applyPartialServerVersion(newVersion, sharedUpdatedAt = 0) {
+        if (Number(sharedUpdatedAt) > 0 && this.data) {
+            this.data.sharedUpdatedAt = Math.max(Number(this.data.sharedUpdatedAt) || 0, Number(sharedUpdatedAt));
+        }
+        this.lastETag = null;
+        const prevVer = Number(this.data?.version) || 0;
+        const nextVer = Number(newVersion) || 0;
+        if (prevVer > 0 && nextVer === prevVer + 1) {
+            this.data.version = nextVer;
+            this.saveLocalOnly();
+        } else if (nextVer > 0 && (prevVer === 0 || nextVer > prevVer + 1)) {
+            this.saveLocalOnly();
+            this.fetchFromCloud(true).catch(() => {});
+        }
+    },
+
     save(targetCid = null) { 
         if (this.user?.isVip) return;
         if (targetCid !== '__GLOBAL__') {
@@ -5173,6 +5265,8 @@ const state = {
             }
         }
         this.data.lastUpdated = Date.now();
+        this._pushGen = (Number(this._pushGen) || 0) + 1;
+        this._markUnsyncedDirty(true);
         
         this.saveLocalOnly(); 
         try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
@@ -5194,7 +5288,6 @@ const state = {
                 b2bMarket: Array.isArray(this.data.b2bMarket) ? this.data.b2bMarket : [],
                 b2bContracts: Array.isArray(this.data.b2bContracts) ? this.data.b2bContracts : [],
                 pendingCustom: Array.isArray(this.data.pendingCustom) ? this.data.pendingCustom : [],
-                suggestions: Array.isArray(this.data.suggestions) ? this.data.suggestions : [],
                 suggestionsToAlex: Array.isArray(this.data.suggestionsToAlex) ? this.data.suggestionsToAlex : [],
                 securityIncidents: Array.isArray(this.data.securityIncidents) ? this.data.securityIncidents : [],
                 dismissedNotificationIds: Array.isArray(this.data.dismissedNotificationIds) ? this.data.dismissedNotificationIds : []
@@ -5202,6 +5295,7 @@ const state = {
         }
         const fullPayload = JSON.parse(JSON.stringify(this.data));
         delete fullPayload.officialNews;
+        delete fullPayload.suggestions;
         if (this.user?.coId) {
             fullPayload.coId = this.user.coId;
         }
@@ -5238,6 +5332,11 @@ const state = {
             
             // Forzar descarga real sin ETag para reconciliar versión y datos más recientes antes de reintentar
             await this.fetchFromCloud(true);
+            return this.pushWithBackoff(this._buildPushPayload(), attempt + 1);
+        }
+        if ([408, 429, 500, 502, 503, 504].includes(res.status) && attempt < MAX_RETRIES) {
+            const delay = Math.min(2000, 150 * Math.pow(2, attempt)) + Math.floor(Math.random() * 200);
+            await new Promise(r => setTimeout(r, delay));
             return this.pushWithBackoff(this._buildPushPayload(), attempt + 1);
         }
         return res;
@@ -5347,23 +5446,24 @@ const state = {
         clearTimeout(this.syncTimer);
         this.syncTimer = null;
 
+        this._pushGen = (Number(this._pushGen) || 0) + 1;
         if (this._activePushPromise) {
-            this._pushDirty = true;
             return await this._activePushPromise;
         }
 
         const runPushCycle = async () => {
             let finalSuccess = false;
             let shouldRenderConflict = false;
-            let conflictRetries = 0;
-            const MAX_CONFLICT_RETRIES = 0;
+            let queuedCycles = 0;
 
             this.isSyncing = true;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
 
             try {
-                do {
-                    this._pushDirty = false;
+                let keepLooping = true;
+                while (keepLooping) {
+                    keepLooping = false;
+                    const cycleGen = Number(this._pushGen) || 0;
                     if (this.user && this.user.admin && !this.user.isVip && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
                         await this.offloadHeavyDataUrlsToMedia();
                     }
@@ -5384,11 +5484,12 @@ const state = {
                             this.lastETag = etag;
                         } else if (json && json.version) {
                             const cfgUpd = this.data?.config?.updatedAt || 0;
+                            const sharedUpd = Number(json.sharedUpdatedAt || this.data?.sharedUpdatedAt || 0);
                             const isCoordUser = Boolean(this.user?.admin && String(this.user?.role || '').startsWith('COORD'));
                             const roleSuffix = isCoordUser
                                 ? 'coord'
                                 : (this.user?.admin ? 'teacher' : (this.user?.isVip ? 'vip' : (this.user?.coId ? ('student_' + this.user.coId) : 'pub')));
-                            this.lastETag = 'W/"v-' + json.version + '-' + cfgUpd + '-' + roleSuffix + '"';
+                            this.lastETag = 'W/"v-' + json.version + '-' + cfgUpd + '-s' + sharedUpd + '-' + roleSuffix + '"';
                         }
                         if (json && json.companyVersion) {
                             this.lastCompanyVersion = Number(json.companyVersion) || this.lastCompanyVersion;
@@ -5396,30 +5497,34 @@ const state = {
                         if (json && json.companyETag) {
                             this.lastCompanyETag = json.companyETag;
                         }
-                        this._hasUnsyncedChanges = false;
                         this.isCloudOnline = true;
                         this.consecutiveNetworkFailures = 0;
                         if (this.isOfflineContained) this.setOfflineContainment(false);
                         finalSuccess = true;
+                        if ((Number(this._pushGen) || 0) > cycleGen) {
+                            keepLooping = true;
+                        } else {
+                            this._markUnsyncedDirty(false);
+                        }
                     } else if (res.status === 413) {
-                        this._pushDirty = false;
+                        this._markUnsyncedDirty(true);
                         finalSuccess = false;
                         if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                             ui.notify("⚠️ El archivo o imagen supera el máximo permitido por el servidor. Reduce su tamaño e inténtalo de nuevo.", "warning");
                         }
+                        break;
                     } else if (res.status === 409) {
                         const errPayload = await res.json().catch(() => ({}));
                         const isEpochMismatch = errPayload && errPayload.error === 'EPOCH_MISMATCH';
                         await this.fetchFromCloud(true);
                         this.isCloudOnline = true;
-                        if (!isEpochMismatch && conflictRetries < MAX_CONFLICT_RETRIES) {
-                            conflictRetries++;
-                            this._pushDirty = true;
+                        if (!isEpochMismatch && (Number(this._pushGen) || 0) > cycleGen && queuedCycles < 2) {
+                            queuedCycles++;
                             shouldRenderConflict = true;
+                            keepLooping = true;
                             continue;
                         }
-                        this._pushDirty = false;
-                        this._hasUnsyncedChanges = !isEpochMismatch;
+                        this._markUnsyncedDirty(!isEpochMismatch);
                         shouldRenderConflict = true;
                         if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                             ui.notify(isEpochMismatch
@@ -5427,12 +5532,13 @@ const state = {
                                 : "⚠️ Conflicto de concurrencia detectado tras reintentos. Pulsa '⚠️ Sin subir' en el HUD para reintentar.", "warning");
                         }
                         finalSuccess = false;
+                        break;
                     } else {
-                        this._pushDirty = false;
                         this.isCloudOnline = false;
-                        this.consecutiveNetworkFailures = 0;
                         finalSuccess = false;
                         if (res.status === 401 || res.status === 403) {
+                            this._markUnsyncedDirty(false);
+                            this.consecutiveNetworkFailures = 0;
                             console.warn(`[SECURITY] Petición pushToCloud rechazada por permisos (HTTP ${res.status}). Ejecutando purga total de sesión.`);
                             if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                                 ui.notify(`⛔ Error de autenticación (HTTP ${res.status}): Sesión no autorizada o expirada.`, "error");
@@ -5440,12 +5546,18 @@ const state = {
                             if (typeof auth !== 'undefined' && typeof auth.logout === 'function') {
                                 auth.logout();
                             }
+                        } else {
+                            this._markUnsyncedDirty(true);
+                            this.consecutiveNetworkFailures++;
+                            if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                                ui.notify(`⚠️ No se pudo confirmar el guardado en el servidor (HTTP ${res.status}). Tus cambios siguen guardados en este dispositivo; pulsa "⚠️ Sin subir" para reintentar.`, "warning");
+                            }
                         }
+                        break;
                     }
-                } while (this._pushDirty);
+                }
             } catch(err) {
-                this._pushDirty = false;
-                this._hasUnsyncedChanges = true;
+                this._markUnsyncedDirty(true);
                 if (!this._hasWarnedCloudNetwork) {
                     this._hasWarnedCloudNetwork = true;
                     if (typeof telemetry !== 'undefined' && typeof telemetry.log === 'function') {
@@ -5475,7 +5587,7 @@ const state = {
         return await this._activePushPromise;
     },
 
-    async saveOrbitaToCloud(scope = 'digital') {
+    async saveOrbitaToCloud(scope = 'digital', isRetry = false) {
         if (this.user?.isVip) return { ok: false, error: 'VIP solo lectura' };
         this.data.lastUpdated = Date.now();
         this.saveLocalOnly();
@@ -5507,25 +5619,27 @@ const state = {
             });
             const json = await res.json().catch(() => null);
             if (res.ok && json && (json.ok || json.success)) {
-                if (json.version) this.data.version = json.version;
-                if (json.sharedUpdatedAt) this.data.sharedUpdatedAt = Math.max(Number(this.data.sharedUpdatedAt) || 0, Number(json.sharedUpdatedAt) || 0);
                 if (json.orbitaUpdatedAt) {
                     this.data.config = this.data.config || {};
                     this.data.config.orbita = this.data.config.orbita || {};
                     this.data.config.orbita.updatedAt = Number(json.orbitaUpdatedAt) || Date.now();
                 }
-                if (json.etag) this.lastETag = json.etag;
-                this._hasUnsyncedChanges = false;
+                this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
+                this._markUnsyncedDirty(false);
                 this.isCloudOnline = true;
                 this.consecutiveNetworkFailures = 0;
                 this.saveLocalOnly();
                 return { ok: true };
             }
+            if (res.status === 409 && !isRetry) {
+                await this.fetchFromCloud(true);
+                return await this.saveOrbitaToCloud(scope, true);
+            }
             if (res.status === 404) {
                 const pushed = await this.pushToCloud(false);
                 return { ok: Boolean(pushed), error: pushed ? null : 'Servidor no alcanzable (guardado solo en local)' };
             }
-            this._hasUnsyncedChanges = true;
+            this._markUnsyncedDirty(true);
             return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
         } catch (err) {
             const pushed = await this.pushToCloud(false);
@@ -5557,9 +5671,7 @@ const state = {
                     this.data.config.updatedAt = Number(json.configUpdatedAt);
                     this.data.config.featureFlagsUpdatedAt = Number(json.configUpdatedAt);
                 }
-                if (json.sharedUpdatedAt) this.data.sharedUpdatedAt = Number(json.sharedUpdatedAt);
-                if (json.version) this.data.version = Number(json.version);
-                if (json.etag) this.lastETag = json.etag;
+                this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
                 this.isCloudOnline = true;
                 this.consecutiveNetworkFailures = 0;
                 this.saveLocalOnly();

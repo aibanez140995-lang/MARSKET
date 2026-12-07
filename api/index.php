@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.125
+// Versión: v2.0.126
 
 declare(strict_types=1);
 
@@ -778,6 +778,506 @@ function computeCommittedB2CServer(array $co, ?string $excludeOrderId = null): f
     return round($committed, 2);
 }
 
+function recalculateCompanyBalanceServer(array $co): float {
+    $init = (isset($co['initialBalance']) && is_numeric($co['initialBalance'])) ? (float)$co['initialBalance'] : 2400.0;
+    $delSet = array_flip(array_map('strval', is_array($co['deletedLedgerTxIds'] ?? null) ? $co['deletedLedgerTxIds'] : []));
+    $seen = [];
+    $deltaSum = 0.0;
+    foreach ((is_array($co['ledger'] ?? null) ? $co['ledger'] : []) as $tx) {
+        if (!is_array($tx)) continue;
+        $id = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
+        if ($id !== '') {
+            if (isset($delSet[$id]) || isset($seen[$id])) continue;
+            $seen[$id] = true;
+        }
+        $deltaSum += (float)($tx['delta'] ?? 0);
+    }
+    return round($init + $deltaSum, 2);
+}
+
+function mergeCompanyArraysLWWServer(array $srvArr, array $incArr, array $tsKeys = ['updatedAt', 'resolvedAt', 'timestamp', 'createdAt'], bool $preferIncOnTie = true): array {
+    $getTs = function ($it) use ($tsKeys): int {
+        if (!is_array($it)) return 0;
+        $best = 0;
+        foreach ($tsKeys as $tk) {
+            if (isset($it[$tk])) {
+                $v = parseMsTimestamp($it[$tk]);
+                if ($v > $best) $best = $v;
+            }
+        }
+        return $best;
+    };
+    $map = [];
+    $newFromInc = [];
+    $noId = [];
+    foreach ($srvArr as $sIt) {
+        if (!is_array($sIt)) continue;
+        $id = (string)($sIt['id'] ?? $sIt['tx_id'] ?? '');
+        if ($id === '') {
+            $noId[] = $sIt;
+            continue;
+        }
+        if (!isset($map[$id]) || $getTs($sIt) >= $getTs($map[$id])) {
+            $map[$id] = $sIt;
+        }
+    }
+    foreach ($incArr as $iIt) {
+        if (!is_array($iIt)) continue;
+        $id = (string)($iIt['id'] ?? $iIt['tx_id'] ?? '');
+        if ($id === '') {
+            continue;
+        }
+        if (!isset($map[$id])) {
+            $newFromInc[$id] = $iIt;
+            continue;
+        }
+        $sItem = $map[$id];
+        $sTs = $getTs($sItem);
+        $iTs = $getTs($iIt);
+        $winner = ($preferIncOnTie ? ($iTs >= $sTs) : ($iTs > $sTs)) ? $iIt : $sItem;
+        if (array_key_exists('read', $sItem) || array_key_exists('read', $iIt)) {
+            $winner['read'] = !empty($sItem['read']) || !empty($iIt['read']);
+        }
+        if (is_array($sItem['readBy'] ?? null) || is_array($iIt['readBy'] ?? null)) {
+            $winner['readBy'] = array_merge(
+                is_array($sItem['readBy'] ?? null) ? $sItem['readBy'] : [],
+                is_array($iIt['readBy'] ?? null) ? $iIt['readBy'] : []
+            );
+        }
+        $map[$id] = $winner;
+    }
+    return array_values(array_merge(array_values($newFromInc), array_values($map), $noId));
+}
+
+function reconcileCompanyFromStateToCompanyState(
+    array $sCo,
+    array $co,
+    array $globalDismissedNotifIds = [],
+    array $recordHistory = [],
+    string $cid = '',
+    bool $isCoordActor = false,
+    array $stateCtx = []
+): array {
+    // Si la empresa fue reseteada más recientemente en state, partir del snapshot limpio
+    if ((int)($sCo['resetAt'] ?? 0) > (int)($co['resetAt'] ?? 0)) {
+        return $sCo;
+    }
+
+    // 1. Unión de tombstones de empresa
+    $mergedDelTx = array_values(array_unique(array_map('strval', array_merge(
+        is_array($sCo['deletedLedgerTxIds'] ?? null) ? $sCo['deletedLedgerTxIds'] : [],
+        is_array($co['deletedLedgerTxIds'] ?? null) ? $co['deletedLedgerTxIds'] : []
+    ))));
+    if (!empty($mergedDelTx)) {
+        $co['deletedLedgerTxIds'] = $mergedDelTx;
+    }
+
+    $mergedRevSanc = array_values(array_unique(array_map('strval', array_merge(
+        is_array($sCo['revokedSanctionIds'] ?? null) ? $sCo['revokedSanctionIds'] : [],
+        is_array($co['revokedSanctionIds'] ?? null) ? $co['revokedSanctionIds'] : []
+    ))));
+    if (!empty($mergedRevSanc)) {
+        $co['revokedSanctionIds'] = $mergedRevSanc;
+    }
+
+    $verifiedFtIds = [];
+    foreach (array_merge(
+        is_array($sCo['flightTests'] ?? null) ? $sCo['flightTests'] : [],
+        is_array($co['flightTests'] ?? null) ? $co['flightTests'] : []
+    ) as $vFt) {
+        if (is_array($vFt) && !empty($vFt['id']) && !empty($vFt['verified'])) {
+            $verifiedFtIds[(string)$vFt['id']] = true;
+        }
+    }
+    $mergedDelFt = array_values(array_filter(array_unique(array_map('strval', array_merge(
+        is_array($sCo['deletedFlightTestIds'] ?? null) ? $sCo['deletedFlightTestIds'] : [],
+        is_array($co['deletedFlightTestIds'] ?? null) ? $co['deletedFlightTestIds'] : []
+    ))), function (string $fid) use ($verifiedFtIds): bool {
+        return $fid !== '' && !isset($verifiedFtIds[$fid]);
+    }));
+    if (!empty($mergedDelFt)) {
+        $co['deletedFlightTestIds'] = $mergedDelFt;
+    }
+
+    // 2. Ledger + initialBalance + recálculo exacto de saldo
+    if (isset($sCo['initialBalance']) && is_numeric($sCo['initialBalance'])) {
+        if (!isset($co['initialBalance']) || !is_numeric($co['initialBalance']) || (int)($sCo['authUpdatedAt'] ?? 0) >= (int)($co['authUpdatedAt'] ?? 0)) {
+            $co['initialBalance'] = (float)$sCo['initialBalance'];
+        }
+    }
+    $sLedger = is_array($sCo['ledger'] ?? null) ? $sCo['ledger'] : [];
+    $cLedger = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+    if (!empty($sLedger) || !empty($cLedger)) {
+        $mergedLedger = mergeCompanyArraysLWWServer($sLedger, $cLedger, ['timestamp', 'updatedAt'], false);
+        if (!empty($mergedDelTx)) {
+            $delTxSet = array_flip($mergedDelTx);
+            $mergedLedger = array_values(array_filter($mergedLedger, function ($tx) use ($delTxSet): bool {
+                $tid = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
+                return $tid === '' || !isset($delTxSet[$tid]);
+            }));
+        }
+        $co['ledger'] = $mergedLedger;
+        $co['balance'] = recalculateCompanyBalanceServer($co);
+    }
+
+    // 3. Sanciones y alertas de crisis
+    $sSanctions = is_array($sCo['sanctions'] ?? null) ? $sCo['sanctions'] : [];
+    $cSanctions = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+    if (!empty($sSanctions) || !empty($cSanctions)) {
+        $mergedSanc = mergeCompanyArraysLWWServer($sSanctions, $cSanctions, ['updatedAt', 'resolvedAt', 'timestamp'], false);
+        $revSancSet = array_flip($mergedRevSanc);
+        foreach ($mergedSanc as &$sRef) {
+            if (is_array($sRef) && !empty($sRef['id']) && isset($revSancSet[(string)$sRef['id']])) {
+                $sRef['revoked'] = true;
+            }
+        }
+        unset($sRef);
+        $co['sanctions'] = $mergedSanc;
+    }
+    $sCrisis = is_array($sCo['crisisAlerts'] ?? null) ? $sCo['crisisAlerts'] : [];
+    $cCrisis = is_array($co['crisisAlerts'] ?? null) ? $co['crisisAlerts'] : [];
+    if (!empty($sCrisis) || !empty($cCrisis)) {
+        $mergedCrisis = mergeCompanyArraysLWWServer($sCrisis, $cCrisis, ['updatedAt', 'timestamp'], false);
+        if (!empty($mergedRevSanc)) {
+            $revSancSet = array_flip($mergedRevSanc);
+            $mergedCrisis = array_values(array_filter($mergedCrisis, function ($ca) use ($revSancSet): bool {
+                return is_array($ca) && !isset($revSancSet[(string)($ca['id'] ?? '')]);
+            }));
+        }
+        $co['crisisAlerts'] = $mergedCrisis;
+    }
+
+    // 4. Notificaciones filtradas contra dismissedNotificationIds
+    $sNotifs = is_array($sCo['notifications'] ?? null) ? $sCo['notifications'] : [];
+    $cNotifs = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+    if (!empty($sNotifs) || !empty($cNotifs)) {
+        $mergedNotifs = mergeCompanyArraysLWWServer($sNotifs, $cNotifs, ['timestamp', 'updatedAt'], true);
+        if (!empty($globalDismissedNotifIds)) {
+            $dismSet = array_flip(array_map('strval', $globalDismissedNotifIds));
+            $mergedNotifs = array_values(array_filter($mergedNotifs, function ($nt) use ($dismSet): bool {
+                return is_array($nt) && !isset($dismSet[(string)($nt['id'] ?? '')]);
+            }));
+        }
+        $co['notifications'] = array_slice($mergedNotifs, 0, 150);
+    }
+
+    // 5. Vuelos (incorpora nuevos de $sCo, preserva verificados y filtra deletedFlightTestIds)
+    $sFts = is_array($sCo['flightTests'] ?? null) ? $sCo['flightTests'] : [];
+    $cFts = is_array($co['flightTests'] ?? null) ? $co['flightTests'] : [];
+    if (!empty($sFts) || !empty($cFts)) {
+        $mergedFts = mergeCompanyArraysLWWServer($sFts, $cFts, ['updatedAt', 'verifiedAt', 'timestamp'], false);
+        $sFtVerMap = [];
+        foreach ($sFts as $sFtV) {
+            if (is_array($sFtV) && !empty($sFtV['id']) && !empty($sFtV['verified'])) {
+                $sFtVerMap[(string)$sFtV['id']] = $sFtV;
+            }
+        }
+        $delFtSet = array_flip($mergedDelFt);
+        $finalFts = [];
+        foreach ($mergedFts as $ftItem) {
+            if (!is_array($ftItem)) continue;
+            $fid = (string)($ftItem['id'] ?? '');
+            if ($fid !== '' && isset($delFtSet[$fid])) continue;
+            if ($fid !== '' && isset($sFtVerMap[$fid]) && empty($ftItem['verified'])) {
+                foreach (['verified', 'verifiedAt', 'verifiedBy', 'heightVerifiedMm', 'trigValidated', 'costVerifiedEurV', 'bomCostAtVerifyEurV'] as $vK) {
+                    if (array_key_exists($vK, $sFtVerMap[$fid])) $ftItem[$vK] = $sFtVerMap[$fid][$vK];
+                }
+            }
+            $finalFts[] = $ftItem;
+        }
+        $co['flightTests'] = $finalFts;
+    }
+
+    // 6. Credenciales, roles (AUXILIAR), clase, unlockAllContracts y contractWindowOverrides
+    $sAuthTs = (int)($sCo['authUpdatedAt'] ?? 0);
+    $cAuthTs = (int)($co['authUpdatedAt'] ?? 0);
+    if ($sAuthTs >= $cAuthTs) {
+        if (array_key_exists('roles', $sCo)) $co['roles'] = $sCo['roles'];
+        if (array_key_exists('auxRoleDept', $sCo)) $co['auxRoleDept'] = $sCo['auxRoleDept'];
+        else unset($co['auxRoleDept']);
+        if (array_key_exists('auxRoleRequest', $sCo)) $co['auxRoleRequest'] = $sCo['auxRoleRequest'];
+    }
+    if (array_key_exists('classGroup', $sCo)) $co['classGroup'] = $sCo['classGroup'];
+    if (array_key_exists('isTestCompany', $sCo)) $co['isTestCompany'] = $sCo['isTestCompany'];
+    if (!$isCoordActor) {
+        if (array_key_exists('unlockAllContracts', $sCo)) $co['unlockAllContracts'] = $sCo['unlockAllContracts'];
+        else unset($co['unlockAllContracts']);
+    } elseif (!empty($sCo['unlockAllContracts']) && !isset($co['unlockAllContracts'])) {
+        $co['unlockAllContracts'] = $sCo['unlockAllContracts'];
+    }
+    if (isset($sCo['contractWindowOverrides']) && is_array($sCo['contractWindowOverrides'])) {
+        $cCwo = is_array($co['contractWindowOverrides'] ?? null) ? $co['contractWindowOverrides'] : [];
+        foreach (['I', 'II', 'III', 'IV'] as $phKey) {
+            $sOv = is_array($sCo['contractWindowOverrides'][$phKey] ?? null) ? $sCo['contractWindowOverrides'][$phKey] : null;
+            $cOv = is_array($cCwo[$phKey] ?? null) ? $cCwo[$phKey] : null;
+            if ($sOv && (!$cOv || max((int)($sOv['updatedAt'] ?? 0), (int)($sOv['reopenedAt'] ?? 0)) >= max((int)($cOv['updatedAt'] ?? 0), (int)($cOv['reopenedAt'] ?? 0)))) {
+                $cCwo[$phKey] = $sOv;
+            }
+        }
+        $co['contractWindowOverrides'] = $cCwo;
+    }
+
+    // 7. Calificaciones por asignatura
+    if (!empty($sCo['grades']) && is_array($sCo['grades'])) {
+        $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
+        foreach ($sCo['grades'] as $gSubj => $gVal) {
+            if (!is_array($gVal)) continue;
+            $lG = is_array($co['grades'][$gSubj] ?? null) ? $co['grades'][$gSubj] : null;
+            $sGTime = (int)($gVal['updatedAt'] ?? 0);
+            $lGTime = $lG ? (int)($lG['updatedAt'] ?? 0) : 0;
+            if (!$lG || $sGTime >= $lGTime) {
+                $co['grades'][$gSubj] = $gVal;
+            }
+        }
+    }
+
+    // 8. Patrocinio (respeta retirada cuando sponsorUpdatedAt más reciente tiene null)
+    $sSpTs = (int)($sCo['sponsorUpdatedAt'] ?? ($sCo['sponsorData']['updatedAt'] ?? 0));
+    $lSpTs = (int)($co['sponsorUpdatedAt'] ?? ($co['sponsorData']['updatedAt'] ?? 0));
+    if (($sSpTs > 0 && $sSpTs >= $lSpTs) || (!empty($sCo['sponsorAwarded']) && $lSpTs === 0)) {
+        $co['sponsorAwarded'] = $sCo['sponsorAwarded'] ?? null;
+        if (array_key_exists('sponsorData', $sCo)) $co['sponsorData'] = $sCo['sponsorData'];
+        if ($sSpTs > 0) $co['sponsorUpdatedAt'] = $sSpTs;
+    }
+
+    // 9. Licencia AESA, Contratos, Dividendos
+    if (!empty($sCo['launchLicense']) && is_array($sCo['launchLicense'])) {
+        $cLic = is_array($co['launchLicense'] ?? null) ? $co['launchLicense'] : null;
+        $sLicTime = max((int)($sCo['launchLicense']['updatedAt'] ?? 0), (int)($sCo['launchLicense']['approvedAt'] ?? 0), (int)($sCo['launchLicense']['rejectedAt'] ?? 0), (int)($sCo['launchLicense']['appliedAt'] ?? 0));
+        $cLicTime = $cLic ? max((int)($cLic['updatedAt'] ?? 0), (int)($cLic['approvedAt'] ?? 0), (int)($cLic['rejectedAt'] ?? 0), (int)($cLic['appliedAt'] ?? 0)) : 0;
+        if (!$cLic || $sLicTime >= $cLicTime) {
+            $co['launchLicense'] = $sCo['launchLicense'];
+        }
+    }
+    if (!empty($sCo['contracts']) && is_array($sCo['contracts'])) {
+        $co['contracts'] = is_array($co['contracts'] ?? null) ? $co['contracts'] : [];
+        foreach ($sCo['contracts'] as $ph => $sC) {
+            if (!is_array($sC)) continue;
+            $lC = is_array($co['contracts'][$ph] ?? null) ? $co['contracts'][$ph] : null;
+            $sCTime = max((int)($sC['updatedAt'] ?? 0), (int)($sC['settledAt'] ?? 0), (int)($sC['signedAt'] ?? 0));
+            $lCTime = $lC ? max((int)($lC['updatedAt'] ?? 0), (int)($lC['settledAt'] ?? 0), (int)($lC['signedAt'] ?? 0)) : 0;
+            if (!$lC || (!empty($sC['settledAt']) && empty($lC['settledAt'])) || $sCTime >= $lCTime) {
+                $co['contracts'][$ph] = $sC;
+            }
+        }
+    }
+    if (!empty($sCo['dividendHistory']['phase2']['distributedAt'])) {
+        $co['dividendHistory'] = is_array($co['dividendHistory'] ?? null) ? $co['dividendHistory'] : [];
+        $co['dividendHistory']['phase2'] = $sCo['dividendHistory']['phase2'];
+    }
+
+    // 10. Medallas (respetando robos recientes de EXC_02)
+    if (is_array($sCo['achievements'] ?? null)) {
+        $co['achievements'] = is_array($co['achievements'] ?? null) ? $co['achievements'] : [];
+        foreach ($sCo['achievements'] as $acKey => $acData) {
+            if (!isset($co['achievements'][$acKey])) {
+                $co['achievements'][$acKey] = $acData;
+            } elseif (is_array($acData) && is_array($co['achievements'][$acKey])) {
+                $sCnt = (int)($acData['count'] ?? 1);
+                $iCnt = (int)($co['achievements'][$acKey]['count'] ?? 1);
+                if ($sCnt > $iCnt) $co['achievements'][$acKey] = $acData;
+            }
+        }
+        if (isset($co['achievements']['EXC_02']) && !isset($sCo['achievements']['EXC_02']) && !empty($recordHistory) && $cid !== '') {
+            $coUpdRef = (int)($co['updatedAt'] ?? 0);
+            foreach ($recordHistory as $rhRow) {
+                if (is_array($rhRow) && ($rhRow['fromCoId'] ?? '') === $cid && (int)($rhRow['timestamp'] ?? 0) >= $coUpdRef) {
+                    unset($co['achievements']['EXC_02']);
+                    break;
+                }
+            }
+        }
+        $co['medalsCount'] = !empty($stateCtx)
+            ? countActiveAchievementsForCompanyServer($stateCtx, $co, $cid)
+            : count($co['achievements']);
+    }
+
+    // 11. Entregables (todas las claves + LWW + unión history) y Notas de prensa DOC_15
+    if (!empty($sCo['deliverables']) && is_array($sCo['deliverables'])) {
+        $co['deliverables'] = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
+        foreach ($sCo['deliverables'] as $dKey => $sDel) {
+            if (!is_array($sDel)) continue;
+            $lDel = is_array($co['deliverables'][$dKey] ?? null) ? $co['deliverables'][$dKey] : null;
+            if (!$lDel) {
+                $co['deliverables'][$dKey] = $sDel;
+                continue;
+            }
+            $sDT = parseMsTimestamp($sDel['updatedAt'] ?? 0);
+            $lDT = parseMsTimestamp($lDel['updatedAt'] ?? 0);
+            $mergedHist = [];
+            $seenH = [];
+            foreach (array_merge(is_array($lDel['history'] ?? null) ? $lDel['history'] : [], is_array($sDel['history'] ?? null) ? $sDel['history'] : []) as $hIt) {
+                if (!is_array($hIt)) continue;
+                $hSig = json_encode($hIt, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($hSig !== false && !isset($seenH[$hSig])) {
+                    $seenH[$hSig] = true;
+                    $mergedHist[] = $hIt;
+                }
+            }
+            $winnerDel = ($sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT)) ? $sDel : $lDel;
+            if (!empty($mergedHist)) $winnerDel['history'] = $mergedHist;
+            $winnerDel['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($lDel['returnCount'] ?? 0));
+            $sFd = parseMsTimestamp($sDel['firstDeliveredAt'] ?? 0);
+            $lFd = parseMsTimestamp($lDel['firstDeliveredAt'] ?? 0);
+            if ($sFd > 0 && ($lFd <= 0 || $sFd < $lFd)) {
+                $winnerDel['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
+            }
+            $co['deliverables'][$dKey] = $winnerDel;
+        }
+    }
+    if (!empty($sCo['pressReleases']) && is_array($sCo['pressReleases'])) {
+        $co['pressReleases'] = is_array($co['pressReleases'] ?? null) ? $co['pressReleases'] : [];
+        $getPrTs = function ($p): int {
+            return is_array($p) ? max((int)($p['updatedAt'] ?? 0), (int)($p['returnedAt'] ?? 0), (int)($p['publishedAt'] ?? 0), (int)($p['ceoValidatedAt'] ?? 0)) : 0;
+        };
+        foreach ($sCo['pressReleases'] as $ph => $sPr) {
+            if (!is_array($sPr)) continue;
+            $lPr = is_array($co['pressReleases'][$ph] ?? null) ? $co['pressReleases'][$ph] : null;
+            if (!$lPr || $getPrTs($sPr) > $getPrTs($lPr) || (($sPr['status'] ?? '') === 'RETURNED' && $getPrTs($sPr) >= $getPrTs($lPr))) {
+                $co['pressReleases'][$ph] = $sPr;
+            }
+        }
+    }
+
+    // 12. Identidad, Marca, HR, DOC_13, IA, Marketing y Operativa
+    $sNameTs = (int)($sCo['nameUpdatedAt'] ?? 0);
+    $lNameTs = (int)($co['nameUpdatedAt'] ?? 0);
+    if ($sNameTs > $lNameTs) {
+        if (!empty($sCo['name'])) $co['name'] = $sCo['name'];
+        if (isset($sCo['previousNames'])) $co['previousNames'] = $sCo['previousNames'];
+        $co['nameUpdatedAt'] = $sNameTs;
+    }
+    if (isset($sCo['nameChangeRequest']) && is_array($sCo['nameChangeRequest'])) {
+        $getNcrTs = function ($r): int {
+            return is_array($r) ? max((int)($r['resolvedAt'] ?? 0), (int)($r['updatedAt'] ?? 0), (int)($r['requestedAt'] ?? 0), (int)($r['rejectedAt'] ?? 0), (int)($r['dismissedAt'] ?? 0)) : 0;
+        };
+        if (!isset($co['nameChangeRequest']) || $getNcrTs($sCo['nameChangeRequest']) >= $getNcrTs($co['nameChangeRequest'])) {
+            $co['nameChangeRequest'] = $sCo['nameChangeRequest'];
+        }
+    }
+    $sBrandTs = max((int)($sCo['brandUpdatedAt'] ?? 0), (int)($sCo['brandApproval']['updatedAt'] ?? 0));
+    $lBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+    if ($sBrandTs > $lBrandTs) {
+        if (isset($sCo['brandApproval'])) $co['brandApproval'] = $sCo['brandApproval'];
+        if (isset($sCo['brandStatus'])) $co['brandStatus'] = $sCo['brandStatus'];
+        if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
+        if (array_key_exists('slogan', $sCo)) $co['slogan'] = $sCo['slogan'];
+        $co['brandUpdatedAt'] = $sBrandTs;
+    }
+
+    if (!empty($sCo['inactivityReports']) && is_array($sCo['inactivityReports'])) {
+        $co['inactivityReports'] = mergeCompanyArraysLWWServer(
+            $sCo['inactivityReports'],
+            is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : [],
+            ['resolvedAt', 'updatedAt', 'warnedAt', 'timestamp'],
+            false
+        );
+    }
+    if (!empty($sCo['specialItemRequests']) && is_array($sCo['specialItemRequests'])) {
+        $co['specialItemRequests'] = mergeCompanyArraysLWWServer(
+            $sCo['specialItemRequests'],
+            is_array($co['specialItemRequests'] ?? null) ? $co['specialItemRequests'] : [],
+            ['resolvedAt', 'updatedAt', 'resubmittedAt', 'rejectedAt', 'approvedAt', 'createdAt'],
+            false
+        );
+    }
+    if (!empty($sCo['aiPrompts']) && is_array($sCo['aiPrompts'])) {
+        $mergedAi = mergeCompanyArraysLWWServer(
+            $sCo['aiPrompts'],
+            is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [],
+            ['updatedAt', 'reviewedAt', 'createdAt'],
+            false
+        );
+        $sAiAnul = [];
+        foreach ($sCo['aiPrompts'] as $sAi) {
+            if (is_array($sAi) && !empty($sAi['id']) && ($sAi['status'] ?? '') === 'ANULADO_DOCENTE') {
+                $sAiAnul[(string)$sAi['id']] = $sAi;
+            }
+        }
+        foreach ($mergedAi as &$mAi) {
+            if (is_array($mAi) && !empty($mAi['id']) && isset($sAiAnul[(string)$mAi['id']])) {
+                $sAiM = $sAiAnul[(string)$mAi['id']];
+                if ((int)($sAiM['updatedAt'] ?? 0) >= (int)($mAi['updatedAt'] ?? 0)) {
+                    $mAi = $sAiM;
+                }
+            }
+        }
+        unset($mAi);
+        $co['aiPrompts'] = $mergedAi;
+    }
+
+    // Campañas de Marketing y acciones ejecutadas
+    $sCamps = is_array($sCo['marketingCampaigns'] ?? null) ? $sCo['marketingCampaigns'] : [];
+    $cCamps = is_array($co['marketingCampaigns'] ?? null) ? $co['marketingCampaigns'] : [];
+    if (!empty($sCamps) || !empty($cCamps)) {
+        $campMap = [];
+        foreach ($sCamps as $sc) {
+            if (is_array($sc) && !empty($sc['id'])) $campMap[(string)$sc['id']] = $sc;
+        }
+        foreach ($cCamps as $cc) {
+            if (!is_array($cc) || empty($cc['id'])) continue;
+            $mcid = (string)$cc['id'];
+            if (!isset($campMap[$mcid])) {
+                $campMap[$mcid] = $cc;
+                continue;
+            }
+            $sc = $campMap[$mcid];
+            $sTs = max((int)($sc['updatedAt'] ?? 0), (int)($sc['approvedAt'] ?? 0));
+            $cTs = max((int)($cc['updatedAt'] ?? 0), (int)($cc['approvedAt'] ?? 0));
+            $baseCamp = ($cTs > $sTs) ? $cc : $sc;
+            $baseCamp['executedActions'] = mergeCompanyArraysLWWServer(
+                is_array($sc['executedActions'] ?? null) ? $sc['executedActions'] : [],
+                is_array($cc['executedActions'] ?? null) ? $cc['executedActions'] : [],
+                ['gradedAt', 'reviewedAt', 'updatedAt', 'resubmittedAt', 'timestamp'],
+                true
+            );
+            $campMap[$mcid] = $baseCamp;
+        }
+        $co['marketingCampaigns'] = array_values($campMap);
+    }
+
+    // Pedidos, Costes reales, Gobernanza y Carrito/BOM
+    if (!empty($sCo['orders']) && is_array($sCo['orders'])) {
+        $co['orders'] = mergeCompanyArraysLWWServer(
+            $sCo['orders'],
+            is_array($co['orders'] ?? null) ? $co['orders'] : [],
+            ['updatedAt', 'executedAt', 'lastPartialAt', 'approvedAt', 'timestamp'],
+            true
+        );
+    }
+    if (!empty($sCo['realCosts']) && is_array($sCo['realCosts'])) {
+        $co['realCosts'] = mergeCompanyArraysLWWServer(
+            $sCo['realCosts'],
+            is_array($co['realCosts'] ?? null) ? $co['realCosts'] : [],
+            ['updatedAt', 'timestamp'],
+            true
+        );
+    }
+    foreach (['votingMotions', 'executiveResolutions', 'meetingMinutes'] as $govArrKey) {
+        if (!empty($sCo[$govArrKey]) && is_array($sCo[$govArrKey])) {
+            $co[$govArrKey] = mergeCompanyArraysLWWServer(
+                $sCo[$govArrKey],
+                is_array($co[$govArrKey] ?? null) ? $co[$govArrKey] : [],
+                ['updatedAt', 'resolvedAt', 'timestamp'],
+                true
+            );
+        }
+    }
+    if ((int)($sCo['bomUpdatedAt'] ?? 0) > (int)($co['bomUpdatedAt'] ?? 0) && isset($sCo['bom'])) {
+        $co['bom'] = $sCo['bom'];
+        $co['bomUpdatedAt'] = (int)$sCo['bomUpdatedAt'];
+    }
+    if ((int)($sCo['cartUpdatedAt'] ?? 0) > (int)($co['cartUpdatedAt'] ?? 0) && isset($sCo['cart'])) {
+        $co['cart'] = $sCo['cart'];
+        $co['cartUpdatedAt'] = (int)$sCo['cartUpdatedAt'];
+    }
+    if (!empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
+        $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
+    }
+
+    return $co;
+}
+
 function sanitizeStateForClient(array $state, bool $includeContestDraft = false, bool $includeTeacherPrivate = false, ?string $viewerCompanyId = null): array {
     if (isset($state['config']) && is_array($state['config'])) {
         if (isset($state['config']['teachers']) && is_array($state['config']['teachers'])) {
@@ -854,7 +1354,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
         $state['realCompanyLogos'] = new \stdClass();
     }
     if (!$includeContestDraft) {
-        unset($state['printEditions'], $state['printAdLibrary'], $state['deletedPrintEditionIds']);
+        unset($state['printEditions'], $state['printAdLibrary'], $state['deletedPrintEditionIds'], $state['deletedPrintAdIds']);
         if (isset($state['config']['orbita'])) {
             unset($state['config']['orbita']);
         }
@@ -1362,9 +1862,6 @@ try {
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
-        $savedScope = $isCoord ? 'coord' : 'teacher';
-        $savedETag = 'W/"v-' . $currentState['version'] . '-' . $nowMs . '-' . $savedScope . '"';
-        header('ETag: ' . $savedETag);
         header('Cache-Control: private, no-cache');
         header('Vary: X-Marsket-Auth');
         echo json_encode([
@@ -1374,8 +1871,7 @@ try {
             'rubric' => $savedRubric,
             'version' => $currentState['version'],
             'configUpdatedAt' => $nowMs,
-            'sharedUpdatedAt' => $nowMs,
-            'etag' => $savedETag
+            'sharedUpdatedAt' => $nowMs
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -1496,11 +1992,19 @@ try {
                     return is_array($pe) && !empty($pe['id']) && !isset($delPrintSet[(string)$pe['id']]);
                 }));
             }
-            if (isset($body['printAdLibrary']) && is_array($body['printAdLibrary'])) {
+            if (isset($body['deletedPrintAdIds']) && is_array($body['deletedPrintAdIds'])) {
                 $currAdTomb = is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : [];
-                $incAdTomb = is_array($body['deletedPrintAdIds'] ?? null) ? $body['deletedPrintAdIds'] : [];
-                $mergedAdTomb = array_values(array_unique(array_map('strval', array_merge($currAdTomb, $incAdTomb))));
+                $mergedAdTomb = array_values(array_unique(array_map('strval', array_merge($currAdTomb, $body['deletedPrintAdIds']))));
                 $currentState['deletedPrintAdIds'] = $mergedAdTomb;
+                if (isset($currentState['printAdLibrary']) && is_array($currentState['printAdLibrary'])) {
+                    $delAdSet = array_flip($mergedAdTomb);
+                    $currentState['printAdLibrary'] = array_values(array_filter($currentState['printAdLibrary'], function ($ad) use ($delAdSet) {
+                        return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
+                    }));
+                }
+            }
+            if (isset($body['printAdLibrary']) && is_array($body['printAdLibrary'])) {
+                $mergedAdTomb = is_array($currentState['deletedPrintAdIds'] ?? null) ? $currentState['deletedPrintAdIds'] : [];
                 $delAdSet = array_flip($mergedAdTomb);
                 $currentState['printAdLibrary'] = array_values(array_filter($body['printAdLibrary'], function ($ad) use ($delAdSet) {
                     return is_array($ad) && !empty($ad['id']) && !isset($delAdSet[(string)$ad['id']]);
@@ -1557,6 +2061,7 @@ try {
                             if (empty($prRef['publishedAt'])) $prRef['publishedAt'] = $nowMs;
                             $prRef['updatedAt'] = $nowMs;
                             $currentState['companies'][$nCid]['pressReleases'][$doc15Ph] = $prRef;
+                            syncCompanyLenDeliverablesServer($currentState['companies'][$nCid], (string)$nCid);
                             $currentState['companies'][$nCid]['updatedAt'] = $nowMs;
                             $orbitaMutatedCids[$nCid] = true;
                         }
@@ -1573,7 +2078,7 @@ try {
             }
         }
         if (!empty($evalOrbitaModified) && !empty($currentState['companies'])) {
-            $coSyncStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :ver, :upd)");
+            $coSyncStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :upd)");
             foreach (array_keys($evalOrbitaModified) as $mCid) {
                 if (isset($currentState['companies'][$mCid]) && is_array($currentState['companies'][$mCid])) {
                     $coSyncStmt->execute([
@@ -1596,9 +2101,6 @@ try {
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
-        $savedCfgUpd = (int)($currentState['config']['updatedAt'] ?? 0);
-        $savedETag = 'W/"v-' . $currentState['version'] . '-' . $savedCfgUpd . '-coord"';
-        header('ETag: ' . $savedETag);
         header('Cache-Control: private, no-cache');
         header('Vary: X-Marsket-Auth');
         echo json_encode([
@@ -1606,8 +2108,7 @@ try {
             'ok' => true,
             'version' => $currentState['version'],
             'sharedUpdatedAt' => $nowMs,
-            'orbitaUpdatedAt' => $nowMs,
-            'etag' => $savedETag
+            'orbitaUpdatedAt' => $nowMs
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -1661,8 +2162,6 @@ try {
         syncStateMeta($pdo, $currentState);
         commitTx($pdo);
 
-        $savedETag = 'W/"v-' . $currentState['version'] . '-' . $nowMs . '-coord"';
-        header('ETag: ' . $savedETag);
         header('Cache-Control: private, no-cache');
         header('Vary: X-Marsket-Auth');
         echo json_encode([
@@ -1671,8 +2170,7 @@ try {
             'featureFlags' => $cleanFlags,
             'version' => $currentState['version'],
             'configUpdatedAt' => $nowMs,
-            'sharedUpdatedAt' => $nowMs,
-            'etag' => $savedETag
+            'sharedUpdatedAt' => $nowMs
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -1865,19 +2363,48 @@ try {
             $studentReaderCoId = $isStudentReader ? (string)$readAuth['coId'] : '';
             $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : ($isStudentReader ? ('student_' . $studentReaderCoId) : 'pub')));
 
-            // Mitigación de Ancho de Banda con ETag y HTTP 304 usando state_meta (0 bytes si versión, config.updatedAt y nivel de lector coinciden)
+            // Mitigación de Ancho de Banda con ETag y HTTP 304 usando state_meta (0 bytes si versión, config.updatedAt, sharedUpdatedAt y nivel de lector coinciden)
             $metaEtag = readStateMeta($pdo);
             $version = (string)$metaEtag['version'];
             $cu = (string)$metaEtag['configUpdatedAt'];
-            $serverETag = 'W/"v-' . $version . '-' . $cu . '-' . $readerScope . '"';
+            $su = (string)$metaEtag['sharedUpdatedAt'];
+            $serverETag = 'W/"v-' . $version . '-' . $cu . '-s' . $su . '-' . $readerScope . '"';
             $clientETag = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
 
             if ($clientETag === $serverETag) {
-                http_response_code(304);
-                header('ETag: ' . $serverETag);
-                header('Cache-Control: private, no-cache');
-                header('Vary: X-Marsket-Auth');
-                exit;
+                $shouldBypassForBrent = false;
+                try {
+                    $bStmt = $pdo->query("
+                        SELECT
+                            json_extract(data, '$.config.featureFlags.brent') AS bflag,
+                            json_extract(data, '$.config.brent.enabled') AS benabled,
+                            json_extract(data, '$.config.brent.sessionKey') AS bsk,
+                            json_extract(data, '$.config.brent.currentUsd') AS busd,
+                            json_extract(data, '$.config.brent.lastAutoAttemptAt') AS blast
+                        FROM state WHERE id = 'current'
+                    ");
+                    $bRow = $bStmt ? $bStmt->fetch() : null;
+                    if ($bStmt) $bStmt->closeCursor();
+                    if ($bRow) {
+                        $bFlagStr = strtolower(trim((string)($bRow['bflag'] ?? 'off')));
+                        if (($bFlagStr === 'test' || $bFlagStr === 'all') && !empty($bRow['benabled'])) {
+                            $nowBMs = (int)round(microtime(true) * 1000);
+                            $curBSk = getBrentSessionKeyServer($nowBMs);
+                            $lastBAt = (int)($bRow['blast'] ?? 0);
+                            if (((string)($bRow['bsk'] ?? '') !== $curBSk || (float)($bRow['busd'] ?? 0) <= 0)
+                                && ($lastBAt <= 0 || ($nowBMs - $lastBAt) >= 900000)) {
+                                $shouldBypassForBrent = true;
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {}
+                if (!$shouldBypassForBrent) {
+                    http_response_code(304);
+                    header('ETag: ' . $serverETag);
+                    header('Cache-Control: private, no-cache');
+                    header('Vary: X-Marsket-Auth');
+                    exit;
+                }
             }
 
             // Lectura Zero-Heap sanitizada directamente en motor SQLite (Zero json_decode)
@@ -1927,7 +2454,7 @@ try {
             $decoded = json_decode($cleanPayload, true);
             if (is_array($decoded)) {
                 if (maybeAutoRefreshBrentServer($pdo, $decoded)) {
-                    $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-' . $readerScope . '"';
+                    $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
                 }
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
                 $needCardMetrics = $isCoordReader || ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
@@ -2226,6 +2753,15 @@ try {
                         if ($ownCardsOn && isset($allCardMetrics[$studentReaderCoId]['private'])) {
                             $sanitized['companies'][$studentReaderCoId]['cardMetrics'] = $allCardMetrics[$studentReaderCoId]['private'];
                         }
+                    }
+                    try {
+                        $cvStmt = $pdo->prepare("SELECT version FROM company_state WHERE company_id = :cid");
+                        $cvStmt->execute([':cid' => $studentReaderCoId]);
+                        $cvRow = $cvStmt->fetch();
+                        $cvStmt->closeCursor();
+                        $sanitized['companyVersion'] = ($cvRow && (int)$cvRow['version'] > 0) ? (int)$cvRow['version'] : (int)($sanitized['version'] ?? 1);
+                    } catch (\Throwable $e) {
+                        $sanitized['companyVersion'] = (int)($sanitized['version'] ?? 1);
                     }
                 } elseif (($isCoordReader || $isTeacherReader) && isset($sanitized['companies']) && is_array($sanitized['companies'])) {
                     foreach ($sanitized['companies'] as $tCid => &$tCo) {
@@ -3056,6 +3592,16 @@ try {
                             }
                         }
 
+                        // LWW de cart y bom para evitar que compañeros con pestaña atrasada resuciten carrito/BOM
+                        if ((int)($otherCo['cartUpdatedAt'] ?? 0) > (int)($incCo['cartUpdatedAt'] ?? 0) && isset($otherCo['cart'])) {
+                            $incCo['cart'] = $otherCo['cart'];
+                            $incCo['cartUpdatedAt'] = (int)$otherCo['cartUpdatedAt'];
+                        }
+                        if ((int)($otherCo['bomUpdatedAt'] ?? 0) > (int)($incCo['bomUpdatedAt'] ?? 0) && isset($otherCo['bom'])) {
+                            $incCo['bom'] = $otherCo['bom'];
+                            $incCo['bomUpdatedAt'] = (int)$otherCo['bomUpdatedAt'];
+                        }
+
                         // Blindar auxRoleRequest: nunca auto-aprobar ni pisar uno ya APROBADO o activo
                         $srvAuxReq = is_array($otherCo['auxRoleRequest'] ?? null) ? $otherCo['auxRoleRequest'] : null;
                         if (!empty($otherCo['auxRoleDept']) || ($srvAuxReq && ($srvAuxReq['status'] ?? '') === 'APROBADO')) {
@@ -3147,8 +3693,14 @@ try {
                                                 if (array_key_exists($mktField, $sExMatch)) $iEx[$mktField] = $sExMatch[$mktField];
                                                 else unset($iEx[$mktField]);
                                             }
+                                            $sExRevTs = max((int)($sExMatch['reviewedAt'] ?? 0), (int)($sExMatch['updatedAt'] ?? 0));
+                                            $iExResubTs = max((int)($iEx['resubmittedAt'] ?? 0), (int)($iEx['updatedAt'] ?? 0));
                                             if (($sExMatch['status'] ?? '') === 'APROBADO_DOCENTE') {
                                                 $iEx['status'] = 'APROBADO_DOCENTE';
+                                            } elseif ($sExRevTs > $iExResubTs && in_array((string)($sExMatch['status'] ?? ''), ['VALIDADO_CEO', 'RECHAZADO_CEO'], true)) {
+                                                $iEx['status'] = $sExMatch['status'];
+                                                if (array_key_exists('reviewedAt', $sExMatch)) $iEx['reviewedAt'] = $sExMatch['reviewedAt'];
+                                                if (array_key_exists('returnReason', $sExMatch)) $iEx['returnReason'] = $sExMatch['returnReason'];
                                             }
                                         } else {
                                             unset($iEx['teacherScore'], $iEx['gradedBy'], $iEx['gradedAt'], $iEx['approvedByCoordAt'], $iEx['publishedInOrbita'], $iEx['orbitaArticleId']);
@@ -3169,8 +3721,12 @@ try {
                         }
                         $incCo['marketingCampaigns'] = $cleanCamps;
 
-                        // Inmutabilidad total de vuelos verificados (ni edición ni borrado por alumno)
+                        // Inmutabilidad total de vuelos verificados y unión de tombstones deletedFlightTestIds
                         $verifiedSrvIds = [];
+                        $mergedDelFtStu = array_values(array_unique(array_map('strval', array_merge(
+                            is_array($otherCo['deletedFlightTestIds'] ?? null) ? $otherCo['deletedFlightTestIds'] : [],
+                            is_array($incCo['deletedFlightTestIds'] ?? null) ? $incCo['deletedFlightTestIds'] : []
+                        ))));
                         if (!empty($otherCo['flightTests']) && is_array($otherCo['flightTests'])) {
                             $srvFtById = [];
                             $seenIncFtIds = [];
@@ -3182,14 +3738,23 @@ try {
                                     }
                                 }
                             }
+                            if (!empty($verifiedSrvIds)) {
+                                $mergedDelFtStu = array_values(array_filter($mergedDelFtStu, function ($dfId) use ($verifiedSrvIds): bool {
+                                    return $dfId !== '' && !isset($verifiedSrvIds[(string)$dfId]);
+                                }));
+                            }
+                            $delFtSetStu = array_flip($mergedDelFtStu);
                             $incCo['flightTests'] = is_array($incCo['flightTests'] ?? null) ? $incCo['flightTests'] : [];
-                            foreach ($incCo['flightTests'] as &$iFt) {
+                            $cleanIncFts = [];
+                            foreach ($incCo['flightTests'] as $iFt) {
                                 if (!is_array($iFt) || empty($iFt['id'])) continue;
                                 $fid = (string)$iFt['id'];
                                 $seenIncFtIds[$fid] = true;
+                                if (isset($delFtSetStu[$fid]) && !isset($verifiedSrvIds[$fid])) continue;
                                 $sFtMatch = $srvFtById[$fid] ?? null;
                                 if ($sFtMatch && !empty($sFtMatch['verified'])) {
-                                    $iFt = $sFtMatch;
+                                    $cleanIncFts[] = $sFtMatch;
+                                    continue;
                                 } elseif ($sFtMatch) {
                                     foreach (['verified', 'verifiedAt', 'verifiedBy', 'heightVerifiedMm', 'trigValidated', 'costVerifiedEurV', 'bomCostAtVerifyEurV'] as $vKey) {
                                         if (array_key_exists($vKey, $sFtMatch)) $iFt[$vKey] = $sFtMatch[$vKey];
@@ -3198,23 +3763,29 @@ try {
                                 } else {
                                     unset($iFt['verified'], $iFt['verifiedAt'], $iFt['verifiedBy'], $iFt['heightVerifiedMm'], $iFt['trigValidated'], $iFt['costVerifiedEurV'], $iFt['bomCostAtVerifyEurV']);
                                 }
+                                $cleanIncFts[] = $iFt;
                             }
-                            unset($iFt);
-                            foreach ($verifiedSrvIds as $vFid => $vObj) {
-                                if (!isset($seenIncFtIds[$vFid])) {
-                                    $incCo['flightTests'][] = $vObj;
+                            // Preservar vuelos nuevos de otros compañeros que no estén en deletedFlightTestIds
+                            foreach ($srvFtById as $sFid => $sFtObj) {
+                                if (!isset($seenIncFtIds[$sFid]) && !isset($delFtSetStu[$sFid])) {
+                                    $cleanIncFts[] = $sFtObj;
                                 }
                             }
-                            if (!empty($incCo['deletedFlightTestIds']) && is_array($incCo['deletedFlightTestIds']) && !empty($verifiedSrvIds)) {
-                                $incCo['deletedFlightTestIds'] = array_values(array_filter($incCo['deletedFlightTestIds'], function ($dfId) use ($verifiedSrvIds) {
-                                    return !isset($verifiedSrvIds[(string)$dfId]);
-                                }));
-                            }
+                            $incCo['flightTests'] = $cleanIncFts;
                         } elseif (isset($incCo['flightTests']) && is_array($incCo['flightTests'])) {
-                            foreach ($incCo['flightTests'] as &$iFt) {
-                                if (is_array($iFt)) unset($iFt['verified'], $iFt['verifiedAt'], $iFt['verifiedBy'], $iFt['heightVerifiedMm'], $iFt['trigValidated'], $iFt['costVerifiedEurV'], $iFt['bomCostAtVerifyEurV']);
+                            $delFtSetStu = array_flip($mergedDelFtStu);
+                            $cleanIncFts = [];
+                            foreach ($incCo['flightTests'] as $iFt) {
+                                if (!is_array($iFt)) continue;
+                                $fid = (string)($iFt['id'] ?? '');
+                                if ($fid !== '' && isset($delFtSetStu[$fid])) continue;
+                                unset($iFt['verified'], $iFt['verifiedAt'], $iFt['verifiedBy'], $iFt['heightVerifiedMm'], $iFt['trigValidated'], $iFt['costVerifiedEurV'], $iFt['bomCostAtVerifyEurV']);
+                                $cleanIncFts[] = $iFt;
                             }
-                            unset($iFt);
+                            $incCo['flightTests'] = $cleanIncFts;
+                        }
+                        if (!empty($mergedDelFtStu)) {
+                            $incCo['deletedFlightTestIds'] = $mergedDelFtStu;
                         }
 
                         // Blindaje de pedidos B2C y B2B_BUY_REQUEST (reinyección, conservación y prohibición de autopromoción)
@@ -3293,7 +3864,7 @@ try {
                                         if (array_key_exists('items', $sOrdMatch)) $iOrd['items'] = $sOrdMatch['items'];
                                         else unset($iOrd['items']);
                                     }
-                                    if (in_array((string)($sOrdMatch['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO'], true)) {
+                                    if (in_array((string)($sOrdMatch['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO', 'RECHAZADO'], true)) {
                                         $iOrd['status'] = $sOrdMatch['status'];
                                     } elseif (in_array((string)($iOrd['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO'], true)) {
                                         $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
@@ -3304,7 +3875,7 @@ try {
                                 } elseif (($iOrd['type'] ?? '') === 'B2B_BUY_REQUEST') {
                                     if ($oid !== '') $seenOrderIds[$oid] = true;
                                     if ($sOrdMatch) {
-                                        if (in_array((string)($sOrdMatch['status'] ?? ''), ['PENDIENTE_DOCENTE', 'APROBADO_DOCENTE', 'EJECUTADO', 'DENEGADO_DOCENTE', 'CANCELADO_OTRA_EMPRESA'], true)) {
+                                        if (in_array((string)($sOrdMatch['status'] ?? ''), ['PENDIENTE_DOCENTE', 'APROBADO_DOCENTE', 'EJECUTADO', 'DENEGADO_DOCENTE', 'CANCELADO_OTRA_EMPRESA', 'RECHAZADO'], true)) {
                                             $iOrd = $sOrdMatch;
                                         } elseif (in_array((string)($iOrd['status'] ?? ''), ['APROBADO_DOCENTE', 'EJECUTADO', 'PENDIENTE_DOCENTE'], true)) {
                                             $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
@@ -3638,7 +4209,12 @@ try {
                         $incSt = (string)($im['status'] ?? '');
                         if (!in_array($incSt, $allowedB2bStudentStatuses, true)) continue;
                         if ($existing && (string)($existing['sellerCoId'] ?? '') === (string)$studentCoId && !in_array($existingSt, ['EN_ADUANA', 'VENDIDO'], true)) {
-                            $marketMap[$mid] = $im;
+                            $exUpdTs = (int)($existing['updatedAt'] ?? 0);
+                            $imUpdTs = (int)($im['updatedAt'] ?? 0);
+                            $lockedClosed = in_array($existingSt, ['RETIRADO', 'CANCELADO', 'RECHAZADO_FINANZAS'], true);
+                            if ($imUpdTs >= $exUpdTs && (!$lockedClosed || ($incSt === 'EN_VENTA' && $imUpdTs > $exUpdTs) || $incSt === $existingSt)) {
+                                $marketMap[$mid] = $im;
+                            }
                         } elseif (!$existing && $isOwnOffer) {
                             $im['status'] = 'PENDIENTE_FINANZAS';
                             unset($im['buyerCoId'], $im['buyerName']);
@@ -3650,16 +4226,89 @@ try {
                     $payload['b2bContracts'] = is_array($currentState['b2bContracts'] ?? null) ? $currentState['b2bContracts'] : [];
                 }
             } else {
+                $teacherRoleGlobal = strtoupper(trim((string)($auth['role'] ?? '')));
                 if (!$isCoord) {
-                    foreach (['catalog', 'deletedCatalogIds', 'deletedCompanyIds', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'deletedPendingCustomIds', 'deletedSuggestionIds', 'deletedNewsIds', 'deletedOfficialNewsIds', 'news', 'printEditions', 'printAdLibrary', 'officialNews', 'realCompanyLogos', 'securityIncidents'] as $coordOnlyGlobalKey) {
+                    foreach (['catalog', 'deletedCatalogIds', 'deletedCompanyIds', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'deletedPendingCustomIds', 'deletedSuggestionIds', 'deletedNewsIds', 'deletedOfficialNewsIds', 'news', 'printEditions', 'printAdLibrary', 'officialNews', 'realCompanyLogos', 'securityIncidents', 'telemetry'] as $coordOnlyGlobalKey) {
                         if (array_key_exists($coordOnlyGlobalKey, $currentState)) {
                             $payload[$coordOnlyGlobalKey] = $currentState[$coordOnlyGlobalKey];
                         } else {
                             unset($payload[$coordOnlyGlobalKey]);
                         }
                     }
+                    if ($teacherRoleGlobal !== 'LEN' && $teacherRoleGlobal !== 'DOCENTE') {
+                        if (array_key_exists('pressReleases', $currentState)) {
+                            $payload['pressReleases'] = $currentState['pressReleases'];
+                        } else {
+                            unset($payload['pressReleases']);
+                        }
+                    } else {
+                        $payload['pressReleases'] = mergeCompanyArraysLWWServer(
+                            is_array($currentState['pressReleases'] ?? null) ? $currentState['pressReleases'] : [],
+                            is_array($payload['pressReleases'] ?? null) ? $payload['pressReleases'] : [],
+                            ['updatedAt', 'returnedAt', 'publishedAt', 'ceoValidatedAt'],
+                            true
+                        );
+                    }
+                    // Docentes de materia no pueden borrar ni pisar el buzón de Coordinación; solo añadir consultas propias nuevas
+                    $delSuggSetT = array_flip(array_map('strval', is_array($payload['deletedSuggestionIds'] ?? null) ? $payload['deletedSuggestionIds'] : []));
+                    $currSuggsT = is_array($currentState['suggestionsToAlex'] ?? null) ? $currentState['suggestionsToAlex'] : [];
+                    $incSuggsT = is_array($payload['suggestionsToAlex'] ?? null) ? $payload['suggestionsToAlex'] : [];
+                    $mergedSuggsT = [];
+                    foreach ($currSuggsT as $csT) {
+                        if (!is_array($csT)) continue;
+                        $csId = (string)($csT['id'] ?? '');
+                        if ($csId === '' || isset($delSuggSetT[$csId])) continue;
+                        $mergedSuggsT[$csId] = $csT;
+                    }
+                    foreach ($incSuggsT as $isT) {
+                        if (!is_array($isT)) continue;
+                        $isId = (string)($isT['id'] ?? '');
+                        if ($isId === '' || isset($delSuggSetT[$isId]) || isset($mergedSuggsT[$isId])) continue;
+                        if (strtoupper((string)($isT['coId'] ?? '')) === 'DOCENTE') {
+                            $mergedSuggsT[$isId] = $isT;
+                        }
+                    }
+                    $payload['suggestionsToAlex'] = array_values($mergedSuggsT);
+                } else {
+                    // Unión LWW por ID en globales para Coordinación (evita pisar cambios entre COORD_ALEX / COORD_MARIO o con alumnos)
+                    $payload['suggestionsToAlex'] = mergeCompanyArraysLWWServer(
+                        is_array($currentState['suggestionsToAlex'] ?? null) ? $currentState['suggestionsToAlex'] : [],
+                        is_array($payload['suggestionsToAlex'] ?? null) ? $payload['suggestionsToAlex'] : [],
+                        ['updatedAt', 'resolvedAt', 'timestamp'],
+                        true
+                    );
+                    $payload['pendingCustom'] = mergeCompanyArraysLWWServer(
+                        is_array($currentState['pendingCustom'] ?? null) ? $currentState['pendingCustom'] : [],
+                        is_array($payload['pendingCustom'] ?? null) ? $payload['pendingCustom'] : [],
+                        ['updatedAt', 'resolvedAt', 'createdAt', 'timestamp'],
+                        true
+                    );
+                    $payload['b2bMarket'] = mergeCompanyArraysLWWServer(
+                        is_array($currentState['b2bMarket'] ?? null) ? $currentState['b2bMarket'] : [],
+                        is_array($payload['b2bMarket'] ?? null) ? $payload['b2bMarket'] : [],
+                        ['updatedAt', 'approvedAt', 'createdAt', 'timestamp'],
+                        true
+                    );
+                    $payload['b2bContracts'] = mergeCompanyArraysLWWServer(
+                        is_array($currentState['b2bContracts'] ?? null) ? $currentState['b2bContracts'] : [],
+                        is_array($payload['b2bContracts'] ?? null) ? $payload['b2bContracts'] : [],
+                        ['updatedAt', 'resolvedAt', 'createdAt', 'timestamp'],
+                        true
+                    );
+                    $payload['securityIncidents'] = mergeCompanyArraysLWWServer(
+                        is_array($currentState['securityIncidents'] ?? null) ? $currentState['securityIncidents'] : [],
+                        is_array($payload['securityIncidents'] ?? null) ? $payload['securityIncidents'] : [],
+                        ['updatedAt', 'resolvedAt', 'timestamp'],
+                        true
+                    );
+                    $payload['pressReleases'] = mergeCompanyArraysLWWServer(
+                        is_array($currentState['pressReleases'] ?? null) ? $currentState['pressReleases'] : [],
+                        is_array($payload['pressReleases'] ?? null) ? $payload['pressReleases'] : [],
+                        ['updatedAt', 'returnedAt', 'publishedAt', 'ceoValidatedAt'],
+                        true
+                    );
                 }
-                // Filtrar borrados definitivos de catálogo y solicitudes especiales en guardados docentes
+                // Filtrar borrados definitivos de catálogo, solicitudes especiales y buzón en guardados docentes
                 if (is_array($payload['catalog'] ?? null) && !empty($payload['deletedCatalogIds'])) {
                     $delCatSet = array_flip($payload['deletedCatalogIds']);
                     $payload['catalog'] = array_values(array_filter($payload['catalog'], function ($it) use ($delCatSet) {
@@ -3672,10 +4321,12 @@ try {
                         return is_array($it) && !isset($delPcSet[(string)($it['id'] ?? '')]);
                     }));
                 }
-                if (is_array($payload['suggestionsToAlex'] ?? null) && !empty($payload['deletedSuggestionIds'])) {
-                    $delSuggSet = array_flip($payload['deletedSuggestionIds']);
+                if (is_array($payload['suggestionsToAlex'] ?? null)) {
+                    $delSuggSet = !empty($payload['deletedSuggestionIds']) ? array_flip($payload['deletedSuggestionIds']) : [];
                     $payload['suggestionsToAlex'] = array_values(array_filter($payload['suggestionsToAlex'], function ($it) use ($delSuggSet) {
-                        return is_array($it) && !isset($delSuggSet[(string)($it['id'] ?? '')]);
+                        if (!is_array($it)) return false;
+                        $sid = (string)($it['id'] ?? '');
+                        return $sid !== '' && !isset($delSuggSet[$sid]);
                     }));
                 }
             }
@@ -3792,10 +4443,12 @@ try {
                 $incDeadlines = is_array($incCfg['deadlines'] ?? null) ? $incCfg['deadlines'] : [];
                 $mergedDeadlines = ($currCfgUpdated > $incCfgUpdated)
                     ? array_merge($incDeadlines, $currDeadlines)
-                    : array_merge($currDeadlines, $incDeadlines);
+                    : $incDeadlines;
                 foreach ($mergedSched as $dKey => $sItem) {
                     if (!empty($sItem['deadline'])) {
                         $mergedDeadlines[$dKey] = $sItem['deadline'];
+                    } elseif ($incCfgUpdated >= $currCfgUpdated) {
+                        unset($mergedDeadlines[$dKey]);
                     }
                 }
                 $incCfg['deadlines'] = $mergedDeadlines;
@@ -3975,12 +4628,41 @@ try {
                         } catch (\Exception $e) {}
                     }
                 }
+                if (!empty($allDeletedCompanyIds)) {
+                    $delCoSetGlobal = array_flip($allDeletedCompanyIds);
+                    if (isset($payload['suggestionsToAlex']) && is_array($payload['suggestionsToAlex'])) {
+                        $payload['suggestionsToAlex'] = array_values(array_filter($payload['suggestionsToAlex'], function ($sg) use ($delCoSetGlobal) {
+                            return is_array($sg) && !isset($delCoSetGlobal[(string)($sg['coId'] ?? '')]);
+                        }));
+                    }
+                    if (isset($payload['b2bMarket']) && is_array($payload['b2bMarket'])) {
+                        $payload['b2bMarket'] = array_values(array_filter($payload['b2bMarket'], function ($bm) use ($delCoSetGlobal) {
+                            return is_array($bm) && !isset($delCoSetGlobal[(string)($bm['sellerCoId'] ?? '')]);
+                        }));
+                    }
+                    if (isset($payload['b2bContracts']) && is_array($payload['b2bContracts'])) {
+                        $payload['b2bContracts'] = array_values(array_filter($payload['b2bContracts'], function ($bc) use ($delCoSetGlobal) {
+                            return is_array($bc) && !isset($delCoSetGlobal[(string)($bc['sellerCoId'] ?? '')]) && !isset($delCoSetGlobal[(string)($bc['buyerCoId'] ?? '')]);
+                        }));
+                    }
+                    if (isset($payload['pressReleases']) && is_array($payload['pressReleases'])) {
+                        $payload['pressReleases'] = array_values(array_filter($payload['pressReleases'], function ($pr) use ($delCoSetGlobal) {
+                            return is_array($pr) && !isset($delCoSetGlobal[(string)($pr['authorCoId'] ?? ($pr['coId'] ?? ''))]);
+                        }));
+                    }
+                    if (isset($payload['recordHistory']) && is_array($payload['recordHistory'])) {
+                        $payload['recordHistory'] = array_values(array_filter($payload['recordHistory'], function ($rh) use ($delCoSetGlobal) {
+                            return is_array($rh) && !isset($delCoSetGlobal[(string)($rh['coId'] ?? '')]);
+                        }));
+                    }
+                }
             }
 
             if (!$isRestoreBackup && isset($payload['companies']) && is_array($payload['companies'])) {
-                if (!$isCoord && isset($currentState['companies']) && is_array($currentState['companies'])) {
+                if (isset($currentState['companies']) && is_array($currentState['companies'])) {
+                    $delCoSetPres = !empty($allDeletedCompanyIds) ? array_flip($allDeletedCompanyIds) : [];
                     foreach ($currentState['companies'] as $existingCid => $existingCoSnap) {
-                        if (!isset($payload['companies'][$existingCid])) {
+                        if (!isset($payload['companies'][$existingCid]) && !isset($delCoSetPres[(string)$existingCid])) {
                             $payload['companies'][$existingCid] = $existingCoSnap;
                         }
                     }
@@ -4007,38 +4689,76 @@ try {
                         }
                         $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$isCoord) {
-                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'resetAt', 'initialBalance'] as $coordProtectedField) {
+                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
                                 if (array_key_exists($coordProtectedField, $sCo)) {
                                     $co[$coordProtectedField] = $sCo[$coordProtectedField];
                                 } else {
                                     unset($co[$coordProtectedField]);
                                 }
                             }
-                            // Licencia AESA solo modificable por FYQ, DOCENTE o COORD
+                            // Licencia AESA solo modificable por FYQ, DOCENTE o COORD (con LWW)
                             if ($teacherRoleState !== 'FYQ' && $teacherRoleState !== 'DOCENTE') {
                                 if (array_key_exists('launchLicense', $sCo)) {
                                     $co['launchLicense'] = $sCo['launchLicense'];
                                 } else {
                                     unset($co['launchLicense']);
                                 }
+                            } elseif (!empty($sCo['launchLicense']) && is_array($sCo['launchLicense'])) {
+                                $iLic = is_array($co['launchLicense'] ?? null) ? $co['launchLicense'] : null;
+                                $sLicTs = max((int)($sCo['launchLicense']['updatedAt'] ?? 0), (int)($sCo['launchLicense']['approvedAt'] ?? 0), (int)($sCo['launchLicense']['rejectedAt'] ?? 0), (int)($sCo['launchLicense']['appliedAt'] ?? 0));
+                                $iLicTs = $iLic ? max((int)($iLic['updatedAt'] ?? 0), (int)($iLic['approvedAt'] ?? 0), (int)($iLic['rejectedAt'] ?? 0), (int)($iLic['appliedAt'] ?? 0)) : 0;
+                                if (!$iLic || $sLicTs > $iLicTs) {
+                                    $co['launchLicense'] = $sCo['launchLicense'];
+                                }
                             }
-                            // Notas de prensa solo modificables por LEN, DOCENTE o COORD
+                            // Notas de prensa solo modificables por LEN, DOCENTE o COORD (con LWW)
                             if ($teacherRoleState !== 'LEN' && $teacherRoleState !== 'DOCENTE') {
                                 if (array_key_exists('pressReleases', $sCo)) {
                                     $co['pressReleases'] = $sCo['pressReleases'];
                                 } else {
                                     unset($co['pressReleases']);
                                 }
+                            } elseif (!empty($sCo['pressReleases']) && is_array($sCo['pressReleases'])) {
+                                $co['pressReleases'] = is_array($co['pressReleases'] ?? null) ? $co['pressReleases'] : [];
+                                $getPrTsT = function ($p): int {
+                                    return is_array($p) ? max((int)($p['updatedAt'] ?? 0), (int)($p['returnedAt'] ?? 0), (int)($p['publishedAt'] ?? 0), (int)($p['ceoValidatedAt'] ?? 0)) : 0;
+                                };
+                                foreach ($sCo['pressReleases'] as $prPhT => $sPrT) {
+                                    if (!is_array($sPrT)) continue;
+                                    $iPrT = is_array($co['pressReleases'][$prPhT] ?? null) ? $co['pressReleases'][$prPhT] : null;
+                                    if (!$iPrT || $getPrTsT($sPrT) > $getPrTsT($iPrT)) {
+                                        $co['pressReleases'][$prPhT] = $sPrT;
+                                    }
+                                }
                             }
-                            // Entregables: docentes de materia solo pueden mutar entregables de su propia asignatura
+                            // Entregables: docentes de materia solo pueden mutar entregables de su propia asignatura (con LWW y unión history)
                             if ($teacherRoleState !== 'DOCENTE') {
                                 $sDelivMap = is_array($sCo['deliverables'] ?? null) ? $sCo['deliverables'] : [];
                                 $iDelivMap = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
                                 $mergedDelivMap = $sDelivMap;
                                 foreach ($iDelivMap as $dK => $dV) {
                                     $ownerSubj = strtoupper((string)($delivOwnerMapState[(string)$dK]['subject'] ?? ''));
-                                    if ($ownerSubj === $teacherRoleState) {
-                                        $mergedDelivMap[$dK] = $dV;
+                                    if ($ownerSubj === $teacherRoleState && is_array($dV)) {
+                                        $sDMatch = is_array($sDelivMap[$dK] ?? null) ? $sDelivMap[$dK] : null;
+                                        if (!$sDMatch) {
+                                            $mergedDelivMap[$dK] = $dV;
+                                        } else {
+                                            $sDT = parseMsTimestamp($sDMatch['updatedAt'] ?? 0);
+                                            $iDT = parseMsTimestamp($dV['updatedAt'] ?? 0);
+                                            $winnerD = ($iDT >= $sDT) ? $dV : $sDMatch;
+                                            $mHist = [];
+                                            $seenH = [];
+                                            foreach (array_merge(is_array($sDMatch['history'] ?? null) ? $sDMatch['history'] : [], is_array($dV['history'] ?? null) ? $dV['history'] : []) as $hIt) {
+                                                if (!is_array($hIt)) continue;
+                                                $sig = json_encode($hIt, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                                                if ($sig !== false && !isset($seenH[$sig])) {
+                                                    $seenH[$sig] = true;
+                                                    $mHist[] = $hIt;
+                                                }
+                                            }
+                                            if (!empty($mHist)) $winnerD['history'] = $mHist;
+                                            $mergedDelivMap[$dK] = $winnerD;
+                                        }
                                     }
                                 }
                                 $co['deliverables'] = $mergedDelivMap;
@@ -4105,17 +4825,87 @@ try {
                                 }
                             }
                             $co['ledger'] = array_merge($iTxNew, $sLedger);
-                            $initBalT = (isset($co['initialBalance']) && is_numeric($co['initialBalance'])) ? (float)$co['initialBalance'] : 2400.0;
-                            $sumDeltaT = 0.0;
-                            $seenTxBal = [];
-                            foreach ($co['ledger'] as $txBal) {
-                                if (!is_array($txBal)) continue;
-                                $tidBal = (string)($txBal['id'] ?? $txBal['tx_id'] ?? '');
-                                if ($tidBal !== '' && isset($seenTxBal[$tidBal])) continue;
-                                if ($tidBal !== '') $seenTxBal[$tidBal] = true;
-                                $sumDeltaT += (float)($txBal['delta'] ?? 0);
+                            $co['balance'] = recalculateCompanyBalanceServer($co);
+                        } elseif (!$clientResetNewer) {
+                            // Unión LWW de sanciones, ledger, patrocinio y operativa para Coordinación (evita pisar cambios entre COORD_* o alumnos)
+                            $sSanctionsC = is_array($sCo['sanctions'] ?? null) ? $sCo['sanctions'] : [];
+                            $iSanctionsC = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+                            if (!empty($sSanctionsC) || !empty($iSanctionsC)) {
+                                $co['sanctions'] = mergeCompanyArraysLWWServer($sSanctionsC, $iSanctionsC, ['updatedAt', 'resolvedAt', 'timestamp'], true);
                             }
-                            $co['balance'] = round($initBalT + $sumDeltaT, 2);
+                            $sLedgerC = is_array($sCo['ledger'] ?? null) ? $sCo['ledger'] : [];
+                            $iLedgerC = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+                            if (!empty($sLedgerC) || !empty($iLedgerC)) {
+                                $co['ledger'] = mergeCompanyArraysLWWServer($sLedgerC, $iLedgerC, ['timestamp', 'updatedAt'], true);
+                                $co['balance'] = recalculateCompanyBalanceServer($co);
+                            }
+                            $sSpTsC = (int)($sCo['sponsorUpdatedAt'] ?? ($sCo['sponsorData']['updatedAt'] ?? 0));
+                            $iSpTsC = (int)($co['sponsorUpdatedAt'] ?? ($co['sponsorData']['updatedAt'] ?? 0));
+                            if ($sSpTsC > $iSpTsC) {
+                                $co['sponsorAwarded'] = $sCo['sponsorAwarded'] ?? null;
+                                if (array_key_exists('sponsorData', $sCo)) $co['sponsorData'] = $sCo['sponsorData'];
+                                $co['sponsorUpdatedAt'] = $sSpTsC;
+                            }
+                            if (!empty($sCo['launchLicense']) && is_array($sCo['launchLicense'])) {
+                                $iLicC = is_array($co['launchLicense'] ?? null) ? $co['launchLicense'] : null;
+                                $sLicTsC = max((int)($sCo['launchLicense']['updatedAt'] ?? 0), (int)($sCo['launchLicense']['approvedAt'] ?? 0), (int)($sCo['launchLicense']['rejectedAt'] ?? 0), (int)($sCo['launchLicense']['appliedAt'] ?? 0));
+                                $iLicTsC = $iLicC ? max((int)($iLicC['updatedAt'] ?? 0), (int)($iLicC['approvedAt'] ?? 0), (int)($iLicC['rejectedAt'] ?? 0), (int)($iLicC['appliedAt'] ?? 0)) : 0;
+                                if (!$iLicC || $sLicTsC > $iLicTsC) $co['launchLicense'] = $sCo['launchLicense'];
+                            }
+                            if (!empty($sCo['pressReleases']) && is_array($sCo['pressReleases'])) {
+                                $co['pressReleases'] = is_array($co['pressReleases'] ?? null) ? $co['pressReleases'] : [];
+                                $getPrTsC = function ($p): int {
+                                    return is_array($p) ? max((int)($p['updatedAt'] ?? 0), (int)($p['returnedAt'] ?? 0), (int)($p['publishedAt'] ?? 0), (int)($p['ceoValidatedAt'] ?? 0)) : 0;
+                                };
+                                foreach ($sCo['pressReleases'] as $prPhC => $sPrC) {
+                                    if (!is_array($sPrC)) continue;
+                                    $iPrC = is_array($co['pressReleases'][$prPhC] ?? null) ? $co['pressReleases'][$prPhC] : null;
+                                    if (!$iPrC || $getPrTsC($sPrC) > $getPrTsC($iPrC)) $co['pressReleases'][$prPhC] = $sPrC;
+                                }
+                            }
+                            $sBrandTsC = max((int)($sCo['brandUpdatedAt'] ?? 0), (int)($sCo['brandApproval']['updatedAt'] ?? 0));
+                            $iBrandTsC = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+                            if ($sBrandTsC > $iBrandTsC) {
+                                if (isset($sCo['brandApproval'])) $co['brandApproval'] = $sCo['brandApproval'];
+                                if (isset($sCo['brandStatus'])) $co['brandStatus'] = $sCo['brandStatus'];
+                                if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
+                                if (array_key_exists('slogan', $sCo)) $co['slogan'] = $sCo['slogan'];
+                                $co['brandUpdatedAt'] = $sBrandTsC;
+                            }
+                            if (isset($sCo['nameChangeRequest']) && is_array($sCo['nameChangeRequest'])) {
+                                $getNcrTsC = function ($r): int {
+                                    return is_array($r) ? max((int)($r['resolvedAt'] ?? 0), (int)($r['updatedAt'] ?? 0), (int)($r['requestedAt'] ?? 0), (int)($r['rejectedAt'] ?? 0), (int)($r['dismissedAt'] ?? 0)) : 0;
+                                };
+                                if (!isset($co['nameChangeRequest']) || $getNcrTsC($sCo['nameChangeRequest']) > $getNcrTsC($co['nameChangeRequest'])) {
+                                    $co['nameChangeRequest'] = $sCo['nameChangeRequest'];
+                                }
+                            }
+                            if ((int)($sCo['nameUpdatedAt'] ?? 0) > (int)($co['nameUpdatedAt'] ?? 0)) {
+                                if (!empty($sCo['name'])) $co['name'] = $sCo['name'];
+                                if (isset($sCo['previousNames'])) $co['previousNames'] = $sCo['previousNames'];
+                                $co['nameUpdatedAt'] = (int)$sCo['nameUpdatedAt'];
+                            }
+                            if (isset($sCo['auxRoleRequest']) && is_array($sCo['auxRoleRequest']) && (int)($sCo['auxRoleRequest']['updatedAt'] ?? 0) > (int)($co['auxRoleRequest']['updatedAt'] ?? 0)) {
+                                $co['auxRoleRequest'] = $sCo['auxRoleRequest'];
+                            }
+                            foreach (['orders', 'realCosts', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests', 'crisisAlerts', 'notifications'] as $cArrK) {
+                                if (!empty($sCo[$cArrK]) && is_array($sCo[$cArrK])) {
+                                    $co[$cArrK] = mergeCompanyArraysLWWServer(
+                                        $sCo[$cArrK],
+                                        is_array($co[$cArrK] ?? null) ? $co[$cArrK] : [],
+                                        ['updatedAt', 'executedAt', 'lastPartialAt', 'resolvedAt', 'approvedAt', 'timestamp'],
+                                        true
+                                    );
+                                }
+                            }
+                            if ((int)($sCo['bomUpdatedAt'] ?? 0) > (int)($co['bomUpdatedAt'] ?? 0) && isset($sCo['bom'])) {
+                                $co['bom'] = $sCo['bom'];
+                                $co['bomUpdatedAt'] = (int)$sCo['bomUpdatedAt'];
+                            }
+                            if ((int)($sCo['cartUpdatedAt'] ?? 0) > (int)($co['cartUpdatedAt'] ?? 0) && isset($sCo['cart'])) {
+                                $co['cart'] = $sCo['cart'];
+                                $co['cartUpdatedAt'] = (int)$sCo['cartUpdatedAt'];
+                            }
                         }
                         // Unión LWW de inactivityReports (DOC_2) para no perder partes confidenciales en guardados docentes
                         if (!empty($sCo['inactivityReports']) && is_array($sCo['inactivityReports'])) {
@@ -4218,15 +5008,19 @@ try {
                                 $co['achievements'] = $mergedAch;
                                 $co['medalsCount'] = countActiveAchievementsForCompanyServer($currentState, $co, (string)$cid);
                             }
-                            // Vuelos: LWW por vuelo individual para no pisar verificaciones recientes de otro docente
-                            if (!empty($sCo['flightTests']) && is_array($sCo['flightTests']) && isset($co['flightTests']) && is_array($co['flightTests'])) {
+                            // Vuelos: LWW por vuelo individual + conservar ensayos nuevos de $sCo no borrados
+                            if (!empty($sCo['flightTests']) && is_array($sCo['flightTests'])) {
+                                $co['flightTests'] = is_array($co['flightTests'] ?? null) ? $co['flightTests'] : [];
                                 $sFtByIdDoc = [];
                                 foreach ($sCo['flightTests'] as $sFtD) {
                                     if (is_array($sFtD) && !empty($sFtD['id'])) $sFtByIdDoc[(string)$sFtD['id']] = $sFtD;
                                 }
+                                $seenDocFt = [];
                                 foreach ($co['flightTests'] as &$iFtD) {
                                     if (!is_array($iFtD) || empty($iFtD['id'])) continue;
-                                    $sMatchD = $sFtByIdDoc[(string)$iFtD['id']] ?? null;
+                                    $fidD = (string)$iFtD['id'];
+                                    $seenDocFt[$fidD] = true;
+                                    $sMatchD = $sFtByIdDoc[$fidD] ?? null;
                                     if (!$sMatchD) continue;
                                     $sFtUpd = parseMsTimestamp($sMatchD['updatedAt'] ?? $sMatchD['verifiedAt'] ?? 0);
                                     $iFtUpd = parseMsTimestamp($iFtD['updatedAt'] ?? $iFtD['verifiedAt'] ?? 0);
@@ -4235,23 +5029,55 @@ try {
                                     }
                                 }
                                 unset($iFtD);
-                            }
-                            // Entregables: preservar returnCount máximo y firstDeliveredAt más temprano
-                            if (!empty($sCo['deliverables']) && is_array($sCo['deliverables']) && isset($co['deliverables']) && is_array($co['deliverables'])) {
-                                foreach ($sCo['deliverables'] as $dKeyD => $sDelD) {
-                                    if (!is_array($sDelD) || !is_array($co['deliverables'][$dKeyD] ?? null)) continue;
-                                    $co['deliverables'][$dKeyD]['returnCount'] = max((int)($sDelD['returnCount'] ?? 0), (int)($co['deliverables'][$dKeyD]['returnCount'] ?? 0));
-                                    if (!empty($sDelD['firstDeliveredAt'])) {
-                                        $sFd = parseMsTimestamp($sDelD['firstDeliveredAt']);
-                                        $iFd = parseMsTimestamp($co['deliverables'][$dKeyD]['firstDeliveredAt'] ?? 0);
-                                        if ($iFd <= 0 || ($sFd > 0 && $sFd < $iFd)) {
-                                            $co['deliverables'][$dKeyD]['firstDeliveredAt'] = $sDelD['firstDeliveredAt'];
-                                        }
+                                foreach ($sFtByIdDoc as $sFidD => $sFtObjD) {
+                                    if (!isset($seenDocFt[$sFidD])) {
+                                        $co['flightTests'][] = $sFtObjD;
                                     }
                                 }
                             }
-                            // Bitácora IA: preservar anulaciones docentes más recientes
-                            if (!empty($sCo['aiPrompts']) && is_array($sCo['aiPrompts']) && isset($co['aiPrompts']) && is_array($co['aiPrompts'])) {
+                            // Entregables: preservar claves nuevas de $sCo, LWW por updatedAt, unir history, returnCount máximo y firstDeliveredAt más temprano
+                            if (!empty($sCo['deliverables']) && is_array($sCo['deliverables'])) {
+                                $co['deliverables'] = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
+                                foreach ($sCo['deliverables'] as $dKeyD => $sDelD) {
+                                    if (!is_array($sDelD)) continue;
+                                    $iDelD = is_array($co['deliverables'][$dKeyD] ?? null) ? $co['deliverables'][$dKeyD] : null;
+                                    if (!$iDelD) {
+                                        $co['deliverables'][$dKeyD] = $sDelD;
+                                        continue;
+                                    }
+                                    $sDT = parseMsTimestamp($sDelD['updatedAt'] ?? 0);
+                                    $iDT = parseMsTimestamp($iDelD['updatedAt'] ?? 0);
+                                    $winnerD = ($sDT > $iDT || (!empty($sDelD['returnByTeacher']) && $sDT >= $iDT)) ? $sDelD : $iDelD;
+                                    $mergedHD = [];
+                                    $seenHD = [];
+                                    foreach (array_merge(is_array($iDelD['history'] ?? null) ? $iDelD['history'] : [], is_array($sDelD['history'] ?? null) ? $sDelD['history'] : []) as $hItD) {
+                                        if (!is_array($hItD)) continue;
+                                        $sigD = json_encode($hItD, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                                        if ($sigD !== false && !isset($seenHD[$sigD])) {
+                                            $seenHD[$sigD] = true;
+                                            $mergedHD[] = $hItD;
+                                        }
+                                    }
+                                    if (!empty($mergedHD)) $winnerD['history'] = $mergedHD;
+                                    $winnerD['returnCount'] = max((int)($sDelD['returnCount'] ?? 0), (int)($iDelD['returnCount'] ?? 0));
+                                    if (!empty($sDelD['firstDeliveredAt'])) {
+                                        $sFd = parseMsTimestamp($sDelD['firstDeliveredAt']);
+                                        $iFd = parseMsTimestamp($iDelD['firstDeliveredAt'] ?? 0);
+                                        if ($iFd <= 0 || ($sFd > 0 && $sFd < $iFd)) {
+                                            $winnerD['firstDeliveredAt'] = $sDelD['firstDeliveredAt'];
+                                        }
+                                    }
+                                    $co['deliverables'][$dKeyD] = $winnerD;
+                                }
+                            }
+                            // Bitácora IA: unir prompts nuevos de $sCo y preservar anulaciones docentes más recientes
+                            if (!empty($sCo['aiPrompts']) && is_array($sCo['aiPrompts'])) {
+                                $co['aiPrompts'] = mergeCompanyArraysLWWServer(
+                                    $sCo['aiPrompts'],
+                                    is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [],
+                                    ['updatedAt', 'reviewedAt', 'createdAt'],
+                                    false
+                                );
                                 $sAiById = [];
                                 foreach ($sCo['aiPrompts'] as $sAi) {
                                     if (is_array($sAi) && !empty($sAi['id'])) $sAiById[(string)$sAi['id']] = $sAi;
@@ -4265,36 +5091,40 @@ try {
                                 }
                                 unset($iAi);
                             }
-                            // Acciones MKT: LWW por acción para no perder notas ni estado publishedInOrbita
-                            if (!empty($sCo['marketingCampaigns']) && is_array($sCo['marketingCampaigns']) && isset($co['marketingCampaigns']) && is_array($co['marketingCampaigns'])) {
-                                $sMktActMap = [];
+                            // Campañas y Acciones MKT: unir campañas/acciones nuevas de $sCo y LWW por acción
+                            if (!empty($sCo['marketingCampaigns']) && is_array($sCo['marketingCampaigns'])) {
+                                $co['marketingCampaigns'] = is_array($co['marketingCampaigns'] ?? null) ? $co['marketingCampaigns'] : [];
+                                $sCampMapDoc = [];
                                 foreach ($sCo['marketingCampaigns'] as $sMcD) {
-                                    if (!is_array($sMcD)) continue;
-                                    foreach (($sMcD['executedActions'] ?? []) as $sExD) {
-                                        if (is_array($sExD) && !empty($sExD['id'])) $sMktActMap[(string)$sExD['id']] = $sExD;
-                                    }
+                                    if (is_array($sMcD) && !empty($sMcD['id'])) $sCampMapDoc[(string)$sMcD['id']] = $sMcD;
                                 }
+                                $seenCampDoc = [];
                                 foreach ($co['marketingCampaigns'] as &$iMcD) {
-                                    if (!is_array($iMcD) || !is_array($iMcD['executedActions'] ?? null)) continue;
-                                    foreach ($iMcD['executedActions'] as &$iExD) {
-                                        if (!is_array($iExD) || empty($iExD['id'])) continue;
-                                        $sExM = $sMktActMap[(string)$iExD['id']] ?? null;
-                                        if (!$sExM) continue;
-                                        if (!empty($sExM['publishedInOrbita']) && empty($iExD['publishedInOrbita'])) {
-                                            $iExD['publishedInOrbita'] = true;
-                                            if (!empty($sExM['orbitaArticleId'])) $iExD['orbitaArticleId'] = $sExM['orbitaArticleId'];
-                                        }
-                                        $sGrTs = (int)($sExM['gradedAt'] ?? $sExM['updatedAt'] ?? 0);
-                                        $iGrTs = (int)($iExD['gradedAt'] ?? $iExD['updatedAt'] ?? 0);
-                                        if ($sGrTs > $iGrTs && isset($sExM['teacherScore'])) {
-                                            $iExD['teacherScore'] = $sExM['teacherScore'];
-                                            if (isset($sExM['gradedBy'])) $iExD['gradedBy'] = $sExM['gradedBy'];
-                                            if (isset($sExM['gradedAt'])) $iExD['gradedAt'] = $sExM['gradedAt'];
-                                        }
+                                    if (!is_array($iMcD) || empty($iMcD['id'])) continue;
+                                    $mcIdD = (string)$iMcD['id'];
+                                    $seenCampDoc[$mcIdD] = true;
+                                    $sCampMatch = $sCampMapDoc[$mcIdD] ?? null;
+                                    if (!$sCampMatch) continue;
+                                    if ((int)($sCampMatch['updatedAt'] ?? 0) > (int)($iMcD['updatedAt'] ?? 0) && !empty($sCampMatch['status'])) {
+                                        $iMcD['status'] = $sCampMatch['status'];
                                     }
-                                    unset($iExD);
+                                    $sExList = is_array($sCampMatch['executedActions'] ?? null) ? $sCampMatch['executedActions'] : [];
+                                    $iExList = is_array($iMcD['executedActions'] ?? null) ? $iMcD['executedActions'] : [];
+                                    if (!empty($sExList) || !empty($iExList)) {
+                                        $iMcD['executedActions'] = mergeCompanyArraysLWWServer(
+                                            $sExList,
+                                            $iExList,
+                                            ['gradedAt', 'reviewedAt', 'updatedAt', 'resubmittedAt', 'timestamp'],
+                                            true
+                                        );
+                                    }
                                 }
                                 unset($iMcD);
+                                foreach ($sCampMapDoc as $sMcId => $sMcObj) {
+                                    if (!isset($seenCampDoc[$sMcId])) {
+                                        $co['marketingCampaigns'][] = $sMcObj;
+                                    }
+                                }
                             }
                         }
                         // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
@@ -4360,15 +5190,27 @@ try {
                         }
                     }
                     // Unión e imposición de tombstones de ensayos de vuelo (deletedFlightTestIds)
+                    $canDelFt = $isCoord
+                        || in_array($teacherRoleState, ['FYQ', 'DOCENTE'], true)
+                        || (!$isTeacher && !empty($studentCoId) && (string)$cid === (string)$studentCoId);
                     $sDelFt = is_array($sCo['deletedFlightTestIds'] ?? null) ? $sCo['deletedFlightTestIds'] : [];
-                    $iDelFt = ($isCoord && is_array($co['deletedFlightTestIds'] ?? null)) ? $co['deletedFlightTestIds'] : [];
-                    $mergedDelFt = array_values(array_unique(array_map('strval', array_merge($sDelFt, $iDelFt))));
+                    $iDelFt = ($canDelFt && is_array($co['deletedFlightTestIds'] ?? null)) ? $co['deletedFlightTestIds'] : [];
+                    $verFtSetState = [];
+                    foreach ((is_array($sCo['flightTests'] ?? null) ? $sCo['flightTests'] : []) as $vFtS) {
+                        if (is_array($vFtS) && !empty($vFtS['id']) && !empty($vFtS['verified'])) {
+                            $verFtSetState[(string)$vFtS['id']] = true;
+                        }
+                    }
+                    $mergedDelFt = array_values(array_filter(array_unique(array_map('strval', array_merge($sDelFt, $iDelFt))), function ($dfId) use ($verFtSetState): bool {
+                        return $dfId !== '' && !isset($verFtSetState[(string)$dfId]);
+                    }));
                     if (!empty($mergedDelFt)) {
                         $co['deletedFlightTestIds'] = $mergedDelFt;
                         if (isset($co['flightTests']) && is_array($co['flightTests'])) {
                             $delFtSet = array_flip($mergedDelFt);
-                            $co['flightTests'] = array_values(array_filter($co['flightTests'], function ($ft) use ($delFtSet) {
-                                return is_array($ft) && !isset($delFtSet[(string)($ft['id'] ?? '')]);
+                            $co['flightTests'] = array_values(array_filter($co['flightTests'], function ($ft) use ($delFtSet, $verFtSetState) {
+                                $fid = (string)($ft['id'] ?? '');
+                                return is_array($ft) && (!isset($delFtSet[$fid]) || isset($verFtSetState[$fid]));
                             }));
                         }
                     }
@@ -4406,7 +5248,21 @@ try {
         } elseif (isset($currentState['companies'])) {
                 $payload['companies'] = $currentState['companies'];
             }
+            $prevEnsureSnap = [];
+            if (isset($payload['companies']) && is_array($payload['companies'])) {
+                foreach ($payload['companies'] as $eCid => $eCo) {
+                    $prevEnsureSnap[(string)$eCid] = json_encode($eCo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                }
+            }
             ensureTestCompaniesInState($payload);
+            if (!$isTeacher && !$isRestoreBackup && isset($payload['companies']) && is_array($payload['companies'])) {
+                foreach ($payload['companies'] as $eCid => $eCo) {
+                    $afterJson = json_encode($eCo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    if (!isset($prevEnsureSnap[(string)$eCid]) || $prevEnsureSnap[(string)$eCid] !== $afterJson) {
+                        $dirtyCompanyIds[(string)$eCid] = true;
+                    }
+                }
+            }
             if (!$isRestoreBackup) {
                 if (!$isTeacher && !empty($studentCoId)) {
                     $prevCoSnap = is_array($currentState['companies'][$studentCoId] ?? null) ? $currentState['companies'][$studentCoId] : [];
@@ -4448,13 +5304,15 @@ try {
 
             if (!$isRestoreBackup) {
                 $hasConflict = false;
-                if (!$isTeacher && !empty($studentCoId) && is_numeric($incomingCompanyVersion) && (int)$incomingCompanyVersion > 0) {
+                if (!$isTeacher && !empty($studentCoId)) {
                     $coVerStmt = $pdo->prepare("SELECT version FROM company_state WHERE company_id = :cid");
                     $coVerStmt->execute([':cid' => (string)$studentCoId]);
                     $coVerRow = $coVerStmt->fetch();
                     $coVerStmt->closeCursor();
                     $serverCoVer = $coVerRow ? (int)$coVerRow['version'] : 0;
-                    if ($serverCoVer > 0 && (int)$incomingCompanyVersion < $serverCoVer) {
+                    if ($serverCoVer > 0 && (!is_numeric($incomingCompanyVersion) || (int)$incomingCompanyVersion < $serverCoVer)) {
+                        $hasConflict = true;
+                    } elseif ($serverCoVer === 0 && (!is_numeric($incomingVersion) || (int)$incomingVersion <= $serverVersion)) {
                         $hasConflict = true;
                     }
                 } elseif (!is_numeric($incomingVersion) || (int)$incomingVersion <= $serverVersion) {
@@ -4478,8 +5336,8 @@ try {
             $sharedChanged = $isRestoreBackup;
             if (!$sharedChanged) {
                 $sharedKeysToCheck = $isTeacher
-                    ? ['config', 'catalog', 'news', 'printEditions', 'printAdLibrary', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents', 'finalContest', 'realCompanyLogos']
-                    : ['b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestions', 'suggestionsToAlex', 'securityIncidents'];
+                    ? ['config', 'catalog', 'news', 'printEditions', 'printAdLibrary', 'b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestionsToAlex', 'securityIncidents', 'finalContest', 'realCompanyLogos', 'deletedSuggestionIds', 'deletedCatalogIds', 'deletedPendingCustomIds', 'deletedCompanyIds', 'deletedNewsIds', 'deletedPrintEditionIds', 'deletedPrintAdIds', 'dismissedNotificationIds', 'recordHistory', 'dividendHistory', 'pressReleases']
+                    : ['b2bMarket', 'b2bContracts', 'pendingCustom', 'suggestionsToAlex', 'securityIncidents', 'deletedSuggestionIds', 'deletedCatalogIds', 'deletedPendingCustomIds', 'deletedCompanyIds', 'deletedNewsIds', 'dismissedNotificationIds', 'pressReleases'];
                 foreach ($sharedKeysToCheck as $sharedKey) {
                     $prevJson = json_encode($currentState[$sharedKey] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     $nextJson = json_encode($payload[$sharedKey] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -4500,14 +5358,24 @@ try {
             $saveStmt->execute([':data' => $jsonString]);
             syncStateMeta($pdo, $payload);
 
-            // Sincronizar la tabla company_state dentro de la misma transacción (solo empresas modificadas cuando guarda un alumno)
+            // Sincronizar la tabla company_state dentro de la misma transacción (solo empresas modificadas)
             if (!empty($payload['companies']) && is_array($payload['companies'])) {
                 if ($isRestoreBackup) {
                     $pdo->exec("DELETE FROM company_state");
                 }
+                $existingCsCids = [];
+                if (!$isRestoreBackup && $isTeacher) {
+                    try {
+                        $csListStmt = $pdo->query("SELECT company_id FROM company_state");
+                        while ($csRow = $csListStmt ? $csListStmt->fetch() : null) {
+                            if (!empty($csRow['company_id'])) $existingCsCids[(string)$csRow['company_id']] = true;
+                        }
+                        if ($csListStmt) $csListStmt->closeCursor();
+                    } catch (\Throwable $e) {}
+                }
                 $coStmt = $pdo->prepare("
                     INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
-                    VALUES (:cid, :data, :version, :updated_at)
+                    VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :version), :updated_at)
                 ");
                 $syncVer = (int)$payload['version'];
                 $syncTargets = (!$isTeacher && !$isRestoreBackup && !empty($dirtyCompanyIds))
@@ -4516,9 +5384,16 @@ try {
                 foreach ($syncTargets as $compCid) {
                     if (!isset($payload['companies'][$compCid]) || !is_array($payload['companies'][$compCid])) continue;
                     $compData = $payload['companies'][$compCid];
+                    $compJson = json_encode($compData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    if (!$isRestoreBackup && $isTeacher && isset($existingCsCids[(string)$compCid]) && isset($currentState['companies'][$compCid])) {
+                        $prevCompJson = json_encode($currentState['companies'][$compCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                        if ($prevCompJson === $compJson) {
+                            continue;
+                        }
+                    }
                     $coStmt->execute([
                         ':cid' => $compCid,
-                        ':data' => json_encode($compData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        ':data' => $compJson,
                         ':version' => $syncVer,
                         ':updated_at' => (int)($compData['updatedAt'] ?? $payload['lastUpdated'] ?? $nowMs)
                     ]);
@@ -4551,10 +5426,20 @@ try {
 
             $savedCfgUpdated = (int)($payload['config']['updatedAt'] ?? 0);
             $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : (!empty($studentCoId) ? ('student_' . $studentCoId) : 'pub'));
-            $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-' . $savedScope . '"';
+            $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-s' . (int)($payload['sharedUpdatedAt'] ?? 0) . '-' . $savedScope . '"';
             $savedCompanyETag = null;
+            $savedCoVer = null;
             if (!$isTeacher && !empty($studentCoId)) {
                 $savedCoVer = (int)$payload['version'];
+                try {
+                    $cvPostStmt = $pdo->prepare("SELECT version FROM company_state WHERE company_id = :cid");
+                    $cvPostStmt->execute([':cid' => (string)$studentCoId]);
+                    $cvPostRow = $cvPostStmt->fetch();
+                    $cvPostStmt->closeCursor();
+                    if ($cvPostRow && (int)$cvPostRow['version'] > 0) {
+                        $savedCoVer = (int)$cvPostRow['version'];
+                    }
+                } catch (\Throwable $e) {}
                 $savedCoUpd = (int)($payload['companies'][$studentCoId]['updatedAt'] ?? $nowMs);
                 $savedCompanyETag = 'W/"co-' . $studentCoId . '-' . $savedCoVer . '-' . $savedCoUpd . '-' . $savedCfgUpdated . '-s' . $payload['sharedUpdatedAt'] . '"';
             }
@@ -4564,7 +5449,7 @@ try {
             echo json_encode([
                 'success' => true,
                 'version' => $payload['version'],
-                'companyVersion' => (!$isTeacher && !empty($studentCoId)) ? (int)$payload['version'] : null,
+                'companyVersion' => $savedCoVer,
                 'companyETag' => $savedCompanyETag,
                 'configUpdatedAt' => $savedCfgUpdated,
                 'sharedUpdatedAt' => $payload['sharedUpdatedAt'],
@@ -4705,6 +5590,18 @@ try {
             if ($cRow && !empty($cRow['data'])) {
                 $decodedCo = json_decode($cRow['data'], true);
                 if (is_array($decodedCo)) {
+                    $sCoB2b = (isset($b2bState['companies'][$targetCid]) && is_array($b2bState['companies'][$targetCid])) ? $b2bState['companies'][$targetCid] : null;
+                    if ($sCoB2b !== null) {
+                        $decodedCo = reconcileCompanyFromStateToCompanyState(
+                            $sCoB2b,
+                            $decodedCo,
+                            is_array($b2bState['dismissedNotificationIds'] ?? null) ? $b2bState['dismissedNotificationIds'] : [],
+                            is_array($b2bState['recordHistory'] ?? null) ? $b2bState['recordHistory'] : [],
+                            $targetCid,
+                            false,
+                            $b2bState
+                        );
+                    }
                     $coCache[$targetCid] = $decodedCo;
                     $coVersions[$targetCid] = (int)($cRow['version'] ?? 0);
                     return $coCache[$targetCid];
@@ -4828,8 +5725,8 @@ try {
                 $b2bState['version'] = (int)($b2bState['version'] ?? 0) + 1;
                 $b2bState['lastUpdated'] = $now;
                 $b2bState['sharedUpdatedAt'] = $now;
-                $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :d, :v, :u)")
-                    ->execute([':cid' => $buyerCoId, ':d' => json_encode($buyerCo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ':v' => ($coVersions[$buyerCoId] ?? 0) + 1, ':u' => $now]);
+                $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :d, MAX(:v, :gv), :u)")
+                    ->execute([':cid' => $buyerCoId, ':d' => json_encode($buyerCo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ':v' => ($coVersions[$buyerCoId] ?? 0) + 1, ':gv' => (int)$b2bState['version'], ':u' => $now]);
                 $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :d, CURRENT_TIMESTAMP)")
                     ->execute([':d' => json_encode($b2bState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                 syncStateMeta($pdo, $b2bState);
@@ -5232,7 +6129,28 @@ try {
             exit;
         }
 
-        $csSaveStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :ver, :upd)");
+        $b2bState['version'] = (int)($b2bState['version'] ?? 0) + 1;
+        $b2bState['lastUpdated'] = $now;
+        $b2bState['sharedUpdatedAt'] = $now;
+        foreach (array_keys($modifiedCids) as $mCidPre) {
+            if (isset($coCache[$mCidPre]) && is_array($coCache[$mCidPre])) {
+                $b2bState['companies'][$mCidPre] = $coCache[$mCidPre];
+            }
+        }
+        if ($action === 'RESOLVE_B2B_CUSTOMS' && !empty($isApproved)) {
+            foreach (array_filter([(string)($sellerCoId ?? ''), (string)($buyerCoId ?? '')]) as $achB2bCid) {
+                $evB2b = evaluateAchievementsServer($pdo, $b2bState, $achB2bCid, 'RESOLVE_B2B_CUSTOMS', []);
+                foreach (($evB2b['modifiedCompanyIds'] ?? []) as $evMCid) {
+                    $evMCidStr = (string)$evMCid;
+                    if (isset($b2bState['companies'][$evMCidStr]) && is_array($b2bState['companies'][$evMCidStr])) {
+                        $coCache[$evMCidStr] = $b2bState['companies'][$evMCidStr];
+                        $modifiedCids[$evMCidStr] = true;
+                    }
+                }
+            }
+        }
+
+        $csSaveStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :upd)");
         foreach (array_keys($modifiedCids) as $mCid) {
             if (!isset($coCache[$mCid]) || !is_array($coCache[$mCid])) continue;
             stripDangerousUrlsRecursive($coCache[$mCid]);
@@ -5240,14 +6158,11 @@ try {
             $csSaveStmt->execute([
                 ':cid' => $mCid,
                 ':data' => json_encode($coCache[$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                ':ver' => ($coVersions[$mCid] ?? 0) + 1,
+                ':ver' => (int)$b2bState['version'],
                 ':upd' => $now
             ]);
         }
 
-        $b2bState['version'] = (int)($b2bState['version'] ?? 0) + 1;
-        $b2bState['lastUpdated'] = $now;
-        $b2bState['sharedUpdatedAt'] = $now;
         stripDangerousUrlsRecursive($b2bState);
         $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
             ->execute([':data' => json_encode($b2bState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -5362,7 +6277,8 @@ try {
                     json_extract(data, '$.\"companies\".\"' || :cid || '\".authUpdatedAt') AS au,
                     json_extract(data, '$.\"companies\".\"' || :cid || '\".accessCode') AS ac,
                     json_extract(data, '$.config') AS st_cfg,
-                    json_extract(data, '$.recordHistory') AS rec_hist
+                    json_extract(data, '$.recordHistory') AS rec_hist,
+                    json_extract(data, '$.dismissedNotificationIds') AS dism_notif
                 FROM state WHERE id = 'current'
             ");
             $stmtAuth->execute([':cid' => $cid]);
@@ -5370,6 +6286,7 @@ try {
             $stmtAuth->closeCursor();
             $parsedCfgAct = (!empty($aRow['st_cfg']) && is_string($aRow['st_cfg'])) ? json_decode($aRow['st_cfg'], true) : ($aRow['st_cfg'] ?? []);
             $parsedRecHistAct = (!empty($aRow['rec_hist']) && is_string($aRow['rec_hist'])) ? json_decode($aRow['rec_hist'], true) : ($aRow['rec_hist'] ?? []);
+            $parsedDismNotifAct = (!empty($aRow['dism_notif']) && is_string($aRow['dism_notif'])) ? json_decode($aRow['dism_notif'], true) : ($aRow['dism_notif'] ?? []);
             $actionStateCtx = [
                 'config' => is_array($parsedCfgAct) ? $parsedCfgAct : [],
                 'recordHistory' => is_array($parsedRecHistAct) ? $parsedRecHistAct : []
@@ -5378,242 +6295,15 @@ try {
                 if (!empty($aRow['state_co'])) {
                     $sCo = json_decode($aRow['state_co'], true);
                     if (is_array($sCo)) {
-                        // Si la empresa fue reseteada (TEST-0000 / TEST-1111) más recientemente en state, limpiar caché vieja de company_state
-                        if ((int)($sCo['resetAt'] ?? 0) > (int)($co['resetAt'] ?? 0)) {
-                            $co = $sCo;
-                        }
-                        // Preservar siempre calificaciones docentes sCo.grades
-                        if (!empty($sCo['grades']) && is_array($sCo['grades'])) {
-                            $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
-                            foreach ($sCo['grades'] as $gSubj => $gVal) {
-                                $lG = $co['grades'][$gSubj] ?? null;
-                                $sGTime = (int)($gVal['updatedAt'] ?? 0);
-                                $lGTime = (int)($lG['updatedAt'] ?? 0);
-                                if (!$lG || $sGTime >= $lGTime) {
-                                    $co['grades'][$gSubj] = $gVal;
-                                }
-                            }
-                        }
-                        // Preservar patrocinio docente (LWW por sponsorUpdatedAt)
-                        $sSpTs = (int)($sCo['sponsorUpdatedAt'] ?? $sCo['sponsorData']['updatedAt'] ?? 0);
-                        $lSpTs = (int)($co['sponsorUpdatedAt'] ?? $co['sponsorData']['updatedAt'] ?? 0);
-                        if (($sSpTs > 0 && $sSpTs >= $lSpTs) || (!empty($sCo['sponsorAwarded']) && $lSpTs === 0)) {
-                            $co['sponsorAwarded'] = $sCo['sponsorAwarded'] ?? null;
-                            if (array_key_exists('sponsorData', $sCo)) $co['sponsorData'] = $sCo['sponsorData'];
-                            if ($sSpTs > 0) $co['sponsorUpdatedAt'] = $sSpTs;
-                        }
-                        // Preservar licencia de vuelo AESA (LWW por marca de tiempo)
-                        if (!empty($sCo['launchLicense']) && is_array($sCo['launchLicense'])) {
-                            $cLic = is_array($co['launchLicense'] ?? null) ? $co['launchLicense'] : null;
-                            $sLicTime = max((int)($sCo['launchLicense']['approvedAt'] ?? 0), (int)($sCo['launchLicense']['rejectedAt'] ?? 0), (int)($sCo['launchLicense']['appliedAt'] ?? 0));
-                            $cLicTime = $cLic ? max((int)($cLic['approvedAt'] ?? 0), (int)($cLic['rejectedAt'] ?? 0), (int)($cLic['appliedAt'] ?? 0)) : 0;
-                            if (!$cLic || $sLicTime > $cLicTime) {
-                                $co['launchLicense'] = $sCo['launchLicense'];
-                            }
-                        }
-                        // Preservar contratos comerciales por fase (LWW)
-                        if (!empty($sCo['contracts']) && is_array($sCo['contracts'])) {
-                            $co['contracts'] = is_array($co['contracts'] ?? null) ? $co['contracts'] : [];
-                            foreach ($sCo['contracts'] as $ph => $sC) {
-                                $lC = $co['contracts'][$ph] ?? null;
-                                $sCTime = (int)($sC['settledAt'] ?? $sC['signedAt'] ?? 0);
-                                $lCTime = (int)($lC['settledAt'] ?? $lC['signedAt'] ?? 0);
-                                if (!$lC || $sCTime >= $lCTime) {
-                                    $co['contracts'][$ph] = $sC;
-                                }
-                            }
-                        }
-                        // Preservar sanciones docentes
-                        if (!empty($sCo['sanctions']) && is_array($sCo['sanctions'])) {
-                            $co['sanctions'] = $sCo['sanctions'];
-                        }
-                        // Preservar medallas concedidas en servidor (y respetar robos recientes de EXC_02)
-                        if (is_array($sCo['achievements'] ?? null)) {
-                            $co['achievements'] = is_array($co['achievements'] ?? null) ? $co['achievements'] : [];
-                            foreach ($sCo['achievements'] as $achCode => $achData) {
-                                if (!isset($co['achievements'][$achCode])) {
-                                    $co['achievements'][$achCode] = $achData;
-                                }
-                            }
-                            if (isset($co['achievements']['EXC_02']) && !isset($sCo['achievements']['EXC_02'])) {
-                                $recHistArr = !empty($aRow['rec_hist']) ? json_decode((string)$aRow['rec_hist'], true) : [];
-                                $coUpdRef = (int)($co['updatedAt'] ?? 0);
-                                if (is_array($recHistArr)) {
-                                    foreach ($recHistArr as $rhRow) {
-                                        if (is_array($rhRow) && ($rhRow['fromCoId'] ?? '') === $cid && (int)($rhRow['timestamp'] ?? 0) >= $coUpdRef) {
-                                            unset($co['achievements']['EXC_02']);
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                            $co['medalsCount'] = count($co['achievements']);
-                        }
-                        // Preservar verificación docente de vuelos
-                        if (!empty($sCo['flightTests']) && is_array($sCo['flightTests']) && !empty($co['flightTests']) && is_array($co['flightTests'])) {
-                            $sFtMap = [];
-                            foreach ($sCo['flightTests'] as $sFt) {
-                                if (is_array($sFt) && !empty($sFt['id'])) $sFtMap[(string)$sFt['id']] = $sFt;
-                            }
-                            foreach ($co['flightTests'] as &$cFt) {
-                                if (!is_array($cFt) || empty($cFt['id'])) continue;
-                                $sFtMatch = $sFtMap[(string)$cFt['id']] ?? null;
-                                if ($sFtMatch && !empty($sFtMatch['verified']) && empty($cFt['verified'])) {
-                                    foreach (['verified', 'verifiedAt', 'verifiedBy', 'heightVerifiedMm', 'trigValidated'] as $vK) {
-                                        if (array_key_exists($vK, $sFtMatch)) $cFt[$vK] = $sFtMatch[$vK];
-                                    }
-                                }
-                            }
-                            unset($cFt);
-                        }
-                        // Preservar entregables devueltos o revisados por docente (LWW)
-                        if (!empty($sCo['deliverables']) && is_array($sCo['deliverables'])) {
-                            $co['deliverables'] = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
-                            foreach ($sCo['deliverables'] as $dKey => $sDel) {
-                                if (!is_array($sDel)) continue;
-                                $lDel = is_array($co['deliverables'][$dKey] ?? null) ? $co['deliverables'][$dKey] : null;
-                                $sDT = parseMsTimestamp($sDel['updatedAt'] ?? 0);
-                                $lDT = $lDel ? parseMsTimestamp($lDel['updatedAt'] ?? 0) : 0;
-                                if (!$lDel || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT)) {
-                                    $co['deliverables'][$dKey] = $sDel;
-                                }
-                                if (!empty($sDel['firstDeliveredAt']) && is_array($co['deliverables'][$dKey] ?? null) && empty($co['deliverables'][$dKey]['firstDeliveredAt'])) {
-                                    $co['deliverables'][$dKey]['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
-                                }
-                                if (is_array($co['deliverables'][$dKey] ?? null)) {
-                                    $co['deliverables'][$dKey]['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($co['deliverables'][$dKey]['returnCount'] ?? 0));
-                                }
-                            }
-                        }
-                        // Preservar Notas de Prensa DOC_15
-                        if (!empty($sCo['pressReleases']) && is_array($sCo['pressReleases'])) {
-                            $co['pressReleases'] = is_array($co['pressReleases'] ?? null) ? $co['pressReleases'] : [];
-                            $getPrTs = function ($p) {
-                                return is_array($p) ? max((int)($p['updatedAt'] ?? 0), (int)($p['returnedAt'] ?? 0), (int)($p['publishedAt'] ?? 0), (int)($p['ceoValidatedAt'] ?? 0)) : 0;
-                            };
-                            foreach ($sCo['pressReleases'] as $ph => $sPr) {
-                                if (!is_array($sPr)) continue;
-                                $lPr = $co['pressReleases'][$ph] ?? null;
-                                if (!$lPr || $getPrTs($sPr) > $getPrTs($lPr) || (($sPr['status'] ?? '') === 'RETURNED' && $getPrTs($sPr) >= $getPrTs($lPr))) {
-                                    $co['pressReleases'][$ph] = $sPr;
-                                }
-                            }
-                        }
-                        // Preservar Nombre Social / Estatutos y Marca
-                        $sNameTs = (int)($sCo['nameUpdatedAt'] ?? 0);
-                        $lNameTs = (int)($co['nameUpdatedAt'] ?? 0);
-                        if ($sNameTs > $lNameTs) {
-                            if (!empty($sCo['name'])) $co['name'] = $sCo['name'];
-                            if (isset($sCo['previousNames'])) $co['previousNames'] = $sCo['previousNames'];
-                            $co['nameUpdatedAt'] = $sNameTs;
-                        }
-                        if (isset($sCo['nameChangeRequest']) && is_array($sCo['nameChangeRequest'])) {
-                            $getNcrTs = function ($r) {
-                                return is_array($r) ? max((int)($r['resolvedAt'] ?? 0), (int)($r['updatedAt'] ?? 0), (int)($r['requestedAt'] ?? 0), (int)($r['rejectedAt'] ?? 0), (int)($r['dismissedAt'] ?? 0)) : 0;
-                            };
-                            if (!isset($co['nameChangeRequest']) || $getNcrTs($sCo['nameChangeRequest']) >= $getNcrTs($co['nameChangeRequest'])) {
-                                $co['nameChangeRequest'] = $sCo['nameChangeRequest'];
-                            }
-                        }
-                        $sBrandTs = max((int)($sCo['brandUpdatedAt'] ?? 0), (int)($sCo['brandApproval']['updatedAt'] ?? 0));
-                        $lBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
-                        if ($sBrandTs > $lBrandTs) {
-                            if (isset($sCo['brandApproval'])) $co['brandApproval'] = $sCo['brandApproval'];
-                            if (isset($sCo['brandStatus'])) $co['brandStatus'] = $sCo['brandStatus'];
-                            if (array_key_exists('logo', $sCo)) $co['logo'] = $sCo['logo'];
-                            if (array_key_exists('slogan', $sCo)) $co['slogan'] = $sCo['slogan'];
-                            $co['brandUpdatedAt'] = $sBrandTs;
-                        }
-                        // Preservar Buzón HR DOC_2
-                        if (!empty($sCo['inactivityReports']) && is_array($sCo['inactivityReports'])) {
-                            $hrMap = [];
-                            foreach (($co['inactivityReports'] ?? []) as $h) {
-                                if (is_array($h) && !empty($h['id'])) $hrMap[(string)$h['id']] = $h;
-                            }
-                            $getHrTs = function ($h) {
-                                return max((int)($h['resolvedAt'] ?? 0), (int)($h['updatedAt'] ?? 0), (int)($h['warnedAt'] ?? 0), (int)($h['timestamp'] ?? 0));
-                            };
-                            foreach ($sCo['inactivityReports'] as $sH) {
-                                if (!is_array($sH) || empty($sH['id'])) continue;
-                                $hid = (string)$sH['id'];
-                                if (!isset($hrMap[$hid]) || $getHrTs($sH) >= $getHrTs($hrMap[$hid])) {
-                                    $hrMap[$hid] = $sH;
-                                }
-                            }
-                            $co['inactivityReports'] = array_values($hrMap);
-                        }
-                        // Preservar solicitudes especiales DOC_13 resueltas por docente/CEO (LWW por id)
-                        if (!empty($sCo['specialItemRequests']) && is_array($sCo['specialItemRequests'])) {
-                            $coSpMap = [];
-                            foreach (($co['specialItemRequests'] ?? []) as $cSp) {
-                                if (is_array($cSp) && !empty($cSp['id'])) $coSpMap[(string)$cSp['id']] = $cSp;
-                            }
-                            $getSpTs = function ($r) {
-                                return max((int)($r['resolvedAt'] ?? 0), (int)($r['updatedAt'] ?? 0), (int)($r['resubmittedAt'] ?? 0), (int)($r['rejectedAt'] ?? 0), (int)($r['approvedAt'] ?? 0), (int)($r['createdAt'] ?? 0));
-                            };
-                            foreach ($sCo['specialItemRequests'] as $sSp) {
-                                if (!is_array($sSp) || empty($sSp['id'])) continue;
-                                $spId = (string)$sSp['id'];
-                                if (!isset($coSpMap[$spId]) || $getSpTs($sSp) >= $getSpTs($coSpMap[$spId])) {
-                                    $coSpMap[$spId] = $sSp;
-                                }
-                            }
-                            $co['specialItemRequests'] = array_values($coSpMap);
-                        }
-                        // Preservar tombstones contables deletedLedgerTxIds y filtrar ledger antes del recálculo
-                        $sDelTx = is_array($sCo['deletedLedgerTxIds'] ?? null) ? $sCo['deletedLedgerTxIds'] : [];
-                        $cDelTx = is_array($co['deletedLedgerTxIds'] ?? null) ? $co['deletedLedgerTxIds'] : [];
-                        $mergedDelTx = array_values(array_unique(array_map('strval', array_merge($sDelTx, $cDelTx))));
-                        if (!empty($mergedDelTx)) {
-                            $co['deletedLedgerTxIds'] = $mergedDelTx;
-                            $delSet = array_flip($mergedDelTx);
-                            $co['ledger'] = array_values(array_filter(is_array($co['ledger'] ?? null) ? $co['ledger'] : [], function ($tx) use ($delSet) {
-                                $tid = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
-                                return $tid === '' || !isset($delSet[$tid]);
-                            }));
-                        }
-                        $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
-                        if (!$clientResetNewer && !empty($sCo['loginStats']) && is_array($sCo['loginStats'])) {
-                            $co['loginStats'] = mergeLoginStatsArr($sCo['loginStats'], is_array($co['loginStats'] ?? null) ? $co['loginStats'] : []);
-                        }
-                        // Preservar contratos comerciales firmados o liquidados por LWW
-                        if (!$clientResetNewer && !empty($sCo['contracts']) && is_array($sCo['contracts'])) {
-                            $co['contracts'] = is_array($co['contracts'] ?? null) ? $co['contracts'] : [];
-                            foreach ($sCo['contracts'] as $ph => $sC) {
-                                if (!is_array($sC)) continue;
-                                $iC = is_array($co['contracts'][$ph] ?? null) ? $co['contracts'][$ph] : null;
-                                if (!empty($sC['settledAt']) && empty($iC['settledAt'])) {
-                                    $co['contracts'][$ph] = $sC;
-                                } elseif (!empty($sC['contractId'])) {
-                                    $sCTime = max((int)($sC['updatedAt'] ?? 0), (int)($sC['signedAt'] ?? 0), (int)($sC['settledAt'] ?? 0));
-                                    $iCTime = $iC ? max((int)($iC['updatedAt'] ?? 0), (int)($iC['signedAt'] ?? 0), (int)($iC['settledAt'] ?? 0)) : 0;
-                                    if (!$iC || empty($iC['contractId']) || $sCTime > $iCTime) {
-                                        $co['contracts'][$ph] = $sC;
-                                    }
-                                }
-                            }
-                        }
-                        if (!$clientResetNewer && !empty($sCo['dividendHistory']['phase2']['distributedAt'])) {
-                            $co['dividendHistory'] = is_array($co['dividendHistory'] ?? null) ? $co['dividendHistory'] : [];
-                            $co['dividendHistory']['phase2'] = $sCo['dividendHistory']['phase2'];
-                        }
-                        // Protección LWW por asignatura de calificaciones docentes (evita que un POST /api/state obsoleto pise notas más recientes)
-                        if (!$clientResetNewer && !empty($sCo['grades']) && is_array($sCo['grades'])) {
-                            $co['grades'] = is_array($co['grades'] ?? null) ? $co['grades'] : [];
-                            foreach ($sCo['grades'] as $gSubj => $sG) {
-                                if (!is_array($sG)) continue;
-                                $iG = is_array($co['grades'][$gSubj] ?? null) ? $co['grades'][$gSubj] : null;
-                                if (!$iG) {
-                                    $co['grades'][$gSubj] = $sG;
-                                } else {
-                                    $sGTime = (int)($sG['updatedAt'] ?? 0);
-                                    $iGTime = (int)($iG['updatedAt'] ?? 0);
-                                    if ($sGTime > $iGTime) {
-                                        $co['grades'][$gSubj] = $sG;
-                                    }
-                                }
-                            }
-                        }
+                        $co = reconcileCompanyFromStateToCompanyState(
+                            $sCo,
+                            $co,
+                            is_array($parsedDismNotifAct) ? $parsedDismNotifAct : [],
+                            $actionStateCtx['recordHistory'],
+                            (string)$cid,
+                            $isCoord,
+                            $actionStateCtx
+                        );
                         if ($isTeacherAdmin && !$isCoord) {
                             $teacherSubjUpper = strtoupper(trim((string)($auth['role'] ?? '')));
                             if ($teacherSubjUpper !== '' && $teacherSubjUpper !== 'DOCENTE') {
@@ -5629,144 +6319,6 @@ try {
                                     }
                                 }
                             }
-                        }
-                        // Protección LWW en rama docente/coordinación para medallas, vuelos verificados, entregables, IA y MKT
-                        if (!$clientResetNewer) {
-                            // Medallas: unión sin perder logros recién otorgados en servidor y respetando robos recientes de EXC_02
-                            $sAch = is_array($sCo['achievements'] ?? null) ? $sCo['achievements'] : [];
-                            $iAch = is_array($co['achievements'] ?? null) ? $co['achievements'] : [];
-                            if (!empty($sAch) || !empty($iAch)) {
-                                $mergedAch = $iAch;
-                                foreach ($sAch as $acKey => $acData) {
-                                    if (!isset($mergedAch[$acKey])) {
-                                        $mergedAch[$acKey] = $acData;
-                                    } elseif (is_array($acData) && is_array($mergedAch[$acKey])) {
-                                        $sCnt = (int)($acData['count'] ?? 1);
-                                        $iCnt = (int)($mergedAch[$acKey]['count'] ?? 1);
-                                        if ($sCnt > $iCnt) $mergedAch[$acKey] = $acData;
-                                    }
-                                }
-                                if (isset($mergedAch['EXC_02']) && !isset($sAch['EXC_02']) && !empty($actionStateCtx['recordHistory']) && is_array($actionStateCtx['recordHistory'])) {
-                                    $coUpdMs = (int)($co['updatedAt'] ?? 0);
-                                    foreach ($actionStateCtx['recordHistory'] as $rhItem) {
-                                        if (is_array($rhItem) && ($rhItem['fromCoId'] ?? '') === $cid && (int)($rhItem['timestamp'] ?? 0) >= $coUpdMs) {
-                                            unset($mergedAch['EXC_02']);
-                                            break;
-                                        }
-                                    }
-                                }
-                                $co['achievements'] = $mergedAch;
-                                $co['medalsCount'] = countActiveAchievementsForCompanyServer($actionStateCtx, $co, (string)$cid);
-                            }
-                            // Vuelos: LWW por vuelo individual para no pisar verificaciones recientes de otro docente
-                            if (!empty($sCo['flightTests']) && is_array($sCo['flightTests']) && isset($co['flightTests']) && is_array($co['flightTests'])) {
-                                $sFtByIdDoc = [];
-                                foreach ($sCo['flightTests'] as $sFtD) {
-                                    if (is_array($sFtD) && !empty($sFtD['id'])) $sFtByIdDoc[(string)$sFtD['id']] = $sFtD;
-                                }
-                                foreach ($co['flightTests'] as &$iFtD) {
-                                    if (!is_array($iFtD) || empty($iFtD['id'])) continue;
-                                    $sMatchD = $sFtByIdDoc[(string)$iFtD['id']] ?? null;
-                                    if (!$sMatchD) continue;
-                                    $sFtUpd = parseMsTimestamp($sMatchD['updatedAt'] ?? $sMatchD['verifiedAt'] ?? 0);
-                                    $iFtUpd = parseMsTimestamp($iFtD['updatedAt'] ?? $iFtD['verifiedAt'] ?? 0);
-                                    if ($sFtUpd > $iFtUpd || (!empty($sMatchD['verified']) && empty($iFtD['verified']) && $sFtUpd >= $iFtUpd)) {
-                                        $iFtD = $sMatchD;
-                                    }
-                                }
-                                unset($iFtD);
-                            }
-                            // Entregables: preservar returnCount máximo y firstDeliveredAt más temprano
-                            if (!empty($sCo['deliverables']) && is_array($sCo['deliverables']) && isset($co['deliverables']) && is_array($co['deliverables'])) {
-                                foreach ($sCo['deliverables'] as $dKeyD => $sDelD) {
-                                    if (!is_array($sDelD) || !is_array($co['deliverables'][$dKeyD] ?? null)) continue;
-                                    $co['deliverables'][$dKeyD]['returnCount'] = max((int)($sDelD['returnCount'] ?? 0), (int)($co['deliverables'][$dKeyD]['returnCount'] ?? 0));
-                                    if (!empty($sDelD['firstDeliveredAt'])) {
-                                        $sFd = parseMsTimestamp($sDelD['firstDeliveredAt']);
-                                        $iFd = parseMsTimestamp($co['deliverables'][$dKeyD]['firstDeliveredAt'] ?? 0);
-                                        if ($iFd <= 0 || ($sFd > 0 && $sFd < $iFd)) {
-                                            $co['deliverables'][$dKeyD]['firstDeliveredAt'] = $sDelD['firstDeliveredAt'];
-                                        }
-                                    }
-                                }
-                            }
-                            // Bitácora IA: preservar anulaciones docentes más recientes
-                            if (!empty($sCo['aiPrompts']) && is_array($sCo['aiPrompts']) && isset($co['aiPrompts']) && is_array($co['aiPrompts'])) {
-                                $sAiById = [];
-                                foreach ($sCo['aiPrompts'] as $sAi) {
-                                    if (is_array($sAi) && !empty($sAi['id'])) $sAiById[(string)$sAi['id']] = $sAi;
-                                }
-                                foreach ($co['aiPrompts'] as &$iAi) {
-                                    if (!is_array($iAi) || empty($iAi['id'])) continue;
-                                    $sAiM = $sAiById[(string)$iAi['id']] ?? null;
-                                    if ($sAiM && ($sAiM['status'] ?? '') === 'ANULADO_DOCENTE' && (int)($sAiM['updatedAt'] ?? 0) >= (int)($iAi['updatedAt'] ?? 0)) {
-                                        $iAi = $sAiM;
-                                    }
-                                }
-                                unset($iAi);
-                            }
-                            // Acciones MKT: LWW por acción para no perder notas ni estado publishedInOrbita
-                            if (!empty($sCo['marketingCampaigns']) && is_array($sCo['marketingCampaigns']) && isset($co['marketingCampaigns']) && is_array($co['marketingCampaigns'])) {
-                                $sMktActMap = [];
-                                foreach ($sCo['marketingCampaigns'] as $sMcD) {
-                                    if (!is_array($sMcD)) continue;
-                                    foreach (($sMcD['executedActions'] ?? []) as $sExD) {
-                                        if (is_array($sExD) && !empty($sExD['id'])) $sMktActMap[(string)$sExD['id']] = $sExD;
-                                    }
-                                }
-                                foreach ($co['marketingCampaigns'] as &$iMcD) {
-                                    if (!is_array($iMcD) || !is_array($iMcD['executedActions'] ?? null)) continue;
-                                    foreach ($iMcD['executedActions'] as &$iExD) {
-                                        if (!is_array($iExD) || empty($iExD['id'])) continue;
-                                        $sExM = $sMktActMap[(string)$iExD['id']] ?? null;
-                                        if (!$sExM) continue;
-                                        if (!empty($sExM['publishedInOrbita']) && empty($iExD['publishedInOrbita'])) {
-                                            $iExD['publishedInOrbita'] = true;
-                                            if (!empty($sExM['orbitaArticleId'])) $iExD['orbitaArticleId'] = $sExM['orbitaArticleId'];
-                                        }
-                                        $sGrTs = (int)($sExM['gradedAt'] ?? $sExM['updatedAt'] ?? 0);
-                                        $iGrTs = (int)($iExD['gradedAt'] ?? $iExD['updatedAt'] ?? 0);
-                                        if ($sGrTs > $iGrTs && isset($sExM['teacherScore'])) {
-                                            $iExD['teacherScore'] = $sExM['teacherScore'];
-                                            if (isset($sExM['gradedBy'])) $iExD['gradedBy'] = $sExM['gradedBy'];
-                                            if (isset($sExM['gradedAt'])) $iExD['gradedAt'] = $sExM['gradedAt'];
-                                        }
-                                    }
-                                    unset($iExD);
-                                }
-                                unset($iMcD);
-                            }
-                        }
-                        // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
-                        if (!$isCoord) {
-                            if (array_key_exists('unlockAllContracts', $sCo)) {
-                                $co['unlockAllContracts'] = $sCo['unlockAllContracts'];
-                            } else {
-                                unset($co['unlockAllContracts']);
-                            }
-                            if (array_key_exists('contractWindowOverrides', $sCo)) {
-                                $co['contractWindowOverrides'] = $sCo['contractWindowOverrides'];
-                            } else {
-                                unset($co['contractWindowOverrides']);
-                            }
-                        } else {
-                            $sCwo = (isset($sCo['contractWindowOverrides']) && is_array($sCo['contractWindowOverrides'])) ? $sCo['contractWindowOverrides'] : [];
-                            $iCwo = (isset($co['contractWindowOverrides']) && is_array($co['contractWindowOverrides'])) ? $co['contractWindowOverrides'] : [];
-                            $mergedCwo = [];
-                            foreach (['I', 'II', 'III', 'IV'] as $phKey) {
-                                $sOv = (isset($sCwo[$phKey]) && is_array($sCwo[$phKey])) ? $sCwo[$phKey] : null;
-                                $iOv = (isset($iCwo[$phKey]) && is_array($iCwo[$phKey])) ? $iCwo[$phKey] : null;
-                                if ($sOv && !$iOv) {
-                                    $mergedCwo[$phKey] = $sOv;
-                                } elseif ($iOv && !$sOv) {
-                                    $mergedCwo[$phKey] = $iOv;
-                                } elseif ($sOv && $iOv) {
-                                    $sOvTs = max((int)($sOv['updatedAt'] ?? 0), (int)($sOv['reopenedAt'] ?? 0));
-                                    $iOvTs = max((int)($iOv['updatedAt'] ?? 0), (int)($iOv['reopenedAt'] ?? 0));
-                                    $mergedCwo[$phKey] = ($iOvTs >= $sOvTs) ? $iOv : $sOv;
-                                }
-                            }
-                            $co['contractWindowOverrides'] = $mergedCwo;
                         }
                     }
                 }
@@ -5788,19 +6340,10 @@ try {
         $co['cart'] = is_array($co['cart'] ?? null) ? $co['cart'] : [];
         $co['orders'] = is_array($co['orders'] ?? null) ? $co['orders'] : [];
 
-        $initialCap = isset($co['initialBalance']) && is_numeric($co['initialBalance']) ? (float)$co['initialBalance'] : 2400.0;
-        $calcBalance = function(array $ledger) use ($initialCap): float {
-            $initial = $initialCap;
-            $seen = [];
-            $deltaSum = 0.0;
-            foreach ($ledger as $tx) {
-                $id = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
-                if ($id === '' || isset($seen[$id])) continue;
-                $seen[$id] = true;
-                $d = (float)($tx['delta'] ?? 0);
-                $deltaSum += $d;
-            }
-            return round($initial + $deltaSum, 2);
+        $calcBalance = function(array $ledger) use (&$co): float {
+            $tmpCo = $co;
+            $tmpCo['ledger'] = $ledger;
+            return recalculateCompanyBalanceServer($tmpCo);
         };
 
         $rawRole = (string)($auth['role'] ?? '');
@@ -7373,6 +7916,8 @@ try {
                 foreach ($allowed as $k) {
                     if (isset($inner[$k])) {
                         $co[$k] = $inner[$k];
+                        if ($k === 'cart') $co['cartUpdatedAt'] = $now;
+                        if ($k === 'bom') $co['bomUpdatedAt'] = $now;
                     }
                 }
                 break;
@@ -8188,23 +8733,30 @@ try {
                 $recordHistChanged = !empty($evalRes['recordHistoryChanged']);
                 $co = $fullState['companies'][$cid];
 
+                $otherModifiedCids = [];
+                foreach (($evalRes['modifiedCompanyIds'] ?? []) as $chkMCid) {
+                    if ((string)$chkMCid !== (string)$cid) {
+                        $otherModifiedCids[(string)$chkMCid] = true;
+                    }
+                }
                 if (!empty($evalRes['modifiedCompanyIds']) || !empty($stolenAchievements) || $recordHistChanged) {
                     $extraCoStmt = $pdo->prepare("
                         INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
-                        VALUES (:cid, :data, COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :upd)
+                        VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :gver), :upd)
                     ");
-                    foreach (($evalRes['modifiedCompanyIds'] ?? []) as $mCid) {
-                        if ((string)$mCid === (string)$cid) continue;
+                    $nextGVerMedal = (int)($fullState['version'] ?? 0) + 1;
+                    foreach (array_keys($otherModifiedCids) as $mCid) {
                         if (isset($fullState['companies'][$mCid]) && is_array($fullState['companies'][$mCid])) {
                             $extraCoStmt->execute([
                                 ':cid' => $mCid,
                                 ':data' => json_encode($fullState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                                ':gver' => $nextGVerMedal,
                                 ':upd' => $now
                             ]);
                         }
                     }
-                    if (!empty($stolenAchievements) || $recordHistChanged) {
-                        $fullState['version'] = (int)($fullState['version'] ?? 0) + 1;
+                    if (!empty($otherModifiedCids) || !empty($stolenAchievements) || $recordHistChanged) {
+                        $fullState['version'] = $nextGVerMedal;
                         $fullState['lastUpdated'] = $now;
                         $fullState['sharedUpdatedAt'] = $now;
                         $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
@@ -8216,7 +8768,9 @@ try {
             }
         }
 
-        $newVersion = $version + 1;
+        $gMetaPre = readStateMeta($pdo);
+        $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE'], true);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("
@@ -8232,24 +8786,25 @@ try {
 
         if (!$fullStateSaved) {
             if (strpos($cid, '-') === false) {
-                $syncStmt = $pdo->prepare("
-                    UPDATE state
-                    SET data = json_set(
-                        data,
-                        '$.\"companies\".\"' || :cid || '\"', json(:co_json),
-                        '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1,
-                        '$.lastUpdated', :lu
-                    )
-                    WHERE id = 'current'
-                ");
-                $syncStmt->execute([
+                $syncStmt = $pdo->prepare(
+                    $bumpSharedAct
+                        ? "UPDATE state SET data = json_set(data, '$.\"companies\".\"' || :cid || '\"', json(:co_json), '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1, '$.lastUpdated', :lu, '$.sharedUpdatedAt', :su) WHERE id = 'current'"
+                        : "UPDATE state SET data = json_set(data, '$.\"companies\".\"' || :cid || '\"', json(:co_json), '$.version', COALESCE(json_extract(data, '$.version'), 0) + 1, '$.lastUpdated', :lu) WHERE id = 'current'"
+                );
+                $syncParams = [
                     ':cid' => $cid,
                     ':co_json' => $coJsonEncoded,
                     ':lu' => $now
-                ]);
+                ];
+                if ($bumpSharedAct) $syncParams[':su'] = $now;
+                $syncStmt->execute($syncParams);
                 try {
-                    $pdo->prepare("UPDATE state_meta SET version = COALESCE(version, 0) + 1, last_updated = :lu WHERE id = 'current'")
-                        ->execute([':lu' => $now]);
+                    $metaUpdSql = $bumpSharedAct
+                        ? "UPDATE state_meta SET version = COALESCE(version, 0) + 1, last_updated = :lu, shared_updated_at = :su WHERE id = 'current'"
+                        : "UPDATE state_meta SET version = COALESCE(version, 0) + 1, last_updated = :lu WHERE id = 'current'";
+                    $metaUpdParams = [':lu' => $now];
+                    if ($bumpSharedAct) $metaUpdParams[':su'] = $now;
+                    $pdo->prepare($metaUpdSql)->execute($metaUpdParams);
                 } catch (\Throwable $e) {}
             } else {
                 $stRowStmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
@@ -8261,6 +8816,7 @@ try {
                 $stArr['companies'][$cid] = $co;
                 $stArr['version'] = (int)($stArr['version'] ?? 0) + 1;
                 $stArr['lastUpdated'] = $now;
+                if ($bumpSharedAct) $stArr['sharedUpdatedAt'] = $now;
                 $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
                     ->execute([':d' => json_encode($stArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                 syncStateMeta($pdo, $stArr);
@@ -8619,12 +9175,22 @@ try {
                 $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
                 $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                 syncStateMeta($pdo, $currentState);
+                if (!empty($currentState['companies']) && is_array($currentState['companies'])) {
+                    $credSyncStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :gver), :upd)");
+                    foreach ($currentState['companies'] as $cMutCid => $cMutCo) {
+                        if (!is_array($cMutCo)) continue;
+                        $credSyncStmt->execute([
+                            ':cid' => (string)$cMutCid,
+                            ':data' => json_encode($cMutCo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                            ':gver' => (int)$currentState['version'],
+                            ':upd' => $now
+                        ]);
+                    }
+                }
             }
             commitTx($pdo);
 
             $currentVersion = $currentState['version'] ?? 1;
-            $savedCu = (int)($currentState['config']['updatedAt'] ?? 0);
-            header('ETag: W/"v-' . $currentVersion . '-' . $savedCu . '-coord"');
             header('Cache-Control: private, no-cache');
             echo json_encode([
                 'teachers' => $teachers,
@@ -8763,13 +9329,17 @@ try {
                     UPDATE company_state 
                     SET version = MAX(COALESCE(version, 0) + 1, :ver),
                         updated_at = :upsql,
-                        data = json_set(
-                            data,
-                            '$.authVault', json(:vlt),
-                            '$.auxRoleDept', :ard,
-                            '$.auxRoleRequest', json(:arr),
-                            '$.authUpdatedAt', :au,
-                            '$.updatedAt', :up
+                        data = json_remove(
+                            json_set(
+                                data,
+                                '$.authVault', json(:vlt),
+                                '$.roles', json(:rls),
+                                '$.auxRoleDept', :ard,
+                                '$.auxRoleRequest', json(:arr),
+                                '$.authUpdatedAt', :au,
+                                '$.updatedAt', :up
+                            ),
+                            '$.accessCode'
                         )
                     WHERE company_id = :cid
                 ");
@@ -8777,6 +9347,7 @@ try {
                     ':ver' => (int)$currentState['version'],
                     ':upsql' => $now,
                     ':vlt' => json_encode($upCo['authVault'] ?? [], JSON_UNESCAPED_UNICODE),
+                    ':rls' => json_encode($upCo['roles'] ?? new \stdClass(), JSON_UNESCAPED_UNICODE),
                     ':ard' => $upCo['auxRoleDept'] ?? null,
                     ':arr' => json_encode($upCo['auxRoleRequest'] ?? ['status' => 'INACTIVO', 'dept' => '', 'pin' => '', 'updatedAt' => $now], JSON_UNESCAPED_UNICODE),
                     ':au' => $coAuthStamp,
@@ -8786,10 +9357,7 @@ try {
             }
             commitTx($pdo);
 
-            $savedCu = (int)($currentState['config']['updatedAt'] ?? 0);
-            $etag = 'W/"v-' . $currentState['version'] . '-' . $savedCu . '-coord"';
-            header('ETag: ' . $etag);
-            $credResp = ['success' => true, 'newVersion' => $currentState['version'], 'etag' => $etag];
+            $credResp = ['success' => true, 'newVersion' => $currentState['version']];
             if ($type === 'teacher' && $id === ($auth['role'] ?? '')) {
                 $credResp['token'] = issueSignedSessionToken($pdo, ['typ' => 'T', 'role' => $id, 'stamp' => $now]);
                 $credResp['pinStamp'] = $now;
@@ -8955,6 +9523,7 @@ try {
             $currentState['resetEpoch'] = $newEpoch;
             $currentState['version'] = $newVersion;
             $currentState['lastUpdated'] = $now;
+            $currentState['sharedUpdatedAt'] = $now;
 
             $saveStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
             $saveStmt->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -9242,12 +9811,13 @@ try {
         if (count($modifiedCids) > 0) {
             $coDivStmt = $pdo->prepare("
                 INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
-                VALUES (:cid, :data, COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :upd)
+                VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :gver), :upd)
             ");
             foreach ($modifiedCids as $mCid) {
                 $coDivStmt->execute([
                     ':cid' => $mCid,
                     ':data' => json_encode($currentState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':gver' => (int)$currentState['version'],
                     ':upd' => $nowMs
                 ]);
             }
@@ -9474,6 +10044,22 @@ try {
             }
             $currentState['pendingCustom'] = $keptPc;
         }
+        if (!empty($currentState['suggestionsToAlex']) && is_array($currentState['suggestionsToAlex'])) {
+            $currentState['deletedSuggestionIds'] = is_array($currentState['deletedSuggestionIds'] ?? null) ? $currentState['deletedSuggestionIds'] : [];
+            $keptSuggs = [];
+            foreach ($currentState['suggestionsToAlex'] as $sg) {
+                if (!is_array($sg)) continue;
+                if ((string)($sg['coId'] ?? '') === $targetCid) {
+                    $sgId = (string)($sg['id'] ?? '');
+                    if ($sgId !== '' && !in_array($sgId, $currentState['deletedSuggestionIds'], true)) {
+                        $currentState['deletedSuggestionIds'][] = $sgId;
+                    }
+                    continue;
+                }
+                $keptSuggs[] = $sg;
+            }
+            $currentState['suggestionsToAlex'] = $keptSuggs;
+        }
         if (!empty($currentState['pressReleases']) && is_array($currentState['pressReleases'])) {
             $currentState['pressReleases'] = array_values(array_filter($currentState['pressReleases'], function ($pr) use ($targetCid) {
                 if (!is_array($pr)) return true;
@@ -9570,13 +10156,14 @@ try {
         if (!empty($currentState['companies'])) {
             $coUpdStmt = $pdo->prepare("
                 INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
-                VALUES (:cid, :data, COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :upd)
+                VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :gver), :upd)
             ");
             foreach (array_keys($extraModifiedCids) as $mCid) {
                 if (isset($currentState['companies'][$mCid]) && is_array($currentState['companies'][$mCid])) {
                     $coUpdStmt->execute([
                         ':cid' => $mCid,
                         ':data' => json_encode($currentState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        ':gver' => (int)$currentState['version'],
                         ':upd' => $now
                     ]);
                 }
@@ -9892,6 +10479,13 @@ try {
                     ':ph' => $curReadPh,
                     ':ts' => $nowSec
                 ]);
+                if ($stmtRead->rowCount() > 0) {
+                    $nowReadMs = (int)round(microtime(true) * 1000);
+                    $pdo->prepare("UPDATE state SET data = json_set(data, '$.sharedUpdatedAt', :su) WHERE id = 'current'")
+                        ->execute([':su' => $nowReadMs]);
+                    $pdo->prepare("UPDATE state_meta SET shared_updated_at = :su WHERE id = 'current'")
+                        ->execute([':su' => $nowReadMs]);
+                }
             }
             $stmtGet = $pdo->prepare("SELECT views, COALESCE(vip_views, 0) AS vip_views FROM news_views WHERE article_id = :id");
             $stmtGet->execute([':id' => $articleId]);
