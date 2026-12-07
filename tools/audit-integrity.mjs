@@ -78,7 +78,7 @@ if (!BASELINE_FUNCTIONS) {
             "submitSuggestion", "teacherValidate", "toggleBomItem", "updateBadges",
             "updateCatalogPrice", "updateCompanyCode", "updateHUD", "updatePIN", "updateSuggestionStatus",
             "validateAIPrompt", "viewAILog", "viewAdmin", "viewBrand", "viewCart", "viewDossier",
-            "viewFinance", "viewLogin", "viewMarket", "viewOrders", "viewResolutions", "viewTech",
+            "viewEngineering", "viewFinance", "viewLogin", "viewMarket", "viewOrders", "viewResolutions", "viewTech",
             "voteMotion"
         ],
         state: [
@@ -107,7 +107,7 @@ function runAudit() {
         tabMap: {
             roles: {
                 CEO: { primary: 'dashboard', render: 'ui.viewDashboard', tabs: ['dashboard', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'] },
-                TECNICO: { primary: 'market', render: 'ui.viewTech', tabs: ['market', 'tech_workshop', 'contracts', 'orders', 'tech', 'resolutions', 'role_deliverables', 'news'] },
+                TECNICO: { primary: 'engineering', render: 'ui.viewEngineering', tabs: ['engineering', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'] },
                 FINANZAS: { primary: 'finance', render: 'ui.viewFinance', tabs: ['finance', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'] },
                 MARKETING: { primary: 'brand', render: 'ui.viewBrand', tabs: ['brand', 'campaigns', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'] },
                 OPERACIONES_IA: { primary: 'cart', render: 'ui.viewCart', tabs: ['cart', 'ailog', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'] },

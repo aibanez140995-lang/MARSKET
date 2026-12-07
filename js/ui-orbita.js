@@ -2207,18 +2207,18 @@ Object.assign(ui, {
         if (!info.active) return '';
         const sign = info.deltaPct > 0 ? '+' : '';
         const nextSess = gamification.getNextBrentSessionLabel ? gamification.getNextBrentSessionLabel() : 'L/X/V 08:00';
-        const svg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 95) : '';
+        const svg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 105, info.prePhaseHistory || []) : '';
         return `
-        <div class="bg-[#0f172a] text-white border-2 border-[#111111] p-4 rounded-sm space-y-2">
+        <div class="bg-slate-900 text-white border-2 border-[#111111] p-4 rounded-sm space-y-2.5 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2">
                 <div>
                     <span class="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
                     <h4 class="font-orbita-serif font-black text-base text-white">${lang === 'EN' ? 'Aerospace Supply Market' : 'Mercado de Suministros B2C'}</h4>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
-                    <span><strong>${info.currentUsd.toFixed(2)} $/bbl</strong></span>
-                    <span class="px-2 py-0.5 rounded font-bold ${info.deltaPct > 0 ? 'bg-rose-900 text-rose-200' : (info.deltaPct < 0 ? 'bg-emerald-900 text-emerald-200' : 'bg-slate-800 text-cyan-200')}">${sign}${info.deltaPct.toFixed(1)}%</span>
-                    <span class="text-slate-300 text-[11px]">${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}</span>
+                <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+                    <span class="text-white"><strong>${info.currentUsd.toFixed(2)} $/bbl</strong></span>
+                    <span class="px-2 py-0.5 rounded font-bold ${info.deltaPct > 0 ? 'bg-rose-950 text-rose-200 border border-rose-500/40' : (info.deltaPct < 0 ? 'bg-emerald-950 text-emerald-200 border border-emerald-500/40' : 'bg-slate-800 text-cyan-200')}">${sign}${info.deltaPct.toFixed(1)}%</span>
+                    <span class="text-slate-200 text-[11px]">${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}</span>
                 </div>
             </div>
             ${svg}
@@ -2772,7 +2772,6 @@ Object.assign(ui, {
             </header>
 
             ${contestShowcaseHtml ? `<div class="bg-[#0b1120] text-white p-4 border border-stone-400">${contestShowcaseHtml}</div>` : ''}
-            ${activeTab === 'portada' ? this.renderOrbitaBrentBlock(lang) : ''}
 
             ${activeTab === 'portada' ? `
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -2889,8 +2888,8 @@ Object.assign(ui, {
                 ${this.renderWhoIsWhoDirectoryView(lang)}
             ` : activeTab === 'hemeroteca' ? `
                 ${this.renderHemerotecaCalendarView(publishedOnly, lang)}
-            ` : `
-                <div class="space-y-7">
+            ` : (() => {
+                const sectionMainHtml = `
                     ${this.renderNewsSectionArticlesGrid(articlesBySec[activeTab] || [], activeTab, isCoord, lang)}
                     ${activeMeta.wireQuery ? `
                         <div class="bg-white border border-stone-300 p-4 space-y-3">
@@ -2918,8 +2917,19 @@ Object.assign(ui, {
                             </div>
                         </div>
                     ` : ''}
-                </div>
-            `}
+                `;
+                const marsketBrentHtml = (activeTab === 'marsket') ? this.renderOrbitaBrentBlock(lang) : '';
+                if (marsketBrentHtml) {
+                    return `
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        <div class="lg:col-span-8 space-y-7">${sectionMainHtml}</div>
+                        <aside class="lg:col-span-4 space-y-4" aria-label="Índice Energético Brent">
+                            ${marsketBrentHtml}
+                        </aside>
+                    </div>`;
+                }
+                return `<div class="space-y-7">${sectionMainHtml}</div>`;
+            })()}
 
             <footer id="orbita-colophon" class="scroll-mt-24 border-t-4 border-double border-[#111111] pt-6 mt-8 bg-white border border-stone-300 p-5 sm:p-7 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300 pb-2">

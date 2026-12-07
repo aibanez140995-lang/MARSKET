@@ -572,6 +572,58 @@ const ui = {
         return state.user?.role || '';
     },
 
+    isTechEngineeringRole(co = null) {
+        if (!state.user || state.user.admin || state.user.isVip) return false;
+        const targetCo = co || state.data?.companies?.[state.user.coId];
+        return this.getEffectiveRole(targetCo) === 'TECNICO';
+    },
+
+    setEngineeringSubTab(tab) {
+        this.engineeringSubTab = ['market', 'tech_workshop', 'tech'].includes(tab) ? tab : 'tech_workshop';
+        this.render();
+    },
+
+    viewEngineering(vp) {
+        if (!vp || !state.user) return;
+        const activeSub = ['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)
+            ? this.engineeringSubTab
+            : 'tech_workshop';
+        this.engineeringSubTab = activeSub;
+
+        const subTabs = [
+            { id: 'market', label: '🛒 SUPER-MARSKET', badgeId: 'badge-market' },
+            { id: 'tech_workshop', label: '🔧 Taller', badgeId: 'badge-workshop' },
+            { id: 'tech', label: '🧪 Banco I+D', badgeId: null }
+        ];
+
+        const bar = document.createElement('div');
+        bar.className = 'mb-5 flex flex-wrap gap-2 border-b border-mars-border pb-3';
+        bar.setAttribute('role', 'tablist');
+        bar.setAttribute('aria-label', 'Submódulos de Ingeniería');
+        bar.innerHTML = subTabs.map(t => {
+            const isAct = activeSub === t.id;
+            return `
+            <button type="button" role="tab" aria-selected="${isAct}" onclick="ui.setEngineeringSubTab('${t.id}')"
+                class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center gap-2 ${isAct ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.35)]' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white'}">
+                <span>${t.label}</span>
+                ${t.badgeId ? `<span id="${t.badgeId}" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
+            </button>`;
+        }).join('');
+        vp.appendChild(bar);
+
+        const subContainer = document.createElement('div');
+        subContainer.id = 'engineering-subview';
+        vp.appendChild(subContainer);
+
+        if (activeSub === 'market') {
+            this.viewMarket(subContainer);
+        } else if (activeSub === 'tech') {
+            this.viewTech(subContainer);
+        } else {
+            this.viewTechWorkshop(subContainer);
+        }
+    },
+
     navigate(view, opts = null) {
         if (state.user?.isVip) {
             this.current = 'news';
@@ -583,6 +635,21 @@ const ui = {
             this.current = 'role_deliverables';
             this.currentSubView = null;
             this.roleDeliverablesSection = (opts && (opts.section || (opts.subTab === 'docs' ? 'deliverables' : (opts.subTab === 'eval' ? 'grades' : null)))) || 'grades';
+            this.render();
+            return;
+        }
+        if (this.isTechEngineeringRole() && ['engineering', 'market', 'tech_workshop', 'tech'].includes(view)) {
+            if (view === 'engineering') {
+                if (opts && ['market', 'tech_workshop', 'tech'].includes(opts.subTab)) {
+                    this.engineeringSubTab = opts.subTab;
+                } else if (!['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)) {
+                    this.engineeringSubTab = 'tech_workshop';
+                }
+            } else {
+                this.engineeringSubTab = view;
+            }
+            this.current = 'engineering';
+            this.currentSubView = null;
             this.render();
             return;
         }
@@ -2296,20 +2363,20 @@ const ui = {
 
             case 'TECNICO':
                 roleTitle = 'DPTO. TÉCNICO // I+D';
-                roleDesc = 'Entregar el Informe Técnico Preliminar (para desbloquear la Licencia AESA), comprar piezas en SUPER-MARSKET, montar el cohete en Taller y registrar vuelos en Banco I+D.';
+                roleDesc = 'Entregar el Informe Técnico Preliminar (para desbloquear la Licencia AESA) y gestionar todo el ciclo técnico desde tu pestaña ⚙️ Ingeniería (SUPER-MARSKET, Taller y Banco I+D).';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
                     <li>[ ] <strong>1. Informe Preliminar (Fase I):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong>, sube el enlace del Preliminar para que el CEO pueda pedir la <strong>Licencia de Vuelo AESA</strong>.</li>
-                    <li>[ ] <strong>2. Comprar y montar:</strong> En <strong>[🛒 SUPER-MARSKET]</strong> elige materiales y mándalos a Finanzas. Cuando Operaciones los recepcione, marca las piezas en <strong>[🔧 Taller]</strong> y envía la Hoja de Taller.</li>
-                    <li>[ ] <strong>3. Volar en Banco I+D:</strong> Con la Licencia AESA aprobada, entra en <strong>[🧪 Banco I+D]</strong>, anota vinagre (ml), bicarbonato (g) y altura en <strong>milímetros (mm)</strong> (el vídeo de E es opcional).</li>
+                    <li>[ ] <strong>2. Comprar y montar:</strong> Entra en <strong>[⚙️ Ingeniería] ➔ [🛒 SUPER-MARSKET]</strong>, elige materiales y mándalos a Finanzas. Cuando Operaciones los recepcione, marca las piezas en <strong>[🔧 Taller]</strong> y envía la Hoja de Taller.</li>
+                    <li>[ ] <strong>3. Volar en Banco I+D:</strong> Con la Licencia AESA aprobada, ve a <strong>[⚙️ Ingeniería] ➔ [🧪 Banco I+D]</strong>, anota vinagre (ml), bicarbonato (g) y altura en <strong>milímetros (mm)</strong> (el vídeo de E es opcional).</li>
                 </ul>`;
-                teamChain = `Tú entregas el Preliminar y pides piezas en SUPER-MARSKET ➔ Finanzas autoriza el presupuesto ➔ Operaciones recepciona y valida contigo la Hoja de Taller.`;
+                teamChain = `Tú entregas el Preliminar y pides piezas en ⚙️ Ingeniería (SUPER-MARSKET) ➔ Finanzas autoriza el presupuesto ➔ Operaciones recepciona y valida contigo la Hoja de Taller.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Aduana B2B y Pedidos)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Mercado Secundario B2B:</strong> Si necesitas vender componentes sobrantes a otra startup (o recuperar capital si bajáis a ≤ 0 €v), usa <strong>[VENDER B2B]</strong> en Taller para que Finanzas y Aduana Docente lo validen.</p>
-                        <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, ajusta las cantidades en el carrito y reenvía.</p>
+                        <p>• <strong>Mercado Secundario B2B:</strong> Si necesitas vender componentes sobrantes a otra startup (o recuperar capital si bajáis a ≤ 0 €v), usa <strong>[VENDER B2B]</strong> en <strong>⚙️ Ingeniería ➔ Taller</strong> para que Finanzas y Aduana Docente lo validen.</p>
+                        <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, ajusta las cantidades en el carrito de SUPER-MARSKET y reenvía.</p>
                     </div>
                 </details>`;
                 roleButtons = `
@@ -3635,15 +3702,15 @@ const ui = {
             }
         }
 
+        let workshopAlerts = 0;
+        const hojaBadge = co.deliverables?.hoja_taller_fyq;
+        if (effectiveRole === 'TECNICO' && hojaBadge && (hojaBadge.status === 'DEVUELTO_A_TECNICO' || hojaBadge.status === 'CEO_REVISION')) {
+            workshopAlerts++;
+        } else if (effectiveRole === 'OPERACIONES_IA' && hojaBadge && (hojaBadge.status === 'EN_TALLER_OPERARIO' || hojaBadge.status === 'CEO_REVISION')) {
+            workshopAlerts++;
+        }
         const elWorkshop = document.getElementById('badge-workshop');
         if (elWorkshop) {
-            let workshopAlerts = 0;
-            const hoja = co.deliverables?.hoja_taller_fyq;
-            if (effectiveRole === 'TECNICO' && hoja && (hoja.status === 'DEVUELTO_A_TECNICO' || hoja.status === 'CEO_REVISION')) {
-                workshopAlerts++;
-            } else if (effectiveRole === 'OPERACIONES_IA' && hoja && (hoja.status === 'EN_TALLER_OPERARIO' || hoja.status === 'CEO_REVISION')) {
-                workshopAlerts++;
-            }
             if (workshopAlerts > 0) {
                 elWorkshop.innerText = workshopAlerts;
                 elWorkshop.classList.remove('hidden');
@@ -3702,14 +3769,25 @@ const ui = {
             else { elAILog.classList.add('hidden'); }
         }
 
+        const cartItems = (co.cart || []).length;
         const elMarket = document.getElementById('badge-market');
         if (elMarket) {
-            const cartItems = (co.cart || []).length;
             if (cartItems > 0) {
                 elMarket.innerText = cartItems;
                 elMarket.classList.remove('hidden');
             } else {
                 elMarket.classList.add('hidden');
+            }
+        }
+
+        const elEngineering = document.getElementById('badge-engineering');
+        if (elEngineering) {
+            const engAlerts = workshopAlerts + cartItems;
+            if (engAlerts > 0) {
+                elEngineering.innerText = engAlerts;
+                elEngineering.classList.remove('hidden');
+            } else {
+                elEngineering.classList.add('hidden');
             }
         }
     },
@@ -4097,12 +4175,12 @@ const ui = {
 
         const roleAllowedMap = {
             'CEO': ['dashboard', 'contracts', 'orders', 'resolutions', 'finance', 'dossier', 'role_deliverables', 'news', 'market', 'ailog'],
-            'TECNICO': ['tech', 'tech_workshop', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'cart', 'ailog'],
+            'TECNICO': ['engineering', 'tech', 'tech_workshop', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'cart', 'ailog'],
             'FINANZAS': ['finance', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'ailog'],
             'MARKETING': ['brand', 'campaigns', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'ailog'],
             'OPERACIONES_IA': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
             'OPERACIONES': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
-            'AUXILIAR': ['dashboard', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'finance', 'tech', 'tech_workshop', 'brand', 'campaigns', 'cart', 'ailog', 'market']
+            'AUXILIAR': ['dashboard', 'engineering', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'finance', 'tech', 'tech_workshop', 'brand', 'campaigns', 'cart', 'ailog', 'market']
         };
 
         let currentAllowed = [];
@@ -4116,9 +4194,13 @@ const ui = {
             const auxDept = (role === 'AUXILIAR') ? co?.auxRoleDept : null;
             const effectiveRole = (role === 'AUXILIAR' && auxDept) ? auxDept : role;
             const allowed = (roleAllowedMap[effectiveRole] || ['dashboard', 'contracts', 'orders', 'finance', 'dossier', 'resolutions', 'role_deliverables', 'news']).concat(['company']);
+            if (this.isTechEngineeringRole(co) && ['market', 'tech_workshop', 'tech'].includes(this.current)) {
+                this.engineeringSubTab = this.current;
+                this.current = 'engineering';
+            }
             if (!allowed.includes(this.current)) {
                 const landingByRole = {
-                    'TECNICO': (co?.launchLicense?.status === 'APROBADA') ? 'tech' : (((co?.orders || []).length === 0 && (co?.cart || []).length === 0) ? 'market' : 'tech_workshop'),
+                    'TECNICO': 'engineering',
                     'FINANZAS': 'finance',
                     'OPERACIONES_IA': 'cart',
                     'OPERACIONES': 'cart',
@@ -4127,6 +4209,9 @@ const ui = {
                     'AUXILIAR': 'dashboard'
                 };
                 this.current = (role === 'AUXILIAR' ? (landingByRole[auxDept] || 'dashboard') : landingByRole[role]) || 'dashboard';
+            }
+            if (this.current === 'engineering' && !['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)) {
+                this.engineeringSubTab = 'tech_workshop';
             }
         }
         
@@ -4148,6 +4233,7 @@ const ui = {
                 case 'cart': vp.innerHTML = topContext; this.viewCart(vp); break;
                 case 'orders': vp.innerHTML = topContext; this.viewOrders(vp); break;
                 case 'finance': vp.innerHTML = topContext; this.viewFinance(vp); break;
+                case 'engineering': vp.innerHTML = topContext; this.viewEngineering(vp); break;
                 case 'admin': this.viewAdmin(vp); break;
                 case 'dossier': vp.innerHTML = topContext; this.viewDossier(vp); break;
                 case 'brand': vp.innerHTML = topContext; this.viewBrand(vp); break;
@@ -5475,7 +5561,7 @@ const ui = {
         }
         const sign = info.deltaPct > 0 ? '+' : '';
         const nextSess = gamification.getNextBrentSessionLabel ? gamification.getNextBrentSessionLabel() : 'L/X/V 08:00';
-        const chartSvg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 120) : '';
+        const chartSvg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 120, info.prePhaseHistory || []) : '';
         const html = `
         <div class="space-y-4">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-xs">
@@ -5498,7 +5584,7 @@ const ui = {
             </div>
             <div class="p-3 bg-slate-950 border border-slate-800 rounded">
                 <div class="flex justify-between items-center text-[11px] font-mono text-slate-400 mb-2">
-                    <span>Histórico (${info.history.length} sesiones)</span>
+                    <span>Histórico (${info.history.length} sesiones${(info.prePhaseHistory && info.prePhaseHistory.length) ? ` + ${info.prePhaseHistory.length}d previos` : ''})</span>
                     <span>Modo: ${info.mode === 'capped15' ? '±15 % acotado' : '100 % proporcional'}</span>
                 </div>
                 ${chartSvg}

@@ -231,14 +231,15 @@ function getEffectiveCatalogPriceServer(array $catItem, array $brentInfo): float
 
 function fetchLiveBrentUsdServer(): array {
     if (!function_exists('curl_init')) {
-        return ['usd' => null, 'source' => 'manual', 'warning' => 'cURL no disponible en este servidor PHP.'];
+        return ['usd' => null, 'source' => 'manual', 'warning' => 'cURL no disponible en este servidor PHP.', 'prePhaseHistory' => []];
     }
-    // 1. Primario y respaldo: Yahoo Finance BZ=F (query1 y query2, range=5d para cubrir fines de semana)
+    // 1. Primario y respaldo: Yahoo Finance BZ=F (query1 y query2, range=1mo para histórico visual previo)
     foreach ([
-        'https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=5d&interval=1d',
-        'https://query2.finance.yahoo.com/v8/finance/chart/BZ=F?range=5d&interval=1d'
+        'https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1mo&interval=1d',
+        'https://query2.finance.yahoo.com/v8/finance/chart/BZ=F?range=1mo&interval=1d'
     ] as $yUrl) {
         $ch = curl_init($yUrl);
+        if ($ch === false) continue;
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 3,
@@ -252,41 +253,76 @@ function fetchLiveBrentUsdServer(): array {
         curl_close($ch);
         if (is_string($respBody) && $httpCode === 200) {
             $yJson = json_decode($respBody, true);
-            $meta = is_array($yJson['chart']['result'][0]['meta'] ?? null) ? $yJson['chart']['result'][0]['meta'] : [];
+            $result0 = is_array($yJson['chart']['result'][0] ?? null) ? $yJson['chart']['result'][0] : [];
+            $meta = is_array($result0['meta'] ?? null) ? $result0['meta'] : [];
             $priceCandidate = $meta['regularMarketPrice'] ?? $meta['chartPreviousClose'] ?? $meta['previousClose'] ?? null;
             if (is_numeric($priceCandidate) && (float)$priceCandidate >= 20.0 && (float)$priceCandidate <= 300.0) {
-                return ['usd' => round((float)$priceCandidate, 2), 'source' => 'yahoo', 'warning' => null];
+                $preByDate = [];
+                $timestamps = is_array($result0['timestamp'] ?? null) ? $result0['timestamp'] : [];
+                $closes = is_array($result0['indicators']['quote'][0]['close'] ?? null) ? $result0['indicators']['quote'][0]['close'] : [];
+                try {
+                    $madridTz = new \DateTimeZone('Europe/Madrid');
+                } catch (\Throwable $e) {
+                    $madridTz = null;
+                }
+                foreach ($timestamps as $tIdx => $tsVal) {
+                    if (!is_numeric($tsVal)) continue;
+                    $cVal = $closes[$tIdx] ?? null;
+                    if (!is_numeric($cVal)) continue;
+                    $cNum = (float)$cVal;
+                    if ($cNum < 20.0 || $cNum > 300.0) continue;
+                    $dKey = $madridTz
+                        ? (new \DateTimeImmutable('@' . (int)$tsVal))->setTimezone($madridTz)->format('Y-m-d')
+                        : gmdate('Y-m-d', (int)$tsVal);
+                    $preByDate[$dKey] = [
+                        'date' => $dKey,
+                        'usd' => round($cNum, 2),
+                        'isPrePhase' => true
+                    ];
+                }
+                if (count($preByDate) > 35) {
+                    $preByDate = array_slice($preByDate, -35, 35, true);
+                }
+                return [
+                    'usd' => round((float)$priceCandidate, 2),
+                    'source' => 'yahoo',
+                    'warning' => null,
+                    'prePhaseHistory' => array_values($preByDate)
+                ];
             }
         }
     }
     // 2. Respaldo gratuito: Stooq Brent Futures (cb.f)
     $ch2 = curl_init('https://stooq.com/q/l/?s=cb.f&f=sd2t2ohlcv&h&e=csv');
-    curl_setopt_array($ch2, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 3,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MARS-KET-OS/2.0)',
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_MAXREDIRS => 3
-    ]);
-    $csvBody = curl_exec($ch2);
-    $httpCode2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
-    curl_close($ch2);
-    if (is_string($csvBody) && $httpCode2 === 200) {
-        $lines = preg_split('/\r\n|\r|\n/', trim($csvBody));
-        if (is_array($lines) && count($lines) >= 2) {
-            $cols = str_getcsv($lines[1]);
-            // Symbol,Date,Time,Open,High,Low,Close,Volume -> index 6 = Close
-            $closeVal = $cols[6] ?? null;
-            if (is_numeric($closeVal) && (float)$closeVal >= 20.0 && (float)$closeVal <= 300.0) {
-                return ['usd' => round((float)$closeVal, 2), 'source' => 'stooq', 'warning' => null];
+    if ($ch2 !== false) {
+        curl_setopt_array($ch2, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MARS-KET-OS/2.0)',
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 3
+        ]);
+        $csvBody = curl_exec($ch2);
+        $httpCode2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+        curl_close($ch2);
+        if (is_string($csvBody) && $httpCode2 === 200) {
+            $lines = preg_split('/\r\n|\r|\n/', trim($csvBody));
+            if (is_array($lines) && count($lines) >= 2) {
+                $cols = str_getcsv($lines[1]);
+                // Symbol,Date,Time,Open,High,Low,Close,Volume -> index 6 = Close
+                $closeVal = $cols[6] ?? null;
+                if (is_numeric($closeVal) && (float)$closeVal >= 20.0 && (float)$closeVal <= 300.0) {
+                    return ['usd' => round((float)$closeVal, 2), 'source' => 'stooq', 'warning' => null, 'prePhaseHistory' => []];
+                }
             }
         }
     }
     return [
         'usd' => null,
         'source' => 'manual',
-        'warning' => 'No se pudo obtener la cotización automática (Yahoo/Stooq); introduce o ajusta el precio manualmente.'
+        'warning' => 'No se pudo obtener la cotización automática (Yahoo/Stooq); introduce o ajusta el precio manualmente.',
+        'prePhaseHistory' => []
     ];
 }
 
@@ -337,6 +373,9 @@ function maybeAutoRefreshBrentServer(\PDO $pdo, array &$decoded): bool {
 
         $nowSave = (int)round(microtime(true) * 1000);
         $bCfg['lastAutoAttemptAt'] = $nowSave;
+        if (!empty($res['prePhaseHistory']) && is_array($res['prePhaseHistory'])) {
+            $bCfg['prePhaseHistory'] = $res['prePhaseHistory'];
+        }
         if ($fetchedUsd !== null) {
             $bCfg['currentUsd'] = $fetchedUsd;
             if (empty($bCfg['baseUsd']) || (float)$bCfg['baseUsd'] <= 0) {

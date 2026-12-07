@@ -1393,7 +1393,7 @@ Object.assign(ui, {
             ? gamification.getBrentInfo(state.data?.config, { isTestCompany: true, classGroup: 'TEST' }, 'sandbox_master')
             : { active: false, deltaPct: 0, history: [] };
         const svg = (typeof gamification !== 'undefined' && gamification.renderBrentChartSvg)
-            ? gamification.renderBrentChartSvg(brent.history || [], Number(brent.baseUsd || 0), 95)
+            ? gamification.renderBrentChartSvg(brent.history || [], Number(brent.baseUsd || 0), 95, brent.prePhaseHistory || [])
             : '';
 
         const divP2 = state.data?.dividendHistory?.phase2 || null;

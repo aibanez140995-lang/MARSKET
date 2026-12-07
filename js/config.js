@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.122) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.123) ---
 
-const APP_VERSION = "2.0.122";
+const APP_VERSION = "2.0.123";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.123",
+      date: "2026-12-07",
+      title: "Pestaña Unificada Ingeniería (Técnico), Liga Aeroespacial Móvil e Índice Brent en Órbita",
+      highlights: [
+        { type: "UX & NAVEGACIÓN", text: "Unificadas SUPER-MARSKET, Taller (abierta por defecto) y Banco I+D en la pestaña única ⚙️ Ingeniería para el rol Técnico y su Auxiliar, reduciendo la barra superior de 8 a 6 pestañas con suma de avisos y compatibilidad de accesos directos." },
+        { type: "LIGA AEROESPACIAL", text: "La Clasificación muestra Promoción (general) como opción inicial y por defecto, y adapta sus columnas en móvil para evitar cualquier recorte en la columna Medallas." },
+        { type: "ÓRBITA & BRENT", text: "Corregido el contraste del bloque Brent en Órbita. (fondo oscuro compilado) y reubicado de Portada al lateral de la sección MARS-KET 2.0." },
+        { type: "ECONOMÍA & FINANZAS", text: "Ampliado el gráfico del Índice Brent con histórico diario previo (~1 mes desde Yahoo Finance) en línea discontinua previa sin alterar el mínimo de fase ni SEC_03, y movida la píldora 🛢️ Brent a Finanzas & ECO para el rol Finanzas (manteniéndola en Órdenes para CEO)." }
+      ]
+    },
     {
       version: "2.0.122",
       date: "2026-12-07",

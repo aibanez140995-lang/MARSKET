@@ -3883,7 +3883,7 @@ Object.assign(ui, {
     },
 
     setLeagueScopeFilter(scope) {
-        this.leagueScopeFilter = (scope === 'promo') ? 'promo' : 'class';
+        this.leagueScopeFilter = (scope === 'class') ? 'class' : 'promo';
         this.render();
     },
 
@@ -3897,7 +3897,7 @@ Object.assign(ui, {
         if (!['contracts', 'sponsors', 'league'].includes(this.contractsSubTab)) this.contractsSubTab = 'contracts';
         if (this.contractsSubTab === 'league' && !leagueOn) this.contractsSubTab = 'contracts';
         const activeSubTab = this.contractsSubTab;
-        const leagueScope = this.leagueScopeFilter === 'promo' ? 'promo' : 'class';
+        const leagueScope = this.leagueScopeFilter === 'class' ? 'class' : 'promo';
 
         const isCEO = this.getEffectiveRole(co) === 'CEO' || state.user.admin;
         const allPhases = ['I', 'II', 'III', 'IV'];
@@ -4138,23 +4138,23 @@ Object.assign(ui, {
                         <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase">🏆 Clasificación Liga Aeroespacial</h3>
                         <p class="text-xs text-slate-300">${cardsOn ? 'Pulsa sobre cualquier startup para abrir el Anverso de su Carta Oficial.' : 'Clasificación agregada por Índice Global de Empresa (IGE).'}</p>
                     </div>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
+                    <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="ui.setLeagueScopeFilter('promo')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'promo' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Promoción</button>
+                        <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead class="sticky top-0 bg-slate-950 text-slate-300 font-mono uppercase text-[10px] border-b border-slate-700 z-10">
                             <tr>
-                                <th class="p-2.5">#</th>
-                                <th class="p-2.5">Startup</th>
-                                <th class="p-2.5">Clase</th>
-                                <th class="p-2.5 text-center">Nivel</th>
-                                <th class="p-2.5 text-right">IGE</th>
-                                <th class="p-2.5 text-right">Mejor E</th>
-                                <th class="p-2.5 text-right">Altura</th>
-                                <th class="p-2.5 text-right">Medallas</th>
+                                <th class="p-2 md:p-3 whitespace-nowrap">#</th>
+                                <th class="p-2 md:p-3">Startup</th>
+                                <th class="hidden md:table-cell p-3">Clase</th>
+                                <th class="hidden md:table-cell p-3 text-center">Nivel</th>
+                                <th class="p-2 md:p-3 text-right whitespace-nowrap">IGE</th>
+                                <th class="hidden md:table-cell p-3 text-right">Mejor E</th>
+                                <th class="hidden md:table-cell p-3 text-right">Altura</th>
+                                <th class="p-2 md:p-3 text-right whitespace-nowrap">Medallas</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800/80">
@@ -4164,14 +4164,17 @@ Object.assign(ui, {
                                 const hLabel = row.maxH > 0 ? (row.maxH / 1000).toFixed(2) + ' m' : '--';
                                 return `
                                 <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeAttr(row.cid)}', false)"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
-                                    <td class="p-2.5 font-orbitron font-black ${idx < 3 ? 'text-amber-400' : 'text-slate-300'}">#${idx + 1}</td>
-                                    <td class="p-2.5 font-bold text-white">${this.escapeHTML(row.item.name || row.cid)}${isOwn ? ' <span class="text-[10px] text-mars-cyan font-mono">(Tú)</span>' : ''}</td>
-                                    <td class="p-2.5 font-mono text-slate-300">${this.escapeHTML(row.item.classGroup || 'A')}</td>
-                                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase border rounded ${tierMeta.badgeClass}">${this.escapeHTML(tierMeta.label)}</span></td>
-                                    <td class="p-2.5 text-right font-orbitron font-black text-white">${row.ige.toFixed(1)}</td>
-                                    <td class="p-2.5 text-right font-mono text-mars-cyan">${row.bestE > 0 ? row.bestE.toFixed(2) : '--'}</td>
-                                    <td class="p-2.5 text-right font-mono text-amber-300">${hLabel}</td>
-                                    <td class="p-2.5 text-right font-mono text-amber-300">🏅 ${row.mCount}/${row.mTotal}</td>
+                                    <td class="p-2 md:p-3 font-orbitron font-black whitespace-nowrap ${idx < 3 ? 'text-amber-400' : 'text-slate-300'}">#${idx + 1}</td>
+                                    <td class="p-2 md:p-3 font-bold text-white min-w-0">
+                                        <div class="truncate" style="max-width: min(40vw, 280px);">${this.escapeHTML(row.item.name || row.cid)}${isOwn ? ' <span class="text-[10px] text-mars-cyan font-mono">(Tú)</span>' : ''}</div>
+                                        <div class="md:hidden text-[10px] font-mono font-normal text-slate-400 mt-0.5">Cls ${this.escapeHTML(row.item.classGroup || 'A')} · ${this.escapeHTML(tierMeta.label)}${row.bestE > 0 ? ` · E ${row.bestE.toFixed(2)}` : ''}${hLabel !== '--' ? ` · ${hLabel}` : ''}</div>
+                                    </td>
+                                    <td class="hidden md:table-cell p-3 font-mono text-slate-300">${this.escapeHTML(row.item.classGroup || 'A')}</td>
+                                    <td class="hidden md:table-cell p-3 text-center"><span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase border rounded ${tierMeta.badgeClass}">${this.escapeHTML(tierMeta.label)}</span></td>
+                                    <td class="p-2 md:p-3 text-right font-orbitron font-black text-white whitespace-nowrap">${row.ige.toFixed(1)}</td>
+                                    <td class="hidden md:table-cell p-3 text-right font-mono text-mars-cyan">${row.bestE > 0 ? row.bestE.toFixed(2) : '--'}</td>
+                                    <td class="hidden md:table-cell p-3 text-right font-mono text-amber-300">${hLabel}</td>
+                                    <td class="p-2 md:p-3 text-right font-mono text-amber-300 whitespace-nowrap">🏅 ${row.mCount}/${row.mTotal}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>

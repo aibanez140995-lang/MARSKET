@@ -141,7 +141,7 @@ const auth = (function() {
                 ui.current = 'admin';
             } else {
                 const landingByRole = {
-                    'TECNICO': 'tech_workshop',
+                    'TECNICO': 'engineering',
                     'FINANZAS': 'finance',
                     'OPERACIONES_IA': 'cart',
                     'OPERACIONES': 'cart',
@@ -154,6 +154,9 @@ const auth = (function() {
                     ui.current = landingByRole[auxDept] || 'dashboard';
                 } else {
                     ui.current = landingByRole[userObj.role] || 'dashboard';
+                }
+                if (ui.current === 'engineering') {
+                    ui.engineeringSubTab = 'tech_workshop';
                 }
                 ui.currentSubView = null;
             }
@@ -625,6 +628,7 @@ const auth = (function() {
                 'orders': { id: 'orders', label: '📡 Seguimiento de Órdenes', badge: 'badge-orders' },
                 'role_deliverables': { id: 'role_deliverables', label: isCeoNav ? '📋 Supervisión Entregas' : '📤 Entregables & Dossier', badge: 'badge-deliverables' },
                 'finance': { id: 'finance', label: '💰 Finanzas & ECO', badge: 'badge-finance' },
+                'engineering': { id: 'engineering', label: '⚙️ Ingeniería', badge: 'badge-engineering' },
                 'tech': { id: 'tech', label: '🧪 Banco I+D' },
                 'tech_workshop': { id: 'tech_workshop', label: '🔧 Taller', badge: 'badge-workshop' },
                 'market': { id: 'market', label: '🛒 SUPER-MARSKET', badge: 'badge-market' },
@@ -639,7 +643,7 @@ const auth = (function() {
 
             const roleTabOrders = {
                 'CEO': ['dashboard', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'TECNICO': ['market', 'tech_workshop', 'contracts', 'orders', 'tech', 'resolutions', 'role_deliverables', 'news'],
+                'TECNICO': ['engineering', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
                 'FINANZAS': ['finance', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
                 'MARKETING': ['brand', 'campaigns', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
                 'OPERACIONES_IA': ['cart', 'ailog', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],

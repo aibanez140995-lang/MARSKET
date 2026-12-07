@@ -255,7 +255,7 @@ Object.assign(ui, {
         const netOpCosts = (opCosts && typeof opCosts.net === 'number') ? opCosts.net : ((typeof opCosts === 'number') ? opCosts : grossCosts);
         const sponsorTierLabel = co.sponsorAwarded ? (co.sponsorData?.tier || co.sponsorAwarded || 'SPONSOR') : null;
 
-        const brentPillOrders = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
+        const brentPillOrders = (!isFinanzas && typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const kpisHtml = `
         ${brentPillOrders ? `<div class="mb-3 flex justify-end">${brentPillOrders}</div>` : ''}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -1733,6 +1733,7 @@ Object.assign(ui, {
             { id: 'DOCENTE', label: 'AEE / Claustro' }
         ].map(f => `<button type="button" onclick="ui.setLedgerFilter('${f.id}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border transition-all ${activeLedgerFilter === f.id ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>`).join('');
 
+        const brentPillFinance = (isFinanzas && typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         wrapper.innerHTML = `
         ${debtAlertHtml}
         ${finStatusBannerHtml}
@@ -1742,12 +1743,15 @@ Object.assign(ui, {
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- Columna Principal: Balance, KPIs y Ledger Inmutable -->
             <div class="lg:col-span-12 space-y-6">
-                <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-green flex items-center gap-3.5 min-w-0">
-                    ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
-                    <div class="min-w-0">
-                        <span class="text-[10px] font-mono text-mars-green uppercase tracking-widest block">DIRECCIÓN FINANCIERA // TESORERÍA</span>
-                        <h2 class="font-orbitron text-white text-base sm:text-xl font-black uppercase truncate">${this.escapeHTML(co.name)}</h2>
+                <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-green flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-mono text-mars-green uppercase tracking-widest block">DIRECCIÓN FINANCIERA // TESORERÍA</span>
+                            <h2 class="font-orbitron text-white text-base sm:text-xl font-black uppercase truncate">${this.escapeHTML(co.name)}</h2>
+                        </div>
                     </div>
+                    ${brentPillFinance ? `<div class="shrink-0 flex justify-end">${brentPillFinance}</div>` : ''}
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="terminal-border bg-mars-card p-4 border-t-4 ${freeBalFin <= 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">

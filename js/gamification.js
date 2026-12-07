@@ -190,6 +190,7 @@ const gamification = {
         const currentUsd = Number(b.currentUsd) || 0;
         const mode = b.mode === 'full' ? 'full' : 'capped15';
         const history = Array.isArray(b.history) ? b.history : [];
+        const prePhaseHistory = Array.isArray(b.prePhaseHistory) ? b.prePhaseHistory : [];
         let minUsd = currentUsd > 0 ? currentUsd : 0;
         let maxUsd = currentUsd > 0 ? currentUsd : 0;
         history.forEach(h => {
@@ -217,6 +218,7 @@ const gamification = {
             minUsd: Math.round(minUsd * 100) / 100,
             maxUsd: Math.round(maxUsd * 100) / 100,
             history,
+            prePhaseHistory,
             sessionKey: String(b.sessionKey || ''),
             updatedAt: Number(b.updatedAt || 0)
         };
@@ -243,8 +245,20 @@ const gamification = {
         return 'L/X/V 08:00';
     },
 
-    renderBrentChartSvg(history, baseUsd = 0, heightPx = 110) {
-        const pts = (Array.isArray(history) ? history : []).filter(h => h && Number(h.usd) > 0).slice(-30);
+    renderBrentChartSvg(history, baseUsd = 0, heightPx = 110, prePhaseHistory = []) {
+        const sessionPts = (Array.isArray(history) ? history : [])
+            .filter(h => h && Number(h.usd) > 0)
+            .slice(-30)
+            .map(h => ({ ...h, _pre: false }));
+        const firstSess = sessionPts[0] || null;
+        const firstSessDate = firstSess
+            ? (String(firstSess.sessionKey || '').slice(0, 10) || (firstSess.updatedAt ? new Date(firstSess.updatedAt).toISOString().slice(0, 10) : ''))
+            : '';
+        const prePts = (Array.isArray(prePhaseHistory) ? prePhaseHistory : [])
+            .filter(h => h && Number(h.usd) > 0 && (!firstSessDate || String(h.date || '') < firstSessDate))
+            .slice(-22)
+            .map(h => ({ ...h, _pre: true }));
+        const pts = [...prePts, ...sessionPts].slice(-35);
         if (pts.length === 0) {
             return `<div class="text-center text-[11px] font-mono text-slate-400 py-4">Sin sesiones registradas todavía.</div>`;
         }
@@ -261,16 +275,28 @@ const gamification = {
         const innerH = h - padY * 2;
         const toX = (idx) => pts.length === 1 ? w / 2 : padX + (idx / (pts.length - 1)) * innerW;
         const toY = (v) => padY + innerH - ((v - minV) / (maxV - minV)) * innerH;
-        const polyPts = pts.map((p, i) => `${toX(i).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ');
+        const sessionStartIdx = pts.findIndex(p => !p._pre);
+        const preSegmentPts = (sessionStartIdx > 0)
+            ? pts.slice(0, sessionStartIdx + 1).map((p, i) => `${toX(i).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ')
+            : (sessionStartIdx === -1 && pts.length > 1
+                ? pts.map((p, i) => `${toX(i).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ')
+                : '');
+        const sessSegmentPts = (sessionStartIdx >= 0 && (pts.length - sessionStartIdx) > 1)
+            ? pts.slice(sessionStartIdx).map((p, offset) => `${toX(sessionStartIdx + offset).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ')
+            : '';
         const baseY = baseUsd > 0 ? toY(baseUsd) : null;
         const lastPt = pts[pts.length - 1];
         const lastX = toX(pts.length - 1);
         const lastY = toY(Number(lastPt.usd));
+        const markerX = (sessionStartIdx > 0) ? toX(sessionStartIdx) : null;
         return `
         <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible" role="img" aria-label="Evolución Índice Brent">
             ${baseY !== null ? `<line x1="${padX}" y1="${baseY.toFixed(1)}" x2="${w - padX}" y2="${baseY.toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1" />` : ''}
-            ${pts.length > 1 ? `<polyline fill="none" stroke="#00f0ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}" />` : ''}
-            ${pts.map((p, i) => `<circle cx="${toX(i).toFixed(1)}" cy="${toY(Number(p.usd)).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : 2.5}" fill="${i === pts.length - 1 ? '#fbbf24' : '#00f0ff'}" />`).join('')}
+            ${markerX !== null ? `<line x1="${markerX.toFixed(1)}" y1="${padY}" x2="${markerX.toFixed(1)}" y2="${h - padY}" stroke="#fbbf24" stroke-dasharray="2 2" stroke-width="1" opacity="0.6" />` : ''}
+            ${markerX !== null ? `<text x="${Math.min(w - 36, markerX + 3).toFixed(1)}" y="${padY + 8}" fill="#fbbf24" font-size="8" font-family="monospace">Inicio</text>` : ''}
+            ${preSegmentPts ? `<polyline fill="none" stroke="#64748b" stroke-dasharray="3 2" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${preSegmentPts}" />` : ''}
+            ${sessSegmentPts ? `<polyline fill="none" stroke="#00f0ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${sessSegmentPts}" />` : ''}
+            ${pts.map((p, i) => `<circle cx="${toX(i).toFixed(1)}" cy="${toY(Number(p.usd)).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : (p._pre ? 1.8 : 2.5)}" fill="${i === pts.length - 1 ? '#fbbf24' : (p._pre ? '#64748b' : '#00f0ff')}" />`).join('')}
             <text x="${padX}" y="10" fill="#94a3b8" font-size="9" font-family="monospace">Máx ${maxV.toFixed(2)} $</text>
             <text x="${padX}" y="${h - 2}" fill="#94a3b8" font-size="9" font-family="monospace">Mín ${minV.toFixed(2)} $</text>
             <text x="${Math.min(w - 58, Math.max(padX, lastX - 18)).toFixed(1)}" y="${Math.max(12, lastY - 8).toFixed(1)}" fill="#fbbf24" font-size="10" font-weight="bold" font-family="monospace">${Number(lastPt.usd).toFixed(2)} $</text>

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.122
+// Versión: v2.0.123
 
 declare(strict_types=1);
 
@@ -1696,6 +1696,7 @@ try {
         $body = json_decode((string)$rawInput, true) ?? [];
         $bAction = strtolower(trim((string)($body['action'] ?? 'config')));
         $fetchedUsd = null;
+        $fetchedPreHistory = [];
         $fetchSource = 'manual';
         $fetchWarning = null;
 
@@ -1703,6 +1704,7 @@ try {
         if ($bAction === 'fetch') {
             $liveRes = fetchLiveBrentUsdServer();
             $fetchedUsd = $liveRes['usd'] ?? null;
+            $fetchedPreHistory = is_array($liveRes['prePhaseHistory'] ?? null) ? $liveRes['prePhaseHistory'] : [];
             $fetchSource = (string)($liveRes['source'] ?? 'manual');
             $fetchWarning = $liveRes['warning'] ?? null;
         }
@@ -1748,6 +1750,9 @@ try {
         $brent['sessionKey'] = $sessionKey;
         $brent['updatedAt'] = $nowMs;
         $brent['source'] = $fetchedUsd !== null ? $fetchSource : (string)($brent['source'] ?? 'manual');
+        if (!empty($fetchedPreHistory)) {
+            $brent['prePhaseHistory'] = $fetchedPreHistory;
+        }
 
         $curU = (float)($brent['currentUsd'] ?? 0);
         if ($curU > 0) {
