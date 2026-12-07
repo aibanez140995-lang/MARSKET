@@ -3554,12 +3554,12 @@ Object.assign(ui, {
         this.showModal(`AUDITORÍA DOCENTE • CONTRATOS COMERCIALES FASE ${phase}`, body, "");
     },
 
-    confirmSettleContract(coId, phase, isCompleted) {
+    async confirmSettleContract(coId, phase, isCompleted) {
         if (this.acquireActionLock && !this.acquireActionLock(`settle-contract-${coId}-${phase}`, 1500)) return;
         const selectEl = document.getElementById('settle-contract-reason');
         const reason = selectEl ? selectEl.value : '';
 
-        const res = state.settleCommercialContract(coId, phase, isCompleted, reason);
+        const res = await state.settleCommercialContract(coId, phase, isCompleted, reason);
         if (res && res.ok) {
             this.closeModal();
             this.notify("✅ Dictamen docente ejecutado y liquidado en el Libro Mayor con éxito.", "success");

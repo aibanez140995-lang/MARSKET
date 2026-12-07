@@ -3907,6 +3907,71 @@ const state = {
         }
     },
 
+    async executeB2BAction(actionName, payload = {}) {
+        const hadPendingSave = Boolean(this.syncTimer);
+        if (hadPendingSave) {
+            clearTimeout(this.syncTimer);
+            this.syncTimer = null;
+        }
+        if (this._activePushPromise) {
+            try { await this._activePushPromise; } catch (e) {}
+        }
+
+        const endpoint = '/api/b2b/action';
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-Marsket-Auth': this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || ''
+        };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const token = auth.getSessionToken();
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ action: actionName, payload })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                if (this.isOfflineContained) this.setOfflineContainment(false);
+                if (data.version) this.lastVersion = Number(data.version) || this.lastVersion;
+                try {
+                    await this.fetchFromCloud(true);
+                } catch (_) {}
+                this.isCloudOnline = true;
+                if (hadPendingSave) this.pushToCloud(true);
+                return { success: true, ok: true, data };
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                if (res.status === 409 && errData.error === 'OFFER_NOT_AVAILABLE') {
+                    try { await this.fetchFromCloud(true); } catch (_) {}
+                }
+                console.warn("[B2B_ACTION] Error devuelto por servidor:", errData);
+                return {
+                    success: false,
+                    ok: false,
+                    status: res.status,
+                    code: errData.error || '',
+                    error: errData.message || errData.error || res.statusText || ('HTTP ' + res.status)
+                };
+            }
+        } catch (err) {
+            console.error("[B2B_ACTION] Excepción de red:", err);
+            return { success: false, ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
     isDeliverableLocked(docKey, co) {
         if (this.user?.admin) return false;
         const comp = co || (this.data?.companies?.[this.user?.coId]);
@@ -4047,7 +4112,7 @@ const state = {
     getCommittedB2CBalance(co) {
         if (!co || !Array.isArray(co.orders)) return 0;
         return co.orders
-            .filter(o => o && o.status === 'APROBADO_FINANZAS' && o.type !== 'MARKETING' && o.type !== 'B2B_BUY_REQUEST' && !o.offerId)
+            .filter(o => o && (o.status === 'APROBADO_FINANZAS' || o.status === 'PARCIAL_EJECUTADO') && o.type !== 'MARKETING' && o.type !== 'B2B_BUY_REQUEST' && !o.offerId)
             .reduce((acc, o) => {
                 const pendingSum = (o.items || []).reduce((s, it) => {
                     if (it && it.executed) return s;
@@ -5745,7 +5810,7 @@ const state = {
         return false;
     },
 
-    signCommercialContract(coId, contractId) {
+    async signCommercialContract(coId, contractId) {
         const co = this.data.companies?.[coId];
         if (!co) {
             return { ok: false, error: 'Empresa no encontrada' };
@@ -5782,38 +5847,19 @@ const state = {
         if (!this.isContractSelectionWindowOpen(phase, co)) {
             return { ok: false, error: `La ventana de suscripción para la Fase ${phase} no está activa. Ventana configurada: ${win?.windowLabel || 'Cerrada por Coordinación'}.` };
         }
-        co.contracts = co.contracts || {};
-        if (co.contracts[phase] && co.contracts[phase].contractId) {
+        if (co.contracts && co.contracts[phase] && co.contracts[phase].contractId) {
             return { ok: false, error: `La empresa ya ha suscrito el contrato "${co.contracts[phase].title}" en la Fase ${phase}. Cada startup puede firmar únicamente un (1) contrato por fase.` };
         }
 
-        const now = Date.now();
-        co.contracts[phase] = {
-            contractId: contract.id,
-            phase: contract.phase,
-            company: contract.company,
-            title: contract.title,
-            requirements: contract.requirements,
-            reward: contract.reward,
-            penalty: contract.penalty,
-            verification: contract.verification,
-            dept: contract.dept,
-            signedAt: now,
-            signedDate: new Date().toLocaleString(),
-            signedBy: this.user ? (effectiveRole !== this.user.role ? `${this.user.role} (${effectiveRole})` : this.user.role) : 'CEO',
-            status: 'EN_CURSO',
-            settledAt: null,
-            settledBy: null,
-            settlementNote: null,
-            ledgerTxId: null
-        };
-        co.updatedAt = now;
-        this.save(coId);
-        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
-        return { ok: true, contract: co.contracts[phase] };
+        const res = await this.executeAction('SIGN_CONTRACT', { coId, contractId });
+        if (res && res.ok) {
+            this.saveLocalOnly();
+            return { ok: true, contract: this.data.companies?.[coId]?.contracts?.[phase] || null, data: res.data };
+        }
+        return { ok: false, error: res?.error || 'Error al suscribir contrato comercial en el servidor.' };
     },
 
-    settleCommercialContract(coId, phase, isCompleted, reasonNote = '') {
+    async settleCommercialContract(coId, phase, isCompleted, reasonNote = '') {
         const co = this.data.companies?.[coId];
         if (!co) {
             return { ok: false, error: 'Empresa no encontrada' };
@@ -5821,67 +5867,26 @@ const state = {
         if (!this.user || !this.user.admin) {
             return { ok: false, error: 'La auditoría y liquidación de contratos es exclusiva del profesorado evaluador.' };
         }
-        co.contracts = co.contracts || {};
-        const cRecord = co.contracts[phase];
+        const cRecord = (co.contracts || {})[phase];
         if (!cRecord || !cRecord.contractId) {
             return { ok: false, error: `La empresa no cuenta con un contrato comercial suscrito en la Fase ${phase}.` };
         }
 
-        const now = Date.now();
-        const delta = isCompleted ? Number(cRecord.reward) : -Number(cRecord.penalty);
-        const concept = isCompleted
-            ? `[CONTRATO_COMERCIAL] Cumplimiento de misión: ${cRecord.company} — ${cRecord.title}`
-            : `[CONTRATO_COMERCIAL] Penalización por incumplimiento de misión: ${cRecord.company} — ${cRecord.title}`;
-
-        // Rectificación si ya estaba liquidado previamente:
-        // Eliminar asiento previo en el Ledger y registrarlo en deletedLedgerTxIds para evitar resurrecciones multi-dispositivo
-        if (cRecord.settledAt && Array.isArray(co.ledger)) {
-            co.deletedLedgerTxIds = Array.isArray(co.deletedLedgerTxIds) ? co.deletedLedgerTxIds : [];
-            const removedIds = [];
-            if (cRecord.ledgerTxId) {
-                co.ledger = co.ledger.filter(tx => {
-                    const match = tx && (tx.id === cRecord.ledgerTxId || tx.tx_id === cRecord.ledgerTxId);
-                    if (match) removedIds.push(String(tx.id || tx.tx_id));
-                    return !match;
-                });
-                removedIds.push(String(cRecord.ledgerTxId));
-            } else {
-                co.ledger = co.ledger.filter(tx => {
-                    const match = tx && tx.dept === 'CONTRATO_COMERCIAL' && tx.concept && tx.concept.includes(cRecord.title);
-                    if (match && (tx.id || tx.tx_id)) removedIds.push(String(tx.id || tx.tx_id));
-                    return !match;
-                });
-            }
-            removedIds.forEach(rid => {
-                if (rid && !co.deletedLedgerTxIds.includes(rid)) co.deletedLedgerTxIds.push(rid);
-            });
+        const res = await this.executeAction('SETTLE_CONTRACT', {
+            coId,
+            phase,
+            isCompleted: Boolean(isCompleted),
+            reasonNote
+        });
+        if (res && res.ok) {
+            this.saveLocalOnly();
+            return {
+                ok: true,
+                contract: this.data.companies?.[coId]?.contracts?.[phase] || cRecord,
+                delta: res.data?.delta ?? (isCompleted ? Number(cRecord.reward) : -Number(cRecord.penalty))
+            };
         }
-
-        cRecord.status = isCompleted ? 'CUMPLIDO' : 'NO_CUMPLIDO';
-        cRecord.settledAt = now;
-        cRecord.settledDate = new Date().toLocaleString();
-        cRecord.settledBy = this.user.role || 'DOCENTE';
-        cRecord.settlementNote = reasonNote || (isCompleted ? 'Validado con éxito por comité docente' : 'Incumplimiento de requisitos técnicos/financieros');
-
-        // Generar asiento contable en Ledger y vincular su ID inmutable
-        const newTx = this.addToLedger(coId, concept, 'CONTRATO_COMERCIAL', delta);
-        if (newTx && newTx.id) {
-            cRecord.ledgerTxId = newTx.id;
-        }
-        co.updatedAt = now;
-        this.saveLocalOnly();
-
-        if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
-            const msg = isCompleted
-                ? `🤝 Contrato de Fase ${phase} (${cRecord.company}) LIQUIDADO con éxito (+${Number(cRecord.reward).toFixed(2)} €v en el Ledger).`
-                : `⚠️ Contrato de Fase ${phase} (${cRecord.company}) marcado como NO CUMPLIDO (penalización de -${Number(cRecord.penalty).toFixed(2)} €v).`;
-            const nType = isCompleted ? 'success' : 'error';
-            ui.pushNotification(coId, 'CEO', msg, nType, { view: 'contracts' });
-            ui.pushNotification(coId, 'FINANZAS', msg, nType, { view: 'finance' });
-        }
-        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
-
-        return { ok: true, contract: cRecord, delta };
+        return { ok: false, error: res?.error || 'Error al liquidar contrato comercial en el servidor.' };
     },
 
     isCompanyBankrupt(coOrId) {

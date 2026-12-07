@@ -4115,185 +4115,32 @@ Object.assign(ui, {
         this.resolveB2BContract(contractId, false, reason);
     },
 
-    resolveB2BContract(contractId, isApproved, customReason = '') {
+    async resolveB2BContract(contractId, isApproved, customReason = '') {
         if (!state.user || !state.user.role.startsWith('COORD')) return this.notify("Solo Coordinación puede operar la Aduana B2B.", "error");
         if (this.acquireActionLock && !this.acquireActionLock('coord-b2b-' + contractId, 1500)) return;
         state.data.b2bContracts = state.data.b2bContracts || [];
-        
+
         const c = state.data.b2bContracts.find(x => x.id === contractId);
         if (!c || c.status !== 'PENDIENTE_ADUANA') return this.notify("Contrato no válido o ya procesado.", "warning");
 
-        const sellerCo = state.data.companies[c.sellerCoId];
-        const buyerCo = state.data.companies[c.buyerCoId];
-        const price = parseFloat(c.price) || 0;
-        const now = Date.now();
-
-        if (isApproved) {
-            c.status = 'APROBADO';
-            c.updatedAt = now;
-
-            const off = (state.data.b2bMarket || []).find(o => (c.offerId && o.id === c.offerId) || (o.sourceOrderKey && c.sourceOrderKey && o.sourceOrderKey === c.sourceOrderKey));
-            if (off) {
-                off.status = 'VENDIDO';
-                off.updatedAt = now;
-                off.buyerCoId = c.buyerCoId;
-                off.buyerName = c.buyerName;
+        const res = await state.executeB2BAction('RESOLVE_B2B_CUSTOMS', {
+            contractId,
+            approved: Boolean(isApproved),
+            reason: customReason || ''
+        });
+        if (res && res.ok) {
+            state.saveLocalOnly();
+            if (isApproved) {
+                const dupCount = Number(res.data?.duplicateCount) || 0;
+                const extraMsg = dupCount > 0 ? ` (${dupCount} solicitud(es) duplicada(s) cancelada(s) y reembolsada(s))` : '';
+                this.notify(`Traspaso B2B #${c.id} aprobado con éxito.${extraMsg}`, "success");
+            } else {
+                this.notify(`Contrato B2B #${c.id} rechazado. Fondos reembolsados.`, "warning");
             }
-
-            if (sellerCo) {
-                state.addToLedger(c.sellerCoId, `[VENTA B2B APROBADA] Traspaso de ${c.itemName} a ${c.buyerName}`, 'ADUANA_B2B', price);
-                
-                if (c.sourceOrderKey && sellerCo.orders) {
-                    const lastDash = String(c.sourceOrderKey).lastIndexOf('-');
-                    const ordId = lastDash !== -1 ? String(c.sourceOrderKey).slice(0, lastDash) : c.sourceOrderKey;
-                    const itemIdx = lastDash !== -1 ? Number(String(c.sourceOrderKey).slice(lastDash + 1)) : -1;
-                    const ord = sellerCo.orders.find(o => String(o.id) === String(ordId));
-                    if (ord && ord.items && ord.items[Number(itemIdx)]) {
-                        ord.items[Number(itemIdx)].b2bStatus = 'VENDIDO';
-                        ord.updatedAt = now;
-                    }
-                }
-                sellerCo.updatedAt = now;
-                ui.pushNotification(c.sellerCoId, 'TECNICO', `Aduana B2B aprobó la venta de "${c.itemName}". Ingreso: +${price.toFixed(2)} €v.`, 'success', { view: 'tech_workshop' });
-            }
-
-            if (buyerCo) {
-                buyerCo.orders = buyerCo.orders || [];
-                let existingBuyerOrder = buyerCo.orders.find(o => 
-                    (o.b2bContractId && o.b2bContractId === c.id) ||
-                    (c.buyerOrderId && String(o.id) === String(c.buyerOrderId)) ||
-                    (c.offerId && o.offerId === c.offerId)
-                );
-                if (existingBuyerOrder) {
-                    existingBuyerOrder.status = 'APROBADO_DOCENTE';
-                    existingBuyerOrder.approvedByDocenteAt = now;
-                    existingBuyerOrder.updatedAt = now;
-                    existingBuyerOrder.b2bContractId = c.id;
-                    if (Array.isArray(existingBuyerOrder.items) && existingBuyerOrder.items[0]) {
-                        existingBuyerOrder.items[0].qty = Number(c.qty) || 1;
-                        existingBuyerOrder.items[0].price = Math.round(((price / (Number(c.qty) || 1)) + Number.EPSILON) * 100) / 100;
-                    }
-                } else {
-                    const orderNum = ui.getNextOrderNumber ? ui.getNextOrderNumber(buyerCo) : String(now).slice(-3);
-                    buyerCo.orders.unshift({
-                        id: orderNum,
-                        type: 'B2B_BUY_REQUEST',
-                        offerId: c.offerId,
-                        b2bContractId: c.id,
-                        driveUrl: c.buyerDriveUrl || '',
-                        sellerDriveUrl: c.driveUrl || '',
-                        items: [{
-                            id: 'B2B-ITEM',
-                            name: `[B2B] ${c.itemName}`,
-                            qty: Number(c.qty) || 1,
-                            price: Math.round(((price / (Number(c.qty) || 1)) + Number.EPSILON) * 100) / 100,
-                            category: c.category || 'B2B',
-                            realEur: 0,
-                            realShop: `B2B (${c.sellerName})`
-                        }],
-                        total: price,
-                        justification: `Adquisición en Mercado Secundario B2B a ${c.sellerName}.`,
-                        status: 'APROBADO_DOCENTE',
-                        date: new Date().toLocaleString(),
-                        approvedByDocenteAt: now,
-                        updatedAt: now
-                    });
-                }
-                buyerCo.updatedAt = now;
-                ui.pushNotification(c.buyerCoId, 'OPERACIONES_IA', `🛃 Aduana B2B autorizó el traspaso de "${c.itemName}". Registra la recepción física y ensamble en Taller.`, 'success', { view: 'cart' });
-                ui.pushNotification(c.buyerCoId, 'TECNICO', `🛃 Aduana B2B autorizó tu compra de "${c.itemName}". La orden pasa a Operaciones para su recepción física.`, 'success', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-            }
-
-            // Blindaje anti-duplicados: Si otra empresa o solicitud intentó comprar el mismo lote, cancelar y reembolsar íntegramente
-            const duplicateContracts = (state.data.b2bContracts || []).filter(dup => 
-                dup.id !== c.id && 
-                dup.status === 'PENDIENTE_ADUANA' && 
-                ((c.offerId && dup.offerId && dup.offerId === c.offerId) || (c.sourceOrderKey && dup.sourceOrderKey && dup.sourceOrderKey === c.sourceOrderKey))
-            );
-            duplicateContracts.forEach(dup => {
-                dup.status = 'RECHAZADO_DUPLICADO';
-                dup.updatedAt = now;
-                const dupPrice = parseFloat(dup.price) || 0;
-                const dupBuyerCo = state.data.companies[dup.buyerCoId];
-                if (dupBuyerCo && dupPrice > 0) {
-                    state.addToLedger(dup.buyerCoId, `[REEMBOLSO ADUANA B2B] Oferta adjudicada a otra startup: ${dup.itemName}`, 'ADUANA_B2B', dupPrice);
-                    let dupOrder = (dupBuyerCo.orders || []).find(o => 
-                        (o.b2bContractId && o.b2bContractId === dup.id) ||
-                        (dup.buyerOrderId && String(o.id) === String(dup.buyerOrderId)) ||
-                        (dup.offerId && o.offerId === dup.offerId)
-                    );
-                    if (dupOrder) {
-                        dupOrder.status = 'CANCELADO_OTRA_EMPRESA';
-                        dupOrder.cancelledAt = now;
-                        dupOrder.updatedAt = now;
-                        dupBuyerCo.updatedAt = now;
-                    }
-                    dupBuyerCo.updatedAt = now;
-                    ui.pushNotification(dup.buyerCoId, 'FINANZAS', `Aduana B2B: El lote único de "${dup.itemName}" ya fue adjudicado a ${c.buyerName}. Importe de ${dupPrice.toFixed(2)} €v reembolsado íntegramente.`, 'warning', { view: 'finance' });
-                    ui.pushNotification(dup.buyerCoId, 'TECNICO', `Aduana B2B: El lote de "${dup.itemName}" fue adjudicado a ${c.buyerName}. Orden cancelada y reembolsada.`, 'warning', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
-                }
-            });
-
-            state.save();
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            const extraMsg = duplicateContracts.length > 0 ? ` (${duplicateContracts.length} solicitud(es) duplicada(s) cancelada(s) y reembolsada(s))` : '';
-            this.notify(`Traspaso B2B #${c.id} aprobado con éxito.${extraMsg}`, "success");
+            this.render();
         } else {
-            c.status = 'RECHAZADO';
-            if (customReason) c.rejectionReason = customReason;
-            c.updatedAt = now;
-
-            if (buyerCo) {
-                state.addToLedger(c.buyerCoId, `[REEMBOLSO ADUANA B2B] Contrato rechazado por Aduana: ${c.itemName}`, 'ADUANA_B2B', price);
-                let existingBuyerOrder = (buyerCo.orders || []).find(o => 
-                    (o.b2bContractId && o.b2bContractId === c.id) ||
-                    (c.buyerOrderId && String(o.id) === String(c.buyerOrderId)) ||
-                    (c.offerId && o.offerId === c.offerId)
-                );
-                if (existingBuyerOrder) {
-                    existingBuyerOrder.status = 'DENEGADO_DOCENTE';
-                    existingBuyerOrder.rejectedByDocenteAt = now;
-                    existingBuyerOrder.updatedAt = now;
-                }
-                buyerCo.updatedAt = now;
-                const reasonTxt = customReason ? ` Motivo: ${customReason}` : '';
-                ui.pushNotification(c.buyerCoId, 'FINANZAS', `Aduana B2B rechazó el contrato #${c.id}. Reembolso: +${price.toFixed(2)} €v.${reasonTxt}`, 'warning', { view: 'finance' });
-                ui.pushNotification(c.buyerCoId, 'TECNICO', `Aduana B2B rechazó el contrato #${c.id}. Reembolso tramitado.${reasonTxt}`, 'warning', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
-            }
-
-            const hasOtherPending = (state.data.b2bContracts || []).some(other => 
-                other.id !== c.id && 
-                other.status === 'PENDIENTE_ADUANA' && 
-                ((c.offerId && other.offerId && other.offerId === c.offerId) || (c.sourceOrderKey && other.sourceOrderKey && other.sourceOrderKey === c.sourceOrderKey))
-            );
-
-            if (!hasOtherPending) {
-                if (sellerCo && c.sourceOrderKey && sellerCo.orders) {
-                    const lastDash = String(c.sourceOrderKey).lastIndexOf('-');
-                    const ordId = lastDash !== -1 ? String(c.sourceOrderKey).slice(0, lastDash) : c.sourceOrderKey;
-                    const itemIdx = lastDash !== -1 ? Number(String(c.sourceOrderKey).slice(lastDash + 1)) : -1;
-                    const ord = sellerCo.orders.find(o => String(o.id) === String(ordId));
-                    if (ord && ord.items && ord.items[Number(itemIdx)]) {
-                        delete ord.items[Number(itemIdx)].b2bStatus;
-                        ord.updatedAt = now;
-                    }
-                }
-                const off = (state.data.b2bMarket || []).find(o => (c.offerId && o.id === c.offerId) || (o.sourceOrderKey && c.sourceOrderKey && o.sourceOrderKey === c.sourceOrderKey));
-                if (off) {
-                    off.status = 'CANCELADO';
-                    off.updatedAt = now;
-                }
-                if (sellerCo) {
-                    sellerCo.updatedAt = now;
-                    ui.pushNotification(c.sellerCoId, 'TECNICO', `Aduana B2B denegó la venta de "${c.itemName}". El componente ha vuelto a tu inventario.`, 'warning', { view: 'tech_workshop' });
-                }
-            }
-
-            state.save();
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            this.notify(`Contrato B2B #${c.id} rechazado. Fondos reembolsados.`, "warning");
+            this.notify(`❌ ${res?.error || 'Error al resolver contrato B2B en el servidor.'}`, "error");
         }
-        this.render();
     },
 
     modalVirtualSpend(cid) {
@@ -4612,7 +4459,6 @@ Object.assign(ui, {
     modalAssignSponsor(cid) {
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const tiersDef = (typeof SPONSOR_TIERS_DEF !== 'undefined') ? SPONSOR_TIERS_DEF : {
             ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, colorHex: '#FFD700', emoji: '🥇' },
@@ -4656,7 +4502,6 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess()) return;
         const co = state.data.companies[cid];
         if (!co) return;
-        if (this.acquireActionLock && !this.acquireActionLock('aee-fine-' + cid, 1500)) return;
 
         const elTier = document.getElementById('sp-tier');
         const elAmount = document.getElementById('sp-amount');
@@ -4674,53 +4519,22 @@ Object.assign(ui, {
         const spName = this.cleanInput(elName.value) || 'Inversor Institucional';
         const file = elLogo && elLogo.files ? elLogo.files[0] : null;
 
-        const finalizeSponsor = (logoDataUrl) => {
-            const now = Date.now();
-            co.sponsorAwarded = tier;
-            co.sponsorUpdatedAt = now;
-            co.sponsorData = { 
-                name: spName, 
-                tier: tier, 
-                amount: amount, 
-                date: now, 
-                updatedAt: now,
-                logo: logoDataUrl !== undefined ? logoDataUrl : (co.sponsorData?.logo || null) 
-            };
-
-            // Eliminar asientos previos de patrocinio en co.ledger y registrarlos en deletedLedgerTxIds para no duplicar saldo
-            co.deletedLedgerTxIds = Array.isArray(co.deletedLedgerTxIds) ? co.deletedLedgerTxIds : [];
-            co.ledger = (Array.isArray(co.ledger) ? co.ledger : []).filter(tx => {
-                const isOldSponsor = tx && typeof tx.concept === 'string' && tx.concept.startsWith('[PATROCINIO');
-                if (isOldSponsor) {
-                    const oldId = String(tx.id || tx.tx_id || '');
-                    if (oldId && !co.deletedLedgerTxIds.includes(oldId)) co.deletedLedgerTxIds.push(oldId);
-                }
-                return !isOldSponsor;
+        const finalizeSponsor = async (logoDataUrl) => {
+            const res = await state.executeAction('ASSIGN_SPONSOR', {
+                coId: cid,
+                tier,
+                amount,
+                name: spName,
+                logo: logoDataUrl !== undefined ? logoDataUrl : undefined
             });
-
-            if (amount !== 0) {
-                const txId = 'TX-' + now.toString(36).toUpperCase() + '-' + Math.random().toString(36).substr(2, 5).toUpperCase();
-                co.ledger.unshift({
-                    id: txId,
-                    tx_id: txId,
-                    date: new Date().toLocaleString(),
-                    concept: `[PATROCINIO ${tier}] Inyección de capital por ${spName}`,
-                    dept: 'DIRECCIÓN_AEE',
-                    delta: amount,
-                    timestamp: now,
-                    final: 0
-                });
+            if (res && res.ok) {
+                state.saveLocalOnly();
+                this.closeModal();
+                this.notify(`✅ Patrocinio ${tier} asignado a ${co.name} (+${amount.toFixed(2)} €v).`, "success");
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'Error al asignar patrocinio en el servidor.'}`, "error");
             }
-
-            state.recalculateBalance(co);
-            if (co.ledger[0]) co.ledger[0].final = co.balance;
-            co.updatedAt = now;
-
-            ui.pushNotification(cid, 'CEO', `¡Habéis obtenido el Patrocinio ${tier} de ${spName} (+${amount} €v)!`, 'success', { view: 'contracts' });
-            state.save(cid);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            this.closeModal();
-            this.render();
         };
 
         if (file) {

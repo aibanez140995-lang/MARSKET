@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.121) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.122) ---
 
-const APP_VERSION = "2.0.121";
+const APP_VERSION = "2.0.122";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.122",
+      date: "2026-12-07",
+      title: "Blindaje de Servidor, RBAC Estricto y Concurrencia Atómica (B2B, Contratos, MKT y Patrocinios)",
+      highlights: [
+        { type: "SEGURIDAD", text: "Nuevo endpoint atómico /api/b2b/action (CLAIM_B2B_OFFER y RESOLVE_B2B_CUSTOMS) bajo bloqueo SQLite inmediato para impedir dobles compras B2B simultáneas y reembolsar solicitudes competidoras." },
+        { type: "SERVIDOR", text: "Acciones atómicas para contratos (SIGN_CONTRACT, SETTLE_CONTRACT), patrocinios (ASSIGN_SPONSOR), denegación de pedidos (REJECT_B2C_ORDER) y campañas de Marketing (APPROVE/REJECT_MKT_CAMPAIGN) con evaluación de logros y recálculo contable en servidor." },
+        { type: "RBAC & ANTI-TRAMPAS", text: "Endurecidos POST /api/state (whitelists de alumnos y RBAC docente por asignatura/coordinación), GET /api/state (ocultación de ítems exclusivos de catálogo ajeno), /api/moderation/report y /api/orbita/save (borradores LEN aislados)." },
+        { type: "FINANZAS & UX", text: "Paridad en saldo comprometido B2C (incluyendo órdenes PARCIAL_EJECUTADO) y persistencia de notificaciones leídas en dismissedNotificationIds." }
+      ]
+    },
     {
       version: "2.0.121",
       date: "2026-12-07",

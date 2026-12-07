@@ -1049,28 +1049,30 @@ Object.assign(ui, {
         }
     },
 
-    rejectOrder(oid) {
+    async rejectOrder(oid) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return this.notify("Solo Finanzas puede rechazar órdenes.", "warning");
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
 
         const order = co.orders.find(o => String(o.id) === String(oid));
         if (!order || order.status !== 'PENDIENTE_FINANZAS') return;
+        if (this.acquireActionLock && !this.acquireActionLock('fin-reject-' + oid, 1500)) return;
 
-        order.status = 'RECHAZADO';
-        order.rejectedAt = Date.now();
-        order.updatedAt = Date.now();
-        ui.pushNotification(state.user.coId, 'TECNICO', `Finanzas ha RECHAZADO la orden #${order.id}. Revisa justificación o presupuesto.`, 'error', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
-        
-        telemetry.log("ORDEN RECHAZADA", `Finanzas rechazó orden #${order.id}`);
-        co.updatedAt = Date.now();
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`❌ Orden #${order.id} rechazada.`, "info");
-        this.render();
+        const res = await state.executeAction('REJECT_B2C_ORDER', {
+            orderId: order.id,
+            reason: 'Revisión presupuestaria / justificación'
+        });
+        if (res && res.ok) {
+            telemetry.log("ORDEN RECHAZADA", `Finanzas rechazó orden #${order.id}`);
+            state.saveLocalOnly();
+            this.notify(`❌ Orden #${order.id} rechazada.`, "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo rechazar la orden.'}`, "error");
+        }
     },
 
-    approveMktCamp(campId, skipLowBalanceConfirm = false) {
+    async approveMktCamp(campId, skipLowBalanceConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.marketingCampaigns) return;
@@ -1100,18 +1102,15 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-mkt-' + campId, 1500)) return;
 
-        camp.status = 'ACTIVO';
-        camp.approvedAt = Date.now();
-        camp.updatedAt = Date.now();
-        state.addToLedger(state.user.coId, `[PUBLICIDAD] Contratación de ${camp.packageName}`, 'MARKETING', -price);
-        
-        ui.pushNotification(state.user.coId, 'MARKETING', `Finanzas autorizó el paquete "${camp.packageName}". Ya puedes publicar tus ${camp.totalActions} acciones.`, 'success', { view: 'campaigns', anchorId: 'mkt-campaigns-section' });
-        telemetry.log("MKT APROBADO", `Aprobado ${camp.packageName} (-${price}€v)`);
-        co.updatedAt = Date.now();
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`✅ Paquete publicitario activado y fondos descontados del Ledger.`, "success");
-        this.render();
+        const res = await state.executeAction('APPROVE_MKT_CAMPAIGN', { campId: camp.id });
+        if (res && res.ok) {
+            telemetry.log("MKT APROBADO", `Aprobado ${camp.packageName} (-${price}€v)`);
+            state.saveLocalOnly();
+            this.notify(`✅ Paquete publicitario activado y fondos descontados del Ledger.`, "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo aprobar el paquete publicitario.'}`, "error");
+        }
     },
 
     approveMktPackage(campId) {
@@ -1122,7 +1121,7 @@ Object.assign(ui, {
         return this.rejectMktCamp(campId);
     },
 
-    rejectMktCamp(campId, directReason = null) {
+    async rejectMktCamp(campId, directReason = null) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.marketingCampaigns) return;
@@ -1134,17 +1133,18 @@ Object.assign(ui, {
             return this.modalRejectMktCamp(campId);
         }
 
-        camp.status = 'DENEGADO';
-        camp.rejectReason = directReason;
-        camp.rejectedAt = Date.now();
-        camp.updatedAt = Date.now();
-        ui.pushNotification(state.user.coId, 'MARKETING', `Finanzas denegó el paquete "${camp.packageName}". Motivo: ${directReason}`, 'error', { view: 'campaigns', anchorId: 'mkt-campaigns-section' });
-        telemetry.log("MKT RECHAZADO", `Denegado ${camp.packageName} (${directReason})`);
-        co.updatedAt = Date.now();
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`❌ Solicitud de paquete de marketing denegada.`, "info");
-        this.render();
+        const res = await state.executeAction('REJECT_MKT_CAMPAIGN', {
+            campId: camp.id,
+            reason: directReason
+        });
+        if (res && res.ok) {
+            telemetry.log("MKT RECHAZADO", `Denegado ${camp.packageName} (${directReason})`);
+            state.saveLocalOnly();
+            this.notify(`❌ Solicitud de paquete de marketing denegada.`, "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo denegar el paquete publicitario.'}`, "error");
+        }
     },
 
     modalRejectMktCamp(campId) {
@@ -2102,7 +2102,7 @@ Object.assign(ui, {
         this.showModal(`Denegar Orden #${order.id}`, html, actions);
     },
 
-    confirmRejectOrderWithDoc(orderId) {
+    async confirmRejectOrderWithDoc(orderId) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
@@ -2124,23 +2124,22 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-reject-' + orderId, 1500)) return;
 
-        const nowTs = Date.now();
-        order.status = 'RECHAZADO';
-        order.rejectReason = reason;
-        if (safeDriveUrl) order.responseDriveUrl = safeDriveUrl;
-        order.rejectedAt = nowTs;
-        order.updatedAt = nowTs;
-        co.updatedAt = nowTs;
-
-        ui.pushNotification(state.user.coId, 'TECNICO', `❌ Finanzas ha DENEGADO la orden #${order.id} ("${reason}").${safeDriveUrl ? ' Consulta el informe en Google Docs.' : ''}`, 'error', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.closeModal();
-        this.notify(`❌ Orden #${order.id} denegada.`, "info");
-        this.render();
+        const res = await state.executeAction('REJECT_B2C_ORDER', {
+            orderId: order.id,
+            reason,
+            responseDriveUrl: safeDriveUrl
+        });
+        if (res && res.ok) {
+            state.saveLocalOnly();
+            this.closeModal();
+            this.notify(`❌ Orden #${order.id} denegada.`, "info");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo denegar la orden.'}`, "error");
+        }
     },
 
-    approveB2BBuyByFinanzas(orderId, skipLowBalanceConfirm = false) {
+    async approveB2BBuyByFinanzas(orderId, skipLowBalanceConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'FINANZAS') return;
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -2154,11 +2153,9 @@ Object.assign(ui, {
         const offerId = order.offerId;
         const offer = (state.data.b2bMarket || []).find(o => o.id === offerId);
 
-        // Comprobación de que la pieza sigue en venta en el mercado
+        // Comprobación previa en cliente de que la pieza sigue en venta en el mercado
         if (!offer || offer.status !== 'EN_VENTA') {
-            order.status = 'CANCELADO_OTRA_EMPRESA';
-            co.updatedAt = Date.now();
-            state.save(coId);
+            try { await state.fetchFromCloud(true); } catch (_) {}
             this.render();
             return this.notify("⚠️ Demasiado tarde: Otra empresa ha autorizado la compra antes y la pieza ya no está disponible.", "error");
         }
@@ -2183,66 +2180,16 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-b2bbuy-' + orderId, 1500)) return;
 
-        const now = Date.now();
-        offer.status = 'EN_ADUANA';
-        offer.buyerCoId = coId;
-        offer.buyerName = co.name;
-        offer.updatedAt = now;
-
-        const contractId = 'B2BC-' + now.toString().slice(-4) + '-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-        state.data.b2bContracts = state.data.b2bContracts || [];
-        state.data.b2bContracts.unshift({
-            id: contractId,
-            offerId: offer.id,
-            sellerCoId: offer.sellerCoId,
-            sellerName: offer.sellerName,
-            buyerCoId: coId,
-            buyerName: co.name,
-            itemName: offer.itemName,
-            qty: offer.qty || 1,
-            category: offer.category || 'Componente',
-            price: offer.price,
-            sourceOrderKey: offer.sourceOrderKey || '',
-            driveUrl: offer.driveUrl || '',
-            buyerDriveUrl: order.driveUrl || '',
-            buyerOrderId: order.id,
-            status: 'PENDIENTE_ADUANA',
-            date: new Date().toLocaleString(),
-            timestamp: now,
-            updatedAt: now
-        });
-
-        state.addToLedger(coId, `[RETENCIÓN B2B] Compra autorizada por Finanzas: ${offer.itemName}`, 'ADUANA_B2B', -price);
-
-        order.status = 'PENDIENTE_DOCENTE';
-        order.b2bContractId = contractId;
-        order.approvedByFinanzasAt = now;
-        order.updatedAt = now;
-        co.updatedAt = now;
-
-        // Cancelar solicitudes competidoras en otras empresas para la misma oferta
-        Object.keys(state.data.companies || {}).forEach(otherCoId => {
-            if (otherCoId !== coId) {
-                const otherCo = state.data.companies[otherCoId];
-                (otherCo?.orders || []).forEach(otherOrd => {
-                    if (otherOrd.offerId === offerId && otherOrd.status === 'PENDIENTE_FINANZAS') {
-                        otherOrd.status = 'CANCELADO_OTRA_EMPRESA';
-                        otherOrd.updatedAt = now;
-                        otherCo.updatedAt = now;
-                        ui.pushNotification(otherCoId, 'TECNICO', `⚠️ La pieza B2B "${offer.itemName}" ha sido adquirida por otra empresa. Tu solicitud se ha cancelado.`, 'warning', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
-                        ui.pushNotification(otherCoId, 'FINANZAS', `⚠️ La pieza B2B "${offer.itemName}" ha sido adquirida por otra empresa. Solicitud cancelada.`, 'info', { view: 'orders', filter: 'DENEGADAS', dept: 'TECNICO' });
-                    }
-                });
-            }
-        });
-
-        ui.pushNotification(coId, 'TECNICO', `🎉 ¡Conseguido! Finanzas autorizó la compra B2B de "${offer.itemName}". Bloqueado en Aduana Docente.`, 'success', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-        ui.pushNotification(offer.sellerCoId, 'TECNICO', `🤝 ${co.name} ha formalizado la compra B2B de tu pieza "${offer.itemName}". Esperando validación en Aduana.`, 'info', { view: 'orders', filter: 'EN_PROCESO', dept: 'TECNICO' });
-
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
-        this.notify(`✅ Compra B2B autorizada (-${price.toFixed(2)} €v). Pieza bloqueada y elevada a la Aduana Docente.`, "success");
-        this.render();
+        const res = await state.executeB2BAction('CLAIM_B2B_OFFER', { orderId: order.id });
+        if (res && res.ok) {
+            state.saveLocalOnly();
+            this.notify(`✅ Compra B2B autorizada (-${price.toFixed(2)} €v). Pieza bloqueada y elevada a la Aduana Docente.`, "success");
+            this.render();
+        } else if (res && res.code === 'OFFER_NOT_AVAILABLE') {
+            this.notify("⚠️ Demasiado tarde: Otra empresa ha autorizado la compra antes y la pieza ya no está disponible.", "error");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo autorizar la compra B2B.'}`, "error");
+        }
     }
 });

@@ -1933,6 +1933,11 @@ const ui = {
                 notif.readBy[rawRole] = true;
             } else {
                 notif.read = true;
+                state.data.dismissedNotificationIds = state.data.dismissedNotificationIds || [];
+                const nidStr = String(notifId);
+                if (!state.data.dismissedNotificationIds.includes(nidStr)) {
+                    state.data.dismissedNotificationIds.push(nidStr);
+                }
             }
             notif.updatedAt = Date.now();
             co.updatedAt = Date.now();

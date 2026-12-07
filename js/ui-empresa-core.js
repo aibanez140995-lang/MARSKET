@@ -4597,10 +4597,10 @@ Object.assign(ui, {
         this.showModal(`FIRMA VINCULANTE DE CONTRATO COMERCIAL`, body, "");
     },
 
-    executeSignContract(contractId) {
+    async executeSignContract(contractId) {
         if (!state.user || !state.user.coId) return;
         if (this.acquireActionLock && !this.acquireActionLock('sign-contract-' + state.user.coId, 1500)) return;
-        const res = state.signCommercialContract(state.user.coId, contractId);
+        const res = await state.signCommercialContract(state.user.coId, contractId);
         if (res && res.ok) {
             this.closeModal();
             this.notify("✅ Contrato comercial firmado y registrado en la cadena de bloques corporativa.", "success");
