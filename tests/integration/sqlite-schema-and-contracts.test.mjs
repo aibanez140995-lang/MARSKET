@@ -1,0 +1,137 @@
+// tests/integration/sqlite-schema-and-contracts.test.mjs
+// Pruebas de integración sobre el esquema real SQLite (node:sqlite), la BD local descargada y contratos críticos PHP.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { ROOT_DIR } from '../helpers/marsket-vm.mjs';
+
+const EXPECTED_TABLES = [
+    'state',
+    'company_state',
+    'moderation_alerts',
+    'news_views',
+    'news_cache',
+    'state_meta',
+    'orbita_reads',
+    'bitacora_ia_urls'
+];
+
+test('Esquema SQLite en memoria (réplica exacta de api/db.php): 8 tablas, UTF-8, json_extract y PKs compuestas', () => {
+    const db = new DatabaseSync(':memory:');
+    try {
+        db.exec(`
+            CREATE TABLE IF NOT EXISTS state (
+                id TEXT PRIMARY KEY,
+                data TEXT NOT NULL,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS company_state (
+                company_id VARCHAR(100) PRIMARY KEY,
+                data LONGTEXT NOT NULL,
+                version INT NOT NULL DEFAULT 1,
+                updated_at BIGINT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS moderation_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                team_id TEXT,
+                student_alias TEXT,
+                offending_text TEXT,
+                matched_term TEXT,
+                timestamp TEXT
+            );
+            CREATE TABLE IF NOT EXISTS news_views (
+                article_id TEXT PRIMARY KEY,
+                views INTEGER NOT NULL DEFAULT 0,
+                vip_views INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS news_cache (
+                cache_key TEXT PRIMARY KEY,
+                payload LONGTEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS state_meta (
+                id TEXT PRIMARY KEY,
+                version INTEGER NOT NULL DEFAULT 1,
+                last_updated INTEGER NOT NULL DEFAULT 0,
+                config_updated_at INTEGER NOT NULL DEFAULT 0,
+                shared_updated_at INTEGER NOT NULL DEFAULT 0,
+                reset_epoch INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS orbita_reads (
+                article_id TEXT NOT NULL,
+                company_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                phase TEXT NOT NULL DEFAULT 'II',
+                read_at INTEGER NOT NULL,
+                PRIMARY KEY (article_id, company_id, role)
+            );
+            CREATE TABLE IF NOT EXISTS bitacora_ia_urls (
+                company_id TEXT NOT NULL,
+                normalized_url TEXT NOT NULL,
+                prompt_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (company_id, normalized_url)
+            );
+        `);
+
+        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name);
+        for (const t of EXPECTED_TABLES) {
+            assert.equal(tables.includes(t), true, `Falta la tabla ${t}`);
+        }
+
+        const payload = JSON.stringify({ name: 'Cohete Órbita 🚀', balance: 2322.5 });
+        db.prepare('INSERT INTO company_state (company_id, data, version, updated_at) VALUES (?, ?, ?, ?)')
+            .run('CO-TEST', payload, 1, Date.now());
+
+        const extracted = db.prepare("SELECT json_extract(data, '$.name') AS n, json_extract(data, '$.balance') AS b FROM company_state WHERE company_id = ?")
+            .get('CO-TEST');
+        assert.equal(extracted.n, 'Cohete Órbita 🚀');
+        assert.equal(extracted.b, 2322.5);
+
+        // Unicidad en bitacora_ia_urls
+        db.prepare('INSERT INTO bitacora_ia_urls (company_id, normalized_url, prompt_id, created_at) VALUES (?, ?, ?, ?)')
+            .run('CO-TEST', 'https://docs.google.com/document/d/1abc', 'P1', 1000);
+        assert.throws(() => {
+            db.prepare('INSERT INTO bitacora_ia_urls (company_id, normalized_url, prompt_id, created_at) VALUES (?, ?, ?, ?)')
+                .run('CO-TEST', 'https://docs.google.com/document/d/1abc', 'P2', 1001);
+        }, /UNIQUE|PRIMARY KEY/i);
+    } finally {
+        db.close();
+    }
+});
+
+test('Base de datos descargada de CDMON (si existe localmente) contiene todas las tablas y registros válidos', (t) => {
+    const dbPath = path.join(ROOT_DIR, 'data', 'marsket_cdmon.sqlite');
+    if (!fs.existsSync(dbPath)) {
+        t.skip('data/marsket_cdmon.sqlite no descargado localmente');
+        return;
+    }
+
+    const dbUri = 'file:///' + dbPath.replace(/\\/g, '/').replace(/^\/+/, '') + '?immutable=1';
+    const db = new DatabaseSync(dbUri, { readOnly: true });
+    try {
+        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name);
+        for (const tName of EXPECTED_TABLES) {
+            assert.equal(tables.includes(tName), true, `La BD de CDMON debe incluir la tabla ${tName}`);
+        }
+        const coCount = db.prepare('SELECT COUNT(*) AS c FROM company_state').get().c;
+        const stateCount = db.prepare('SELECT COUNT(*) AS c FROM state').get().c;
+        assert.equal(coCount > 0, true, 'company_state debe tener al menos 1 startup');
+        assert.equal(stateCount > 0, true, 'state debe tener registros');
+    } finally {
+        db.close();
+    }
+});
+
+test('Contratos críticos en api/index.php: aislamiento HR confidencial y endpoints atómicos presentes', () => {
+    const phpIndex = fs.readFileSync(path.join(ROOT_DIR, 'api/index.php'), 'utf8');
+    assert.equal(phpIndex.includes("unset(\$co['inactivityReports']);"), true, 'sanitizeStateForClient debe ocultar inactivityReports');
+    assert.equal(phpIndex.includes("unset(\$co['authVault'], \$co['roles'], \$co['accessCode']);"), true);
+    for (const route of ['/api/orbita/save', '/api/config/update', '/api/contest/save', '/api/company/']) {
+        assert.equal(phpIndex.includes(route), true, `Falta ruta atómica ${route} en api/index.php`);
+    }
+});

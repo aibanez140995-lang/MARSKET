@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MARS-KET OS v2.0.134 — Mapa Visual de Funcionalidades y Arquitectura</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-soft: #0e1628;
+      --card: #111c33;
+      --card-2: #162340;
+      --border: #253659;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --magenta: #f472b6;
+      --violet: #a78bfa;
+      --blue: #60a5fa;
+      --rose: #fb7185;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-soft: #ffffff;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --cyan: #0284c7;
+      --green: #059669;
+      --amber: #d97706;
+      --magenta: #db2777;
+      --violet: #7c3aed;
+      --blue: #2563eb;
+      --rose: #e11d48;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bg-soft);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      box-shadow: var(--shadow);
+    }
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .search-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      min-width: 240px;
+      font-size: 0.9rem;
+    }
+    .btn {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .tabs {
+      max-width: 1320px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.88rem;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--cyan);
+      color: #04101d;
+      border-color: var(--cyan);
+    }
+    html[data-theme="light"] .tab-btn.active { color: #ffffff; }
+    .container {
+      max-width: 1320px;
+      margin: 18px auto 60px;
+      padding: 0 20px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .section-title {
+      font-size: 1.15rem;
+      margin: 8px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--cyan);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+    .card.accent-cyan { border-top: 3px solid var(--cyan); }
+    .card.accent-green { border-top: 3px solid var(--green); }
+    .card.accent-amber { border-top: 3px solid var(--amber); }
+    .card.accent-magenta { border-top: 3px solid var(--magenta); }
+    .card.accent-violet { border-top: 3px solid var(--violet); }
+    .card.accent-blue { border-top: 3px solid var(--blue); }
+    .card.accent-rose { border-top: 3px solid var(--rose); }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card p, .card li {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .card ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .badge.cyan { border-color: var(--cyan); color: var(--cyan); }
+    .badge.green { border-color: var(--green); color: var(--green); }
+    .badge.amber { border-color: var(--amber); color: var(--amber); }
+    .badge.magenta { border-color: var(--magenta); color: var(--magenta); }
+    .badge.rose { border-color: var(--rose); color: var(--rose); }
+    .badge.violet { border-color: var(--violet); color: var(--violet); }
+
+    /* Arquitectura por capas */
+    .arch-layer {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+    .arch-layer-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .arch-arrow {
+      text-align: center;
+      font-size: 1.2rem;
+      color: var(--cyan);
+      margin: 4px 0 8px;
+      font-weight: 800;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .pill-box {
+      flex: 1 1 180px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+    }
+    .pill-box strong { display: block; color: var(--text); margin-bottom: 2px; }
+    .pill-box span { color: var(--muted); font-size: 0.78rem; }
+
+    /* Diagramas de flujo horizontales / paso a paso */
+    .flow-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .flow-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .flow-header h3 { margin: 0; font-size: 1.02rem; }
+    .flow-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .step-node {
+      flex: 1 1 155px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .step-num {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+    .step-title { font-weight: 700; font-size: 0.86rem; color: var(--text); }
+    .step-desc { font-size: 0.78rem; color: var(--muted); }
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--amber);
+      font-weight: 900;
+      font-size: 1.1rem;
+      padding: 0 2px;
+    }
+
+    /* Timeline Fases */
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .phase-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      border-left: 4px solid var(--cyan);
+    }
+    .phase-box.p2 { border-left-color: var(--green); }
+    .phase-box.p3 { border-left-color: var(--amber); }
+    .phase-box.p4 { border-left-color: var(--magenta); }
+    .phase-box.p5 { border-left-color: var(--violet); }
+    .phase-box h4 { margin: 0 0 6px; font-size: 0.96rem; }
+
+    /* Barras de ponderación */
+    .weight-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0;
+      font-size: 0.85rem;
+    }
+    .weight-label { width: 140px; font-weight: 700; }
+    .weight-bar-bg {
+      flex: 1;
+      height: 14px;
+      background: var(--card-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .weight-bar { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--blue)); }
+    .weight-val { width: 45px; text-align: right; font-weight: 800; }
+
+    code {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.82em;
+      color: var(--cyan);
+    }
+    .search-hidden { display: none !important; }
+    .empty-msg {
+      display: none;
+      text-align: center;
+      padding: 28px;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      color: var(--muted);
+    }
+    @media (max-width: 700px) {
+      .flow-arrow { display: none; }
+      .search-box { min-width: 100%; }
+    }
+    @media print {
+      .topbar .controls, .tabs { display: none !important; }
+      .panel { display: block !important; page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>🚀 MARS-KET OS <span class="badge cyan">v2.0.134</span> — Mapa Visual Completo</h1>
+        <p>Simulador empresarial aeroespacial (4.º ESO / LOMLOE) · Guía visual offline de roles, fases, flujos, reglas y SQLite</p>
+      </div>
+      <div class="controls">
+        <input id="searchInput" class="search-box" type="search" placeholder="🔎 Buscar (ej: Brent, HR, AESA, LYE, SQLite)..." />
+        <button class="btn" onclick="toggleTheme()">🌓 Tema</button>
+        <button class="btn" onclick="window.print()">🖨️ Imprimir / PDF</button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabBar">
+      <button class="tab-btn active" data-tab="global">🗺️ Vista Global</button>
+      <button class="tab-btn" data-tab="roles">👥 Roles y Permisos</button>
+      <button class="tab-btn" data-tab="fases">📅 5 Fases y Evaluación</button>
+      <button class="tab-btn" data-tab="flujos">⚙️ Flujos Paso a Paso</button>
+      <button class="tab-btn" data-tab="bd">🗄️ Base de Datos (SQLite)</button>
+      <button class="tab-btn" data-tab="reglas">🛡️ Reglas y Candados</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="globalEmpty" class="empty-msg">No hay bloques que coincidan con tu búsqueda en esta pestaña. Prueba en otra pestaña o limpia el buscador.</div>
+
+    <!-- ==================== 1. VISTA GLOBAL ==================== -->
+    <section class="panel active" id="panel-global">
+      <h2 class="section-title">🏛️ Arquitectura en 3 Capas de MARS-KET OS</h2>
+
+      <div class="arch-layer searchable">
+        <div class="arch-layer-title">Capa 1 · Quién entra (Perfiles y Accesos)</div>
+        <div class="pill-row">
+          <div class="pill-box"><strong>👑 CEO</strong><span>Visado, contratos, AESA, actas</span></div>
+          <div class="pill-box"><strong>🔧 Técnico</strong><span>Catálogo, BOM, Hoja taller, vuelos</span></div>
+          <div class="pill-box"><strong>💰 Finanzas</strong><span>Caja €v, pagos B2B/B2C, ECO</span></div>
+          <div class="pill-box"><strong>📢 Marketing</strong><span>Marca, logo, eslogan, campañas</span></div>
+          <div class="pill-box"><strong>⚙️ Operaciones e IA</strong><span>Recepción (€ reales), Bitácora IA</span></div>
+          <div class="pill-box"><strong>🧩 Auxiliar</strong><span>Apoyo transversal al equipo</span></div>
+          <div class="pill-box"><strong>🎓 Claustro (6) + TIC</strong><span>Evalúa, valida aduana, coordina</span></div>
+          <div class="pill-box"><strong>📰 VIP-0000</strong><span>Solo lectura de Órbita. y Liga</span></div>
+        </div>
+      </div>
+
+      <div class="arch-arrow">⬇ HTTPS + Token firmado MKT2 (HMAC-SHA256) + PWA Caché v2.0.134 ⬇</div>
+
+      <div class="arch-layer searchable">
+        <div class="arch-layer-title">Capa 2 · Qué hace la aplicación (8 Grandes Módulos Frontend Vanilla JS + Tailwind)</div>
+        <div class="pill-row">
+          <div class="pill-box"><strong>1. Super-Marsket (B2C)</strong><span>Catálogo oficial con Brent L/X/V</span></div>
+          <div class="pill-box"><strong>2. Mercado B2B</strong><span>Reventa parcial xN entre startups</span></div>
+          <div class="pill-box"><strong>3. Taller, BOM y Banco I+D</strong><span>Montaje y lanzamientos E = H / Coste</span></div>
+          <div class="pill-box"><strong>4. Contratos y Sponsors</strong><span>Licitaciones por fase y patrocinios</span></div>
+          <div class="pill-box"><strong>5. Entregables y Rúbricas</strong><span>22 hitos + Visor Split-Screen Drive</span></div>
+          <div class="pill-box"><strong>6. Gamificación y Liga</strong><span>40 Medallas + IGE + Cartas 4 niveles</span></div>
+          <div class="pill-box"><strong>7. Órbita. + Estudio A3</strong><span>Prensa digital y edición impresa A3</span></div>
+          <div class="pill-box"><strong>8. Gobernanza y HR</strong><span>Votaciones, marca y Buzón HR secreto</span></div>
+        </div>
+      </div>
+
+      <div class="arch-arrow">⬇ Endpoints Atómicos (sin pisarse entre 180 alumnos) + Control LWW (ETag) ⬇</div>
+
+      <div class="arch-layer searchable">
+        <div class="arch-layer-title">Capa 3 · Dónde se guarda todo (Hosting CDMON · PHP 8 + SQLite WAL)</div>
+        <div class="pill-row">
+          <div class="pill-box"><strong><code>api/index.php</code></strong><span>Front-Controller atómico, RBAC y rutas</span></div>
+          <div class="pill-box"><strong><code>api/gamification.php</code></strong><span>Motor de 40 medallas, IGE, Brent y Liga</span></div>
+          <div class="pill-box"><strong><code>api/db.php</code></strong><span>Conexión PDO SQLite WAL + tokens MKT2</span></div>
+          <div class="pill-box"><strong><code>data/marsket.sqlite</code></strong><span>Base de datos única en producción</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ROLES Y PERMISOS ==================== -->
+    <section class="panel" id="panel-roles">
+      <h2 class="section-title">👥 Roles del Alumnado, Claustro y Accesos</h2>
+      <div class="grid">
+        <article class="card accent-cyan searchable">
+          <h3>👑 CEO <span class="badge cyan">Dirección</span></h3>
+          <p>Coordina la startup y da el visto bueno final antes de enviar trabajos al profesor.</p>
+          <ul>
+            <li><strong>Visado CEO:</strong> aprueba o devuelve entregables y materiales I+D.</li>
+            <li><strong>Trámites legales:</strong> elige contratos, pide Licencia AESA (<code>DOC_14</code>) y cambio de nombre.</li>
+            <li><strong>Gobernanza:</strong> abre mociones y votaciones internas.</li>
+            <li><strong>Candado secreto:</strong> <u>nunca</u> ve el Buzón HR confidencial (<code>DOC_2</code>).</li>
+          </ul>
+        </article>
+
+        <article class="card accent-green searchable">
+          <h3>🔧 Técnico <span class="badge green">Ingeniería</span></h3>
+          <p>Diseña el cohete, gestiona el stock del taller y registra los vuelos.</p>
+          <ul>
+            <li><strong>Tienda B2C:</strong> añade piezas al carrito (no paga directamente).</li>
+            <li><strong>Taller y BOM:</strong> arma la lista de materiales y la Hoja de Taller (<code>DOC_10</code>).</li>
+            <li><strong>Banco de Pruebas:</strong> registra altura y masa de reactivos para calcular <code>E = Altura / Coste</code>.</li>
+            <li><strong>B2B:</strong> separa lotes (<code>✂️ Separar</code>) y propone piezas sobrantes para venta.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-amber searchable">
+          <h3>💰 Finanzas <span class="badge amber">Tesorería</span></h3>
+          <p>Controla la caja en <code>€v</code> (euros virtuales) y los libros contables de Economía.</p>
+          <ul>
+            <li><strong>Pagos:</strong> aprueba o rechaza carritos B2C y compras B2B.</li>
+            <li><strong>Ledger:</strong> consulta ingresos, gastos brutos/netos y reducciones por sponsor.</li>
+            <li><strong>Exportaciones ECO:</strong> descarga CSV/Sheets <u>sin fórmulas</u> para trabajarlas en clase.</li>
+            <li><strong>Números rojos:</strong> si saldo <code>&le; 0 €v</code>, todos los gastos quedan bloqueados.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-magenta searchable">
+          <h3>📢 Marketing <span class="badge magenta">Marca y Prensa</span></h3>
+          <p>Construye la identidad visual de la startup y sus campañas comerciales.</p>
+          <ul>
+            <li><strong>Marca:</strong> propone nombre estatutario, eslogan y logotipo (subido a CDMON).</li>
+            <li><strong>Campañas MKT:</strong> contrata paquetes (<code>Despegue Híbrido 375 €v</code>, <code>Supernova 550 €v</code>).</li>
+            <li><strong>Prensa:</strong> prepara el anuncio publicitario y apoya notas de prensa (<code>DOC_15</code>).</li>
+          </ul>
+        </article>
+
+        <article class="card accent-violet searchable">
+          <h3>⚙️ Operaciones e IA <span class="badge violet">Logística</span></h3>
+          <p>Recibe pedidos físicos y documenta el uso ético de Inteligencia Artificial.</p>
+          <ul>
+            <li><strong>Recepción B2C:</strong> tras validar Aduana, confirma llegada e introduce el <u>coste real en €</u> (control familiar para Coordinación).</li>
+            <li><strong>Hoja de Taller (<code>DOC_10</code>):</strong> canal vivo Técnico ⇄ Operaciones con historial.</li>
+            <li><strong>Bitácora IA:</strong> registra prompts validados con plantilla oficial Drive.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-blue searchable">
+          <h3>🧩 Auxiliar <span class="badge">Apoyo</span></h3>
+          <p>Alumno de apoyo o sustitución temporal asignado con permiso del docente.</p>
+          <ul>
+            <li><strong>Petición con PIN:</strong> accede con autorización registrada en el Llavero Maestro.</li>
+            <li><strong>Permisos:</strong> ayuda transversal en tareas operativas y entregables sin romper la trazabilidad.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-rose searchable">
+          <h3>🎓 Claustro Docente (6 Materias) <span class="badge rose">Evaluación</span></h3>
+          <p><code>FYQ</code>, <code>LYE</code>, <code>LEN</code>, <code>ECO</code>, <code>MAT</code> e <code>ING</code> (<code>BIO</code> PIN <code>0707</code> es perfil libre).</p>
+          <ul>
+            <li><strong>Modo Aula:</strong> Rúbricas Split-Screen + Drive, Validaciones/Aduana, Retos y Buzón HR.</li>
+            <li><strong>Filtros rápidos:</strong> clases <code>A–F</code> y <code>TEST</code> sincronizadas en todas las pantallas.</li>
+            <li><strong>Supervisión:</strong> puede inspeccionar el dossier de cualquier startup sin editar como alumno.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-amber searchable">
+          <h3>🛡️ Coordinación TIC &amp; VIP-0000 <span class="badge amber">Control Total</span></h3>
+          <p>Gestión global del centro, cronograma, backups y lectura externa segura.</p>
+          <ul>
+            <li><strong>Admin TIC:</strong> Llavero de PINs, Sanciones, Telemetría, Gamificación, Catálogo, Cronograma, Backups CDMON y Fase V.</li>
+            <li><strong>Órbita. + A3:</strong> publica crónicas, anuncios, fotos y maqueta el periódico A3.</li>
+            <li><strong><code>VIP-0000</code>:</strong> acceso invitado solo lectura a <em>Órbita.</em> y clasificación pública.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 3. FASES Y EVALUACIÓN ==================== -->
+    <section class="panel" id="panel-fases">
+      <h2 class="section-title">📅 Las 5 Fases Oficiales y los 22 Entregables LOMLOE</h2>
+
+      <div class="timeline">
+        <div class="phase-box searchable">
+          <h4>Fase I · Fundación y Viabilidad</h4>
+          <p>Constitución de la startup, marca, estatutos, Presupuesto inicial (<code>ECO</code>), primeros contratos y organización de roles.</p>
+        </div>
+        <div class="phase-box p2 searchable">
+          <h4>Fase II · I+D y Prototipado</h4>
+          <p>Compras B2C, Índice Brent, Hoja de Taller, vuelos en Banco de Pruebas (<code>3–10</code> vuelos), Licencia AESA (<code>DOC_14</code>), Liga e IGE.</p>
+        </div>
+        <div class="phase-box p3 searchable">
+          <h4>Fase III · Producción y B2B</h4>
+          <p>Mercado secundario B2B, Ingresos-gastos reales (<code>ECO</code>), <code>2–6</code> vuelos de producción, elevación de Hoja de Taller y futura Bolsa IPO.</p>
+        </div>
+        <div class="phase-box p4 searchable">
+          <h4>Fase IV · Validación y Comercio</h4>
+          <p>Estudio de Variaciones Previsión vs Realidad (<code>ECO</code>), Noticia final (<code>LEN</code>), campaña final y elección de <strong>1 finalista por clase (A–F)</strong>.</p>
+        </div>
+        <div class="phase-box p5 searchable">
+          <h4>Fase V · Concurso Final (19/05/2027)</h4>
+          <p>Gala con 6 finalistas (no suma nota académica): Podio + 6 galardones (<em>MarsKet Gold</em>, <em>CEO</em>, <em>Técnico</em>, <em>Finanzas</em>, <em>Marketing</em>, <em>Operaciones/IA</em>).</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <article class="card accent-cyan searchable">
+          <h3>📊 Ponderación Oficial del Acta General (100%)</h3>
+          <div class="weight-row"><span class="weight-label">LYE (Economía/Emp.)</span><div class="weight-bar-bg"><div class="weight-bar" style="width:40%"></div></div><span class="weight-val">40%</span></div>
+          <div class="weight-row"><span class="weight-label">FYQ (Física y Quím.)</span><div class="weight-bar-bg"><div class="weight-bar" style="width:25%"></div></div><span class="weight-val">25%</span></div>
+          <div class="weight-row"><span class="weight-label">LEN (Lengua)</span><div class="weight-bar-bg"><div class="weight-bar" style="width:15%"></div></div><span class="weight-val">15%</span></div>
+          <div class="weight-row"><span class="weight-label">ECO (Economía)</span><div class="weight-bar-bg"><div class="weight-bar" style="width:10%"></div></div><span class="weight-val">10%</span></div>
+          <div class="weight-row"><span class="weight-label">MAT (Matemáticas)</span><div class="weight-bar-bg"><div class="weight-bar" style="width:5%"></div></div><span class="weight-val">5%</span></div>
+          <div class="weight-row"><span class="weight-label">ING (Inglés)</span><div class="weight-bar-bg"><div class="weight-bar" style="width:5%"></div></div><span class="weight-val">5%</span></div>
+        </article>
+
+        <article class="card accent-amber searchable">
+          <h3>🔓 Desbloqueos Condicionales Clave</h3>
+          <ul>
+            <li><strong>Licencia AESA (<code>DOC_14</code> · 50 €v):</strong> solo se desbloquea tras entregar el <em>Informe Técnico Preliminar</em> con enlace Drive válido.</li>
+            <li><strong>Notas de Prensa (<code>DOC_15</code>):</strong> bloqueadas hasta el cierre de su fase correspondiente.</li>
+            <li><strong>Hoja de Taller (<code>DOC_10</code>):</strong> canal vivo Técnico ⇄ Ops desde Fase II; elevarla al CEO/FyQ se desbloquea en Fase III.</li>
+            <li><strong>Lengua (<code>LEN</code>):</strong> 4 entregables (2,5% c/u): <em>Nota de prensa</em>, <em>Anuncio publicitario</em>, <em>Reportaje</em> y <em>Noticia</em> + 40% Dossier + 50% Exposición.</li>
+            <li><strong>Economía (<code>ECO</code>):</strong> <em>Presupuesto inicial</em>, <em>Presupuesto post-prototipo</em>, <em>Ingresos-gastos reales</em> y <em>Estudio de Variaciones</em>.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 4. FLUJOS PASO A PASO ==================== -->
+    <section class="panel" id="panel-flujos">
+      <h2 class="section-title">⚙️ Diagramas Visuales de los 6 Flujos Principales</h2>
+
+      <div class="flow-card searchable">
+        <div class="flow-header">
+          <h3>1. Compra B2C, Brent 72h, Recepción y Vuelo en Banco de Pruebas</h3>
+          <span class="badge cyan">Técnico → Finanzas → Docente → Operaciones → MAT/FYQ</span>
+        </div>
+        <div class="flow-steps">
+          <div class="step-node"><span class="step-num">Paso 1</span><span class="step-title">🛒 Carrito (Técnico)</span><span class="step-desc">Elige piezas con precio Brent L/X/V (2 decimales, mín. 0,01 €v).</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 2</span><span class="step-title">💳 Pago (Finanzas)</span><span class="step-desc">Aprueba si hay saldo &gt; 0 €v. Máx. 2 pedidos pendientes.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 3</span><span class="step-title">🛃 Aduana (Docente)</span><span class="step-desc">Valida pedido oficial en servidor atómico.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 4</span><span class="step-title">📦 Recepción (Ops)</span><span class="step-desc">Registra coste real en € (&gt; 0 €) para control familiar.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 5</span><span class="step-title">🔩 BOM y Vuelo (Téc.)</span><span class="step-desc">Monta BOM (&gt; 0 €v) y lanza: <code>E = Altura / Coste</code>.</span></div>
+        </div>
+      </div>
+
+      <div class="flow-card searchable">
+        <div class="flow-header">
+          <h3>2. Mercado Secundario B2B (Anti-Doble Venta y Reembolso)</h3>
+          <span class="badge green">Técnico ↔ Otras Startups ↔ Aduana</span>
+        </div>
+        <div class="flow-steps">
+          <div class="step-node"><span class="step-num">Paso 1</span><span class="step-title">✂️ Separar Lote xN</span><span class="step-desc">Divide unidades en Taller sin tocar el resto del BOM.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 2</span><span class="step-title">🏷️ Publicar Oferta</span><span class="step-desc">Fija precio en €v; pasa a revisión docente si aplica.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 3</span><span class="step-title">🔒 Reserva Comprador</span><span class="step-desc">Finanzas compradora paga y bloquea la oferta única.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 4</span><span class="step-title">⚖️ Aduana B2B</span><span class="step-desc">Entrega la pieza al ganador y reembolsa 100% a rivales en Ledger.</span></div>
+        </div>
+      </div>
+
+      <div class="flow-card searchable">
+        <div class="flow-header">
+          <h3>3. Entregables Drive, Visado CEO, Rúbricas y Subsanación</h3>
+          <span class="badge amber">Alumno → CEO → Claustro</span>
+        </div>
+        <div class="flow-steps">
+          <div class="step-node"><span class="step-num">Paso 1</span><span class="step-title">📄 Plantilla /copy</span><span class="step-desc">Clona plantilla oficial y comparte enlace Drive «Fomento (Lector)».</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 2</span><span class="step-title">👑 Visado CEO</span><span class="step-desc">Revisa y envía al profesor (o devuelve al equipo).</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 3</span><span class="step-title">📊 Visor Split-Screen</span><span class="step-desc">Docente ve Drive a la izq. y rúbrica por tramos a la der.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 4</span><span class="step-title">↩ Subsanar o Nota</span><span class="step-desc">Si pide subsanar, CEO reenvía y el docente ve aviso de revisión.</span></div>
+        </div>
+      </div>
+
+      <div class="flow-card searchable">
+        <div class="flow-header">
+          <h3>4. Motor de Gamificación, Medallas, IGE, Cartas y Liga</h3>
+          <span class="badge magenta">Servidor api/gamification.php</span>
+        </div>
+        <div class="flow-steps">
+          <div class="step-node"><span class="step-num">Paso 1</span><span class="step-title">⚡ Acción / Login</span><span class="step-desc">Cada hito (login, vuelo, entrega, B2B) dispara evaluación en servidor.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 2</span><span class="step-title">🏅 40 Medallas</span><span class="step-desc">Respeta vigencia por fase; lanza modal celebratorio único por rol.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 3</span><span class="step-title">📈 Cálculo IGE (0–100)</span><span class="step-desc">5 bloques (Téc, Eco, Acad, Marca, Cultura) + sanciones.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 4</span><span class="step-title">🃏 Carta + Dividendos</span><span class="step-desc">4 niveles (45/58/72), PDF A4 y reparto de dividendos al cierre.</span></div>
+        </div>
+      </div>
+
+      <div class="flow-card searchable">
+        <div class="flow-header">
+          <h3>5. Órbita. Digital, Estudio A3 Impreso y Telemetría</h3>
+          <span class="badge violet">Coordinación → Alumnado + VIP-0000</span>
+        </div>
+        <div class="flow-steps">
+          <div class="step-node"><span class="step-num">Paso 1</span><span class="step-title">✍️ Redacción / SNAPI</span><span class="step-desc">Edita noticias, imágenes IA y teletipo espacial con guardado atómico.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 2</span><span class="step-title">📰 Órbita. Digital</span><span class="step-desc">Publica en portada; mide lecturas reales por startup en SQLite.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Paso 3</span><span class="step-title">🖨️ Estudio A3 (8–24 p.)</span><span class="step-desc">Maqueta pliegos de 4 en 4 con dorsos pares girados 180°.</span></div>
+        </div>
+      </div>
+
+      <div class="flow-card searchable">
+        <div class="flow-header">
+          <h3>6. Marca/Logos en CDMON y Buzón HR Confidencial (DOC_2)</h3>
+          <span class="badge rose">Privacidad Estricta</span>
+        </div>
+        <div class="flow-steps">
+          <div class="step-node"><span class="step-num">Flujo A</span><span class="step-title">🖼️ Logos CDMON</span><span class="step-desc">Marketing o Coordinación suben PNG/WebP vía <code>/api/media/upload</code>.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Flujo B</span><span class="step-title">🕊️ Aviso HR (Alumno)</span><span class="step-desc">Cualquier miembro reporta inactividad tipificada sin texto libre.</span></div>
+          <div class="flow-arrow">➔</div>
+          <div class="step-node"><span class="step-num">Filtro</span><span class="step-title">🔒 Zero-Leak Servidor</span><span class="step-desc"><code>sanitizeStateForClient()</code> borra <code>inactivityReports</code> para alumnos/CEO.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. BASE DE DATOS SQLITE ==================== -->
+    <section class="panel" id="panel-bd">
+      <h2 class="section-title">🗄️ Base de Datos SQLite en CDMON y Cómo Verla en tu Ordenador</h2>
+
+      <div class="card accent-green searchable" style="margin-bottom: 16px;">
+        <h3>💻 Guía Rápida en 3 Pasos para Comprobar si se Graba Todo</h3>
+        <ol style="margin: 8px 0 0; padding-left: 20px; font-size: 0.9rem; color: var(--text);">
+          <li><strong>Descargar la copia viva desde CDMON:</strong> Abre una terminal en la carpeta <code>MARSKET</code> y ejecuta:<br>
+            <code>node tools/download-cdmon-db.mjs</code><br>
+            <span style="color: var(--muted); font-size: 0.84rem;">Esto baja el archivo real de producción a <code>data/marsket_cdmon.sqlite</code> (protegido por <code>.gitignore</code>, nunca se sube a GitHub).</span>
+          </li>
+          <li style="margin-top: 8px;"><strong>Abrir el programa gratuito <em>DB Browser for SQLite</em>:</strong> Pulsa <em>Abrir base de datos</em> y selecciona <code>C:\Users\aiban\OneDrive\MARSKET\data\marsket_cdmon.sqlite</code>.</li>
+          <li style="margin-top: 8px;"><strong>Ver los datos reales:</strong> Entra en la pestaña <strong>«Explorar datos»</strong> y elige una tabla de las de abajo (por ejemplo <code>company_state</code> para ver cada startup y su hora exacta <code>updated_at</code>, o <code>orbita_reads</code> para lecturas del periódico).</li>
+        </ol>
+      </div>
+
+      <div class="grid">
+        <article class="card accent-cyan searchable">
+          <h3><code>company_state</code> <span class="badge cyan">1 fila / startup</span></h3>
+          <p>Estado vivo e independiente de cada empresa para evitar bloqueos entre 180 alumnos.</p>
+          <ul>
+            <li><code>company_id</code> (ej. <code>CO-A01</code>, <code>TEST-0000</code>)</li>
+            <li><code>data</code> (JSON: saldo, pedidos, BOM, vuelos, entregas, medallas)</li>
+            <li><code>version</code> + <code>updated_at</code> (control LWW)</li>
+          </ul>
+        </article>
+
+        <article class="card accent-amber searchable">
+          <h3><code>state</code> y <code>state_meta</code> <span class="badge amber">Global</span></h3>
+          <p>Configuración del centro, catálogo, contratos, <em>Órbita.</em>, cronograma y backups.</p>
+          <ul>
+            <li><code>id = 'current'</code> (estado global compartido)</li>
+            <li><code>id = 'backup_daily'</code> / <code>backup_weekly_*</code></li>
+            <li><code>state_meta</code>: versiones y timestamps rápidos</li>
+          </ul>
+        </article>
+
+        <article class="card accent-violet searchable">
+          <h3><code>orbita_reads</code> y <code>news_views</code> <span class="badge violet">Prensa</span></h3>
+          <p>Telemetría real de lecturas en <em>Órbita.</em> Digital.</p>
+          <ul>
+            <li><code>orbita_reads</code>: <code>article_id</code>, <code>company_id</code>, <code>role</code>, <code>phase</code>, <code>read_at</code></li>
+            <li><code>news_views</code>: contador total y lecturas <code>vip_views</code></li>
+            <li><code>news_cache</code>: caché de noticias externas SNAPI</li>
+          </ul>
+        </article>
+
+        <article class="card accent-rose searchable">
+          <h3><code>bitacora_ia_urls</code> y <code>moderation_alerts</code> <span class="badge rose">Auditoría</span></h3>
+          <p>Control de unicidad en Bitácora IA y alertas de seguridad.</p>
+          <ul>
+            <li><code>bitacora_ia_urls</code>: impide reutilizar la misma URL de prompt por startup</li>
+            <li><code>moderation_alerts</code>: registro de incidencias detectadas</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 6. REGLAS Y CANDADOS ==================== -->
+    <section class="panel" id="panel-reglas">
+      <h2 class="section-title">🛡️ Reglas Innegociables y Candados de Seguridad</h2>
+      <div class="grid">
+        <article class="card accent-rose searchable">
+          <h3>🔒 Política Zero-Text y RGPD Escolar</h3>
+          <ul>
+            <li>Cero campos de texto libre o chats abiertos entre alumnos.</li>
+            <li>Solo selectores con <strong>motivos tipificados</strong> y enlaces a Google Docs/Drive.</li>
+            <li>Permiso Drive recomendado: <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-amber searchable">
+          <h3>💸 Bloqueo «Números Rojos» (&le; 0 €v)</h3>
+          <ul>
+            <li>Si la caja llega a <code>0 €v</code> o negativo, se bloquean compras B2C/B2B, campañas MKT y trámites de pago.</li>
+            <li>Solo se desbloquea al recuperar liquidez (<code>&gt; 0 €v</code>) mediante ventas B2B, sponsors o contratos.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-cyan searchable">
+          <h3>📱 Ergonomía BYOD de Aula</h3>
+          <ul>
+            <li>Todos los botones interactivos garantizan altura mínima táctil <code>min-h-[44px]</code>.</li>
+            <li>Tablas docentes con cabeceras fijas (<code>sticky top-0</code>) y cuadrículas compactas en móvil.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-green searchable">
+          <h3>🪦 Tombstones Anti-Resurrección</h3>
+          <ul>
+            <li>Cualquier borrado se guarda en listas negras (<code>deletedSuggestionIds</code>, <code>revokedSanctionIds</code>, etc.).</li>
+            <li>Impide que datos antiguos en la caché de otro dispositivo reaparezcan al sincronizar.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-violet searchable">
+          <h3>🃏 Privacidad Opción A en Cartas</h3>
+          <ul>
+            <li>La propia startup y docentes ven las cifras exactas y el reverso completo.</li>
+            <li>Rivales y <code>VIP-0000</code> ven barras redondeadas de 5 en 5 y el bloque académico solo con <code>&ge; 2</code> materias evaluadas.</li>
+          </ul>
+        </article>
+
+        <article class="card accent-blue searchable">
+          <h3>🧪 Empresas TEST y Pre-Push Gate</h3>
+          <ul>
+            <li><code>TEST-0000</code> y <code>TEST-1111</code> tienen botón <code>🔄 Resetear</code> y quedan excluidas de vistas globales/percentiles.</li>
+            <li>Cada release pasa <code>audit-integrity.mjs</code>, bump en 5 archivos y Tribunal Goldfish antes de desplegar a CDMON.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.panel');
+    const searchInput = document.getElementById('searchInput');
+    const globalEmpty = document.getElementById('globalEmpty');
+
+    function activateTab(tabId) {
+      tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tabId));
+      panels.forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabId));
+      applySearch();
+    }
+
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+    });
+
+    function applySearch() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const activePanel = document.querySelector('.panel.active');
+      if (!activePanel) return;
+      const items = activePanel.querySelectorAll('.searchable');
+      let visible = 0;
+      items.forEach(el => {
+        const match = !q || el.textContent.toLowerCase().includes(q);
+        el.classList.toggle('search-hidden', !match);
+        if (match) visible++;
+      });
+      globalEmpty.style.display = (q && visible === 0) ? 'block' : 'none';
+    }
+
+    searchInput.addEventListener('input', applySearch);
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+  </script>
+</body>
+</html>

@@ -1,4 +1,10 @@
 {
+  "scripts": {
+    "test": "node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "test:all": "node --test tests/unit/*.test.mjs tests/integration/*.test.mjs && node tools/audit-integrity.mjs"
+  },
   "devDependencies": {
     "tailwindcss": "^3.4.19"
   }

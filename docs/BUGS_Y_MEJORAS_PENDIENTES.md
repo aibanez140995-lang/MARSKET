@@ -1,8 +1,16 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
 - **Fecha:** 2026-12-08
-- **Estado:** Tanda 4 completada ✅ (`v2.0.133`) — Sin bugs pendientes abiertos
+- **Estado:** Tanda 4 completada ✅ (`v2.0.134`) — Sin bugs pendientes abiertos
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
+
+---
+
+## 🛠️ Mejora Técnica Planificada (Bloque 3) — Refactorizado Quirúrgico Modular
+- **Estado:** Pendiente para abordar más adelante (con la suite `npm run test:all` ya activa como red de seguridad).
+- **Alcance previsto:**
+  1. Dividir `api/index.php` (~776 KB) en módulos de rutas por dominio (`company`, `orbita`, `config`, `contest`, `backups`) sin alterar contratos ni respuestas JSON.
+  2. Trocear gradualmente `js/ui-docente-management.js` (~461 KB) y `js/state.js` (~431 KB) en archivos más pequeños y fáciles de mantener, pasando `npm run test:all` tras cada paso.
 
 ---
 
