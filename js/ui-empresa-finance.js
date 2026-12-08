@@ -258,26 +258,26 @@ Object.assign(ui, {
         const brentPillOrders = (!isFinanzas && typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const kpisHtml = `
         ${brentPillOrders ? `<div class="mb-3 flex justify-end">${brentPillOrders}</div>` : ''}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-green text-center">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Saldo Disponible</span>
-                <p class="text-lg sm:text-xl font-orbitron font-black text-mars-green">${Number(co.balance).toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-1 font-mono">Fondos líquidos de tesorería</span>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-5">
+            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-mars-green text-center">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Saldo Disponible</span>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-mars-green">${Number(co.balance).toFixed(2)} €v</p>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Fondos líquidos</span>
             </div>
-            <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-slate-500 text-center">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Coste Operativo Bruto</span>
-                <p class="text-lg sm:text-xl font-orbitron font-black text-white">${grossCosts.toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-1 font-mono">Total compras y suministros</span>
+            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-slate-500 text-center">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Bruto</span>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-white">${grossCosts.toFixed(2)} €v</p>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Compras y suministros</span>
             </div>
-            <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-amber-400 text-center">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Reducción Patrocinio</span>
-                <p class="text-lg sm:text-xl font-orbitron font-black text-amber-400">${sponsorAmt > 0 ? `-${sponsorAmt.toFixed(2)} €v` : '0.00 €v'}</p>
-                <span class="text-[10px] text-amber-400/80 block mt-1 font-mono">${(sponsorAmt > 0 && sponsorTierLabel) ? `${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `[${this.escapeHTML(sponsorTierLabel)}]`} Descuento aplicado` : 'Sin patrocinios activos'}</span>
+            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-amber-400 text-center">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Patrocinio</span>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-amber-400">${sponsorAmt > 0 ? `-${sponsorAmt.toFixed(2)} €v` : '0.00 €v'}</p>
+                <span class="text-[10px] text-amber-400/80 block mt-0.5 font-mono leading-tight">${(sponsorAmt > 0 && sponsorTierLabel) ? `${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `[${this.escapeHTML(sponsorTierLabel)}]`} Descuento` : 'Sin patrocinios'}</span>
             </div>
-            <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan text-center">
-                <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Coste Operativo Neto</span>
-                <p class="text-lg sm:text-xl font-orbitron font-black text-mars-cyan">${netOpCosts.toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-1 font-mono">Neto = Bruto - Patrocinios</span>
+            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-mars-cyan text-center">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Neto</span>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-mars-cyan">${netOpCosts.toFixed(2)} €v</p>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Bruto - Patrocinios</span>
             </div>
         </div>`;
 

@@ -591,22 +591,23 @@ const ui = {
         this.engineeringSubTab = activeSub;
 
         const subTabs = [
-            { id: 'market', label: '🛒 SUPER-MARSKET', badgeId: 'badge-market' },
-            { id: 'tech_workshop', label: '🔧 Taller', badgeId: 'badge-workshop' },
-            { id: 'tech', label: '🧪 Banco I+D', badgeId: null }
+            { id: 'market', labelMobile: '🛒 Tienda', labelDesktop: '🛒 SUPER-MARSKET', badgeId: 'badge-market' },
+            { id: 'tech_workshop', labelMobile: '🔧 Taller', labelDesktop: '🔧 Taller', badgeId: 'badge-workshop' },
+            { id: 'tech', labelMobile: '🧪 I+D', labelDesktop: '🧪 Banco I+D', badgeId: null }
         ];
 
         const bar = document.createElement('div');
-        bar.className = 'mb-5 flex flex-wrap gap-2 border-b border-mars-border pb-3';
+        bar.className = 'mb-5 grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3';
         bar.setAttribute('role', 'tablist');
         bar.setAttribute('aria-label', 'Submódulos de Ingeniería');
         bar.innerHTML = subTabs.map(t => {
             const isAct = activeSub === t.id;
             return `
             <button type="button" role="tab" aria-selected="${isAct}" onclick="ui.setEngineeringSubTab('${t.id}')"
-                class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center gap-2 ${isAct ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.35)]' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white'}">
-                <span>${t.label}</span>
-                ${t.badgeId ? `<span id="${t.badgeId}" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
+                class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center gap-1 sm:gap-2 text-center leading-tight ${isAct ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.35)]' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white'}">
+                <span class="sm:hidden">${t.labelMobile}</span>
+                <span class="hidden sm:inline">${t.labelDesktop}</span>
+                ${t.badgeId ? `<span id="${t.badgeId}" class="hidden inline-flex items-center justify-center bg-mars-magenta text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">0</span>` : ''}
             </button>`;
         }).join('');
         vp.appendChild(bar);
@@ -3668,7 +3669,7 @@ const ui = {
             if (returnedHoja) {
                 dlBadge = null;
                 missionLabel = 'Hoja de Taller devuelta';
-                missionValue = '🔧 Corrige la Hoja de Taller (DOC_10) en Taller';
+                missionValue = '🔧 Corrige la Hoja de Taller en Taller';
                 directActionView = 'tech_workshop';
                 directActionLabel = '⚡ Ir a Taller ➔';
             } else if (returnedSpecial) {
@@ -5695,7 +5696,7 @@ const ui = {
                     <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
                 </div>
                 <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(16px,7.2cqw,28px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Math.round(Number(cm.ige || 0))}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Number(cm.igePublic ?? cm.ige ?? 0).toFixed(1)}</span>
                     <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
                 <div style="position:absolute;top:39.2%;left:16.5%;right:16.5%;height:4.2%;display:flex;align-items:center;justify-content:center;text-align:center;">

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.132) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.133) ---
 
-const APP_VERSION = "2.0.132";
+const APP_VERSION = "2.0.133";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.133",
+      date: "2026-12-08",
+      title: "IGE Unificado en Carta y Liga, Brent a 2 Decimales en Todo el Catálogo y Ergonomía Móvil",
+      highlights: [
+        { type: "IGE & LIGA", text: "Unificado el IGE de la Carta Oficial y la Liga de Coordinación con la Clasificación de alumnos (igePublic con 1 decimal) y retirado el código interno (DOC_10) del aviso «Hoy te toca»." },
+        { type: "ÍNDICE BRENT", text: "Pasado el cálculo del multiplicador Brent en catálogo, carrito, pedidos y BOM a 2 decimales (mínimo 0,01 €v) en cliente y servidor para que todos los componentes oficiales (incluida la Punta de Plástico PET O03 y Extras) reflejen al instante cualquier variación del barril, además de añadir fondo claro a las fotos del catálogo." },
+        { type: "ERGONOMÍA MÓVIL", text: "Compactadas las subpestañas (3 en fila), cajas KPI (2×2), filtros sin recortes horizontales, alineación estable de [✂️ Separar] y [VENDER B2B] en Taller, banner de contrato colapsable por defecto (<details>) y retirada del botón de elegir contrato en Modo Supervisión Docente." }
+      ]
+    },
     {
       version: "2.0.132",
       date: "2026-12-08",

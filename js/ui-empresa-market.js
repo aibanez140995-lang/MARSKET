@@ -74,9 +74,9 @@ Object.assign(ui, {
         ${stickyMarketBarHtml}
         ${canBuy ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
-            <div role="tablist" aria-label="Mercados de suministro" class="flex flex-wrap gap-2">
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase transition-colors whitespace-nowrap ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}">🚀 Catálogo Oficial (B2C)</button>
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2B'}" onclick="ui.setMarketTab('B2B')" class="min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase transition-colors whitespace-nowrap ${this.marketTab==='B2B'?'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}">🤝 Mercado Secundario (B2B)</button>
+            <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
+                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo (B2C)</span><span class="hidden sm:inline">🚀 Catálogo Oficial (B2C)</span></button>
+                <button type="button" role="tab" aria-selected="${this.marketTab==='B2B'}" onclick="ui.setMarketTab('B2B')" class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2B'?'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🤝 Mercado B2B</span><span class="hidden sm:inline">🤝 Mercado Secundario (B2B)</span></button>
             </div>
             ${canBuy ? (isBankrupt ? `
                 <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-4 py-2 font-black uppercase text-xs tracking-wider cursor-not-allowed whitespace-nowrap flex items-center justify-center gap-1.5 w-full sm:w-auto">
@@ -119,15 +119,15 @@ Object.assign(ui, {
         const filteredCategories = activeCat === 'ALL' ? categories : categories.filter(c => c === activeCat);
 
         const pillsHtml = `
-        <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide text-xs" role="tablist" aria-label="Filtrar por categoría">
-            <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-3.5 py-2 font-bold uppercase transition-all rounded-sm whitespace-nowrap shrink-0 ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-4 text-[11px] sm:text-xs" role="tablist" aria-label="Filtrar por categoría">
+            <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                 ✨ Todas (${visibleItems.length})
             </button>
             ${categories.map(cat => {
                 const count = visibleItems.filter(i => i.category === cat).length;
                 const isSelected = activeCat === cat;
                 return `
-                <button type="button" onclick="ui.setCatalogCategory('${this.escapeAttr(cat)}')" class="min-h-[44px] px-3.5 py-2 font-bold uppercase transition-all rounded-sm whitespace-nowrap shrink-0 ${isSelected ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                <button type="button" onclick="ui.setCatalogCategory('${this.escapeAttr(cat)}')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isSelected ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                     ${this.escapeHTML(cat)} (${count})
                 </button>
                 `;
@@ -183,7 +183,7 @@ Object.assign(ui, {
                             </div>
                         </div>
                         ${hasCatImg ? `
-                            <div class="w-full h-28 bg-black/70 border border-slate-800 mb-2.5 overflow-hidden flex items-center justify-center rounded-sm">
+                            <div class="w-full h-28 bg-white/95 p-1.5 border border-slate-700 mb-2.5 overflow-hidden flex items-center justify-center rounded-sm">
                                 <img src="${this.escapeAttr(catImgSrc)}" alt="${this.escapeAttr(item.name)}" loading="lazy" onclick="ui.modalViewNewsImage('${this.escapeAttr(catImgSrc)}', '${this.escapeAttr(item.name)}')" class="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform">
                             </div>
                         ` : ''}

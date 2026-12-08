@@ -362,10 +362,10 @@ Object.assign(ui, {
         wrapper.innerHTML = `
         ${adminSelector}
         ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
-        <div role="tablist" aria-label="Secciones del Dossier Académico" class="flex flex-wrap gap-2 mb-6 border-b border-mars-border pb-2">
-            <button type="button" role="tab" aria-selected="${tab==='eval'}" onclick="ui.showDossierTab('eval')" class="min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase ${tab==='eval'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">📊 Evaluación Continua (100%)</button>
-            <button type="button" role="tab" aria-selected="${tab==='docs'}" onclick="ui.showDossierTab('docs')" class="min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase ${tab==='docs'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">📁 Bóveda de Entregables</button>
-            <button type="button" role="tab" aria-selected="${tab==='cronograma'}" onclick="ui.showDossierTab('cronograma')" class="min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase ${tab==='cronograma'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">📅 Cronograma</button>
+        <div role="tablist" aria-label="Secciones del Dossier Académico" class="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 mb-5 border-b border-mars-border pb-2.5">
+            <button type="button" role="tab" aria-selected="${tab==='eval'}" onclick="ui.showDossierTab('eval')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center text-center leading-tight ${tab==='eval'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors"><span class="sm:hidden">📊 Evaluación</span><span class="hidden sm:inline">📊 Evaluación Continua (100%)</span></button>
+            <button type="button" role="tab" aria-selected="${tab==='docs'}" onclick="ui.showDossierTab('docs')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center text-center leading-tight ${tab==='docs'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors"><span class="sm:hidden">📁 Bóveda</span><span class="hidden sm:inline">📁 Bóveda de Entregables</span></button>
+            <button type="button" role="tab" aria-selected="${tab==='cronograma'}" onclick="ui.showDossierTab('cronograma')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center text-center leading-tight ${tab==='cronograma'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">📅 Cronograma</button>
         </div>
         <div id="dossier-content" class="w-full"></div>
         `;
@@ -2070,26 +2070,26 @@ Object.assign(ui, {
 
         // Renderizado del resumen con contadores interactivos
         const summaryHtml = `
-        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
-                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🟢 Entregados a Docente</span>
-                <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-green">${deliveredCount}</p>
-                <span class="text-[10px] text-slate-400 block mt-1 font-mono">Calificación final</span>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-4">
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">🟢 Entregados a Docente</span>
+                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-green">${deliveredCount}</p>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Calificación final</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('CEO_REVIEW')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${statusFilter === 'CEO_REVIEW' ? 'bg-amber-950/60 border-2 border-amber-400 shadow-[0_0_12px_rgba(255,204,0,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-yellow hover:border-mars-yellow'}">
-                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🟡 En Revisión CEO</span>
-                <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-yellow">${ceoReviewCount}</p>
-                <span class="text-[10px] text-slate-400 block mt-1 font-mono">Pendientes de visado</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('CEO_REVIEW')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${statusFilter === 'CEO_REVIEW' ? 'bg-amber-950/60 border-2 border-amber-400 shadow-[0_0_12px_rgba(255,204,0,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-yellow hover:border-mars-yellow'}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">🟡 En Revisión CEO</span>
+                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-yellow">${ceoReviewCount}</p>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Pendientes de visado</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)] animate-pulse' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
-                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">🔴 Requieren Acción</span>
-                <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-magenta">${actionRequiredCount}</p>
-                <span class="text-[10px] text-red-300 block mt-1 font-mono font-bold">${actionRequiredCount > 0 ? '⚠️ Subsanar y Reenviar' : 'Cero incidencias'}</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)] animate-pulse' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">🔴 Requieren Acción</span>
+                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-magenta">${actionRequiredCount}</p>
+                <span class="text-[10px] text-red-300 block mt-0.5 font-mono font-bold leading-tight">${actionRequiredCount > 0 ? '⚠️ Subsanar y Reenviar' : 'Cero incidencias'}</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('OPEN')" class="flex flex-col items-start text-left w-full terminal-border p-3.5 sm:p-4 transition-all ${statusFilter === 'OPEN' ? 'bg-cyan-950/60 border-2 border-cyan-400' : 'bg-mars-card border-t-2 border-t-mars-cyan hover:border-mars-cyan'}">
-                <span class="text-[11px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">⏳ Pendientes / Abiertos</span>
-                <p class="text-xl sm:text-2xl font-orbitron font-black text-mars-cyan">${pendingCount}</p>
-                <span class="text-[10px] text-slate-400 block mt-1 font-mono">En plazo de entrega</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('OPEN')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${statusFilter === 'OPEN' ? 'bg-cyan-950/60 border-2 border-cyan-400' : 'bg-mars-card border-t-2 border-t-mars-cyan hover:border-mars-cyan'}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">⏳ Pendientes / Abiertos</span>
+                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-cyan">${pendingCount}</p>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">En plazo de entrega</span>
             </button>
         </div>`;
 
@@ -2102,8 +2102,8 @@ Object.assign(ui, {
         ];
 
         let phaseTabsHtml = `
-            <button type="button" role="tab" aria-selected="${phaseFilter === 'ALL'}" onclick="ui.setRoleDeliverablesPhaseFilter('ALL')" class="min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase transition-colors whitespace-nowrap ${phaseFilter === 'ALL' ? 'bg-mars-cyan text-black shadow-sm font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">
-                Todas las Fases
+            <button type="button" role="tab" aria-selected="${phaseFilter === 'ALL'}" onclick="ui.setRoleDeliverablesPhaseFilter('ALL')" class="min-h-[44px] px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-colors ${phaseFilter === 'ALL' ? 'bg-mars-cyan text-black shadow-sm font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">
+                Todas
             </button>
         `;
 
@@ -2118,27 +2118,27 @@ Object.assign(ui, {
                     ? 'bg-mars-cyan text-black shadow-sm font-black'
                     : (debt ? 'bg-slate-900 text-red-400 border border-red-500/60 hover:text-white font-bold' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800');
                 phaseTabsHtml += `
-                    <button type="button" role="tab" aria-selected="${isSelected}" onclick="ui.setRoleDeliverablesPhaseFilter('${p.id}')" class="min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase transition-colors whitespace-nowrap flex items-center gap-1 ${activeClass}">
+                    <button type="button" role="tab" aria-selected="${isSelected}" onclick="ui.setRoleDeliverablesPhaseFilter('${p.id}')" class="min-h-[44px] px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center gap-1 ${activeClass}">
                         ${alertDot}${debt ? '🔴 ' : ''}${p.label}
                     </button>
                 `;
             } else {
                 phaseTabsHtml += `
-                    <button type="button" disabled title="Fase ${p.id} bloqueada hasta ${p.openShort}. Se habilitará según el cronograma oficial." class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase whitespace-nowrap bg-slate-950/80 text-slate-500 border border-slate-800/60 cursor-not-allowed opacity-60 flex items-center gap-1.5">
-                        <span>🔒</span> ${p.label} <span class="text-[10px] text-slate-500 font-mono">(Abre ${p.openShort})</span>
+                    <button type="button" disabled title="Fase ${p.id} bloqueada hasta ${p.openShort}. Se habilitará según el cronograma oficial." class="min-h-[44px] px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase bg-slate-950/80 text-slate-500 border border-slate-800/60 cursor-not-allowed opacity-60 flex items-center gap-1">
+                        <span>🔒</span> ${p.label} <span class="hidden sm:inline text-[10px] text-slate-500 font-mono">(${p.openShort})</span>
                     </button>
                 `;
             }
         });
 
         const statusTabsHtml = [
-            { id: 'ALL', label: 'Todos los Estados' },
-            { id: 'CEO_REVIEW', label: `🟡 En Revisión CEO (${ceoReviewCount})` },
-            { id: 'ACTION_REQUIRED', label: `⚠️ Requieren Acción (${actionRequiredCount})` },
-            { id: 'OPEN', label: 'Abiertos / En Plazo' },
+            { id: 'ALL', label: 'Todos' },
+            { id: 'CEO_REVIEW', label: `🟡 Revisión CEO (${ceoReviewCount})` },
+            { id: 'ACTION_REQUIRED', label: `⚠️ Acción (${actionRequiredCount})` },
+            { id: 'OPEN', label: 'Abiertos' },
             { id: 'COMPLETED', label: 'Completados' }
         ].map(s => `
-            <button type="button" role="tab" aria-selected="${statusFilter === s.id}" onclick="ui.setRoleDeliverablesStatusFilter('${s.id}')" class="min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase transition-colors whitespace-nowrap ${statusFilter === s.id ? 'bg-mars-yellow text-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">
+            <button type="button" role="tab" aria-selected="${statusFilter === s.id}" onclick="ui.setRoleDeliverablesStatusFilter('${s.id}')" class="min-h-[44px] px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-colors ${statusFilter === s.id ? 'bg-mars-yellow text-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">
                 ${s.label}
             </button>
         `).join('');
@@ -2436,16 +2436,19 @@ Object.assign(ui, {
                 </div>
 
                 <!-- SUBPESTAÑAS DE NAVEGACIÓN INTERNA -->
-                <div role="tablist" aria-label="Secciones de Entregables y Dossier" class="flex flex-wrap gap-2 pt-3 border-t border-slate-800">
-                    <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase transition-all flex items-center gap-1.5 ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        <span>📤 Gestión de Entregables</span>
-                        ${(actionRequiredCount > 0) ? `<span class="bg-red-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse">${actionRequiredCount}</span>` : ''}
+                <div role="tablist" aria-label="Secciones de Entregables y Dossier" class="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 pt-3 border-t border-slate-800">
+                    <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center gap-1 leading-tight ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        <span class="sm:hidden">📤 Entregas</span>
+                        <span class="hidden sm:inline">📤 Gestión de Entregables</span>
+                        ${(actionRequiredCount > 0) ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none animate-pulse shrink-0">${actionRequiredCount}</span>` : ''}
                     </button>
-                    <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase transition-all flex items-center gap-1.5 ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        <span>📊 Calificaciones & Rúbricas (100%)</span>
+                    <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center gap-1 leading-tight ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        <span class="sm:hidden">📊 Notas</span>
+                        <span class="hidden sm:inline">📊 Calificaciones & Rúbricas (100%)</span>
                     </button>
-                    <button type="button" role="tab" aria-selected="${activeSection === 'cronograma'}" onclick="ui.setRoleDeliverablesSection('cronograma')" class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase transition-all flex items-center gap-1.5 ${activeSection === 'cronograma' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        <span>📅 Cronograma Oficial</span>
+                    <button type="button" role="tab" aria-selected="${activeSection === 'cronograma'}" onclick="ui.setRoleDeliverablesSection('cronograma')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center gap-1 leading-tight ${activeSection === 'cronograma' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        <span class="sm:hidden">📅 Fechas</span>
+                        <span class="hidden sm:inline">📅 Cronograma Oficial</span>
                     </button>
                 </div>
 
@@ -2458,12 +2461,12 @@ Object.assign(ui, {
 
                     <!-- BARRA DE FILTROS -->
                     <div class="space-y-2.5 pt-3 border-t border-slate-800">
-                        <div class="flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filtrar por Fase">
-                            <span class="text-xs font-mono text-slate-400 uppercase font-bold shrink-0">Fase:</span>
+                        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filtrar por Fase">
+                            <span class="w-full sm:w-auto text-[10px] sm:text-xs font-mono text-slate-400 uppercase font-bold shrink-0">Fase:</span>
                             ${phaseTabsHtml}
                         </div>
-                        <div class="flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filtrar por Estado">
-                            <span class="text-xs font-mono text-slate-400 uppercase font-bold shrink-0">Estado:</span>
+                        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filtrar por Estado">
+                            <span class="w-full sm:w-auto text-[10px] sm:text-xs font-mono text-slate-400 uppercase font-bold shrink-0">Estado:</span>
                             ${statusTabsHtml}
                         </div>
                     </div>
@@ -3548,8 +3551,9 @@ Object.assign(ui, {
         if (!co) return '';
         const curPhase = this.getCurrentPhaseKey();
         const signed = co.contracts?.[curPhase];
-        const isCEO = state.user && (this.getEffectiveRole(co) === 'CEO' || state.user.admin);
-        const isMasterOrAdmin = Boolean(state.user && state.user.admin || co.unlockAllContracts === true);
+        const isAdmin = Boolean(state.user && state.user.admin);
+        const isStudentCEO = Boolean(!isAdmin && state.user && this.getEffectiveRole(co) === 'CEO');
+        const isMasterOrAdmin = Boolean(isAdmin || co.unlockAllContracts === true);
         const win = typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[curPhase] : null;
         const isUnlocked = isMasterOrAdmin
             || (typeof this.isContractPhaseUnlocked === 'function' ? this.isContractPhaseUnlocked(curPhase, co) : (win && Date.now() >= new Date(win.selectionStart).getTime()));
@@ -3562,42 +3566,55 @@ Object.assign(ui, {
             const isCompleted = signed.status === 'CUMPLIDO';
             const isFailed = signed.status === 'NO_CUMPLIDO';
             const statusBadge = isCompleted
-                ? '<span style="background-color: #00ff66 !important; color: #000000 !important; font-weight: 900 !important; box-shadow: 0 0 10px rgba(0,255,102,0.5) !important;" class="text-xs font-mono px-2.5 py-0.5 rounded">✅ CUMPLIDO (+' + signed.reward + ' €v)</span>'
+                ? '<span style="background-color: #00ff66 !important; color: #000000 !important; font-weight: 900 !important; box-shadow: 0 0 8px rgba(0,255,102,0.45) !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">✅ CUMPLIDO</span>'
                 : (isFailed
-                    ? '<span style="background-color: #ff0055 !important; color: #ffffff !important; font-weight: 900 !important; box-shadow: 0 0 10px rgba(255,0,85,0.5) !important;" class="text-xs font-mono px-2.5 py-0.5 rounded">❌ NO CUMPLIDO (-' + signed.penalty + ' €v)</span>'
-                    : '<span style="background-color: rgba(99, 102, 241, 0.25) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important; font-weight: bold !important;" class="text-xs font-mono px-2.5 py-0.5 rounded animate-pulse">⏳ EN CURSO</span>');
+                    ? '<span style="background-color: #ff0055 !important; color: #ffffff !important; font-weight: 900 !important; box-shadow: 0 0 8px rgba(255,0,85,0.45) !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">❌ NO CUMPLIDO</span>'
+                    : '<span style="background-color: rgba(99, 102, 241, 0.25) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important; font-weight: bold !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">⏳ EN CURSO</span>');
 
-            let bannerStyle = 'background-color: rgba(99, 102, 241, 0.08) !important; border: 2px solid #6366f1 !important; box-shadow: 0 0 15px rgba(99, 102, 241, 0.2) !important;';
+            let bannerStyle = 'background-color: rgba(99, 102, 241, 0.08) !important; border: 2px solid #6366f1 !important; box-shadow: 0 0 12px rgba(99, 102, 241, 0.18) !important;';
             if (isCompleted) {
-                bannerStyle = 'background-color: rgba(0, 255, 102, 0.08) !important; border: 2px solid #00ff66 !important; box-shadow: 0 0 20px rgba(0, 255, 102, 0.3) !important;';
+                bannerStyle = 'background-color: rgba(0, 255, 102, 0.08) !important; border: 2px solid #00ff66 !important; box-shadow: 0 0 16px rgba(0, 255, 102, 0.25) !important;';
             } else if (isFailed) {
-                bannerStyle = 'background-color: rgba(255, 0, 85, 0.08) !important; border: 2px solid #ff0055 !important; box-shadow: 0 0 20px rgba(255, 0, 85, 0.3) !important;';
+                bannerStyle = 'background-color: rgba(255, 0, 85, 0.08) !important; border: 2px solid #ff0055 !important; box-shadow: 0 0 16px rgba(255, 0, 85, 0.25) !important;';
             }
 
             return `
-            <div style="${bannerStyle}" class="p-4 mb-6 rounded">
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2 flex-wrap mb-1">
-                            <span class="text-[10px] font-orbitron font-bold uppercase tracking-wider px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">🤝 Misión CEO Activa • Fase ${this.escapeHTML(curPhase)}</span>
-                            ${statusBadge}
-                        </div>
+            <details style="${bannerStyle}" class="mb-4 rounded overflow-hidden">
+                <summary class="cursor-pointer select-none px-3 py-2 flex items-center justify-between gap-2 min-h-[44px] list-none">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="text-[10px] font-orbitron font-bold uppercase px-1.5 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 shrink-0">🤝 F${this.escapeHTML(curPhase)}</span>
+                        <span class="font-orbitron font-bold text-white text-xs uppercase truncate">${this.escapeHTML(signed.company)}</span>
+                        ${statusBadge}
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
+                        <span class="hidden sm:inline text-mars-green font-bold">+${signed.reward}</span>
+                        <span class="hidden sm:inline text-slate-500">/</span>
+                        <span class="hidden sm:inline text-mars-magenta font-bold">-${signed.penalty} €v</span>
+                        <span class="text-indigo-300 font-bold text-[10px] uppercase px-1.5 py-0.5 bg-indigo-950/60 border border-indigo-500/40 rounded">Ver ▾</span>
+                    </div>
+                </summary>
+                <div class="px-3 pb-3 pt-2.5 border-t border-slate-800/70 space-y-2.5">
+                    <div>
                         <h4 class="font-orbitron font-bold text-white text-xs sm:text-sm uppercase tracking-wide break-words">${this.escapeHTML(signed.company)} — ${this.escapeHTML(signed.title)}</h4>
                         <p class="text-xs text-slate-200 mt-1 leading-relaxed"><strong class="text-mars-cyan uppercase">Requisitos:</strong> ${this.escapeHTML(signed.requirements)}</p>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0 w-full md:w-auto justify-between md:justify-end border-t md:border-t-0 border-slate-800 pt-2 md:pt-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
                         <div class="flex items-center gap-1.5 font-mono text-xs">
                             <span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;" class="px-2 py-1 font-bold rounded">+${signed.reward} €v</span>
                             <span style="background-color: rgba(255, 0, 85, 0.15) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important;" class="px-2 py-1 font-bold rounded">-${signed.penalty} €v</span>
                         </div>
-                        <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-3 py-1.5 bg-indigo-900/40 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/40 font-bold text-xs uppercase tracking-wider transition-all">
-                            Ver Misión ➔
-                        </button>
+                        ${!isAdmin ? `<button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-3 py-1.5 bg-indigo-900/40 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/40 font-bold text-xs uppercase tracking-wider transition-all">Ver Misión ➔</button>` : ''}
                     </div>
                 </div>
-            </div>`;
+            </details>`;
         } else {
-            if (!isCEO) {
+            if (isAdmin) {
+                return `
+                <div class="bg-slate-900/50 border border-slate-800 px-3 py-2 mb-3 rounded flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                    <span>🤝 Contratos Fase ${this.escapeHTML(curPhase)}: startup sin contrato comercial suscrito.</span>
+                </div>`;
+            }
+            if (!isStudentCEO) {
                 return `
                 <div class="bg-slate-900/50 border border-slate-800 px-3 py-2 mb-3 rounded flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
                     <span>🤝 Contratos Fase ${this.escapeHTML(curPhase)}: pendiente de selección por Dirección General (CEO).</span>
@@ -3605,19 +3622,14 @@ Object.assign(ui, {
                 </div>`;
             }
             return `
-            <div class="terminal-border bg-slate-900/60 border-slate-800 p-3 sm:p-4 mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="text-lg shrink-0">🤝</span>
-                    <div class="min-w-0 flex-1">
-                        <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">Contratos Comerciales • Fase ${this.escapeHTML(curPhase)}</span>
-                        <p class="text-xs text-slate-300">Startup sin contrato comercial suscrito en esta fase.</p>
-                    </div>
+            <div class="bg-slate-900/60 border border-slate-700 px-3 py-2 mb-4 rounded flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="text-sm shrink-0">🤝</span>
+                    <span class="text-xs text-slate-300 font-mono truncate">Fase ${this.escapeHTML(curPhase)}: sin contrato comercial suscrito.</span>
                 </div>
-                <div class="shrink-0 w-full sm:w-auto">
-                    <button type="button" onclick="ui.navigate('contracts')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-bold text-xs uppercase tracking-wider transition-all whitespace-nowrap text-center">
-                        ✍️ Elegir Contrato de Fase ${this.escapeHTML(curPhase)} ➔
-                    </button>
-                </div>
+                <button type="button" onclick="ui.navigate('contracts')" class="shrink-0 min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-bold text-xs uppercase tracking-wider transition-all whitespace-nowrap rounded">
+                    ✍️ Elegir Contrato ➔
+                </button>
             </div>`;
         }
     },
@@ -3912,26 +3924,26 @@ Object.assign(ui, {
         });
 
         const contractsPerformanceBarHtml = `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div class="terminal-border p-3 bg-black/60 border border-slate-800 rounded">
-                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold">Contratos Suscritos</span>
-                <span class="text-base sm:text-lg font-orbitron font-bold text-white mt-0.5 block">${signedContractsCount} / 4</span>
-                <span class="text-[10px] text-slate-400 font-mono">1 licitación máx. por fase</span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
+                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold leading-tight">Contratos Suscritos</span>
+                <span class="text-sm sm:text-lg font-orbitron font-bold text-white mt-0.5 block">${signedContractsCount} / 4</span>
+                <span class="text-[10px] text-slate-400 font-mono leading-tight block">1 licitación máx./fase</span>
             </div>
-            <div class="terminal-border p-3 bg-black/60 border border-slate-800 rounded">
-                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold">Contratos Cumplidos</span>
-                <span class="text-base sm:text-lg font-orbitron font-bold ${completedContractsCount > 0 ? 'text-mars-green' : 'text-slate-300'} mt-0.5 block">🏆 ${completedContractsCount} / ${signedContractsCount || 1}</span>
-                <span class="text-[10px] text-slate-400 font-mono">${signedContractsCount > 0 ? Math.round((completedContractsCount / signedContractsCount) * 100) : 0}% de éxito docente</span>
+            <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
+                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold leading-tight">Contratos Cumplidos</span>
+                <span class="text-sm sm:text-lg font-orbitron font-bold ${completedContractsCount > 0 ? 'text-mars-green' : 'text-slate-300'} mt-0.5 block">🏆 ${completedContractsCount} / ${signedContractsCount || 1}</span>
+                <span class="text-[10px] text-slate-400 font-mono leading-tight block">${signedContractsCount > 0 ? Math.round((completedContractsCount / signedContractsCount) * 100) : 0}% de éxito</span>
             </div>
-            <div class="terminal-border p-3 bg-black/60 border border-slate-800 rounded">
-                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold">En Auditoría / Curso</span>
-                <span class="text-base sm:text-lg font-orbitron font-bold text-indigo-400 mt-0.5 block">⏳ ${inProgressContractsCount}</span>
-                <span class="text-[10px] text-slate-400 font-mono">Pendientes de resolución</span>
+            <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
+                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold leading-tight">En Auditoría / Curso</span>
+                <span class="text-sm sm:text-lg font-orbitron font-bold text-indigo-400 mt-0.5 block">⏳ ${inProgressContractsCount}</span>
+                <span class="text-[10px] text-slate-400 font-mono leading-tight block">Pendientes de resolver</span>
             </div>
-            <div class="terminal-border p-3 bg-black/60 border border-slate-800 rounded">
-                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold">Impacto Neto Caja</span>
-                <span style="color: ${netImpact >= 0 ? '#00ff66' : '#ff0055'} !important;" class="text-base sm:text-lg font-orbitron font-bold mt-0.5 block">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</span>
-                <span class="text-[10px] text-slate-400 font-mono">Saldo neto en Ledger</span>
+            <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
+                <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold leading-tight">Impacto Neto Caja</span>
+                <span style="color: ${netImpact >= 0 ? '#00ff66' : '#ff0055'} !important;" class="text-sm sm:text-lg font-orbitron font-bold mt-0.5 block">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</span>
+                <span class="text-[10px] text-slate-400 font-mono leading-tight block">Saldo neto en Ledger</span>
             </div>
         </div>`;
 
@@ -4044,16 +4056,18 @@ Object.assign(ui, {
 
         const wrapper = document.createElement('div');
         const subTabsHtml = `
-        <div class="flex flex-wrap gap-2 border-b border-mars-border pb-3">
-            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
+        <div class="grid ${leagueOn ? 'grid-cols-3' : 'grid-cols-2'} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3">
+            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
                 🤝 Contratos
             </button>
-            <button type="button" onclick="ui.setContractsSubTab('sponsors')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors ${activeSubTab === 'sponsors' ? 'bg-amber-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400'}">
-                🥇 Sponsors &amp; Dividendos
+            <button type="button" onclick="ui.setContractsSubTab('sponsors')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'sponsors' ? 'bg-amber-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400'}">
+                <span class="sm:hidden">🥇 Sponsors</span>
+                <span class="hidden sm:inline">🥇 Sponsors &amp; Dividendos</span>
             </button>
             ${leagueOn ? `
-            <button type="button" onclick="ui.setContractsSubTab('league')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors ${activeSubTab === 'league' ? 'bg-emerald-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-emerald-400'}">
-                🏆 Clasificación (Liga)
+            <button type="button" onclick="ui.setContractsSubTab('league')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'league' ? 'bg-emerald-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-emerald-400'}">
+                <span class="sm:hidden">🏆 Liga</span>
+                <span class="hidden sm:inline">🏆 Clasificación (Liga)</span>
             </button>` : ''}
         </div>`;
 

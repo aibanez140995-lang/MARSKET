@@ -226,9 +226,10 @@ const gamification = {
 
     getEffectiveCatalogPrice(item, config, co = null, cid = '') {
         const basePrice = Math.max(0, Number(item && item.price) || 0);
+        if (basePrice <= 0) return 0;
         const info = this.getBrentInfo(config, co, cid);
         if (!info.active || this.isCustomOrIdCatalogItem(item)) return basePrice;
-        return Math.max(1, Math.round(basePrice * info.multiplier));
+        return Math.max(0.01, Math.round(basePrice * info.multiplier * 100) / 100);
     },
 
     getNextBrentSessionLabel() {

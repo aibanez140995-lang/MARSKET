@@ -1373,7 +1373,7 @@ Object.assign(ui, {
         const filtered = this._getGamifFilteredCompanies();
         const rows = filtered.map(([cid, co]) => {
             const cm = co.cardMetrics || {};
-            const ige = Number(cm.ige ?? 0);
+            const ige = Number(cm.igePublic ?? cm.ige ?? 0);
             const tierNum = Number(cm.tier || 1);
             const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(tierNum) : { badgeLabel: `N${tierNum}/4`, badgeClass: 'bg-slate-800 border-slate-600 text-slate-200' };
             const bestE = Number(cm.bestE ?? 0);

@@ -1,4 +1,4 @@
-Ôªø<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.0.132">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.0.132">
-    <link rel="shortcut icon" href="logo.jpg?v=2.0.132">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.0.132">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.0.132">
+    <link rel="manifest" href="manifest.json?v=2.0.133">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.0.133">
+    <link rel="shortcut icon" href="logo.jpg?v=2.0.133">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.0.133">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.0.133">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -31,7 +31,7 @@
     </script>
 
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.0.132">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.0.133">
     <style>
         :root {
             color-scheme: dark;
@@ -41,7 +41,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Correcci√≥n (v2.0.132) ‚Äî CSS Grid nativo */
+        /* Visor Split-Screen de CorrecciÛn (v2.0.133) ó CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -113,7 +113,7 @@
             background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
         }
 
-        /* 1. Tipograf√≠a T√©cnica para cifras/c√≥digos (prose en sans-serif legible) */
+        /* 1. TipografÌa TÈcnica para cifras/cÛdigos (prose en sans-serif legible) */
         .font-mono, code, kbd, pre, samp {
             font-family: 'Cascadia Mono', 'Consolas', 'SF Mono', 'Segoe UI Mono', 'Roboto Mono', 'Courier New', monospace !important;
             letter-spacing: -0.005em;
@@ -125,7 +125,7 @@
             font-family: 'Orbitron', 'Cascadia Mono', 'Consolas', sans-serif !important;
         }
 
-        /* 2. Suelo Tipogr√°fico Inteligente y Legibilidad Enriquecida */
+        /* 2. Suelo Tipogr·fico Inteligente y Legibilidad Enriquecida */
         .text-\[9px\] {
             font-size: 11px !important;
             line-height: 1.35 !important;
@@ -143,15 +143,15 @@
             line-height: 1.35rem !important;
         }
 
-        /* Contraste enriquecido sobre fondo c√≥smico */
+        /* Contraste enriquecido sobre fondo cÛsmico */
         .text-slate-400 {
-            color: #cbd5e1 !important; /* Gris plata n√≠tido WCAG AAA */
+            color: #cbd5e1 !important; /* Gris plata nÌtido WCAG AAA */
         }
         .text-slate-500 {
             color: #94a3b8 !important;
         }
 
-        /* 3. Escalas de Zoom de Accesibilidad Din√°mica (Normal: 100% / Grande: 110% / Extra: 120%) */
+        /* 3. Escalas de Zoom de Accesibilidad Din·mica (Normal: 100% / Grande: 110% / Extra: 120%) */
         html[data-text-zoom="large"] {
             font-size: 110%;
         }
@@ -168,7 +168,7 @@
         html[data-text-zoom="xlarge"] .text-\[11px\] { font-size: 14.5px !important; }
         html[data-text-zoom="xlarge"] .text-xs { font-size: 0.975rem !important; }
 
-        /* 4. Modo Calma (TDAH / Dislexia / Baja Estimulaci√≥n Visual) */
+        /* 4. Modo Calma (TDAH / Dislexia / Baja EstimulaciÛn Visual) */
         html[data-focus-mode="calm"] .login-laser-beam {
             display: none !important;
             animation: none !important;
@@ -242,7 +242,7 @@
         .zoom-in {
             animation: marsZoomIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
-        /* G8: Reglas universales de contenci√≥n de texto nativas (independientes de utilidades) */
+        /* G8: Reglas universales de contenciÛn de texto nativas (independientes de utilidades) */
         .flex > :not(button):not([role="button"]):not([role="tab"]):not(.shrink-0), .grid > :not(button):not([role="button"]):not([role="tab"]):not(.shrink-0) {
             min-width: 0;
         }
@@ -280,7 +280,7 @@
             max-width: 100%;
         }
 
-        /* G16 CLS: N√∫meros tabulares para prevenir oscilaciones num√©ricas en HUD activo */
+        /* G16 CLS: N˙meros tabulares para prevenir oscilaciones numÈricas en HUD activo */
         #hud-clock {
             font-variant-numeric: tabular-nums;
             text-align: right;
@@ -301,7 +301,7 @@
             font-variant-numeric: tabular-nums;
         }
 
-        /* Capa de Acceso Inmersiva Zero-Shift y Scanline L√°ser (v1.1.00) */
+        /* Capa de Acceso Inmersiva Zero-Shift y Scanline L·ser (v1.1.00) */
         #login-screen {
             position: fixed;
             inset: 0;
@@ -327,7 +327,7 @@
             transition: opacity 200ms ease;
         }
 
-        /* Scanline L√°ser de fondo completo (Efecto CRT inmersivo R2) */
+        /* Scanline L·ser de fondo completo (Efecto CRT inmersivo R2) */
         .login-scanline-layer {
             position: fixed;
             inset: 0;
@@ -361,7 +361,7 @@
             }
         }
 
-        /* Contenci√≥n estricta de tarjeta en escritorio y tablets (R1) */
+        /* ContenciÛn estricta de tarjeta en escritorio y tablets (R1) */
         #login-box {
             position: relative;
             z-index: 10;
@@ -374,7 +374,7 @@
             max-width: 28rem !important;
         }
 
-        /* Enfoque n√≠tido Cyberpunk sin doble borde (borde + anillo) */
+        /* Enfoque nÌtido Cyberpunk sin doble borde (borde + anillo) */
         input:focus-visible,
         select:focus-visible,
         textarea:focus-visible {
@@ -400,7 +400,7 @@
             transform: scale(0.98);
         }
 
-        /* G16 T√°ctil: Medidas de caja real (>= 44x44 px) sin !important bajo media query est√°ndar */
+        /* G16 T·ctil: Medidas de caja real (>= 44x44 px) sin !important bajo media query est·ndar */
         @media (pointer: coarse), (max-width: 1023.98px) {
             button:not(.orbita-cal-day):not(.company-card-medal-btn),
             [role="button"],
@@ -587,9 +587,9 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden p-2 sm:p-4 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v2.0.132: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
+        <!-- HEADER HUD COMPACTO (v2.0.133: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
         <header id="hud-header" class="hidden terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
-            <!-- Fila 1: Logo, Versi√≥n, Saldo, IA, Calma, Zoom y Estado de Nube CDMON -->
+            <!-- Fila 1: Logo, VersiÛn, Saldo, IA, Calma, Zoom y Estado de Nube CDMON -->
             <div class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
                 <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
@@ -598,64 +598,64 @@
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.0.132</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.0.133</span>
                     </div>
                 </div>
                 <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
-                    <span id="hud-balance" class="hidden text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shrink-0">-- ‚Ç¨v</span>
-                    <button type="button" id="hud-btn-ia" onclick="ui.modalReportAI()" title="Declaraci√≥n y Registro Oficial de Uso de IA" class="hidden min-h-[44px] min-w-[44px] px-2 sm:px-2.5 py-1 bg-cyan-950/50 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
-                        <span>ü§ñ</span> <span class="hidden sm:inline">IA</span>
+                    <span id="hud-balance" class="hidden text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shrink-0">-- Äv</span>
+                    <button type="button" id="hud-btn-ia" onclick="ui.modalReportAI()" title="DeclaraciÛn y Registro Oficial de Uso de IA" class="hidden min-h-[44px] min-w-[44px] px-2 sm:px-2.5 py-1 bg-cyan-950/50 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
+                        <span>??</span> <span class="hidden sm:inline">IA</span>
                     </button>
                     <button type="button" id="hud-btn-calm" onclick="ui.toggleFocusMode()" title="Activar Modo Calma (detiene parpadeos y avisos sonoros)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
-                        <span id="hud-calm-label" class="text-xs font-bold">üåô<span class="hidden sm:inline"> Calma</span></span>
+                        <span id="hud-calm-label" class="text-xs font-bold">??<span class="hidden sm:inline"> Calma</span></span>
                     </button>
-                    <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" title="Ajustar tama√±o de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
-                        <span class="text-sm">üî†</span> <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
+                    <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" title="Ajustar tamaÒo de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
+                        <span class="text-sm">??</span> <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
                     </button>
-                    <span id="hud-cloud-status" role="status" aria-live="polite" class="text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">‚òÅÔ∏è‚úì</span><span class="hidden sm:inline">‚òÅÔ∏è Guardado</span></span>
+                    <span id="hud-cloud-status" role="status" aria-live="polite" class="text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">???</span><span class="hidden sm:inline">?? Guardado</span></span>
                 </div>
             </div>
 
-            <!-- Fila 2: Informaci√≥n de Startup/Puesto + Utilidades Compactas -->
+            <!-- Fila 2: InformaciÛn de Startup/Puesto + Utilidades Compactas -->
             <div id="hud-tactical-row" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-mars-border/50 mt-2 pt-2 font-mono">
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                     <div id="hud-mini-logo" class="w-7 h-7 hex-clip border border-mars-cyan bg-black overflow-hidden flex items-center justify-center hidden shrink-0" title="Emblema de Startup Activa"></div>
-                    <span id="hud-info" class="text-xs font-bold text-slate-100 truncate min-w-0 uppercase" title="Startup: -- ¬∑ Puesto: --">Startup: -- ¬∑ Puesto: --</span>
+                    <span id="hud-info" class="text-xs font-bold text-slate-100 truncate min-w-0 uppercase" title="Startup: -- ∑ Puesto: --">Startup: -- ∑ Puesto: --</span>
                     <span id="hud-phase-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-mars-cyan/15 border border-mars-cyan text-mars-cyan whitespace-nowrap shrink-0">FASE I</span>
                     <span id="hud-sandbox-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded whitespace-nowrap shrink-0"></span>
                     <span id="hud-clock" class="hidden md:inline shrink-0 text-xs text-slate-400 font-bold">--:--:--</span>
                 </div>
                 <div id="hud-action-bar" style="visibility: hidden;" class="grid grid-cols-4 sm:flex sm:items-center gap-1.5 shrink-0">
-                    <button type="button" id="hud-btn-changelog" onclick="ui.modalChangelog()" title="Ver Novedades de la versi√≥n" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-green text-slate-200 hover:text-mars-green px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>üöÄ</span><span><span class="sm:hidden">Noved.</span><span class="hidden sm:inline">Novedades</span></span>
+                    <button type="button" id="hud-btn-changelog" onclick="ui.modalChangelog()" title="Ver Novedades de la versiÛn" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-green text-slate-200 hover:text-mars-green px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
+                        <span>??</span><span><span class="sm:hidden">Noved.</span><span class="hidden sm:inline">Novedades</span></span>
                     </button>
                     <button type="button" id="hud-btn-suggs" onclick="ui.handleHudSuggClick()" title="Enviar sugerencia o incidencia" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>üí°</span><span>Sugerir</span>
+                        <span>??</span><span>Sugerir</span>
                     </button>
-                    <button type="button" id="hud-btn-guide" onclick="ui.showGuide()" title="Abrir Gu√≠a de mi puesto" class="min-h-[44px] bg-slate-900/90 border border-cyan-500/50 hover:border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>‚ùì</span><span>Gu√≠a</span>
+                    <button type="button" id="hud-btn-guide" onclick="ui.showGuide()" title="Abrir GuÌa de mi puesto" class="min-h-[44px] bg-slate-900/90 border border-cyan-500/50 hover:border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
+                        <span>?</span><span>GuÌa</span>
                     </button>
-                    <button type="button" onclick="auth.logout()" title="Cerrar sesi√≥n" class="min-h-[44px] bg-slate-900/90 border border-mars-magenta/50 text-mars-magenta hover:bg-mars-magenta hover:text-white px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>üö™</span><span>Salir</span>
+                    <button type="button" onclick="auth.logout()" title="Cerrar sesiÛn" class="min-h-[44px] bg-slate-900/90 border border-mars-magenta/50 text-mars-magenta hover:bg-mars-magenta hover:text-white px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
+                        <span>??</span><span>Salir</span>
                     </button>
                 </div>
             </div>
         </header>
 
-        <!-- NAVEGACI√ìN DIN√ÅMICA POR ROL CON PISTA DE SCROLL -->
+        <!-- NAVEGACI”N DIN¡MICA POR ROL CON PISTA DE SCROLL -->
         <div class="relative mb-3">
-            <nav id="hud-nav" aria-label="Navegaci√≥n principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-8">
+            <nav id="hud-nav" aria-label="NavegaciÛn principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-8">
                 <div id="nav-container" role="tablist" style="visibility: hidden;" class="flex gap-1 min-w-max"></div>
             </nav>
-            <button type="button" id="hud-nav-scroll-hint" onclick="document.getElementById('hud-nav')?.scrollBy({left:180,behavior:'smooth'})" aria-label="Ver m√°s pesta√±as a la derecha" class="hidden absolute right-0 top-0 bottom-0 min-w-[44px] px-2 bg-gradient-to-l from-[#07090E] via-[#07090E]/90 to-transparent text-mars-cyan font-black text-base flex items-center justify-end z-10">‚Ä∫</button>
+            <button type="button" id="hud-nav-scroll-hint" onclick="document.getElementById('hud-nav')?.scrollBy({left:180,behavior:'smooth'})" aria-label="Ver m·s pestaÒas a la derecha" class="hidden absolute right-0 top-0 bottom-0 min-w-[44px] px-2 bg-gradient-to-l from-[#07090E] via-[#07090E]/90 to-transparent text-mars-cyan font-black text-base flex items-center justify-end z-10">õ</button>
         </div>
 
-        <!-- VIEWPORT PRINCIPAL DIN√ÅMICO -->
+        <!-- VIEWPORT PRINCIPAL DIN¡MICO -->
         <main id="viewport" class="w-full min-w-0 overflow-x-hidden flex-grow flex flex-col justify-start"></main>
 
     </div>
 
-    <!-- FOOTER INSTITUCIONAL AEROESPACIAL PREMIUM (MIRAVALLES-EL RED√çN) -->
+    <!-- FOOTER INSTITUCIONAL AEROESPACIAL PREMIUM (MIRAVALLES-EL REDÕN) -->
     <footer id="hud-footer" class="hidden border-t border-mars-cyan/30 bg-gradient-to-b from-[#05070f]/95 via-black/90 to-[#030408] py-6 sm:py-8 px-4 text-center relative overflow-hidden backdrop-blur-md shadow-[0_-4px_20px_rgba(0,240,255,0.06)]">
         <div class="max-w-4xl mx-auto flex flex-col items-center justify-center">
             <!-- Isotipo Oficial Centrado -->
@@ -664,19 +664,19 @@
                 class="w-16 h-16 sm:w-20 sm:h-20 object-contain mx-auto mb-3 sm:mb-4 drop-shadow-[0_0_15px_rgba(0,240,255,0.65)] hover:drop-shadow-[0_0_24px_rgba(0,240,255,0.95)] hover:scale-105 transition-all duration-300 cursor-pointer select-none"
                 onerror="this.onerror=null;this.src='logo.png';">
 
-            <!-- Capa 1: Marca y Versi√≥n -->
+            <!-- Capa 1: Marca y VersiÛn -->
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.0.132</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.0.133</span>
             </div>
 
-            <!-- Capa 2: Descriptor Institucional y Acad√©mico -->
+            <!-- Capa 2: Descriptor Institucional y AcadÈmico -->
             <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-slate-400 font-mono tracking-wider uppercase max-w-4xl mx-auto leading-relaxed">
                 <span class="text-slate-300 font-semibold sm:whitespace-nowrap">Plataforma Aeroespacial Interdisciplinar</span>
-                <span class="hidden sm:inline text-mars-cyan/40">‚Ä¢</span>
-                <span class="text-mars-yellow/90 font-bold sm:whitespace-nowrap">Miravalles-El Red√≠n Simulaci√≥n Acad√©mica</span>
-                <span class="hidden sm:inline text-mars-cyan/40">‚Ä¢</span>
+                <span class="hidden sm:inline text-mars-cyan/40">ï</span>
+                <span class="text-mars-yellow/90 font-bold sm:whitespace-nowrap">Miravalles-El RedÌn SimulaciÛn AcadÈmica</span>
+                <span class="hidden sm:inline text-mars-cyan/40">ï</span>
                 <span class="text-slate-400 whitespace-nowrap">2026-2027</span>
             </p>
         </div>
@@ -687,14 +687,14 @@
         <div class="terminal-border bg-mars-card max-w-lg w-full p-4 sm:p-6 border-2 border-mars-cyan glow-cyan max-h-[90dvh] flex flex-col">
             <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 gap-2">
                 <h3 id="modal-title" class="font-orbitron font-black text-sm sm:text-base text-mars-cyan uppercase tracking-wider truncate flex-1">AVISO INSTITUCIONAL</h3>
-                <button type="button" onclick="ui.closeModal()" aria-label="Cerrar modal" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-white font-mono text-base font-bold flex items-center justify-center -mr-2">‚úï</button>
+                <button type="button" onclick="ui.closeModal()" aria-label="Cerrar modal" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-white font-mono text-base font-bold flex items-center justify-center -mr-2">?</button>
             </div>
             <div id="modal-body" class="text-xs sm:text-sm text-slate-200 space-y-3 overflow-y-auto pr-1 flex-grow font-mono leading-relaxed"></div>
             <div id="modal-actions" class="flex gap-2 justify-end mt-4 pt-3 border-t border-mars-border flex-wrap"></div>
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCI√ìN Y R√öBRICAS INTERACTIVAS (v2.0.132) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCI”N Y R⁄BRICAS INTERACTIVAS (v2.0.133) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
@@ -707,46 +707,46 @@
                 <label class="mars-checkbox-label text-xs text-slate-300 uppercase cursor-pointer min-h-[44px]">
                     <input type="checkbox" id="skip-onboarding" class="mars-touch-input">
                     <span class="mars-checkbox-visual"></span>
-                    <span>No mostrar de nuevo en esta sesi√≥n</span>
+                    <span>No mostrar de nuevo en esta sesiÛn</span>
                 </label>
                 <button type="button" onclick="ui.closeOnboarding()" class="min-h-[44px] bg-mars-yellow text-black font-black px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-white transition-all">ENTENDIDO</button>
             </div>
         </div>
     </div>
 
-    <!-- OVERLAY DE CONTENCI√ìN OFFLINE ESTRICTA (v1.0.19) -->
+    <!-- OVERLAY DE CONTENCI”N OFFLINE ESTRICTA (v1.0.19) -->
     <div id="hud-offline-containment" role="alertdialog" aria-modal="true" aria-labelledby="offline-containment-title" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[9999] flex items-center justify-center p-4 hidden">
         <div class="terminal-border bg-mars-card max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-8 border-2 border-mars-yellow shadow-[0_0_30px_rgba(255,183,3,0.35)] text-center space-y-4">
-            <div class="inline-flex items-center justify-center w-14 h-14 border-2 border-mars-yellow bg-mars-yellow/10 text-mars-yellow font-orbitron font-black text-2xl animate-pulse">‚ö†Ô∏è</div>
+            <div class="inline-flex items-center justify-center w-14 h-14 border-2 border-mars-yellow bg-mars-yellow/10 text-mars-yellow font-orbitron font-black text-2xl animate-pulse">??</div>
             <h2 id="offline-containment-title" class="font-orbitron font-black text-sm sm:text-base text-mars-yellow uppercase tracking-widest leading-snug animate-pulse">
-                CONEXI√ìN CON CONTROL DE MISI√ìN INTERRUMPIDA // TERMINAL BLOQUEADA TEMPORALMENTE
+                CONEXI”N CON CONTROL DE MISI”N INTERRUMPIDA // TERMINAL BLOQUEADA TEMPORALMENTE
             </h2>
             <p class="text-xs text-slate-200 font-mono leading-relaxed uppercase">
-                El enlace de telemetr√≠a con el servidor CDMON (<code class="text-mars-cyan">/api/state</code>) no responde. Para proteger la integridad contable y evitar colisiones de estado, las operaciones de escritura permanecen retenidas hasta restablecer la portadora.
+                El enlace de telemetrÌa con el servidor CDMON (<code class="text-mars-cyan">/api/state</code>) no responde. Para proteger la integridad contable y evitar colisiones de estado, las operaciones de escritura permanecen retenidas hasta restablecer la portadora.
             </p>
             <div class="pt-2 flex flex-col sm:flex-row gap-2 justify-center flex-wrap">
                 <button type="button" id="btn-offline-retry" onclick="state.retryCloudConnection()" class="min-h-[44px] bg-mars-yellow text-black font-black px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-white transition-all">
-                    [ üîÑ REINTENTAR CONEXI√ìN ]
+                    [ ?? REINTENTAR CONEXI”N ]
                 </button>
                 <button type="button" onclick="window.location.reload()" class="min-h-[44px] bg-slate-800 border border-slate-500 text-slate-100 font-black px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-slate-700 transition-all">
-                    [ ‚Üª RECARGAR P√ÅGINA ]
+                    [ ? RECARGAR P¡GINA ]
                 </button>
                 <button type="button" onclick="auth.logout()" class="min-h-[44px] bg-slate-900 border border-rose-500/50 text-rose-200 font-bold px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-rose-900/50 transition-all">
-                    [ üö™ VOLVER AL LOGIN ]
+                    [ ?? VOLVER AL LOGIN ]
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- DRAWER INFERIOR T√ÅCTIL / BOTTOM-SHEET HUD (v1.0.19 M√ìDULO B) -->
+    <!-- DRAWER INFERIOR T¡CTIL / BOTTOM-SHEET HUD (v1.0.19 M”DULO B) -->
     <div id="hud-drawer-overlay" role="dialog" aria-modal="true" aria-labelledby="hud-drawer-title" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 hidden" onclick="if(event.target===this) ui.closeDrawer()">
         <div id="hud-drawer-sheet" class="terminal-border bg-slate-950/90 backdrop-blur-md w-full max-w-2xl max-h-[85dvh] sm:max-h-[85vh] pb-[max(1.25rem,env(safe-area-inset-bottom))] overscroll-contain will-change-transform flex flex-col border-t-2 sm:border-2 border-mars-cyan shadow-[0_-10px_30px_rgba(0,240,255,0.2)] drawer-slide-up p-4 sm:p-6">
             <div id="hud-drawer-handle-zone" class="w-full flex items-center justify-center py-2 -mt-2 cursor-grab active:cursor-grabbing touch-none select-none min-h-[44px]">
                 <div class="w-12 h-1.5 bg-mars-cyan/40 rounded-full mx-auto sm:hidden" aria-hidden="true"></div>
             </div>
             <div id="hud-drawer-header-bar" class="flex justify-between items-center gap-3 border-b border-mars-border pb-2.5 mb-3">
-                <h3 id="hud-drawer-title" class="font-orbitron font-black text-xs sm:text-sm text-mars-cyan uppercase tracking-wider truncate">INSPECCI√ìN T√ÅCTICA</h3>
-                <button type="button" onclick="ui.closeDrawer()" aria-label="Cerrar panel de inspecci√≥n" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan text-xs font-black px-3 py-1.5 uppercase">‚úï CERRAR</button>
+                <h3 id="hud-drawer-title" class="font-orbitron font-black text-xs sm:text-sm text-mars-cyan uppercase tracking-wider truncate">INSPECCI”N T¡CTICA</h3>
+                <button type="button" onclick="ui.closeDrawer()" aria-label="Cerrar panel de inspecciÛn" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan text-xs font-black px-3 py-1.5 uppercase">? CERRAR</button>
             </div>
             <div id="hud-drawer-body" class="overflow-y-auto pr-1 space-y-3 text-xs font-mono text-slate-200 flex-grow leading-relaxed"></div>
         </div>
@@ -755,28 +755,28 @@
     <!-- CONTENEDOR DE TOASTS HUD -->
     <div id="hud-toast-container" role="status" aria-live="polite" class="fixed top-3 right-3 left-3 sm:top-auto sm:bottom-4 sm:right-4 sm:left-auto sm:w-96 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- √ÅREA EXCLUSIVA DE IMPRESI√ìN DE CREDENCIALES PDF (@media print) -->
+    <!-- ¡REA EXCLUSIVA DE IMPRESI”N DE CREDENCIALES PDF (@media print) -->
     <div id="credentials-print-area" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=2.0.132"></script>
-    <script src="js/config.js?v=2.0.132"></script>
-    <script src="js/state.js?v=2.0.132"></script>
-    <script src="js/gamification.js?v=2.0.132"></script>
-    <script src="js/auth.js?v=2.0.132"></script>
-    <script src="js/ui-core.js?v=2.0.132"></script>
-    <script src="js/ui-empresa-core.js?v=2.0.132"></script>
-    <script src="js/ui-orbita.js?v=2.0.132"></script>
-    <script src="js/ui-print-newspaper.js?v=2.0.132"></script>
-    <script src="js/ui-empresa-market.js?v=2.0.132"></script>
-    <script src="js/ui-empresa-tech.js?v=2.0.132"></script>
-    <script src="js/ui-empresa-finance.js?v=2.0.132"></script>
-    <script src="js/ui-empresa-ops.js?v=2.0.132"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=2.0.132"></script>
-    <script src="js/ui-docente-core.js?v=2.0.132"></script>
-    <script src="js/ui-docente-eval.js?v=2.0.132"></script>
-    <script src="js/ui-docente-management.js?v=2.0.132"></script>
-    <script src="js/ui-docente-contest.js?v=2.0.132"></script>
+    <script src="js/lexicon-data.js?v=2.0.133"></script>
+    <script src="js/config.js?v=2.0.133"></script>
+    <script src="js/state.js?v=2.0.133"></script>
+    <script src="js/gamification.js?v=2.0.133"></script>
+    <script src="js/auth.js?v=2.0.133"></script>
+    <script src="js/ui-core.js?v=2.0.133"></script>
+    <script src="js/ui-empresa-core.js?v=2.0.133"></script>
+    <script src="js/ui-orbita.js?v=2.0.133"></script>
+    <script src="js/ui-print-newspaper.js?v=2.0.133"></script>
+    <script src="js/ui-empresa-market.js?v=2.0.133"></script>
+    <script src="js/ui-empresa-tech.js?v=2.0.133"></script>
+    <script src="js/ui-empresa-finance.js?v=2.0.133"></script>
+    <script src="js/ui-empresa-ops.js?v=2.0.133"></script>
+    <script src="js/ui-empresa-gov-brand.js?v=2.0.133"></script>
+    <script src="js/ui-docente-core.js?v=2.0.133"></script>
+    <script src="js/ui-docente-eval.js?v=2.0.133"></script>
+    <script src="js/ui-docente-management.js?v=2.0.133"></script>
+    <script src="js/ui-docente-contest.js?v=2.0.133"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {
@@ -801,9 +801,9 @@
             const loginScreenEl = document.getElementById('login-screen');
             if (loginScreenEl) {
                 new MutationObserver(() => {
-                    const rgpdText = 'Tratamiento de datos con fines exclusivamente educativos. Responsable del Tratamiento: Colegio Miravalles-El Red√≠n. No se ceden datos a terceros.';
+                    const rgpdText = 'Tratamiento de datos con fines exclusivamente educativos. Responsable del Tratamiento: Colegio Miravalles-El RedÌn. No se ceden datos a terceros.';
                     const existingClause = loginScreenEl.querySelector('#login-rgpd-clause-text') ||
-                        Array.from(loginScreenEl.querySelectorAll('p')).find(el => (el.textContent || '').includes('Colegio Miravalles-El Red√≠n'));
+                        Array.from(loginScreenEl.querySelectorAll('p')).find(el => (el.textContent || '').includes('Colegio Miravalles-El RedÌn'));
                     if (existingClause) return;
                     const targetParent = loginScreenEl.querySelector('#login-rgpd-footer') || loginScreenEl.querySelector('#login-box');
                     if (targetParent) {
@@ -817,7 +817,7 @@
             }
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
                 const hadSwController = Boolean(navigator.serviceWorker.controller);
-                navigator.serviceWorker.register('sw.js?v=2.0.132').then(reg => {
+                navigator.serviceWorker.register('sw.js?v=2.0.133').then(reg => {
                     reg.update().catch(() => {});
                 }).catch(() => {});
                 navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -830,7 +830,7 @@
                     });
                     if (isTyping || hasTypedLogin) {
                         if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
-                            ui.notify('üîÑ Nueva versi√≥n lista. Recarga la p√°gina cuando termines.', 'info');
+                            ui.notify('?? Nueva versiÛn lista. Recarga la p·gina cuando termines.', 'info');
                         }
                         return;
                     }

@@ -1,33 +1,33 @@
-ï»¿// sw.js â€” MARS-KET 2.0 Service Worker (CachÃ© estÃ¡tica versionada v2.0.132, excluyendo /api/*)
-const CACHE_NAME = 'marsket-cache-v2.0.132';
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.0.133, excluyendo /api/*)
+const CACHE_NAME = 'marsket-cache-v2.0.133';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './logo.png',
-  './logo.jpg?v=2.0.132',
-  './manifest.json?v=2.0.132',
-  './css/tailwind.css?v=2.0.132',
+  './logo.jpg?v=2.0.133',
+  './manifest.json?v=2.0.133',
+  './css/tailwind.css?v=2.0.133',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
-  './js/lexicon-data.js?v=2.0.132',
-  './js/config.js?v=2.0.132',
-  './js/state.js?v=2.0.132',
-  './js/gamification.js?v=2.0.132',
-  './js/auth.js?v=2.0.132',
-  './js/ui-core.js?v=2.0.132',
-  './js/ui-empresa-core.js?v=2.0.132',
-  './js/ui-orbita.js?v=2.0.132',
-  './js/ui-print-newspaper.js?v=2.0.132',
-  './js/ui-empresa-market.js?v=2.0.132',
-  './js/ui-empresa-tech.js?v=2.0.132',
-  './js/ui-empresa-finance.js?v=2.0.132',
-  './js/ui-empresa-ops.js?v=2.0.132',
-  './js/ui-empresa-gov-brand.js?v=2.0.132',
-  './js/ui-docente-core.js?v=2.0.132',
-  './js/ui-docente-eval.js?v=2.0.132',
-  './js/ui-docente-management.js?v=2.0.132',
-  './js/ui-docente-contest.js?v=2.0.132'
+  './js/lexicon-data.js?v=2.0.133',
+  './js/config.js?v=2.0.133',
+  './js/state.js?v=2.0.133',
+  './js/gamification.js?v=2.0.133',
+  './js/auth.js?v=2.0.133',
+  './js/ui-core.js?v=2.0.133',
+  './js/ui-empresa-core.js?v=2.0.133',
+  './js/ui-orbita.js?v=2.0.133',
+  './js/ui-print-newspaper.js?v=2.0.133',
+  './js/ui-empresa-market.js?v=2.0.133',
+  './js/ui-empresa-tech.js?v=2.0.133',
+  './js/ui-empresa-finance.js?v=2.0.133',
+  './js/ui-empresa-ops.js?v=2.0.133',
+  './js/ui-empresa-gov-brand.js?v=2.0.133',
+  './js/ui-docente-core.js?v=2.0.133',
+  './js/ui-docente-eval.js?v=2.0.133',
+  './js/ui-docente-management.js?v=2.0.133',
+  './js/ui-docente-contest.js?v=2.0.133'
 ].map((path) => new URL(path, self.registration.scope).toString());
 
 self.addEventListener('install', (event) => {
@@ -67,7 +67,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/assets/medals/')
   );
 
-  // Assets estÃ¡ticos versionados (?v=..., fuentes, logo): Cache-First para no saturar la Wi-Fi del aula
+  // Assets estáticos versionados (?v=..., fuentes, logo): Cache-First para no saturar la Wi-Fi del aula
   if (isVersionedAsset) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
@@ -84,7 +84,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML / navegaciÃ³n: Network-First con cache no-store para garantizar que siempre se sirva la Ãºltima versiÃ³n
+  // HTML / navegación: Network-First con cache no-store para garantizar que siempre se sirva la última versión
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
       .then((networkResponse) => {

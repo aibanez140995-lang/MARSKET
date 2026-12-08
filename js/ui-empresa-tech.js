@@ -699,7 +699,7 @@ Object.assign(ui, {
                     statusAction = `<span class="text-xs bg-cyan-950 text-mars-cyan px-2.5 py-1 font-bold uppercase border border-mars-cyan/40">⏳ EN REVISIÓN FINANZAS</span>`;
                 } else if (isRejectedFin) {
                     statusAction = `
-                    <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">
                         <span class="text-[10px] bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 font-bold uppercase">REVISAR PRECIO</span>
                         ${canEditWorkshop ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>
                         <button type="button" onclick="ui.cancelRejectedB2BSell('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors" title="Desistir de la venta y devolver la pieza a stock/BOM">[↩ VOLVER A STOCK]</button>` : ''}
@@ -709,8 +709,8 @@ Object.assign(ui, {
                         ? `<button type="button" onclick="ui.modalSplitOrderItem('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1.5 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors whitespace-nowrap" title="Separar unidades para usar unas en el BOM y dejar otras en stock">[✂️ Separar]</button>`
                         : '';
                     statusAction = canEditWorkshop
-                        ? `<div class="flex items-center gap-1.5 flex-wrap">${splitBtn}<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap" title="Proponer venta B2B a Finanzas">[VENDER B2B]</button></div>`
-                        : `<span class="text-[10px] font-mono text-slate-500 uppercase">En stock I+D</span>`;
+                        ? `<div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">${splitBtn}<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap" title="Proponer venta B2B a Finanzas">[VENDER B2B]</button></div>`
+                        : `<span class="text-[10px] font-mono text-slate-500 uppercase ml-auto">En stock I+D</span>`;
                 }
 
                 return `
@@ -720,7 +720,7 @@ Object.assign(ui, {
                         <span class="mars-checkbox-visual"></span>
                         <span class="break-words min-w-0 flex-1">${this.escapeHTML(item.name)} (x${itemQty}) <span class="text-[10px] font-mono text-slate-400 font-normal ml-1">#${this.escapeHTML(String(item.orderId || '').slice(-6))}</span></span>
                     </label>
-                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                    <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto border-t sm:border-t-0 border-slate-800/80 pt-2 sm:pt-0">
                         <span class="text-mars-green font-mono font-bold whitespace-nowrap">${totalItemPrice.toFixed(2)} €v${itemQty > 1 ? ` <span class="text-xs text-slate-400 font-normal">(${unitPrice.toFixed(2)} c/u)</span>` : ''}</span>
                         ${statusAction}
                     </div>
@@ -926,14 +926,14 @@ Object.assign(ui, {
                         <p class="text-xs text-slate-300 uppercase mt-1">Selecciona las piezas que integran el cohete final (BOM), vende excedentes en Mercado B2B y envía la Hoja de Taller.</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 text-xs font-mono font-bold flex-wrap">
+                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 text-xs font-mono font-bold w-full sm:w-auto">
                     ${(() => {
                         const wf = ['all', 'stock', 'bom', 'b2b'].includes(this.workshopFilter) ? this.workshopFilter : 'all';
                         return `
-                        <button type="button" onclick="ui.workshopFilter='all'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'all' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${executedItems.length})</button>
-                        <button type="button" onclick="ui.workshopFilter='stock'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'stock' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">📦 Stock (${stockCount})</button>
-                        <button type="button" onclick="ui.workshopFilter='bom'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'bom' ? 'bg-mars-green text-black border-mars-green' : 'bg-mars-green/10 border-mars-green text-mars-green hover:bg-mars-green/20'}">🚀 En BOM (${bomCount})</button>
-                        <button type="button" onclick="ui.workshopFilter='b2b'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors ${wf === 'b2b' ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-mars-yellow/10 border-mars-yellow text-mars-yellow hover:bg-mars-yellow/20'}">🤝 B2B (${b2bCount})</button>`;
+                        <button type="button" onclick="ui.workshopFilter='all'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors flex items-center justify-center text-center ${wf === 'all' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${executedItems.length})</button>
+                        <button type="button" onclick="ui.workshopFilter='stock'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors flex items-center justify-center text-center ${wf === 'stock' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">📦 Stock (${stockCount})</button>
+                        <button type="button" onclick="ui.workshopFilter='bom'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors flex items-center justify-center text-center ${wf === 'bom' ? 'bg-mars-green text-black border-mars-green' : 'bg-mars-green/10 border-mars-green text-mars-green hover:bg-mars-green/20'}">🚀 En BOM (${bomCount})</button>
+                        <button type="button" onclick="ui.workshopFilter='b2b'; ui.render()" class="min-h-[44px] px-3 py-1.5 border transition-colors flex items-center justify-center text-center ${wf === 'b2b' ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-mars-yellow/10 border-mars-yellow text-mars-yellow hover:bg-mars-yellow/20'}">🤝 B2B (${b2bCount})</button>`;
                     })()}
                 </div>
             </div>
@@ -950,9 +950,9 @@ Object.assign(ui, {
                                     <p class="text-xs text-slate-300 mt-0.5">Marca las piezas que integran el cohete final o usa <strong>Vender B2B</strong> para vender sobrantes a otra empresa.</p>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2 w-full pt-1">
-                                <button type="button" onclick="ui.roleDeliverablesSection = 'grades'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan/10 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-bold uppercase transition-all whitespace-nowrap">[ 📊 Ver Notas y Dossier ↗ ]</button>
-                                <button type="button" onclick="ui.setMarketTab('b2b'); ui.navigate('market')" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-4 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap">[ 🤝 Ver Mercado B2B ]</button>
+                            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full pt-1">
+                                <button type="button" onclick="ui.roleDeliverablesSection = 'grades'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan/10 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center leading-tight">📊 Notas y Dossier ↗</button>
+                                <button type="button" onclick="ui.setMarketTab('b2b'); ui.navigate('market')" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-2 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center leading-tight">🤝 Mercado B2B</button>
                             </div>
                         </div>
                         

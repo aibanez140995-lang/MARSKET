@@ -1,8 +1,18 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
-- **Fecha:** 2026-12-07
-- **Estado:** Tanda 3 completada ✅ (`v2.0.130`) — Sin bugs pendientes abiertos
+- **Fecha:** 2026-12-08
+- **Estado:** Tanda 4 completada ✅ (`v2.0.133`) — Sin bugs pendientes abiertos
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
+
+---
+
+## Tanda 4 — Completada ✅ (`v2.0.133` · 2026-12-08)
+- [x] Bug #1: IGE unificado (`igePublic` con 1 decimal) en Carta Oficial, Liga Alumnos y Liga Coordinación
+- [x] Bug #2: Multiplicador Brent a 2 decimales (`0.01 €v` mínimo) en `js/gamification.js` y `api/gamification.php` para que `O03` y todos los componentes oficiales reaccionen al barril + fondo claro `bg-white/95` en fotos del catálogo
+- [x] Bugs #3, #4, #5: Taller / BOM móvil — filtros `2×2`, botones `Notas y Dossier` / `Mercado B2B` en 1 fila, alineación fija a la derecha de `[✂️ Separar]` y `[VENDER B2B]`
+- [x] Bugs #6, #7, #8: Subpestañas en 1 fila en Contratos & Liga e Ingeniería (con badges circulares) y retirada de `(DOC_10)` en «Hoy te toca»
+- [x] Bugs #9, #10, #11: KPIs compactados en Contratos y Finanzas (`2×2` en móvil) y retirada de «docente» en `% de éxito`
+- [x] Bugs #12, #13, #14, #15: Banner de contrato colapsable (`<details>`) por defecto, ocultación de botón de elegir contrato en Modo Supervisión Docente, filtros `flex-wrap` sin recortes en Entregables y Mercado, y subpestañas compactas en Dossier
 
 ---
 

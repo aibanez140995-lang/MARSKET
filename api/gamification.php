@@ -223,10 +223,13 @@ function getEffectiveBrentMultiplierServer(array $state, ?array $co = null, stri
 
 function getEffectiveCatalogPriceServer(array $catItem, array $brentInfo): float {
     $basePrice = max(0.0, (float)($catItem['price'] ?? 0));
+    if ($basePrice <= 0.0) {
+        return 0.0;
+    }
     if (empty($brentInfo['active']) || isCustomOrIdCatalogItemServer($catItem)) {
         return $basePrice;
     }
-    return (float)max(1, (int)round($basePrice * (float)($brentInfo['multiplier'] ?? 1.0)));
+    return round(max(0.01, $basePrice * (float)($brentInfo['multiplier'] ?? 1.0)), 2);
 }
 
 function fetchLiveBrentUsdServer(): array {
