@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.133) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.134) ---
 
-const APP_VERSION = "2.0.133";
+const APP_VERSION = "2.0.134";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.134",
+      date: "2026-12-08",
+      title: "Hotfix UTF-8 en Cabecera y Compactación 2×2 del Centro de Mando Docente en Móvil",
+      highlights: [
+        { type: "ICONOS Y TILDES", text: "Restaurada la codificación UTF-8 pura en index.html y sw.js para devolver todos los emojis (🤖, 🔤, 🚀, 💡, 🚪), tildes (GUÍA) y flechas (›) en la cabecera y barras de navegación." },
+        { type: "CENTRO DE MANDO MÓVIL", text: "Compactados los selectores superiores (Modo Aula / Admin TIC) y las 4 pestañas de trabajo docente en cuadrícula 2×2 en pantallas móviles (manteniendo botones ≥44px) para acceder antes al Filtro de Clases y trámites." }
+      ]
+    },
     {
       version: "2.0.133",
       date: "2026-12-08",

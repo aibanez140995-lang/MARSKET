@@ -369,25 +369,25 @@ Object.assign(ui, {
             if (this.adminMode === 'aula') this._lastAulaTab = currentTab;
             else this._lastCoordTab = currentTab;
             modeSwitchHtml = `
-            <div class="flex flex-wrap gap-2 mb-4 border-b border-cyan-500/30 pb-3" role="tablist">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mb-3 sm:mb-4 border-b border-cyan-500/30 pb-2.5 sm:pb-3" role="tablist">
                 <button type="button" role="tab" aria-selected="${this.adminMode === 'aula'}"
                     onclick="ui.adminMode = 'aula'; ui.adminTab = ui._lastAulaTab || 'eval'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-black uppercase tracking-wider transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         this.adminMode === 'aula'
                             ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.4)]'
                             : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'
                     }">
-                    🏫 MODO AULA // CALIFICACIÓN DIARIA
+                    <span class="sm:hidden">🏫 Modo Aula</span><span class="hidden sm:inline">🏫 MODO AULA // CALIFICACIÓN DIARIA</span>
                 </button>
                 <button type="button" role="tab" aria-selected="${this.adminMode === 'coord'}"
                     onclick="ui.adminMode = 'coord'; ui.adminTab = ui._lastCoordTab || 'startups'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-black uppercase tracking-wider transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         this.adminMode === 'coord'
                             ? 'bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.4)]'
                             : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'
                     }">
-                    <span>⚙️ ADMINISTRACIÓN DEL CENTRO (TIC)</span>
-                    ${ticBadgeCount > 0 ? `<span class="bg-mars-magenta text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${ticBadgeCount}</span>` : ''}
+                    <span class="sm:hidden">⚙️ Admin TIC</span><span class="hidden sm:inline">⚙️ ADMINISTRACIÓN DEL CENTRO (TIC)</span>
+                    ${ticBadgeCount > 0 ? `<span class="bg-mars-magenta text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${ticBadgeCount}</span>` : ''}
                 </button>
             </div>
             `;
@@ -399,31 +399,31 @@ Object.assign(ui, {
             const isEval = (currentTab === 'eval');
             const isDash = (currentTab === 'dash');
             tabsHtml = `
-            <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap gap-2.5 mb-4 border-b border-mars-border pb-2.5">
+            <div role="tablist" aria-label="Navegación Docente Aula" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-2.5 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
                 <button type="button" role="tab" aria-selected="${isEval}"
                     onclick="ui.adminTab = 'eval'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         isEval
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>📝 Rúbricas y Entregas</span>
-                    ${deliveredCount > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${deliveredCount}</span>` : ''}
+                    ${deliveredCount > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
                 </button>
                 ${canSeeAduanaTab ? `
                 <button type="button" role="tab" aria-selected="${isDash}"
                     onclick="ui.adminTab = 'dash'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         isDash
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>${isCoord ? '🛃 Validaciones y Aduana' : (isFyqTeacher ? '🚀 AESA, I+D y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos y Trig.' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing')))}</span>
-                    ${customsPendingCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${customsPendingCount}</span>` : ''}
+                    ${customsPendingCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
                     onclick="ui.adminTab = 'contracts'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         currentTab === 'contracts'
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
@@ -432,13 +432,13 @@ Object.assign(ui, {
                 </button>
                 <button type="button" role="tab" aria-selected="${currentTab === 'hr'}"
                     onclick="ui.adminTab = 'hr'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
+                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         currentTab === 'hr'
                             ? 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,102,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>🕊️ Avisos de Participación</span>
-                    ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white px-2 py-0.5 text-xs font-black rounded-full">${pendingHrAll}</span>` : ''}
+                    ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white px-2 py-0.5 text-xs font-black rounded-full shrink-0">${pendingHrAll}</span>` : ''}
                 </button>
             </div>
             `;
