@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.130) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.131) ---
 
-const APP_VERSION = "2.0.130";
+const APP_VERSION = "2.0.131";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.131",
+      date: "2026-12-08",
+      title: "Motor de Medallas Blindado, Vigencia por Fase, Selector de Fase Oficial y Modal Celebratorio",
+      highlights: [
+        { type: "MEDALLAS & VIGENCIA", text: "Añadido selector «Vigente desde (Fase I–IV)» en 40 Medallas Ocultas (por defecto Fase II) para excluir documentos e IA de fases previas sin bloquear acciones ni GLB_10, evaluación retroactiva automática al activar/cambiar vigencia, botón 🔄 Recalcular Medallas en Coordinación y normalización de vuelos tempranos a Fase II." },
+        { type: "FASE OFICIAL", text: "Nuevo selector «Fase Oficial Activa» (Automática o Fase I–V) en Control Rápido de Fases conectado al navegador, servidor y registro de primer acceso por fase (SEC_01)." },
+        { type: "CELEBRACIÓN & AVISOS", text: "Nuevo modal celebratorio automático para los 5 roles de la startup al desbloquear una medalla (con icono, motivo exacto, bonus y acceso directo a la Vitrina), notificaciones enriquecidas con enlace directo a la insignia y corrección del ETag ciego en sincronizaciones de alumnos." }
+      ]
+    },
     {
       version: "2.0.130",
       date: "2026-12-07",

@@ -197,10 +197,14 @@ Object.assign(ui, {
         if (myNotifs.length === 0) return '';
         
         const renderNotifCard = (n) => {
+            const isMedalNotif = String(n.id || '').startsWith('NOTIF-MEDAL-') || n.target?.view === 'medal_detail';
             let colors = 'border-mars-cyan bg-mars-cyan/10 text-mars-cyan';
-            if (n.type === 'error') colors = 'border-mars-magenta bg-mars-magenta/10 text-mars-magenta';
-            if (n.type === 'success') colors = 'border-mars-green bg-mars-green/10 text-mars-green';
-            if (n.type === 'warning') colors = 'border-mars-yellow bg-mars-yellow/10 text-mars-yellow';
+            if (isMedalNotif) colors = 'border-amber-400 bg-amber-950/35 text-amber-200';
+            else if (n.type === 'error') colors = 'border-mars-magenta bg-mars-magenta/10 text-mars-magenta';
+            else if (n.type === 'success') colors = 'border-mars-green bg-mars-green/10 text-mars-green';
+            else if (n.type === 'warning') colors = 'border-mars-yellow bg-mars-yellow/10 text-mars-yellow';
+
+            const btnLabel = isMedalNotif ? '[ 🏅 Ver Medalla ➔ ]' : '[ 👁️ Ver Notificación ➔ ]';
 
             return `
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-3 border ${colors} shadow-sm">
@@ -209,7 +213,7 @@ Object.assign(ui, {
                     <span class="text-xs text-slate-300 mt-1">${this.escapeHTML(n.date)}</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-                    <button type="button" onclick="ui.openNotificationTarget('${this.escapeHTML(n.id)}')" class="min-h-[44px] bg-black/70 border border-current text-white font-black px-3.5 py-1.5 text-xs uppercase hover:bg-white hover:text-black transition-all flex items-center gap-1.5 shadow-sm">[ 👁️ Ver Notificación ➔ ]</button>
+                    <button type="button" onclick="ui.openNotificationTarget('${this.escapeHTML(n.id)}')" class="min-h-[44px] bg-black/70 border border-current text-white font-black px-3.5 py-1.5 text-xs uppercase hover:bg-white hover:text-black transition-all flex items-center gap-1.5 shadow-sm">${btnLabel}</button>
                     <button type="button" aria-label="Descartar notificación" onclick="ui.dismissNotification('${this.escapeHTML(n.id)}')" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center font-black hover:text-white transition-colors text-xs border border-current border-opacity-40 shrink-0" title="Descartar">✕</button>
                 </div>
             </div>`;

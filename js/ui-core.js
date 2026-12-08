@@ -1180,13 +1180,19 @@ const ui = {
 
     getCurrentPhaseInfo() {
         const phasesDef = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
+        const overrideKey = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
+        const isManualOverride = ['I', 'II', 'III', 'IV', 'V'].includes(overrideKey);
         const now = Date.now();
         let currentKey = 'I';
-        if (now >= new Date('2027-05-19T00:00:00').getTime()) currentKey = 'V';
-        else if (now >= new Date('2027-03-31T00:00:00').getTime()) currentKey = 'IV';
-        else if (now >= new Date('2027-02-15T00:00:00').getTime()) currentKey = 'III';
-        else if (now >= new Date('2026-12-15T00:00:00').getTime()) currentKey = 'II';
-        else currentKey = 'I';
+        if (isManualOverride) {
+            currentKey = overrideKey;
+        } else {
+            if (now >= new Date('2027-05-19T00:00:00').getTime()) currentKey = 'V';
+            else if (now >= new Date('2027-03-31T00:00:00').getTime()) currentKey = 'IV';
+            else if (now >= new Date('2027-02-15T00:00:00').getTime()) currentKey = 'III';
+            else if (now >= new Date('2026-12-15T00:00:00').getTime()) currentKey = 'II';
+            else currentKey = 'I';
+        }
 
         const def = phasesDef[currentKey] || {
             id: currentKey,
@@ -1205,6 +1211,7 @@ const ui = {
         return {
             id: currentKey,
             key: currentKey,
+            isManualOverride,
             name: def.name || `Fase ${currentKey}`,
             desc: def.desc || '',
             deadline: phaseDeadlines[currentKey] || '15/12/2026 23:59'
@@ -1847,6 +1854,12 @@ const ui = {
 
         if (notif.target && typeof notif.target === 'object' && notif.target.view) {
             const explicit = { ...notif.target };
+            if (explicit.view === 'medal_detail' && explicit.code) {
+                return { view: 'medal_detail', code: String(explicit.code) };
+            }
+            if (explicit.view === 'company_card') {
+                return { view: 'company_card' };
+            }
             if (!isAdmin && explicit.view === 'dossier') {
                 explicit.view = 'role_deliverables';
                 explicit.section = explicit.section || (explicit.subTab === 'eval' ? 'grades' : 'deliverables');
@@ -1868,6 +1881,12 @@ const ui = {
         }
 
         const msg = String(notif.message || '').toLowerCase();
+        const rawNotifId = String(notif.id || '');
+        if (rawNotifId.startsWith('NOTIF-MEDAL-')) {
+            const mMatch = rawNotifId.match(/^NOTIF-MEDAL-([A-Z0-9]+_\d+)-/i);
+            if (mMatch) return { view: 'medal_detail', code: mMatch[1].toUpperCase() };
+            return { view: 'company_card' };
+        }
 
         // Prensa, Crónica AEE y Tablón de Noticias («Órbita.»)
         if (msg.includes('nota de prensa') || msg.includes('crónica') || msg.includes('tablón de noticias') || msg.includes('aee prensa') || msg.includes('órbita.') || msg.includes('periódico órbita')) {
@@ -2016,6 +2035,23 @@ const ui = {
         this.closeModal();
 
         const target = this.resolveNotificationTarget(notif);
+        if (target.view === 'medal_detail' && target.code) {
+            if (co.achievements && co.achievements[target.code] && typeof this.openMedalDetailModal === 'function') {
+                if (typeof this._markMedalsSeen === 'function') {
+                    this._markMedalsSeen(coId, rawRole, co, [{ code: target.code, ach: co.achievements[target.code] }]);
+                }
+                this.openMedalDetailModal(coId, target.code);
+            } else if (typeof this.openCompanyCardModal === 'function') {
+                this.openCompanyCardModal(coId, true);
+            }
+            return;
+        }
+        if (target.view === 'company_card') {
+            if (typeof this.openCompanyCardModal === 'function') {
+                this.openCompanyCardModal(coId, true);
+            }
+            return;
+        }
         if (target.dept || target.deptFilter) this.ordersDeptFilter = target.dept || target.deptFilter;
         if (target.filter) this.ordersFilterTab = target.filter;
 
@@ -2553,6 +2589,7 @@ const ui = {
         if (sessionStorage.getItem('hideWelcome') || hideToday) {
             setTimeout(() => {
                 if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
+                if (typeof this.maybeShowMedalUnlockModal === 'function') this.maybeShowMedalUnlockModal();
             }, 180);
             return;
         }
@@ -2741,6 +2778,7 @@ const ui = {
         }
         setTimeout(() => {
             if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
+            if (typeof this.maybeShowMedalUnlockModal === 'function') this.maybeShowMedalUnlockModal();
         }, 180);
     },
 
@@ -2858,6 +2896,160 @@ const ui = {
             if (typeof localStorage !== 'undefined' && localStorage.getItem(seenKey) === '1') return;
         } catch (e) {}
         this.showPhaseAnnouncementModal(true);
+    },
+
+    _getSeenMedalsKey(coId, role, co) {
+        const resetStamp = Number(co?.resetAt || 0);
+        return `marsket_seen_medals_${String(coId || 'co')}_${String(role || 'role').toUpperCase()}_${resetStamp}`;
+    },
+
+    _readSeenMedalsMap(coId, role, co) {
+        try {
+            if (typeof localStorage === 'undefined') return {};
+            const raw = localStorage.getItem(this._getSeenMedalsKey(coId, role, co));
+            const parsed = raw ? JSON.parse(raw) : {};
+            return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch (e) {
+            return {};
+        }
+    },
+
+    _markMedalsSeen(coId, role, co, items) {
+        if (!Array.isArray(items) || items.length === 0) return;
+        try {
+            if (typeof localStorage === 'undefined') return;
+            const key = this._getSeenMedalsKey(coId, role, co);
+            const map = this._readSeenMedalsMap(coId, role, co);
+            items.forEach(it => {
+                if (!it || !it.code) return;
+                const ach = it.ach || {};
+                map[it.code] = {
+                    count: Number(ach.count || 1),
+                    earnedAt: String(ach.earnedAt || '')
+                };
+            });
+            localStorage.setItem(key, JSON.stringify(map));
+        } catch (e) {}
+    },
+
+    getUnseenUnlockedMedals(co) {
+        if (!co || !state.user || state.user.admin || state.user.isVip) return [];
+        const coId = String(state.user.coId || co.id || '');
+        const medalsOn = (typeof gamification !== 'undefined' && typeof gamification.isFeatureEnabled === 'function')
+            ? gamification.isFeatureEnabled('medals', state.data?.config, co, coId)
+            : false;
+        if (!medalsOn) return [];
+        const achs = (co.achievements && typeof co.achievements === 'object') ? co.achievements : {};
+        const seenMap = this._readSeenMedalsMap(coId, state.user.role || 'role', co);
+        const activeDefs = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
+            ? gamification.getActiveAchievementsDef(state.data?.config, co, coId)
+            : [];
+        const activeSet = new Set(activeDefs.map(d => d.code));
+        const unseen = [];
+        Object.entries(achs).forEach(([code, ach]) => {
+            if (!ach || typeof ach !== 'object' || !activeSet.has(code)) return;
+            const prev = seenMap[code];
+            const curCount = Number(ach.count || 1);
+            if (!prev || curCount > Number(prev.count || 0)) {
+                const def = (typeof gamification !== 'undefined' && gamification.getAchievementDef)
+                    ? gamification.getAchievementDef(code)
+                    : null;
+                if (def) unseen.push({ code, ach, def });
+            }
+        });
+        unseen.sort((a, b) => String(a.ach.earnedAt || '').localeCompare(String(b.ach.earnedAt || '')));
+        return unseen;
+    },
+
+    maybeShowMedalUnlockModal() {
+        if (!state.user || state.user.admin || state.user.isVip || !state.user.coId) return;
+        const ob = document.getElementById('onboarding-overlay');
+        if (ob && !ob.classList.contains('hidden')) return;
+        const mo = document.getElementById('modal-overlay');
+        if (mo && !mo.classList.contains('hidden')) return;
+        const gr = document.getElementById('rubric-grader-overlay');
+        if (gr && !gr.classList.contains('hidden')) return;
+        const activeEl = document.activeElement;
+        if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')) return;
+
+        if (typeof this.getActivePhaseAnnouncementForUser === 'function') {
+            const ann = this.getActivePhaseAnnouncementForUser();
+            if (ann && ann.id) {
+                try {
+                    const seenAnnKey = `marsket_seen_phase_ann_${state.user.coId}_${state.user.role || 'role'}_${ann.id}`;
+                    if (typeof localStorage !== 'undefined' && localStorage.getItem(seenAnnKey) !== '1') return;
+                } catch (e) {}
+            }
+        }
+
+        const co = state.data?.companies?.[state.user.coId];
+        if (!co) return;
+        const unseen = this.getUnseenUnlockedMedals(co);
+        if (unseen.length === 0) return;
+        this.showMedalUnlockModal(unseen, 0);
+    },
+
+    showMedalUnlockModal(items, idx = 0) {
+        if (!Array.isArray(items) || idx < 0 || idx >= items.length) return;
+        const coId = String(state.user?.coId || '');
+        const co = state.data?.companies?.[coId];
+        const entry = items[idx];
+        const { code, ach, def } = entry;
+        this._medalCelebrationQueue = { coId, items, idx };
+        this._markMedalsSeen(coId, state.user?.role || 'role', co, [entry]);
+
+        const earnedStr = ach.earnedAt ? new Date(ach.earnedAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : 'Ahora mismo';
+        const desc = ach.desc || def.desc || 'Logro oficial desbloqueado por tu startup.';
+        const countBadge = items.length > 1
+            ? `<span class="px-2 py-0.5 text-[10px] font-mono font-black bg-amber-400 text-black rounded">LOGRO ${idx + 1} DE ${items.length}</span>`
+            : '';
+        const bonusHtml = def.roleBonusDept
+            ? `<div class="inline-block px-3 py-1 bg-emerald-950/70 border border-emerald-400/60 text-emerald-200 text-[11px] font-mono rounded">⚡ +3 pts en la barra <strong>${this.escapeHTML(def.roleBonusDept)}</strong> de vuestra Carta Oficial</div>`
+            : `<div class="inline-block px-3 py-1 bg-cyan-950/70 border border-cyan-400/50 text-cyan-200 text-[11px] font-mono rounded">🏆 Suma en la Liga IGE y en vuestra Vitrina</div>`;
+
+        const html = `
+        <div class="text-center space-y-4 py-2">
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/70 border border-amber-400/60 text-amber-300 rounded">${this.escapeHTML(def.category || def.dept)} · ${this.escapeHTML(def.code)}</span>
+                ${countBadge}
+            </div>
+            <div class="mx-auto w-36 h-36 p-3 bg-slate-900 border-2 border-amber-400 rounded-xl flex items-center justify-center shadow-[0_0_30px_rgba(251,191,36,0.32)]">
+                <img src="${this.escapeAttr(def.icon)}" alt="${this.escapeAttr(def.name)}" class="w-full h-full object-contain">
+            </div>
+            <div class="space-y-2">
+                <h3 class="text-lg font-orbitron font-black text-amber-300 uppercase leading-snug">${this.escapeHTML(ach.name || def.name)}</h3>
+                <p class="text-xs sm:text-sm text-slate-100 leading-relaxed bg-slate-900/90 border border-slate-700 p-3 rounded">${this.escapeHTML(desc)}</p>
+                ${bonusHtml}
+                <p class="text-[11px] font-mono text-slate-400">Desbloqueada: ${this.escapeHTML(earnedStr)}${Number(ach.count || 1) > 1 ? ` · Nivel ★${Number(ach.count)}` : ''}</p>
+            </div>
+        </div>`;
+
+        const isLast = idx + 1 >= items.length;
+        const actions = isLast
+            ? `<button type="button" onclick="ui.openMedalCelebrationVitrina()" class="min-h-[44px] px-5 py-2.5 bg-amber-400 hover:bg-white text-black text-xs font-black uppercase rounded transition-colors">🃏 Ver en mi Vitrina</button>`
+            : `<button type="button" onclick="ui.advanceMedalUnlockModal()" class="min-h-[44px] px-5 py-2.5 bg-amber-400 hover:bg-white text-black text-xs font-black uppercase rounded transition-colors">Siguiente Medalla (${idx + 2}/${items.length}) ➔</button>`;
+
+        this.showModal(`🏅 ¡MEDALLA DESBLOQUEADA!`, html, actions, 'max-w-md');
+    },
+
+    advanceMedalUnlockModal() {
+        const q = this._medalCelebrationQueue;
+        if (!q || !Array.isArray(q.items)) return this.closeModal();
+        const nextIdx = q.idx + 1;
+        if (nextIdx >= q.items.length) return this.closeModal();
+        this.showMedalUnlockModal(q.items, nextIdx);
+    },
+
+    openMedalCelebrationVitrina() {
+        const coId = String(this._medalCelebrationQueue?.coId || state.user?.coId || '');
+        this._medalCelebrationQueue = null;
+        this.closeModal();
+        if (coId && typeof this.openCompanyCardModal === 'function') {
+            this.openCompanyCardModal(coId, true);
+            if (typeof this.toggleCompanyCardFlip === 'function') {
+                this.toggleCompanyCardFlip();
+            }
+        }
     },
 
     modalChangelog() {
@@ -5378,6 +5570,8 @@ const ui = {
     },
 
     closeModal() { 
+        const hadMedalQueue = Boolean(this._medalCelebrationQueue);
+        this._medalCelebrationQueue = null;
         this._pendingConfirmFn = null;
         if (typeof this._pendingConfirmCancelFn === 'function') {
             const cancelFn = this._pendingConfirmCancelFn;
@@ -5393,6 +5587,11 @@ const ui = {
         }
         if (this._lastFocusedElement && typeof this._lastFocusedElement.focus === 'function') {
             this._lastFocusedElement.focus();
+        }
+        if (!hadMedalQueue && state.user && !state.user.admin && !state.user.isVip) {
+            setTimeout(() => {
+                if (typeof this.maybeShowMedalUnlockModal === 'function') this.maybeShowMedalUnlockModal();
+            }, 180);
         }
     },
 

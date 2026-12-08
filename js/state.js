@@ -1175,6 +1175,14 @@ const state = {
                 brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off'
             };
         }
+        const rawMedalsMinPh = String(d.config.medalsMinPhase || 'II').toUpperCase();
+        d.config.medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(rawMedalsMinPh) ? rawMedalsMinPh : 'II';
+        const rawCurPh = String(d.config.currentPhase || '').trim().toUpperCase();
+        if (['I', 'II', 'III', 'IV', 'V'].includes(rawCurPh)) {
+            d.config.currentPhase = rawCurPh;
+        } else {
+            delete d.config.currentPhase;
+        }
         const rawLw = (d.config.leagueWeights && typeof d.config.leagueWeights === 'object' && !Array.isArray(d.config.leagueWeights)) ? d.config.leagueWeights : {};
         d.config.leagueWeights = {
             tech: Number.isFinite(Number(rawLw.tech)) ? Number(rawLw.tech) : 25,
@@ -5154,6 +5162,13 @@ const state = {
         if (shouldPushEmpty) {
             await this.pushToCloud(false);
         }
+        if (fetchResult && this.user && !this.user.admin && !this.user.isVip && typeof ui !== 'undefined' && typeof ui.maybeShowMedalUnlockModal === 'function') {
+            setTimeout(() => {
+                if (typeof ui !== 'undefined' && typeof ui.maybeShowMedalUnlockModal === 'function') {
+                    ui.maybeShowMedalUnlockModal();
+                }
+            }, 260);
+        }
         return fetchResult;
     },
 
@@ -5616,6 +5631,15 @@ const state = {
                         if (json && json.companyETag) {
                             this.lastCompanyETag = json.companyETag;
                         }
+                        if (Array.isArray(json?.unlockedAchievements) && json.unlockedAchievements.length > 0) {
+                            this.lastETag = null;
+                            this.lastCompanyETag = null;
+                            setTimeout(() => {
+                                if (typeof this.fetchFromCloud === 'function') {
+                                    this.fetchFromCloud(true).catch(() => {});
+                                }
+                            }, 80);
+                        }
                         this.isCloudOnline = true;
                         this.consecutiveNetworkFailures = 0;
                         if (this.isOfflineContained) this.setOfflineContainment(false);
@@ -5823,21 +5847,25 @@ const state = {
         return await nextPromise;
     },
 
-    async saveFeatureFlags(featureFlags) {
+    async saveFeatureFlags(featureFlags, opts = {}) {
         const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
         if (!token) return { ok: false, error: 'NO_AUTH_TOKEN' };
         try {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const bodyPayload = { featureFlags };
+            if (opts && opts.medalsMinPhase) bodyPayload.medalsMinPhase = String(opts.medalsMinPhase).toUpperCase();
+            if (opts && opts.recalculate) bodyPayload.recalculate = true;
             const res = await fetch('/api/config/feature-flags', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
-                body: JSON.stringify({ featureFlags })
+                body: JSON.stringify(bodyPayload)
             });
             const json = await res.json().catch(() => null);
             if (res.ok && json && (json.ok || json.success)) {
                 this.data.config = this.data.config || {};
                 if (json.featureFlags) this.data.config.featureFlags = json.featureFlags;
+                if (json.medalsMinPhase) this.data.config.medalsMinPhase = json.medalsMinPhase;
                 if (json.configUpdatedAt) {
                     this.data.config.updatedAt = Number(json.configUpdatedAt);
                     this.data.config.featureFlagsUpdatedAt = Number(json.configUpdatedAt);
@@ -5846,6 +5874,9 @@ const state = {
                 this.isCloudOnline = true;
                 this.consecutiveNetworkFailures = 0;
                 this.saveLocalOnly();
+                if ((Number(json.unlockedTotal) || 0) > 0 || (opts && opts.recalculate)) {
+                    await this.fetchFromCloud(true).catch(() => {});
+                }
                 return { ok: true, data: json };
             }
             return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };

@@ -1621,6 +1621,9 @@ Object.assign(ui, {
             ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
             : null;
         const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
+        const flightPhase = ['III', 'IV'].includes(String(curPhaseKey || '').toUpperCase())
+            ? String(curPhaseKey).toUpperCase()
+            : 'II';
         
         co.flightTests = co.flightTests || [];
         co.flightTests.unshift({
@@ -1628,7 +1631,7 @@ Object.assign(ui, {
             date: new Date().toLocaleDateString(),
             timestamp: nowTs,
             updatedAt: nowTs,
-            phase: (curPhaseKey && curPhaseKey !== 'ALL') ? curPhaseKey : 'II',
+            phase: flightPhase,
             bottle,
             naHCO3,
             vinegar,

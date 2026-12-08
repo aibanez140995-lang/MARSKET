@@ -1170,17 +1170,59 @@ Object.assign(ui, {
             </div>`;
         }).join('');
 
+        const activePhaseInfo = (typeof this.getCurrentPhaseInfo === 'function') ? this.getCurrentPhaseInfo() : { key: 'I', isManualOverride: false };
+        const manualPhase = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
+        const phaseBtnsHtml = [
+            { id: 'AUTO', label: '🕒 Automática (Fecha)' },
+            { id: 'I', label: 'Fase I' },
+            { id: 'II', label: 'Fase II' },
+            { id: 'III', label: 'Fase III' },
+            { id: 'IV', label: 'Fase IV' },
+            { id: 'V', label: 'Fase V' }
+        ].map(opt => {
+            const isSel = opt.id === 'AUTO' ? !manualPhase : manualPhase === opt.id;
+            const arg = opt.id === 'AUTO' ? 'null' : `'${opt.id}'`;
+            return `<button type="button" onclick="ui.setCurrentPhaseOverride(${arg})" class="min-h-[44px] px-3 py-1.5 text-xs font-mono uppercase rounded border transition-colors ${isSel ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${opt.label}</button>`;
+        }).join('');
+
         const content = `
             <div class="space-y-4">
+                <div class="bg-slate-950 border border-mars-cyan/60 p-4 rounded space-y-2.5">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <div>
+                            <h4 class="font-orbitron font-bold text-xs uppercase text-mars-cyan">🎛️ Fase Oficial Activa del Simulador</h4>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Ahora mismo activa: <strong class="text-white">Fase ${this.escapeHTML(activePhaseInfo.key)}</strong> (${manualPhase ? 'Selección manual' : 'Automática por calendario'}).</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${phaseBtnsHtml}</div>
+                </div>
                 <div class="bg-slate-900 border border-slate-800 p-3 text-xs text-slate-300">
-                    <p class="mb-1"><strong class="text-white">Control Rápido de Fases del Cronograma:</strong></p>
+                    <p class="mb-1"><strong class="text-white">Control Rápido de Entregables por Fase:</strong></p>
                     <p>Permite abrir o bloquear masivamente todos los entregables de una fase curricular con un solo clic, sincronizando inmediatamente la configuración en la nube.</p>
                 </div>
                 ${phasesHtml}
             </div>
         `;
 
-        this.showModal("🎛️ CONTROL RÁPIDO DE FASES (I - IV)", content, `<button type="button" onclick="ui.closeModal(); ui.render();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar</button>`);
+        this.showModal("🎛️ CONTROL RÁPIDO DE FASES (I - V)", content, `<button type="button" onclick="ui.closeModal(); ui.render();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar</button>`);
+    },
+
+    async setCurrentPhaseOverride(phaseOrNull) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const nextVal = phaseOrNull ? String(phaseOrNull).toUpperCase() : null;
+        if (nextVal && !['I', 'II', 'III', 'IV', 'V'].includes(nextVal)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('set-cur-phase', 800)) return;
+        try {
+            const res = await state.saveConfigPatch({ currentPhase: nextVal });
+            if (res && res.ok) {
+                this.notify(nextVal ? `🎛️ Fase Oficial Activa fijada manualmente en Fase ${nextVal}.` : `🕒 Fase Oficial Activa restaurada a modo automático por calendario.`, "success");
+                this.modalManagePhases();
+            } else {
+                this.notify(`❌ ${res?.error || 'Error al guardar la fase activa.'}`, "error");
+            }
+        } catch (e) {
+            this.notify("Error al guardar la fase activa.", "error");
+        }
     },
 
     async batchSetPhaseState(phaseNum, isOpen) {
@@ -1492,7 +1534,10 @@ Object.assign(ui, {
                         <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold">🏅 Medallero por Empresa</h3>
                         <p class="text-xs text-slate-300 mt-0.5">Resumen por categoría (Rol, Global, Exclusivas, Secretas). Pulsa una fila para abrir su Carta y Vitrina.</p>
                     </div>
-                    ${this._renderGamifClassFilterBar()}
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${this._renderGamifClassFilterBar()}
+                        ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? `<button type="button" onclick="ui.recalculateMedalsNow()" class="min-h-[44px] px-3 py-1.5 bg-amber-400 hover:bg-white text-black font-black text-xs uppercase rounded transition-colors">🔄 Recalcular Medallas</button>` : ''}
+                    </div>
                 </div>
                 ${rows.length === 0 ? `
                     <div class="p-6 text-center text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded">
@@ -1640,6 +1685,9 @@ Object.assign(ui, {
             { id: 'all', label: '🟢 Activo (A–F)', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' }
         ];
 
+        const medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.medalsMinPhase || 'II').toUpperCase())
+            ? String(state.data.config.medalsMinPhase).toUpperCase()
+            : 'II';
         return `
         <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
@@ -1656,6 +1704,20 @@ Object.assign(ui, {
                 ${defs.map(item => {
                     const isImpl = implList.includes(item.key);
                     const curMode = isImpl ? (flags[item.key] || 'off') : 'off';
+                    const medalsPhaseBlock = item.key === 'medals' ? `
+                        <div class="pt-2 border-t border-slate-800 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-300">
+                                <span>📅 Vigente desde (Documentos e IA):</span>
+                                <strong class="text-mars-cyan">Fase ${this.escapeHTML(medalsMinPhase)}</strong>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                ${['I', 'II', 'III', 'IV'].map(ph => {
+                                    const isPhSel = medalsMinPhase === ph;
+                                    return `<button type="button" onclick="ui.setMedalsMinPhase('${ph}')" class="min-h-[44px] px-2 py-1 text-[11px] font-mono uppercase border rounded transition-colors ${isPhSel ? 'bg-mars-cyan border-mars-cyan text-black font-black' : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">Fase ${ph}</button>`;
+                                }).join('')}
+                            </div>
+                            <p class="text-[10px] text-slate-400">Los entregables e IA de fases anteriores no cuentan para medallas; las acciones y GLB_10 sí.</p>
+                        </div>` : '';
                     return `
                     <div class="bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5 ${isImpl ? '' : 'opacity-75'}">
                         <div>
@@ -1671,6 +1733,7 @@ Object.assign(ui, {
                                 return `<button type="button" ${isImpl ? `onclick="ui.setFeatureFlag('${item.key}', '${m.id}')"` : 'disabled'} class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300'} ${isImpl ? 'hover:border-slate-500 hover:text-white' : 'cursor-not-allowed opacity-50'}">${m.label}</button>`;
                             }).join('')}
                         </div>
+                        ${medalsPhaseBlock}
                     </div>`;
                 }).join('')}
             </div>
@@ -1699,11 +1762,61 @@ Object.assign(ui, {
         const res = typeof state.saveFeatureFlags === 'function' ? await state.saveFeatureFlags(nextFlags) : { ok: false };
         if (res && res.ok) {
             const labelMap = { off: 'Apagado', test: 'Solo TEST', all: 'Activo (A–F)' };
-            this.notify(`🎛️ Módulo "${key}" actualizado a: ${labelMap[mode] || mode}.`, "success");
+            const unlockedCnt = Number(res.data?.unlockedTotal || 0);
+            const extraMsg = (key === 'medals' && unlockedCnt > 0) ? ` (${unlockedCnt} medalla${unlockedCnt > 1 ? 's' : ''} desbloqueada${unlockedCnt > 1 ? 's' : ''} al evaluar)` : '';
+            this.notify(`🎛️ Módulo "${key}" actualizado a: ${labelMap[mode] || mode}.${extraMsg}`, "success");
             this.render();
         } else {
             state.save();
             this.notify(`⚠️ Guardado localmente; pendiente de confirmar en servidor (${res?.error || 'sin red'}).`, "warning");
+        }
+    },
+
+    async setMedalsMinPhase(phaseKey) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const ph = String(phaseKey || 'II').toUpperCase();
+        if (!['I', 'II', 'III', 'IV'].includes(ph)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('medals-min-phase', 800)) return;
+        const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
+            ? gamification.getFeatureFlags(state.data.config)
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+        state.data.config = state.data.config || {};
+        state.data.config.medalsMinPhase = ph;
+        state.data.config.updatedAt = Date.now();
+        this.render();
+        const res = typeof state.saveFeatureFlags === 'function'
+            ? await state.saveFeatureFlags(current, { medalsMinPhase: ph })
+            : { ok: false };
+        if (res && res.ok) {
+            const unlockedCnt = Number(res.data?.unlockedTotal || 0);
+            const extraMsg = unlockedCnt > 0 ? ` (${unlockedCnt} medalla${unlockedCnt > 1 ? 's' : ''} nueva${unlockedCnt > 1 ? 's' : ''})` : '';
+            this.notify(`📅 Vigencia de medallas fijada desde Fase ${ph}.${extraMsg}`, "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo guardar la vigencia de medallas.'}`, "error");
+        }
+    },
+
+    async recalculateMedalsNow() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('recalc-medals', 1500)) return;
+        const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
+            ? gamification.getFeatureFlags(state.data.config)
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+        if (current.medals === 'off') {
+            return this.notify("Enciende primero el interruptor «40 Medallas Ocultas» en Solo TEST o Activo (A–F).", "warning");
+        }
+        const ph = String(state.data?.config?.medalsMinPhase || 'II').toUpperCase();
+        const res = typeof state.saveFeatureFlags === 'function'
+            ? await state.saveFeatureFlags(current, { medalsMinPhase: ph, recalculate: true })
+            : { ok: false };
+        if (res && res.ok) {
+            const cnt = Number(res.data?.unlockedTotal || 0);
+            const cos = Number(res.data?.recalculatedCompanies || 0);
+            this.notify(`🔄 Medallero recalculado en ${cos} startup${cos !== 1 ? 's' : ''}: ${cnt} medalla${cnt !== 1 ? 's' : ''} nueva${cnt !== 1 ? 's' : ''}.`, "success");
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'Error al recalcular medallas.'}`, "error");
         }
     },
 

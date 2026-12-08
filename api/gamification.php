@@ -573,6 +573,28 @@ function getDeliverablesPhaseMapServer(array $state): array {
     return $byPhase;
 }
 
+function getPhaseOrderServer(string $phase): int {
+    $map = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5];
+    $k = strtoupper(trim($phase));
+    return $map[$k] ?? 1;
+}
+
+function getMedalsMinPhaseServer(array $state): string {
+    $raw = strtoupper(trim((string)($state['config']['medalsMinPhase'] ?? 'II')));
+    return in_array($raw, ['I', 'II', 'III', 'IV'], true) ? $raw : 'II';
+}
+
+function getDeliverablePhaseLookupServer(array $state): array {
+    $byPhase = getDeliverablesPhaseMapServer($state);
+    $lookup = [];
+    foreach ($byPhase as $ph => $keys) {
+        foreach ($keys as $dk) {
+            $lookup[$dk] = $ph;
+        }
+    }
+    return $lookup;
+}
+
 function computeRadarForCompanyServer(array $state, array $co, string $cid): array {
     if (!isFeatureEnabledServer('medals', $state, $co, $cid)) {
         return [];
@@ -580,6 +602,9 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
     $active = getActiveAchievementCodesServer($state, $co, $cid);
     $owned = (isset($co['achievements']) && is_array($co['achievements'])) ? $co['achievements'] : [];
     $curPhase = getCurrentPhaseServer($state);
+    $minPhase = getMedalsMinPhaseServer($state);
+    $minPhaseOrd = getPhaseOrderServer($minPhase);
+    $docPhaseLookup = getDeliverablePhaseLookupServer($state);
     $nearDepts = [];
 
     // 1. CEO_03: >= 2 entregables seguidos calificados (>= 5) sin devoluciones
@@ -588,6 +613,8 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
         $grades = is_array($co['grades'] ?? null) ? $co['grades'] : [];
         foreach (($co['deliverables'] ?? []) as $dk => $dv) {
             if (!is_array($dv) || empty($dv['driveUrl'])) continue;
+            $dkPhase = $docPhaseLookup[(string)$dk] ?? 'I';
+            if (getPhaseOrderServer($dkPhase) < $minPhaseOrd) continue;
             $map = DELIVERABLE_TO_RUBRIC_MAP[$dk] ?? null;
             if (!$map) continue;
             [$subj, $critId] = $map;
@@ -636,7 +663,7 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
         foreach (($co['aiPrompts'] ?? []) as $p) {
             if (!is_array($p) || ($p['status'] ?? '') !== 'APROBADO') continue;
             $pPh = strtoupper(trim((string)($p['phase'] ?? $curPhase)));
-            if ($pPh !== $curPhase) continue;
+            if ($pPh !== $curPhase || getPhaseOrderServer($pPh) < $minPhaseOrd) continue;
             $r = strtoupper(trim((string)($p['role'] ?? 'TEAM')));
             $byRole[$r] = ($byRole[$r] ?? 0) + 1;
             $totalValid++;
@@ -650,6 +677,9 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
     $bestVerifiedE = 0.0;
     foreach (($co['flightTests'] ?? []) as $ft) {
         if (!is_array($ft)) continue;
+        $rawFtPh = strtoupper(trim((string)($ft['phase'] ?? 'II')));
+        $ftPh = ($rawFtPh === 'I') ? 'II' : $rawFtPh;
+        if (getPhaseOrderServer($ftPh) < $minPhaseOrd) continue;
         $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
         if (!empty($ft['verified']) && $hasVid) {
             $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? 0);
@@ -715,17 +745,21 @@ function grantAchievementToCompany(array &$co, string $code, string $phase = 'II
 
     $co['medalsCount'] = count($co['achievements']);
     $mName = $customTitle ?: $catalog[$code]['name'];
+    $mDesc = trim((string)($catalog[$code]['desc'] ?? ''));
+    $notifMsg = $mDesc !== ''
+        ? "🏅 ¡Medalla desbloqueada: «{$mName}»! — {$mDesc}"
+        : "🏅 ¡Medalla desbloqueada: «{$mName}»!";
     $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
     array_unshift($co['notifications'], [
         'id' => 'NOTIF-MEDAL-' . $code . '-' . $nowMs . '-' . substr(md5($code . $nowMs), 0, 4),
         'role' => 'ALL',
-        'message' => "🏅 ¡Medalla desbloqueada: «{$mName}»!",
+        'message' => $notifMsg,
         'type' => 'success',
         'date' => date('d/m/Y, H:i:s'),
         'timestamp' => $nowMs,
         'updatedAt' => $nowMs,
         'read' => false,
-        'target' => ['view' => 'dashboard']
+        'target' => ['view' => 'medal_detail', 'code' => $code]
     ]);
     $co['notifications'] = array_slice($co['notifications'], 0, 150);
     return true;
@@ -737,6 +771,7 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
     $modifiedCos = [];
     $recordHistoryChanged = false;
 
+    $minPhaseOrd = getPhaseOrderServer(getMedalsMinPhaseServer($state));
     // 1. EXC_02: Mayor altura verificada con vídeo del ámbito (TEST vs PROMO)
     $bestGlobalH = 0.0;
     $bestGlobalCid = '';
@@ -750,6 +785,9 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
         if (!isFeatureEnabledServer('medals', $state, $oCo, (string)$oCid)) continue;
         foreach (($oCo['flightTests'] ?? []) as $oFt) {
             if (!is_array($oFt) || empty($oFt['verified'])) continue;
+            $rawOFtPh = strtoupper(trim((string)($oFt['phase'] ?? 'II')));
+            $oFtPh = ($rawOFtPh === 'I') ? 'II' : $rawOFtPh;
+            if (getPhaseOrderServer($oFtPh) < $minPhaseOrd) continue;
             if (empty($oFt['videoUrl']) || !isValidDriveUrlServer((string)$oFt['videoUrl'])) continue;
             $oH = (float)($oFt['heightVerifiedMm'] ?? $oFt['heightMm'] ?? 0);
             if ($oH > $bestGlobalH) {
@@ -788,7 +826,7 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
                 'timestamp' => $nowMs,
                 'updatedAt' => $nowMs,
                 'read' => false,
-                'target' => ['view' => 'dashboard']
+                'target' => ['view' => 'company_card']
             ]);
             $state['companies'][$hCid]['updatedAt'] = $nowMs;
             $modifiedCos[$hCid] = true;
@@ -870,6 +908,9 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
 
     $active = getActiveAchievementCodesServer($state, $co, $cid);
     $curPhase = getCurrentPhaseServer($state);
+    $minPhase = getMedalsMinPhaseServer($state);
+    $minPhaseOrd = getPhaseOrderServer($minPhase);
+    $docPhaseLookup = getDeliverablePhaseLookupServer($state);
     $madridNow = getMadridDateTime();
     $nowIso = $madridNow->format('c');
     $nowMs = (int)round(microtime(true) * 1000);
@@ -900,9 +941,11 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
 
     foreach ($flights as $ft) {
         if (!is_array($ft)) continue;
+        $rawFtPh = strtoupper(trim((string)($ft['phase'] ?? 'II')));
+        $ftPh = ($rawFtPh === 'I') ? 'II' : $rawFtPh;
+        if (getPhaseOrderServer($ftPh) < $minPhaseOrd) continue;
         $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
         if (!empty($ft['verified']) && $hasVid) {
-            $ftPh = strtoupper(trim((string)($ft['phase'] ?? 'II')));
             $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ((float)($ft['heightM'] ?? 0) * 1000.0));
             $declaredC = (float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0);
             $c = max($declaredC, $bomFloor);
@@ -948,7 +991,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     }
 
     // Exclusivos / Robables de vuelo (evaluación atómica cross-company dentro de BEGIN IMMEDIATE)
-    if ($triggerEvent === 'VERIFY_FLIGHT') {
+    if ($triggerEvent === 'VERIFY_FLIGHT' || $triggerEvent === 'RECALCULATE_MEDALS') {
         if (isset($active['EXC_01']) && !isset($co['achievements']['EXC_01']) && count($verifiedF2WithVideo) > 0) {
             $alreadyTakenInClass = false;
             foreach (($state['companies'] ?? []) as $oCid => $oCo) {
@@ -979,7 +1022,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         }
     }
 
-    if ($triggerEvent === 'VERIFY_FLIGHT' || $triggerEvent === 'PUBLISH_ORBITA') {
+    if ($triggerEvent === 'VERIFY_FLIGHT' || $triggerEvent === 'PUBLISH_ORBITA' || $triggerEvent === 'RECALCULATE_MEDALS') {
         $recRes = reconcileExclusiveMedalsServer($state, $isTestCo, $nowMs, $nowIso, $curPhase);
         foreach (($recRes['unlocked'] ?? []) as $uCode) {
             if (!in_array($uCode, $unlocked, true)) $unlocked[] = $uCode;
@@ -1031,6 +1074,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         foreach (($co['aiPrompts'] ?? []) as $pr) {
             if (!is_array($pr) || ($pr['status'] ?? '') !== 'APROBADO') continue;
             $ph = strtoupper(trim((string)($pr['phase'] ?? $curPhase)));
+            if (getPhaseOrderServer($ph) < $minPhaseOrd) continue;
             $r = strtoupper(trim((string)($pr['role'] ?? 'TEAM')));
             $teamPhaseCounts[$ph] = ($teamPhaseCounts[$ph] ?? 0) + 1;
             $rolePhaseCounts[$ph . ':' . $r] = ($rolePhaseCounts[$ph . ':' . $r] ?? 0) + 1;
@@ -1053,6 +1097,8 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         $grades = is_array($co['grades'] ?? null) ? $co['grades'] : [];
         foreach (($co['deliverables'] ?? []) as $dk => $dv) {
             if (!is_array($dv) || empty($dv['driveUrl'])) continue;
+            $dkPhase = $docPhaseLookup[(string)$dk] ?? 'I';
+            if (getPhaseOrderServer($dkPhase) < $minPhaseOrd) continue;
             $map = DELIVERABLE_TO_RUBRIC_MAP[$dk] ?? null;
             if (!$map) continue;
             [$subj, $critId] = $map;
@@ -1172,7 +1218,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     }
 
     // 7. Ventanas horarias oficiales del servidor (Europe/Madrid) — solo acciones productivas reales
-    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'SAVE_FLIGHT_TEST'];
+    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'SAVE_FLIGHT_TEST', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'RECORD_REAL_SPEND'];
     $isProductiveAction = in_array($triggerEvent, $studentUsefulTriggers, true)
         || ($triggerEvent === 'STATE_SYNC' && !empty($ctx['hasProductiveAction']));
     if (!empty($ctx['isStudentActor']) && $isProductiveAction) {
@@ -1235,6 +1281,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         $deadlinesCfg = is_array($state['config']['deadlines'] ?? null) ? $state['config']['deadlines'] : [];
         $schedCfg = is_array($state['config']['deliverableSchedule'] ?? null) ? $state['config']['deliverableSchedule'] : [];
         foreach (['II', 'III', 'IV'] as $checkPh) {
+            if (getPhaseOrderServer($checkPh) < $minPhaseOrd) continue;
             if ($curPhaseOrd <= ($phaseOrderMap[$checkPh] ?? 99)) continue;
             $docsList = $phaseDocsMap[$checkPh] ?? [];
             if (empty($docsList)) continue;

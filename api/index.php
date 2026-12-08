@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.130
+// Versión: v2.0.131
 
 declare(strict_types=1);
 
@@ -2461,13 +2461,112 @@ try {
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
 
         $cleanFlags = normalizeFeatureFlagsServer($body['featureFlags'], is_array($currentState['config']['featureFlags'] ?? null) ? $currentState['config']['featureFlags'] : null);
+        $prevMedalsMode = strtolower(trim((string)($currentState['config']['featureFlags']['medals'] ?? 'off')));
+        $prevMedalsMinPhase = getMedalsMinPhaseServer($currentState);
         $nowMs = (int)round(microtime(true) * 1000);
+        if (array_key_exists('medalsMinPhase', $body)) {
+            $rawMinPh = strtoupper(trim((string)($body['medalsMinPhase'] ?? 'II')));
+            if (!in_array($rawMinPh, ['I', 'II', 'III', 'IV'], true)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_MEDALS_MIN_PHASE', 'message' => 'Fase de vigencia no válida (I–IV).'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['medalsMinPhase'] = $rawMinPh;
+            $currentState['config']['medalsMinPhaseUpdatedAt'] = $nowMs;
+        } elseif (empty($currentState['config']['medalsMinPhase'])) {
+            $currentState['config']['medalsMinPhase'] = 'II';
+        }
+        $nextMedalsMinPhase = getMedalsMinPhaseServer($currentState);
         $currentState['config']['featureFlags'] = $cleanFlags;
         $currentState['config']['featureFlagsUpdatedAt'] = $nowMs;
         $currentState['config']['updatedAt'] = $nowMs;
         $currentState['sharedUpdatedAt'] = $nowMs;
         $currentState['lastUpdated'] = $nowMs;
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+
+        $recalcRequested = !empty($body['recalculate']);
+        $medalsActivatedOrChanged = ($cleanFlags['medals'] !== 'off') && (
+            $recalcRequested
+            || $prevMedalsMode !== $cleanFlags['medals']
+            || $prevMedalsMinPhase !== $nextMedalsMinPhase
+        );
+        $recalculatedCompanies = 0;
+        $unlockedTotal = 0;
+
+        if ($medalsActivatedOrChanged && !empty($currentState['companies']) && is_array($currentState['companies'])) {
+            // Reconciliar company_state antes de evaluar para no pisar datos recientes de startups
+            try {
+                $csStmt = $pdo->query("SELECT company_id, data FROM company_state");
+                if ($csStmt) {
+                    $dismIds = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+                    $recHist = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+                    while ($csRow = $csStmt->fetch()) {
+                        $csCid = (string)($csRow['company_id'] ?? '');
+                        if ($csCid === '' || empty($csRow['data']) || !isset($currentState['companies'][$csCid]) || !is_array($currentState['companies'][$csCid])) continue;
+                        $csCo = json_decode($csRow['data'], true);
+                        if (is_array($csCo)) {
+                            $currentState['companies'][$csCid] = reconcileCompanyFromStateToCompanyState(
+                                $currentState['companies'][$csCid],
+                                $csCo,
+                                $dismIds,
+                                $recHist,
+                                $csCid,
+                                true,
+                                $currentState
+                            );
+                        }
+                    }
+                    $csStmt->closeCursor();
+                }
+            } catch (\Throwable $e) {
+                error_log('[MARS-KET] feature-flags company_state merge error: ' . $e->getMessage());
+            }
+
+            // Orden determinista por primer vuelo verificado para exclusivas EXC_01/EXC_03
+            $candidateCids = [];
+            foreach ($currentState['companies'] as $cCid => $cCo) {
+                if (!is_array($cCo)) continue;
+                if (isFeatureEnabledServer('medals', $currentState, $cCo, (string)$cCid)) {
+                    $earliestFt = PHP_INT_MAX;
+                    foreach (($cCo['flightTests'] ?? []) as $ftRow) {
+                        if (!is_array($ftRow) || empty($ftRow['verified'])) continue;
+                        $ts = parseMsTimestamp($ftRow['verifiedAt'] ?? $ftRow['timestamp'] ?? 0);
+                        if ($ts > 0 && $ts < $earliestFt) $earliestFt = $ts;
+                    }
+                    $candidateCids[] = ['cid' => (string)$cCid, 'ts' => $earliestFt];
+                }
+            }
+            usort($candidateCids, function ($a, $b) {
+                if ($a['ts'] !== $b['ts']) return $a['ts'] <=> $b['ts'];
+                return strcmp($a['cid'], $b['cid']);
+            });
+
+            $modifiedMedalCids = [];
+            foreach ($candidateCids as $cand) {
+                $tCid = $cand['cid'];
+                $evRes = evaluateAchievementsServer($pdo, $currentState, $tCid, 'RECALCULATE_MEDALS', ['isStudentActor' => false]);
+                $recalculatedCompanies++;
+                $unlockedTotal += count($evRes['unlocked'] ?? []);
+                foreach (($evRes['modifiedCompanyIds'] ?? []) as $mCid) {
+                    $modifiedMedalCids[(string)$mCid] = true;
+                }
+            }
+
+            if (!empty($modifiedMedalCids)) {
+                $coSyncStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :upd)");
+                foreach (array_keys($modifiedMedalCids) as $mCid) {
+                    if (isset($currentState['companies'][$mCid]) && is_array($currentState['companies'][$mCid])) {
+                        $coSyncStmt->execute([
+                            ':cid' => $mCid,
+                            ':data' => json_encode($currentState['companies'][$mCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                            ':ver' => (int)$currentState['version'],
+                            ':upd' => $nowMs
+                        ]);
+                    }
+                }
+            }
+        }
 
         $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
@@ -2485,6 +2584,9 @@ try {
             'success' => true,
             'ok' => true,
             'featureFlags' => $cleanFlags,
+            'medalsMinPhase' => $nextMedalsMinPhase,
+            'recalculatedCompanies' => $recalculatedCompanies,
+            'unlockedTotal' => $unlockedTotal,
             'version' => $currentState['version'],
             'configUpdatedAt' => $nowMs,
             'sharedUpdatedAt' => $nowMs
@@ -3025,6 +3127,45 @@ try {
                 'roleTips' => $cleanRoleTips,
                 'updatedAt' => $nowMs
             ];
+        }
+
+        if (array_key_exists('currentPhase', $patch)) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede cambiar la fase oficial activa.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $rawCurPh = $patch['currentPhase'] === null ? '' : strtoupper(trim((string)$patch['currentPhase']));
+            if ($rawCurPh === '' || $rawCurPh === 'AUTO') {
+                unset($currentState['config']['currentPhase']);
+            } elseif (in_array($rawCurPh, ['I', 'II', 'III', 'IV', 'V'], true)) {
+                $currentState['config']['currentPhase'] = $rawCurPh;
+            } else {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_PHASE', 'message' => 'Fase no válida (usa I–V o AUTO).'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['currentPhaseUpdatedAt'] = $nowMs;
+        }
+
+        if (array_key_exists('medalsMinPhase', $patch)) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede cambiar la fase de vigencia de medallas.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $rawMinPhCfg = strtoupper(trim((string)($patch['medalsMinPhase'] ?? 'II')));
+            if (!in_array($rawMinPhCfg, ['I', 'II', 'III', 'IV'], true)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_MEDALS_MIN_PHASE', 'message' => 'Fase de vigencia no válida (I–IV).'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['medalsMinPhase'] = $rawMinPhCfg;
+            $currentState['config']['medalsMinPhaseUpdatedAt'] = $nowMs;
         }
 
         $currentState['config']['updatedAt'] = $nowMs;
@@ -4005,9 +4146,15 @@ try {
                     recordLoginAttempt($pdo, $rlKey, $verified);
 
                     if ($verified) {
+                        $curLoginPh = null;
+                        try {
+                            $cfgCurPh = $pdo->query("SELECT COALESCE(json_extract(data, '$.config.currentPhase'), '') FROM state WHERE id = 'current'")->fetchColumn();
+                            $curLoginPh = getCurrentPhaseServer(['config' => ['currentPhase' => is_string($cfgCurPh) ? $cfgCurPh : '']]);
+                        } catch (\Throwable $e) {
+                            $curLoginPh = getCurrentPhaseServer([]);
+                        }
                         try {
                             $nowStr = date('c');
-                            $curLoginPh = getCurrentPhaseServer([]);
                             $statStmt = $pdo->prepare("
                                 UPDATE state
                                 SET data = json_set(
@@ -5447,11 +5594,19 @@ try {
                     $incCfg['contractWindows'] = $mergedCw;
                 }
 
-                // Protección exclusiva de Coordinación para config.featureFlags y config.leagueWeights
+                // Protección exclusiva de Coordinación para config.featureFlags, leagueWeights, currentPhase y medalsMinPhase
                 if (!$isCoord) {
                     if (isset($currCfg['featureFlags'])) $incCfg['featureFlags'] = $currCfg['featureFlags'];
                     if (isset($currCfg['featureFlagsUpdatedAt'])) $incCfg['featureFlagsUpdatedAt'] = $currCfg['featureFlagsUpdatedAt'];
                     if (isset($currCfg['leagueWeights'])) $incCfg['leagueWeights'] = $currCfg['leagueWeights'];
+                    if (array_key_exists('currentPhase', $currCfg)) $incCfg['currentPhase'] = $currCfg['currentPhase'];
+                    else unset($incCfg['currentPhase']);
+                    if (array_key_exists('currentPhaseUpdatedAt', $currCfg)) $incCfg['currentPhaseUpdatedAt'] = $currCfg['currentPhaseUpdatedAt'];
+                    else unset($incCfg['currentPhaseUpdatedAt']);
+                    if (array_key_exists('medalsMinPhase', $currCfg)) $incCfg['medalsMinPhase'] = $currCfg['medalsMinPhase'];
+                    else unset($incCfg['medalsMinPhase']);
+                    if (array_key_exists('medalsMinPhaseUpdatedAt', $currCfg)) $incCfg['medalsMinPhaseUpdatedAt'] = $currCfg['medalsMinPhaseUpdatedAt'];
+                    else unset($incCfg['medalsMinPhaseUpdatedAt']);
                 } else {
                     $srvFfUpd = (int)($currCfg['featureFlagsUpdatedAt'] ?? 0);
                     $incFfUpd = (int)($incCfg['featureFlagsUpdatedAt'] ?? 0);
@@ -5464,6 +5619,20 @@ try {
                     }
                     if (!is_array($incCfg['leagueWeights'] ?? null)) {
                         $incCfg['leagueWeights'] = is_array($currCfg['leagueWeights'] ?? null) ? $currCfg['leagueWeights'] : ['tech' => 25, 'econ' => 20, 'academic' => 20, 'brand' => 15, 'culture' => 20, 'sanctionCap' => 15];
+                    }
+                    $srvCpUpd = (int)($currCfg['currentPhaseUpdatedAt'] ?? 0);
+                    $incCpUpd = (int)($incCfg['currentPhaseUpdatedAt'] ?? 0);
+                    if ($srvCpUpd > 0 && $incCpUpd < $srvCpUpd) {
+                        if (array_key_exists('currentPhase', $currCfg)) $incCfg['currentPhase'] = $currCfg['currentPhase'];
+                        else unset($incCfg['currentPhase']);
+                        $incCfg['currentPhaseUpdatedAt'] = $srvCpUpd;
+                    }
+                    $srvMpUpd = (int)($currCfg['medalsMinPhaseUpdatedAt'] ?? 0);
+                    $incMpUpd = (int)($incCfg['medalsMinPhaseUpdatedAt'] ?? 0);
+                    if ($srvMpUpd > 0 && $incMpUpd < $srvMpUpd) {
+                        if (array_key_exists('medalsMinPhase', $currCfg)) $incCfg['medalsMinPhase'] = $currCfg['medalsMinPhase'];
+                        else unset($incCfg['medalsMinPhase']);
+                        $incCfg['medalsMinPhaseUpdatedAt'] = $srvMpUpd;
                     }
                 }
 
@@ -6242,12 +6411,30 @@ try {
                     }
                 }
             }
+            $syncUnlockedAchievements = [];
             if (!$isRestoreBackup) {
                 if (!$isTeacher && !empty($studentCoId)) {
                     $prevCoSnap = is_array($currentState['companies'][$studentCoId] ?? null) ? $currentState['companies'][$studentCoId] : [];
                     $nextCoSnap = is_array($payload['companies'][$studentCoId] ?? null) ? $payload['companies'][$studentCoId] : [];
                     $hasProductive = count((array)($nextCoSnap['flightTests'] ?? [])) > count((array)($prevCoSnap['flightTests'] ?? []))
-                        || count((array)($nextCoSnap['orders'] ?? [])) > count((array)($prevCoSnap['orders'] ?? []));
+                        || count((array)($nextCoSnap['orders'] ?? [])) > count((array)($prevCoSnap['orders'] ?? []))
+                        || count((array)($nextCoSnap['hojaTaller']['history'] ?? [])) > count((array)($prevCoSnap['hojaTaller']['history'] ?? []));
+                    if (!$hasProductive) {
+                        $prevVidByFtId = [];
+                        foreach (($prevCoSnap['flightTests'] ?? []) as $pFt) {
+                            if (is_array($pFt) && !empty($pFt['id'])) {
+                                $prevVidByFtId[(string)$pFt['id']] = trim((string)($pFt['videoUrl'] ?? ''));
+                            }
+                        }
+                        foreach (($nextCoSnap['flightTests'] ?? []) as $nFt) {
+                            if (!is_array($nFt) || empty($nFt['id'])) continue;
+                            $nVid = trim((string)($nFt['videoUrl'] ?? ''));
+                            if ($nVid !== '' && ($prevVidByFtId[(string)$nFt['id']] ?? '') === '') {
+                                $hasProductive = true;
+                                break;
+                            }
+                        }
+                    }
                     if (!$hasProductive) {
                         foreach (($nextCoSnap['deliverables'] ?? []) as $dkProd => $dvProd) {
                             if (!is_array($dvProd)) continue;
@@ -6263,6 +6450,7 @@ try {
                         'isStudentActor' => true,
                         'hasProductiveAction' => $hasProductive
                     ]);
+                    $syncUnlockedAchievements = $evResSync['unlocked'] ?? [];
                     foreach (($evResSync['modifiedCompanyIds'] ?? []) as $mCidSync) {
                         $dirtyCompanyIds[(string)$mCidSync] = true;
                     }
@@ -6433,7 +6621,8 @@ try {
                 'configUpdatedAt' => $savedCfgUpdated,
                 'sharedUpdatedAt' => $payload['sharedUpdatedAt'],
                 'serverTimeMs' => $nowMs,
-                'etag' => $savedETag
+                'etag' => $savedETag,
+                'unlockedAchievements' => $syncUnlockedAchievements
             ]);
             exit;
         }
@@ -10691,7 +10880,7 @@ try {
 
         $unlockedAchievements = [];
         $stolenAchievements = [];
-        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'RESOLVE_LAUNCH_LICENSE'];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'DOCENTE_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION'];
         $fullStateSaved = false;
 
         if (in_array($action, $evalTriggers, true)) {
