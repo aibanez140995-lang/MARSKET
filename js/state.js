@@ -2351,30 +2351,32 @@ const state = {
                 merged.config.scheduleBaselineVersion = maxBaseline;
             }
 
-            if (localCfgTime > serverCfgTime) {
+            if (this.user?.admin && localCfgTime > serverCfgTime) {
                 merged.config.deadlines = JSON.parse(JSON.stringify(localData.config.deadlines || merged.config.deadlines || {}));
                 merged.config.guidelines = JSON.parse(JSON.stringify(localData.config.guidelines || merged.config.guidelines || {}));
             }
 
-            // Fusión granular de deliverableSchedule conservando siempre los datos más recientes por entregable
+            // Fusión granular de deliverableSchedule (solo docentes/admin pueden aportar cambios locales; para alumnos el servidor es autoritativo)
             merged.config.deliverableSchedule = merged.config.deliverableSchedule || {};
             merged.config.deadlines = merged.config.deadlines || {};
-            const localSched = localData.config.deliverableSchedule || {};
-            for (const dKey in localSched) {
-                const lItem = localSched[dKey];
-                const sItem = merged.config.deliverableSchedule[dKey];
-                if (!sItem) {
-                    merged.config.deliverableSchedule[dKey] = JSON.parse(JSON.stringify(lItem));
-                    if (lItem?.deadline) merged.config.deadlines[dKey] = lItem.deadline;
-                } else {
-                    const lItemTime = Number(lItem?.updatedAt) || 0;
-                    const sItemTime = Number(sItem?.updatedAt) || 0;
-                    const useLocal = (lItemTime > sItemTime) || (lItemTime === 0 && sItemTime === 0 && localCfgTime > serverCfgTime);
-                    if (useLocal) {
+            if (this.user?.admin) {
+                const localSched = localData.config.deliverableSchedule || {};
+                for (const dKey in localSched) {
+                    const lItem = localSched[dKey];
+                    const sItem = merged.config.deliverableSchedule[dKey];
+                    if (!sItem) {
                         merged.config.deliverableSchedule[dKey] = JSON.parse(JSON.stringify(lItem));
                         if (lItem?.deadline) merged.config.deadlines[dKey] = lItem.deadline;
-                    } else if (sItem?.deadline) {
-                        merged.config.deadlines[dKey] = sItem.deadline;
+                    } else {
+                        const lItemTime = Number(lItem?.updatedAt) || 0;
+                        const sItemTime = Number(sItem?.updatedAt) || 0;
+                        const useLocal = (lItemTime > sItemTime) || (lItemTime === 0 && sItemTime === 0 && localCfgTime > serverCfgTime);
+                        if (useLocal) {
+                            merged.config.deliverableSchedule[dKey] = JSON.parse(JSON.stringify(lItem));
+                            if (lItem?.deadline) merged.config.deadlines[dKey] = lItem.deadline;
+                        } else if (sItem?.deadline) {
+                            merged.config.deadlines[dKey] = sItem.deadline;
+                        }
                     }
                 }
             }
@@ -4142,11 +4144,25 @@ const state = {
         const comp = co || (this.data?.companies?.[this.user?.coId]);
         if (comp?.unlockAllContracts === true) return false;
         const docObj = comp?.deliverables?.[docKey];
-        if (docObj && docObj.driveUrl) return false;
+        if (docObj && docObj.driveUrl) {
+            if (docKey !== 'hoja_taller_fyq' || docObj.status === 'SUBMITTED_TO_CEO' || docObj.status === 'DELIVERED_TO_TEACHER') {
+                return false;
+            }
+        }
         const sched = (this.data?.config?.deliverableSchedule && this.data.config.deliverableSchedule[docKey]) || {};
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docKey) || {};
-        const openDate = sched.openDate || def.defaultOpenDate;
+        if (sched.openDate) {
+            const explicitTime = new Date(sched.openDate).getTime();
+            if (!isNaN(explicitTime)) return Date.now() < explicitTime;
+        }
+        const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const manualPhase = String(this.data?.config?.currentPhase || '').trim().toUpperCase();
+        const docPhase = String(sched.phase || def.phase || 'I').toUpperCase();
+        if (phaseOrd[manualPhase] && phaseOrd[docPhase] && phaseOrd[docPhase] <= phaseOrd[manualPhase]) {
+            return false;
+        }
+        const openDate = def.defaultOpenDate;
         if (!openDate) return false;
         const openTime = new Date(openDate).getTime();
         if (isNaN(openTime)) return false;
@@ -4164,6 +4180,12 @@ const state = {
         const hasExplicitOpenDate = defs.some(d => Boolean(sched[d.key]?.openDate));
         if (defs.length > 0 && hasExplicitOpenDate) {
             return defs.some(d => !this.isDeliverableLocked(d.key, comp));
+        }
+
+        const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const manualPhase = String(this.data?.config?.currentPhase || '').trim().toUpperCase();
+        if (phaseOrd[manualPhase] && phaseOrd[phaseId] && phaseOrd[phaseId] <= phaseOrd[manualPhase]) {
+            return true;
         }
 
         const pDefs = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.131) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.132) ---
 
-const APP_VERSION = "2.0.131";
+const APP_VERSION = "2.0.132";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.132",
+      date: "2026-12-08",
+      title: "Candado Fase III / Hoja de Taller, Medallas al Iniciar Sesión (SEC_06/05/01) y Paridad Fase Manual",
+      highlights: [
+        { type: "FASE III & TALLER", text: "Corregido el desbloqueo prematuro de Fase III en Mis Entregables y en servidor cuando la Hoja de Taller (DOC_10) tiene borradores en canal Taller ⇄ I+D; impedida la resurrección de deliverableSchedule desde localStorage en alumnos y conectada la Fase Oficial Activa manual en cliente y servidor." },
+        { type: "MEDALLAS EN LOGIN", text: "Las medallas horarias SEC_06 (06:00–08:00), SEC_05 (20:00–23:59 o fin de semana) y SEC_01 (inicio de Fase II automático o manual) ahora se evalúan directamente al iniciar sesión del alumnado y cubren todas las acciones reales (carrito, BOM, taller, B2B, buzón, lectura de Órbita., contratos, marca y visados)." },
+        { type: "MODALES & SQLITE", text: "Sincronizada la cola de bienvenida/onboarding frente al modal celebratorio de medallas al entrar y cerrados explícitamente todos los cursores PDO en el login." }
+      ]
+    },
     {
       version: "2.0.131",
       date: "2026-12-08",

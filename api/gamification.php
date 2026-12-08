@@ -119,8 +119,8 @@ function getAchievementCatalogServer(): array {
         'SEC_02' => ['name' => 'Resiliencia Apolo 13', 'desc' => 'Conseguir 8 o más vuelos verificados acumulados (Fases II–III) con vídeos únicos en Google Drive.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'SEC_03' => ['name' => 'Broker de Wall Street', 'desc' => 'Completar una compra en el catálogo cuando el Índice Brent esté en su mínimo histórico de la fase.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
         'SEC_04' => ['name' => 'Equipo Sin Fisuras', 'desc' => 'Llegar al cierre de la Fase IV con 0 expedientes de conflicto o queja interna en Recursos Humanos.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
-        'SEC_05' => ['name' => 'Búho Orbital', 'desc' => 'Registrar una acción útil en la plataforma fuera del horario escolar (20:00–23:59 o fin de semana, hora servidor).', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
-        'SEC_06' => ['name' => 'A quien madruga, Dios le ayuda', 'desc' => 'Registrar una acción útil a primera hora de la mañana (06:00–08:00, hora servidor).', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null]
+        'SEC_05' => ['name' => 'Búho Orbital', 'desc' => 'Acceder o registrar una acción útil en la plataforma fuera del horario escolar (20:00–23:59 o fin de semana, hora servidor).', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'SEC_06' => ['name' => 'A quien madruga, Dios le ayuda', 'desc' => 'Acceder o registrar una acción útil a primera hora de la mañana (06:00–08:00, hora servidor).', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null]
     ];
     return $catalog;
 }
@@ -1217,8 +1217,16 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         }
     }
 
-    // 7. Ventanas horarias oficiales del servidor (Europe/Madrid) — solo acciones productivas reales
-    $studentUsefulTriggers = ['REGISTER_AI_PROMPT', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'SUBMIT_DELIVERABLE', 'UPDATE_MARKETING', 'SAVE_FLIGHT_TEST', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'RECORD_REAL_SPEND'];
+    // 7. Ventanas horarias oficiales del servidor (Europe/Madrid) — acceso de alumno o acciones productivas reales
+    $studentUsefulTriggers = [
+        'STUDENT_LOGIN', 'REGISTER_AI_PROMPT', 'REVIEW_AI_PROMPT', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER',
+        'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND',
+        'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SIGN_CONTRACT',
+        'UPDATE_MARKETING', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN',
+        'SAVE_FLIGHT_TEST', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE',
+        'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'REQUEST_SANCTION_WITHDRAWAL',
+        'REQUEST_AUX_ROLE', 'CLAIM_B2B_OFFER', 'SUBMIT_SUGGESTION', 'READ_ORBITA'
+    ];
     $isProductiveAction = in_array($triggerEvent, $studentUsefulTriggers, true)
         || ($triggerEvent === 'STATE_SYNC' && !empty($ctx['hasProductiveAction']));
     if (!empty($ctx['isStudentActor']) && $isProductiveAction) {
@@ -1324,6 +1332,11 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     if (isset($active['SEC_01']) && !isset($co['achievements']['SEC_01']) && $curPhaseOrd >= 2) {
         $f2StartStr = (string)($state['config']['phaseDeadlines']['II']['openDate'] ?? '2026-12-15T00:00:00+01:00');
         $f2StartMs = parseMsTimestamp($f2StartStr);
+        $manualCurPh = strtoupper(trim((string)($state['config']['currentPhase'] ?? '')));
+        $manualCurPhTs = (int)($state['config']['currentPhaseUpdatedAt'] ?? 0);
+        if ($manualCurPh === 'II' && $manualCurPhTs > 0 && ($f2StartMs <= 0 || $manualCurPhTs < $f2StartMs)) {
+            $f2StartMs = $manualCurPhTs;
+        }
         if ($f2StartMs > 0) {
             $f2EndMs = $f2StartMs + (48 * 3600 * 1000);
             $rolesLogin = is_array($co['loginStats']['roles'] ?? null) ? $co['loginStats']['roles'] : [];

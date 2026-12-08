@@ -2962,6 +2962,7 @@ const ui = {
     },
 
     maybeShowMedalUnlockModal() {
+        if (this._suppressAutoModalsDuringLogin) return;
         if (!state.user || state.user.admin || state.user.isVip || !state.user.coId) return;
         const ob = document.getElementById('onboarding-overlay');
         if (ob && !ob.classList.contains('hidden')) return;
@@ -4886,11 +4887,25 @@ const ui = {
         const comp = co || (state.data?.companies?.[state.user?.coId]);
         if (comp?.unlockAllContracts === true) return false;
         const docObj = comp?.deliverables?.[docKey];
-        if (docObj && docObj.driveUrl) return false;
+        if (docObj && docObj.driveUrl) {
+            if (docKey !== 'hoja_taller_fyq' || docObj.status === 'SUBMITTED_TO_CEO' || docObj.status === 'DELIVERED_TO_TEACHER') {
+                return false;
+            }
+        }
         const sched = (state.data?.config?.deliverableSchedule && state.data.config.deliverableSchedule[docKey]) || {};
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docKey) || {};
-        const openDate = sched.openDate || def.defaultOpenDate;
+        if (sched.openDate) {
+            const explicitTime = new Date(sched.openDate).getTime();
+            if (!isNaN(explicitTime)) return Date.now() < explicitTime;
+        }
+        const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const manualPhase = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
+        const docPhase = String(sched.phase || def.phase || 'I').toUpperCase();
+        if (phaseOrd[manualPhase] && phaseOrd[docPhase] && phaseOrd[docPhase] <= phaseOrd[manualPhase]) {
+            return false;
+        }
+        const openDate = def.defaultOpenDate;
         if (!openDate) return false;
         const openTime = new Date(openDate).getTime();
         if (isNaN(openTime)) return false;
@@ -4905,6 +4920,12 @@ const ui = {
         if (state.user?.admin) return true;
         const comp = co || (state.data?.companies?.[state.user?.coId]);
         if (comp?.unlockAllContracts === true) return true;
+
+        const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const manualPhase = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
+        if (phaseOrd[manualPhase] && phaseOrd[phaseId] && phaseOrd[phaseId] <= phaseOrd[manualPhase]) {
+            return true;
+        }
 
         const pDefs = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
         const pDef = pDefs[phaseId];

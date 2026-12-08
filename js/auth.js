@@ -106,6 +106,7 @@ const auth = (function() {
                 await state.fetchAdminCredentials().catch(e => console.warn("[AUTH] Error hidratando credenciales:", e));
             }
         } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {
+            if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = true;
             state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
             state.lastETag = null;
             state.lastCompanyETag = null;
@@ -171,9 +172,11 @@ const auth = (function() {
                 setTimeout(() => {
                     loginScreen.style.display = 'none';
                     loginScreen.classList.add('hidden');
+                    if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = false;
                     if (!userObj.isVip && typeof ui.showWelcomeModal === 'function') ui.showWelcomeModal();
                 }, 200);
             } else {
+                if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = false;
                 if (!userObj.isVip && typeof ui.showWelcomeModal === 'function') ui.showWelcomeModal();
             }
         }, 120);
