@@ -1223,7 +1223,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     // 7. Ventanas horarias oficiales del servidor (Europe/Madrid) — acceso de alumno o acciones productivas reales
     $studentUsefulTriggers = [
         'STUDENT_LOGIN', 'REGISTER_AI_PROMPT', 'REVIEW_AI_PROMPT', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER',
-        'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND',
+        'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_CART', 'UPDATE_BOM',
         'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'SIGN_CONTRACT',
         'UPDATE_MARKETING', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN',
         'SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL',

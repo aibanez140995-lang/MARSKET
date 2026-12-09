@@ -2915,22 +2915,57 @@ const ui = {
         }
     },
 
-    _markMedalsSeen(coId, role, co, items) {
+    _markMedalNotifsReadLocally(co, roleUpper, codes) {
+        if (!co || !roleUpper || !Array.isArray(codes) || codes.length === 0) return;
+        const codeSet = new Set(codes.map(c => String(c || '').toUpperCase()));
+        (co.notifications || []).forEach(nt => {
+            if (!nt || !nt.id) return;
+            const m = String(nt.id).match(/^NOTIF-MEDAL-([A-Z0-9]+_\d+)-/i);
+            if (m && codeSet.has(m[1].toUpperCase())) {
+                nt.readBy = nt.readBy || {};
+                nt.readBy[roleUpper] = true;
+                nt.updatedAt = Date.now();
+            }
+        });
+    },
+
+    _markMedalsSeen(coId, role, co, items, syncToServer = true) {
         if (!Array.isArray(items) || items.length === 0) return;
+        const roleUpper = String(role || 'role').toUpperCase();
+        const markedCodes = [];
         try {
-            if (typeof localStorage === 'undefined') return;
-            const key = this._getSeenMedalsKey(coId, role, co);
-            const map = this._readSeenMedalsMap(coId, role, co);
+            if (typeof localStorage !== 'undefined') {
+                const key = this._getSeenMedalsKey(coId, roleUpper, co);
+                const map = this._readSeenMedalsMap(coId, roleUpper, co);
+                items.forEach(it => {
+                    if (!it || !it.code) return;
+                    const ach = it.ach || {};
+                    map[it.code] = {
+                        count: Number(ach.count || it.count || 1),
+                        earnedAt: String(ach.earnedAt || '')
+                    };
+                });
+                localStorage.setItem(key, JSON.stringify(map));
+            }
+        } catch (e) {}
+        if (co) {
+            co.medalsSeenByRole = (co.medalsSeenByRole && typeof co.medalsSeenByRole === 'object' && !Array.isArray(co.medalsSeenByRole)) ? co.medalsSeenByRole : {};
+            co.medalsSeenByRole[roleUpper] = (co.medalsSeenByRole[roleUpper] && typeof co.medalsSeenByRole[roleUpper] === 'object') ? co.medalsSeenByRole[roleUpper] : {};
             items.forEach(it => {
                 if (!it || !it.code) return;
-                const ach = it.ach || {};
-                map[it.code] = {
-                    count: Number(ach.count || 1),
-                    earnedAt: String(ach.earnedAt || '')
-                };
+                const codeUp = String(it.code).toUpperCase();
+                const cnt = Math.max(1, Number(it.ach?.count || it.count || 1));
+                co.medalsSeenByRole[roleUpper][codeUp] = Math.max(Number(co.medalsSeenByRole[roleUpper][codeUp] || 0), cnt);
+                markedCodes.push(codeUp);
             });
-            localStorage.setItem(key, JSON.stringify(map));
-        } catch (e) {}
+            this._markMedalNotifsReadLocally(co, roleUpper, markedCodes);
+            if (typeof state !== 'undefined' && typeof state.saveLocalOnly === 'function') {
+                state.saveLocalOnly();
+            }
+        }
+        if (syncToServer && typeof state !== 'undefined' && state.user && !state.user.admin && !state.user.isVip && typeof state.markMedalsSeenAtomic === 'function') {
+            state.markMedalsSeenAtomic(coId, items);
+        }
     },
 
     getUnseenUnlockedMedals(co) {
@@ -2940,8 +2975,10 @@ const ui = {
             ? gamification.isFeatureEnabled('medals', state.data?.config, co, coId)
             : false;
         if (!medalsOn) return [];
+        const roleUpper = String(state.user.role || 'role').toUpperCase();
         const achs = (co.achievements && typeof co.achievements === 'object') ? co.achievements : {};
-        const seenMap = this._readSeenMedalsMap(coId, state.user.role || 'role', co);
+        const seenMap = this._readSeenMedalsMap(coId, roleUpper, co);
+        const srvSeenMap = (co.medalsSeenByRole && typeof co.medalsSeenByRole[roleUpper] === 'object') ? co.medalsSeenByRole[roleUpper] : {};
         const activeDefs = (typeof gamification !== 'undefined' && typeof gamification.getActiveAchievementsDef === 'function')
             ? gamification.getActiveAchievementsDef(state.data?.config, co, coId)
             : [];
@@ -2949,9 +2986,11 @@ const ui = {
         const unseen = [];
         Object.entries(achs).forEach(([code, ach]) => {
             if (!ach || typeof ach !== 'object' || !activeSet.has(code)) return;
-            const prev = seenMap[code];
+            const prevLocal = Number(seenMap[code]?.count || 0);
+            const prevSrv = Number(srvSeenMap[code] || 0);
+            const seenCount = Math.max(prevLocal, prevSrv);
             const curCount = Number(ach.count || 1);
-            if (!prev || curCount > Number(prev.count || 0)) {
+            if (seenCount < curCount) {
                 const def = (typeof gamification !== 'undefined' && gamification.getAchievementDef)
                     ? gamification.getAchievementDef(code)
                     : null;
@@ -2998,7 +3037,8 @@ const ui = {
         const entry = items[idx];
         const { code, ach, def } = entry;
         this._medalCelebrationQueue = { coId, items, idx };
-        this._markMedalsSeen(coId, state.user?.role || 'role', co, [entry]);
+        this._markMedalsSeen(coId, state.user?.role || 'role', co, [entry], true);
+        if (typeof this.updateBadges === 'function') this.updateBadges();
 
         const earnedStr = ach.earnedAt ? new Date(ach.earnedAt).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : 'Ahora mismo';
         const desc = ach.desc || def.desc || 'Logro oficial desbloqueado por tu startup.';
@@ -3023,6 +3063,7 @@ const ui = {
                 <p class="text-xs sm:text-sm text-slate-100 leading-relaxed bg-slate-900/90 border border-slate-700 p-3 rounded">${this.escapeHTML(desc)}</p>
                 ${bonusHtml}
                 <p class="text-[11px] font-mono text-slate-400">Desbloqueada: ${this.escapeHTML(earnedStr)}${Number(ach.count || 1) > 1 ? ` · Nivel ★${Number(ach.count)}` : ''}</p>
+                <p class="text-[11px] font-sans text-slate-400">Una vez cerrada esta notificación, la tendrás siempre guardada en la <strong>Vitrina</strong> (reverso de vuestra Carta Oficial).</p>
             </div>
         </div>`;
 
@@ -3569,7 +3610,7 @@ const ui = {
         const getPhaseFor = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
         const getDlDateFor = (d) => d ? (state.data.config?.deliverableSchedule?.[d.key]?.deadline || state.data.config?.deadlines?.[d.key] || d.defaultDate || null) : null;
         const getDlTs = (d) => {
-            if (typeof this.getDeliverableDeadlineTs === 'function') return this.getDeliverableDeadlineTs(d.key);
+            if (typeof this.getDeliverableDeadlineTs === 'function') return this.getDeliverableDeadlineTs(d);
             const rawDl = getDlDateFor(d) || '2099-12-31';
             return new Date(rawDl).getTime() || Number.MAX_SAFE_INTEGER;
         };
@@ -3593,6 +3634,9 @@ const ui = {
         const nextPending = pendingDocs[0];
         const dlDate = getDlDateFor(nextPending);
         let dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
+        const nextPendingDlTs = nextPending ? getDlTs(nextPending) : Number.MAX_SAFE_INTEGER;
+        const daysToNextPending = nextPending ? ((nextPendingDlTs - Date.now()) / 86400000) : Infinity;
+        const isUrgentDeliverable = Boolean(nextPending && Number.isFinite(daysToNextPending) && daysToNextPending < 7);
         const coName = co?.name || 'TU EMPRESA';
 
         let missionLabel = `Próximo Entregable (${effectiveRole.replace('_', ' ')})`;
@@ -3603,6 +3647,8 @@ const ui = {
 
         if (effectiveRole === 'CEO') {
             const sum = this.getCeoPendingSummary(co);
+            const urgentSubmittedCeoDef = sum.submittedCeoDefs.find(d => ((getDlTs(d) - Date.now()) / 86400000) < 7);
+            const ownUrgentCeoDef = pendingDocs.find(d => d.role === 'CEO' && ((getDlTs(d) - Date.now()) / 86400000) < 7);
             if (sum.unreadCrisis.length > 0) {
                 missionLabel = `Expediente AEE (${sum.unreadCrisis.length})`;
                 missionValue = '🚨 Atiende el expediente o aviso oficial de la AEE';
@@ -3616,6 +3662,20 @@ const ui = {
                 missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa (DOC_15)';
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Subsanar Ahora ➔';
+            } else if (urgentSubmittedCeoDef) {
+                const urgDl = getDlDateFor(urgentSubmittedCeoDef);
+                dlBadge = urgDl ? this.getDeadlineStatus(urgDl) : null;
+                missionLabel = 'Visado urgente (< 7 días)';
+                missionValue = `⏰ Visar: ${this.escapeHTML(urgentSubmittedCeoDef.shortName || urgentSubmittedCeoDef.name)}`;
+                directActionView = 'dashboard';
+                directActionLabel = '⚡ Visar Ahora ➔';
+            } else if (ownUrgentCeoDef) {
+                const ownDl = getDlDateFor(ownUrgentCeoDef);
+                dlBadge = ownDl ? this.getDeadlineStatus(ownDl) : null;
+                missionLabel = 'Entregable propio urgente (< 7 días)';
+                missionValue = `⏰ Entregar: ${this.escapeHTML(ownUrgentCeoDef.shortName || ownUrgentCeoDef.name)}`;
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Entregar ➔';
             } else if (sum.totalVisados > 0) {
                 const firstLabel = sum.submittedCeoDefs[0] ? (sum.submittedCeoDefs[0].shortName || sum.submittedCeoDefs[0].name) : (sum.pendingSlogan ? 'Eslogan y Logo (DOC_11)' : (sum.pendingMktActions.length ? 'Creatividad Marketing (DOC_12)' : 'Solicitud Material I+D (DOC_13)'));
                 missionLabel = `Visado CEO pendiente (${sum.totalVisados})`;
@@ -3666,8 +3726,13 @@ const ui = {
             const returnedSpecial = (co?.specialItemRequests || []).some(r => r && r.status === 'DEVUELTO_CEO');
             const cartCount = (co?.cart || []).length;
             const hasOrders = (co?.orders || []).length > 0;
-            if (returnedHoja) {
-                dlBadge = null;
+            if (isUrgentDeliverable && !(nextPending.key === 'hoja_taller_fyq' && returnedHoja)) {
+                missionLabel = 'Entregable prioritario (< 7 días)';
+                missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Ir a entregar ➔';
+            } else if (returnedHoja) {
+                if (!isUrgentDeliverable) dlBadge = null;
                 missionLabel = 'Hoja de Taller devuelta';
                 missionValue = '🔧 Corrige la Hoja de Taller en Taller';
                 directActionView = 'tech_workshop';
@@ -3717,7 +3782,20 @@ const ui = {
             const hojaPending = hoja && (hoja.status === 'EN_TALLER_OPERARIO' || hoja.status === 'CEO_REVISION');
             const approvedOrders = (co?.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
             const pendingAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
-            if (hojaPending) {
+            const canDeliverNextOps = Boolean(nextPending && !(nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO')));
+            if (isUrgentDeliverable && canDeliverNextOps) {
+                if (nextPending.key === 'hoja_taller_fyq' && hojaPending) {
+                    missionLabel = 'Hoja de Taller prioritaria (< 7 días)';
+                    missionValue = '⏰ Verifica el montaje en Taller Ensamble';
+                    directActionView = 'cart';
+                    directActionLabel = '⚡ Revisar Hoja ➔';
+                } else {
+                    missionLabel = 'Entregable prioritario (< 7 días)';
+                    missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
+                    directActionView = 'role_deliverables';
+                    directActionLabel = '⚡ Ir a entregar ➔';
+                }
+            } else if (hojaPending) {
                 dlBadge = null;
                 missionLabel = 'Hoja de Taller en tu turno';
                 missionValue = '🔧 Verifica el montaje en Taller Ensamble';
@@ -3735,7 +3813,7 @@ const ui = {
                 missionValue = `🤖 Audita ${pendingAi} ficha(s) de uso de IA`;
                 directActionView = 'ailog';
                 directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
-            } else if (nextPending && !(nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO'))) {
+            } else if (canDeliverNextOps) {
                 missionLabel = `Entregable (${nextPending.subject || 'MAT'})`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
                 directActionView = 'role_deliverables';
@@ -3763,7 +3841,12 @@ const ui = {
             const pendingB2BSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user?.coId && o.status === 'PENDIENTE_FINANZAS').length;
             const pendingMktPacks = (co?.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
             const totalFin = pendingOrders + pendingB2BSales + pendingMktPacks;
-            if (totalFin > 0) {
+            if (isUrgentDeliverable) {
+                missionLabel = 'Entregable prioritario (< 7 días)';
+                missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Ir a entregar ➔';
+            } else if (totalFin > 0) {
                 dlBadge = null;
                 missionLabel = `Autorizaciones pendientes (${totalFin})`;
                 missionValue = `💰 ${totalFin} solicitud(es) esperando tu visto bueno financiero`;
@@ -3791,7 +3874,12 @@ const ui = {
             const hasNewerMktAttempt = mktCamps.some(c => c && c.status !== 'DENEGADO' && Number(c.timestamp || c.updatedAt || 0) >= latestDeniedTs);
             const rejectedPack = deniedCamps.length > 0 && !hasNewerMktAttempt;
             const activeIncomplete = mktCamps.find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
-            if (returnedBrand) {
+            if (isUrgentDeliverable) {
+                missionLabel = 'Entregable prioritario (< 7 días)';
+                missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Ir a entregar ➔';
+            } else if (returnedBrand) {
                 dlBadge = null;
                 missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Slogan DOC_11 devuelto');
                 missionValue = 'Corrige el Slogan/Logo en DOC_11 y vuelve a enviarlo.';
@@ -5594,8 +5682,15 @@ const ui = {
     },
 
     closeModal() { 
-        const hadMedalQueue = Boolean(this._medalCelebrationQueue);
+        const medalQueueSnap = this._medalCelebrationQueue;
+        const hadMedalQueue = Boolean(medalQueueSnap);
         this._medalCelebrationQueue = null;
+        if (hadMedalQueue && Array.isArray(medalQueueSnap.items) && medalQueueSnap.items.length > 0 && state.user) {
+            const coModal = state.data?.companies?.[medalQueueSnap.coId || state.user.coId];
+            if (coModal && typeof this._markMedalsSeen === 'function') {
+                this._markMedalsSeen(medalQueueSnap.coId || state.user.coId, state.user.role || 'role', coModal, medalQueueSnap.items, true);
+            }
+        }
         this._pendingConfirmFn = null;
         if (typeof this._pendingConfirmCancelFn === 'function') {
             const cancelFn = this._pendingConfirmCancelFn;
@@ -5606,11 +5701,16 @@ const ui = {
         if(elOverlay) elOverlay.classList.add('hidden');
         const modalBox = document.querySelector('#modal-overlay > div');
         if (modalBox) {
-            modalBox.classList.remove('max-w-xl', 'max-w-2xl', 'max-w-3xl', 'max-w-4xl', 'max-w-5xl', 'max-w-6xl');
+            Array.from(modalBox.classList).forEach(cls => {
+                if (cls.startsWith('max-w-')) modalBox.classList.remove(cls);
+            });
             modalBox.classList.add('max-w-lg');
         }
         if (this._lastFocusedElement && typeof this._lastFocusedElement.focus === 'function') {
             this._lastFocusedElement.focus();
+        }
+        if (hadMedalQueue && typeof this.render === 'function') {
+            this.render();
         }
         if (!hadMedalQueue && state.user && !state.user.admin && !state.user.isVip) {
             setTimeout(() => {

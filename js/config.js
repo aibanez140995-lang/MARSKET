@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.137) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.138) ---
 
-const APP_VERSION = "2.0.137";
+const APP_VERSION = "2.0.138";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.138",
+      date: "2026-12-09",
+      title: "Prioridad de Entregables (< 7 Días), Medallas Vistas 1 Sola Vez y Carrito/BOM Atómicos",
+      highlights: [
+        { type: "HOY TE TOCA", text: "En los 5 roles (Técnico, Marketing, Finanzas, Operaciones e IA y CEO), cualquier entregable sin entregar a menos de 7 días de su fecha límite pasa automáticamente a prioridad n.º 1, por encima de carrito sin enviar, pedidos, prompts IA o trámites ordinarios." },
+        { type: "MEDALLAS", text: "Persistido el visto de medallas por rol también en servidor (MARK_MEDALS_SEEN) y preservado al cerrar sesión: al cerrar el modal o descartar el aviso, desaparecen ambos para no repetirse y queda accesible en la Vitrina detrás de la Carta Oficial." },
+        { type: "CARRITO & BOM", text: "Migradas las modificaciones del carrito (añadir, restar, borrar) y del BOM a cola atómica secuencial en servidor (UPDATE_CART / UPDATE_BOM) con reloj oficial de CDMON para evitar resurrecciones al volver a entrar." }
+      ]
+    },
     {
       version: "2.0.137",
       date: "2026-12-09",

@@ -1,7 +1,7 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
 - **Fecha:** 2026-12-09
-- **Estado:** Tanda 5 completada ✅ (`v2.0.135`) — Sin bugs pendientes abiertos
+- **Estado:** Tanda 6 completada ✅ (`v2.0.138`) — Sin bugs pendientes abiertos
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
 
 ---
@@ -11,6 +11,13 @@
 - **Alcance previsto:**
   1. Dividir `api/index.php` (~776 KB) en módulos de rutas por dominio (`company`, `orbita`, `config`, `contest`, `backups`) sin alterar contratos ni respuestas JSON.
   2. Trocear gradualmente `js/ui-docente-management.js` (~461 KB) y `js/state.js` (~431 KB) en archivos más pequeños y fáciles de mantener, pasando `npm run test:all` tras cada paso.
+
+---
+
+## Tanda 6 — Completada ✅ (`v2.0.138` · 2026-12-09)
+- [x] Mejora #1: Prioridad absoluta en «Hoy te toca» (`js/ui-core.js`) para entregables sin entregar a `< 7 días` en los 5 roles (Técnico, Marketing, Finanzas, Operaciones e IA y CEO)
+- [x] Mejora #2: Notificaciones de medalla vistas 1 sola vez por rol en servidor (`MARK_MEDALS_SEEN`, `medalsSeenByRole`) + `localStorage` preservado en `auth.logout()`, vinculando cierre del modal y descarte del banner `NOTIF-MEDAL-*`
+- [x] Bug #3: Persistencia atómica secuencial de carrito y BOM (`UPDATE_CART`, `UPDATE_BOM`, `syncCartAtomic`, `syncBomAtomic`) eliminando la resurrección al borrar y volver a entrar, y blindando `GENERIC_PATCH`
 
 ---
 

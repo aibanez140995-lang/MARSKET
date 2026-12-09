@@ -375,15 +375,32 @@ Object.assign(ui, {
         </div>`;
     },
 
+    _persistCartChange(co) {
+        const nowCartTs = Math.max(Date.now(), Number(co.cartUpdatedAt || 0) + 1);
+        co.cartUpdatedAt = nowCartTs;
+        co.updatedAt = nowCartTs;
+        state.saveLocalOnly();
+        try { if (typeof this.updateHUD === 'function') this.updateHUD(); } catch (e) {}
+        if (typeof state.syncCartAtomic === 'function') {
+            state.syncCartAtomic(state.user.coId);
+        } else {
+            state.save(state.user.coId);
+        }
+        const compassEl = typeof document !== 'undefined' ? document.getElementById('student-next-step-compass') : null;
+        if (compassEl && typeof this.renderNextStepCompass === 'function') {
+            compassEl.outerHTML = this.renderNextStepCompass(co);
+        }
+    },
+
     addToCart(itemId, qty = 1, fromModal = false) {
-        if (!state.user || this.getEffectiveRole() !== 'TECNICO') return;
+        if (!state.user) return;
         const co = state.data.companies[state.user.coId];
-        if (!co) return;
+        if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user?.admin)) return;
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
 
-        const itemDef = state.data.catalog.find(i => i.id === itemId);
+        const itemDef = state.data.catalog.find(i => String(i.id) === String(itemId));
         if(!itemDef) return;
         const addQty = Math.max(1, Math.min(100, parseInt(qty, 10) || 1));
         const effPrice = (typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice)
@@ -391,16 +408,14 @@ Object.assign(ui, {
             : Number(itemDef.price || 0);
 
         co.cart = co.cart || [];
-        const exist = co.cart.find(i => i.id === itemId);
+        const exist = co.cart.find(i => String(i.id) === String(itemId));
         if (exist) {
-            exist.qty = (Number(exist.qty) || 0) + addQty;
+            exist.qty = Math.min(100, (Number(exist.qty) || 0) + addQty);
             exist.price = effPrice;
         } else {
             co.cart.push({ ...itemDef, price: effPrice, qty: addQty });
         }
-        co.cartUpdatedAt = Date.now();
-
-        state.save(state.user.coId);
+        this._persistCartChange(co);
         const cartTotal = co.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
         const toggleBtn = document.getElementById('btn-cart-toggle');
         if (toggleBtn) toggleBtn.textContent = `🛒 Carrito (${co.cart.length} · ${cartTotal.toFixed(2)} €v)`;
@@ -447,8 +462,7 @@ Object.assign(ui, {
         const idx = co.cart.findIndex(i => String(i.id) === String(itemId));
         if (idx === -1) return;
         co.cart.splice(idx, 1);
-        co.cartUpdatedAt = Date.now();
-        state.save(state.user.coId);
+        this._persistCartChange(co);
 
         const row = document.querySelector(`[data-cart-item="${itemId}"]`);
         if (row) {
@@ -481,16 +495,17 @@ Object.assign(ui, {
     },
 
     removeFromCart(itemId) {
+        if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user?.admin)) return;
-        const idx = co.cart.findIndex(i => i.id === itemId);
+        co.cart = Array.isArray(co.cart) ? co.cart : [];
+        const idx = co.cart.findIndex(i => String(i.id) === String(itemId));
         if(idx > -1) {
             const unitPrice = Number(co.cart[idx].price) || 0;
             co.cart[idx].qty--;
             const remainingQty = co.cart[idx].qty;
             if(co.cart[idx].qty <= 0) co.cart.splice(idx, 1);
-            co.cartUpdatedAt = Date.now();
-            state.save(state.user.coId);
+            this._persistCartChange(co);
             // Localizar la fila en el DOM sin cerrar ni reabrir el modal
             const row = document.querySelector(`[data-cart-item="${itemId}"]`);
             if (row) {

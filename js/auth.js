@@ -709,10 +709,14 @@ const auth = (function() {
                 const savedFocusMode = localStorage.getItem('marsket_focus_mode');
                 const savedTextZoom = localStorage.getItem('marsket_text_zoom');
                 const savedPhaseAnns = {};
+                const savedSeenMedals = {};
                 for (let i = 0; i < localStorage.length; i++) {
                     const lk = localStorage.key(i);
-                    if (lk && lk.startsWith('marsket_seen_phase_ann_')) {
+                    if (!lk) continue;
+                    if (lk.startsWith('marsket_seen_phase_ann_')) {
                         savedPhaseAnns[lk] = localStorage.getItem(lk);
+                    } else if (lk.startsWith('marsket_seen_medals_')) {
+                        savedSeenMedals[lk] = localStorage.getItem(lk);
                     }
                 }
                 localStorage.clear();
@@ -722,6 +726,9 @@ const auth = (function() {
                 if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
                 Object.keys(savedPhaseAnns).forEach(lk => {
                     if (savedPhaseAnns[lk] !== null) localStorage.setItem(lk, savedPhaseAnns[lk]);
+                });
+                Object.keys(savedSeenMedals).forEach(lk => {
+                    if (savedSeenMedals[lk] !== null) localStorage.setItem(lk, savedSeenMedals[lk]);
                 });
             } catch(e) {}
             if (typeof state !== 'undefined') {

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.137
+// Versión: v2.0.138
 
 declare(strict_types=1);
 
@@ -918,6 +918,26 @@ function mergeCompanyArraysLWWServer(array $srvArr, array $incArr, array $tsKeys
     return array_values(array_merge(array_values($newFromInc), array_values($map), $noId));
 }
 
+function mergeMedalsSeenByRoleServer(array $a, array $b): array {
+    $out = [];
+    foreach ([$a, $b] as $src) {
+        foreach ($src as $roleKey => $codesMap) {
+            $rk = strtoupper(trim((string)$roleKey));
+            if ($rk === '' || !is_array($codesMap)) continue;
+            if (!isset($out[$rk])) $out[$rk] = [];
+            foreach ($codesMap as $mCode => $cnt) {
+                $mc = strtoupper(trim((string)$mCode));
+                if (!preg_match('/^[A-Z0-9]+_\d+$/', $mc)) continue;
+                $cVal = max(1, (int)$cnt);
+                if (!isset($out[$rk][$mc]) || $cVal > $out[$rk][$mc]) {
+                    $out[$rk][$mc] = $cVal;
+                }
+            }
+        }
+    }
+    return $out;
+}
+
 function reconcileCompanyFromStateToCompanyState(
     array $sCo,
     array $co,
@@ -1159,6 +1179,11 @@ function reconcileCompanyFromStateToCompanyState(
         $co['medalsCount'] = !empty($stateCtx)
             ? countActiveAchievementsForCompanyServer($stateCtx, $co, $cid)
             : count($co['achievements']);
+    }
+    $sSeenByRole = is_array($sCo['medalsSeenByRole'] ?? null) ? $sCo['medalsSeenByRole'] : [];
+    $lSeenByRole = is_array($co['medalsSeenByRole'] ?? null) ? $co['medalsSeenByRole'] : [];
+    if (!empty($sSeenByRole) || !empty($lSeenByRole)) {
+        $co['medalsSeenByRole'] = mergeMedalsSeenByRoleServer($sSeenByRole, $lSeenByRole);
     }
 
     // 11. Entregables (todas las claves + LWW + unión history) y Notas de prensa DOC_15
@@ -4839,10 +4864,11 @@ try {
                         foreach ([
                             'grades', 'sanctions', 'unlockAllContracts', 'initialBalance',
                             'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contractWindowOverrides',
-                            'achievements', 'achievementsRadar', 'medalsCount', 'aiPrompts', 'dividendHistory',
+                            'achievements', 'achievementsRadar', 'medalsCount', 'medalsSeenByRole', 'aiPrompts', 'dividendHistory',
                             'auxRoleDept', 'classGroup', 'isTestCompany', 'revokedSanctionIds', 'deletedLedgerTxIds',
                             'contracts', 'name', 'previousNames', 'nameUpdatedAt',
-                            'logo', 'logoUpdatedAt', 'slogan', 'brandStatus', 'brandUpdatedAt', 'mission', 'valueProposition'
+                            'logo', 'logoUpdatedAt', 'slogan', 'brandStatus', 'brandUpdatedAt', 'mission', 'valueProposition',
+                            'cart', 'cartUpdatedAt', 'bom', 'bomUpdatedAt'
                         ] as $docField) {
                             if (array_key_exists($docField, $otherCo)) {
                                 $incCo[$docField] = $otherCo[$docField];
@@ -4851,15 +4877,7 @@ try {
                             }
                         }
 
-                        // LWW de cart y bom para evitar que compañeros con pestaña atrasada resuciten carrito/BOM
-                        if ((int)($otherCo['cartUpdatedAt'] ?? 0) > (int)($incCo['cartUpdatedAt'] ?? 0) && isset($otherCo['cart'])) {
-                            $incCo['cart'] = $otherCo['cart'];
-                            $incCo['cartUpdatedAt'] = (int)$otherCo['cartUpdatedAt'];
-                        }
-                        if ((int)($otherCo['bomUpdatedAt'] ?? 0) > (int)($incCo['bomUpdatedAt'] ?? 0) && isset($otherCo['bom'])) {
-                            $incCo['bom'] = $otherCo['bom'];
-                            $incCo['bomUpdatedAt'] = (int)$otherCo['bomUpdatedAt'];
-                        }
+                        // cart y bom son 100% solo lectura para alumnos en POST /api/state (mutación atómica vía UPDATE_CART / UPDATE_BOM)
 
                         // Blindar auxRoleRequest: nunca auto-aprobar ni pisar uno ya APROBADO o activo
                         $srvAuxReq = is_array($otherCo['auxRoleRequest'] ?? null) ? $otherCo['auxRoleRequest'] : null;
@@ -5975,7 +5993,7 @@ try {
                         }
                         $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$isCoord) {
-                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'logoUpdatedAt', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
+                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'logoUpdatedAt', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'medalsSeenByRole', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
                                 if (array_key_exists($coordProtectedField, $sCo)) {
                                     $co[$coordProtectedField] = $sCo[$coordProtectedField];
                                 } else {
@@ -6198,6 +6216,11 @@ try {
                             if ((int)($sCo['cartUpdatedAt'] ?? 0) > (int)($co['cartUpdatedAt'] ?? 0) && isset($sCo['cart'])) {
                                 $co['cart'] = $sCo['cart'];
                                 $co['cartUpdatedAt'] = (int)$sCo['cartUpdatedAt'];
+                            }
+                            $sSeenC = is_array($sCo['medalsSeenByRole'] ?? null) ? $sCo['medalsSeenByRole'] : [];
+                            $iSeenC = is_array($co['medalsSeenByRole'] ?? null) ? $co['medalsSeenByRole'] : [];
+                            if (!empty($sSeenC) || !empty($iSeenC)) {
+                                $co['medalsSeenByRole'] = mergeMedalsSeenByRoleServer($sSeenC, $iSeenC);
                             }
                         }
                         // Unión LWW de inactivityReports (DOC_2) para no perder partes confidenciales en guardados docentes
@@ -9479,13 +9502,142 @@ try {
                 ];
                 break;
 
+            case 'UPDATE_CART':
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'TECNICO' || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo el Departamento Técnico (I+D) puede modificar el carrito.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $rawCartItems = is_array($inner['items'] ?? null) ? $inner['items'] : [];
+                if (count($rawCartItems) > 100) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'TOO_MANY_ITEMS', 'message' => 'Demasiadas líneas en el carrito.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $newCart = [];
+                if (count($rawCartItems) > 0) {
+                    $stRowCart = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
+                    $stateCart = ($stRowCart && !empty($stRowCart['data'])) ? json_decode($stRowCart['data'], true) : [];
+                    if (!is_array($stateCart)) $stateCart = [];
+                    $brentInfoCart = getEffectiveBrentMultiplierServer($stateCart, $co, $cid);
+                    $catByIdCart = [];
+                    foreach (($stateCart['catalog'] ?? []) as $catIt) {
+                        if (is_array($catIt) && isset($catIt['id'])) {
+                            $catByIdCart[(string)$catIt['id']] = $catIt;
+                        }
+                    }
+                    $qtyById = [];
+                    foreach ($rawCartItems as $rIt) {
+                        if (!is_array($rIt) || empty($rIt['id'])) continue;
+                        $itId = (string)$rIt['id'];
+                        $catDef = $catByIdCart[$itId] ?? null;
+                        if (!$catDef) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'CATALOG_ITEM_NOT_FOUND', 'message' => 'Artículo no encontrado en catálogo oficial: ' . $itId], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        if (!empty($catDef['exclusiveFor']) && (string)$catDef['exclusiveFor'] !== $cid) {
+                            rollbackQuietly($pdo);
+                            http_response_code(403);
+                            echo json_encode(['error' => 'FORBIDDEN_EXCLUSIVE_ITEM', 'message' => 'Material exclusivo de otra startup: ' . $itId], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $qAdd = max(1, min(100, (int)($rIt['qty'] ?? 1)));
+                        $qtyById[$itId] = min(100, ($qtyById[$itId] ?? 0) + $qAdd);
+                    }
+                    foreach ($qtyById as $itId => $qtySum) {
+                        $catDef = $catByIdCart[$itId];
+                        $unitPrice = getEffectiveCatalogPriceServer($catDef, $brentInfoCart);
+                        $itCopy = $catDef;
+                        $itCopy['qty'] = $qtySum;
+                        $itCopy['basePrice'] = (float)($catDef['price'] ?? $unitPrice);
+                        $itCopy['price'] = $unitPrice;
+                        $newCart[] = $itCopy;
+                    }
+                }
+                $co['cart'] = $newCart;
+                $co['cartUpdatedAt'] = max($now, (int)($co['cartUpdatedAt'] ?? 0) + 1);
+                break;
+
+            case 'UPDATE_BOM':
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'TECNICO' || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo el Departamento Técnico (I+D) puede modificar el BOM.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $rawBom = is_array($inner['bom'] ?? null) ? $inner['bom'] : [];
+                $cleanBom = [];
+                $seenBom = [];
+                foreach ($rawBom as $bk) {
+                    $bStr = trim((string)$bk);
+                    if ($bStr === '' || strlen($bStr) > 80 || isset($seenBom[$bStr])) continue;
+                    $seenBom[$bStr] = true;
+                    $cleanBom[] = $bStr;
+                    if (count($cleanBom) >= 200) break;
+                }
+                $co['bom'] = $cleanBom;
+                $co['bomUpdatedAt'] = max($now, (int)($co['bomUpdatedAt'] ?? 0) + 1);
+                break;
+
+            case 'MARK_MEDALS_SEEN':
+                if (!$isCoord && (!$isStudentOfCompany || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'No autorizado para registrar medallas vistas.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $roleKeySeen = $isCoord
+                    ? strtoupper(trim((string)($inner['role'] ?? '')))
+                    : strtoupper(trim((string)($auth['role'] ?? '')));
+                if ($roleKeySeen !== '' && preg_match('/^[A-Z0-9_]+$/', $roleKeySeen)) {
+                    $rawSeenItems = is_array($inner['items'] ?? null) ? array_slice($inner['items'], 0, 60) : [];
+                    $co['medalsSeenByRole'] = is_array($co['medalsSeenByRole'] ?? null) ? $co['medalsSeenByRole'] : [];
+                    $co['medalsSeenByRole'][$roleKeySeen] = is_array($co['medalsSeenByRole'][$roleKeySeen] ?? null) ? $co['medalsSeenByRole'][$roleKeySeen] : [];
+                    $markedMedalCodes = [];
+                    foreach ($rawSeenItems as $sIt) {
+                        $mCode = is_array($sIt) ? strtoupper(trim((string)($sIt['code'] ?? ''))) : strtoupper(trim((string)$sIt));
+                        if (!preg_match('/^[A-Z0-9]+_\d+$/', $mCode)) continue;
+                        $earnedCnt = max(1, (int)($co['achievements'][$mCode]['count'] ?? 1));
+                        $reqCnt = is_array($sIt) ? (int)($sIt['count'] ?? $earnedCnt) : $earnedCnt;
+                        $finalCnt = max((int)($co['medalsSeenByRole'][$roleKeySeen][$mCode] ?? 0), min($earnedCnt, max(1, $reqCnt)));
+                        $co['medalsSeenByRole'][$roleKeySeen][$mCode] = $finalCnt;
+                        $markedMedalCodes[$mCode] = true;
+                    }
+                    if (!empty($markedMedalCodes) && is_array($co['notifications'] ?? null)) {
+                        foreach ($co['notifications'] as &$ntRef) {
+                            if (!is_array($ntRef)) continue;
+                            $ntIdStr = (string)($ntRef['id'] ?? '');
+                            if (preg_match('/^NOTIF-MEDAL-([A-Z0-9]+_\d+)-/i', $ntIdStr, $mNotif)) {
+                                $nCode = strtoupper($mNotif[1]);
+                                if (isset($markedMedalCodes[$nCode])) {
+                                    $ntRef['readBy'] = is_array($ntRef['readBy'] ?? null) ? $ntRef['readBy'] : [];
+                                    $ntRef['readBy'][$roleKeySeen] = true;
+                                    $ntRef['updatedAt'] = $now;
+                                }
+                            }
+                        }
+                        unset($ntRef);
+                    }
+                }
+                break;
+
             case 'GENERIC_PATCH':
-                $allowed = ['cart', 'bom', 'executiveResolutions'];
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'CEO' || isset($inner['cart']) || isset($inner['bom']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Parche genérico restringido a Coordinación (usa acciones atómicas dedicadas).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $allowed = $isCoord ? ['cart', 'bom', 'executiveResolutions'] : ['executiveResolutions'];
                 foreach ($allowed as $k) {
                     if (isset($inner[$k])) {
                         $co[$k] = $inner[$k];
-                        if ($k === 'cart') $co['cartUpdatedAt'] = $now;
-                        if ($k === 'bom') $co['bomUpdatedAt'] = $now;
+                        if ($k === 'cart') $co['cartUpdatedAt'] = max($now, (int)($co['cartUpdatedAt'] ?? 0) + 1);
+                        if ($k === 'bom') $co['bomUpdatedAt'] = max($now, (int)($co['bomUpdatedAt'] ?? 0) + 1);
                     }
                 }
                 break;
@@ -11278,7 +11430,7 @@ try {
 
         $unlockedAchievements = [];
         $stolenAchievements = [];
-        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'DOCENTE_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_MARKETING', 'SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'REQUEST_AUX_ROLE'];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'DOCENTE_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_MARKETING', 'UPDATE_CART', 'UPDATE_BOM', 'SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'REQUEST_AUX_ROLE'];
         $fullStateSaved = false;
 
         if (in_array($action, $evalTriggers, true)) {
@@ -12744,6 +12896,7 @@ try {
         $coT['pressReleases'] = new \stdClass();
         $coT['achievements'] = new \stdClass();
         $coT['medalsCount'] = 0;
+        $coT['medalsSeenByRole'] = new \stdClass();
         $coT['achievementsRadar'] = [];
         unset($coT['cardMetrics'], $coT['launchLicense'], $coT['nameChangeRequest'], $coT['nameChangeStatus']);
         $coT['loginStats'] = ['totalLogins' => 0, 'roles' => new \stdClass()];

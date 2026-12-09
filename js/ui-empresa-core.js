@@ -266,6 +266,13 @@ Object.assign(ui, {
             }
             notif.updatedAt = Date.now();
         }
+        const medalMatch = String(id || '').match(/^NOTIF-MEDAL-([A-Z0-9]+_\d+)-/i);
+        if (medalMatch && typeof this._markMedalsSeen === 'function') {
+            const mCode = medalMatch[1].toUpperCase();
+            this._markMedalsSeen(state.user.coId, rawRole, co, [{ code: mCode, ach: co.achievements?.[mCode] || { count: 1 } }], true);
+            this.render();
+            return;
+        }
         co.updatedAt = Date.now();
         state.save(state.user.coId);
         this.render();
@@ -280,11 +287,17 @@ Object.assign(ui, {
         state.data.dismissedNotificationIds = state.data.dismissedNotificationIds || [];
         const rawRole = String(state.user.role || '').toUpperCase();
         const effectiveRole = String((typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : rawRole) || rawRole).toUpperCase();
+        const medalItemsDismiss = [];
         (co.notifications || []).forEach(n => {
             if (!n) return;
             const nRole = String(n.role || '').toUpperCase();
             const isForMe = (nRole === effectiveRole) || (nRole === rawRole) || (nRole === 'ALL') || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES');
             if (!isForMe) return;
+            const mMatch = String(n.id || '').match(/^NOTIF-MEDAL-([A-Z0-9]+_\d+)-/i);
+            if (mMatch && !(n.readBy && n.readBy[rawRole])) {
+                const mc = mMatch[1].toUpperCase();
+                medalItemsDismiss.push({ code: mc, ach: co.achievements?.[mc] || { count: 1 } });
+            }
             const auxDeptNorm = String(co.auxRoleDept || '').toUpperCase();
             const isSharedDeptWithAux = Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
             if (nRole === 'ALL' || isSharedDeptWithAux) {
@@ -301,6 +314,9 @@ Object.assign(ui, {
                 }
             }
         });
+        if (medalItemsDismiss.length > 0 && typeof this._markMedalsSeen === 'function') {
+            this._markMedalsSeen(state.user.coId, rawRole, co, medalItemsDismiss, true);
+        }
         co.updatedAt = Date.now();
         state.save(state.user.coId);
         this.notify("🧹 Todos los avisos han sido descartados.", "info");

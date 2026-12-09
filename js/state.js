@@ -1732,6 +1732,7 @@ const state = {
             co.bom = Array.isArray(co.bom) ? co.bom : [];
             co.bomUpdatedAt = Number(co.bomUpdatedAt) || 0;
             co.brandUpdatedAt = Number(co.brandUpdatedAt) || 0;
+            co.medalsSeenByRole = (co.medalsSeenByRole && typeof co.medalsSeenByRole === 'object' && !Array.isArray(co.medalsSeenByRole)) ? co.medalsSeenByRole : {};
             co.sponsorAwarded = co.sponsorAwarded || null;
             co.marketingCampaigns = Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : [];
             const mktTariffAdjMap = {
@@ -2296,6 +2297,9 @@ const state = {
             target.cartUpdatedAt = this._parseSafeTs(winner.cartUpdatedAt);
             target.bom = Array.isArray(winner.bom) ? JSON.parse(JSON.stringify(winner.bom)) : [];
             target.bomUpdatedAt = this._parseSafeTs(winner.bomUpdatedAt);
+            target.medalsSeenByRole = (winner.medalsSeenByRole && typeof winner.medalsSeenByRole === 'object' && !Array.isArray(winner.medalsSeenByRole))
+                ? JSON.parse(JSON.stringify(winner.medalsSeenByRole))
+                : {};
             target.deletedLedgerTxIds = Array.isArray(winner.deletedLedgerTxIds) ? winner.deletedLedgerTxIds.map(String) : [];
             target.deletedFlightTestIds = Array.isArray(winner.deletedFlightTestIds) ? winner.deletedFlightTestIds.map(String) : [];
             target.revokedSanctionIds = Array.isArray(winner.revokedSanctionIds) ? winner.revokedSanctionIds.map(String) : [];
@@ -2593,6 +2597,27 @@ const state = {
                     }
                 }
             });
+        };
+
+        const mergeMedalsSeenByRole = (a, b) => {
+            const out = {};
+            [a, b].forEach(src => {
+                if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+                Object.entries(src).forEach(([rk, codes]) => {
+                    const roleK = String(rk || '').toUpperCase().trim();
+                    if (!roleK || !codes || typeof codes !== 'object' || Array.isArray(codes)) return;
+                    if (!out[roleK]) out[roleK] = {};
+                    Object.entries(codes).forEach(([mc, cnt]) => {
+                        const codeK = String(mc || '').toUpperCase().trim();
+                        if (!codeK) return;
+                        const cVal = Math.max(1, Number(cnt) || 1);
+                        if (!out[roleK][codeK] || cVal > out[roleK][codeK]) {
+                            out[roleK][codeK] = cVal;
+                        }
+                    });
+                });
+            });
+            return out;
         };
 
         const reconcileBomAndCart = (targetCo, sCo, lCo, lTime, sTime) => {
@@ -2914,6 +2939,7 @@ const state = {
                             targetCo.contracts[ph] = JSON.parse(JSON.stringify(sC));
                         }
                     });
+                    targetCo.medalsSeenByRole = mergeMedalsSeenByRole(sCo.medalsSeenByRole, lCo.medalsSeenByRole);
                 }
             } else if (lCo && !sCo) {
                 merged.companies[k] = lCo;
@@ -3997,6 +4023,130 @@ const state = {
             this.isSyncing = false;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
         }
+    },
+
+    async _enqueueCompanyAtomicSync(queueKey, actionName, buildPayloadFn, onSuccessFn, targetCoId = null) {
+        const cid = targetCoId || this.user?.coId;
+        if (!cid || this.user?.isVip) return false;
+        this._atomicSyncQueues = this._atomicSyncQueues || {};
+        const q = this._atomicSyncQueues[queueKey] || (this._atomicSyncQueues[queueKey] = { running: false, pending: false });
+        q.pending = true;
+        if (q.running) return true;
+        q.running = true;
+        let lastOk = true;
+        try {
+            while (q.pending) {
+                q.pending = false;
+                const co = this.data?.companies?.[cid];
+                if (!co) break;
+                const payload = buildPayloadFn(co);
+                const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+                const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
+                if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+                    const tok = auth.getSessionToken();
+                    if (tok) headers['Authorization'] = `Bearer ${tok}`;
+                }
+                const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ action: actionName, payload })
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    this.isCloudOnline = true;
+                    this.consecutiveNetworkFailures = 0;
+                    if (this.isOfflineContained) this.setOfflineContainment(false);
+                    if (data.version) this.lastCompanyVersion = Number(data.version) || this.lastCompanyVersion;
+                    this.lastCompanyETag = res.headers.get('ETag') || data.etag || null;
+                    if (typeof onSuccessFn === 'function') onSuccessFn(co, data);
+                    this.saveLocalOnly();
+                    if (!q.pending) this._markUnsyncedDirty(false);
+                } else {
+                    lastOk = false;
+                    const errData = await res.json().catch(() => ({}));
+                    if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                        ui.notify(`⚠️ ${errData.message || errData.error || 'No se pudo sincronizar el cambio en servidor.'}`, 'error');
+                    }
+                    if (!q.pending && typeof this.fetchFromCloud === 'function') {
+                        await this.fetchFromCloud(true).catch(() => {});
+                    }
+                }
+            }
+        } catch (err) {
+            lastOk = false;
+            this._markUnsyncedDirty(true);
+            console.warn(`[ACTION] Error de red en ${actionName}:`, err);
+        } finally {
+            q.running = false;
+        }
+        return lastOk;
+    },
+
+    syncCartAtomic(targetCoId = null) {
+        return this._enqueueCompanyAtomicSync(
+            'cart',
+            'UPDATE_CART',
+            (co) => ({
+                items: (Array.isArray(co.cart) ? co.cart : []).map(it => ({
+                    id: it.id,
+                    qty: Math.max(1, Number(it.qty) || 1)
+                }))
+            }),
+            (co, data) => {
+                if (data?.updatedAt) {
+                    co.cartUpdatedAt = Math.max(Number(co.cartUpdatedAt || 0), Number(data.updatedAt) || 0);
+                    co.updatedAt = Math.max(Number(co.updatedAt || 0), Number(data.updatedAt) || 0);
+                }
+            },
+            targetCoId
+        );
+    },
+
+    syncBomAtomic(targetCoId = null) {
+        return this._enqueueCompanyAtomicSync(
+            'bom',
+            'UPDATE_BOM',
+            (co) => ({
+                bom: Array.isArray(co.bom) ? [...co.bom] : []
+            }),
+            (co, data) => {
+                if (data?.updatedAt) {
+                    co.bomUpdatedAt = Math.max(Number(co.bomUpdatedAt || 0), Number(data.updatedAt) || 0);
+                    co.updatedAt = Math.max(Number(co.updatedAt || 0), Number(data.updatedAt) || 0);
+                }
+            },
+            targetCoId
+        );
+    },
+
+    async markMedalsSeenAtomic(targetCoId = null, items = []) {
+        const cid = targetCoId || this.user?.coId;
+        if (!cid || !this.user || this.user.admin || this.user.isVip || !Array.isArray(items) || items.length === 0) return false;
+        const cleanItems = items
+            .filter(it => it && it.code)
+            .map(it => ({ code: String(it.code).toUpperCase(), count: Math.max(1, Number(it.ach?.count || it.count || 1)) }));
+        if (cleanItems.length === 0) return false;
+        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const tok = auth.getSessionToken();
+            if (tok) headers['Authorization'] = `Bearer ${tok}`;
+        }
+        try {
+            const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ action: 'MARK_MEDALS_SEEN', payload: { items: cleanItems } })
+            });
+            if (res.ok) {
+                const data = await res.json().catch(() => ({}));
+                if (data.version) this.lastCompanyVersion = Number(data.version) || this.lastCompanyVersion;
+                this.lastCompanyETag = res.headers.get('ETag') || data.etag || null;
+                this.saveLocalOnly();
+                return true;
+            }
+        } catch (e) {}
+        return false;
     },
 
     async executeB2BAction(actionName, payload = {}) {

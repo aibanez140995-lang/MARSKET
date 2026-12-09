@@ -201,3 +201,134 @@ test('mergeData conserva brandApproval con timestamp monotónico más reciente',
     assert.equal(merged.companies.co_a1.brandApproval.status, 'PENDIENTE');
     assert.equal(merged.companies.co_a1.brandUpdatedAt, 3000);
 });
+
+test('getStudentNextStep prioriza entregables a < 7 días en los 5 roles sobre carrito, packs y trámites', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    const in3DaysIso = new Date(Date.now() + 3 * 86400000).toISOString();
+    const in20DaysIso = new Date(Date.now() + 20 * 86400000).toISOString();
+    const pastOpenIso = new Date(Date.now() - 10 * 86400000).toISOString();
+
+    state.data.config = {
+        currentPhase: 'I',
+        deliverableSchedule: {
+            preliminaryReport: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
+            budgetInitial: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
+            brandIdentity_dec: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
+            decisionDiary_dec: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
+            lenPressRelease: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
+            goniometerEvidence: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso }
+        },
+        deadlines: {
+            preliminaryReport: in3DaysIso,
+            budgetInitial: in3DaysIso,
+            brandIdentity_dec: in3DaysIso,
+            decisionDiary_dec: in3DaysIso,
+            lenPressRelease: in3DaysIso,
+            goniometerEvidence: in3DaysIso
+        }
+    };
+
+    const co = {
+        id: 'co_prio',
+        name: 'PrioTech',
+        cart: [{ id: 'O03', name: 'Punta', qty: 1, price: 75 }],
+        orders: [{ id: 'ORD-1', status: 'PENDIENTE_FINANZAS', total: 75, items: [] }],
+        aiPrompts: [{ id: 'AI-1', status: 'PENDIENTE_VALIDACION' }],
+        marketingCampaigns: [{ id: 'CMP-1', status: 'PENDIENTE_FINANZAS', totalActions: 3, executedActions: [] }],
+        deliverables: {}
+    };
+
+    // 1. Técnico con carrito pendiente pero entregable < 7 días -> prioriza entregable
+    state.user = { admin: false, coId: 'co_prio', role: 'TECNICO' };
+    let step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'role_deliverables');
+    assert.equal(step.missionLabel.includes('< 7 días'), true);
+
+    // 2. Finanzas con órdenes pendientes pero entregable < 7 días -> prioriza entregable
+    state.user = { admin: false, coId: 'co_prio', role: 'FINANZAS' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'role_deliverables');
+
+    // 3. Marketing sin DOC_11 pero entregable < 7 días -> prioriza entregable
+    state.user = { admin: false, coId: 'co_prio', role: 'MARKETING' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'role_deliverables');
+
+    // 4. Operaciones con AI pendiente pero entregable < 7 días -> prioriza entregable
+    state.user = { admin: false, coId: 'co_prio', role: 'OPERACIONES_IA' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'role_deliverables');
+
+    // 5. CEO con entregable propio < 7 días y trámite de marca -> prioriza entregable propio sobre trámite ordinario
+    co.brandApproval = { status: 'PENDIENTE_CEO', driveUrl: 'https://docs.google.com/document/d/1abc' };
+    state.user = { admin: false, coId: 'co_prio', role: 'CEO' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'role_deliverables');
+
+    // 6. Si el entregable está a > 7 días (20 días), Técnico vuelve a priorizar el carrito sin enviar
+    state.data.config.deliverableSchedule.preliminaryReport.deadline = in20DaysIso;
+    state.data.config.deadlines.preliminaryReport = in20DaysIso;
+    state.user = { admin: false, coId: 'co_prio', role: 'TECNICO' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'market');
+});
+
+test('getUnseenUnlockedMedals respeta medalsSeenByRole del servidor aunque localStorage esté vacío', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { admin: false, coId: 'co_med', role: 'MARKETING' };
+    state.data.config = { featureFlags: { medals: 'all' } };
+    const co = {
+        id: 'co_med',
+        achievements: {
+            MKT_01: { count: 1, earnedAt: '2026-12-09T10:00:00Z' }
+        },
+        medalsSeenByRole: {
+            MARKETING: { MKT_01: 1 }
+        }
+    };
+    assert.equal(ui.getUnseenUnlockedMedals(co).length, 0);
+
+    // Si la medalla sube a nivel 2, vuelve a mostrarse 1 vez para ese rol
+    co.achievements.MKT_01.count = 2;
+    const unseen = ui.getUnseenUnlockedMedals(co);
+    assert.equal(unseen.length, 1);
+    assert.equal(unseen[0].code, 'MKT_01');
+});
+
+test('mergeData conserva carrito vaciado con cartUpdatedAt mayor y fusiona medalsSeenByRole', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    state.user = { admin: false, coId: 'co_cart', role: 'TECNICO' };
+
+    const serverData = {
+        config: { updatedAt: 1000 },
+        companies: {
+            co_cart: {
+                id: 'co_cart',
+                updatedAt: 5000,
+                cartUpdatedAt: 5000,
+                cart: [],
+                medalsSeenByRole: { CEO: { CEO_01: 1 } }
+            }
+        }
+    };
+    const localData = {
+        config: { updatedAt: 1000 },
+        companies: {
+            co_cart: {
+                id: 'co_cart',
+                updatedAt: 4000,
+                cartUpdatedAt: 4000,
+                cart: [{ id: 'O03', qty: 1, price: 75 }],
+                medalsSeenByRole: { TECNICO: { TEC_01: 1 }, CEO: { CEO_01: 2 } }
+            }
+        }
+    };
+    const merged = state.mergeData(serverData, localData);
+    assert.equal(merged.companies.co_cart.cart.length, 0);
+    assert.equal(merged.companies.co_cart.cartUpdatedAt, 5000);
+    assert.equal(merged.companies.co_cart.medalsSeenByRole.TECNICO.TEC_01, 1);
+    assert.equal(merged.companies.co_cart.medalsSeenByRole.CEO.CEO_01, 2);
+});

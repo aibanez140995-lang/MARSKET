@@ -162,7 +162,21 @@ test('Contratos DOC_11 en servidor: acciones atómicas de marca, $evalTriggers, 
 
     const usefulMatch = phpGam.match(/\$studentUsefulTriggers\s*=\s*\[([^\]]+)\]/);
     assert.ok(usefulMatch, 'Debe existir $studentUsefulTriggers en api/gamification.php');
-    for (const trig of ['SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL']) {
+    for (const trig of ['SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL', 'UPDATE_CART', 'UPDATE_BOM']) {
         assert.equal(usefulMatch[1].includes(`'${trig}'`), true, `Falta ${trig} en $studentUsefulTriggers`);
     }
+});
+
+test('Contratos Tanda 6 en servidor: UPDATE_CART, UPDATE_BOM, MARK_MEDALS_SEEN y blindaje GENERIC_PATCH', () => {
+    const phpIndex = fs.readFileSync(path.join(ROOT_DIR, 'api/index.php'), 'utf8');
+    for (const act of [
+        "case 'UPDATE_CART':",
+        "case 'UPDATE_BOM':",
+        "case 'MARK_MEDALS_SEEN':"
+    ]) {
+        assert.equal(phpIndex.includes(act), true, `Falta ${act} en api/index.php`);
+    }
+    assert.equal(phpIndex.includes("mergeMedalsSeenByRoleServer"), true, 'Debe existir mergeMedalsSeenByRoleServer');
+    assert.equal(phpIndex.includes("\$coT['medalsSeenByRole'] = new \\stdClass();"), true, 'resetTestCompany debe limpiar medalsSeenByRole');
+    assert.equal(phpIndex.includes("if (!\$isCoord && (!\$isStudentOfCompany || \$effectiveRole !== 'CEO' || isset(\$inner['cart']) || isset(\$inner['bom'])))"), true, 'GENERIC_PATCH debe restringir cart/bom a COORD_*');
 });

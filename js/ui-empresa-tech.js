@@ -1021,8 +1021,15 @@ Object.assign(ui, {
         } else {
             co.bom = co.bom.filter(k => k !== itemKey);
         }
-        co.bomUpdatedAt = Date.now();
-        state.save(state.user.coId);
+        const nowBomTs = Math.max(Date.now(), Number(co.bomUpdatedAt || 0) + 1);
+        co.bomUpdatedAt = nowBomTs;
+        co.updatedAt = nowBomTs;
+        state.saveLocalOnly();
+        if (typeof state.syncBomAtomic === 'function') {
+            state.syncBomAtomic(state.user.coId);
+        } else {
+            state.save(state.user.coId);
+        }
         this.render();
     },
 
@@ -1244,7 +1251,7 @@ Object.assign(ui, {
         const itemKey = `${orderId}-${targetIdx}`;
         if (sellQty === totalQty) {
             co.bom = (co.bom || []).filter(k => k !== itemKey);
-            co.bomUpdatedAt = Date.now();
+            co.bomUpdatedAt = Math.max(Date.now(), Number(co.bomUpdatedAt || 0) + 1);
         }
         targetItem.b2bStatus = 'PENDIENTE_FINANZAS';
         targetItem.b2bProposedPrice = price;
@@ -1289,6 +1296,9 @@ Object.assign(ui, {
         ord.updatedAt = nowSell;
         co.updatedAt = nowSell;
         state.save(state.user.coId);
+        if (sellQty === totalQty && typeof state.syncBomAtomic === 'function') {
+            state.syncBomAtomic(state.user.coId);
+        }
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.closeModal();
         this.notify(`✅ Propuesta de venta de "${targetItem.name}" (x${sellQty}) enviada a Finanzas por ${price.toFixed(2)} €v.`, "success");
