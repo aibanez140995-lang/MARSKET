@@ -1598,7 +1598,7 @@ Object.assign(ui, {
         const formatBlockDetail = (b) => {
             const d = b.detail || {};
             if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}`;
-            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 1} · Sponsor: ${d.sponsorTier || 'Ninguno'}`;
+            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 1} · Sponsor: ${d.sponsorTier || 'Ninguno'}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : ''}`;
             if (b.key === 'acad') {
                 const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => `${k}: ${Number(v).toFixed(1)}`).join(' · ');
                 return `Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;

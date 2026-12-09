@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.138) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.139) ---
 
-const APP_VERSION = "2.0.138";
+const APP_VERSION = "2.0.139";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.139",
+      date: "2026-12-09",
+      title: "Calibración de Cartas y Liga IGE (Altura 65%/50%, Liquidez tras 1.ª Compra y Medallas Activas)",
+      highlights: [
+        { type: "TÉCNICO (IGE Y CARTA)", text: "Recalibrado el bloque Técnico del IGE a 65 % Altura / 35 % Eficiencia E (16,25 + 8,75 pts) y la barra operativa TEC de la carta a 50 % Altura / 30 % Eficiencia E / 20 % vuelos con vídeo." },
+        { type: "FINANZAS Y LIQUIDEZ", text: "El indicador de liquidez en el IGE y en la barra FIN se activa únicamente tras aprobar/completar la primera compra (catálogo B2C o comprador B2B), evitando puntos iniciales gratuitos y mostrándolo en el Desglose IGE de Coordinación." },
+        { type: "MEDALLAS DE ROL", text: "El bono departamental (+3 pts) filtra ahora únicamente por las medallas activas para esa empresa, manteniendo coherencia exacta con el contador X/N de la carta." }
+      ]
+    },
     {
       version: "2.0.138",
       date: "2026-12-09",

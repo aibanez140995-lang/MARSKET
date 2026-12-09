@@ -1570,8 +1570,9 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         }
     }
 
-    // 3. Operaciones B2B completadas por empresa
+    // 3. Operaciones B2B completadas por empresa (y compradores B2B completados)
     $b2bCountByCo = [];
+    $b2bBuyerCountByCo = [];
     foreach (($state['b2bContracts'] ?? []) as $bc) {
         if (!is_array($bc)) continue;
         $st = strtoupper((string)($bc['status'] ?? ''));
@@ -1579,7 +1580,10 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $seller = (string)($bc['sellerCoId'] ?? '');
         $buyer = (string)($bc['buyerCoId'] ?? '');
         if ($seller !== '') $b2bCountByCo[$seller] = ($b2bCountByCo[$seller] ?? 0) + 1;
-        if ($buyer !== '' && $buyer !== $seller) $b2bCountByCo[$buyer] = ($b2bCountByCo[$buyer] ?? 0) + 1;
+        if ($buyer !== '') {
+            if ($buyer !== $seller) $b2bCountByCo[$buyer] = ($b2bCountByCo[$buyer] ?? 0) + 1;
+            $b2bBuyerCountByCo[$buyer] = ($b2bBuyerCountByCo[$buyer] ?? 0) + 1;
+        }
     }
 
     // 4. Noticias publicadas en Órbita vinculadas por empresa
@@ -1618,7 +1622,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $fs = $flightStatsByCo[$cidStr] ?? ['bestE' => 0.0, 'maxH' => 0.0, 'verifiedVideoCount' => 0];
         $eRatio = ($promoMaxE > 0.0) ? min(1.0, $fs['bestE'] / $promoMaxE) : 0.0;
         $hRatio = ($promoMaxH > 0.0) ? min(1.0, $fs['maxH'] / $promoMaxH) : 0.0;
-        $techRatio = (0.60 * $eRatio) + (0.40 * $hRatio); // 15/25 = 0.60, 10/25 = 0.40
+        $techRatio = (0.65 * $hRatio) + (0.35 * $eRatio); // 16.25/25 = 0.65 Altura, 8.75/25 = 0.35 E
 
         // --- Económico ---
         $completedContracts = 0;
@@ -1639,7 +1643,18 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $spKey = strtoupper(trim((string)($co['sponsorAwarded'] ?? ($co['sponsorData']['tier'] ?? ''))));
         $sponsorRatio = ($sponsorPtsMap[$spKey] ?? 0.0) / 100.0;
         $bal = (float)($co['balance'] ?? 0);
-        $liquidityRatio = min(1.0, max(0.0, $bal) / 1000.0);
+        $hasFirstPurchase = ($b2bBuyerCountByCo[$cidStr] ?? 0) > 0;
+        if (!$hasFirstPurchase) {
+            foreach (($co['orders'] ?? []) as $ordCheck) {
+                if (!is_array($ordCheck)) continue;
+                $oSt = strtoupper((string)($ordCheck['status'] ?? ''));
+                if (in_array($oSt, ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO', 'APROBADO', 'COMPLETADO'], true)) {
+                    $hasFirstPurchase = true;
+                    break;
+                }
+            }
+        }
+        $liquidityRatio = $hasFirstPurchase ? min(1.0, max(0.0, $bal) / 1000.0) : 0.0;
         $econRatio = (0.40 * $contractsRatio) + (0.35 * $sponsorRatio) + (0.25 * $liquidityRatio); // 8/20, 7/20, 5/20
 
         // --- Académico ---
@@ -1771,6 +1786,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $roleMedals = ['CEO' => 0, 'TEC' => 0, 'FIN' => 0, 'OPS' => 0, 'MKT' => 0];
         if ($medalsOn) {
             foreach (array_keys((array)($co['achievements'] ?? [])) as $mCode) {
+                if (!isset($activeDef[$mCode])) continue;
                 $rbd = $achCatalog[$mCode]['roleBonusDept'] ?? null;
                 if ($rbd !== null && isset($roleMedals[$rbd])) {
                     $roleMedals[$rbd]++;
@@ -1803,7 +1819,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             : 0.0;
         $opMerits = [
             'CEO' => (0.40 * $punctualityRatio) + (0.40 * $contractsRatio) + $ceoCleanBonus,
-            'TEC' => (0.50 * $eRatio) + (0.30 * $hRatio) + (0.20 * min(1.0, $fs['verifiedVideoCount'] / 3.0)),
+            'TEC' => (0.50 * $hRatio) + (0.30 * $eRatio) + (0.20 * min(1.0, $fs['verifiedVideoCount'] / 3.0)),
             'FIN' => (0.45 * $sponsorRatio) + (0.35 * $liquidityRatio) + (0.20 * $ordersRatio),
             'OPS' => (0.45 * $aiRatio) + (0.35 * $ordersRatio) + (0.20 * $b2bRatio),
             'MKT' => (0.50 * $mktActionRatio) + (0.30 * $orbitaPubRatio) + (0.20 * $orbitaReadsRatio)
@@ -1915,6 +1931,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                         'sponsorTier' => $spKey,
                         'sponsorRatio' => round($sponsorRatio, 4),
                         'liquidityRatio' => round($liquidityRatio, 4),
+                        'hasFirstPurchase' => $hasFirstPurchase,
                         'contractsRatio' => round($contractsRatio, 4)
                     ]
                 ],
