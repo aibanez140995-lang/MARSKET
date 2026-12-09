@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.134
+// Versión: v2.0.135
 
 declare(strict_types=1);
 
@@ -9109,22 +9109,37 @@ try {
                 if (empty($auth['isCoordinator'])) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
-                    echo json_encode(['error' => 'UNAUTHORIZED_ROLE', 'message' => 'Solo Coordinación puede validar marcas.']);
+                    echo json_encode(['error' => 'UNAUTHORIZED_ROLE', 'message' => 'Solo Coordinación puede validar marcas.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $approved = !empty($inner['approved']);
-                $co['brandUpdatedAt'] = $now;
+                $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+                $brandTs = max($now, $prevBrandTs + 1);
+                $co['brandUpdatedAt'] = $brandTs;
                 if ($approved) {
                     $incSlogan = trim((string)($inner['officialSlogan'] ?? ''));
                     $pendingSl = trim((string)($co['pendingSlogan'] ?? ($co['brandApproval']['pendingSlogan'] ?? '')));
                     $currSlogan = trim((string)($co['slogan'] ?? ''));
-                    $co['slogan'] = $incSlogan !== '' ? $incSlogan : ($pendingSl !== '' ? $pendingSl : $currSlogan);
+                    $nextSlogan = $incSlogan !== '' ? $incSlogan : ($pendingSl !== '' ? $pendingSl : $currSlogan);
+                    $hasPendingLogo = !empty($co['brandApproval']['pendingLogo']);
+                    if ($nextSlogan === '' && !$hasPendingLogo && empty($inner['logo'])) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'SLOGAN_REQUIRED', 'message' => 'Debes escribir o confirmar el slogan oficial aprobado.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $co['slogan'] = $nextSlogan;
                     if (array_key_exists('logo', $inner) && $inner['logo']) {
-                        $co['logo'] = $inner['logo'];
-                        $co['logoUpdatedAt'] = $now;
-                    } elseif (!empty($co['brandApproval']['pendingLogo'])) {
+                        $logoIn = trim((string)$inner['logo']);
+                        $isMediaIn = (bool)preg_match('#^/?api/media/[a-f0-9]{16,40}\.(webp|jpg|jpeg|png|gif)$#i', $logoIn);
+                        $isHttpsIn = (bool)preg_match('/^https:\/\/\S+$/i', $logoIn);
+                        if ($isMediaIn || $isHttpsIn) {
+                            $co['logo'] = $logoIn;
+                            $co['logoUpdatedAt'] = $brandTs;
+                        }
+                    } elseif ($hasPendingLogo) {
                         $co['logo'] = $co['brandApproval']['pendingLogo'];
-                        $co['logoUpdatedAt'] = $now;
+                        $co['logoUpdatedAt'] = $brandTs;
                     }
                     $co['mission'] = $co['pendingMission'] ?? ($co['valueProposition'] ?? ($co['mission'] ?? ''));
                     $co['valueProposition'] = $co['mission'];
@@ -9135,27 +9150,245 @@ try {
                         $co['brandApproval']['pendingLogo'] = null;
                         $co['brandApproval']['pendingSlogan'] = '';
                         $co['brandApproval']['feedback'] = '';
-                        $co['brandApproval']['updatedAt'] = $now;
+                        $co['brandApproval']['updatedAt'] = $brandTs;
                     }
+                    pushCompanyNotificationServer(
+                        $co,
+                        'MARKETING',
+                        "¡Enhorabuena! El logotipo y el eslogan oficial (\"{$co['slogan']}\") han sido APROBADOS por Coordinación y ya son públicos en el HUD.",
+                        'success',
+                        $now,
+                        ['view' => 'brand', 'anchorId' => 'brand-slogan-section']
+                    );
+                    pushCompanyNotificationServer(
+                        $co,
+                        'CEO',
+                        "Identidad corporativa aprobada y visible para toda la flota. Slogan: \"{$co['slogan']}\".",
+                        'success',
+                        $now,
+                        ['view' => 'dashboard']
+                    );
                 } else {
-                    unset($co['pendingSlogan'], $co['pendingMission']);
-                    $co['brandStatus'] = 'REJECTED';
                     $rejReason = trim((string)($inner['reason'] ?? ''));
                     $rejDrive = trim((string)($inner['returnDriveUrl'] ?? ''));
-                    if (isset($co['brandApproval']) && is_array($co['brandApproval'])) {
-                        $co['brandApproval']['status'] = 'RECHAZADO';
-                        $co['brandApproval']['updatedAt'] = $now;
-                        unset($co['brandApproval']['pendingSlogan']);
-                        if ($rejReason !== '') {
-                            $co['brandApproval']['feedback'] = $rejReason;
-                        } elseif (empty($co['brandApproval']['feedback'])) {
-                            $co['brandApproval']['feedback'] = 'Propuesta de marca rechazada por Coordinación.';
+                    if ($rejDrive !== '' && !isValidDriveUrlServer($rejDrive)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'El enlace opcional debe ser una URL válida de Google Drive.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    unset($co['pendingSlogan'], $co['pendingMission']);
+                    $co['brandStatus'] = 'REJECTED';
+                    if (!isset($co['brandApproval']) || !is_array($co['brandApproval'])) {
+                        $co['brandApproval'] = [];
+                    }
+                    $co['brandApproval']['status'] = 'RECHAZADO';
+                    $co['brandApproval']['updatedAt'] = $brandTs;
+                    unset($co['brandApproval']['pendingSlogan']);
+                    if ($rejReason !== '') {
+                        $co['brandApproval']['feedback'] = $rejReason;
+                    } elseif (empty($co['brandApproval']['feedback'])) {
+                        $co['brandApproval']['feedback'] = 'Propuesta de marca rechazada por Coordinación.';
+                    }
+                    if ($rejDrive !== '') {
+                        $co['brandApproval']['returnDriveUrl'] = $rejDrive;
+                    }
+                    $reasonMsg = (string)$co['brandApproval']['feedback'];
+                    $notifMsgRej = $rejDrive !== ''
+                        ? "Tu propuesta de marca (Logo/Eslogan) ha sido RECHAZADA por Coordinación. Motivo: {$reasonMsg}. Consulta el documento de Drive adjunto."
+                        : "Tu propuesta de marca (Logo/Eslogan) ha sido RECHAZADA por Coordinación. Motivo: {$reasonMsg}";
+                    pushCompanyNotificationServer(
+                        $co,
+                        'MARKETING',
+                        $notifMsgRej,
+                        'error',
+                        $now,
+                        ['view' => 'brand', 'anchorId' => 'brand-slogan-section']
+                    );
+                    pushCompanyNotificationServer(
+                        $co,
+                        'CEO',
+                        'Propuesta de identidad corporativa rechazada por Coordinación. Revisa el estado con Marketing.',
+                        'error',
+                        $now,
+                        ['view' => 'dashboard']
+                    );
+                }
+                break;
+
+            case 'SUBMIT_BRAND_PROPOSAL':
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'MARKETING' || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo el Departamento de Marketing puede presentar propuestas de marca.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $currBrandSt = (string)($co['brandApproval']['status'] ?? '');
+                if (in_array($currBrandSt, ['PENDIENTE_CEO', 'PENDIENTE'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ALREADY_PENDING', 'message' => 'La propuesta ya se encuentra en revisión. Retírala primero si necesitas modificarla.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+                if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes indicar un enlace válido de Google Drive / Docs para la propuesta de Slogan (DOC_11).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $logoUrl = trim((string)($inner['logoUrl'] ?? ''));
+                if ($logoUrl !== '') {
+                    $isMediaLogo = (bool)preg_match('#^/?api/media/[a-f0-9]{16,40}\.(webp|jpg|jpeg|png|gif)$#i', $logoUrl);
+                    if ($isMediaLogo) {
+                        $normInc = ltrim($logoUrl, '/');
+                        $normCoLogo = ltrim(trim((string)($co['logo'] ?? '')), '/');
+                        $normPendLogo = ltrim(trim((string)($co['brandApproval']['pendingLogo'] ?? '')), '/');
+                        if ($normInc === '' || ($normInc !== $normCoLogo && $normInc !== $normPendLogo)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_LOGO_URL', 'message' => 'La ruta de logotipo en servidor no coincide con el escudo de la empresa.'], JSON_UNESCAPED_UNICODE);
+                            exit;
                         }
-                        if ($rejDrive !== '') {
-                            $co['brandApproval']['returnDriveUrl'] = $rejDrive;
+                    } else {
+                        if (!isValidDriveUrlServer($logoUrl) || preg_match('#docs\.google\.com/#i', $logoUrl) || preg_match('#drive\.google\.com/drive/(?:u/\d+/)?folders/#i', $logoUrl)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_LOGO_URL', 'message' => 'El logotipo debe ser un enlace directo a un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.'], JSON_UNESCAPED_UNICODE);
+                            exit;
                         }
                     }
                 }
+                $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+                $brandTs = max($now, $prevBrandTs + 1);
+                $coCodeBrand = (string)($co['code'] ?? $cid);
+                $expIdBrand = trim((string)($co['brandApproval']['expId'] ?? ''));
+                if ($expIdBrand === '') {
+                    $expIdBrand = 'PROP-SLOGAN-' . $coCodeBrand . '-001';
+                }
+                $pendingLogoFinal = $logoUrl !== ''
+                    ? $logoUrl
+                    : ($co['brandApproval']['pendingLogo'] ?? ($co['logo'] ?? null));
+                $co['brandApproval'] = [
+                    'expId' => $expIdBrand,
+                    'status' => 'PENDIENTE_CEO',
+                    'concept' => (string)($co['brandApproval']['concept'] ?? 'Identidad Corporativa'),
+                    'pendingLogo' => $pendingLogoFinal,
+                    'pendingSlogan' => '',
+                    'driveUrl' => $driveUrl,
+                    'date' => $brandTs,
+                    'updatedAt' => $brandTs,
+                    'withdrawnByMkt' => false,
+                    'feedback' => '',
+                    'returnDriveUrl' => ''
+                ];
+                $co['brandUpdatedAt'] = $brandTs;
+                $actorLabelBrand = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : 'Marketing';
+                pushCompanyNotificationServer(
+                    $co,
+                    'CEO',
+                    "{$actorLabelBrand} ha presentado la propuesta de Slogan Corporativo ({$expIdBrand}) para aval y elevación a Coordinación.",
+                    'info',
+                    $now,
+                    ['view' => 'dashboard', 'anchorId' => 'ceo-slogan-approval-panel-dash']
+                );
+                break;
+
+            case 'WITHDRAW_BRAND_PROPOSAL':
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'MARKETING' || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo el Departamento de Marketing puede retirar su propuesta de marca.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ((string)($co['brandApproval']['status'] ?? '') !== 'PENDIENTE_CEO') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'INVALID_STATE', 'message' => 'Solo puedes retirar una propuesta antes de que el CEO la avale.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+                $brandTs = max($now, $prevBrandTs + 1);
+                $co['brandApproval']['status'] = 'DEVUELTO_CEO';
+                $co['brandApproval']['withdrawnByMkt'] = true;
+                $co['brandApproval']['feedback'] = 'Retirada por Marketing para edición antes del visado CEO.';
+                $co['brandApproval']['updatedAt'] = $brandTs;
+                $co['brandUpdatedAt'] = $brandTs;
+                break;
+
+            case 'ENDORSE_BRAND_PROPOSAL':
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'CEO' || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'CEO_ONLY', 'message' => 'Solo Dirección General (CEO) puede avalar esta propuesta.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ((string)($co['brandApproval']['status'] ?? '') !== 'PENDIENTE_CEO') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'INVALID_STATE', 'message' => 'Esta propuesta de marca ya fue avalada o procesada.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+                $brandTs = max($now, $prevBrandTs + 1);
+                $co['brandApproval']['status'] = 'PENDIENTE';
+                $co['brandApproval']['endorsedAt'] = $brandTs;
+                $co['brandApproval']['updatedAt'] = $brandTs;
+                $co['brandUpdatedAt'] = $brandTs;
+                $expIdBrand = (string)($co['brandApproval']['expId'] ?? '');
+                pushCompanyNotificationServer(
+                    $co,
+                    'MARKETING',
+                    "El CEO ha avalado la propuesta de Slogan ({$expIdBrand}) y la ha elevado a Coordinación Docente.",
+                    'success',
+                    $now,
+                    ['view' => 'brand', 'anchorId' => 'brand-slogan-section']
+                );
+                break;
+
+            case 'RETURN_BRAND_PROPOSAL':
+                if (!$isCoord && (!$isStudentOfCompany || $effectiveRole !== 'CEO' || !empty($auth['isVip']))) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'CEO_ONLY', 'message' => 'Solo Dirección General (CEO) puede devolver esta propuesta.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ((string)($co['brandApproval']['status'] ?? '') !== 'PENDIENTE_CEO') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'INVALID_STATE', 'message' => 'Esta propuesta de marca no está pendiente de revisión del CEO.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $feedback = trim((string)($inner['feedback'] ?? ''));
+                if ($feedback === '' || mb_strlen($feedback, 'UTF-8') > 300) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_REASON', 'message' => 'Debes seleccionar un motivo tipificado válido de devolución.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $returnDriveUrl = trim((string)($inner['returnDriveUrl'] ?? ''));
+                if ($returnDriveUrl !== '' && !isValidDriveUrlServer($returnDriveUrl)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'El enlace de observaciones debe ser una URL válida de Google Drive / Docs.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
+                $brandTs = max($now, $prevBrandTs + 1);
+                $co['brandApproval']['status'] = 'DEVUELTO_CEO';
+                $co['brandApproval']['withdrawnByMkt'] = false;
+                $co['brandApproval']['feedback'] = $feedback;
+                $co['brandApproval']['returnDriveUrl'] = $returnDriveUrl;
+                $co['brandApproval']['updatedAt'] = $brandTs;
+                $co['brandUpdatedAt'] = $brandTs;
+                pushCompanyNotificationServer(
+                    $co,
+                    'MARKETING',
+                    "El CEO ha devuelto la propuesta de Slogan: \"{$feedback}\".",
+                    'warning',
+                    $now,
+                    ['view' => 'brand', 'anchorId' => 'brand-slogan-section']
+                );
                 break;
 
             case 'VOTE_MOTION':
@@ -11045,7 +11278,7 @@ try {
 
         $unlockedAchievements = [];
         $stolenAchievements = [];
-        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'DOCENTE_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_MARKETING', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'REQUEST_AUX_ROLE'];
+        $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'DOCENTE_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_MARKETING', 'SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'REQUEST_AUX_ROLE'];
         $fullStateSaved = false;
 
         if (in_array($action, $evalTriggers, true)) {
@@ -11104,7 +11337,7 @@ try {
 
         $gMetaPre = readStateMeta($pdo);
         $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
-        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO'], true);
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'ENDORSE_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO'], true);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("

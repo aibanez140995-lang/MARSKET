@@ -5527,7 +5527,9 @@ const ui = {
         const elOverlay = document.getElementById('modal-overlay');
         const modalBox = document.querySelector('#modal-overlay > div');
         if (modalBox) {
-            modalBox.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl', 'max-w-3xl', 'max-w-4xl', 'max-w-5xl', 'max-w-6xl');
+            Array.from(modalBox.classList).forEach(cls => {
+                if (cls.startsWith('max-w-')) modalBox.classList.remove(cls);
+            });
             modalBox.classList.add(maxWidthClass || 'max-w-lg');
         }
         

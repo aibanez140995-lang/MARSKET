@@ -1648,10 +1648,17 @@ Object.assign(ui, {
                             </div>
                             <div>
                                 <label for="company-logo-drive" class="text-xs text-slate-300 uppercase font-bold block mb-1.5">Enlace al Escudo / Logo Corporativo (Imagen en Google Drive)</label>
-                                <div class="flex flex-col sm:flex-row gap-2">
-                                    <input type="url" id="company-logo-drive" value="${this.escapeHTML((co.brandApproval && co.brandApproval.pendingLogo) ? co.brandApproval.pendingLogo : (co.logo || ''))}" placeholder="https://drive.google.com/file/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-magenta">
-                                    ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('company-logo-drive') : ''}
-                                </div>
+                                ${(() => {
+                                    const currentLogoVal = String((co.brandApproval && co.brandApproval.pendingLogo) ? co.brandApproval.pendingLogo : (co.logo || '')).trim();
+                                    const isCdmonLogo = /^\/?api\/media\//i.test(currentLogoVal);
+                                    const inputLogoVal = isCdmonLogo ? '' : currentLogoVal;
+                                    return `
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <input type="url" id="company-logo-drive" value="${this.escapeHTML(inputLogoVal)}" placeholder="https://drive.google.com/file/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-magenta">
+                                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('company-logo-drive') : ''}
+                                    </div>
+                                    ${isCdmonLogo ? `<p class="text-xs text-emerald-300 mt-1 font-sans">✓ Escudo oficial ya cargado en servidor CDMON. Déjalo vacío para conservarlo o pega un enlace de imagen en Google Drive si deseas sustituirlo.</p>` : ''}`;
+                                })()}
                                 <p class="text-xs text-slate-400 mt-1">Pega el enlace a un archivo de imagen en Drive compartido con <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                             </div>
                             <div>
@@ -2245,7 +2252,7 @@ Object.assign(ui, {
         this.notify("Sube tu logotipo a Google Drive y preséntalo junto al Slogan mediante [ 📤 1. Presentar Propuesta al CEO ].", "info");
     },
 
-    withdrawBrandProposalByMkt(skipConfirm = false) {
+    async withdrawBrandProposalByMkt(skipConfirm = false) {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.brandApproval) return;
@@ -2265,19 +2272,19 @@ Object.assign(ui, {
             );
         }
         if (this.acquireActionLock && !this.acquireActionLock('withdraw-brand-' + state.user.coId, 1500)) return;
-        const nowTs = Date.now();
-        co.brandApproval.status = 'DEVUELTO_CEO';
-        co.brandApproval.withdrawnByMkt = true;
-        co.brandApproval.feedback = 'Retirada por Marketing para edición antes del visado CEO.';
-        co.brandApproval.updatedAt = nowTs;
-        co.updatedAt = nowTs;
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        if (typeof state.executeAction !== 'function') {
+            return this.notify("⚠️ Sincronización atómica no disponible.", "error");
+        }
+        const res = await state.executeAction('WITHDRAW_BRAND_PROPOSAL', { coId: state.user.coId });
+        if (!res || !(res.success || res.ok)) {
+            this.render();
+            return this.notify(`⚠️ ${res?.error || 'No se pudo retirar la propuesta en el servidor.'}`, "error");
+        }
         this.notify("✏️ Propuesta desbloqueada para edición.", "info");
         this.render();
     },
 
-    submitBrandProposalToCEO() {
+    async submitBrandProposalToCEO() {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
@@ -2297,50 +2304,48 @@ Object.assign(ui, {
         if (!sloganCheck.valid) return;
         const driveUrl = sloganCheck.url;
 
-        const logoCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elLogo ? elLogo.value : '', elLogo, { required: false, label: 'el logotipo en Google Drive' })
-            : { valid: true, url: elLogo ? this.cleanInput(elLogo.value) : '' };
-        if (!logoCheck.valid) return;
-        const logoUrl = logoCheck.url;
-        if (logoUrl && (/docs\.google\.com\//i.test(logoUrl) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(logoUrl))) {
-            if (this.highlightInvalidField && elLogo) this.highlightInvalidField('', elLogo);
-            return this.notify("El logotipo debe ser un enlace directo a un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.", "error");
+        const rawLogoVal = elLogo ? this.cleanInput(elLogo.value) : '';
+        let logoUrl = '';
+        if (rawLogoVal) {
+            if (/^\/?api\/media\//i.test(rawLogoVal)) {
+                logoUrl = rawLogoVal;
+            } else {
+                const logoCheck = this.validateStudentDriveUrl
+                    ? this.validateStudentDriveUrl(rawLogoVal, elLogo, { required: false, label: 'el logotipo en Google Drive' })
+                    : { valid: true, url: rawLogoVal };
+                if (!logoCheck.valid) return;
+                logoUrl = logoCheck.url;
+                if (logoUrl && (/docs\.google\.com\//i.test(logoUrl) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(logoUrl))) {
+                    if (this.highlightInvalidField && elLogo) this.highlightInvalidField('', elLogo);
+                    return this.notify("El logotipo debe ser un enlace directo a un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.", "error");
+                }
+            }
         }
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('brand-slogan-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('submit-brand-' + state.user.coId, 1500)) return;
+        if (typeof state.executeAction !== 'function') {
+            return this.notify("⚠️ Sincronización atómica no disponible.", "error");
+        }
 
-        const coCode = co.code || state.user.coId;
-        const expId = 'PROP-SLOGAN-' + coCode + '-001';
-        const nowTs = Date.now();
-
-        co.brandApproval = {
-            expId: expId,
-            status: 'PENDIENTE_CEO',
-            concept: co.brandApproval?.concept || 'Identidad Corporativa',
-            pendingLogo: logoUrl || co.brandApproval?.pendingLogo || co.logo || null,
-            pendingSlogan: '',
-            driveUrl: driveUrl,
-            date: nowTs,
-            updatedAt: nowTs,
-            withdrawnByMkt: false,
-            feedback: ''
-        };
-        co.updatedAt = nowTs;
-
-        const effMktBrand = this.getEffectiveRole(co);
-        const actorLabelBrand = (state.user.role !== effMktBrand) ? `${state.user.role} (${effMktBrand})` : 'Marketing';
-        ui.pushNotification(state.user.coId, 'CEO', `${actorLabelBrand} ha presentado la propuesta de Slogan Corporativo (${expId}) para aval y elevación a Coordinación.`, 'info', { view: 'dashboard', anchorId: 'ceo-slogan-approval-panel-dash' });
-
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        const res = await state.executeAction('SUBMIT_BRAND_PROPOSAL', {
+            coId: state.user.coId,
+            driveUrl,
+            logoUrl
+        });
+        if (!res || !(res.success || res.ok)) {
+            this.render();
+            return this.notify(`⚠️ ${res?.error || 'No se pudo enviar la propuesta al servidor.'}`, "error");
+        }
         this.render();
         this.notify("✅ Propuesta presentada al CEO exitosamente. En espera de su aval.", "success");
     },
 
-    endorseBrandProposal(cid, skipReadCheck = false) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return this.notify("Solo Dirección General (CEO) puede avalar esta propuesta.", "warning");
-        const targetCid = cid || state.user.coId;
-        const co = state.data.companies[targetCid];
+    async endorseBrandProposal(cid, skipReadCheck = false) {
+        const targetCid = cid || state.user?.coId;
+        const co = targetCid ? state.data.companies[targetCid] : null;
+        if (!state.user || (this.getEffectiveRole(co) !== 'CEO' && !state.user.admin)) {
+            return this.notify("Solo Dirección General (CEO) puede avalar esta propuesta.", "warning");
+        }
         if (!co || !co.brandApproval) return;
         if (co.brandApproval.status !== 'PENDIENTE_CEO') {
             return this.notify("Esta propuesta de marca ya fue avalada o procesada.", "info");
@@ -2350,25 +2355,25 @@ Object.assign(ui, {
             return this.confirmDocOpenedBeforeAction(docUrl, () => this.endorseBrandProposal(cid, true), 'Sí, Avalar y Elevar');
         }
         if (this.acquireActionLock && !this.acquireActionLock('endorse-brand-' + targetCid, 1500)) return;
+        if (typeof state.executeAction !== 'function') {
+            return this.notify("⚠️ Sincronización atómica no disponible.", "error");
+        }
 
-        const nowTs = Date.now();
-        co.brandApproval.status = 'PENDIENTE';
-        co.brandApproval.endorsedAt = nowTs;
-        co.brandApproval.updatedAt = nowTs;
-        co.updatedAt = nowTs;
-        
-        ui.pushNotification(targetCid, 'MARKETING', `El CEO ha avalado la propuesta de Slogan (${co.brandApproval.expId || ''}) y la ha elevado a Coordinación Docente.`, 'success', { view: 'brand', anchorId: 'brand-slogan-section' });
-
-        state.save(targetCid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        const res = await state.executeAction('ENDORSE_BRAND_PROPOSAL', { coId: targetCid });
+        if (!res || !(res.success || res.ok)) {
+            this.render();
+            return this.notify(`⚠️ ${res?.error || 'No se pudo avalar la propuesta en el servidor.'}`, "error");
+        }
         this.render();
         this.notify("✅ Propuesta de Slogan avalada y elevada a Coordinación Docente.", "success");
     },
 
     returnBrandProposalToMkt(cid) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return this.notify("Solo Dirección General (CEO) puede devolver esta propuesta.", "warning");
-        const targetCid = cid || state.user.coId;
-        const co = state.data.companies[targetCid];
+        const targetCid = cid || state.user?.coId;
+        const co = targetCid ? state.data.companies[targetCid] : null;
+        if (!state.user || (this.getEffectiveRole(co) !== 'CEO' && !state.user.admin)) {
+            return this.notify("Solo Dirección General (CEO) puede devolver esta propuesta.", "warning");
+        }
         if (!co || !co.brandApproval) return;
 
         const reasons = [
@@ -2403,9 +2408,10 @@ Object.assign(ui, {
         this.showModal("Supervisión CEO: Devolver Propuesta de Slogan", html, actions);
     },
 
-    confirmReturnBrandProposalToMkt(cid) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return;
-        const co = state.data.companies[cid || state.user.coId];
+    async confirmReturnBrandProposalToMkt(cid) {
+        const targetCid = cid || state.user?.coId;
+        const co = targetCid ? state.data.companies[targetCid] : null;
+        if (!state.user || (this.getEffectiveRole(co) !== 'CEO' && !state.user.admin)) return;
         if (!co || !co.brandApproval) return;
         const sel = document.getElementById('ceo-brand-return-reason');
         const feedback = sel ? sel.value : "Revisar propuesta en Google Docs.";
@@ -2415,21 +2421,21 @@ Object.assign(ui, {
             : { valid: true, url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
         const returnDriveUrl = urlCheck.url;
+        if (this.acquireActionLock && !this.acquireActionLock('return-brand-' + targetCid, 1500)) return;
+        if (typeof state.executeAction !== 'function') {
+            return this.notify("⚠️ Sincronización atómica no disponible.", "error");
+        }
+
+        const res = await state.executeAction('RETURN_BRAND_PROPOSAL', {
+            coId: targetCid,
+            feedback,
+            returnDriveUrl: returnDriveUrl || ''
+        });
+        if (!res || !(res.success || res.ok)) {
+            this.render();
+            return this.notify(`⚠️ ${res?.error || 'No se pudo devolver la propuesta en el servidor.'}`, "error");
+        }
         this.closeModal();
-
-        const nowTs = Date.now();
-        co.brandApproval.status = 'DEVUELTO_CEO';
-        co.brandApproval.withdrawnByMkt = false;
-        co.brandApproval.feedback = feedback;
-        co.brandApproval.returnDriveUrl = returnDriveUrl || '';
-        co.brandApproval.updatedAt = nowTs;
-        co.updatedAt = nowTs;
-
-        const targetCid = cid || state.user.coId;
-        ui.pushNotification(targetCid, 'MARKETING', `El CEO ha devuelto la propuesta de Slogan: "${feedback}".`, 'warning', { view: 'brand', anchorId: 'brand-slogan-section' });
-
-        state.save(targetCid);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.render();
         this.notify("Propuesta devuelta al Departamento de Marketing.", "info");
     }

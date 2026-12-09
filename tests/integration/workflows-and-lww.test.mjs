@@ -148,3 +148,56 @@ test('mergeData: tombstones evitan resurrección, alumno no pisa deliverableSche
     // PIN docente local nunca se borra por una respuesta sanitizada sin pin
     assert.equal(merged.config.teachers.FYQ.pin, '1234');
 });
+
+test('showModal() limpia max-w-md y cualquier max-w-* previo al abrir modales anchos (p. ej. max-w-5xl)', () => {
+    const clsSet = new Set(['terminal-border', 'bg-mars-card', 'max-w-lg', 'w-full']);
+    const modalBox = {
+        classList: {
+            [Symbol.iterator]: () => clsSet.values(),
+            add: (...args) => args.forEach(a => clsSet.add(a)),
+            remove: (...args) => args.forEach(a => clsSet.delete(a)),
+            contains: (c) => clsSet.has(c)
+        }
+    };
+    const ctx = createMarsketContext();
+    const prevQuerySelector = ctx.document.querySelector;
+    ctx.document.querySelector = (sel) => (sel === '#modal-overlay > div' ? modalBox : prevQuerySelector(sel));
+    ctx.ui.showModal('Carta', '<p>Test</p>', '', 'max-w-md');
+    assert.equal(modalBox.classList.contains('max-w-md'), true);
+
+    ctx.ui.showModal('Redacción Órbita.', '<p>Editor</p>', '', 'max-w-5xl');
+    assert.equal(modalBox.classList.contains('max-w-md'), false, 'max-w-md no debe quedar pegada');
+    assert.equal(modalBox.classList.contains('max-w-5xl'), true, 'Debe aplicarse max-w-5xl');
+});
+
+test('mergeData conserva brandApproval con timestamp monotónico más reciente', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    state.user = { admin: false, coId: 'co_a1', role: 'MARKETING' };
+
+    const serverData = {
+        config: { updatedAt: 1000 },
+        companies: {
+            co_a1: {
+                id: 'co_a1',
+                updatedAt: 3000,
+                brandUpdatedAt: 3000,
+                brandApproval: { status: 'PENDIENTE', driveUrl: 'https://docs.google.com/document/d/123', updatedAt: 3000 }
+            }
+        }
+    };
+    const localData = {
+        config: { updatedAt: 1000 },
+        companies: {
+            co_a1: {
+                id: 'co_a1',
+                updatedAt: 2000,
+                brandUpdatedAt: 2000,
+                brandApproval: { status: 'PENDIENTE_CEO', driveUrl: 'https://docs.google.com/document/d/123', updatedAt: 2000 }
+            }
+        }
+    };
+    const merged = state.mergeData(serverData, localData);
+    assert.equal(merged.companies.co_a1.brandApproval.status, 'PENDIENTE');
+    assert.equal(merged.companies.co_a1.brandUpdatedAt, 3000);
+});

@@ -135,3 +135,34 @@ test('Contratos críticos en api/index.php: aislamiento HR confidencial y endpoi
         assert.equal(phpIndex.includes(route), true, `Falta ruta atómica ${route} en api/index.php`);
     }
 });
+
+test('Contratos DOC_11 en servidor: acciones atómicas de marca, $evalTriggers, $bumpSharedAct y $studentUsefulTriggers', () => {
+    const phpIndex = fs.readFileSync(path.join(ROOT_DIR, 'api/index.php'), 'utf8');
+    const phpGam = fs.readFileSync(path.join(ROOT_DIR, 'api/gamification.php'), 'utf8');
+
+    for (const act of [
+        "case 'SUBMIT_BRAND_PROPOSAL':",
+        "case 'WITHDRAW_BRAND_PROPOSAL':",
+        "case 'ENDORSE_BRAND_PROPOSAL':",
+        "case 'RETURN_BRAND_PROPOSAL':",
+        "case 'COORDINATOR_DECIDE_BRAND':"
+    ]) {
+        assert.equal(phpIndex.includes(act), true, `Falta ${act} en api/index.php`);
+    }
+
+    const evalTriggersMatch = phpIndex.match(/\$evalTriggers\s*=\s*\[([^\]]+)\]/);
+    assert.ok(evalTriggersMatch, 'Debe existir $evalTriggers en api/index.php');
+    for (const trig of ['SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND']) {
+        assert.equal(evalTriggersMatch[1].includes(`'${trig}'`), true, `Falta ${trig} en $evalTriggers`);
+    }
+
+    const bumpMatch = phpIndex.match(/\$bumpSharedAct\s*=\s*in_array\(\$action,\s*\[([^\]]+)\]/);
+    assert.ok(bumpMatch, 'Debe existir $bumpSharedAct en api/index.php');
+    assert.equal(bumpMatch[1].includes("'ENDORSE_BRAND_PROPOSAL'"), true, 'ENDORSE_BRAND_PROPOSAL debe estar en $bumpSharedAct');
+
+    const usefulMatch = phpGam.match(/\$studentUsefulTriggers\s*=\s*\[([^\]]+)\]/);
+    assert.ok(usefulMatch, 'Debe existir $studentUsefulTriggers en api/gamification.php');
+    for (const trig of ['SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL']) {
+        assert.equal(usefulMatch[1].includes(`'${trig}'`), true, `Falta ${trig} en $studentUsefulTriggers`);
+    }
+});

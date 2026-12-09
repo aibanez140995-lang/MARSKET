@@ -1,7 +1,7 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
-- **Fecha:** 2026-12-08
-- **Estado:** Tanda 4 completada ✅ (`v2.0.134`) — Sin bugs pendientes abiertos
+- **Fecha:** 2026-12-09
+- **Estado:** Tanda 5 completada ✅ (`v2.0.135`) — Sin bugs pendientes abiertos
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
 
 ---
@@ -11,6 +11,14 @@
 - **Alcance previsto:**
   1. Dividir `api/index.php` (~776 KB) en módulos de rutas por dominio (`company`, `orbita`, `config`, `contest`, `backups`) sin alterar contratos ni respuestas JSON.
   2. Trocear gradualmente `js/ui-docente-management.js` (~461 KB) y `js/state.js` (~431 KB) en archivos más pequeños y fáciles de mantener, pasando `npm run test:all` tras cada paso.
+
+---
+
+## Tanda 5 — Completada ✅ (`v2.0.135` · 2026-12-09)
+- [x] Bug #1: Circuito atómico `DOC_11` (`SUBMIT_BRAND_PROPOSAL`, `WITHDRAW_BRAND_PROPOSAL`, `ENDORSE_BRAND_PROPOSAL`, `RETURN_BRAND_PROPOSAL`, `COORDINATOR_DECIDE_BRAND`) en `api/index.php`, `api/gamification.php`, `js/ui-empresa-gov-brand.js` y `js/ui-docente-management.js` + soporte logo CDMON + miniatura Drive en Aduana
+- [x] Bug #2: Limpieza dinámica de clases `max-w-*` en `showModal()` (`js/ui-core.js`) evitando el bloqueo a 448 px (`max-w-md`) en Redacción «Órbita.» y otros modales anchos
+- [x] Bug #3: Disposición vertical limpia en tarjetas `DOC_15` dentro de `EVIDENCIAS ADJUNTAS (LEN)` (`js/ui-docente-eval.js`)
+- [x] Bug #4: Botones de `Filtro de Clases` (`js/ui-docente-core.js`) sin letra duplicada en `A–F` ni solapamiento de `⚠️` sobre `TODAS`
 
 ---
 

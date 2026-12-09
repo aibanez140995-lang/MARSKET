@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.134) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.135) ---
 
-const APP_VERSION = "2.0.134";
+const APP_VERSION = "2.0.135";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.135",
+      date: "2026-12-09",
+      title: "Circuito Atómico de Marca (DOC_11), Modales Anchos, Tarjetas LEN y Filtro de Clases",
+      highlights: [
+        { type: "MARCA DOC_11", text: "Migrado el circuito completo de Eslogan y Logo (Marketing ➔ CEO ➔ Coordinación) a acciones atómicas en servidor (/api/company/:cid/action) con reloj oficial de CDMON, confirmación real, soporte para logos ya alojados en CDMON y vista previa corregida de imágenes Drive en Aduana Docente." },
+        { type: "INTERFAZ & DOCENTE", text: "Corregido el atasco de ancho (max-w-md) al abrir Redacción «Órbita.» tras una Carta/Medalla, apilada en vertical la tarjeta DOC_15 en Evidencias Adjuntas (LEN) para evitar texto comprimido, y limpiado el Filtro de Clases eliminando letras duplicadas y solapamientos." }
+      ]
+    },
     {
       version: "2.0.134",
       date: "2026-12-08",

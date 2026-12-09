@@ -210,14 +210,16 @@ Object.assign(ui, {
                 : 'bg-slate-900/80 border-slate-800 hover:border-slate-600 text-slate-300 hover:text-white';
 
             const badgeHtml = c.badgeLetter
-                ? `<span class="inline-flex items-center justify-center w-5 h-5 rounded-sm text-[10px] font-mono font-black border shrink-0 ${isSelected ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-cyan-950/70 text-mars-cyan border-cyan-500/50'}">${c.badgeLetter}</span>`
+                ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-sm text-xs font-mono font-black border shrink-0 ${isSelected ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-cyan-950/70 text-mars-cyan border-cyan-500/50'}">${c.badgeLetter}</span>`
                 : `<span class="text-xs shrink-0">${c.icon}</span>`;
 
+            const widthClass = c.badgeLetter ? 'min-w-[96px] sm:flex-1' : 'min-w-[168px] sm:flex-1';
+
             return `
-            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="min-w-[104px] sm:min-w-0 shrink-0 min-h-[44px] lg:min-h-[38px] px-2 py-1.5 border rounded transition-all text-left flex items-center justify-between gap-1.5 ${borderBg}">
-                <span class="font-orbitron font-bold text-xs uppercase tracking-tight flex items-center gap-1.5">
+            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="${widthClass} shrink-0 min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border rounded transition-all text-left flex items-center justify-between gap-2 ${borderBg}">
+                <span class="font-orbitron font-bold text-xs uppercase tracking-tight flex items-center gap-1.5 min-w-0">
                     ${badgeHtml}
-                    <span>${c.label}</span>
+                    ${c.badgeLetter ? '' : `<span class="truncate">${c.label}</span>`}
                 </span>
                 <span class="flex items-center gap-1 shrink-0 font-mono text-[10px]">
                     ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
@@ -238,7 +240,7 @@ Object.assign(ui, {
                 </div>
                 ${(isCoord || isFyq || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
             </div>
-            <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:grid ${isCoord ? 'sm:grid-cols-4 lg:grid-cols-8' : 'sm:grid-cols-4 lg:grid-cols-7'} gap-1.5">
+            <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap gap-1.5">
                 ${pillsHtml}
             </div>
         </div>`;

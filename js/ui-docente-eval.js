@@ -1102,16 +1102,16 @@ Object.assign(ui, {
                     ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeHTML(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación de nota de prensa">↩ Subsanar</button>`
                     : '';
                 return `
-                <div class="bg-black/70 border ${isReturned ? 'border-red-500/50' : (isPendingReview ? 'border-amber-500/50' : 'border-slate-800')} p-2.5 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
-                    <div>
+                <div class="bg-black/70 border ${isReturned ? 'border-red-500/50' : (isPendingReview ? 'border-amber-500/50' : 'border-slate-800')} p-2.5 rounded flex flex-col gap-2 text-xs">
+                    <div class="min-w-0 w-full break-words">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[10px] font-mono bg-mars-cyan/20 text-mars-cyan border border-mars-cyan/40 px-1.5 py-0.5 rounded font-bold">FASE ${ph}</span>
-                            <span class="text-white font-bold">${this.escapeHTML(item.title || 'Nota de Prensa')}</span>
+                            <span class="text-[10px] font-mono bg-mars-cyan/20 text-mars-cyan border border-mars-cyan/40 px-1.5 py-0.5 rounded font-bold shrink-0">FASE ${ph}</span>
+                            <span class="text-white font-bold break-words">${this.escapeHTML(item.title || 'Nota de Prensa')}</span>
                         </div>
                         <p class="text-[10px] text-slate-400 mt-0.5">Enviada: ${this.escapeHTML(item.publishedDate || item.publishedAt || '')}</p>
-                        ${isReturned && item.returnReason ? `<p class="text-[10px] text-red-300 mt-0.5">⚠️ ${this.escapeHTML(item.returnReason)}</p>` : ''}
+                        ${isReturned && item.returnReason ? `<p class="text-[10px] text-red-300 mt-0.5 break-words">⚠️ ${this.escapeHTML(item.returnReason)}</p>` : ''}
                     </div>
-                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap w-full">
                         ${badgeHtml}
                         ${approvePrBtnHtml}
                         <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-blue-950/40 text-blue-400 border border-blue-500/30 rounded hover:bg-blue-900/50 transition-colors min-h-[44px]">
@@ -1123,12 +1123,12 @@ Object.assign(ui, {
                 </div>`;
             } else {
                 return `
-                <div class="bg-black/40 border border-slate-800/80 border-dashed p-2 rounded flex justify-between items-center text-xs text-slate-400">
-                    <span class="flex items-center gap-1.5">
-                        <span class="text-[10px] font-mono bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">FASE ${ph}</span>
-                        <span>Nota de Prensa (DOC_15)</span>
+                <div class="bg-black/40 border border-slate-800/80 border-dashed p-2 rounded flex flex-wrap justify-between items-center gap-1.5 text-xs text-slate-400">
+                    <span class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-[10px] font-mono bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded shrink-0">FASE ${ph}</span>
+                        <span class="truncate">Nota de Prensa (DOC_15)</span>
                     </span>
-                    <span class="text-[10px] text-amber-400/80 font-mono">[PENDIENTE CIERRE FASE ${ph}]</span>
+                    <span class="text-[10px] text-amber-400/80 font-mono shrink-0">[PENDIENTE CIERRE FASE ${ph}]</span>
                 </div>`;
             }
         }).join('');

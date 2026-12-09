@@ -216,7 +216,10 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     ${pendingBrands.map(cid => {
                         const co = state.data.companies[cid];
-                        const logoPreview = co.brandApproval.pendingLogo ? `<img src="${this.escapeHTML(co.brandApproval.pendingLogo)}" alt="Logo pendiente" width="64" height="64" onerror="this.onerror=null;this.src='logo.png';" class="w-16 h-16 object-contain border border-mars-border bg-black p-1">` : `<div class="w-16 h-16 border border-mars-border bg-slate-900 flex items-center justify-center text-xs text-slate-300 uppercase text-center">Sin Logo</div>`;
+                        const pendingLogoSrc = (co.brandApproval.pendingLogo && this.getDirectDriveImageUrl)
+                            ? this.getDirectDriveImageUrl(co.brandApproval.pendingLogo)
+                            : co.brandApproval.pendingLogo;
+                        const logoPreview = pendingLogoSrc ? `<img src="${this.escapeHTML(pendingLogoSrc)}" alt="Logo pendiente" width="64" height="64" onerror="this.onerror=null;this.src='logo.png';" class="w-16 h-16 object-contain border border-mars-border bg-black p-1">` : `<div class="w-16 h-16 border border-mars-border bg-slate-900 flex items-center justify-center text-xs text-slate-300 uppercase text-center">Sin Logo</div>`;
                         return `
                         <div class="bg-slate-900 border border-mars-magenta/50 p-4 flex flex-col gap-3">
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 gap-2">
@@ -4329,85 +4332,50 @@ Object.assign(ui, {
         }
 
         const co = state.data.companies[cid];
-        if(!co || !co.brandApproval) return;
+        if (!co || !co.brandApproval) return;
+        if (typeof state.executeAction !== 'function') {
+            return this.notify("⚠️ Sincronización atómica no disponible.", "error");
+        }
 
-        co.brandStatus = 'REJECTED';
-        co.brandApproval.status = 'RECHAZADO';
-        co.brandApproval.feedback = reason;
-        if (driveUrl) co.brandApproval.returnDriveUrl = driveUrl;
-        const nowBrandRej = Date.now();
-        co.brandApproval.updatedAt = nowBrandRej;
-        co.brandUpdatedAt = nowBrandRej;
-        co.updatedAt = nowBrandRej;
-
-        const notifMsg = driveUrl ? `Tu propuesta de marca (Logo/Eslogan) ha sido RECHAZADA por Coordinación. Motivo: ${reason}. Consulta el documento de Drive adjunto.` : `Tu propuesta de marca (Logo/Eslogan) ha sido RECHAZADA por Coordinación. Motivo: ${reason}`;
-        ui.pushNotification(cid, 'MARKETING', notifMsg, 'error', { view: 'brand', anchorId: 'brand-slogan-section' });
-        ui.pushNotification(cid, 'CEO', `Propuesta de identidad corporativa rechazada por Coordinación. Revisa el estado con Marketing.`, 'error', { view: 'dashboard' });
-
-        state.save(cid);
+        const res = await state.executeAction('COORDINATOR_DECIDE_BRAND', {
+            coId: cid,
+            approved: false,
+            reason,
+            returnDriveUrl: driveUrl || ''
+        });
+        if (!res || !(res.success || res.ok)) {
+            return this.notify(`⚠️ ${res?.error || 'No se pudo registrar el rechazo en el servidor.'}`, "error");
+        }
         this.closeModal();
+        this.notify(`Propuesta de marca de ${co.name} rechazada.`, "info");
         this.render();
-        if (typeof state.pushToCloud === 'function') await state.pushToCloud(false).catch(() => {});
-
-        try {
-            const token = state.getAuthToken(state.user, state.data);
-            if (token) {
-                await fetch(`/api/company/${cid}/action`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
-                    body: JSON.stringify({ action: 'COORDINATOR_DECIDE_BRAND', payload: { approved: false, reason, returnDriveUrl: driveUrl || '' } })
-                }).catch(() => {});
-            }
-        } catch(e) {}
     },
 
     async resolveBrandApproval(cid) {
         const co = state.data.companies[cid];
-        if(!co || !co.brandApproval) return;
+        if (!co || !co.brandApproval) return;
 
         const inputEl = document.getElementById('coord-official-slogan-' + cid);
         const officialSlogan = (inputEl && inputEl.value.trim()) ? this.cleanInput(inputEl.value) : (co.brandApproval.pendingSlogan || co.slogan || '');
 
-        if (!officialSlogan && !co.brandApproval.pendingLogo) {
+        if (!officialSlogan && !co.brandApproval.pendingLogo && !co.logo) {
             return this.notify("Debes escribir o confirmar el slogan oficial aprobado.", "warning");
         }
-
-        if (officialSlogan) co.slogan = officialSlogan;
-        const nowBrandOk = Date.now();
-        if (co.brandApproval.pendingLogo) {
-            co.logo = co.brandApproval.pendingLogo;
-            co.logoUpdatedAt = nowBrandOk;
+        if (typeof state.executeAction !== 'function') {
+            return this.notify("⚠️ Sincronización atómica no disponible.", "error");
         }
 
-        delete co.pendingSlogan;
-        delete co.pendingMission;
-        co.brandStatus = 'APPROVED';
-        co.brandApproval.status = 'APROBADO';
-        co.brandApproval.pendingLogo = null;
-        co.brandApproval.pendingSlogan = "";
-        co.brandApproval.feedback = "";
-        co.brandApproval.updatedAt = nowBrandOk;
-        co.brandUpdatedAt = nowBrandOk;
-        co.updatedAt = nowBrandOk;
-
-        ui.pushNotification(cid, 'MARKETING', `¡Enhorabuena! El logotipo y el eslogan oficial ("${co.slogan}") han sido APROBADOS por Coordinación y ya son públicos en el HUD.`, 'success', { view: 'brand', anchorId: 'brand-slogan-section' });
-        ui.pushNotification(cid, 'CEO', `Identidad corporativa aprobada y visible para toda la flota. Slogan: "${co.slogan}".`, 'success', { view: 'dashboard' });
-
-        state.save(cid);
+        const res = await state.executeAction('COORDINATOR_DECIDE_BRAND', {
+            coId: cid,
+            approved: true,
+            officialSlogan: officialSlogan || '',
+            logo: co.brandApproval.pendingLogo || co.logo || null
+        });
+        if (!res || !(res.success || res.ok)) {
+            return this.notify(`⚠️ ${res?.error || 'No se pudo aprobar la identidad en el servidor.'}`, "error");
+        }
         this.notify(`Identidad corporativa de ${co.name} aprobada y registrada.`, "success");
         this.render();
-        if (typeof state.pushToCloud === 'function') await state.pushToCloud(false).catch(() => {});
-
-        try {
-            const token = state.getAuthToken(state.user, state.data);
-            if (token) {
-                await fetch(`/api/company/${cid}/action`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
-                    body: JSON.stringify({ action: 'COORDINATOR_DECIDE_BRAND', payload: { approved: true, officialSlogan: co.slogan || '', logo: co.logo || null } })
-                }).catch(() => {});
-            }
-        } catch(e) {}
     },
 
     modalDenyB2B(contractId) {
