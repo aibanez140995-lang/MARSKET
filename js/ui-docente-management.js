@@ -1900,32 +1900,47 @@ Object.assign(ui, {
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
                     <div>
                         <label class="text-[10px] font-mono text-amber-300 uppercase block mb-1">🥇 1.º (€v)</label>
-                        <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-slate-200 uppercase block mb-1">🥈 2.º (€v)</label>
-                        <input type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 90)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 90)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-amber-500 uppercase block mb-1">🥉 3.º (€v)</label>
-                        <input type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 80)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 80)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-emerald-300 uppercase block mb-1">Top 25 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-4" value="${Number(divScale[3] ?? 60)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input type="number" min="0" max="100" id="div-scale-4" value="${Number(divScale[3] ?? 60)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-cyan-300 uppercase block mb-1">P 50–75 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-5" value="${Number(divScale[4] ?? 40)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input type="number" min="0" max="100" id="div-scale-5" value="${Number(divScale[4] ?? 40)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">P 25–50 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-6" value="${Number(divScale[5] ?? 20)}" ${divP2 ? 'disabled' : ''} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input type="number" min="0" max="100" id="div-scale-6" value="${Number(divScale[5] ?? 20)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                 </div>
                 ${divP2 ? `
-                    <div class="p-3 bg-emerald-950/30 border border-emerald-500/40 rounded text-xs text-emerald-200 font-mono">
-                        ✅ Dividendos Fase II ya repartidos el ${this.escapeHTML(new Date(divP2.distributedAt).toLocaleString('es-ES'))} (${(divP2.awards || []).length} empresas premiadas).
+                    <div class="p-3 bg-emerald-950/30 border border-emerald-500/40 rounded text-xs text-emerald-200 font-mono space-y-2">
+                        <div>✅ Dividendos Fase II ya repartidos el ${this.escapeHTML(new Date(divP2.distributedAt).toLocaleString('es-ES'))} (${(divP2.awards || []).length} empresas premiadas).</div>
+                        ${((divP2.ranking && divP2.ranking.length > 0) || (divP2.awards && divP2.awards.length > 0)) ? `
+                        <details class="bg-black/50 border border-emerald-500/30 rounded p-2">
+                            <summary class="cursor-pointer font-bold text-emerald-300 select-none">📋 Ver acta del reparto final (${(divP2.awards || []).length} premiadas · ${Number(divP2.totalRanked || (divP2.ranking || divP2.awards || []).length)} clasificadas)</summary>
+                            <div class="mt-2 overflow-y-auto space-y-0.5" style="max-height: 20rem;">
+                                ${(Array.isArray(divP2.ranking) && divP2.ranking.length > 0 ? divP2.ranking : (divP2.awards || [])).map(a => {
+                                    const amt = Number(a.amount || 0);
+                                    const isPaid = amt > 0;
+                                    const amtTxt = Number.isInteger(amt) ? String(amt) : amt.toFixed(2).replace('.', ',');
+                                    return `<div class="flex justify-between items-center gap-2 text-[11px] font-mono py-1 border-b border-slate-800/80 ${isPaid ? '' : 'opacity-70'}">
+                                        <span class="${isPaid ? 'text-white' : 'text-slate-400'}">#${a.rank} · <strong>${this.escapeHTML(a.name)}</strong> (${this.escapeHTML(a.classGroup)}) · <span class="${isPaid ? 'text-cyan-300' : 'text-slate-400'}">${this.escapeHTML(a.tierLabel || '')}</span> · IGE ${Number(a.ige).toFixed(1)}</span>
+                                        <span class="${isPaid ? 'text-emerald-400 font-bold' : 'text-slate-500'} shrink-0">${isPaid ? '+' + amtTxt : '0'} €v</span>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </details>` : ''}
                     </div>
                 ` : `
                     <div class="flex flex-wrap gap-2">
@@ -2012,6 +2027,19 @@ Object.assign(ui, {
         });
     },
 
+    markDividendPreviewStale() {
+        const box = document.getElementById('dividends-preview-box');
+        if (!box || box.classList.contains('hidden')) return;
+        this._lastDividendPreviewScale = null;
+        const warn = document.getElementById('dividends-stale-warning');
+        if (warn) warn.classList.remove('hidden');
+        const btn = document.getElementById('btn-execute-dividends');
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('opacity-40', 'cursor-not-allowed');
+        }
+    },
+
     async previewPhase2Dividends() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const scale = this._readDividendScaleFromInputs();
@@ -2023,19 +2051,35 @@ Object.assign(ui, {
             if (!res.ok) return this.notify("❌ " + (data.message || data.error || "Error al previsualizar dividendos."), "error");
             const box = document.getElementById('dividends-preview-box');
             if (!box) return;
-            const rows = (data.awards || []).map(a =>
-                `<div class="flex justify-between items-center gap-2 text-[11px] font-mono py-1 border-b border-slate-800">
-                    <span class="text-white">#${a.rank} · <strong>${this.escapeHTML(a.name)}</strong> (${this.escapeHTML(a.classGroup)}) · <span class="text-cyan-300">${this.escapeHTML(a.tierLabel || '')}</span> · IGE ${Number(a.ige).toFixed(1)}</span>
-                    <span class="text-emerald-400 font-bold shrink-0">+${a.amount} €v</span>
-                </div>`
-            ).join('') || '<p class="text-xs text-slate-400">Sin empresas elegibles.</p>';
+            const fullList = Array.isArray(data.ranking) && data.ranking.length > 0 ? data.ranking : (data.awards || []);
+            const totalCount = Number(data.totalRanked || fullList.length);
+            const awardedCount = (data.awards || []).length;
+            const zeroCount = Math.max(0, totalCount - awardedCount);
+            const totalPayout = Number(data.totalPayout ?? (data.awards || []).reduce((acc, a) => acc + Number(a.amount || 0), 0));
+            const timeStr = new Date(data.computedAt || Date.now()).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const payoutStr = Number.isInteger(totalPayout) ? String(totalPayout) : totalPayout.toFixed(2).replace('.', ',');
+            const summaryHtml = `<div class="flex flex-wrap justify-between items-center gap-2 text-[11px] font-mono bg-slate-900/90 border border-slate-700 px-2.5 py-1.5 rounded text-slate-200">
+                <span>Promoción: <strong class="text-white">${totalCount}</strong> empresas (sin TEST) · <strong class="text-emerald-300">${awardedCount}</strong> con dividendo · <strong class="text-slate-400">${zeroCount}</strong> en P0–25% (0 €v)</span>
+                <span class="text-emerald-300 font-bold">Total: ${payoutStr} €v · <span class="text-cyan-300 font-normal">En vivo ${this.escapeHTML(timeStr)}</span></span>
+            </div>`;
+            const rows = fullList.map(a => {
+                const amt = Number(a.amount || 0);
+                const isPaid = amt > 0;
+                const amtTxt = Number.isInteger(amt) ? String(amt) : amt.toFixed(2).replace('.', ',');
+                return `<div class="flex justify-between items-center gap-2 text-[11px] font-mono py-1 border-b border-slate-800 ${isPaid ? '' : 'opacity-70'}">
+                    <span class="${isPaid ? 'text-white' : 'text-slate-400'}">#${a.rank} · <strong>${this.escapeHTML(a.name)}</strong> (${this.escapeHTML(a.classGroup)}) · <span class="${isPaid ? 'text-cyan-300' : 'text-slate-400'}">${this.escapeHTML(a.tierLabel || '')}</span> · IGE ${Number(a.ige).toFixed(1)}</span>
+                    <span class="${isPaid ? 'text-emerald-400 font-bold' : 'text-slate-500'} shrink-0">${isPaid ? '+' + amtTxt : '0'} €v</span>
+                </div>`;
+            }).join('') || '<p class="text-xs text-slate-400">Sin empresas elegibles.</p>';
             box.classList.remove('hidden');
             const alreadyDone = Boolean(data.alreadyDistributed);
             const execBtn = (!alreadyDone && (data.awards || []).length > 0)
-                ? `<button type="button" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v según la Clasificación General (${scale.join('/')} €v) y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(ui._lastDividendPreviewScale), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors">💶 Ejecutar Reparto Oficial</button>`
+                ? `<button type="button" id="btn-execute-dividends" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v según la Clasificación General (${scale.join('/')} €v) y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(ui._lastDividendPreviewScale), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors">💶 Ejecutar Reparto Oficial</button>`
                 : (alreadyDone ? `<p class="text-[11px] font-mono text-emerald-400 font-bold text-center py-1">✅ Reparto oficial de Fase II ya ejecutado.</p>` : '');
             box.innerHTML = `
-                <div class="max-h-48 overflow-y-auto bg-black/70 border border-slate-700 p-2.5 rounded">${rows}</div>
+                ${summaryHtml}
+                <div id="dividends-stale-warning" class="hidden text-[11px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">⚠️ Escala modificada — pulsa «Previsualizar Reparto» para recalcular antes de ejecutar.</div>
+                <div class="overflow-y-auto bg-black/70 border border-slate-700 p-2.5 rounded" style="max-height: 20rem;">${rows}</div>
                 ${execBtn}
             `;
         } catch (e) {

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.135) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.136) ---
 
-const APP_VERSION = "2.0.135";
+const APP_VERSION = "2.0.136";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.136",
+      date: "2026-12-09",
+      title: "Dividendos de Liga Completos, Reconciliación en Vivo y Acta Consultable",
+      highlights: [
+        { type: "DIVIDENDOS LIGA", text: "La previsualización de Dividendos en Coordinación muestra ahora el 100 % de las empresas de la promoción (incluidas las de Percentil 0–25% con 0 €v), barra resumen con el total a repartir y hora de cálculo en vivo, y reconcilia company_state antes de calcular y ejecutar." },
+        { type: "SEGURIDAD ESCALA", text: "Si se modifica cualquier tramo de la escala con la vista previa abierta, se avisa y bloquea el botón de reparto hasta recalcular; tras ejecutar, el acta completa queda consultable en desplegable." }
+      ]
+    },
     {
       version: "2.0.135",
       date: "2026-12-09",

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.135
+// Versión: v2.0.136
 
 declare(strict_types=1);
 
@@ -12146,6 +12146,36 @@ try {
             $scale[] = max(0, min(100, (int)round((float)$val)));
         }
 
+        $reconcileCompaniesForDividends = function (\PDO $pdo, array &$st): void {
+            if (empty($st['companies']) || !is_array($st['companies'])) return;
+            try {
+                $csStmt = $pdo->query("SELECT company_id, data FROM company_state");
+                if ($csStmt) {
+                    $dismIds = is_array($st['dismissedNotificationIds'] ?? null) ? $st['dismissedNotificationIds'] : [];
+                    $recHist = is_array($st['recordHistory'] ?? null) ? $st['recordHistory'] : [];
+                    while ($csRow = $csStmt->fetch()) {
+                        $csCid = (string)($csRow['company_id'] ?? '');
+                        if ($csCid === '' || empty($csRow['data']) || !isset($st['companies'][$csCid]) || !is_array($st['companies'][$csCid])) continue;
+                        $csCo = json_decode($csRow['data'], true);
+                        if (is_array($csCo)) {
+                            $st['companies'][$csCid] = reconcileCompanyFromStateToCompanyState(
+                                $st['companies'][$csCid],
+                                $csCo,
+                                $dismIds,
+                                $recHist,
+                                $csCid,
+                                true,
+                                $st
+                            );
+                        }
+                    }
+                    $csStmt->closeCursor();
+                }
+            } catch (\Throwable $e) {
+                error_log('[MARS-KET] distribute-dividends company_state merge error: ' . $e->getMessage());
+            }
+        };
+
         $computeDivPlan = function (\PDO $pdo, array $st, array $scaleArr): array {
             $allM = computeAllCardMetricsServer($pdo, $st);
             $promoList = [];
@@ -12205,6 +12235,7 @@ try {
             }
 
             $awards = [];
+            $ranking = [];
             $idx = 0;
             while ($idx < $n) {
                 $tieEnd = $idx + 1;
@@ -12220,25 +12251,27 @@ try {
                     $pool += $slotPrize[$k];
                 }
                 $eachAmt = $tieCount > 0 ? round($pool / $tieCount, 2) : 0.0;
-                if ($eachAmt > 0) {
-                    $rankPos = $idx + 1;
-                    $tLabel = $tieCount > 1 ? ($slotLabel[$idx] . ' (empate)') : $slotLabel[$idx];
-                    for ($k = $idx; $k < $tieEnd; $k++) {
-                        $awards[] = [
-                            'cid' => $promoList[$k]['cid'],
-                            'name' => $promoList[$k]['name'],
-                            'classGroup' => $promoList[$k]['classGroup'],
-                            'rank' => $rankPos,
-                            'tierLabel' => $tLabel,
-                            'ige' => $promoList[$k]['ige'],
-                            'bestE' => $promoList[$k]['bestE'],
-                            'amount' => $eachAmt
-                        ];
+                $rankPos = $idx + 1;
+                $tLabel = $tieCount > 1 ? ($slotLabel[$idx] . ' (empate)') : $slotLabel[$idx];
+                for ($k = $idx; $k < $tieEnd; $k++) {
+                    $rowItem = [
+                        'cid' => $promoList[$k]['cid'],
+                        'name' => $promoList[$k]['name'],
+                        'classGroup' => $promoList[$k]['classGroup'],
+                        'rank' => $rankPos,
+                        'tierLabel' => $tLabel,
+                        'ige' => $promoList[$k]['ige'],
+                        'bestE' => $promoList[$k]['bestE'],
+                        'amount' => $eachAmt
+                    ];
+                    $ranking[] = $rowItem;
+                    if ($eachAmt > 0) {
+                        $awards[] = $rowItem;
                     }
                 }
                 $idx = $tieEnd;
             }
-            return ['awards' => $awards, 'phase2FinalIge' => $finalIgeMap, 'totalRanked' => $n];
+            return ['awards' => $awards, 'ranking' => $ranking, 'phase2FinalIge' => $finalIgeMap, 'totalRanked' => $n];
         };
 
         if ($dAction === 'preview') {
@@ -12247,13 +12280,21 @@ try {
             if ($stmt) $stmt->closeCursor();
             $currentState = $row ? json_decode($row['data'], true) : [];
             if (!is_array($currentState)) $currentState = [];
+            $reconcileCompaniesForDividends($pdo, $currentState);
             $plan = $computeDivPlan($pdo, $currentState, $scale);
+            $nowPreviewMs = (int)round(microtime(true) * 1000);
+            $totalPayout = round(array_sum(array_map(function ($a) {
+                return (float)($a['amount'] ?? 0);
+            }, $plan['awards'])), 2);
             echo json_encode([
                 'success' => true,
                 'alreadyDistributed' => !empty($currentState['dividendHistory']['phase2']['distributedAt']),
                 'existing' => $currentState['dividendHistory']['phase2'] ?? null,
                 'scale' => $scale,
                 'totalRanked' => $plan['totalRanked'],
+                'totalPayout' => $totalPayout,
+                'computedAt' => getMadridDateTime($nowPreviewMs)->format('c'),
+                'ranking' => $plan['ranking'],
                 'awards' => $plan['awards']
             ], JSON_UNESCAPED_UNICODE);
             exit;
@@ -12278,6 +12319,7 @@ try {
             exit;
         }
 
+        $reconcileCompaniesForDividends($pdo, $currentState);
         $plan = $computeDivPlan($pdo, $currentState, $scale);
         $nowMs = (int)round(microtime(true) * 1000);
         $nowIso = getMadridDateTime($nowMs)->format('c');
@@ -12364,7 +12406,9 @@ try {
             'distributedAt' => $nowIso,
             'distributedBy' => (string)($auth['teacherKey'] ?? 'COORD'),
             'scale' => $scale,
+            'totalRanked' => $plan['totalRanked'],
             'awards' => $plan['awards'],
+            'ranking' => $plan['ranking'],
             'phase2FinalIge' => $plan['phase2FinalIge']
         ];
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
