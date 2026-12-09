@@ -4078,8 +4078,8 @@ Object.assign(ui, {
             return Number.isInteger(num) ? num.toFixed(0) : num.toFixed(2).replace('.', ',');
         };
         const activeDivScale = Array.isArray(globalDivP2?.scale) && globalDivP2.scale.length >= 6
-            ? globalDivP2.scale
-            : [100, 90, 80, 60, 40, 20];
+            ? (globalDivP2.scale.length >= 7 ? globalDivP2.scale : [...globalDivP2.scale, 0])
+            : [100, 90, 80, 60, 40, 20, 10];
         const divBadgeHtml = divP2
             ? `<span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-emerald-950/60 border border-emerald-400 text-emerald-300">+${formatDivAmt(divP2.amount)} €v (#${divP2.rank || '?'} General · ${this.escapeHTML(divP2.tierLabel || '')})</span>`
             : (globalDivP2?.distributedAt
@@ -4094,7 +4094,7 @@ Object.assign(ui, {
                 </div>
                 ${divBadgeHtml}
             </div>
-            <p class="text-xs text-slate-300">Al cierre de la Fase II, las empresas reciben dividendos según su posición y percentil en la <strong>Clasificación General de la promoción</strong> (escala: 1.º +${activeDivScale[0]} €v · 2.º +${activeDivScale[1]} €v · 3.º +${activeDivScale[2]} €v · Top 25 % +${activeDivScale[3]} €v · P50–75 % +${activeDivScale[4]} €v · P25–50 % +${activeDivScale[5]} €v; los empates se dividen a medias).</p>
+            <p class="text-xs text-slate-300">Al cierre de la Fase II, las empresas reciben dividendos según su posición y percentil en la <strong>Clasificación General de la promoción</strong> (escala: 1.º +${activeDivScale[0]} €v · 2.º +${activeDivScale[1]} €v · 3.º +${activeDivScale[2]} €v · Top 25 % +${activeDivScale[3]} €v · P50–75 % +${activeDivScale[4]} €v · P25–50 % +${activeDivScale[5]} €v · P0–25 % +${activeDivScale[6]} €v; los empates se dividen a medias).</p>
         </div>`;
 
         let leagueTabHtml = '';

@@ -1837,8 +1837,10 @@ Object.assign(ui, {
             : '';
 
         const divP2 = state.data?.dividendHistory?.phase2 || null;
-        const defaultDivScale = [100, 90, 80, 60, 40, 20];
-        const divScale = Array.isArray(divP2?.scale) && divP2.scale.length >= 6 ? divP2.scale : defaultDivScale;
+        const defaultDivScale = [100, 90, 80, 60, 40, 20, 10];
+        const divScale = Array.isArray(divP2?.scale) && divP2.scale.length >= 6
+            ? (divP2.scale.length >= 7 ? divP2.scale : [...divP2.scale, 0])
+            : defaultDivScale;
 
         return `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1897,7 +1899,7 @@ Object.assign(ui, {
                     </div>
                     <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${divP2 ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${divP2 ? 'REPARTIDO' : 'PENDIENTE'}</span>
                 </div>
-                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div>
                         <label class="text-[10px] font-mono text-amber-300 uppercase block mb-1">🥇 1.º (€v)</label>
                         <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
@@ -1921,6 +1923,10 @@ Object.assign(ui, {
                     <div>
                         <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">P 25–50 %</label>
                         <input type="number" min="0" max="100" id="div-scale-6" value="${Number(divScale[5] ?? 20)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-slate-400 uppercase block mb-1">P 0–25 %</label>
+                        <input type="number" min="0" max="100" id="div-scale-7" value="${Number(divScale[6] ?? 10)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                 </div>
                 ${divP2 ? `
@@ -2017,7 +2023,7 @@ Object.assign(ui, {
     },
 
     _readDividendScaleFromInputs() {
-        const defaults = [100, 90, 80, 60, 40, 20];
+        const defaults = [100, 90, 80, 60, 40, 20, 10];
         return defaults.map((defVal, idx) => {
             const raw = document.getElementById(`div-scale-${idx + 1}`)?.value;
             if (raw === undefined || raw === null || String(raw).trim() === '') return defVal;
@@ -2059,7 +2065,7 @@ Object.assign(ui, {
             const timeStr = new Date(data.computedAt || Date.now()).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             const payoutStr = Number.isInteger(totalPayout) ? String(totalPayout) : totalPayout.toFixed(2).replace('.', ',');
             const summaryHtml = `<div class="flex flex-wrap justify-between items-center gap-2 text-[11px] font-mono bg-slate-900/90 border border-slate-700 px-2.5 py-1.5 rounded text-slate-200">
-                <span>Promoción: <strong class="text-white">${totalCount}</strong> empresas (sin TEST) · <strong class="text-emerald-300">${awardedCount}</strong> con dividendo · <strong class="text-slate-400">${zeroCount}</strong> en P0–25% (0 €v)</span>
+                <span>Promoción: <strong class="text-white">${totalCount}</strong> empresas (sin TEST) · <strong class="text-emerald-300">${awardedCount}</strong> con dividendo · <strong class="text-slate-400">${zeroCount}</strong> con 0 €v</span>
                 <span class="text-emerald-300 font-bold">Total: ${payoutStr} €v · <span class="text-cyan-300 font-normal">En vivo ${this.escapeHTML(timeStr)}</span></span>
             </div>`;
             const rows = fullList.map(a => {
@@ -2089,9 +2095,9 @@ Object.assign(ui, {
 
     async executePhase2Dividends(scaleOverride = null) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
-        const scale = Array.isArray(scaleOverride) && scaleOverride.length === 6
+        const scale = Array.isArray(scaleOverride) && scaleOverride.length === 7
             ? scaleOverride
-            : (Array.isArray(this._lastDividendPreviewScale) && this._lastDividendPreviewScale.length === 6
+            : (Array.isArray(this._lastDividendPreviewScale) && this._lastDividendPreviewScale.length === 7
                 ? this._lastDividendPreviewScale
                 : this._readDividendScaleFromInputs());
         try {

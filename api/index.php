@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.136
+// Versión: v2.0.137
 
 declare(strict_types=1);
 
@@ -12138,10 +12138,10 @@ try {
         }
         $body = json_decode((string)$rawInput, true) ?? [];
         $dAction = strtolower(trim((string)($body['action'] ?? 'preview')));
-        $defaultScale = [100, 90, 80, 60, 40, 20];
+        $defaultScale = [100, 90, 80, 60, 40, 20, 10];
         $scaleRaw = is_array($body['scale'] ?? null) ? $body['scale'] : $defaultScale;
         $scale = [];
-        for ($si = 0; $si < 6; $si++) {
+        for ($si = 0; $si < 7; $si++) {
             $val = array_key_exists($si, $scaleRaw) ? $scaleRaw[$si] : $defaultScale[$si];
             $scale[] = max(0, min(100, (int)round((float)$val)));
         }
@@ -12229,7 +12229,7 @@ try {
                     $slotPrize[$k] = (int)$scaleArr[5];
                     $slotLabel[$k] = 'Percentil 25–50%';
                 } else {
-                    $slotPrize[$k] = 0;
+                    $slotPrize[$k] = (int)$scaleArr[6];
                     $slotLabel[$k] = 'Percentil 0–25%';
                 }
             }

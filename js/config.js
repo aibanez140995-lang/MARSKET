@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.136) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.137) ---
 
-const APP_VERSION = "2.0.136";
+const APP_VERSION = "2.0.137";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.137",
+      date: "2026-12-09",
+      title: "Dividendos de Liga: 7.º Tramo Editable para Percentil 0–25% (10 €v por Defecto)",
+      highlights: [
+        { type: "DIVIDENDOS LIGA", text: "Añadida la 7.ª casilla editable «P 0–25 %» (10 €v por defecto, configurable de 0 a 100 €v) en Coordinación y en el motor de reparto (/api/admin/distribute-dividends), de modo que el 100 % de las empresas de la promoción participen en el dividendo salvo que se fije en 0 €v." },
+        { type: "ALUMNADO", text: "Actualizado el texto informativo de la escala de dividendos en Sponsors & Dividendos para mostrar también el tramo P0–25 %." }
+      ]
+    },
     {
       version: "2.0.136",
       date: "2026-12-09",
