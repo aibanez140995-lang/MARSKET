@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.141) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.142) ---
 
-const APP_VERSION = "2.0.141";
+const APP_VERSION = "2.0.142";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.142",
+      date: "2026-12-10",
+      title: "Escudos de Startups en la Clasificación de la Liga Aeroespacial",
+      highlights: [
+        { type: "LIGA / IDENTIDAD VISUAL", text: "Las tablas de Clasificación General (Liga Aeroespacial) muestran ahora el escudo oficial aprobado de cada startup junto a su nombre, tanto en el panel docente como en el módulo Mi Startup de los alumnos." },
+        { type: "INICIALES DE RESPALDO", text: "Las empresas que todavía no tienen logo aprobado muestran un distintivo compacto con sus iniciales para identificar de un vistazo qué equipos ya cuentan con imagen corporativa." }
+      ]
+    },
     {
       version: "2.0.141",
       date: "2026-12-10",

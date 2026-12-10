@@ -1532,6 +1532,24 @@ const ui = {
         return `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(coId)}', true)" title="Abrir Carta Coleccionable y Vitrina de Medallas" aria-label="Abrir Carta Coleccionable de ${altName}" class="min-h-[44px] min-w-[44px] p-0 bg-transparent border-0 rounded-lg cursor-pointer hover:ring-2 hover:ring-mars-cyan transition-all shrink-0 focus:outline-none focus:ring-2 focus:ring-mars-cyan inline-flex items-center justify-center">${imgTag}</button>`;
     },
 
+    renderCompanyAvatarHtml(co, sizeClass = 'w-7 h-7 sm:w-8 sm:h-8') {
+        const nameStr = String((co && (co.name || co.id)) || 'MK').trim();
+        const words = nameStr.split(/[\s\-_\/]+/).filter(Boolean);
+        const rawInitials = words.length >= 2
+            ? ((words[0][0] || '') + (words[1][0] || ''))
+            : nameStr.slice(0, 2);
+        const initials = (rawInitials || 'MK').toUpperCase();
+
+        const rawLogo = (co && typeof co.logo === 'string') ? co.logo.trim() : '';
+        const resolvedLogo = rawLogo ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(rawLogo) : rawLogo) : '';
+        const safeLogo = (resolvedLogo && /^(https?:\/\/|data:image\/|\/?api\/media\/)/i.test(resolvedLogo)) ? resolvedLogo : '';
+
+        if (safeLogo) {
+            return `<span class="inline-flex items-center justify-center ${sizeClass} rounded border border-slate-700 bg-black/60 p-0.5 shrink-0 overflow-hidden"><img src="${this.escapeAttr(safeLogo)}" alt="Logo ${this.escapeAttr(nameStr)}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-contain"><span aria-hidden="true" class="hidden font-orbitron font-bold text-[10px] text-slate-300 leading-none">${this.escapeHTML(initials)}</span></span>`;
+        }
+        return `<span aria-hidden="true" class="inline-flex items-center justify-center ${sizeClass} rounded border border-slate-700 bg-slate-900 font-orbitron font-bold text-[10px] text-slate-300 shrink-0 leading-none">${this.escapeHTML(initials)}</span>`;
+    },
+
     initTextZoom() {
         if (typeof window === 'undefined' || !window.localStorage) return;
         const currentZoom = localStorage.getItem('marsket_text_zoom') || 'normal';

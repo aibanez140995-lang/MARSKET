@@ -1430,7 +1430,12 @@ Object.assign(ui, {
                         ${rows.map((r, idx) => `
                         <tr onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
                             <td class="p-2.5 text-center font-mono font-black ${idx === 0 ? 'text-amber-300' : (idx === 1 ? 'text-slate-200' : (idx === 2 ? 'text-amber-600' : 'text-slate-400'))}">${idx + 1}</td>
-                            <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">${this.escapeHTML(r.name)}</td>
+                            <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    ${this.renderCompanyAvatarHtml(r.co, 'w-7 h-7 sm:w-8 sm:h-8')}
+                                    <span>${this.escapeHTML(r.name)}</span>
+                                </div>
+                            </td>
                             <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
                             <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${r.tierMeta.badgeClass}">${this.escapeHTML(r.tierMeta.badgeLabel)}</span></td>
                             <td class="p-2.5 text-right font-mono font-black text-white whitespace-nowrap">${r.hasMetrics ? r.ige.toFixed(1) : '--'}</td>
@@ -1492,6 +1497,7 @@ Object.assign(ui, {
             const activeTotal = Number(co.cardMetrics?.activeMedalsTotal ?? ((typeof gamification !== 'undefined' && gamification.getActiveAchievementsDef) ? gamification.getActiveAchievementsDef(state.data?.config, co, cid).length : 0));
             return {
                 cid,
+                co,
                 name: co.name || cid,
                 cls: String(co.classGroup || 'A').toUpperCase(),
                 total: codes.length,
@@ -1564,7 +1570,12 @@ Object.assign(ui, {
                         <tbody class="divide-y divide-slate-800/80">
                             ${rows.map(r => `
                             <tr onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
-                                <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">${this.escapeHTML(r.name)}</td>
+                                <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    ${this.renderCompanyAvatarHtml(r.co, 'w-7 h-7 sm:w-8 sm:h-8')}
+                                    <span>${this.escapeHTML(r.name)}</span>
+                                </div>
+                            </td>
                                 <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
                                 <td class="p-2.5 text-center font-mono font-black text-amber-300 whitespace-nowrap">${r.total}${r.activeTotal > 0 ? ` / ${r.activeTotal}` : ''}</td>
                                 <td class="p-2.5 text-center font-mono text-slate-200">${r.rolCnt}</td>

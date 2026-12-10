@@ -4174,8 +4174,13 @@ Object.assign(ui, {
                                 <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeAttr(row.cid)}', false)"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
                                     <td class="p-2 md:p-3 font-orbitron font-black whitespace-nowrap ${idx < 3 ? 'text-amber-400' : 'text-slate-300'}">#${idx + 1}</td>
                                     <td class="p-2 md:p-3 font-bold text-white min-w-0">
-                                        <div class="truncate" style="max-width: min(40vw, 280px);">${this.escapeHTML(row.item.name || row.cid)}${isOwn ? ' <span class="text-[10px] text-mars-cyan font-mono">(Tú)</span>' : ''}</div>
-                                        <div class="md:hidden text-[10px] font-mono font-normal text-slate-400 mt-0.5">Cls ${this.escapeHTML(row.item.classGroup || 'A')} · ${this.escapeHTML(tierMeta.label)}${row.bestE > 0 ? ` · E ${row.bestE.toFixed(2)}` : ''}${hLabel !== '--' ? ` · ${hLabel}` : ''}</div>
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            ${this.renderCompanyAvatarHtml(row.item, 'w-7 h-7 sm:w-8 sm:h-8')}
+                                            <div class="min-w-0 flex-1">
+                                                <div class="truncate" style="max-width: min(36vw, 260px);">${this.escapeHTML(row.item.name || row.cid)}${isOwn ? ' <span class="text-[10px] text-mars-cyan font-mono">(Tú)</span>' : ''}</div>
+                                                <div class="md:hidden text-[10px] font-mono font-normal text-slate-400 mt-0.5">Cls ${this.escapeHTML(row.item.classGroup || 'A')} · ${this.escapeHTML(tierMeta.label)}${row.bestE > 0 ? ` · E ${row.bestE.toFixed(2)}` : ''}${hLabel !== '--' ? ` · ${hLabel}` : ''}</div>
+                                            </div>
+                                        </div>
                                     </td>
                                     <td class="hidden md:table-cell p-3 font-mono text-slate-300">${this.escapeHTML(row.item.classGroup || 'A')}</td>
                                     <td class="hidden md:table-cell p-3 text-center"><span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase border rounded ${tierMeta.badgeClass}">${this.escapeHTML(tierMeta.label)}</span></td>
