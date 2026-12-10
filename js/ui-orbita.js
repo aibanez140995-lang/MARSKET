@@ -2201,6 +2201,7 @@ Object.assign(ui, {
         }
         const validIds = this.getOrbitaSections().map(s => s.id);
         this.newsSectionTab = validIds.includes(tabKey) ? tabKey : 'portada';
+        try { sessionStorage.setItem('marsket_orbita_tab', this.newsSectionTab); } catch (e) {}
         this.activeFullArticleReader = null;
         this.viewNewsBoard();
         setTimeout(() => {
@@ -2311,12 +2312,23 @@ Object.assign(ui, {
 
     renderOrbitaBrentBlock(lang) {
         if (typeof gamification === 'undefined' || !gamification.getBrentInfo) return '';
-        const isVip = state.user && state.user.role === 'VIP_READER';
-        const co = (!isVip && !state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const isVip = Boolean(state.user && state.user.role === 'VIP_READER');
+        const isTeacherAdmin = Boolean(state.user && state.user.admin);
+        const brentMode = gamification.getFeatureFlags
+            ? gamification.getFeatureFlags(state.data?.config).brent
+            : String(state.data?.config?.featureFlags?.brent || 'off').toLowerCase();
+        const co = (!isVip && !isTeacherAdmin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const cid = co?.id || state.user?.coId || '';
-        const info = isVip
-            ? (state.data?.config?.featureFlags?.brent === 'all' ? gamification.getBrentInfo(state.data?.config, null, '') : { active: false })
-            : gamification.getBrentInfo(state.data?.config, co, cid);
+        let info;
+        if (isVip) {
+            info = brentMode === 'all' ? gamification.getBrentInfo(state.data?.config, null, '') : { active: false };
+        } else if (isTeacherAdmin) {
+            info = (brentMode === 'test' || brentMode === 'all')
+                ? gamification.getBrentInfo(state.data?.config, { isTestCompany: true }, 'sandbox_master')
+                : { active: false };
+        } else {
+            info = gamification.getBrentInfo(state.data?.config, co, cid);
+        }
         if (!info.active) return '';
         const isUp = info.deltaPct > 0.05;
         const isDown = info.deltaPct < -0.05;
@@ -2824,6 +2836,14 @@ Object.assign(ui, {
         const draftsList = isCoord ? visibleNews.filter(n => n.status === 'DRAFT') : [];
 
         const validTabs = this.getOrbitaSections().map(s => s.id);
+        if (!this.newsSectionTab) {
+            try {
+                const savedOrbitaTab = sessionStorage.getItem('marsket_orbita_tab');
+                if (savedOrbitaTab && validTabs.includes(savedOrbitaTab)) {
+                    this.newsSectionTab = savedOrbitaTab;
+                }
+            } catch (e) {}
+        }
         const activeTab = validTabs.includes(this.newsSectionTab) ? this.newsSectionTab : 'portada';
         this.newsSectionTab = activeTab;
 

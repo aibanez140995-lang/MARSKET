@@ -3,7 +3,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarsketContext } from '../helpers/marsket-vm.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createMarsketContext, ROOT_DIR } from '../helpers/marsket-vm.mjs';
 
 function makeCompany(phase, contractId, overrides = {}) {
     return {
@@ -227,4 +229,48 @@ test('Evaluador de contratos: los 2 PARTIAL y los 7 MANUAL devuelven met=null', 
         assert.equal(res.mode, 'MANUAL', `${cid} debe ser MANUAL`);
         assert.equal(res.met, null);
     }
+});
+
+test('Hotfix v2.0.141: Brent visible para docentes en modo test/all, oculto en off/alumnos test, y SW sin bucle', () => {
+    const ctx = createMarsketContext();
+    ctx.state.data = {
+        config: {
+            featureFlags: { brent: 'test' },
+            brent: {
+                enabled: true,
+                baseUsd: 91.6,
+                currentUsd: 88.49,
+                history: [{ usd: 91.6, sessionKey: '2026-12-07' }, { usd: 88.49, sessionKey: '2026-12-09' }]
+            }
+        },
+        companies: {
+            a1: { id: 'a1', classGroup: 'A', isTestCompany: false }
+        }
+    };
+
+    // Docente en modo test: SÍ ve el bloque Brent
+    ctx.state.user = { admin: true, role: 'COORD_GENERAL' };
+    const teacherTestHtml = ctx.ui.renderOrbitaBrentBlock('ES');
+    assert.equal(teacherTestHtml.includes('88.49'), true, 'El docente debe ver la gráfica Brent en modo test');
+
+    // Alumno real clase A en modo test: NO ve el bloque Brent
+    ctx.state.user = { admin: false, role: 'CEO', coId: 'a1' };
+    assert.equal(ctx.ui.renderOrbitaBrentBlock('ES'), '', 'Un alumno de clase A no debe ver Brent en modo test');
+
+    // Modo off: tampoco lo ve el docente
+    ctx.state.data.config.featureFlags.brent = 'off';
+    ctx.state.user = { admin: true, role: 'FYQ' };
+    assert.equal(ctx.ui.renderOrbitaBrentBlock('ES'), '', 'En modo off el docente no debe ver Brent');
+
+    // Modo all: tanto docente como alumno real lo ven
+    ctx.state.data.config.featureFlags.brent = 'all';
+    assert.equal(ctx.ui.renderOrbitaBrentBlock('ES').includes('88.49'), true);
+    ctx.state.user = { admin: false, role: 'CEO', coId: 'a1' };
+    assert.equal(ctx.ui.renderOrbitaBrentBlock('ES').includes('88.49'), true);
+
+    // SW en index.html sin query ?v= y con cooldown marsket_sw_reload_at
+    const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    assert.equal(indexHtml.includes("navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })"), true);
+    assert.equal(indexHtml.includes('marsket_sw_reload_at'), true);
+    assert.equal(/serviceWorker\.register\(['"]sw\.js\?v=/.test(indexHtml), false);
 });

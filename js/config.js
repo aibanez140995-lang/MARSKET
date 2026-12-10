@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.140) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.141) ---
 
-const APP_VERSION = "2.0.140";
+const APP_VERSION = "2.0.141";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,6 +1577,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.141",
+      date: "2026-12-10",
+      title: "Estabilidad de Recarga (Service Worker) y Gráfica Brent para Docentes en Modo TEST",
+      highlights: [
+        { type: "PWA / RECARGA", text: "Registro único del Service Worker (sw.js sin query variable) y freno de seguridad de 15 s en sessionStorage para evitar cualquier parpadeo o doble recarga tras desplegar nuevas versiones." },
+        { type: "ÓRBITA. / BRENT", text: "El profesorado y Coordinación visualizan ahora la gráfica del Barril Brent tanto en modo «Activo A–F» como cuando está abierto en «Solo TEST», y Órbita. recuerda la última sección visitada al recargar." }
+      ]
+    },
     {
       version: "2.0.140",
       date: "2026-12-10",
