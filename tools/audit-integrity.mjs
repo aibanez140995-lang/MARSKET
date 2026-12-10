@@ -315,6 +315,9 @@ function runAudit() {
         if (!/['"]api\/gamification\.php['"]/.test(deployContent) || !fs.existsSync(path.join(ROOT, 'api/gamification.php'))) {
             report.brokenReferences.push('DEPLOY_OMISSION: api/gamification.php faltante en disco o en tools/deploy-cdmon.mjs');
         }
+        if (!/['"]api\/contracts\.php['"]/.test(deployContent) || !fs.existsSync(path.join(ROOT, 'api/contracts.php'))) {
+            report.brokenReferences.push('DEPLOY_OMISSION: api/contracts.php faltante en disco o en tools/deploy-cdmon.mjs');
+        }
         for (const dirRel of ['assets/cards', 'assets/medals']) {
             const fullDir = path.join(ROOT, dirRel);
             if (fs.existsSync(fullDir)) {

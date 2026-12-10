@@ -2318,23 +2318,73 @@ Object.assign(ui, {
             ? (state.data?.config?.featureFlags?.brent === 'all' ? gamification.getBrentInfo(state.data?.config, null, '') : { active: false })
             : gamification.getBrentInfo(state.data?.config, co, cid);
         if (!info.active) return '';
-        const sign = info.deltaPct > 0 ? '+' : '';
+        const isUp = info.deltaPct > 0.05;
+        const isDown = info.deltaPct < -0.05;
+        const sign = isUp ? '+' : '';
         const nextSess = gamification.getNextBrentSessionLabel ? gamification.getNextBrentSessionLabel() : 'L/X/V 08:00';
-        const svg = gamification.renderBrentChartSvg ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 105, info.prePhaseHistory || []) : '';
+        const svg = gamification.renderBrentChartSvg
+            ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 144, info.prePhaseHistory || [], { theme: 'light', deltaPct: info.deltaPct })
+            : '';
+        const badgeCls = isUp
+            ? 'bg-rose-100 text-rose-900 border border-rose-300'
+            : (isDown ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-stone-100 text-stone-800 border border-stone-300');
+        const impactCopy = isDown
+            ? (lang === 'EN'
+                ? `B2C catalog ${Math.abs(info.deltaPct).toFixed(1)}% cheaper than baseline`
+                : `Catálogo B2C un ${Math.abs(info.deltaPct).toFixed(1)}% más barato que la base`)
+            : (isUp
+                ? (lang === 'EN'
+                    ? `B2C catalog +${info.deltaPct.toFixed(1)}% above baseline`
+                    : `Catálogo B2C un +${info.deltaPct.toFixed(1)}% más caro que la base`)
+                : (lang === 'EN'
+                    ? 'B2C catalog prices at baseline level (no surcharge)'
+                    : 'Precios del catálogo B2C en nivel base (sin recargo)'));
+        const histVals = [
+            ...(Array.isArray(info.prePhaseHistory) ? info.prePhaseHistory : []),
+            ...(Array.isArray(info.history) ? info.history : [])
+        ].map(p => Number(p && p.usd)).filter(v => Number.isFinite(v) && v > 0);
+        if (info.currentUsd > 0) histVals.push(info.currentUsd);
+        const minRange = histVals.length > 0 ? Math.min(...histVals) : info.minUsd;
+        const maxRange = histVals.length > 0 ? Math.max(...histVals) : info.maxUsd;
+
         return `
-        <div class="bg-slate-900 text-white border-2 border-[#111111] p-4 rounded-sm space-y-2.5 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2">
+        <div class="bg-white border-t-4 border-[#111111] border-x border-b border-[#D6D3CD] p-4 space-y-3 shadow-sm">
+            <div class="flex items-start justify-between gap-2 border-b border-stone-200 pb-2.5">
                 <div>
-                    <span class="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
-                    <h4 class="font-orbita-serif font-black text-base text-white">${lang === 'EN' ? 'Aerospace Supply Market' : 'Mercado de Suministros B2C'}</h4>
+                    <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#8B0000]">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
+                    <h4 class="font-orbita-serif font-black text-lg text-[#111111] leading-tight mt-0.5">${lang === 'EN' ? 'Aerospace Supply Market' : 'Mercado de Suministros B2C'}</h4>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
-                    <span class="text-white"><strong>${info.currentUsd.toFixed(2)} $/bbl</strong></span>
-                    <span class="px-2 py-0.5 rounded font-bold ${info.deltaPct > 0 ? 'bg-rose-950 text-rose-200 border border-rose-500/40' : (info.deltaPct < 0 ? 'bg-emerald-950 text-emerald-200 border border-emerald-500/40' : 'bg-slate-800 text-cyan-200')}">${sign}${info.deltaPct.toFixed(1)}%</span>
-                    <span class="text-slate-200 text-[11px]">${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}</span>
+                <span class="font-mono text-[11px] px-2 py-0.5 bg-[#F7F5F0] border border-stone-300 text-stone-700 whitespace-nowrap">
+                    ${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}
+                </span>
+            </div>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <div class="flex items-baseline gap-2">
+                    <span class="font-orbita-serif font-black text-3xl text-[#111111] tabular-nums">${info.currentUsd.toFixed(2)}</span>
+                    <span class="font-mono text-xs text-stone-600 font-bold">$/bbl</span>
+                </div>
+                <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-sm tabular-nums ${badgeCls}">
+                    ${sign}${info.deltaPct.toFixed(1)}% ${lang === 'EN' ? 'vs base' : 'vs base'}
+                </span>
+            </div>
+            <p class="text-xs font-orbita-serif italic text-stone-700 bg-[#F7F5F0] border-l-2 border-[#8B0000] px-2.5 py-1.5">
+                ${this.escapeHTML(impactCopy)}
+            </p>
+            <div class="pt-1">${svg}</div>
+            <div class="grid grid-cols-3 gap-2 border-t border-stone-200 pt-2.5 text-center font-mono text-[11px]">
+                <div>
+                    <div class="text-stone-500">Base</div>
+                    <div class="font-bold text-[#111111] tabular-nums">${info.baseUsd.toFixed(2)} $</div>
+                </div>
+                <div class="border-x border-stone-200">
+                    <div class="text-stone-500">${lang === 'EN' ? 'Min / Max' : 'Mín / Máx'}</div>
+                    <div class="font-bold text-[#111111] tabular-nums">${minRange.toFixed(1)}–${maxRange.toFixed(1)}</div>
+                </div>
+                <div>
+                    <div class="text-stone-500">${lang === 'EN' ? 'Schedule' : 'Frecuencia'}</div>
+                    <div class="font-bold text-[#111111]">L·X·V 08:00</div>
                 </div>
             </div>
-            ${svg}
         </div>`;
     },
 

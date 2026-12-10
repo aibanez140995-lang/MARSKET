@@ -1,8 +1,15 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
-- **Fecha:** 2026-12-09
-- **Estado:** Tanda 6 completada ✅ (`v2.0.138`) — Sin bugs pendientes abiertos
+- **Fecha:** 2026-12-10
+- **Estado:** Tanda 7 completada ✅ (`v2.0.140`) — Sin bugs pendientes abiertos
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
+
+---
+
+## Tanda 7 — Completada ✅ (`v2.0.140` · 2026-12-10)
+- [x] Bug/Limpieza #1 — Quitar referencia `(DOC_15)` en el subtítulo de la sección `MARS-KET 2.0` de *Órbita.* (`js/config.js` `subtitleEs` y `subtitleEn`).
+- [x] Mejora #2 — Widget del barril de Brent en *Órbita.* rediseñado con estética **Opción A (Prensa Financiera)** (`js/ui-orbita.js` `renderOrbitaBrentBlock()` y `js/gamification.js` `renderBrentChartSvg(..., { theme: 'light' })` con eje Y lateral derecho sin solapes y frase de impacto B2C).
+- [x] Mejora #3 — Motor automático de contratos (`api/contracts.php`, enganches en `api/index.php` y paridad JS en `js/gamification.js`) liquidando en vivo los 15 contratos `AUTO` sin penalizaciones automáticas ni sobreescritura de dictámenes docentes, más endpoint `POST /api/admin/reconcile-contracts`, botón `🔄 Revisar automáticos ahora`, filtro por tipo de revisión y buscador rápido docente en `js/ui-docente-eval.js`.
 
 ---
 

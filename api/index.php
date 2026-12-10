@@ -1,12 +1,13 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.139
+// Versión: v2.0.140
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/gamification.php';
+require_once __DIR__ . '/contracts.php';
 
 // 1. Configuración de Cabeceras Globales y CORS
 header('Content-Type: application/json; charset=utf-8');
@@ -7277,6 +7278,22 @@ try {
                     }
                     $sellerCo['updatedAt'] = $now;
                     $pushCoNotif($sellerCo, 'TECNICO', 'Aduana B2B aprobó la venta de "' . ($cRef['itemName'] ?? 'Componente') . '". Ingreso: +' . number_format($price, 2, '.', '') . ' €v.', 'success', $now, ['view' => 'tech_workshop']);
+                    $sellerCalcBal = function (array $lArr) use ($sellerCo): float {
+                        $tmp = $sellerCo;
+                        $tmp['ledger'] = $lArr;
+                        $b = (isset($tmp['initialBalance']) && is_numeric($tmp['initialBalance'])) ? (float)$tmp['initialBalance'] : 2400.0;
+                        $delSet = array_flip(is_array($tmp['deletedLedgerTxIds'] ?? null) ? array_map('strval', $tmp['deletedLedgerTxIds']) : []);
+                        $seen = [];
+                        foreach ($lArr as $tx) {
+                            if (!is_array($tx)) continue;
+                            $idK = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
+                            if ($idK !== '' && (isset($delSet[$idK]) || isset($seen[$idK]))) continue;
+                            if ($idK !== '') $seen[$idK] = true;
+                            $b += (float)($tx['delta'] ?? 0);
+                        }
+                        return round($b, 2);
+                    };
+                    autoSettleEligibleContractsServer($sellerCo, $sellerCoId, $b2bState, is_array($b2bState['config'] ?? null) ? $b2bState['config'] : [], $now, $sellerCalcBal);
                     $coCache[$sellerCoId] = $sellerCo;
                     $modifiedCids[$sellerCoId] = true;
                 }
@@ -11428,6 +11445,27 @@ try {
         }
         stripDangerousUrlsRecursive($co);
 
+        $autoSettledContracts = [];
+        $contractTriggers = ['ASSIGN_SPONSOR', 'CEO_REVIEW_DELIVERABLE', 'SUBMIT_DELIVERABLE', 'REVIEW_AI_PROMPT', 'VERIFY_FLIGHT', 'SAVE_GRADE', 'GRADE_MKT_ACTION', 'SIGN_CONTRACT', 'ASSIGN_CONTRACT_COORD'];
+        if (in_array($action, $contractTriggers, true) && !empty($co['contracts']) && is_array($co['contracts'])) {
+            $hasOpenContract = false;
+            foreach ($co['contracts'] as $cCheckRow) {
+                if (is_array($cCheckRow) && !empty($cCheckRow['contractId']) && strtoupper(trim((string)($cCheckRow['status'] ?? 'EN_CURSO'))) === 'EN_CURSO' && empty($cCheckRow['settledAt'])) {
+                    $hasOpenContract = true;
+                    break;
+                }
+            }
+            if ($hasOpenContract) {
+                $stCtrStmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+                $stCtrRow = $stCtrStmt ? $stCtrStmt->fetch() : null;
+                if ($stCtrStmt) $stCtrStmt->closeCursor();
+                $ctrFullState = ($stCtrRow && !empty($stCtrRow['data'])) ? json_decode($stCtrRow['data'], true) : [];
+                if (!is_array($ctrFullState)) $ctrFullState = [];
+                $ctrConfig = is_array($ctrFullState['config'] ?? null) ? $ctrFullState['config'] : (is_array($actionStateCtx['config'] ?? null) ? $actionStateCtx['config'] : []);
+                $autoSettledContracts = autoSettleEligibleContractsServer($co, (string)$cid, $ctrFullState, $ctrConfig, $now, $calcBalance);
+            }
+        }
+
         $unlockedAchievements = [];
         $stolenAchievements = [];
         $evalTriggers = ['VERIFY_FLIGHT', 'GRADE_MKT_ACTION', 'REGISTER_AI_PROMPT', 'INVALIDATE_AI_PROMPT', 'REVIEW_AI_PROMPT', 'SUBMIT_DELIVERABLE', 'CEO_REVIEW_DELIVERABLE', 'DOCENTE_REVIEW_DELIVERABLE', 'SAVE_GRADE', 'CREATE_B2C_ORDER', 'APPROVE_B2C_ORDER', 'REJECT_B2C_ORDER', 'SIGN_CONTRACT', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'APPROVE_MKT_CAMPAIGN', 'REJECT_MKT_CAMPAIGN', 'EXECUTE_PURCHASE', 'EXECUTE_PHYSICAL_ORDER', 'RECORD_REAL_SPEND', 'UPDATE_MARKETING', 'UPDATE_CART', 'UPDATE_BOM', 'SUBMIT_BRAND_PROPOSAL', 'ENDORSE_BRAND_PROPOSAL', 'RETURN_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REVOKE_CONTRACT_PENALTY', 'RESOLVE_HR_REPORT', 'SUBMIT_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'VOTE_MOTION', 'REQUEST_AUX_ROLE'];
@@ -11489,7 +11527,7 @@ try {
 
         $gMetaPre = readStateMeta($pdo);
         $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
-        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'ENDORSE_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO'], true);
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'ENDORSE_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO'], true) || !empty($autoSettledContracts);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("
@@ -11561,7 +11599,8 @@ try {
             'action' => $action,
             'updatedAt' => $now,
             'unlockedAchievements' => $unlockedAchievements,
-            'stolenAchievements' => $stolenAchievements
+            'stolenAchievements' => $stolenAchievements,
+            'autoSettledContracts' => $autoSettledContracts
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -12269,6 +12308,132 @@ try {
 
         http_response_code(405);
         echo json_encode(['error' => 'Method Not Allowed']);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // E1a. ENDPOINT ATÓMICO: /api/admin/reconcile-contracts (Solo Coordinación)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'admin/reconcile-contracts') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede revisar y liquidar contratos automáticamente.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = json_decode((string)$rawInput, true) ?? [];
+        $classFilter = strtoupper(trim((string)($body['classFilter'] ?? 'ALL')));
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        $currentState['companies'] = is_array($currentState['companies'] ?? null) ? $currentState['companies'] : [];
+
+        try {
+            $csStmt = $pdo->query("SELECT company_id, data FROM company_state");
+            if ($csStmt) {
+                $dismIds = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+                $recHist = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+                while ($csRow = $csStmt->fetch()) {
+                    $csCid = (string)($csRow['company_id'] ?? '');
+                    if ($csCid === '' || empty($csRow['data']) || !isset($currentState['companies'][$csCid]) || !is_array($currentState['companies'][$csCid])) continue;
+                    $csCo = json_decode($csRow['data'], true);
+                    if (is_array($csCo)) {
+                        $currentState['companies'][$csCid] = reconcileCompanyFromStateToCompanyState(
+                            $currentState['companies'][$csCid],
+                            $csCo,
+                            $dismIds,
+                            $recHist,
+                            $csCid,
+                            true,
+                            $currentState
+                        );
+                    }
+                }
+                $csStmt->closeCursor();
+            }
+        } catch (\Throwable $e) {
+            error_log('[MARS-KET] reconcile-contracts company_state merge error: ' . $e->getMessage());
+        }
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $ctrCfg = is_array($currentState['config'] ?? null) ? $currentState['config'] : [];
+        $checkedCompanies = 0;
+        $allSettled = [];
+        $gMeta = readStateMeta($pdo);
+        $nextVer = (int)($gMeta['version'] ?? ($currentState['version'] ?? 1)) + 1;
+
+        $coSaveStmt = $pdo->prepare("
+            INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
+            VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :upd)
+        ");
+
+        foreach ($currentState['companies'] as $cId => &$cObj) {
+            if (!is_array($cObj)) continue;
+            $coCls = strtoupper(trim((string)($cObj['classGroup'] ?? 'A')));
+            $isTestCo = isTestCompanyArr($cObj, (string)$cId);
+            if ($classFilter !== 'ALL') {
+                if ($classFilter === 'TEST') {
+                    if (!$isTestCo) continue;
+                } else {
+                    if ($isTestCo || $coCls !== $classFilter) continue;
+                }
+            }
+            $checkedCompanies++;
+            $calcBalFn = function (array $lArr) use ($cObj): float {
+                $b = (isset($cObj['initialBalance']) && is_numeric($cObj['initialBalance'])) ? (float)$cObj['initialBalance'] : 2400.0;
+                $delSet = array_flip(is_array($cObj['deletedLedgerTxIds'] ?? null) ? array_map('strval', $cObj['deletedLedgerTxIds']) : []);
+                $seen = [];
+                foreach ($lArr as $tx) {
+                    if (!is_array($tx)) continue;
+                    $idK = (string)($tx['id'] ?? $tx['tx_id'] ?? '');
+                    if ($idK !== '' && (isset($delSet[$idK]) || isset($seen[$idK]))) continue;
+                    if ($idK !== '') $seen[$idK] = true;
+                    $b += (float)($tx['delta'] ?? 0);
+                }
+                return round($b, 2);
+            };
+            $settledCo = autoSettleEligibleContractsServer($cObj, (string)$cId, $currentState, $ctrCfg, $nowMs, $calcBalFn);
+            if (!empty($settledCo)) {
+                $cObj['updatedAt'] = $nowMs;
+                $coSaveStmt->execute([
+                    ':cid' => (string)$cId,
+                    ':data' => json_encode($cObj, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':ver' => $nextVer,
+                    ':upd' => $nowMs
+                ]);
+                foreach ($settledCo as $sItem) {
+                    $allSettled[] = $sItem;
+                }
+            }
+        }
+        unset($cObj);
+
+        if (!empty($allSettled)) {
+            $currentState['version'] = $nextVer;
+            $currentState['lastUpdated'] = $nowMs;
+            $currentState['sharedUpdatedAt'] = $nowMs;
+            $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+                ->execute([':d' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $currentState);
+        }
+        commitTx($pdo);
+
+        echo json_encode([
+            'success' => true,
+            'checkedCompanies' => $checkedCompanies,
+            'settledCount' => count($allSettled),
+            'settled' => $allSettled
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

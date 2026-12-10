@@ -74,6 +74,7 @@ const filesToUpload = [
     // API & Data
     'api/db.php',
     'api/gamification.php',
+    'api/contracts.php',
     'api/index.php',
     'data/.htaccess',
 

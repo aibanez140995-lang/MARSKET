@@ -2146,6 +2146,9 @@ Object.assign(ui, {
         }
         const allClasses = isCoordContracts ? ['ALL', 'A', 'B', 'C', 'D', 'E', 'F', 'TEST'] : ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'];
         const allPhases = ['ALL', 'I', 'II', 'III', 'IV'];
+        const reviewFilter = this.adminContractsReviewFilter || 'ALL';
+        const searchRaw = String(this.adminContractsSearch || '').trim();
+        const searchNeedle = searchRaw.toLowerCase();
 
         // Filtrar empresas
         const filteredCoIds = Object.keys(companies).filter(cid => {
@@ -2181,9 +2184,34 @@ Object.assign(ui, {
                 } else {
                     unsignedCount++;
                 }
-                if (onlySigned ? isSigned : (this.adminContractsOnlyUnsigned ? !isSigned : true)) {
-                    contractRows.push({ cid, co, ph, c, isSigned });
+                const passesSigned = onlySigned ? isSigned : (this.adminContractsOnlyUnsigned ? !isSigned : true);
+                if (!passesSigned) return;
+
+                const evalInfo = (isSigned && typeof gamification !== 'undefined' && gamification.evaluateContractProgress)
+                    ? gamification.evaluateContractProgress(co, cid, ph, state.data)
+                    : { mode: 'NONE', met: null, progressText: '' };
+
+                if (reviewFilter === 'MANUAL_REVIEW') {
+                    if (!isSigned || evalInfo.mode === 'AUTO') return;
+                } else if (reviewFilter === 'AUTO_ONLY') {
+                    if (!isSigned || evalInfo.mode !== 'AUTO') return;
+                } else if (reviewFilter === 'PENDING_ONLY') {
+                    if (!isSigned || (c.status && c.status !== 'EN_CURSO')) return;
                 }
+
+                if (searchNeedle) {
+                    const hay = [
+                        co.name || '',
+                        cid || '',
+                        co.classGroup || '',
+                        c?.contractId || '',
+                        c?.company || '',
+                        c?.title || ''
+                    ].join(' ').toLowerCase();
+                    if (!hay.includes(searchNeedle)) return;
+                }
+
+                contractRows.push({ cid, co, ph, c, isSigned, evalInfo });
             });
         });
 
@@ -2217,6 +2245,24 @@ Object.assign(ui, {
                         </select>
                     </div>
 
+                    <!-- Selector de Revisión / Automatización -->
+                    <div class="flex items-center gap-1.5 bg-black border border-slate-700 p-1">
+                        <span class="text-[10px] text-slate-400 font-mono uppercase px-1">Tipo:</span>
+                        <select onchange="ui.adminContractsReviewFilter=this.value; ui.render();" class="bg-black text-emerald-300 font-bold text-xs p-1 outline-none min-h-[44px]">
+                            <option value="ALL" ${reviewFilter === 'ALL' ? 'selected' : ''}>Todos los tipos</option>
+                            <option value="MANUAL_REVIEW" ${reviewFilter === 'MANUAL_REVIEW' ? 'selected' : ''}>👁️ Revisión docente (manual + parcial)</option>
+                            <option value="AUTO_ONLY" ${reviewFilter === 'AUTO_ONLY' ? 'selected' : ''}>🤖 Automáticos (15)</option>
+                            <option value="PENDING_ONLY" ${reviewFilter === 'PENDING_ONLY' ? 'selected' : ''}>⏳ Solo en curso</option>
+                        </select>
+                    </div>
+
+                    <!-- Buscador rápido docente -->
+                    <div class="flex items-center gap-1 bg-black border border-slate-700 px-2">
+                        <span class="text-xs text-slate-400">🔍</span>
+                        <input id="admin-contracts-search" type="search" value="${this.escapeAttr(searchRaw)}" placeholder="Buscar startup, F2-C01 o sponsor..." oninput="ui.setContractsSearch(this.value)" class="bg-black text-white placeholder-slate-500 text-xs font-mono outline-none min-h-[44px] w-44 sm:w-52" />
+                        ${searchRaw ? `<button type="button" onclick="ui.setContractsSearch('')" class="text-xs text-slate-400 hover:text-white px-1 min-h-[44px]" title="Limpiar búsqueda">✕</button>` : ''}
+                    </div>
+
                     <!-- Conmutador Solo con contrato activo / Sin contrato -->
                     <button type="button" onclick="ui.adminContractsOnlySigned = !ui.adminContractsOnlySigned; if(ui.adminContractsOnlySigned) ui.adminContractsOnlyUnsigned = false; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${onlySigned ? 'bg-amber-400 text-black border-amber-300 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-amber-400 hover:text-amber-300'}" title="Mostrar u ocultar startups sin contrato firmado en la fase seleccionada">
                         <span>⚡ Solo con contrato</span>
@@ -2224,6 +2270,10 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.adminContractsOnlyUnsigned = !ui.adminContractsOnlyUnsigned; if(ui.adminContractsOnlyUnsigned) ui.adminContractsOnlySigned = false; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${this.adminContractsOnlyUnsigned ? 'bg-rose-500 text-white border-rose-400 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-rose-400 hover:text-rose-300'}" title="Ver solo startups que aún no han elegido contrato">
                         <span>⏳ Sin contrato (${unsignedCount})</span>
                     </button>
+                    ${isCoordContracts ? `
+                    <button type="button" onclick="ui.reconcileAutoContracts()" class="min-h-[44px] px-3 py-1.5 border border-emerald-500/70 bg-emerald-950/70 hover:bg-emerald-500 hover:text-black text-emerald-200 text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5" title="Comprobar y liquidar ahora todos los contratos automáticos que ya cumplan requisitos">
+                        <span>🔄 Revisar automáticos ahora</span>
+                    </button>` : ''}
                 </div>
             </div>
 
@@ -2264,7 +2314,7 @@ Object.assign(ui, {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800">
-                            ${contractRows.length > 0 ? contractRows.map(({ cid, co, ph, c, isSigned }) => `
+                            ${contractRows.length > 0 ? contractRows.map(({ cid, co, ph, c, isSigned, evalInfo }) => `
                                     <tr class="hover:bg-slate-900/60 transition-colors">
                                         <td class="p-3 font-orbitron text-white font-bold align-top">
                                             <button type="button" onclick="ui.modalInspectContractEvidences('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] text-mars-cyan hover:text-white underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 inline-flex items-center gap-1.5 text-left" title="Inspeccionar evidencias de contrato in-situ (Fase ${this.escapeHTML(ph)})">
@@ -2282,9 +2332,12 @@ Object.assign(ui, {
                                         </td>
                                         <td class="p-3 max-w-[220px] whitespace-normal align-top" title="${isSigned ? `${this.escapeAttr(c.company)} — ${this.escapeAttr(c.title)}` : 'Sin contrato'}">
                                             ${isSigned ? `
-                                                <div class="flex flex-col">
-                                                    <span class="font-bold text-white uppercase text-xs">${this.escapeHTML(c.company)}</span>
-                                                    <span class="text-[10px] text-slate-400 whitespace-normal break-words">${this.escapeHTML(c.title)}</span>
+                                                <div class="flex flex-col gap-0.5">
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <span class="font-bold text-white uppercase text-xs">${this.escapeHTML(c.company)}</span>
+                                                        <span class="px-1.5 py-0.5 text-[10px] font-mono rounded ${evalInfo.mode === 'AUTO' ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/40' : 'bg-amber-950 text-amber-200 border border-amber-500/40'}">${evalInfo.mode === 'AUTO' ? '🤖 Auto' : '👁️ Revisión docente'}</span>
+                                                    </div>
+                                                    <span class="text-[10px] text-slate-400 whitespace-normal break-words">${this.escapeHTML(c.title)} <span class="font-mono text-slate-500">(${this.escapeHTML(c.contractId)})</span></span>
                                                 </div>
                                             ` : `<span class="text-slate-500 italic">-- Ninguno --</span>`}
                                         </td>
@@ -2306,10 +2359,10 @@ Object.assign(ui, {
                                         <td class="p-3 align-top">
                                             ${isSigned ? (
                                                 c.status === 'CUMPLIDO'
-                                                    ? `<span class="px-2 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 font-mono text-xs font-bold rounded-sm">✅ CUMPLIDO</span>`
+                                                    ? `<div class="flex flex-col gap-1 items-start"><span class="px-2 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 font-mono text-xs font-bold rounded-sm">✅ CUMPLIDO${(c.settledBy === 'AUTO_ENGINE' || c.autoSettled) ? ' · 🤖 Auto' : ''}</span>${c.settlementNote ? `<span class="text-[10px] text-slate-400 max-w-[210px] whitespace-normal leading-tight">${this.escapeHTML(c.settlementNote)}</span>` : ''}</div>`
                                                     : (c.status === 'NO_CUMPLIDO'
                                                         ? `<span class="px-2 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 font-mono text-xs font-bold rounded-sm">❌ NO CUMPLIDO</span>`
-                                                        : `<span class="px-2 py-1 bg-cyan-950/60 border border-cyan-400 text-cyan-300 font-mono text-xs animate-pulse rounded-sm">⏳ EN CURSO</span>`)
+                                                        : `<div class="flex flex-col gap-1 items-start"><span class="px-2 py-1 bg-cyan-950/60 border border-cyan-400 text-cyan-300 font-mono text-xs animate-pulse rounded-sm">⏳ EN CURSO</span>${evalInfo.progressText ? `<span class="text-[10px] font-mono ${evalInfo.mode === 'AUTO' ? 'text-cyan-200' : 'text-amber-200'} max-w-[220px] whitespace-normal leading-tight">${this.escapeHTML(evalInfo.progressText)}</span>` : ''}</div>`)
                                             ) : (() => {
                                                 const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : {};
                                                 const ov = cwo[ph];
@@ -3550,6 +3603,51 @@ Object.assign(ui, {
         </div>`;
 
         this.showModal(`AUDITORÍA DOCENTE • CONTRATOS COMERCIALES FASE ${phase}`, body, "");
+    },
+
+    setContractsSearch(val) {
+        this.adminContractsSearch = String(val || '');
+        const el = document.getElementById('admin-contracts-search');
+        const pos = el ? el.selectionStart : null;
+        this.render();
+        setTimeout(() => {
+            const nextEl = document.getElementById('admin-contracts-search');
+            if (nextEl) {
+                nextEl.focus();
+                if (typeof pos === 'number' && typeof nextEl.setSelectionRange === 'function') {
+                    const safePos = Math.min(pos, nextEl.value.length);
+                    nextEl.setSelectionRange(safePos, safePos);
+                }
+            }
+        }, 0);
+    },
+
+    async reconcileAutoContracts() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('reconcile-auto-contracts', 2000)) return;
+        try {
+            const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
+            const classFilter = this.currentClassFilter || 'ALL';
+            const res = await fetch('/api/admin/reconcile-contracts', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ classFilter })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                return this.notify("❌ " + (data.message || data.error || "Error al revisar contratos automáticos."), "error");
+            }
+            await state.fetchFromCloud(true);
+            this.render();
+            const n = Number(data.settledCount || 0);
+            if (n > 0) {
+                this.notify(`✅ Revisión completada: ${n} contrato(s) automático(s) liquidado(s) en el Ledger.`, "success");
+            } else {
+                this.notify(`ℹ️ Revisión completada (${data.checkedCompanies || 0} empresas): ningún contrato automático nuevo listo para liquidar.`, "info");
+            }
+        } catch (e) {
+            this.notify("❌ Error de red al revisar contratos automáticos.", "error");
+        }
     },
 
     async confirmSettleContract(coId, phase, isCompleted) {

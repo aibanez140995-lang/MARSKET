@@ -180,3 +180,26 @@ test('Contratos Tanda 6 en servidor: UPDATE_CART, UPDATE_BOM, MARK_MEDALS_SEEN y
     assert.equal(phpIndex.includes("\$coT['medalsSeenByRole'] = new \\stdClass();"), true, 'resetTestCompany debe limpiar medalsSeenByRole');
     assert.equal(phpIndex.includes("if (!\$isCoord && (!\$isStudentOfCompany || \$effectiveRole !== 'CEO' || isset(\$inner['cart']) || isset(\$inner['bom'])))"), true, 'GENERIC_PATCH debe restringir cart/bom a COORD_*');
 });
+
+test('Contratos Tanda 7 en servidor: api/contracts.php, triggers, reconcile-contracts y deploy', () => {
+    const phpContracts = fs.readFileSync(path.join(ROOT_DIR, 'api/contracts.php'), 'utf8');
+    const phpIndex = fs.readFileSync(path.join(ROOT_DIR, 'api/index.php'), 'utf8');
+    const deployJs = fs.readFileSync(path.join(ROOT_DIR, 'tools/deploy-cdmon.mjs'), 'utf8');
+
+    for (const cid of [
+        'F1-C02', 'F1-C03', 'F1-C04',
+        'F2-C01', 'F2-C02', 'F2-C03', 'F2-C04',
+        'F3-C01', 'F3-C03', 'F3-C05',
+        'F4-C01', 'F4-C02', 'F4-C03', 'F4-C04', 'F4-C05'
+    ]) {
+        assert.equal(phpContracts.includes(`case '${cid}':`), true, `Falta ${cid} en api/contracts.php`);
+    }
+    assert.equal(phpContracts.includes('TX-AUTO-CTR-'), true, 'Debe usar ID determinista idempotente TX-AUTO-CTR-');
+    assert.equal(phpContracts.includes("\$status !== 'EN_CURSO' || !empty(\$cRecord['settledAt'])"), true, 'Debe respetar contratos ya dictaminados');
+    assert.equal(phpContracts.includes('$score >= 5.0'), true, 'F2-C04 debe aprobar con >= 5.0');
+
+    assert.equal(phpIndex.includes("require_once __DIR__ . '/contracts.php';"), true);
+    assert.equal(phpIndex.includes("endpoint === 'admin/reconcile-contracts'"), true);
+    assert.equal(phpIndex.includes("'autoSettledContracts' => $autoSettledContracts"), true);
+    assert.equal(deployJs.includes("'api/contracts.php'"), true);
+});

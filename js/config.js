@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.139) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.140) ---
 
-const APP_VERSION = "2.0.139";
+const APP_VERSION = "2.0.140";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -218,8 +218,8 @@ const ORBITA_SECTIONS = Object.freeze([
         shortLabelEn: 'MARS-KET 2.0',
         titleEs: 'MARS-KET 2.0',
         titleEn: 'MARS-KET 2.0',
-        subtitleEs: 'Crónicas, notas de prensa (DOC_15) e hitos de las startups del proyecto.',
-        subtitleEn: 'Dispatches, press releases (DOC_15), and classroom startup milestones.',
+        subtitleEs: 'Crónicas, notas de prensa e hitos de las startups del proyecto.',
+        subtitleEn: 'Dispatches, press releases, and classroom startup milestones.',
         kind: 'articles',
         wireQuery: null,
         allowDrafts: true,
@@ -1577,6 +1577,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.140",
+      date: "2026-12-10",
+      title: "Órbita. Prensa Financiera (Brent) y Automatización de Contratos Comerciales",
+      highlights: [
+        { type: "ÓRBITA.", text: "Rediseñado el módulo del Barril Brent en MARS-KET 2.0 con estética editorial Prensa Financiera (Opción A), frase clara de impacto en el catálogo B2C y gráfica SVG con eje lateral derecho sin solapamientos; eliminada además la referencia interna (DOC_15) del subtítulo." },
+        { type: "CONTRATOS AUTOMÁTICOS", text: "Nuevo motor oficial en servidor (api/contracts.php) que liquida automáticamente 15 contratos verificables al instante (sin penalizar nunca de forma automática y respetando dictámenes docentes previos) + botón de revisión masiva en Coordinación." },
+        { type: "PANEL DOCENTE", text: "Añadido buscador rápido y filtro por tipo de revisión (Automáticos vs Revisión docente manual/parcial) junto con pistas de progreso en vivo en la tabla de Contratos." }
+      ]
+    },
     {
       version: "2.0.139",
       date: "2026-12-09",

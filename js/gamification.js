@@ -246,7 +246,7 @@ const gamification = {
         return 'L/X/V 08:00';
     },
 
-    renderBrentChartSvg(history, baseUsd = 0, heightPx = 110, prePhaseHistory = []) {
+    renderBrentChartSvg(history, baseUsd = 0, heightPx = 110, prePhaseHistory = [], opts = {}) {
         const sessionPts = (Array.isArray(history) ? history : [])
             .filter(h => h && Number(h.usd) > 0)
             .slice(-30)
@@ -268,6 +268,74 @@ const gamification = {
         let minV = Math.min(...allVals);
         let maxV = Math.max(...allVals);
         if (maxV - minV < 1) { minV -= 1; maxV += 1; }
+        const theme = (opts && opts.theme === 'light') ? 'light' : 'dark';
+        if (theme === 'light') {
+            const rawMin = Math.min(...allVals);
+            const rawMax = Math.max(...allVals);
+            const padRange = Math.max(0.6, (rawMax - rawMin) * 0.12);
+            const lMin = rawMin - padRange * 0.4;
+            const lMax = rawMax + padRange * 0.4;
+            const w = 340;
+            const h = Number(heightPx) || 144;
+            const padLeft = 8;
+            const padRight = 64;
+            const padTop = 22;
+            const padBottom = 14;
+            const innerW = w - padLeft - padRight;
+            const innerH = h - padTop - padBottom;
+            const toX = (idx) => pts.length === 1 ? padLeft + innerW / 2 : padLeft + (idx / (pts.length - 1)) * innerW;
+            const toY = (v) => padTop + innerH - ((v - lMin) / (lMax - lMin)) * innerH;
+            const sessionStartIdx = pts.findIndex(p => !p._pre);
+            const preSegmentPts = (sessionStartIdx > 0)
+                ? pts.slice(0, sessionStartIdx + 1).map((p, i) => `${toX(i).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ')
+                : (sessionStartIdx === -1 && pts.length > 1
+                    ? pts.map((p, i) => `${toX(i).toFixed(1)},${toY(Number(p.usd)).toFixed(1)}`).join(' ')
+                    : '');
+            const sessCoords = (sessionStartIdx >= 0 && (pts.length - sessionStartIdx) > 1)
+                ? pts.slice(sessionStartIdx).map((p, offset) => ({
+                    x: toX(sessionStartIdx + offset),
+                    y: toY(Number(p.usd))
+                }))
+                : [];
+            const sessSegmentPts = sessCoords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+            const sessAreaPts = sessCoords.length > 1
+                ? `${sessCoords[0].x.toFixed(1)},${(padTop + innerH).toFixed(1)} ${sessSegmentPts} ${sessCoords[sessCoords.length - 1].x.toFixed(1)},${(padTop + innerH).toFixed(1)}`
+                : '';
+            const baseY = baseUsd > 0 ? toY(baseUsd) : null;
+            const lastPt = pts[pts.length - 1];
+            const lastVal = Number(lastPt.usd);
+            const lastY = toY(lastVal);
+            const clampedLastY = Math.max(padTop + 9, Math.min(padTop + innerH - 9, lastY));
+            const markerX = (sessionStartIdx > 0) ? toX(sessionStartIdx) : null;
+            const deltaRef = (opts && typeof opts.deltaPct === 'number')
+                ? opts.deltaPct
+                : (baseUsd > 0 ? ((lastVal - baseUsd) / baseUsd) * 100 : 0);
+            const isUp = deltaRef > 0.05;
+            const isDown = deltaRef < -0.05;
+            const sessColor = isUp ? '#be123c' : (isDown ? '#047857' : '#0369a1');
+            const areaFill = isUp ? 'rgba(190,18,60,0.10)' : (isDown ? 'rgba(4,120,87,0.10)' : 'rgba(3,105,161,0.10)');
+            return `
+            <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto" role="img" aria-label="Evolución Índice Brent">
+                <line x1="${padLeft}" y1="${padTop}" x2="${w - padRight}" y2="${padTop}" stroke="#e7e5e4" stroke-width="1" />
+                <line x1="${padLeft}" y1="${(padTop + innerH).toFixed(1)}" x2="${w - padRight}" y2="${(padTop + innerH).toFixed(1)}" stroke="#e7e5e4" stroke-width="1" />
+                ${baseY !== null ? `<line x1="${padLeft}" y1="${baseY.toFixed(1)}" x2="${w - padRight}" y2="${baseY.toFixed(1)}" stroke="#a8a29e" stroke-dasharray="4 3" stroke-width="1" />` : ''}
+                ${markerX !== null ? `<line x1="${markerX.toFixed(1)}" y1="${padTop - 4}" x2="${markerX.toFixed(1)}" y2="${(padTop + innerH).toFixed(1)}" stroke="#8B0000" stroke-dasharray="2 2" stroke-width="1.2" opacity="0.75" />` : ''}
+                ${markerX !== null ? `<text x="${markerX.toFixed(1)}" y="13" text-anchor="middle" fill="#8B0000" font-size="11" font-weight="bold" font-family="ui-monospace, monospace">Inicio</text>` : ''}
+                ${sessAreaPts ? `<polygon fill="${areaFill}" points="${sessAreaPts}" />` : ''}
+                ${preSegmentPts ? `<polyline fill="none" stroke="#a8a29e" stroke-dasharray="3 3" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${preSegmentPts}" />` : ''}
+                ${sessSegmentPts ? `<polyline fill="none" stroke="${sessColor}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${sessSegmentPts}" />` : ''}
+                ${pts.map((p, i) => {
+                    if (p._pre && i % 3 !== 0) return '';
+                    const r = i === pts.length - 1 ? 4.5 : (p._pre ? 2 : 3);
+                    const fill = i === pts.length - 1 ? '#8B0000' : (p._pre ? '#a8a29e' : sessColor);
+                    return `<circle cx="${toX(i).toFixed(1)}" cy="${toY(Number(p.usd)).toFixed(1)}" r="${r}" fill="${fill}" />`;
+                }).join('')}
+                <text x="${w - padRight + 6}" y="${padTop + 4}" fill="#57534e" font-size="11" font-family="ui-monospace, monospace">${rawMax.toFixed(2)}</text>
+                <text x="${w - padRight + 6}" y="${(padTop + innerH + 3).toFixed(1)}" fill="#57534e" font-size="11" font-family="ui-monospace, monospace">${rawMin.toFixed(2)}</text>
+                <rect x="${w - padRight + 4}" y="${(clampedLastY - 9).toFixed(1)}" width="58" height="18" rx="3" fill="#111111" />
+                <text x="${w - padRight + 33}" y="${(clampedLastY + 4).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold" font-family="ui-monospace, monospace">${lastVal.toFixed(2)}</text>
+            </svg>`;
+        }
         const w = 320;
         const h = Number(heightPx) || 110;
         const padX = 12;
@@ -302,5 +370,400 @@ const gamification = {
             <text x="${padX}" y="${h - 2}" fill="#94a3b8" font-size="9" font-family="monospace">Mín ${minV.toFixed(2)} $</text>
             <text x="${Math.min(w - 58, Math.max(padX, lastX - 18)).toFixed(1)}" y="${Math.max(12, lastY - 8).toFixed(1)}" fill="#fbbf24" font-size="10" font-weight="bold" font-family="monospace">${Number(lastPt.usd).toFixed(2)} $</text>
         </svg>`;
+    },
+
+    _isValidDriveUrl(url) {
+        const s = String(url || '').trim();
+        if (!s || /\s/.test(s) || /\/copy(?:[/?#]|$)/i.test(s)) return false;
+        return /^https:\/\/(?:docs\.google\.com|drive\.google\.com|slides\.google\.com|sheets\.google\.com)\/\S+$/i.test(s);
+    },
+
+    _normalizeDriveUrl(url) {
+        const s = String(url || '').trim();
+        if (!s) return '';
+        const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+        if (m) return `https://drive.google.com/file/d/${m[1]}`;
+        try {
+            const u = new URL(s);
+            return `${u.origin}${u.pathname}`.replace(/\/+$/, '').toLowerCase();
+        } catch (e) {
+            return s.toLowerCase();
+        }
+    },
+
+    _getContractDeadlineMs(delivKey, config = {}) {
+        const defaults = {
+            brandIdentity_dec: '2026-12-15T23:59',
+            budgetPostProto: '2027-01-09T23:59',
+            businessModelCanvas: '2027-04-23T23:59',
+            phase3Close: '2027-03-31T23:59'
+        };
+        const sched = (config && config.deliverableSchedule && config.deliverableSchedule[delivKey]) || {};
+        let raw = String(sched.dueDate || sched.date || defaults[delivKey] || '').trim();
+        if (!raw) return 0;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) raw += 'T23:59:59';
+        else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) raw += ':59';
+        const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/);
+        if (!m) {
+            const p = Date.parse(raw);
+            return Number.isFinite(p) ? p : 0;
+        }
+        const [_, yr, mo, da, hr, mi, sc] = m;
+        const utcGuess = Date.UTC(Number(yr), Number(mo) - 1, Number(da), Number(hr), Number(mi), Number(sc), 999);
+        try {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Europe/Madrid',
+                timeZoneName: 'shortOffset'
+            }).formatToParts(new Date(utcGuess));
+            const tzPart = (parts.find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
+            const offMatch = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
+            const sign = offMatch && offMatch[1] === '-' ? -1 : 1;
+            const offH = offMatch ? Number(offMatch[2]) : 1;
+            const offM = offMatch && offMatch[3] ? Number(offMatch[3]) : 0;
+            return utcGuess - sign * ((offH * 60 + offM) * 60000);
+        } catch (e) {
+            return utcGuess - 3600000;
+        }
+    },
+
+    _parseSafeTsMs(val) {
+        if (typeof val === 'number' && Number.isFinite(val)) return val > 0 && val < 1e12 ? val * 1000 : val;
+        const s = String(val || '').trim();
+        if (!s) return 0;
+        if (/^\d+$/.test(s)) {
+            const n = Number(s);
+            return n < 1e12 ? n * 1000 : n;
+        }
+        const p = Date.parse(s);
+        return Number.isFinite(p) ? p : 0;
+    },
+
+    _getDeliverableSubInfo(deliv) {
+        if (typeof deliv === 'string') {
+            const url = deliv.trim();
+            return {
+                delivered: url !== '' && this._isValidDriveUrl(url),
+                tsMs: 0,
+                returnCount: 0,
+                resubmitted: false,
+                status: url ? 'DELIVERED_TO_TEACHER' : ''
+            };
+        }
+        if (!deliv || typeof deliv !== 'object') {
+            return { delivered: false, tsMs: 0, returnCount: 0, resubmitted: false, status: '' };
+        }
+        const url = String(deliv.driveUrl || deliv.url || '').trim();
+        const status = String(deliv.status || '').trim().toUpperCase();
+        const okStatuses = ['DELIVERED_TO_TEACHER', 'EVALUATED', 'GRADED', 'APPROVED'];
+        const delivered = Boolean(url && this._isValidDriveUrl(url) && (status === '' || okStatuses.includes(status)));
+        const tsMs = this._parseSafeTsMs(deliv.firstDeliveredAt || deliv.deliveredAt || deliv.updatedAt || 0);
+        return {
+            delivered,
+            tsMs,
+            returnCount: Number(deliv.returnCount || 0),
+            resubmitted: Boolean(deliv.resubmittedAfterTeacherReturn || deliv.wasTeacherReturned),
+            status
+        };
+    },
+
+    evaluateContractProgress(co, cid, phase, fullState = null) {
+        const cRecord = co && co.contracts ? co.contracts[phase] : null;
+        if (!cRecord || !cRecord.contractId) {
+            return { mode: 'NONE', met: false, progressText: '', reasonNote: '' };
+        }
+        const contractId = String(cRecord.contractId).trim().toUpperCase();
+        const grades = (co && co.grades && typeof co.grades === 'object') ? co.grades : {};
+        const deliverables = (co && co.deliverables && typeof co.deliverables === 'object') ? co.deliverables : {};
+        const cfg = (fullState && fullState.config) ? fullState.config : {};
+        const fmt = (n) => Number(n).toFixed(2).replace('.', ',');
+
+        switch (contractId) {
+            case 'F1-C02': {
+                const tier = String((co.sponsorData && co.sponsorData.tier) || co.sponsorAwarded || '').trim().toUpperCase();
+                const met = tier === 'ORO' || tier === 'PLATA';
+                return {
+                    mode: 'AUTO',
+                    met,
+                    progressText: met ? `Patrocinio ${tier} asignado ✓` : (tier ? `Nivel actual: ${tier} (requiere ORO o PLATA)` : 'Pendiente de patrocinio ORO o PLATA'),
+                    reasonNote: `Auto-validado: Patrocinio nivel ${tier} obtenido en micro-pitch.`
+                };
+            }
+            case 'F1-C03': {
+                const sub = this._getDeliverableSubInfo(deliverables.brandIdentity_dec);
+                const deadlineMs = this._getContractDeadlineMs('brandIdentity_dec', cfg);
+                const earlyMs = deadlineMs > 0 ? (deadlineMs - 48 * 3600 * 1000) : 0;
+                const met = Boolean(sub.delivered && sub.tsMs > 0 && earlyMs > 0 && sub.tsMs <= earlyMs);
+                let txt = 'Pendiente entrega Identidad Dic (≥ 48 h antes)';
+                if (met) txt = 'Entregado ≥ 48 h antes del cierre ✓';
+                else if (sub.delivered && sub.tsMs > 0 && earlyMs > 0) txt = 'Entregado fuera de margen 48 h';
+                return {
+                    mode: 'AUTO',
+                    met,
+                    progressText: txt,
+                    reasonNote: 'Auto-validado: Identidad Corporativa inicial registrada al menos 48 horas antes del límite oficial.'
+                };
+            }
+            case 'F1-C04': {
+                const urls = new Set();
+                (Array.isArray(co.aiPrompts) ? co.aiPrompts : []).forEach(p => {
+                    if (!p || String(p.status || '').trim().toUpperCase() !== 'APROBADO') return;
+                    const u = String(p.bitacoraUrl || '').trim();
+                    if (!u || !this._isValidDriveUrl(u)) return;
+                    const norm = this._normalizeDriveUrl(u);
+                    if (norm) urls.add(norm);
+                });
+                const cnt = urls.size;
+                return {
+                    mode: 'AUTO',
+                    met: cnt >= 4,
+                    progressText: `${cnt}/4 registros IA aprobados`,
+                    reasonNote: `Auto-validado: ${cnt} consultas a IA válidas y aprobadas en Bitácora.`
+                };
+            }
+            case 'F2-C01': {
+                let bestMm = 0;
+                let met = false;
+                (Array.isArray(co.flightTests) ? co.flightTests : []).forEach(ft => {
+                    if (!ft || !ft.verified) return;
+                    if (String(ft.phase || 'II').trim().toUpperCase() !== 'II') return;
+                    if (!this._isValidDriveUrl(ft.videoUrl || '')) return;
+                    const hVer = Number(ft.heightVerifiedMm ?? ft.heightMm ?? 0);
+                    if (hVer > bestMm) bestMm = hVer;
+                    if (hVer >= 8000) met = true;
+                });
+                const bestM = fmt(bestMm / 1000);
+                return {
+                    mode: 'AUTO',
+                    met,
+                    progressText: met ? `Apogeo verificado ${bestM} m (≥ 8,00 m ✓)` : `Mejor vuelo verificado F2: ${bestM} m / 8,00 m`,
+                    reasonNote: `Auto-validado: Lanzamiento verificado en Fase II con apogeo de ${bestM} m y vídeo Drive.`
+                };
+            }
+            case 'F2-C02': {
+                let cnt = 0;
+                (Array.isArray(co.flightTests) ? co.flightTests : []).forEach(ft => {
+                    if (!ft || !ft.verified) return;
+                    if (String(ft.phase || 'II').trim().toUpperCase() !== 'II') return;
+                    if (Number(ft.trigH1Mm || 0) > 0 && Number(ft.trigH2Mm || 0) > 0) cnt++;
+                });
+                return {
+                    mode: 'AUTO',
+                    met: cnt >= 3,
+                    progressText: `${cnt}/3 vuelos F2 con 2 estaciones`,
+                    reasonNote: `Auto-validado: ${cnt} lanzamientos verificados en Fase II con triangulación desde dos estaciones.`
+                };
+            }
+            case 'F2-C03': {
+                const vids = new Set();
+                (Array.isArray(co.flightTests) ? co.flightTests : []).forEach(ft => {
+                    if (!ft || !ft.verified) return;
+                    if (String(ft.phase || 'II').trim().toUpperCase() !== 'II') return;
+                    if (!this._isValidDriveUrl(ft.videoUrl || '')) return;
+                    const norm = this._normalizeDriveUrl(ft.videoUrl || '');
+                    if (norm) vids.add(norm);
+                });
+                const cnt = vids.size;
+                return {
+                    mode: 'AUTO',
+                    met: cnt >= 2,
+                    progressText: `${cnt}/2 vuelos F2 con vídeo único`,
+                    reasonNote: `Auto-validado: ${cnt} vuelos verificados en Fase II con grabación en Google Drive.`
+                };
+            }
+            case 'F2-C04': {
+                const sub = this._getDeliverableSubInfo(deliverables.budgetPostProto);
+                const deadlineMs = this._getContractDeadlineMs('budgetPostProto', cfg);
+                const onTime = Boolean(sub.delivered && sub.tsMs > 0 && (deadlineMs <= 0 || sub.tsMs <= deadlineMs));
+                const rawScore = grades.ECO && grades.ECO.scores ? grades.ECO.scores.c4 : null;
+                const hasScore = rawScore !== null && rawScore !== undefined && rawScore !== '' && Number.isFinite(Number(rawScore));
+                const score = hasScore ? Number(rawScore) : 0;
+                const met = onTime && hasScore && score >= 5.0;
+                const p1 = onTime ? 'Entrega en plazo ✓' : (sub.delivered ? 'Entregado fuera de plazo ✗' : 'Sin entregar');
+                const p2 = hasScore ? `ECO ${fmt(score)}/10` : 'Sin nota ECO';
+                return {
+                    mode: 'AUTO',
+                    met,
+                    progressText: `${p1} · ${p2}`,
+                    reasonNote: `Auto-validado: Presupuesto post-prototipo entregado en plazo y aprobado en Economía (${fmt(score)}/10).`
+                };
+            }
+            case 'F3-C01': {
+                const sub = this._getDeliverableSubInfo(deliverables.hoja_taller_fyq);
+                const rawScore = grades.FYQ && grades.FYQ.scores ? grades.FYQ.scores.c_ws : null;
+                const hasScore = rawScore !== null && rawScore !== undefined && rawScore !== '' && Number.isFinite(Number(rawScore));
+                const score = hasScore ? Number(rawScore) : 0;
+                const zeroReturns = sub.returnCount === 0 && !sub.resubmitted && sub.status !== 'CEO_REVISION';
+                return {
+                    mode: 'AUTO',
+                    met: hasScore && score >= 8.0 && zeroReturns,
+                    progressText: `${hasScore ? `FYQ ${fmt(score)}/10` : 'Sin nota Taller FYQ'}${zeroReturns ? ' · 0 devoluciones ✓' : ' · Tuvo devolución ✗'}`,
+                    reasonNote: `Auto-validado: Hoja de Taller calificada con ${fmt(score)}/10 en FyQ y sin devoluciones.`
+                };
+            }
+            case 'F3-C03': {
+                let b2bSum = 0;
+                const b2bList = (fullState && Array.isArray(fullState.b2bContracts)) ? fullState.b2bContracts : [];
+                b2bList.forEach(bc => {
+                    if (!bc || String(bc.sellerCoId || '') !== String(cid || '')) return;
+                    const st = String(bc.status || '').trim().toUpperCase();
+                    if (st === 'APROBADO' || st === 'COMPLETADO') {
+                        b2bSum += Math.max(0, Number(bc.price || 0));
+                    }
+                });
+                let ledgerSum = 0;
+                (Array.isArray(co.ledger) ? co.ledger : []).forEach(tx => {
+                    if (!tx || String(tx.dept || '').trim().toUpperCase() !== 'ADUANA_B2B') return;
+                    const d = Number(tx.delta || 0);
+                    if (d > 0 && String(tx.concept || '').startsWith('[VENTA B2B')) ledgerSum += d;
+                });
+                const total = Math.round(Math.max(b2bSum, ledgerSum) * 100) / 100;
+                return {
+                    mode: 'AUTO',
+                    met: total >= 90,
+                    progressText: `Ventas B2B: ${fmt(total)} / 90,00 €v`,
+                    reasonNote: `Auto-validado: Ingresos de ${fmt(total)} €v en ventas B2B aprobadas en Aduana.`
+                };
+            }
+            case 'F3-C05': {
+                const f3CloseMs = this._getContractDeadlineMs('phase3Close', cfg);
+                const reqMap = { 'MK-TRA': 3, 'MK-HYB': 4 };
+                let bestDone = 0;
+                let bestReq = 3;
+                let met = false;
+                (Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : []).forEach(mc => {
+                    if (!mc || met) return;
+                    const pkg = String(mc.packageId || '').trim().toUpperCase();
+                    if (!reqMap[pkg]) return;
+                    const stM = String(mc.status || '').trim().toUpperCase();
+                    if (['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA'].includes(stM)) return;
+                    const req = reqMap[pkg];
+                    let doneInTime = 0;
+                    (Array.isArray(mc.executedActions) ? mc.executedActions : []).forEach(act => {
+                        if (!act || String(act.status || '').trim().toUpperCase() !== 'APROBADO_DOCENTE') return;
+                        const ts = this._parseSafeTsMs(act.approvedByCoordAt || act.gradedAt || act.updatedAt || 0);
+                        if (f3CloseMs <= 0 || ts <= 0 || ts <= f3CloseMs) doneInTime++;
+                    });
+                    if (doneInTime >= req) {
+                        met = true;
+                        bestDone = doneInTime;
+                        bestReq = req;
+                    } else if (doneInTime > bestDone) {
+                        bestDone = doneInTime;
+                        bestReq = req;
+                    }
+                });
+                return {
+                    mode: 'AUTO',
+                    met,
+                    progressText: met ? `Pack válido ${bestDone}/${bestReq} acciones ✓` : `MK-TRA/MK-HYB: ${bestDone}/${bestReq} acciones aprobadas`,
+                    reasonNote: `Auto-validado: Campaña de Marketing ejecutada al 100% (${bestDone}/${bestReq} acciones aprobadas en plazo).`
+                };
+            }
+            case 'F4-C01': {
+                const raw = grades.FYQ && grades.FYQ.scores ? grades.FYQ.scores.c2 : null;
+                const has = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
+                const val = has ? Number(raw) : 0;
+                return {
+                    mode: 'AUTO',
+                    met: has && val > 8.5,
+                    progressText: has ? `Informe Final FYQ: ${fmt(val)} (> 8,5)` : 'Pendiente nota Informe Final FYQ',
+                    reasonNote: `Auto-validado: Nota de ${fmt(val)}/10 en Informe Técnico Final de FyQ (> 8,5).`
+                };
+            }
+            case 'F4-C02': {
+                const raw = grades.ECO && grades.ECO.scores ? grades.ECO.scores.c5 : null;
+                const has = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
+                const val = has ? Number(raw) : 0;
+                return {
+                    mode: 'AUTO',
+                    met: has && val > 8.5,
+                    progressText: has ? `Cierre Fiscal ECO: ${fmt(val)} (> 8,5)` : 'Pendiente nota Cierre ECO',
+                    reasonNote: `Auto-validado: Nota de ${fmt(val)}/10 en Estudio Final de Economía (> 8,5).`
+                };
+            }
+            case 'F4-C03': {
+                const raw = grades.LEN && grades.LEN.scores ? grades.LEN.scores.c2 : null;
+                const has = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
+                const val = has ? Number(raw) : 0;
+                return {
+                    mode: 'AUTO',
+                    met: has && val >= 8.5,
+                    progressText: has ? `Dossier LEN: ${fmt(val)} (≥ 8,5)` : 'Pendiente nota Dossier LEN',
+                    reasonNote: `Auto-validado: Nota de ${fmt(val)}/10 en Dossier de Inversores (LEN ≥ 8,5).`
+                };
+            }
+            case 'F4-C04': {
+                const sub = this._getDeliverableSubInfo(deliverables.businessModelCanvas);
+                const deadlineMs = this._getContractDeadlineMs('businessModelCanvas', cfg);
+                const onTime = Boolean(sub.delivered && (deadlineMs <= 0 || sub.tsMs <= 0 || sub.tsMs <= deadlineMs));
+                const raw = grades.LYE && grades.LYE.scores ? grades.LYE.scores.c4 : null;
+                const has = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
+                const val = has ? Number(raw) : 0;
+                return {
+                    mode: 'AUTO',
+                    met: onTime && has && val >= 8.5,
+                    progressText: `${onTime ? 'Canvas en plazo ✓' : 'Sin entrega en plazo'} · ${has ? `LYE ${fmt(val)} (≥ 8,5)` : 'Sin nota LYE'}`,
+                    reasonNote: `Auto-validado: Business Model Canvas entregado en plazo y calificado con ${fmt(val)}/10 en LYE.`
+                };
+            }
+            case 'F4-C05': {
+                const reqMap = { 'MK-SAT': 3, 'MK-TRA': 3, 'MK-HYB': 4, 'MK-SUP': 6 };
+                let hasComplete = false;
+                const scores = [];
+                (Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : []).forEach(mc => {
+                    if (!mc) return;
+                    const stM = String(mc.status || '').trim().toUpperCase();
+                    if (['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA'].includes(stM)) return;
+                    const pkg = String(mc.packageId || '').trim().toUpperCase();
+                    const req = reqMap[pkg] || 3;
+                    let appCnt = 0;
+                    (Array.isArray(mc.executedActions) ? mc.executedActions : []).forEach(act => {
+                        if (!act) return;
+                        if (String(act.status || '').trim().toUpperCase() === 'APROBADO_DOCENTE') appCnt++;
+                        if (act.teacherScore !== undefined && act.teacherScore !== null && Number.isFinite(Number(act.teacherScore))) {
+                            scores.push(Number(act.teacherScore));
+                        }
+                    });
+                    if (appCnt >= req) hasComplete = true;
+                });
+                const avg = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+                return {
+                    mode: 'AUTO',
+                    met: hasComplete && scores.length > 0 && avg > 8.5,
+                    progressText: scores.length > 0
+                        ? `Media MKT: ${fmt(avg)}/10 (> 8,5)${hasComplete ? '' : ' · Falta completar campaña'}`
+                        : 'Sin acciones MKT calificadas',
+                    reasonNote: `Auto-validado: Campaña completada con media de ${fmt(avg)}/10 en acciones de Marketing (> 8,5).`
+                };
+            }
+            case 'F1-C01': {
+                const bomCost = (typeof state !== 'undefined' && typeof state.calculateBomCost === 'function') ? state.calculateBomCost(co) : 0;
+                const okBom = bomCost > 0 && bomCost <= 280;
+                const bomStr = bomCost > 0 ? `${fmt(bomCost)} €v ${okBom ? '(≤ 280 €v ✓)' : '(> 280 €v ✗)'}` : 'BOM vacío';
+                return {
+                    mode: 'PARTIAL',
+                    met: null,
+                    progressText: `BOM actual: ${bomStr} · Revisión FyQ/ECO`,
+                    reasonNote: ''
+                };
+            }
+            case 'F3-C02': {
+                const bal = Number(co.balance || 0);
+                const okBal = bal > 650;
+                return {
+                    mode: 'PARTIAL',
+                    met: null,
+                    progressText: `Tesorería: ${fmt(bal)} €v ${okBal ? '(> 650 €v ✓)' : '(≤ 650 €v ✗)'} · Revisión Fondo de Maniobra ECO`,
+                    reasonNote: ''
+                };
+            }
+            default:
+                return {
+                    mode: 'MANUAL',
+                    met: null,
+                    progressText: 'Revisión docente manual',
+                    reasonNote: ''
+                };
+        }
     }
 };
