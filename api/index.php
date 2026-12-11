@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.142
+// Versión: v2.0.143
 
 declare(strict_types=1);
 
@@ -10538,17 +10538,16 @@ try {
                 }
 
                 array_unshift($co['sanctions'], $sanctionObj);
-                array_unshift($co['crisisAlerts'], array_merge($sanctionObj, ['read' => false]));
                 $penNotif = $gradePenalty < 0.0
                     ? (' y ' . str_replace('.', ',', number_format($gradePenalty, 2, '.', '')) . ' pt en ' . ($sSubj !== '' ? $sSubj : 'entregable'))
                     : '';
                 pushCompanyNotificationServer(
                     $co,
-                    'CEO',
-                    "NUEVA SANCIÓN RECIBIDA ({$amount} €v{$penNotif}). Revisa la Ventanilla Legal urgentemente.",
+                    'ALL',
+                    "⚖️ NUEVA SANCIÓN AEE ({$agency} · {$article}): {$amount} €v{$penNotif}. Dictamen: \"{$reason}\"",
                     'error',
                     $now,
-                    ['view' => 'orders', 'modal' => 'crisis', 'crisisId' => $sancId]
+                    ['view' => 'resolutions', 'anchorId' => 'crisis-resolutions-panel']
                 );
                 break;
 
@@ -10681,11 +10680,11 @@ try {
                     $refundMsg = $refundAmt > 0.0 ? (' Reembolsados +' . number_format($refundAmt, 2, '.', '') . ' €v.') : '';
                     pushCompanyNotificationServer(
                         $co,
-                        'CEO',
+                        'ALL',
                         "⚖️ Coordinación ha retirado una sanción ({$artLabel}).{$refundMsg}",
                         'success',
                         $now,
-                        ['view' => 'finance']
+                        ['view' => 'resolutions', 'anchorId' => 'crisis-resolutions-panel']
                     );
                     break;
                 }

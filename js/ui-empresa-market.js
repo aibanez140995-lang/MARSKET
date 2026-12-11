@@ -159,7 +159,7 @@ Object.assign(ui, {
                                 <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 hover:bg-mars-yellow hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+10</button>
                                </div>`
                             : `<button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}')" class="w-full min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>`)) 
-                    : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : `<span class="block text-center text-slate-300 text-xs uppercase font-bold border border-slate-700 p-2.5 bg-black/40">Solo Dpto. Técnico</span>`);
+                    : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : '');
 
                 const hasCatImg = Boolean(item.imageUrl && /^(https?:\/\/|data:image\/|\/api\/media\/)/i.test(item.imageUrl));
                 const catImgSrc = hasCatImg ? (this.getNewsImageSrc ? this.getNewsImageSrc(item.imageUrl) : item.imageUrl) : '';
@@ -204,42 +204,23 @@ Object.assign(ui, {
             </div>`;
         }).join('');
 
-        let header = `
-        <div class="terminal-border bg-mars-card p-4 sm:p-5 mb-4 border-t-4 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div class="flex items-center gap-3.5 min-w-0">
-                ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
-                <div class="min-w-0">
-                    <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Catálogo Aeroespacial (B2C) · ${this.escapeHTML(co?.name || 'Inspección Docente')}</h2>
-                    <p class="text-xs text-slate-300 uppercase mt-1">Suministro oficial regulado en €v.</p>
-                </div>
-            </div>
-        </div>`;
+        const readOnlyBannerHtml = (!canBuy && !isDocente)
+            ? `<div class="mb-3 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans">🔒 <strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede añadir piezas al carrito o solicitar material I+D.</div>`
+            : '';
 
         const searchBarHtml = `
         <div class="mb-3">
             <input type="text" id="catalog-search-input" value="${this.escapeAttr(this.catalogSearchQuery || '')}" oninput="ui.catalogSearchQuery = this.value; ui.filterCatalog(this.value)" placeholder="🔍 Buscar material o reactivo (ej: Manómetro, Bicarbonato, Válvula...)" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white uppercase outline-none focus:border-mars-cyan font-mono">
         </div>`;
 
-        const catalogFooterHtml = canBuy ? `
-        <div class="terminal-border bg-slate-950 p-4 sm:p-5 mt-6 border-t-2 border-t-mars-magenta flex flex-col sm:flex-row justify-between items-center gap-3">
-            <div>
-                <h4 class="font-orbitron text-xs sm:text-sm text-mars-magenta uppercase font-bold">¿Necesitas reactivos o piezas fuera de catálogo?</h4>
-                <p class="text-xs text-slate-300 uppercase mt-0.5">El Dpto. Técnico puede solicitar materiales especiales de I+D a Coordinación mediante memoria técnica en Google Docs.</p>
-            </div>
-            ${isBankrupt
-                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="shrink-0 min-h-[44px] px-4 py-2 bg-slate-900 border border-rose-500/60 text-rose-300 font-black text-xs uppercase cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
-                : `<button type="button" onclick="ui.modalSpecialItem()" class="shrink-0 min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-black text-xs uppercase hover:bg-white hover:text-mars-magenta transition-all shadow-[0_0_10px_rgba(255,0,85,0.3)]">+ Solicitar Material I+D</button>`
-            }
-        </div>` : '';
-
         const emptySearchHtml = `
         <div id="catalog-empty-search" class="hidden terminal-border bg-slate-950 border-dashed border-mars-magenta/50 p-5 text-center space-y-3 mb-4">
             <p class="text-sm font-orbitron text-mars-yellow uppercase">🔍 Sin coincidencias en el Catálogo B2C</p>
-            <p class="text-xs text-slate-300 font-sans">No hemos encontrado ese material en el catálogo oficial. Si lo necesitáis para vuestro prototipo, el Dpto. Técnico puede solicitarlo como Material Especial I+D.</p>
+            <p class="text-xs text-slate-300 font-sans">No hemos encontrado ese material en el catálogo oficial. Si lo necesitáis para vuestro prototipo, el Dpto. Técnico (o su Auxiliar vinculado) puede solicitarlo como Material Especial I+D.</p>
             ${canBuy && !isBankrupt ? `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-black text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">+ Solicitar Material I+D</button>` : ''}
         </div>`;
 
-        return header + searchBarHtml + pillsHtml + groupsHtml + emptySearchHtml + catalogFooterHtml;
+        return readOnlyBannerHtml + searchBarHtml + pillsHtml + groupsHtml + emptySearchHtml;
     },
 
     filterCatalog(query) {
@@ -325,7 +306,7 @@ Object.assign(ui, {
                 } else if (effRole === 'FINANZAS') {
                     btn = `<span class="block text-center text-slate-400 text-xs uppercase font-bold border border-slate-800 p-2.5 bg-black/40 min-h-[44px] flex items-center justify-center">I+D debe solicitar la compra</span>`;
                 } else {
-                    btn = `<span class="block text-center text-slate-300 text-xs uppercase font-bold border border-slate-700 p-2.5 bg-black/40 min-h-[44px] flex items-center justify-center">Solo Dpto. Técnico</span>`;
+                    btn = '';
                 }
 
                 const itemObs = item.obs || item.notes || 'Sin observaciones';
@@ -362,6 +343,10 @@ Object.assign(ui, {
             }).join('') + `</div>`;
         }
 
+        const readOnlyB2BBanner = (!canBuy && !state.user.admin && effRole !== 'FINANZAS')
+            ? `<div class="mb-4 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans">🔒 <strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede solicitar compras B2B.</div>`
+            : '';
+
         return `
         <div class="terminal-border bg-mars-card p-4 sm:p-6 mb-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
@@ -371,6 +356,7 @@ Object.assign(ui, {
                 </div>
                 ${canSell ? `<button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded-sm transition-colors">📦 ¿Vender excedentes? ➔ Ir al Taller</button>` : ''}
             </div>
+            ${readOnlyB2BBanner}
             ${offersHtml}
         </div>`;
     },

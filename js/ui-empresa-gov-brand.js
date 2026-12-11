@@ -232,40 +232,7 @@ Object.assign(ui, {
         const hasSanctions = co.sanctions.length > 0;
         const totalSanctionsAmount = activeSanctions.reduce((acc, s) => acc + Math.abs(Number(s.amount || 0)), 0);
 
-        const unreadCrisis = (co.crisisAlerts || []).filter(a => !a.read);
         const hasResolutions = co.executiveResolutions && co.executiveResolutions.length > 0;
-
-        let ceoCrisisBanner = '';
-        if (isCEO) {
-            let unreadBanner = '';
-            if (unreadCrisis.length > 0) {
-                const firstCrisis = unreadCrisis[0];
-                unreadBanner = `
-                <div class="bg-red-950/80 border-2 border-red-500 p-3.5 mb-3 flex flex-col gap-2.5 animate-pulse">
-                    <div>
-                        <span class="text-xs bg-red-600 text-white font-black px-2 py-0.5 uppercase tracking-wider inline-block mb-1">⚠️ Sanción Regulatoria AEE Pendiente de Comunicar</span>
-                        <p class="text-xs text-white font-semibold">${this.escapeHTML(firstCrisis.article || 'Infracción Disciplinaria')} (${Number(firstCrisis.amount || 0).toFixed(2)} €v)</p>
-                    </div>
-                    <button type="button" onclick="ui.modalCrisisAction('${this.escapeHTML(firstCrisis.id || '')}')" class="w-full min-h-[44px] bg-red-600 text-white font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-white hover:text-black transition-all border border-red-400 text-center">
-                        [ 📢 Redactar Comunicado de Crisis ]
-                    </button>
-                </div>`;
-            }
-
-            const doc3Btn = this.renderDocTemplateBtn ? this.renderDocTemplateBtn('DOC_3_COMUNICADO_SANCION', '📄 Modelo DOC_3 (Vista previa)') : '';
-
-            ceoCrisisBanner = `
-            <div class="bg-black/60 border border-red-500/40 p-3 mb-4">
-                ${unreadBanner}
-                <div class="flex flex-col gap-2.5">
-                    <div>
-                        <span class="text-xs text-red-400 font-bold uppercase tracking-wider block">Gabinete de Crisis // Modelo Oficial DOC_3</span>
-                        <span class="text-[11px] text-slate-400">Difusión oficial obligatoria para expedientes sancionadores AEE.</span>
-                    </div>
-                    ${doc3Btn}
-                </div>
-            </div>`;
-        }
 
         const sanctionsListHtml = hasSanctions ? `
             <div class="space-y-3">
@@ -311,7 +278,7 @@ Object.assign(ui, {
                     </summary>
                     <div class="mt-3 space-y-3 text-xs bg-black/60 border border-slate-800 p-3.5 rounded-sm">
                         <p class="text-[11px] text-slate-300 leading-relaxed mb-2">
-                            Marco sancionador oficial de la <strong>Agencia Espacial Escolar (AEE)</strong>. Las sanciones se aplican directamente sobre la tesorería de la empresa y se notifican al CEO para su descargo o comunicado oficial (DOC_3).
+                            Marco sancionador oficial de la <strong>Agencia Espacial Escolar (AEE)</strong>. Las sanciones se aplican directamente sobre la tesorería de la empresa y se notifican automáticamente a todo el equipo en cuanto el docente las registra.
                         </p>
                         <div class="grid grid-cols-1 gap-2.5">
                             ${regulatoryArticlesList.map(art => `
@@ -340,7 +307,17 @@ Object.assign(ui, {
             </div>
         `;
 
-        const crisisResolutionsHtml = `
+        const crisisResolutionsHtml = (!hasSanctions && !hasResolutions) ? `
+        <details id="crisis-resolutions-panel" class="terminal-border bg-mars-card border-t-4 border-t-emerald-500/70">
+            <summary class="min-h-[44px] p-4 flex items-center justify-between gap-2 cursor-pointer select-none">
+                <span class="text-xs font-orbitron font-bold text-emerald-400 uppercase">🛡️ Expediente Disciplinario Limpio (0 sanciones)</span>
+                <span class="text-xs font-mono text-mars-cyan shrink-0">Código AEE ▾</span>
+            </summary>
+            <div class="px-4 pb-4 pt-1 border-t border-slate-800/80 space-y-3">
+                ${sanctionsListHtml}
+                ${regulatoryFrameworkHtml}
+            </div>
+        </details>` : `
         <div id="crisis-resolutions-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-magenta">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 border-b border-mars-border pb-2.5">
                 <div>
@@ -355,8 +332,6 @@ Object.assign(ui, {
                 ` : ''}
             </div>
 
-            ${ceoCrisisBanner}
-
             <!-- Historial de Expedientes -->
             <div class="mb-4">
                 <span class="text-xs font-mono font-bold text-slate-300 uppercase block mb-2">Historial de Sanciones de la Startup</span>
@@ -364,11 +339,11 @@ Object.assign(ui, {
             </div>
 
             <!-- Resoluciones Ejecutivas del CEO -->
-            ${(hasResolutions || isCEO) ? `
+            ${hasResolutions ? `
                 <div class="mt-4 pt-3 border-t border-slate-800">
                     <span class="text-xs font-mono font-bold text-slate-300 uppercase block mb-2">Actas y Resoluciones Ejecutivas Registradas</span>
                     <div class="space-y-2">
-                        ${hasResolutions ? co.executiveResolutions.map(r => `
+                        ${co.executiveResolutions.map(r => `
                             <div class="bg-black/80 border border-slate-800 p-3 flex flex-wrap justify-between items-center gap-2">
                                 <div class="min-w-0 flex-1">
                                     <span class="text-xs font-bold text-white uppercase block">${this.escapeHTML(r.crisisTitle || r.title || 'Resolución de Crisis')}</span>
@@ -377,7 +352,7 @@ Object.assign(ui, {
                                 </div>
                                 ${r.driveUrl ? `<a href="${encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0"><span>📄 Abrir Comunicado Oficial en Google Drive ↗</span></a>` : ''}
                             </div>
-                        `).join('') : '<p class="text-slate-400 italic text-xs">No hay resoluciones ejecutivas de crisis emitidas por el CEO.</p>'}
+                        `).join('')}
                     </div>
                 </div>
             ` : ''}
@@ -585,7 +560,7 @@ Object.assign(ui, {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA POR COORDINACIÓN</span>';
                         aesaMsg = 'Permiso de vuelo concedido por Coordinación Docente. El Banco de Pruebas está desbloqueado para I+D.';
                     } else if (aesaSt === 'PENDIENTE_DOCENTE') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300 animate-pulse">⏳ EN APROBACIÓN COORDINACIÓN</span>';
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN APROBACIÓN COORDINACIÓN</span>';
                         aesaMsg = `Solicitud tramitada por el CEO (${Number(aesaLic?.feePaid || initFee)} €v abonados). Coordinación Docente tiene la aprobación final.`;
                     } else if (aesaSt === 'DENEGADA') {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300 animate-pulse">❌ DENEGADA · SUBSANAR</span>';
@@ -648,11 +623,6 @@ Object.assign(ui, {
                 ${ceoSloganApprovalHtml}
                 ${nameChangeHtml}
                 ${crisisResolutionsHtml}
-                <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-magenta">
-                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter mb-3 border-b border-mars-border pb-2">Buzón de Conflictos (HR)</h3>
-                    <p class="text-xs text-slate-300 uppercase mb-4 leading-relaxed">Reporta a un departamento inactivo que esté bloqueando el avance del proyecto.</p>
-                    <button type="button" onclick="ui.modalReportInactivity()" class="w-full min-h-[48px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-3 text-xs font-black uppercase tracking-wider hover:bg-mars-magenta hover:text-white transition-all shadow-[0_0_10px_rgba(255,0,85,0.2)]">Abrir Expediente HR</button>
-                </div>
             </div>
         </div>
         </div>`;

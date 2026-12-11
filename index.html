@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.0.142">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.0.142">
-    <link rel="shortcut icon" href="logo.jpg?v=2.0.142">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.0.142">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.0.142">
+    <link rel="manifest" href="manifest.json?v=2.0.143">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.0.143">
+    <link rel="shortcut icon" href="logo.jpg?v=2.0.143">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.0.143">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.0.143">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -31,7 +31,7 @@
     </script>
 
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.0.142">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.0.143">
     <style>
         :root {
             color-scheme: dark;
@@ -41,7 +41,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Corrección (v2.0.142) — CSS Grid nativo */
+        /* Visor Split-Screen de Corrección (v2.0.143) — CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -587,18 +587,17 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden p-2 sm:p-4 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v2.0.142: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
+        <!-- HEADER HUD COMPACTO (v2.0.143: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
         <header id="hud-header" class="hidden terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
             <!-- Fila 1: Logo, Versión, Saldo, IA, Calma, Zoom y Estado de Nube CDMON -->
             <div class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
                 <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
-                    <span class="w-2 h-2 rounded-full bg-mars-green shadow-[0_0_8px_#00ff66] animate-pulse shrink-0" aria-hidden="true"></span>
                     <div class="min-w-0 flex items-baseline gap-1.5">
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.0.142</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.0.143</span>
                     </div>
                 </div>
                 <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
@@ -613,6 +612,7 @@
                         <span class="text-sm">🔠</span> <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
                     </button>
                     <span id="hud-cloud-status" role="status" aria-live="polite" class="text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span></span>
+                    <button type="button" id="hud-btn-mobile-more" onclick="ui.toggleHudMobileMenu()" aria-expanded="false" aria-controls="hud-action-bar" title="Más opciones (Calma, Zoom, Guía, Salir)" class="sm:hidden min-h-[44px] min-w-[44px] px-2 py-1 bg-slate-900/90 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><span>⚙️</span><span class="sr-only">Más</span></button>
                 </div>
             </div>
 
@@ -668,7 +668,7 @@
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.0.142</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.0.143</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -694,7 +694,7 @@
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.0.142) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.0.143) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
@@ -759,24 +759,24 @@
     <div id="credentials-print-area" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=2.0.142"></script>
-    <script src="js/config.js?v=2.0.142"></script>
-    <script src="js/state.js?v=2.0.142"></script>
-    <script src="js/gamification.js?v=2.0.142"></script>
-    <script src="js/auth.js?v=2.0.142"></script>
-    <script src="js/ui-core.js?v=2.0.142"></script>
-    <script src="js/ui-empresa-core.js?v=2.0.142"></script>
-    <script src="js/ui-orbita.js?v=2.0.142"></script>
-    <script src="js/ui-print-newspaper.js?v=2.0.142"></script>
-    <script src="js/ui-empresa-market.js?v=2.0.142"></script>
-    <script src="js/ui-empresa-tech.js?v=2.0.142"></script>
-    <script src="js/ui-empresa-finance.js?v=2.0.142"></script>
-    <script src="js/ui-empresa-ops.js?v=2.0.142"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=2.0.142"></script>
-    <script src="js/ui-docente-core.js?v=2.0.142"></script>
-    <script src="js/ui-docente-eval.js?v=2.0.142"></script>
-    <script src="js/ui-docente-management.js?v=2.0.142"></script>
-    <script src="js/ui-docente-contest.js?v=2.0.142"></script>
+    <script src="js/lexicon-data.js?v=2.0.143"></script>
+    <script src="js/config.js?v=2.0.143"></script>
+    <script src="js/state.js?v=2.0.143"></script>
+    <script src="js/gamification.js?v=2.0.143"></script>
+    <script src="js/auth.js?v=2.0.143"></script>
+    <script src="js/ui-core.js?v=2.0.143"></script>
+    <script src="js/ui-empresa-core.js?v=2.0.143"></script>
+    <script src="js/ui-orbita.js?v=2.0.143"></script>
+    <script src="js/ui-print-newspaper.js?v=2.0.143"></script>
+    <script src="js/ui-empresa-market.js?v=2.0.143"></script>
+    <script src="js/ui-empresa-tech.js?v=2.0.143"></script>
+    <script src="js/ui-empresa-finance.js?v=2.0.143"></script>
+    <script src="js/ui-empresa-ops.js?v=2.0.143"></script>
+    <script src="js/ui-empresa-gov-brand.js?v=2.0.143"></script>
+    <script src="js/ui-docente-core.js?v=2.0.143"></script>
+    <script src="js/ui-docente-eval.js?v=2.0.143"></script>
+    <script src="js/ui-docente-management.js?v=2.0.143"></script>
+    <script src="js/ui-docente-contest.js?v=2.0.143"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {

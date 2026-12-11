@@ -398,6 +398,32 @@ const ui = {
         window.open(u, '_blank', 'noopener,noreferrer');
     },
 
+    checkDriveInputLive(inputEl) {
+        if (!inputEl || typeof document === 'undefined') return false;
+        const val = String(inputEl.value || '').trim();
+        const container = inputEl.closest('div')?.parentElement || inputEl.parentElement;
+        const existingWarn = container ? container.querySelector('[data-drive-live-warn="1"]') : null;
+        const tplCheck = (val && val.includes('google.com') && typeof this.isTemplateDriveUrl === 'function')
+            ? this.isTemplateDriveUrl(val)
+            : { isTemplate: false };
+
+        if (tplCheck.isTemplate) {
+            inputEl.classList.add('border-rose-500', 'ring-1', 'ring-rose-500');
+            if (!existingWarn && container) {
+                const warn = document.createElement('p');
+                warn.setAttribute('data-drive-live-warn', '1');
+                warn.className = 'text-xs text-rose-300 bg-rose-950/60 border border-rose-500/60 px-2.5 py-1.5 rounded mt-1 font-sans';
+                warn.textContent = '⚠️ Estás pegando la plantilla original (/copy). Haz primero tu copia en Google Drive y pega el enlace de tu documento.';
+                const anchorDiv = inputEl.closest('div') || inputEl;
+                anchorDiv.insertAdjacentElement('afterend', warn);
+            }
+            return true;
+        }
+        inputEl.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500');
+        if (existingWarn) existingWarn.remove();
+        return false;
+    },
+
     renderDriveTestBtnHtml(inputId, permCheckId = null) {
         const btn = `<button type="button" onclick="ui.testDriveInputUrl('${this.escapeHTML(inputId)}')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold uppercase rounded shrink-0">🔗 Probar enlace ↗</button>`;
         if (!permCheckId) return btn;
@@ -1931,11 +1957,6 @@ const ui = {
 
         // Sanciones y Crisis (sin 'expediente' para no colisionar con Slogan/Identidad)
         if (msg.includes('sanción') || msg.includes('disciplin') || msg.includes('crisis')) {
-            const crisis = (co?.crisisAlerts || []).find(a => notif.crisisId && String(a.id) === String(notif.crisisId)) || (co?.crisisAlerts || []).find(a => !a.read || !a.notified);
-            const isPending = Boolean(crisis && !crisis.notified);
-            if (role === 'CEO' && isPending) {
-                return { view: 'orders', modal: 'crisis', crisisId: crisis ? crisis.id : notif.crisisId };
-            }
             return { view: 'resolutions', anchorId: 'crisis-resolutions-panel' };
         }
 
@@ -2084,14 +2105,6 @@ const ui = {
             } else if (target.view === 'company' && typeof this.setCompanySubTab === 'function') {
                 this.setCompanySubTab(target.subTab);
             }
-        }
-
-        if (target.modal === 'crisis') {
-            setTimeout(() => {
-                if (typeof this.modalCrisisAction === 'function') {
-                    this.modalCrisisAction(target.crisisId);
-                }
-            }, 150);
         }
 
         if (target.docKey && typeof this.inspectDeliverableDrawer === 'function') {
@@ -2403,7 +2416,7 @@ const ui = {
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Sanciones y Gobernanza)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Expediente AEE:</strong> Si recibes una sanción, pulsa <strong>[📢 Redactar Comunicado de Crisis]</strong>, redacta el descargo en el modelo DOC_3 y difúndelo con su enlace.</p>
+                        <p>• <strong>Expediente AEE:</strong> Cuando un docente registra o retira una sanción, el sistema avisa automáticamente a todo el equipo y archiva el expediente en <strong>[⚖️ Trámites]</strong> (sin necesidad de redactar comunicado).</p>
                         <p>• <strong>Asamblea y Actas (DOC_16):</strong> En <strong>[⚖️ Trámites]</strong> convoca votaciones, registra las actas de dirección (exclusivo CEO) y avala la propuesta de eslogan ante Coordinación.</p>
                         <p>• <strong>Devolución de entregables:</strong> Si un documento no cumple la rúbrica o tiene permisos cerrados, pulsa <strong>[↩ DEVOLVER]</strong> para que el departamento subsane.</p>
                     </div>
@@ -3587,7 +3600,7 @@ const ui = {
         });
         const pendingSlogan = (co?.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO') ? 1 : 0;
         const pendingSpecialItems = (co?.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO');
-        const unreadCrisis = (co?.crisisAlerts || []).filter(a => a && !a.read && !a.resolved && a.status !== 'RESOLVED');
+        const unreadCrisis = [];
         const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         const aesaUnlocked = (typeof this.isLaunchLicenseUnlocked === 'function')
             ? this.isLaunchLicenseUnlocked(co)
@@ -3667,17 +3680,12 @@ const ui = {
             const sum = this.getCeoPendingSummary(co);
             const urgentSubmittedCeoDef = sum.submittedCeoDefs.find(d => ((getDlTs(d) - Date.now()) / 86400000) < 7);
             const ownUrgentCeoDef = pendingDocs.find(d => d.role === 'CEO' && ((getDlTs(d) - Date.now()) / 86400000) < 7);
-            if (sum.unreadCrisis.length > 0) {
-                missionLabel = `Expediente AEE (${sum.unreadCrisis.length})`;
-                missionValue = '🚨 Atiende el expediente o aviso oficial de la AEE';
-                directActionView = 'dashboard';
-                directActionLabel = '⚡ Ver Expediente ➔';
-            } else if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
+            if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
                 const firstRet = sum.teacherReturnedDefs[0];
                 const retDlDate = firstRet ? getDlDateFor(firstRet) : null;
                 dlBadge = retDlDate ? this.getDeadlineStatus(retDlDate) : null;
                 missionLabel = 'Subsanación docente';
-                missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa (DOC_15)';
+                missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa';
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Subsanar Ahora ➔';
             } else if (urgentSubmittedCeoDef) {
@@ -3695,14 +3703,14 @@ const ui = {
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Entregar ➔';
             } else if (sum.totalVisados > 0) {
-                const firstLabel = sum.submittedCeoDefs[0] ? (sum.submittedCeoDefs[0].shortName || sum.submittedCeoDefs[0].name) : (sum.pendingSlogan ? 'Eslogan y Logo (DOC_11)' : (sum.pendingMktActions.length ? 'Creatividad Marketing (DOC_12)' : 'Solicitud Material I+D (DOC_13)'));
+                const firstLabel = sum.submittedCeoDefs[0] ? (sum.submittedCeoDefs[0].shortName || sum.submittedCeoDefs[0].name) : (sum.pendingSlogan ? 'Eslogan y Logo' : (sum.pendingMktActions.length ? 'Creatividad de Marketing' : 'Material Especial I+D'));
                 missionLabel = `Visado CEO pendiente (${sum.totalVisados})`;
                 missionValue = `✍️ Visar: ${this.escapeHTML(firstLabel)}`;
                 directActionView = 'dashboard';
                 directActionLabel = `⚡ Visar (${sum.totalVisados}) ➔`;
             } else if (sum.aesaUnlockedPending) {
                 missionLabel = 'Licencia AESA desbloqueada';
-                missionValue = '🚀 Solicita la Licencia de Vuelo AESA (DOC_14)';
+                missionValue = '🚀 Solicita la Licencia de Vuelo AESA';
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Tramitar AESA ➔';
             } else if (nextPending && nextPending.role === 'CEO') {
@@ -3899,27 +3907,27 @@ const ui = {
                 directActionLabel = '⚡ Ir a entregar ➔';
             } else if (returnedBrand) {
                 dlBadge = null;
-                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Slogan DOC_11 devuelto');
-                missionValue = 'Corrige el Slogan/Logo en DOC_11 y vuelve a enviarlo.';
+                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Logo devueltos');
+                missionValue = 'Corrige el Eslogan o Logo y vuelve a enviarlo.';
                 directActionView = 'brand';
-                directActionLabel = '⚡ Subsanar DOC_11 ➔';
+                directActionLabel = '⚡ Subsanar Marca ➔';
             } else if (rejectedAction || rejectedPack) {
                 dlBadge = null;
                 missionLabel = 'Campaña por subsanar';
-                missionValue = rejectedAction ? 'El CEO ha devuelto una acción DOC_12.' : 'Finanzas ha denegado un paquete de campaña.';
+                missionValue = rejectedAction ? 'El CEO ha devuelto una creatividad de Marketing.' : 'Finanzas ha denegado un paquete de campaña.';
                 directActionView = 'campaigns';
                 directActionLabel = '⚡ Revisar Campañas ➔';
             } else if (activeIncomplete) {
                 dlBadge = null;
                 const nextIdx = (activeIncomplete.executedActions || []).length + 1;
                 missionLabel = 'Pack activo con acciones';
-                missionValue = `📢 Publica la acción #${nextIdx}/${activeIncomplete.totalActions} (DOC_12)`;
+                missionValue = `📢 Publica la acción #${nextIdx}/${activeIncomplete.totalActions} de tu campaña`;
                 directActionView = 'campaigns';
                 directActionLabel = '⚡ Publicar Acción ➔';
             } else if (isMissingBrand) {
                 dlBadge = null;
                 missionLabel = 'Identidad de Marca';
-                missionValue = '🎨 Envía el Eslogan y Escudo (DOC_11) al CEO';
+                missionValue = '🎨 Envía el Eslogan y Escudo al CEO';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Ir a Marca & MKT ➔';
             } else if (!nextPending) {
@@ -3932,8 +3940,8 @@ const ui = {
                     missionValue = waitingPack
                         ? '⏳ Turno de Finanzas en Pack MKT · Adelanta creatividades'
                         : (waitingCoordBrand
-                            ? '⏳ Turno de Coordinación Docente en Marca (DOC_11)'
-                            : '⏳ Turno del CEO en Marca/Entregable · Prepara DOC_5 o DOC_12');
+                            ? '⏳ Turno de Coordinación Docente en Eslogan y Logo'
+                            : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña');
                     directActionView = waitingPack ? 'campaigns' : 'brand';
                     directActionLabel = '⚡ Ver Estado ➔';
                 }
@@ -3970,7 +3978,7 @@ const ui = {
             </div>
             ${alreadyThere
                 ? `<span class="shrink-0 w-full sm:w-auto text-center text-[11px] font-mono font-bold text-mars-green uppercase px-2 py-1 border border-mars-green/40 bg-mars-green/10 rounded-sm">✓ Estás aquí</span>`
-                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}');" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
+                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}');" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
             }
         </div>`;
     },
@@ -4244,7 +4252,25 @@ const ui = {
     notifyBankruptcyLock() {
         const co = state.user?.coId ? state.data?.companies?.[state.user.coId] : null;
         const bal = co ? Number(co.balance).toFixed(2) : '0.00';
-        return this.notify(`🚨 CUENTA BLOQUEADA EN NÚMEROS ROJOS (${bal} €v ≤ 0 €v): No puedes comprar, autorizar gastos ni tramitar pagos hasta recuperar liquidez (> 0 €v) con Contratos, Patrocinios o ventas B2B.`, 'error');
+        const effRole = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : (state.user?.role || '');
+        if (typeof this.showModal !== 'function') {
+            return this.notify(`🚨 CUENTA BLOQUEADA EN NÚMEROS ROJOS (${bal} €v ≤ 0 €v): No puedes comprar, autorizar gastos ni tramitar pagos hasta recuperar liquidez (> 0 €v) con Contratos, Patrocinios o ventas B2B.`, 'error');
+        }
+        const html = `
+            <div class="space-y-3 text-xs font-sans text-slate-200">
+                <div class="p-3 bg-red-950/60 border border-red-500/70 rounded text-red-200 font-bold">
+                    Saldo actual: ${bal} €v (≤ 0 €v). Los gastos permanecen bloqueados hasta recuperar liquidez positiva.
+                </div>
+                <p class="leading-relaxed text-slate-300">
+                    Para desbloquear la tesorería, completa un <strong>Contrato Comercial</strong>, solicita un <strong>Patrocinio</strong> docente o vende excedentes en el <strong>Mercado de 2ª mano (B2B)</strong>.
+                </p>
+            </div>
+        `;
+        const actions = `
+            <button type="button" onclick="ui.closeModal(); ui.navigate('contracts')" class="min-h-[44px] bg-mars-green text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🤝 Ir a Contratos</button>
+            ${effRole === 'TECNICO' ? `<button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop')" class="min-h-[44px] bg-mars-yellow text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🔧 Vender Excedentes B2B</button>` : ''}
+        `;
+        return this.showModal('🚨 Cuenta en Números Rojos', html, actions);
     },
 
     renderBankruptcyAlertBanner(co) {
@@ -4252,30 +4278,78 @@ const ui = {
         const effRole = this.getEffectiveRole ? this.getEffectiveRole(co) : (state.user?.role || '');
         const balNum = Number(co.balance || 0);
         const balStr = balNum.toFixed(2);
-        const statusWord = balNum < 0 ? 'SALDO NEGATIVO (DEUDA)' : 'SALDO AGOTADO (0.00 €v)';
         const showTechSellBtn = effRole === 'TECNICO';
         return `
-        <div id="bankruptcy-lock-banner" class="terminal-border bg-red-950/75 border-2 border-red-500 p-4 sm:p-5 mb-6 shadow-[0_0_24px_rgba(239,68,68,0.28)]" role="alert">
-            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                <div class="space-y-1.5 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="px-2.5 py-0.5 text-xs font-black uppercase bg-red-500 text-black font-mono">🚨 BLOQUEO POR NÚMEROS ROJOS</span>
-                        <span class="px-2 py-0.5 text-xs font-mono font-bold uppercase bg-black/70 border border-red-400 text-red-300">${statusWord}: ${balStr} €v</span>
-                    </div>
-                    <h3 class="font-orbitron text-sm sm:text-base font-black text-white uppercase">Operaciones de Gasto Congeladas Hasta Recuperar Liquidez (&gt; 0 €v)</h3>
-                    <p class="text-xs text-slate-200 leading-relaxed font-sans">
-                        Con saldo menor o igual a <strong>0 €v</strong> no se pueden realizar compras B2C/B2B, enviar o autorizar pedidos, solicitar material I+D, contratar campañas de Marketing ni abonar tasas administrativas.
-                    </p>
-                    <p class="text-xs text-amber-300 font-sans">
-                        💡 <strong>Cómo salir de números rojos:</strong> Completa y cobra <strong>Contratos Comerciales</strong>, consigue un <strong>Patrocinio</strong> docente o vende componentes excedentes en el <strong>Mercado B2B</strong>.
-                    </p>
+        <div id="bankruptcy-lock-banner" class="bg-red-950/75 border border-red-500 px-3 py-2.5 mb-3 rounded-sm" role="alert">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="px-2 py-0.5 text-[11px] font-black uppercase bg-red-500 text-black font-mono rounded-sm">🚨 NÚMEROS ROJOS (${balStr} €v)</span>
+                    <span class="text-xs text-slate-100 font-sans">Gastos bloqueados hasta recuperar saldo &gt; 0 €v.</span>
                 </div>
-                <div class="flex flex-wrap gap-2 w-full lg:w-auto shrink-0">
-                    <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all whitespace-nowrap">🤝 Ir a Contratos</button>
-                    ${showTechSellBtn ? `<button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-yellow text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all whitespace-nowrap">🔧 Vender Excedentes</button>` : ''}
+                <div class="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
+                    <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🤝 Ir a Contratos</button>
+                    ${showTechSellBtn ? `<button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-yellow text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🔧 Vender B2B</button>` : ''}
                 </div>
             </div>
+            <details class="mt-1.5 text-xs text-amber-200 font-sans">
+                <summary class="min-h-[44px] py-2 flex items-center cursor-pointer select-none font-bold hover:text-white">💡 Cómo recuperar saldo ▾</summary>
+                <p class="mt-1 text-slate-200 leading-relaxed">Con saldo ≤ 0 €v no se aprueban compras B2C/B2B, campañas ni tasas. Recupera liquidez cobrando <strong>Contratos Comerciales</strong>, consiguiendo un <strong>Patrocinio</strong> o vendiendo piezas en el <strong>Mercado B2B</strong>.</p>
+            </details>
         </div>`;
+    },
+
+    renderUnifiedAlertsBar(co) {
+        if (!state.user || state.user.admin || state.user.isVip || !co) return '';
+        const notifsHtml = this.renderNotifications ? this.renderNotifications() : '';
+        const overdueHtml = this.renderOverdueDeliverablesAlertBanner ? this.renderOverdueDeliverablesAlertBanner() : '';
+        if (!notifsHtml && !overdueHtml) return '';
+
+        const rawRole = String(state.user.role || '').toUpperCase();
+        const effectiveRole = (typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : rawRole) || rawRole;
+        const myNotifs = (co.notifications || []).filter(n => {
+            if (!n) return false;
+            const nRole = String(n.role || '').toUpperCase();
+            const isForMe = (nRole === effectiveRole) || (nRole === rawRole) || (nRole === 'ALL') || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES');
+            if (!isForMe) return false;
+            const auxDeptNorm = String(co.auxRoleDept || '').toUpperCase();
+            const isSharedDeptWithAux = Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
+            if (nRole === 'ALL' || isSharedDeptWithAux) {
+                if (nRole !== 'ALL' && n.read) return false;
+                if (n.readBy && n.readBy[rawRole]) return false;
+                if (n.readBy && n.readBy[effectiveRole] && !co.auxRoleDept) return false;
+                return !n.read || (nRole === 'ALL' && Boolean(co.auxRoleDept && (!n.readBy || !n.readBy[rawRole])));
+            }
+            return !n.read;
+        });
+
+        const criticalNotif = myNotifs.find(n => n && n.type === 'error');
+        const overdueMatches = overdueHtml ? (overdueHtml.match(/<li>/g) || []).length : 0;
+        const parts = [];
+        if (myNotifs.length > 0) parts.push(`🔔 ${myNotifs.length} aviso${myNotifs.length > 1 ? 's' : ''}`);
+        if (overdueMatches > 0) parts.push(`🚨 ${overdueMatches} entrega${overdueMatches > 1 ? 's' : ''} vencida${overdueMatches > 1 ? 's' : ''}`);
+
+        const hasUrgent = Boolean(criticalNotif) || overdueMatches > 0;
+        const boxTone = hasUrgent
+            ? 'border-red-500/80 bg-red-950/45 text-red-100'
+            : 'border-slate-700 bg-slate-950/90 text-slate-200';
+        const previewHtml = criticalNotif
+            ? `<span class="text-xs font-sans text-red-200 truncate block sm:inline sm:ml-2">· ${this.escapeHTML(String(criticalNotif.message || '').slice(0, 95))}</span>`
+            : '';
+
+        return `
+        <details id="student-alerts-hub" class="border ${boxTone} rounded-sm mb-3">
+            <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between gap-2 select-none">
+                <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1">
+                    <span class="text-xs font-mono font-bold uppercase shrink-0">${parts.join(' · ')}</span>
+                    ${previewHtml}
+                </div>
+                <span class="text-xs font-mono text-mars-cyan font-bold uppercase shrink-0">Ver ▾</span>
+            </summary>
+            <div class="p-3 pt-1 border-t border-slate-800/80 space-y-3">
+                ${overdueHtml}
+                ${notifsHtml}
+            </div>
+        </details>`;
     },
 
     updateHUD() {
@@ -4497,6 +4571,23 @@ const ui = {
         this.updateBadges();
     },
 
+    toggleHudMobileMenu() {
+        const hdr = document.getElementById('hud-header');
+        const btn = document.getElementById('hud-btn-mobile-more');
+        if (!hdr) return;
+        const isOpen = hdr.getAttribute('data-mobile-menu') === 'open';
+        if (isOpen) {
+            hdr.removeAttribute('data-mobile-menu');
+        } else {
+            hdr.setAttribute('data-mobile-menu', 'open');
+        }
+        if (btn) {
+            btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+            btn.classList.toggle('border-mars-cyan', !isOpen);
+            btn.classList.toggle('text-mars-cyan', !isOpen);
+        }
+    },
+
     setHUDVisibility(isLoggedIn) {
         const hdr = document.getElementById('hud-header');
         const nav = document.getElementById('hud-nav');
@@ -4525,7 +4616,15 @@ const ui = {
             if (navContainer) navContainer.style.visibility = 'visible';
         } else {
             if (ftr) ftr.classList.add('hidden');
-            if (hdr) hdr.classList.add('hidden');
+            if (hdr) {
+                hdr.classList.add('hidden');
+                hdr.removeAttribute('data-mobile-menu');
+            }
+            const mobileMoreBtn = document.getElementById('hud-btn-mobile-more');
+            if (mobileMoreBtn) {
+                mobileMoreBtn.setAttribute('aria-expanded', 'false');
+                mobileMoreBtn.classList.remove('border-mars-cyan', 'text-mars-cyan');
+            }
             if (nav) nav.classList.add('hidden');
             if (actionBar) actionBar.style.visibility = 'hidden';
             if (navContainer) navContainer.style.visibility = 'hidden';
@@ -4645,12 +4744,11 @@ const ui = {
         }
         
         const compass = (!state.user.admin && !state.user.isVip && co) ? this.renderNextStepCompass(co) : '';
-        const notifs = (state.user.admin || state.user.isVip) ? '' : (this.renderNotifications ? this.renderNotifications() : '');
-        const overdueAlert = (state.user.admin || state.user.isVip) ? '' : (this.renderOverdueDeliverablesAlertBanner ? this.renderOverdueDeliverablesAlertBanner() : '');
         const bankruptBanner = (!state.user.admin && !state.user.isVip && co && typeof this.renderBankruptcyAlertBanner === 'function')
             ? this.renderBankruptcyAlertBanner(co)
             : '';
-        const topContext = compass + notifs + overdueAlert + bankruptBanner;
+        const alertsHub = (state.user.admin || state.user.isVip) ? '' : (this.renderUnifiedAlertsBar ? this.renderUnifiedAlertsBar(co) : '');
+        const topContext = compass + bankruptBanner + alertsHub;
         
         try {
             switch(this.current) {
@@ -6070,3 +6168,13 @@ const ui = {
         this.showModal("🛢️ Monitor Índice Energético Brent", html, "", "max-w-xl");
     }
 };
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !window.__marsketDriveLiveBound) {
+    window.__marsketDriveLiveBound = true;
+    document.addEventListener('input', (ev) => {
+        const target = ev && ev.target;
+        if (target && target.tagName === 'INPUT' && target.type === 'url' && typeof ui !== 'undefined' && typeof ui.checkDriveInputLive === 'function') {
+            ui.checkDriveInputLive(target);
+        }
+    });
+}

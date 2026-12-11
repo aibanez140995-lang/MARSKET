@@ -281,27 +281,6 @@ Object.assign(ui, {
             </div>
         </div>`;
 
-        // 1. BANNER DE GESTIÓN DE CRISIS (Si hay sanciones regulatorias AEE)
-        let crisisHtml = '';
-        const unreadCrisis = co.crisisAlerts.filter(a => !a.read);
-        if (unreadCrisis.length > 0) {
-            crisisHtml = `
-            <div role="alert" class="terminal-border bg-red-950/50 p-4 sm:p-5 mb-6 border-l-4 border-l-red-600 shadow-[0_0_20px_rgba(255,0,0,0.3)]">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="bg-red-600 text-white text-xs font-black uppercase px-2.5 py-0.5 tracking-wider">ALERTA DISCIPLINARIA AEE</span>
-                            <span class="text-xs text-slate-300">${this.escapeHTML(unreadCrisis[0].date)}</span>
-                        </div>
-                        <h3 class="font-orbitron text-red-400 text-sm sm:text-base font-bold uppercase mt-1.5">Expediente Sancionador: ${this.escapeHTML(unreadCrisis[0].article || 'Infracción Normativa')}</h3>
-                        <p class="text-xs text-slate-200 italic mt-1 break-words">"${this.escapeHTML(unreadCrisis[0].reason)}"</p>
-                        <p class="text-mars-magenta font-mono font-bold text-xs sm:text-sm mt-1">Penalización Económica: ${Number(unreadCrisis[0].amount).toFixed(2)} €v</p>
-                    </div>
-                    ${isCEO ? `<button type="button" onclick="ui.modalCrisisAction()" class="min-h-[44px] bg-red-700 text-white font-black px-4 py-2.5 text-xs uppercase tracking-wider hover:bg-white hover:text-red-700 transition-all border border-red-500 shadow-[0_0_10px_red] shrink-0 w-full sm:w-auto active:scale-95">[ 📢 Comunicar Sanción al Equipo ]</button>` : `<span class="text-xs text-mars-yellow font-bold uppercase flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-mars-yellow animate-ping"></span> Pendiente de comunicación por Dirección General (CEO)</span>`}
-                </div>
-            </div>`;
-        }
-
         // 2. BÓVEDA DE ÓRDENES Y AUTORIZACIÓN FINANCIERA (I+D, MARKETING Y TALLER)
         const ordersTab = this.ordersFilterTab || 'EN_PROCESO';
         const deptFilter = this.ordersDeptFilter || 'ALL';
@@ -369,10 +348,10 @@ Object.assign(ui, {
 
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], b2cTrackerIdx);
 
-                        if (st === 'PENDIENTE_FINANZAS') stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
-                        else if (st === 'APROBADO_FINANZAS') stBadge = 'bg-blue-500/20 text-blue-300 border-blue-500';
-                        else if (st === 'EJECUTADO') stBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
-                        else if (st === 'RECHAZADO') stBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
+                        if (st === 'PENDIENTE_FINANZAS') { stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow'; stLabel = this.formatOrderStatusLabel(st); }
+                        else if (st === 'APROBADO_FINANZAS') { stBadge = 'bg-blue-500/20 text-blue-300 border-blue-500'; stLabel = this.formatOrderStatusLabel(st); }
+                        else if (st === 'EJECUTADO') { stBadge = 'bg-mars-green/20 text-mars-green border-mars-green'; stLabel = this.formatOrderStatusLabel(st); }
+                        else if (st === 'RECHAZADO') { stBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta'; stLabel = this.formatOrderStatusLabel(st); }
                     }
 
                     let finActions = '';
@@ -449,9 +428,15 @@ Object.assign(ui, {
                                 }
                             </div>
                             ${(order.items && order.items.length > 0 && typeof this.renderShoppingExportBar === 'function') ? `
-                            <div class="mb-2">
-                                ${this.renderShoppingExportBar(order.id, true)}
-                            </div>` : ''}
+                            <details class="mb-2 border border-slate-800/80 bg-black/40 rounded">
+                                <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-mono text-cyan-300 hover:text-white">
+                                    <span>📊 Exportar tabla para Economía (Sheets / CSV)</span>
+                                    <span class="shrink-0">▾</span>
+                                </summary>
+                                <div class="p-2 pt-0">
+                                    ${this.renderShoppingExportBar(order.id, true)}
+                                </div>
+                            </details>` : ''}
                             ${st === 'PENDIENTE_DOCENTE' ? `<p class="text-xs text-purple-300 font-mono mt-1 mb-2 p-2 bg-purple-950/30 border border-purple-500/30 rounded">🛃 Compra autorizada por Finanzas. Retenida en Aduana Docente a la espera de validación oficial.</p>` : ''}
                             ${st === 'DENEGADO_DOCENTE' ? `<p class="text-xs text-rose-300 font-mono mt-1 mb-2 p-2 bg-rose-950/30 border border-rose-500/30 rounded">❌ Traspaso denegado por Aduana Docente. El 100% del importe ha sido reembolsado en vuestra tesorería.</p>` : ''}
                             ${(st === 'RECHAZADO' && order.rejectReason) ? `<p class="text-xs text-rose-300 font-sans mt-1 mb-2 p-2 bg-rose-950/30 border border-rose-500/40 rounded"><strong>Motivo Finanzas:</strong> "${this.escapeHTML(order.rejectReason)}"</p>` : ''}
@@ -634,7 +619,7 @@ Object.assign(ui, {
                             ${ui.renderWorkflowTracker(['Solicitud MKT', 'Finanzas (Audita)', 'Activo / Pack'], cst === 'PENDIENTE_FINANZAS' ? 1 : ((cst === 'ACTIVO' || cst === 'COMPLETADO') ? 3 : 0))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
-                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${campBadge}">${this.escapeHTML(cst)}</span>
+                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${campBadge}">${this.escapeHTML(this.formatOrderStatusLabel(cst))}</span>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Pack Marketing: ${this.escapeHTML(campPkg)}</h4>
                                 </div>
                                 <div class="text-right">
@@ -686,7 +671,7 @@ Object.assign(ui, {
                                 ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Docente Liderazgo'], ast === 'APROBADO_DOCENTE' ? 3 : (ast === 'VALIDADO_CEO' ? 2 : (ast === 'PENDIENTE_CEO' ? 1 : 0)))}
                                 <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                     <div>
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 border ${actBadge}">${this.escapeHTML(ast)}</span>
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 border ${actBadge}">${this.escapeHTML(this.formatOrderStatusLabel(ast))}</span>
                                         <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Acción: ${this.escapeHTML(act.title || act.type || 'Campaña')}</h4>
                                         <span class="text-[11px] text-slate-400 font-mono">Pack Vinculado: ${this.escapeHTML(camp.packageName || camp.type || '')}</span>
                                     </div>
@@ -747,7 +732,7 @@ Object.assign(ui, {
                             ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval)', 'Docente FyQ'], (hst === 'DELIVERED_TO_TEACHER' ? 4 : (hst === 'SUBMITTED_TO_CEO' || hst === 'CEO_REVISION' ? 2 : 1)))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
-                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${hojaBadge}">${this.escapeHTML(hst)}</span>
+                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${hojaBadge}">${this.escapeHTML(this.formatOrderStatusLabel(hst))}</span>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Hoja de Taller y Ensamble (BOM)</h4>
                                 </div>
                                 <div class="text-right">
@@ -848,8 +833,31 @@ Object.assign(ui, {
             </div>
         </div>`;
 
-        wrapper.innerHTML = ((effectiveRole === 'TECNICO' && typeof this.renderTechOpsFlowMap === 'function') ? this.renderTechOpsFlowMap(co, 2) : '') + crisisHtml + kpisHtml + bovedaSection;
+        wrapper.innerHTML = ((effectiveRole === 'TECNICO' && typeof this.renderTechOpsFlowMap === 'function') ? this.renderTechOpsFlowMap(co, 2) : '') + kpisHtml + bovedaSection;
         el.appendChild(wrapper);
+    },
+
+    formatOrderStatusLabel(rawStatus) {
+        const key = String(rawStatus || '').toUpperCase().trim();
+        const map = {
+            PENDIENTE_FINANZAS: '⏳ Turno de Finanzas',
+            APROBADO_FINANZAS: '📦 Turno de Taller',
+            EJECUTADO: '✓ Recibido en Taller',
+            RECHAZADO: '❌ Denegado por Finanzas',
+            DENEGADO: '❌ Denegado por Finanzas',
+            ACTIVO: '✓ Paquete Activo',
+            COMPLETADO: '✓ Completado',
+            PENDIENTE_CEO: '⏳ Turno del CEO',
+            SUBMITTED_TO_CEO: '⏳ Turno del CEO',
+            VALIDADO_CEO: '⏳ Turno del Docente',
+            APROBADO_DOCENTE: '✓ Aprobado por Docente',
+            DELIVERED_TO_TEACHER: '✓ Entregado al Docente',
+            RECHAZADO_CEO: '↩️ Devuelto para Corregir',
+            CEO_REVISION: '↩️ Devuelto para Corregir',
+            DEVUELTO_A_TECNICO: '↩️ Devuelto para Corregir',
+            EN_TALLER_OPERARIO: '🔧 Turno de Taller'
+        };
+        return map[key] || key.replace(/_/g, ' ');
     },
 
     modalCheckout() {
@@ -1034,12 +1042,14 @@ Object.assign(ui, {
                 const msg = `Esta autorización (${effectiveTotal.toFixed(2)} €v) dejará el saldo libre en 0.00 €v y activará el bloqueo de Números Rojos hasta conseguir nuevos ingresos.${expiryNote} ¿Continuar?`;
                 return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveOrder(oid, true), 'Autorizar Igualmente', true);
             }
-            return this.confirmAction(
-                `✓ Confirmar Autorización de Orden #${order.id}`,
-                `Vas a autorizar un gasto de ${effectiveTotal.toFixed(2)} €v. Tu saldo libre pasará de ${freeBal.toFixed(2)} €v a ${freeAfter.toFixed(2)} €v.${expiryNote} ¿Confirmar?`,
-                () => this.approveOrder(oid, true),
-                'Sí, Autorizar Orden'
-            );
+            if (freeAfter <= 100 || pricing.expired) {
+                return this.confirmAction(
+                    `✓ Confirmar Autorización de Orden #${order.id}`,
+                    `Vas a autorizar un gasto de ${effectiveTotal.toFixed(2)} €v. Tu saldo libre pasará de ${freeBal.toFixed(2)} €v a ${freeAfter.toFixed(2)} €v.${expiryNote} ¿Confirmar?`,
+                    () => this.approveOrder(oid, true),
+                    'Sí, Autorizar Orden'
+                );
+            }
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-order-' + order.id, 1500)) return;
 
@@ -1101,12 +1111,14 @@ Object.assign(ui, {
                 const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar este pack (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (bloqueo Números Rojos). ¿Continuar?`;
                 return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveMktCamp(campId, true), 'Autorizar Pack', true);
             }
-            return this.confirmAction(
-                `📢 Confirmar Pack: ${camp.packageName}`,
-                `Vas a descontar ${price.toFixed(2)} €v del saldo de la empresa. Saldo libre resultante: ${freeAfter.toFixed(2)} €v. ¿Autorizar?`,
-                () => this.approveMktCamp(campId, true),
-                'Sí, Autorizar Pack'
-            );
+            if (freeAfter <= 100) {
+                return this.confirmAction(
+                    `📢 Confirmar Pack: ${camp.packageName}`,
+                    `Vas a descontar ${price.toFixed(2)} €v del saldo de la empresa. Saldo libre resultante: ${freeAfter.toFixed(2)} €v. ¿Autorizar?`,
+                    () => this.approveMktCamp(campId, true),
+                    'Sí, Autorizar Pack'
+                );
+            }
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-mkt-' + campId, 1500)) return;
 
@@ -1366,120 +1378,6 @@ Object.assign(ui, {
         if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.notify(`🗑️ Oferta de "${offer.itemName}" retirada del mercado. Pieza devuelta al taller.`, "success");
         this.render();
-    },
-
-    modalCrisisAction(crisisId) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return;
-        const co = state.data.companies[state.user.coId];
-        if (!co) return;
-        const crisis = (co.crisisAlerts || []).find(a => String(a.id) === String(crisisId)) || (co.crisisAlerts || [])[0] || {};
-        const expId = crisis.id || ('EXP-' + Date.now().toString().slice(-4));
-        const articulo = crisis.article || 'Infracción Normativa Regulatoria';
-        const motivo = crisis.reason || 'Sanción disciplinaria AEE';
-        const cuantia = Number(crisis.amount || 0).toFixed(2);
-        const immutableText = `COMUNICADO OFICIAL DE SANCIÓN AEE: Expediente ${expId} incoado por ${articulo}. Motivo: "${motivo}". Penalización aplicada al saldo: -${cuantia} €v.`;
-
-        const templateBtn = this.renderDocTemplateBtn ? this.renderDocTemplateBtn('DOC_3_COMUNICADO_SANCION', '📄 Modelo de Comunicado de Crisis (Vista previa)') : '';
-
-        const html = `
-            <div class="space-y-4">
-                <p class="text-xs text-slate-300 leading-relaxed">
-                    Resolución ejecutiva e inapelable de la Agencia Reguladora AEE. Como Dirección General (CEO), tu responsabilidad es acusar recibo e informar de oficio a todos los departamentos de la empresa para asumir el impacto financiero y ajustar la planificación operativa.
-                </p>
-                <div class="bg-black/80 border border-red-600/70 p-4 space-y-2">
-                    <span class="text-xs font-mono font-black text-red-500 uppercase tracking-widest block">[REGISTRO DISCIPLINARIO EJECUTIVO]</span>
-                    <p class="text-xs sm:text-sm font-mono text-white leading-relaxed select-all">${this.escapeHTML(immutableText)}</p>
-                </div>
-                <div class="bg-slate-950 border border-red-500/50 p-3.5 space-y-2">
-                    <span class="text-xs font-mono font-bold text-mars-cyan uppercase tracking-wider block">1. Descarga / Copia de Plantilla Oficial:</span>
-                    <div>
-                        ${templateBtn}
-                    </div>
-                    <label for="crisis-drive-url" class="text-xs text-mars-cyan font-bold uppercase block mt-3 mb-1">Enlace del Comunicado Oficial en Google Drive (Docs / Drive)</label>
-                    <div class="flex flex-col sm:flex-row gap-2 mb-2">
-                        <input type="url" id="crisis-drive-url" placeholder="https://docs.google.com/document/d/..." class="flex-1 min-h-[44px] bg-slate-900 border border-red-500/60 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-red-400" required>
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('crisis-drive-url') : ''}
-                    </div>
-                    <p class="text-[10px] text-slate-400 font-mono">Por directiva de gobernanza y política Zero-Text, debes redactar el comunicado en el modelo oficial de Google Docs y pegar aquí el enlace con permisos de lectura.</p>
-                </div>
-                <div class="bg-mars-card/60 border border-slate-700 p-3 text-xs text-slate-300 space-y-1">
-                    <p class="font-bold text-mars-yellow uppercase">Efectos inmediatos en la empresa:</p>
-                    <ul class="list-disc list-inside text-[11px] text-slate-400 space-y-0.5">
-                        <li>Detracción automática del saldo de tesorería: <strong class="text-red-400">-${cuantia} €v</strong>.</li>
-                        <li>Notificación directa enviada a Técnico, Finanzas, Marketing y Operaciones con acceso directo al comunicado.</li>
-                        <li>Registro inmutable archivado en el Libro de Resoluciones de Gobernanza.</li>
-                    </ul>
-                </div>
-            </div>
-        `;
-        const actions = `<button type="button" onclick="ui.notifyDepartmentsCrisis('${this.escapeHTML(expId)}')" class="min-h-[44px] bg-red-700 text-white font-black px-6 py-2.5 text-xs uppercase tracking-wider hover:bg-white hover:text-red-700 transition-all border border-red-500 shadow-[0_0_10px_red] w-full sm:w-auto active:scale-95">📢 Informar y Difundir a Todos los Departamentos</button>`;
-        this.showModal("Gabinete de Crisis AEE (Dirección General)", html, actions);
-    },
-
-    notifyDepartmentsCrisis(expId) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return;
-        const co = state.data.companies[state.user.coId];
-        if (!co) return auth.logout();
-
-        const inputDrive = document.getElementById('crisis-drive-url');
-        const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(inputDrive ? inputDrive.value : '', inputDrive, { required: true, label: 'el Comunicado de Crisis (DOC_3)' })
-            : { valid: Boolean(inputDrive && this.cleanInput(inputDrive.value)), url: inputDrive ? this.cleanInput(inputDrive.value) : '' };
-        if (!urlCheck.valid) return;
-        const driveUrl = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('notify-crisis-' + (expId || '0'), 1500)) return;
-
-        const crisis = (co.crisisAlerts || []).find(a => String(a.id) === String(expId)) || (co.crisisAlerts || [])[0] || {};
-        const expClean = expId || crisis.id || ('EXP-' + Date.now().toString().slice(-4));
-        const articulo = crisis.article || 'Infracción Normativa Regulatoria';
-        const motivo = crisis.reason || 'Sanción disciplinaria AEE';
-        const cuantia = Number(crisis.amount || 0).toFixed(2);
-        const immutableText = `COMUNICADO OFICIAL DE SANCIÓN AEE: Expediente ${expClean} incoado por ${articulo}. Motivo: "${motivo}". Penalización aplicada al saldo: -${cuantia} €v.`;
-
-        (co.crisisAlerts || []).forEach(a => {
-            if (!expClean || String(a.id) === String(expClean) || !a.id) {
-                a.read = true;
-                a.notified = true;
-                a.notifiedBy = 'CEO';
-                a.notifiedAt = Date.now();
-                a.driveUrl = driveUrl;
-            }
-        });
-
-        co.executiveResolutions = co.executiveResolutions || [];
-        co.executiveResolutions.unshift({
-            id: 'CRISIS-' + Date.now(),
-            expId: expClean,
-            title: 'COMUNICADO OFICIAL DE SANCIÓN AEE',
-            crisisTitle: `COMUNICADO OFICIAL DE CRISIS // ${expClean}`,
-            decision: immutableText,
-            desc: immutableText,
-            driveUrl: driveUrl,
-            date: new Date().toLocaleString()
-        });
-
-        const targetMeta = { view: 'resolutions', anchorId: 'crisis-resolutions-panel' };
-        ui.pushNotification(state.user.coId, 'TECNICO', immutableText, 'warning', targetMeta);
-        ui.pushNotification(state.user.coId, 'FINANZAS', immutableText, 'warning', targetMeta);
-        ui.pushNotification(state.user.coId, 'MARKETING', immutableText, 'warning', targetMeta);
-        ui.pushNotification(state.user.coId, 'OPERACIONES_IA', immutableText, 'warning', targetMeta);
-
-        if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log("CRISIS", `Expediente ${expClean} comunicado a departamentos por CEO`);
-        }
-        state.save();
-        if (state.executeAction) {
-            state.executeAction('GENERIC_PATCH', {
-                executiveResolutions: co.executiveResolutions
-            }).catch(e => console.warn("[ACTION] Error sincronizando executiveResolutions:", e));
-        }
-        this.closeModal();
-        this.notify("✅ Sanción comunicada de oficio a todos los departamentos.", "success");
-        this.render();
-    },
-
-    submitCrisisAction() {
-        return this.notifyDepartmentsCrisis();
     },
 
     viewFinance(el) {
@@ -2183,12 +2081,14 @@ Object.assign(ui, {
                 const msg = `Autorizar esta compra B2B (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos. ¿Continuar?`;
                 return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveB2BBuyByFinanzas(orderId, true), 'Sí, Aprobar y Bloquear', true);
             }
-            return this.confirmAction(
-                '🤝 Confirmar Compra B2B',
-                `Vas a autorizar la compra B2B de "${offer.itemName}" por ${price.toFixed(2)} €v y enviarla a Aduana. Saldo libre resultante: ${freeAfter.toFixed(2)} €v. ¿Confirmar?`,
-                () => this.approveB2BBuyByFinanzas(orderId, true),
-                'Sí, Aprobar Compra B2B'
-            );
+            if (freeAfter <= 100) {
+                return this.confirmAction(
+                    '🤝 Confirmar Compra B2B',
+                    `Vas a autorizar la compra B2B de "${offer.itemName}" por ${price.toFixed(2)} €v y enviarla a Aduana. Saldo libre resultante: ${freeAfter.toFixed(2)} €v. ¿Confirmar?`,
+                    () => this.approveB2BBuyByFinanzas(orderId, true),
+                    'Sí, Aprobar Compra B2B'
+                );
+            }
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-b2bbuy-' + orderId, 1500)) return;
 

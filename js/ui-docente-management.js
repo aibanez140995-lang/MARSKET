@@ -5160,7 +5160,7 @@ Object.assign(ui, {
             this._pendingSanctionEvalCtx = null;
             const penNotif = gradePenalty < 0 ? ` y ${gradePenalty.toFixed(2).replace('.', ',')} pt en ${evalCtx?.subject || 'entregable'}` : '';
             this.closeModal();
-            this.notify(`⚖️ Sanción registrada (${amount} €v${penNotif}) para ${co.name}.`, "warning");
+            this.notify(`⚖️ Sanción registrada (${amount} €v${penNotif}) para ${co.name} y notificada a todo el equipo.`, "warning");
             this.render();
             if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
                 this.renderRubricGraderOverlay();

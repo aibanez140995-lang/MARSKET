@@ -418,7 +418,7 @@ Object.assign(ui, {
             ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
-                <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Logística de Despliegue Físico</h2>
+                <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Taller de Recepción y Ensamble</h2>
             </div>
             ${showOrdersFirst ? `${ordersPanelHtml}${hojaHtml}` : `${hojaHtml}${ordersPanelHtml}`}
             ${opsFlightsReadOnlyHtml}
@@ -435,7 +435,7 @@ Object.assign(ui, {
         if (!state.user) return;
         const isOperario = (this.getEffectiveRole() === 'OPERACIONES_IA' || Boolean(state.user.admin));
         if (!isOperario) {
-            return this.notify("Acceso restringido: Solo Operaciones/Operario puede registrar compras reales físicas.", "error");
+            return this.notify("Acceso restringido: Solo Operaciones e IA (o su Auxiliar vinculado) puede registrar compras reales físicas.", "error");
         }
 
         const co = state.data.companies[state.user.coId];

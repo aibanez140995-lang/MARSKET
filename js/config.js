@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.142) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.143) ---
 
-const APP_VERSION = "2.0.142";
+const APP_VERSION = "2.0.143";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -405,12 +405,6 @@ const OFFICIAL_DOC_TEMPLATES = Object.freeze({
         title: 'EXPEDIENTE HR: REPORTE DE INACTIVIDAD DEPARTAMENTAL',
         flow: 'Cualquier Dpto. ➔ Coordinación Docente',
         copyUrl: 'https://docs.google.com/document/d/1ZZXK7bWALAII8XjB2hXyg4aLYzgDKxrEkNMklySDk4I/copy'
-    },
-    DOC_3_COMUNICADO_SANCION: {
-        id: 'DOC_3_COMUNICADO_SANCION',
-        title: 'COMUNICADO OFICIAL DE EXPEDIENTE SANCIONADOR',
-        flow: 'CEO ➔ Resto de departamentos',
-        copyUrl: 'https://docs.google.com/document/d/1kmJK4J2MvPyKKm9k6YhLtkoRb3ysoAcgFmMjgbUgZ1o/copy'
     },
     DOC_4_BITACORA_IA: {
         id: 'DOC_4_BITACORA_IA',
@@ -1577,6 +1571,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.143",
+      date: "2026-12-11",
+      title: "Sanciones Automáticas sin DOC_3 y Reducción Integral del Ruido Visual",
+      highlights: [
+        { type: "SANCIONES AUTOMÁTICAS", text: "Al imponer o retirar una sanción AEE, el servidor notifica automáticamente a todo el equipo (sin trámite manual del CEO ni modelo DOC_3) y enlaza directo al historial en Trámites." },
+        { type: "HUD MÓVIL Y AVISOS UNIFICADOS", text: "En móvil, los botones secundarios se agrupan bajo [⚙️ Más], las notificaciones y vencimientos se pliegan en una sola barra desplegable y Números Rojos ofrece acceso directo a Contratos y Venta B2B." },
+        { type: "PANTALLAS LIMPIAS Y AVISO /COPY", text: "Entregables, Radar de Fase, Contratos, 0 sanciones y exportación a Economía se pliegan para reducir scroll; Finanzas aprueba en 1 clic con saldo holgado (> 100 €v) y los campos URL avisan al instante si se pega una plantilla /copy." }
+      ]
+    },
     {
       version: "2.0.142",
       date: "2026-12-10",
