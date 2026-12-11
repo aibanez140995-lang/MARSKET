@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.146) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.147) ---
 
-const APP_VERSION = "2.0.146";
+const APP_VERSION = "2.0.147";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1571,6 +1571,14 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.147",
+      date: "2026-12-11",
+      title: "Identidad Corporativa (Logo y Eslogan) Ponderada en el Bloque Marca del IGE",
+      highlights: [
+        { type: "IGE · MARCA", text: "Aprobar el Logo oficial y el Eslogan en Aduana de Identidad (DOC_11) aporta hasta 2 puntos directos en el bloque Marca (15 pts) del IGE (1 pt por eslogan + 1 pt por logo), reajustando el reparto a 7 + 3,5 + 2,5 + 2 y mostrándolo en el desglose docente." }
+      ]
+    },
     {
       version: "2.0.146",
       date: "2026-12-11",

@@ -1693,7 +1693,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $orbitaPubRatio = min(1.0, $prPubCount / 2.0);
         $readsCnt = $orbitaReadsByCo[$cidStr] ?? 0;
         $orbitaReadsRatio = min(1.0, $readsCnt / 10.0);
-        $brandRatio = ((8.0 / 15.0) * $mktActionRatio) + ((4.0 / 15.0) * $orbitaPubRatio) + ((3.0 / 15.0) * $orbitaReadsRatio);
+        $mktBrandReady = (!empty(trim((string)($co['slogan'] ?? ''))) ? 0.5 : 0.0) + (!empty(trim((string)($co['logo'] ?? ''))) ? 0.5 : 0.0);
+        $brandRatio = ((7.0 / 15.0) * $mktActionRatio) + ((3.5 / 15.0) * $orbitaPubRatio) + ((2.5 / 15.0) * $orbitaReadsRatio) + ((2.0 / 15.0) * $mktBrandReady);
 
         // --- Cultura e Innovación ---
         $medalsOn = isFeatureEnabledServer('medals', $state, $co, $cidStr);
@@ -1835,7 +1836,6 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $hojaDv = $co['deliverables']['hoja_taller_fyq'] ?? null;
         $hasHojaOrBom = ((float)($fs['bomFloor'] ?? 0.0) > 0.0) || (is_array($hojaDv) && !empty($hojaDv['driveUrl']) && ($hojaDv['status'] ?? '') === 'DELIVERED_TO_TEACHER');
         $tecEarlyRatio = ($hasPrelim ? 0.5 : 0.0) + ($hasHojaOrBom ? 0.5 : 0.0);
-        $mktBrandReady = (!empty(trim((string)($co['slogan'] ?? ''))) ? 0.5 : 0.0) + (!empty(trim((string)($co['logo'] ?? ''))) ? 0.5 : 0.0);
 
         $opMerits = [
             'CEO' => (0.40 * $punctualityRatio) + (0.40 * $contractsRatio) + $ceoCleanBonus,
@@ -1978,7 +1978,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                     'detail' => [
                         'mktActionRatio' => round($mktActionRatio, 4),
                         'prPubCount' => (int)$prPubCount,
-                        'orbitaReads' => (int)$readsCnt
+                        'orbitaReads' => (int)$readsCnt,
+                        'brandReadyRatio' => round($mktBrandReady, 4)
                     ]
                 ],
                 [

@@ -1852,7 +1852,7 @@ Object.assign(ui, {
                 const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => `${k}: ${Number(v).toFixed(1)}`).join(' · ');
                 return `Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;
             }
-            if (b.key === 'brand') return `Acciones MKT: ${Math.round(Number(d.mktActionRatio || 0) * 100)}% · Notas prensa pub.: ${d.prPubCount || 0} · Lecturas Órbita: ${d.orbitaReads || 0}`;
+            if (b.key === 'brand') return `Acciones MKT: ${Math.round(Number(d.mktActionRatio || 0) * 100)}% · Identidad (Logo/Eslogan): ${Math.round(Number(d.brandReadyRatio || 0) * 100)}% · Notas prensa pub.: ${d.prPubCount || 0} · Lecturas Órbita: ${d.orbitaReads || 0}`;
             if (b.key === 'culture') return `Medallas: ${d.medalsCount || 0}/${d.activeTotal || 0} · Puntualidad: ${Math.round(Number(d.punctualityRatio || 0) * 100)}% · IA aprob.: ${d.validAiCount || 0} · B2B: ${d.b2bOps || 0}`;
             return '';
         };
