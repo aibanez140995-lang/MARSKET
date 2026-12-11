@@ -654,7 +654,7 @@ Object.assign(ui, {
                     ${inTransitOrders.length > 0
                         ? 'Ya habéis pedido material: espera a que Finanzas autorice (o Operaciones recepcione la compra física en Taller) para marcar aquí las piezas del BOM.'
                         : (hasCart
-                            ? `Tienes <strong>${co.cart.length} partida(s) en el Carrito</strong> sin enviar a Finanzas. Ábrelo desde SUPER-MARSKET y remítelo con DOC_9.`
+                            ? `Tienes <strong>${co.cart.length} partida(s) en el Carrito</strong> sin enviar a Finanzas. Ábrelo desde SUPER-MARSKET y envíalo en 1 clic.`
                             : 'Aún no hay piezas compradas. El primer paso de I+D es entrar en <strong>SUPER-MARSKET</strong>, elegir materiales y enviar el pedido a Finanzas.')}
                 </p>
                 <button type="button" onclick="ui.navigate('market')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black uppercase text-xs hover:bg-white transition-all rounded-sm">🛒 Ir a SUPER-MARSKET ➔</button>

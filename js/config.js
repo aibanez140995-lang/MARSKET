@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.147) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.148) ---
 
-const APP_VERSION = "2.0.147";
+const APP_VERSION = "2.0.148";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1571,6 +1571,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.148",
+      date: "2026-12-11",
+      title: "Compra B2C Directa en 1 Clic (Sin DOC_9 en Carrito ni en Finanzas)",
+      highlights: [
+        { type: "COMPRA B2C ÁGIL", text: "El Técnico envía el carrito B2C directamente a Finanzas en 1 clic sin redactar ni adjuntar DOC_9." },
+        { type: "FINANZAS ZERO-TEXT", text: "Finanzas mantiene el control presupuestario (aprobar, aprobar parcialmente o denegar), usando motivos tipificados en desplegable sin Google Docs obligatorio; el mercado B2B de segunda mano conserva DOC_9 y Aduana Docente." }
+      ]
+    },
     {
       version: "2.0.147",
       date: "2026-12-11",

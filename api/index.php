@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.147
+// Versión: v2.0.148
 
 declare(strict_types=1);
 
@@ -7852,10 +7852,10 @@ try {
                 }
                 $rawItems = is_array($inner['items'] ?? null) ? $inner['items'] : [];
                 $driveUrlOrd = trim((string)($inner['driveUrl'] ?? ''));
-                if (count($rawItems) === 0 || $driveUrlOrd === '' || !isValidDriveUrlServer($driveUrlOrd)) {
+                if (count($rawItems) === 0 || ($driveUrlOrd !== '' && !isValidDriveUrlServer($driveUrlOrd))) {
                     rollbackQuietly($pdo);
                     http_response_code(400);
-                    echo json_encode(['error' => 'INVALID_B2C_ORDER', 'message' => 'El pedido requiere partidas válidas y enlace oficial de Google Drive (DOC_9).'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'INVALID_B2C_ORDER', 'message' => 'El pedido requiere partidas válidas (y enlace válido de Google Drive si se adjunta).'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $stRowB2c = $pdo->query("SELECT data FROM state WHERE id = 'current'")->fetch();
@@ -8025,6 +8025,10 @@ try {
                     if (count($rejItems) > 0) {
                         $ordRef['rejectedItems'] = $rejItems;
                         $ordRef['partialApproval'] = true;
+                        $pReason = mb_substr(trim((string)($inner['partialReason'] ?? '')), 0, 200, 'UTF-8');
+                        if ($pReason !== '') {
+                            $ordRef['partialReason'] = $pReason;
+                        }
                         $pUrl = trim((string)($inner['partialDriveUrl'] ?? ''));
                         if ($pUrl !== '' && isValidDriveUrlServer($pUrl)) {
                             $ordRef['responseDriveUrl'] = $pUrl;
@@ -8110,12 +8114,13 @@ try {
                 $ordRef['status'] = 'APROBADO_FINANZAS';
                 $ordRef['approvedAt'] = $now;
                 $ordRef['updatedAt'] = $now;
+                $partialReasonNotif = (string)($ordRef['partialReason'] ?? '');
                 unset($ordRef);
                 $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
                 array_unshift($co['notifications'], [
                     'id' => 'N-' . $now . '-T' . mt_rand(10, 99),
                     'role' => 'TECNICO',
-                    'message' => 'Finanzas ha APROBADO la orden #' . $targetOid . ' (' . number_format($ordTotalFinal, 2, '.', '') . ' €v). Ya está en Logística.',
+                    'message' => 'Finanzas ha APROBADO la orden #' . $targetOid . ' (' . number_format($ordTotalFinal, 2, '.', '') . ' €v).' . ($partialReasonNotif !== '' ? ' Aprobación parcial: "' . $partialReasonNotif . '".' : '') . ' Ya está en Logística.',
                     'type' => 'success',
                     'date' => date('H:i'),
                     'read' => false,

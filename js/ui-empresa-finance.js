@@ -414,6 +414,10 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <div class="mb-2 flex flex-wrap gap-2">
+                                ${(order.partialReason)
+                                    ? `<span class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-base sm:text-xs bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-mono">⚠️ Aprobación parcial: ${this.escapeHTML(order.partialReason)}</span>`
+                                    : ''
+                                }
                                 ${(order.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.driveUrl))
                                     ? `<a href="${encodeURI(order.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>📄 Orden Adquisición DOC_9 en Docs ↗</span></a>`
                                     : ''
@@ -861,9 +865,6 @@ Object.assign(ui, {
     },
 
     modalCheckout() {
-        const existingUrl = document.getElementById('order-drive-url') ? document.getElementById('order-drive-url').value : (this._lastOrderDriveUrl || '');
-        this._lastOrderDriveUrl = existingUrl;
-
         const co = state.data.companies[state.user.coId];
         if (!co || !co.cart || co.cart.length === 0) {
             return this.showModal("Carrito de la compra", "<p class='text-slate-300 text-xs sm:text-sm'>El carrito de la compra está vacío.</p>", "");
@@ -914,25 +915,12 @@ Object.assign(ui, {
             <p id="cart-free-balance-warning" class="${total > freeBalCart ? '' : 'hidden '}text-[11px] text-amber-300 font-sans pt-1">⚠️ El pedido supera tu Saldo Libre Real. Finanzas deberá recortar partidas o esperar nuevos ingresos.</p>
         </div>
         <div class="bg-slate-950/80 border border-slate-800 p-2.5 mb-4 rounded">
-            <span class="text-[11px] text-slate-300 font-sans block mb-1">💡 Exportar lista de la compra para elaborar el presupuesto (Finanzas / DOC_9):</span>
+            <span class="text-[11px] text-slate-300 font-sans block mb-1">💡 Exportar lista de la compra (opcional para presupuestos de Economía / Taller):</span>
             ${this.renderShoppingExportBar(null, true)}
         </div>
-        <div class="space-y-1.5 mb-2">
-            <label for="order-drive-url" class="text-xs text-mars-cyan font-bold uppercase block">Informe Técnico de Especificación (Google Drive / Docs)</label>
-            <div class="mb-2">
-                ${this.renderDocTemplateBtn('DOC_9_ORDEN_ADQUISICION')}
-            </div>
-            ${(() => {
-                const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('order-drive-url', 'order-cart-perm-check') : { btn: '', checkbox: '' };
-                return `
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="order-drive-url" value="${this.escapeHTML(this._lastOrderDriveUrl || '')}" oninput="ui._lastOrderDriveUrl = this.value" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="https://docs.google.com/document/d/..." class="flex-1 bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono min-h-[44px]">
-                    ${dt.btn || ''}
-                </div>
-                <div class="mt-2">${dt.checkbox || ''}</div>`;
-            })()}
-            <p class="text-xs text-slate-400">La justificación técnica se aloja en Google Docs con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
-        </div>
+        <p class="text-xs text-emerald-300 bg-emerald-950/30 border border-emerald-500/30 p-2.5 rounded">
+            ✅ <strong>Envío directo a Finanzas:</strong> Al confirmar, el pedido pasa directamente a Finanzas para validar el presupuesto sin necesidad de crear documento.
+        </p>
         `;
         
         const isBankruptCart = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
@@ -947,14 +935,7 @@ Object.assign(ui, {
     },
 
     async confirmCart(total) {
-        const elUrl = document.getElementById('order-drive-url');
-        if (!elUrl) return;
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-cart-perm-check')) return;
-        const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el informe técnico (DOC_9)' })
-            : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
-        if (!urlCheck.valid) return;
-        const driveUrl = urlCheck.url;
+        const driveUrl = '';
 
         const co = state.data.companies[state.user.coId];
         if (!co) return;
@@ -975,7 +956,6 @@ Object.assign(ui, {
             const itemsPayload = co.cart.map(it => ({ id: it.id, qty: Math.max(1, Number(it.qty) || 1) }));
             const res = await state.executeAction('CREATE_B2C_ORDER', { items: itemsPayload, driveUrl });
             if (res && res.success) {
-                this._lastOrderDriveUrl = '';
                 this.closeModal();
                 this.notify("✅ Orden transmitida a Finanzas con precio oficial sellado en servidor.", "success");
                 this.render();
@@ -1798,17 +1778,14 @@ Object.assign(ui, {
                 <div id="order-partial-justification-block" class="hidden space-y-2 p-3 bg-amber-950/40 border border-amber-500/50 rounded">
                     <span class="text-amber-400 font-bold uppercase block">⚠️ Aprobación Parcial / Partidas Descartadas</span>
                     <p class="text-[11px] text-slate-300 font-sans leading-relaxed">
-                        Has desmarcado una o más partidas. Para cumplir con la política Zero-Text, adjunta el enlace a un Google Doc explicando qué partidas se autorizan, cuáles se descartan y por qué:
+                        Has desmarcado una o más partidas. Selecciona el motivo financiero para informar a I+D y Operaciones:
                     </p>
-                    ${(() => {
-                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('order-partial-drive-url', 'order-partial-perm-check') : { btn: '', checkbox: '' };
-                        return `
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="order-partial-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-amber-400 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono">
-                            ${dt.btn || ''}
-                        </div>
-                        <div class="mt-2">${dt.checkbox || ''}</div>`;
-                    })()}
+                    <select id="order-partial-reason" class="w-full min-h-[44px] bg-slate-900 border border-amber-400 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
+                        <option value="Ajuste de presupuesto disponible o prioridad de tesorería">Ajuste de presupuesto disponible o prioridad de tesorería</option>
+                        <option value="Materiales cubiertos con stock existente en taller o B2B">Materiales cubiertos con stock existente en taller o B2B</option>
+                        <option value="Partidas no prioritarias en esta fase del prototipo">Partidas no prioritarias en esta fase del prototipo</option>
+                        <option value="Conviene fraccionar el gasto en compras posteriores">Conviene fraccionar el gasto en compras posteriores</option>
+                    </select>
                 </div>
                 <div id="fin-lowbal-inline-confirm" class="hidden mt-3 p-3 bg-rose-950/70 border border-rose-500 rounded space-y-2 text-xs"></div>
             </div>
@@ -1882,7 +1859,7 @@ Object.assign(ui, {
         let approvedIndices = precomputed ? precomputed.approvedIndices : [];
         let rejectedItems = precomputed ? precomputed.rejectedItems : [];
         let newTotal = precomputed ? precomputed.newTotal : 0;
-        let partialDriveUrl = precomputed ? precomputed.partialDriveUrl : null;
+        let partialReason = precomputed ? precomputed.partialReason : null;
 
         if (!precomputed) {
             const pricing = this._getEffectiveB2COrderPricing(order, co);
@@ -1912,19 +1889,14 @@ Object.assign(ui, {
             }
 
             if (rejectedItems.length > 0) {
-                const elDrive = document.getElementById('order-partial-drive-url');
-                const urlCheck = this.validateStudentDriveUrl
-                    ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la justificación parcial en Docs' })
-                    : { valid: Boolean(elDrive && this.cleanInput(elDrive.value).trim()), url: elDrive ? this.cleanInput(elDrive.value).trim() : '' };
-                if (!urlCheck.valid) return;
-                if (this.requireDrivePermCheck && !this.requireDrivePermCheck('order-partial-perm-check')) return;
-                partialDriveUrl = urlCheck.url;
+                const elReason = document.getElementById('order-partial-reason');
+                partialReason = elReason && elReason.value ? this.cleanInput(elReason.value).trim() : 'Ajuste de presupuesto disponible o prioridad de tesorería';
             }
 
             const freeBal = freeBalCheck;
             const freeAfter = freeBal - newTotal;
             if (freeAfter <= 0) {
-                this._pendingFinReview = { orderId, approvedItems, approvedIndices, rejectedItems, newTotal, partialDriveUrl };
+                this._pendingFinReview = { orderId, approvedItems, approvedIndices, rejectedItems, newTotal, partialReason };
                 const warnEl = document.getElementById('fin-lowbal-inline-confirm');
                 const msg = `Esta autorización (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos.`;
                 if (warnEl) {
@@ -1951,7 +1923,7 @@ Object.assign(ui, {
             const payloadApp = { orderId: order.id };
             if (Array.isArray(approvedIndices) && approvedIndices.length > 0 && approvedIndices.length < (order.items || []).length) {
                 payloadApp.approvedIndices = approvedIndices;
-                if (partialDriveUrl) payloadApp.partialDriveUrl = partialDriveUrl;
+                if (partialReason) payloadApp.partialReason = partialReason;
             }
             const resApp = await state.executeAction('APPROVE_B2C_ORDER', payloadApp);
             if (resApp && resApp.success) {
@@ -1976,16 +1948,17 @@ Object.assign(ui, {
         const order = co.orders.find(o => String(o.id) === String(orderId));
         if (!order || order.status !== 'PENDIENTE_FINANZAS') return;
 
+        const isB2BOrder = order.type === 'B2B_BUY_REQUEST';
         const reasons = [
             "Supera el presupuesto disponible o prioridad de tesorería",
-            "Falta justificación técnica suficiente en el documento DOC_9",
+            isB2BOrder ? "Falta justificación técnica suficiente en el documento DOC_9" : "Partidas no prioritarias en esta fase del prototipo",
             "Materiales sustituibles por piezas ya existentes o B2B",
             "Conviene ajustar cantidades antes de autorizar el gasto"
         ];
         const html = `
             <div class="space-y-3 font-mono text-xs">
                 <p class="text-slate-300 font-sans leading-relaxed">
-                    Vas a denegar la Orden #${this.escapeHTML(order.id)} (${Number(order.total).toFixed(2)} €v). Para cumplir con la política Zero-Text, selecciona el motivo tipificado (y si lo deseas, adjunta el enlace al Google Doc):
+                    Vas a denegar la Orden #${this.escapeHTML(order.id)} (${Number(order.total).toFixed(2)} €v). ${isB2BOrder ? 'Para cumplir con la política Zero-Text, selecciona el motivo tipificado (y si lo deseas, adjunta el enlace al Google Doc):' : 'Selecciona el motivo tipificado (Zero-Text):'}
                 </p>
                 <div>
                     <label for="reject-order-reason" class="text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado *</label>
@@ -1993,6 +1966,7 @@ Object.assign(ui, {
                         ${reasons.map(r => `<option value="${this.escapeHTML(r)}">${this.escapeHTML(r)}</option>`).join('')}
                     </select>
                 </div>
+                ${isB2BOrder ? `
                 <div>
                     <label for="reject-order-drive-url" class="text-mars-cyan font-bold uppercase block mb-1">Enlace a Google Docs con Justificación (Opcional)</label>
                     ${(() => {
@@ -2004,7 +1978,7 @@ Object.assign(ui, {
                         </div>
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
-                </div>
+                </div>` : ''}
                 <div id="fin-lowbal-inline-confirm" class="hidden mt-3 p-3 bg-rose-950/70 border border-rose-500 rounded space-y-2 text-xs"></div>
             </div>
         `;
