@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.145) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.146) ---
 
-const APP_VERSION = "2.0.145";
+const APP_VERSION = "2.0.146";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1571,6 +1571,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.146",
+      date: "2026-12-11",
+      title: "Recalibración Progresiva de Carta e IGE y Modal de Fases",
+      highlights: [
+        { type: "CARTA OFICIAL E IGE", text: "Bajado el suelo de las 5 barras de rol de 35 a 30 y recalibrada la puntuación (contratos sobre 4 fases, puntualidad, órdenes limpias, liquidez por actividad real de compras y vida temprana en TEC/MKT) para que la carta progrese de Fase I a Fase IV sin inflarse en la primera entrega." },
+        { type: "CONTROL RÁPIDO DE FASES", text: "Ampliado el modal de Control Rápido de Fases (I–V) a ancho completo, eliminado el botón Cerrar duplicado, corregida la etiqueta ABIERTO partida y limpiada la sigla repetida en cada entregable." }
+      ]
+    },
     {
       version: "2.0.145",
       date: "2026-12-11",

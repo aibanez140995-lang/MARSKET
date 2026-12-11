@@ -1392,11 +1392,11 @@ Object.assign(ui, {
                         <h4 class="font-orbitron font-bold text-xs uppercase text-white">${this.escapeHTML(p.title)}</h4>
                         <span class="text-[10px] text-slate-400 font-mono">${pDefs.length} Entregables • ${openCount}/${pDefs.length} Desbloqueados</span>
                     </div>
-                    <div class="flex gap-2 w-full sm:w-auto">
-                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', true)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-green text-black font-black uppercase text-xs hover:bg-white transition-colors">
+                    <div class="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
+                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', true)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-green text-black font-black uppercase text-xs hover:bg-white transition-colors whitespace-nowrap shrink-0">
                             🔓 Abrir Fase
                         </button>
-                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', false)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">
+                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', false)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-magenta/20 border border-mars-magenta text-rose-200 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors whitespace-nowrap shrink-0">
                             🔒 Bloquear Fase
                         </button>
                     </div>
@@ -1406,15 +1406,19 @@ Object.assign(ui, {
                         const s = sched[d.key] || {};
                         const openD = s.openDate || d.defaultOpenDate;
                         const isOpen = !openD || openD <= nowIso;
+                        const subjUpper = String(d.subject || '').trim();
+                        const weightClean = subjUpper
+                            ? String(d.weight || '').replace(new RegExp('\\b' + subjUpper.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), '').trim()
+                            : String(d.weight || '');
                         return `
-                        <div class="bg-black/60 border border-slate-800 p-2 text-xs rounded">
-                            <div class="flex justify-between items-center mb-1">
-                                <span class="font-bold text-slate-200 truncate pr-1" title="${this.escapeHTML(d.name)}">${this.escapeHTML(d.name)}</span>
-                                <span class="text-[9px] font-mono px-1 py-0.5 rounded font-bold ${isOpen ? 'bg-emerald-950 text-emerald-400 border border-emerald-500' : 'bg-rose-950 text-rose-400 border border-rose-500'}">${isOpen ? 'ABIERTO' : 'BLOQUEADO'}</span>
+                        <div class="bg-black/60 border border-slate-800 p-2.5 text-xs rounded">
+                            <div class="flex justify-between items-center gap-2 mb-1">
+                                <span class="font-bold text-slate-200 truncate min-w-0" title="${this.escapeHTML(d.name)}">${this.escapeHTML(d.name)}</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold shrink-0 whitespace-nowrap ${isOpen ? 'bg-emerald-950 text-emerald-400 border border-emerald-500' : 'bg-rose-950 text-rose-400 border border-rose-500'}">${isOpen ? 'ABIERTO' : 'BLOQUEADO'}</span>
                             </div>
                             <div class="flex justify-between text-[10px] text-slate-400 font-mono">
-                                <span>${this.escapeHTML(d.subject)}</span>
-                                <span>${this.escapeHTML(d.weight)}</span>
+                                <span>${this.escapeHTML(subjUpper)}</span>
+                                <span>${this.escapeHTML(weightClean || d.weight)}</span>
                             </div>
                         </div>`;
                     }).join('')}
@@ -1456,7 +1460,7 @@ Object.assign(ui, {
             </div>
         `;
 
-        this.showModal("🎛️ CONTROL RÁPIDO DE FASES (I - V)", content, `<button type="button" onclick="ui.closeModal(); ui.render();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar</button>`);
+        this.showModal("🎛️ CONTROL RÁPIDO DE FASES (I - V)", content, "", "max-w-4xl");
     },
 
     async setCurrentPhaseOverride(phaseOrNull) {
@@ -1843,7 +1847,7 @@ Object.assign(ui, {
         const formatBlockDetail = (b) => {
             const d = b.detail || {};
             if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}`;
-            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 1} · Sponsor: ${d.sponsorTier || 'Ninguno'}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : ''}`;
+            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 4} · Sponsor: ${d.sponsorTier || 'Ninguno'}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : (d.purchaseActivityFactor !== undefined && Number(d.purchaseActivityFactor) < 1 ? ` · Actividad compras: ${Math.round(Number(d.purchaseActivityFactor) * 100)}%` : '')}`;
             if (b.key === 'acad') {
                 const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => `${k}: ${Number(v).toFixed(1)}`).join(' · ');
                 return `Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;

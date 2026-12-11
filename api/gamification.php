@@ -1562,7 +1562,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $flightStatsByCo[$cidStr] = [
             'bestE' => $bestE,
             'maxH' => $maxH,
-            'verifiedVideoCount' => $verifiedVideoCount
+            'verifiedVideoCount' => $verifiedVideoCount,
+            'bomFloor' => $bomFloor
         ];
         if (!isTestCompanyArr($co, $cidStr)) {
             if ($bestE > $promoMaxE) $promoMaxE = $bestE;
@@ -1570,19 +1571,22 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         }
     }
 
-    // 3. Operaciones B2B completadas por empresa (y compradores B2B completados)
+    // 3. Operaciones B2B completadas por empresa (y compradores B2B completados + gasto)
     $b2bCountByCo = [];
     $b2bBuyerCountByCo = [];
+    $b2bBuyerSpendByCo = [];
     foreach (($state['b2bContracts'] ?? []) as $bc) {
         if (!is_array($bc)) continue;
         $st = strtoupper((string)($bc['status'] ?? ''));
         if (!in_array($st, ['APROBADO', 'EJECUTADO', 'VENDIDO', 'COMPLETADO'], true)) continue;
         $seller = (string)($bc['sellerCoId'] ?? '');
         $buyer = (string)($bc['buyerCoId'] ?? '');
+        $b2bPrice = max(0.0, (float)($bc['price'] ?? 0));
         if ($seller !== '') $b2bCountByCo[$seller] = ($b2bCountByCo[$seller] ?? 0) + 1;
         if ($buyer !== '') {
             if ($buyer !== $seller) $b2bCountByCo[$buyer] = ($b2bCountByCo[$buyer] ?? 0) + 1;
             $b2bBuyerCountByCo[$buyer] = ($b2bBuyerCountByCo[$buyer] ?? 0) + 1;
+            $b2bBuyerSpendByCo[$buyer] = ($b2bBuyerSpendByCo[$buyer] ?? 0.0) + $b2bPrice;
         }
     }
 
@@ -1638,23 +1642,29 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 $failedContractItems[] = ['phase' => (string)$cPh, 'amount' => $fAmt];
             }
         }
-        $contractsDenom = max(1, min(4, $curPhaseOrd));
-        $contractsRatio = min(1.0, $completedContracts / $contractsDenom);
+        $contractsDenom = 4;
+        $contractsRatio = min(1.0, $completedContracts / 4.0);
         $spKey = strtoupper(trim((string)($co['sponsorAwarded'] ?? ($co['sponsorData']['tier'] ?? ''))));
         $sponsorRatio = ($sponsorPtsMap[$spKey] ?? 0.0) / 100.0;
         $bal = (float)($co['balance'] ?? 0);
-        $hasFirstPurchase = ($b2bBuyerCountByCo[$cidStr] ?? 0) > 0;
-        if (!$hasFirstPurchase) {
-            foreach (($co['orders'] ?? []) as $ordCheck) {
-                if (!is_array($ordCheck)) continue;
-                $oSt = strtoupper((string)($ordCheck['status'] ?? ''));
-                if (in_array($oSt, ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO', 'APROBADO', 'COMPLETADO'], true)) {
-                    $hasFirstPurchase = true;
-                    break;
-                }
+        $approvedPurchasesCount = (int)($b2bBuyerCountByCo[$cidStr] ?? 0);
+        $approvedSpendEurV = (float)($b2bBuyerSpendByCo[$cidStr] ?? 0.0);
+        foreach (($co['orders'] ?? []) as $ordCheck) {
+            if (!is_array($ordCheck)) continue;
+            $oSt = strtoupper((string)($ordCheck['status'] ?? ''));
+            if (in_array($oSt, ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO', 'APROBADO', 'COMPLETADO'], true)) {
+                $approvedPurchasesCount++;
+                $approvedSpendEurV += max(
+                    0.0,
+                    (float)($ordCheck['total'] ?? 0),
+                    (float)($ordCheck['totalEurV'] ?? 0),
+                    (float)($ordCheck['cost'] ?? 0)
+                );
             }
         }
-        $liquidityRatio = $hasFirstPurchase ? min(1.0, max(0.0, $bal) / 1000.0) : 0.0;
+        $hasFirstPurchase = ($approvedPurchasesCount > 0);
+        $purchaseActivityFactor = min(1.0, max($approvedPurchasesCount / 3.0, $approvedSpendEurV / 300.0));
+        $liquidityRatio = $hasFirstPurchase ? (min(1.0, max(0.0, $bal) / 1000.0) * $purchaseActivityFactor) : 0.0;
         $econRatio = (0.40 * $contractsRatio) + (0.35 * $sponsorRatio) + (0.25 * $liquidityRatio); // 8/20, 7/20, 5/20
 
         // --- Académico ---
@@ -1710,7 +1720,9 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 }
             }
         }
-        $punctualityRatio = $deliveredCount > 0 ? ($onTimeCount / $deliveredCount) : 0.0;
+        $rawPunctuality = $deliveredCount > 0 ? ($onTimeCount / $deliveredCount) : 0.0;
+        $punctualityCoverage = min(1.0, $deliveredCount / 14.0);
+        $punctualityRatio = $rawPunctuality * $punctualityCoverage;
 
         $validAiCount = 0;
         foreach (($co['aiPrompts'] ?? []) as $pr) {
@@ -1782,7 +1794,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             $igePublic = round(max(0.0, min(100.0, $rawIgePublic - $penaltyPts)), 1);
         }
 
-        // --- 5 Barras (base 35 + 64 * mérito + 3 * medallas de rol, tope 99) ---
+        // --- 5 Barras (base 30 + 69 * mérito + 3 * medallas de rol, tope 99) ---
         $roleMedals = ['CEO' => 0, 'TEC' => 0, 'FIN' => 0, 'OPS' => 0, 'MKT' => 0];
         if ($medalsOn) {
             foreach (array_keys((array)($co['achievements'] ?? [])) as $mCode) {
@@ -1803,7 +1815,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             $ordersTotal++;
             if ($st === 'EJECUTADO' || $st === 'ENTREGADO') $ordersClean++;
         }
-        $ordersRatio = $ordersTotal > 0 ? ($ordersClean / $ordersTotal) : 0.0;
+        $rawOrdersClean = $ordersTotal > 0 ? ($ordersClean / $ordersTotal) : 0.0;
+        $ordersRatio = $rawOrdersClean * min(1.0, $ordersClean / 6.0);
 
         $bySubj = $acad['bySubject'];
         $avgPair = function (string $s1, string $s2) use ($bySubj): ?float {
@@ -1814,15 +1827,22 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             return array_sum($vals) / count($vals);
         };
 
-        $ceoCleanBonus = ($deliveredCount > 0 || $completedContracts > 0)
-            ? (0.20 * max(0.0, 1.0 - ($penaltyPts / max(1.0, $sanctionCap))))
-            : 0.0;
+        $ceoCleanProgress = min(1.0, ($deliveredCount + $completedContracts) / 10.0);
+        $ceoCleanBonus = 0.20 * max(0.0, 1.0 - ($penaltyPts / max(1.0, $sanctionCap))) * $ceoCleanProgress;
+
+        $prelimDv = $co['deliverables']['preliminaryReport'] ?? null;
+        $hasPrelim = is_array($prelimDv) && !empty($prelimDv['driveUrl']) && ($prelimDv['status'] ?? '') === 'DELIVERED_TO_TEACHER';
+        $hojaDv = $co['deliverables']['hoja_taller_fyq'] ?? null;
+        $hasHojaOrBom = ((float)($fs['bomFloor'] ?? 0.0) > 0.0) || (is_array($hojaDv) && !empty($hojaDv['driveUrl']) && ($hojaDv['status'] ?? '') === 'DELIVERED_TO_TEACHER');
+        $tecEarlyRatio = ($hasPrelim ? 0.5 : 0.0) + ($hasHojaOrBom ? 0.5 : 0.0);
+        $mktBrandReady = (!empty(trim((string)($co['slogan'] ?? ''))) ? 0.5 : 0.0) + (!empty(trim((string)($co['logo'] ?? ''))) ? 0.5 : 0.0);
+
         $opMerits = [
             'CEO' => (0.40 * $punctualityRatio) + (0.40 * $contractsRatio) + $ceoCleanBonus,
-            'TEC' => (0.50 * $hRatio) + (0.30 * $eRatio) + (0.20 * min(1.0, $fs['verifiedVideoCount'] / 3.0)),
-            'FIN' => (0.45 * $sponsorRatio) + (0.35 * $liquidityRatio) + (0.20 * $ordersRatio),
+            'TEC' => (0.45 * $hRatio) + (0.25 * $eRatio) + (0.15 * min(1.0, $fs['verifiedVideoCount'] / 3.0)) + (0.15 * $tecEarlyRatio),
+            'FIN' => (0.25 * $sponsorRatio) + (0.25 * $contractsRatio) + (0.25 * $liquidityRatio) + (0.25 * $ordersRatio),
             'OPS' => (0.45 * $aiRatio) + (0.35 * $ordersRatio) + (0.20 * $b2bRatio),
-            'MKT' => (0.50 * $mktActionRatio) + (0.30 * $orbitaPubRatio) + (0.20 * $orbitaReadsRatio)
+            'MKT' => (0.45 * $mktActionRatio) + (0.25 * $orbitaPubRatio) + (0.15 * $orbitaReadsRatio) + (0.15 * $mktBrandReady)
         ];
         $acadPairByRole = [
             'CEO' => $avgPair('LEN', 'LYE'),
@@ -1838,12 +1858,12 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             $opM = $opMerits[$rk];
             $acM = $acadPairByRole[$rk];
             $combPrivate = ($acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
-            $valPriv = (int)min(99, max(35, round(35.0 + (64.0 * $combPrivate) + (3.0 * $roleMedals[$rk]))));
+            $valPriv = (int)min(99, max(30, round(30.0 + (69.0 * $combPrivate) + (3.0 * $roleMedals[$rk]))));
             $barsPrivate[$rk] = $valPriv;
 
             $combPub = ($canShowAcadPublic && $acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
-            $valPubRaw = min(99, max(35, round(35.0 + (64.0 * $combPub) + (3.0 * $roleMedals[$rk]))));
-            $barsPublic[$rk] = (int)min(99, max(35, round($valPubRaw / 5.0) * 5));
+            $valPubRaw = min(99, max(30, round(30.0 + (69.0 * $combPub) + (3.0 * $roleMedals[$rk]))));
+            $barsPublic[$rk] = (int)min(99, max(30, round($valPubRaw / 5.0) * 5));
         }
 
         $tierPriv = computeTierFromIgeAndBarsServer($igePrivate, $barsPrivate);
@@ -1932,6 +1952,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                         'sponsorRatio' => round($sponsorRatio, 4),
                         'liquidityRatio' => round($liquidityRatio, 4),
                         'hasFirstPurchase' => $hasFirstPurchase,
+                        'purchaseActivityFactor' => round($purchaseActivityFactor, 4),
                         'contractsRatio' => round($contractsRatio, 4)
                     ]
                 ],
