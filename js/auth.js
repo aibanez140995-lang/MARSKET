@@ -793,6 +793,8 @@ const dev = {
         if (this.clicks >= 3) {
             this.clicks = 0;
             if (state.user && state.user.admin && state.user.role.startsWith('COORD')) {
+                ui.current = 'admin';
+                ui.adminMode = 'coord';
                 ui.adminTab = 'settings';
                 ui.render();
             }

@@ -3567,7 +3567,7 @@ const ui = {
                         🗑️ Purgar Resueltos / Antiguos
                     </button>` : ''}
                 </div>
-                <button type="button" onclick="ui.closeModal(); ui.adminTab='settings'; ui.render();" class="min-h-[44px] bg-mars-cyan text-black font-black px-4 py-2 text-xs uppercase hover:bg-white transition-all">
+                <button type="button" onclick="ui.closeModal(); ui.current='admin'; ui.adminMode='coord'; ui.adminTab='settings'; ui.render();" class="min-h-[44px] bg-mars-cyan text-black font-black px-4 py-2 text-xs uppercase hover:bg-white transition-all">
                     ⚙️ Ir a Panel de Ajustes y Plazos
                 </button>
             </div>

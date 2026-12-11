@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.144) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.145) ---
 
-const APP_VERSION = "2.0.144";
+const APP_VERSION = "2.0.145";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1571,6 +1571,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.145",
+      date: "2026-12-11",
+      title: "Rediseño Integral del Panel de Coordinación (3 Áreas, Finanzas Dedicada y 7 Históricos)",
+      highlights: [
+        { type: "NAVEGACIÓN Y FINANZAS", text: "Reorganizado el panel de Coordinación en 3 áreas claras de 2 niveles (Aula y Validaciones, Startups y Economía, Configuración y Sistema) con pestaña propia para Finanzas y Patrocinios, emisión y retirada de sanciones unificadas, columnas fijas sticky left-0 y filtro de clases único." },
+        { type: "HISTÓRICOS Y TRÁMITES", text: "Añadido el Directorio e Histórico permanente de Identidad Corporativa (DOC_11: logos, eslóganes, estado CEO y Drive) junto con históricos consultables en Aduana B2B, Cambio de Nombre (DOC_1), I+D (DOC_13), AESA (DOC_14), Prensa (DOC_15) y Filtro Léxico." },
+        { type: "CONFIGURACIÓN Y LIGA", text: "Reunidos Cronograma Maestro, Ventanas de Contratos y Comunicado de Fase en Fases, Plazos y Contratos; el índice Brent junto al Catálogo B2C; Feature Flags junto al Buzón; y Liga, Medallas, Dividendos y Fase V en una vista unificada." }
+      ]
+    },
     {
       version: "2.0.144",
       date: "2026-12-11",
