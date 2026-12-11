@@ -86,7 +86,7 @@ Object.assign(ui, {
             </div>`;
         }
         const pendingHrDashCount = Object.values(state.data.companies || {}).filter(c => this.matchesClassFilter(c, activeFilter))
-            .reduce((sum, c) => sum + (c.inactivityReports || []).filter(r => r && r.status !== 'RESUELTO').length, 0);
+            .reduce((sum, c) => sum + (c.inactivityReports || []).filter(r => r && r.status === 'PENDIENTE').length, 0);
         if (pendingHrDashCount > 0) {
             quickQueueBannersHtml += `
             <div class="terminal-border bg-rose-950/30 border-l-4 border-l-mars-magenta p-4 mb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -109,7 +109,7 @@ Object.assign(ui, {
         const pendingBrands = Object.keys(state.data.companies).filter(cid => {
             const co = state.data.companies[cid];
             if (!this.matchesClassFilter(co, activeFilter)) return false;
-            return co.brandApproval && co.brandApproval.status === 'PENDIENTE';
+            return Boolean((co.brandApproval && co.brandApproval.status === 'PENDIENTE') || co.brandStatus === 'PENDING_APPROVAL');
         });
 
         const pendingNameChanges = Object.keys(state.data.companies).filter(cid => {
@@ -216,33 +216,34 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     ${pendingBrands.map(cid => {
                         const co = state.data.companies[cid];
-                        const pendingLogoSrc = (co.brandApproval.pendingLogo && this.getDirectDriveImageUrl)
-                            ? this.getDirectDriveImageUrl(co.brandApproval.pendingLogo)
-                            : co.brandApproval.pendingLogo;
+                        const bApp = co.brandApproval || {};
+                        const pendingLogoSrc = (bApp.pendingLogo && this.getDirectDriveImageUrl)
+                            ? this.getDirectDriveImageUrl(bApp.pendingLogo)
+                            : bApp.pendingLogo;
                         const logoPreview = pendingLogoSrc ? `<img src="${this.escapeHTML(pendingLogoSrc)}" alt="Logo pendiente" width="64" height="64" onerror="this.onerror=null;this.src='logo.png';" class="w-16 h-16 object-contain border border-mars-border bg-black p-1">` : `<div class="w-16 h-16 border border-mars-border bg-slate-900 flex items-center justify-center text-xs text-slate-300 uppercase text-center">Sin Logo</div>`;
                         return `
                         <div class="bg-slate-900 border border-mars-magenta/50 p-4 flex flex-col gap-3">
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 gap-2">
                                 <h4 class="font-orbitron text-white font-bold text-xs uppercase break-words">${this.escapeHTML(co.name)} [Clase ${this.escapeHTML(co.classGroup)}]</h4>
-                                <span class="text-xs bg-mars-yellow/20 text-mars-yellow px-2 py-0.5 font-bold uppercase animate-pulse shrink-0">Avalado por CEO</span>
+                                <span class="text-xs bg-mars-yellow/20 text-mars-yellow px-2 py-0.5 font-bold uppercase shrink-0">Avalado por CEO</span>
                             </div>
                             <div class="flex gap-4 items-center">
                                 ${logoPreview}
                                 <div class="flex-grow min-w-0">
                                     <p class="text-xs text-slate-300 uppercase font-bold mb-0.5">Enfoque Aeroespacial:</p>
-                                    <p class="text-mars-cyan text-xs font-bold mb-1 break-words">${this.escapeHTML(co.brandApproval.concept || 'General')}</p>
-                                    <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(co.brandApproval.expId || '')}</span>
+                                    <p class="text-mars-cyan text-xs font-bold mb-1 break-words">${this.escapeHTML(bApp.concept || 'General')}</p>
+                                    <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(bApp.expId || '')}</span>
                                 </div>
                             </div>
-                            ${co.brandApproval.driveUrl ? `
+                            ${bApp.driveUrl ? `
                             <div class="mb-1 flex flex-wrap items-center gap-2">
-                                <a href="${encodeURI(co.brandApproval.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>
-                                ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(co.brandApproval.driveUrl) : ''}
-                                ${co.brandApproval.pendingLogo && /^https?:\/\//i.test(co.brandApproval.pendingLogo) ? `<a href="${encodeURI(co.brandApproval.pendingLogo).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>↗ Abrir imagen Drive</span></a>` : ''}
+                                <a href="${encodeURI(bApp.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>
+                                ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(bApp.driveUrl) : ''}
+                                ${bApp.pendingLogo && /^https?:\/\//i.test(bApp.pendingLogo) ? `<a href="${encodeURI(bApp.pendingLogo).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>↗ Abrir imagen Drive</span></a>` : ''}
                             </div>` : ''}
                             <div>
                                 <label for="coord-official-slogan-${cid}" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Slogan Oficial Aprobado (Extraído del Google Doc):</label>
-                                <input type="text" id="coord-official-slogan-${cid}" placeholder="Escribe el slogan aprobado que se fijará en el HUD..." value="${this.escapeHTML(co.brandApproval.pendingSlogan || co.slogan || '')}" class="w-full min-h-[44px] bg-black border border-mars-yellow/50 p-2.5 text-xs text-mars-yellow font-bold uppercase outline-none focus:border-mars-yellow">
+                                <input type="text" id="coord-official-slogan-${cid}" placeholder="Escribe el slogan aprobado que se fijará en el HUD..." value="${this.escapeHTML(bApp.pendingSlogan || co.slogan || '')}" class="w-full min-h-[44px] bg-black border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-mars-yellow font-bold uppercase outline-none focus:border-mars-yellow">
                             </div>
                             <div class="flex flex-wrap gap-2 mt-2">
                                 <button onclick="ui.resolveBrandApproval('${this.escapeHTML(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
@@ -345,7 +346,7 @@ Object.assign(ui, {
                         <tbody>
                             ${(() => {
                                 const companyIds = Object.keys(state.data.companies)
-                                    .filter(cid => activeFilter === 'ALL' || (state.data.companies[cid] && (state.data.companies[cid].classGroup || 'A') === activeFilter));
+                                    .filter(cid => this.matchesClassFilter(state.data.companies[cid], activeFilter));
                                 
                                 if (companyIds.length === 0) {
                                     return `<tr><td colspan="8" class="text-center py-6 text-slate-400 text-xs font-mono">No hay empresas registradas en esta clase o filtro</td></tr>`;
@@ -382,7 +383,7 @@ Object.assign(ui, {
                                     }
 
                                     const aesaBadge = (c.launchLicense && (c.launchLicense.status === 'APROBADA' || c.launchLicense.status === 'APROBADA_DOCENTE'))
-                                        ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(cid)}')" class="min-h-[36px] bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 px-2 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-colors" title="Descargar Certificado PDF Licencia AESA">📄 AESA PDF</button>`
+                                        ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(cid)}')" class="min-h-[44px] bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 px-2.5 py-1 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-colors" title="Descargar Certificado PDF Licencia AESA">📄 AESA PDF</button>`
                                         : ((c.launchLicense && c.launchLicense.status === 'PENDIENTE_DOCENTE')
                                             ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">⏳ AESA Pend.</span>`
                                             : `<span class="text-slate-400 text-[10px] font-mono whitespace-nowrap">🔒 Sin AESA</span>`);
@@ -481,7 +482,7 @@ Object.assign(ui, {
         const pendingAuxCoIds = Object.keys(state.data.companies).filter(cid => {
             const co = state.data.companies[cid];
             if (!co || !co.auxRoleRequest || co.auxRoleRequest.status !== 'PENDIENTE') return false;
-            return activeFilterSt === 'ALL' || (co.classGroup || 'A') === activeFilterSt;
+            return this.matchesClassFilter(co, activeFilterSt);
         });
 
         let auxRequestsHtml = '';
@@ -581,7 +582,6 @@ Object.assign(ui, {
                 <div class="flex items-center gap-2 flex-wrap">
                     ${isCoord ? `<button id="toggle-pins-btn" onclick="ui.togglePinsVisibility()" class="min-h-[44px] bg-slate-800 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors shrink-0">${this.pinsVisible ? '[ 🔒 Ocultar PINs ]' : '[ 👁️ Revelar PINs ]'}</button>` : ''}
                     ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeHTML(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a todas las empresas de la Clase ${this.escapeHTML(currentKeychainClass)}" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1.5 shadow-[0_0_10px_rgba(251,191,36,0.2)]">🎲 PINs Aleatorios (Clase ${this.escapeHTML(currentKeychainClass)})</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.exportTeacherBadgesPDF()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[🪪 Claustro PDF]</button>` : ''}
                     ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[🪪 CREDENCIALES CLASE ${this.escapeHTML(currentKeychainClass)} (PDF)]</button>` : ''}
                     ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (Clase ${this.escapeHTML(currentKeychainClass)})]</button>` : ''}
                 </div>
@@ -2408,6 +2408,7 @@ Object.assign(ui, {
         const co = state.data.companies[cid];
         if (!co) return;
         if (this.acquireActionLock && !this.acquireActionLock('co-code-' + cid, 1500)) return;
+        const inputEl = document.getElementById('co-code-input-' + cid);
         if (inputEl) inputEl.disabled = true;
         try {
             const ok = await state.updateCompanyCode(cid, clean);
@@ -2641,10 +2642,7 @@ Object.assign(ui, {
         let matRows = '';
         const targetClass = filterClass || 'ALL';
         const allCos = state.data.companies || {};
-        const companies = Object.keys(allCos).filter(cid => {
-            if (targetClass === 'ALL') return true;
-            return allCos[cid].classGroup === targetClass;
-        });
+        const companies = Object.keys(allCos).filter(cid => this.matchesClassFilter(allCos[cid], targetClass));
 
         if (companies.length === 0) {
             this._telemetryLastScale = { maxRole: 0, maxTotal: 0 };
@@ -2726,11 +2724,7 @@ Object.assign(ui, {
     exportLoginsReportPDF() {
         const targetClass = this.telemetryClassFilter || 'ALL';
         const allCos = state.data.companies || {};
-        const cids = Object.keys(allCos).filter(cid => {
-            const co = allCos[cid];
-            if (!co) return false;
-            return targetClass === 'ALL' || String(co.classGroup || 'A') === String(targetClass);
-        }).sort((a, b) => {
+        const cids = Object.keys(allCos).filter(cid => this.matchesClassFilter(allCos[cid], targetClass)).sort((a, b) => {
             const ca = allCos[a];
             const cb = allCos[b];
             return String(ca.classGroup || 'A').localeCompare(String(cb.classGroup || 'A')) || String(ca.name || '').localeCompare(String(cb.name || ''));
@@ -3451,7 +3445,12 @@ Object.assign(ui, {
 
     renderAdminCatalog() {
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
-        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(Boolean);
+        const activeCatalogFilter = this.currentClassFilter || 'ALL';
+        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(p => {
+            if (!p) return false;
+            const reqCo = state.data.companies?.[p.company || p.coId];
+            return this.matchesClassFilter(reqCo, activeCatalogFilter);
+        });
         const pendingCustomItemsHtml = pendingCustomList.map(p => {
                 const coP = state.data.companies?.[p.company || p.coId];
                 return `
@@ -3484,7 +3483,7 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-blue-500 mb-6 shadow-[0_0_15px_rgba(59,130,246,0.18)]">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                 <h3 class="font-orbitron text-blue-400 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
-                <span class="bg-blue-500/20 border border-blue-400 text-blue-300 px-3 py-1 text-xs font-black uppercase animate-pulse">${pendingCustomList.length} Pendiente(s)</span>
+                <span class="bg-blue-500/20 border border-blue-400 text-blue-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
             </div>
             <div class="space-y-3">
                 ${pendingCustomItemsHtml}
@@ -5593,7 +5592,7 @@ Object.assign(ui, {
                 <!-- Cabecera Superior: Matrícula & Clase -->
                 <div class="relative z-10 flex justify-between items-center border-b border-[#1A2333] pb-2">
                     <div class="flex items-center gap-1.5">
-                        <span class="inline-block w-2 h-2 rounded-full bg-[#00F0FF] animate-pulse"></span>
+                        <span class="inline-block w-2 h-2 rounded-full bg-[#00F0FF]"></span>
                         <span class="font-orbitron font-black text-[10px] text-[#00F0FF] tracking-widest uppercase">AEE // ID-CARD</span>
                     </div>
                     <span class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider">SEC: ${this.escapeHTML(code)}</span>
@@ -5894,7 +5893,7 @@ Object.assign(ui, {
                 <!-- Cabecera Superior: Matrícula & Claustro -->
                 <div class="relative z-10 flex justify-between items-center border-b border-[#1A2333] pb-2">
                     <div class="flex items-center gap-1.5">
-                        <span class="inline-block w-2 h-2 rounded-full bg-[#00F0FF] animate-pulse"></span>
+                        <span class="inline-block w-2 h-2 rounded-full bg-[#00F0FF]"></span>
                         <span class="font-orbitron font-black text-[10px] text-[#00F0FF] tracking-widest uppercase">AEE // FACULTY ID</span>
                     </div>
                     <span class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider">${this.escapeHTML(tk)}</span>

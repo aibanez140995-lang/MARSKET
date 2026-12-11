@@ -13,6 +13,7 @@ Object.assign(ui, {
             stats[cls] = {
                 companyCount: 0,
                 pendingAesa: 0,
+                pendingFlights: 0,
                 pendingBrands: 0,
                 pendingNameChanges: 0,
                 pendingB2B: 0,
@@ -38,6 +39,14 @@ Object.assign(ui, {
             if (classes.includes(cls)) targetClasses.push(cls);
             const phaseMetrics = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(co) : { isTeacherBottleneck: false };
 
+            const hasValidDriveRegex = typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX : null;
+            const coPendingFlights = (co.flightTests || []).reduce((cnt, fl) => {
+                if (!fl || fl.verified) return cnt;
+                const hasVid = Boolean(fl.videoUrl && hasValidDriveRegex && hasValidDriveRegex.test(fl.videoUrl));
+                const hasTr = Number(fl.trigH1Mm) > 0 && Number(fl.trigH2Mm) > 0;
+                return (hasVid || hasTr) ? cnt + 1 : cnt;
+            }, 0);
+
             targetClasses.forEach(cKey => {
                 const s = stats[cKey];
                 s.companyCount++;
@@ -51,6 +60,10 @@ Object.assign(ui, {
                     s.pendingAesa++;
                     s.totalPending++;
                 }
+                if (coPendingFlights > 0) {
+                    s.pendingFlights += coPendingFlights;
+                    s.totalPending += coPendingFlights;
+                }
                 if ((co.brandApproval && co.brandApproval.status === 'PENDIENTE') || co.brandStatus === 'PENDING_APPROVAL') {
                     s.pendingBrands++;
                     s.totalPending++;
@@ -61,12 +74,10 @@ Object.assign(ui, {
                 }
                 if (co.auxRoleRequest && co.auxRoleRequest.status === 'PENDIENTE') {
                     s.pendingAux++;
-                    s.totalPending++;
                 }
                 const hrPend = (co.inactivityReports || []).filter(r => r && r.status === 'PENDIENTE').length;
                 if (hrPend > 0) {
                     s.pendingHR += hrPend;
-                    s.totalPending += hrPend;
                 }
                 const prPend = Object.values(co.pressReleases || {}).filter(p => p && p.driveUrl && p.status === 'PENDING_REVIEW').length;
                 if (prPend > 0) {
@@ -97,9 +108,10 @@ Object.assign(ui, {
             if (contract && contract.status === 'PENDIENTE_ADUANA') {
                 const buyer = companies[contract.buyerCoId || contract.buyerId];
                 const seller = companies[contract.sellerCoId || contract.sellerId];
+                if (!buyer && !seller) return;
                 const buyerIsTest = buyer ? Boolean(buyer.isTestCompany || (buyer.classGroup || 'A') === 'TEST') : false;
                 const sellerIsTest = seller ? Boolean(seller.isTestCompany || (seller.classGroup || 'A') === 'TEST') : false;
-                if (!buyerIsTest || !sellerIsTest) {
+                if ((buyer && !buyerIsTest) || (seller && !sellerIsTest)) {
                     stats['ALL'].pendingB2B++;
                     stats['ALL'].totalPending++;
                 }
@@ -121,8 +133,9 @@ Object.assign(ui, {
         const incidents = (state.data.securityIncidents || []).filter(i => !i.resolved);
         incidents.forEach(inc => {
             const co = companies[inc.coId];
-            const cls = co ? (co.classGroup || 'A') : null;
-            const isTestInc = co ? Boolean(co.isTestCompany || cls === 'TEST') : false;
+            if (!co) return;
+            const cls = co.classGroup || 'A';
+            const isTestInc = Boolean(co.isTestCompany || cls === 'TEST');
             if (!isTestInc) {
                 stats['ALL'].pendingIncidents++;
                 stats['ALL'].totalPending++;
@@ -137,15 +150,14 @@ Object.assign(ui, {
         customList.forEach(req => {
             if (!req) return;
             const co = companies[req.company || req.coId];
-            const cls = co ? (co.classGroup || 'A') : null;
-            const isTestReq = co ? Boolean(co.isTestCompany || cls === 'TEST') : false;
+            if (!co) return;
+            const cls = co.classGroup || 'A';
+            const isTestReq = Boolean(co.isTestCompany || cls === 'TEST');
             if (!isTestReq) {
                 stats['ALL'].pendingCustom++;
-                stats['ALL'].totalPending++;
             }
             if (cls && stats[cls]) {
                 stats[cls].pendingCustom++;
-                stats[cls].totalPending++;
             }
         });
 
@@ -157,12 +169,14 @@ Object.assign(ui, {
         const teacherRole = String(state.user?.role || '');
         const isCoord = teacherRole.startsWith('COORD');
         const isFyq = teacherRole === 'FYQ';
+        const isMat = teacherRole === 'MAT';
         const isLen = teacherRole === 'LEN';
         const isLye = teacherRole === 'LYE';
         const getScopedPending = (s) => {
             if (!s) return 0;
             if (isCoord) return Number(s.totalPending || 0);
-            if (isFyq) return Number(s.pendingAesa || 0);
+            if (isFyq) return Number(s.pendingAesa || 0) + Number(s.pendingFlights || 0);
+            if (isMat) return Number(s.pendingFlights || 0);
             if (isLen) return Number(s.pendingPressReleases || 0);
             if (isLye) return Number(s.pendingMkt || 0);
             return 0;
@@ -238,7 +252,7 @@ Object.assign(ui, {
                     <span class="font-orbitron font-black text-mars-cyan uppercase">Filtro de Clases</span>
                     <span class="text-slate-400 hidden sm:inline">· Activo: <strong class="text-mars-yellow uppercase">${currentCls === 'ALL' ? 'Todas (A–F)' : (currentCls === 'TEST' ? 'Pruebas' : 'Clase ' + currentCls)}</strong></span>
                 </div>
-                ${(isCoord || isFyq || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
+                ${(isCoord || isFyq || isMat || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
             </div>
             <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap gap-1.5">
                 ${pillsHtml}
@@ -322,9 +336,12 @@ Object.assign(ui, {
             this.adminTab = 'eval';
         }
         const activeSuggsCount = (state.data.suggestionsToAlex || []).filter(s => s.status !== 'IMPLEMENTADO' && s.status !== 'RESUELTO' && !s.resolved).length;
+        this.currentClassFilter = this.currentClassFilter || 'ALL';
+        const activeSanctionsFilter = this.currentClassFilter || 'ALL';
         let activeSanctionsCount = 0;
         let pendingSanctionWithdrawals = 0;
         Object.values(state.data.companies || {}).forEach(coS => {
+            if (!this.matchesClassFilter(coS, activeSanctionsFilter)) return;
             (coS?.sanctions || []).forEach(s => {
                 if (s && !s.revoked) {
                     activeSanctionsCount++;
@@ -334,8 +351,7 @@ Object.assign(ui, {
                 }
             });
         });
-        
-        this.currentClassFilter = this.currentClassFilter || 'ALL';
+
         const stats = this.getTeacherDashboardStats();
         const radarBarHtml = this.renderClassRadarBar(stats);
 
@@ -359,11 +375,13 @@ Object.assign(ui, {
         let customsPendingCount = isCoord
             ? (activeStats?.totalPending ?? 0)
             : (isFyqTeacher
-                ? Number(activeStats?.pendingAesa || 0)
-                : (isLenTeacher ? Number(activeStats?.pendingPressReleases || 0) : (isLyeTeacher ? Number(activeStats?.pendingMkt || 0) : 0)));
+                ? (Number(activeStats?.pendingAesa || 0) + Number(activeStats?.pendingFlights || 0))
+                : (isMatTeacher
+                    ? Number(activeStats?.pendingFlights || 0)
+                    : (isLenTeacher ? Number(activeStats?.pendingPressReleases || 0) : (isLyeTeacher ? Number(activeStats?.pendingMkt || 0) : 0))));
         const pendingAuxAll = activeStats?.pendingAux ?? stats.ALL?.pendingAux ?? 0;
         const pendingHrAll = activeStats?.pendingHR ?? stats.ALL?.pendingHR ?? 0;
-        const pendingCustomCount = (state.data.pendingCustom || []).length;
+        const pendingCustomCount = Number(activeStats?.pendingCustom ?? 0);
         const ticBadgeCount = pendingAuxAll + activeSuggsCount + pendingCustomCount + pendingSanctionWithdrawals;
 
         let modeSwitchHtml = '';
@@ -410,7 +428,7 @@ Object.assign(ui, {
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>📝 Rúbricas y Entregas</span>
-                    ${deliveredCount > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
+                    ${deliveredCount > 0 ? `<span class="${isEval ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
                 </button>
                 ${canSeeAduanaTab ? `
                 <button type="button" role="tab" aria-selected="${isDash}"
@@ -421,7 +439,7 @@ Object.assign(ui, {
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>${isCoord ? '🛃 Validaciones y Aduana' : (isFyqTeacher ? '🚀 AESA, I+D y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos y Trig.' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing')))}</span>
-                    ${customsPendingCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
+                    ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
                     onclick="ui.adminTab = 'contracts'; ui.render();"
@@ -440,7 +458,7 @@ Object.assign(ui, {
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
                     <span>🕊️ Avisos de Participación</span>
-                    ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white px-2 py-0.5 text-xs font-black rounded-full shrink-0">${pendingHrAll}</span>` : ''}
+                    ${pendingHrAll > 0 ? `<span class="${currentTab === 'hr' ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-magenta text-white'} px-2 py-0.5 text-xs font-black rounded-full shrink-0">${pendingHrAll}</span>` : ''}
                 </button>
             </div>
             `;
@@ -452,8 +470,8 @@ Object.assign(ui, {
                     label: '🏢 Empresas',
                     badge: pendingAuxAll + pendingSanctionWithdrawals,
                     tabs: [
-                        { id: 'startups', label: '🚀 Startups & Llavero (PINs)', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingAuxAll > 0 ? `<span class="bg-mars-green text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : '' },
-                        { id: 'sanctions', label: '⚖️ Sanciones', activeCls: 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.35)]', badge: pendingSanctionWithdrawals > 0 ? `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px] font-mono font-black animate-pulse">${pendingSanctionWithdrawals} sol.</span>` : (activeSanctionsCount > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '') },
+                        { id: 'startups', label: '🚀 Startups & Llavero (PINs)', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingAuxAll > 0 ? `<span class="${currentTab === 'startups' ? 'bg-black text-mars-green' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : '' },
+                        { id: 'sanctions', label: '⚖️ Sanciones', activeCls: 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.35)]', badge: pendingSanctionWithdrawals > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-rose-200 border border-rose-300/60' : 'bg-rose-600 text-white'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingSanctionWithdrawals} sol.</span>` : (activeSanctionsCount > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '') },
                         { id: 'telemetry', label: '📈 Telemetría de Red', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' }
                     ]
                 },
@@ -472,7 +490,7 @@ Object.assign(ui, {
                     label: '📅 Gestión y Buzón',
                     badge: activeSuggsCount,
                     tabs: [
-                        { id: 'inbox', label: '💡 Buzón de Consultas', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="bg-mars-yellow text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
+                        { id: 'inbox', label: '💡 Buzón de Consultas', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="${currentTab === 'inbox' ? 'bg-black text-amber-300' : 'bg-mars-yellow text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
                         { id: 'settings', label: '⏳ Cronograma Maestro', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' }
                     ]
                 },
@@ -551,46 +569,29 @@ Object.assign(ui, {
                     const fyqPanel = isFyqOrCoord ? this.renderFyqReceptionPanel() : '';
                     const mktActionPanel = (isLyeOrCoord || isLenOrCoord) ? this.renderMktActionReceptionPanel() : '';
                     const pressReleasePanel = isLenOrCoord && typeof this.renderPressReleaseReceptionPanel === 'function' ? this.renderPressReleaseReceptionPanel() : '';
-                    const dashPanel = this.renderAdminDash();
-
                     if (!isCoord) {
-                        subContainer.innerHTML = launchLicensePanel + flightVerifPanel + fyqPanel + mktActionPanel + pressReleasePanel + dashPanel;
+                        subContainer.innerHTML = launchLicensePanel + flightVerifPanel + fyqPanel + mktActionPanel + pressReleasePanel;
                         break;
                     }
 
                     // Filtro de bloques en Validaciones y Aduana para Coordinación (evita sábana vertical)
-                    const clsF = this.currentClassFilter || 'ALL';
-                    let flightsPend = 0;
                     let fyqDeliverablesPend = 0;
-                    const fyqDefKeys = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF))
-                        ? DELIVERABLES_DEF.filter(d => d && d.subject === 'FYQ').map(d => d.key)
-                        : [];
                     Object.values(state.data.companies || {}).forEach(coF => {
-                        if (!coF) return;
-                        const cCls = String(coF.classGroup || 'A').toUpperCase();
-                        if (clsF === 'ALL' && (coF.isTestCompany || cCls === 'TEST')) return;
-                        if (clsF !== 'ALL' && cCls !== clsF) return;
-                        (coF.flightTests || []).forEach(fl => {
-                            if (!fl || fl.verified) return;
-                            const hasVid = Boolean(fl.videoUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(fl.videoUrl));
-                            const hasTr = Number(fl.trigH1Mm) > 0 && Number(fl.trigH2Mm) > 0;
-                            if (hasVid || hasTr) flightsPend++;
-                        });
-                        fyqDefKeys.forEach(dKey => {
-                            const dv = coF.deliverables?.[dKey];
-                            if (dv && (dv.status === 'DELIVERED_TO_TEACHER' || (dKey !== 'hoja_taller_fyq' && typeof dv === 'string' && dv.length > 0))) {
-                                fyqDeliverablesPend++;
-                            }
-                        });
+                        if (!this.matchesClassFilter(coF, this.currentClassFilter || 'ALL')) return;
+                        if (typeof this.getPendingEvalDocsForSubject === 'function') {
+                            fyqDeliverablesPend += (this.getPendingEvalDocsForSubject(coF, 'FYQ').pendingCount || 0);
+                        }
                     });
 
                     const aesaPend = Number(activeStats?.pendingAesa || 0);
+                    const flightsPend = Number(activeStats?.pendingFlights || 0);
                     const fyqPend = fyqDeliverablesPend;
                     const mktPend = Number(activeStats?.pendingMkt || 0);
                     const pressPend = Number(activeStats?.pendingPressReleases || 0);
-                    const b2bPend = Number(activeStats?.pendingB2B || 0) + Number(activeStats?.pendingBrands || 0) + Number(activeStats?.pendingNameChanges || 0) + Number(activeStats?.pendingIncidents || 0) + Number(activeStats?.pendingCustom || 0);
+                    const b2bPend = Number(activeStats?.pendingB2B || 0) + Number(activeStats?.pendingBrands || 0) + Number(activeStats?.pendingNameChanges || 0) + Number(activeStats?.pendingIncidents || 0);
                     const totalDashPend = aesaPend + flightsPend + fyqPend + mktPend + pressPend + b2bPend;
 
+                    const dashPanel = this.renderAdminDash();
                     const activeDashFilter = this.dashFilter || 'PENDING';
                     const dashBlocks = [
                         { id: 'aesa', label: '🚀 AESA', count: aesaPend, html: launchLicensePanel },
@@ -615,7 +616,7 @@ Object.assign(ui, {
                             const isSel = activeDashFilter === b.id;
                             return `<button type="button" onclick="ui.dashFilter='${b.id}'; ui.render();" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border transition-all flex items-center gap-1.5 ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'}">
                                 <span>${b.label}</span>
-                                ${b.count > 0 ? `<span class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${b.count}</span>` : `<span class="text-slate-500 font-mono text-[10px]">0</span>`}
+                                ${b.count > 0 ? `<span class="${isSel ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${b.count}</span>` : `<span class="${isSel ? 'text-black/75' : 'text-slate-400'} font-mono text-[10px]">0</span>`}
                             </button>`;
                         }).join('')}
                     </div>`;
@@ -688,8 +689,7 @@ Object.assign(ui, {
         let rows = '';
         for (const cid in companies) {
             const co = companies[cid];
-            if (!co) continue;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) continue;
+            if (!this.matchesClassFilter(co, activeFilter)) continue;
             const coName = co.name || cid.toUpperCase();
             const coDeliverables = co.deliverables || {};
 
@@ -770,8 +770,7 @@ Object.assign(ui, {
 
         for (const cid in companies) {
             const co = companies[cid];
-            if (!co) continue;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) continue;
+            if (!this.matchesClassFilter(co, activeFilter)) continue;
             const coName = co.name || cid.toUpperCase();
             const prs = co.pressReleases || {};
             ['I', 'II', 'III', 'IV'].forEach(ph => {
@@ -853,8 +852,7 @@ Object.assign(ui, {
 
         for (const cid in companies) {
             const co = companies[cid];
-            if (!co) continue;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) continue;
+            if (!this.matchesClassFilter(co, activeFilter)) continue;
             const coName = co.name || cid.toUpperCase();
             const campaigns = Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : [];
 
@@ -1432,8 +1430,7 @@ Object.assign(ui, {
         const pendingCos = Object.keys(companies).filter(cid => {
             const co = companies[cid];
             if (!co || !co.launchLicense || co.launchLicense.status !== 'PENDIENTE_DOCENTE') return false;
-            if (activeFilter !== 'ALL' && (co.classGroup || 'A') !== activeFilter) return false;
-            return true;
+            return this.matchesClassFilter(co, activeFilter);
         });
 
         if (pendingCos.length === 0) return '';
@@ -1447,7 +1444,7 @@ Object.assign(ui, {
                     </h3>
                     <p class="text-xs text-slate-300 mt-0.5">Startups con solicitud formal DOC_14 tramitada y tasa de 50 €v abonada. Valida para autorizar vuelos en el banco de pruebas.</p>
                 </div>
-                <span class="bg-mars-yellow text-black px-2.5 py-1 text-xs font-black uppercase font-mono animate-pulse">${pendingCos.length} PENDIENTES</span>
+                <span class="bg-mars-yellow text-black px-2.5 py-1 text-xs font-black uppercase font-mono">${pendingCos.length} PENDIENTES</span>
             </div>
             <div class="space-y-3">
                 ${pendingCos.map(cid => {

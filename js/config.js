@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.143) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.144) ---
 
-const APP_VERSION = "2.0.143";
+const APP_VERSION = "2.0.144";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1571,6 +1571,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.0.144",
+      date: "2026-12-11",
+      title: "Bloque 1 Claustro y Coordinación — Contraste, Contadores Exactos y Exclusión TEST",
+      highlights: [
+        { type: "CONTRASTE Y ERGONOMÍA", text: "Corregido el contraste de la insignia activa en Contratos (p. ej. FASE I | PLD SPACE), los chips de pestañas activas en Coordinación y Claustro, retirados los 6 parpadeos residuales y elevados los botones de evaluación y AESA PDF a 44 px táctiles." },
+        { type: "CONTADORES Y CLAUSTRO", text: "Alineados los contadores docentes sin doble conteo Aula/TIC, excluyendo entregas FyQ ya calificadas, activando avisos de vuelos pendientes para MAT y FYQ, y eliminando barras de filtro de clase duplicadas en Evaluación y Contratos." },
+        { type: "FILTRO TEST Y LLAVERO", text: "Excluida la empresa TEST en vista global TODAS en los 7 paneles docentes restantes y corregido el error al editar el código de empresa en el Llavero Maestro." }
+      ]
+    },
     {
       version: "2.0.143",
       date: "2026-12-11",

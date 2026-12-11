@@ -4273,11 +4273,17 @@ Object.assign(ui, {
                         if (cSigned) {
                             const isTabCompleted = cSigned.status === 'CUMPLIDO';
                             const isTabFailed = cSigned.status === 'NO_CUMPLIDO';
-                            const badgeStyle = isTabCompleted
-                                ? 'background-color: rgba(0, 255, 102, 0.2) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;'
-                                : (isTabFailed
-                                    ? 'background-color: rgba(255, 0, 85, 0.2) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important;'
-                                    : 'background-color: rgba(99, 102, 241, 0.2) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important;');
+                            const badgeStyle = isTab
+                                ? (isTabCompleted
+                                    ? 'background-color: #05070f !important; border: 1px solid #05070f !important; color: #4ade80 !important;'
+                                    : (isTabFailed
+                                        ? 'background-color: #05070f !important; border: 1px solid #05070f !important; color: #fda4af !important;'
+                                        : 'background-color: #05070f !important; border: 1px solid #05070f !important; color: #e0e7ff !important;'))
+                                : (isTabCompleted
+                                    ? 'background-color: rgba(0, 255, 102, 0.2) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;'
+                                    : (isTabFailed
+                                        ? 'background-color: rgba(255, 0, 85, 0.2) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important;'
+                                        : 'background-color: rgba(99, 102, 241, 0.2) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important;'));
                             const icon = isTabCompleted ? '✓' : (isTabFailed ? '✗' : '⏳');
                             badge = `<span style="${badgeStyle}" class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">${icon} ${this.escapeHTML(cSigned.company)}</span>`;
                         }

@@ -487,23 +487,13 @@ Object.assign(ui, {
             <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> <span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span></h3>
             <div class="flex flex-wrap gap-2 items-center">
                 <div class="flex border border-slate-700 bg-black p-0.5 rounded">
-                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.render();" class="min-h-[40px] lg:min-h-[32px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
-                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.render();" class="min-h-[40px] lg:min-h-[32px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
                 </div>
-                <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[40px] lg:min-h-[32px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>
+                <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>
             </div>`;
         }
         adminHtml += `</div>`;
-        const evalClassesList = isCoord ? ['ALL', 'A', 'B', 'C', 'D', 'E', 'F', 'TEST'] : ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'];
-        adminHtml += `
-        <div class="mb-4 flex flex-wrap items-center gap-1.5 bg-slate-950/90 border border-slate-800 p-2 rounded">
-            <span class="text-[11px] font-mono text-slate-400 uppercase px-1.5">Clase:</span>
-            ${evalClassesList.map(cls => {
-                const isSel = (this.evalClassFilter || 'ALL') === cls;
-                const lbl = cls === 'ALL' ? '🌐 Todas (A–F)' : (cls === 'TEST' ? '🧪 Pruebas' : cls);
-                return `<button type="button" onclick="ui.setClassFilter('${cls}')" class="min-h-[44px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border transition-colors ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${lbl}</button>`;
-            }).join('')}
-        </div>`;
 
         if(isCoord && this.coordEvalView === 'ACTA') {
             const actaCids = Object.keys(state.data.companies || {})
@@ -2229,14 +2219,6 @@ Object.assign(ui, {
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                    <!-- Selector de Clase -->
-                    <div class="flex items-center gap-1.5 bg-black border border-slate-700 p-1">
-                        <span class="text-[10px] text-slate-400 font-mono uppercase px-1">Clase:</span>
-                        <select onchange="ui.setClassFilter(this.value);" class="bg-black text-amber-400 font-bold text-xs p-1 outline-none uppercase min-h-[44px]">
-                            ${allClasses.map(cls => `<option value="${cls}" ${classFilter === cls ? 'selected' : ''}>${cls === 'ALL' ? 'Todas (A-F, TEST)' : `Clase ${cls}`}</option>`).join('')}
-                        </select>
-                    </div>
-
                     <!-- Selector de Fase -->
                     <div class="flex items-center gap-1.5 bg-black border border-slate-700 p-1">
                         <span class="text-[10px] text-slate-400 font-mono uppercase px-1">Fase:</span>
