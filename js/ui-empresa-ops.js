@@ -2,6 +2,32 @@
 // --- MÓDULO OPERACIONES E IA: LOGÍSTICA FÍSICA, BITÁCORA IA Y DIARIO DE DECISIONES (v1.1.44) ---
 
 Object.assign(ui, {
+    _opsReceiptDrafts: {},
+
+    saveOpsReceiptDraft(orderId) {
+        if (!orderId) return;
+        const oid = String(orderId);
+        this._opsReceiptDrafts = this._opsReceiptDrafts || {};
+        const masterEl = document.getElementById(`master-shop-${oid}`);
+        const boxes = Array.from(document.querySelectorAll(`[data-order-receipt-cb="${CSS.escape(oid)}"]`));
+        const items = {};
+        boxes.forEach(cb => {
+            const parts = String(cb.id || '').split('-');
+            const idx = parts[parts.length - 1];
+            const eurEl = document.getElementById(`real-eur-${oid}-${idx}`);
+            const shopEl = document.getElementById(`real-shop-${oid}-${idx}`);
+            items[idx] = {
+                checked: Boolean(cb.checked),
+                eur: eurEl ? String(eurEl.value || '') : '',
+                shop: shopEl ? String(shopEl.value || '') : ''
+            };
+        });
+        this._opsReceiptDrafts[oid] = {
+            masterShop: masterEl ? String(masterEl.value || '') : '',
+            items
+        };
+    },
+
     modalLogAI() {
         return this.modalReportAI();
     },
@@ -12,6 +38,7 @@ Object.assign(ui, {
         selects.forEach(sel => {
             sel.value = shopName;
         });
+        this.saveOpsReceiptDraft(orderId);
     },
 
     viewCart(el) {
@@ -58,7 +85,14 @@ Object.assign(ui, {
                             <p class="text-xs text-slate-300 uppercase">${this.escapeHTML(order.date)}</p>
                         </div>
                     </div>
-                    ${(itemsArr.length > 0 && typeof this.renderShoppingExportBar === 'function') ? `<div class="mb-3">${this.renderShoppingExportBar(order.id, true)}</div>` : ''}
+                    ${(itemsArr.length > 0 && typeof this.renderShoppingExportBar === 'function') ? `
+                    <details class="mb-3 bg-black/40 border border-slate-800 rounded">
+                        <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer text-xs font-mono text-slate-300 hover:text-mars-cyan select-none">
+                            <span>📊 Exportar lista de la compra para Economía (Sheets / CSV)</span>
+                            <span class="shrink-0">▾</span>
+                        </summary>
+                        <div class="p-2 pt-0">${this.renderShoppingExportBar(order.id, true)}</div>
+                    </details>` : ''}
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
                         <p class="text-xs text-mars-yellow font-bold">${isB2B ? 'Pieza de segunda mano B2B (coste en € = 0.00): registra la recepción física en taller.' : 'Anota cuánto costaría en tienda (> 0,00 €, aunque lo traigas de casa). Esto no resta €v extra: solo sirve al profesorado para controlar el gasto real.'}</p>
                         ${(!isB2B && isOperario && pendingItemsCount >= 2) ? `
@@ -66,22 +100,37 @@ Object.assign(ui, {
                                 <label for="master-shop-${this.escapeHTML(order.id)}" class="text-xs font-mono text-mars-cyan uppercase whitespace-nowrap">Comercio común:</label>
                                 <select id="master-shop-${this.escapeHTML(order.id)}" onchange="ui.applyShopToOrder('${this.escapeAttr(order.id)}', this.value)" class="min-h-[44px] flex-1 sm:w-44 bg-black border border-mars-cyan/60 p-2 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                                     <option value="">Aplicar a toda la orden...</option>
-                                    ${(typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
-                                        { id: 'mercadona', name: 'Mercadona' },
-                                        { id: 'carrefour', name: 'Carrefour' },
-                                        { id: 'eroski', name: 'Eroski' },
-                                        { id: 'dia', name: 'Dia' },
-                                        { id: 'ferreteria', name: 'Ferretería' },
-                                        { id: 'bazar', name: 'Bazar' },
-                                        { id: 'comercio_generico', name: 'Comercio genérico' }
-                                    ]).map(shop => `<option value="${this.escapeHTML(shop.name)}">${this.escapeHTML(shop.name)}</option>`).join('')}
+                                    ${(() => {
+                                        const masterDraftShop = String((this._opsReceiptDrafts?.[String(order.id)]?.masterShop) || '');
+                                        return (typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
+                                            { id: 'mercadona', name: 'Mercadona' },
+                                            { id: 'carrefour', name: 'Carrefour' },
+                                            { id: 'eroski', name: 'Eroski' },
+                                            { id: 'dia', name: 'Dia' },
+                                            { id: 'ferreteria', name: 'Ferretería' },
+                                            { id: 'bazar', name: 'Bazar' },
+                                            { id: 'comercio_generico', name: 'Comercio genérico' },
+                                            { id: 'casa_reciclado', name: 'Material de casa / Reciclado' }
+                                        ]).map(shop => `<option value="${this.escapeHTML(shop.name)}" ${shop.name === masterDraftShop ? 'selected' : ''}>${this.escapeHTML(shop.name)}</option>`).join('');
+                                    })()}
                                 </select>
                             </div>
                         ` : ''}
                     </div>
                     ${(() => {
+                        const orderDraft = (this._opsReceiptDrafts && this._opsReceiptDrafts[String(order.id)]) || null;
                         const pendingItemsCount = itemsArr.filter(it => it && !it.executed).length;
-                        const totalPendingEurV = itemsArr.reduce((acc, it) => (!it || it.executed) ? acc : acc + ((Number(it.price) || 0) * (Number(it.qty) || 1)), 0);
+                        let selCount = 0;
+                        let selEurV = 0;
+                        itemsArr.forEach((it, idx) => {
+                            if (!it || it.executed) return;
+                            const itemDraft = orderDraft?.items?.[idx] || null;
+                            const isChk = itemDraft ? Boolean(itemDraft.checked) : true;
+                            if (isChk) {
+                                selCount++;
+                                selEurV += (Number(it.price) || 0) * (Number(it.qty) || 1);
+                            }
+                        });
                         return `
                         ${(isOperario && pendingItemsCount >= 2) ? `
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-800">
@@ -103,11 +152,15 @@ Object.assign(ui, {
                                     <span class="text-[10px] font-mono uppercase px-2 py-1 bg-emerald-950 border border-emerald-500/50 text-emerald-300 rounded shrink-0">✓ Recepcionada</span>
                                 </div>`;
                             }
+                            const itemDraft = orderDraft?.items?.[idx] || null;
+                            const isItemChecked = itemDraft ? Boolean(itemDraft.checked) : true;
+                            const draftEur = isB2B ? '0.00' : (itemDraft && itemDraft.eur !== undefined ? String(itemDraft.eur) : '');
+                            const draftShop = isB2B ? 'Mercado B2B' : (itemDraft && itemDraft.shop !== undefined ? String(itemDraft.shop) : '');
                             return `
                             <div class="border border-slate-800 bg-slate-900/90 p-3 mb-3 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                                 <div class="flex-grow min-w-0">
                                     <label class="mars-checkbox-label flex items-center gap-2.5 text-xs text-white font-bold cursor-pointer min-h-[44px]">
-                                        <input type="checkbox" id="assembled-${this.escapeHTML(order.id)}-${idx}" data-order-receipt-cb="${this.escapeHTML(order.id)}" data-eurv="${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)}" onchange="ui.updateOpsReceiptSummary('${this.escapeHTML(order.id)}')" class="mars-touch-input" checked ${isOperario ? '' : 'disabled'}>
+                                        <input type="checkbox" id="assembled-${this.escapeHTML(order.id)}-${idx}" data-order-receipt-cb="${this.escapeHTML(order.id)}" data-eurv="${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)}" onchange="ui.updateOpsReceiptSummary('${this.escapeHTML(order.id)}')" class="mars-touch-input" ${isItemChecked ? 'checked' : ''} ${isOperario ? '' : 'disabled'}>
                                         <span class="mars-checkbox-visual"></span>
                                         <span class="break-words">${this.escapeHTML(item.name)} (x${Number(item.qty)||1}) - <span class="text-mars-cyan font-mono">${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)} €v</span>${(Number(item.qty) || 1) > 1 ? ` <span class="text-[11px] text-slate-400 font-mono">(${Number(item.price).toFixed(2)} c/u)</span>` : ''}</span>
                                     </label>
@@ -115,21 +168,24 @@ Object.assign(ui, {
                                 <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                                     <div class="w-full sm:w-48">
                                         <label for="real-eur-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">${isB2B ? 'Coste B2B (€)' : 'Precio en tienda (€ reales)'}</label>
-                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50'}" value="${isB2B ? '0.00' : ''}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
+                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50'}" value="${this.escapeAttr(draftEur)}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeAttr(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
                                     </div>
                                     <div class="w-full sm:w-44">
                                         <label for="real-shop-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">Tienda</label>
-                                        <select id="real-shop-${this.escapeHTML(order.id)}-${idx}" aria-label="Comercio de adquisición de ${this.escapeHTML(item.name)}" ${isOperario ? '' : 'disabled'} class="min-h-[44px] bg-black border border-slate-700 p-2.5 text-base sm:text-xs text-white w-full outline-none focus:border-mars-cyan">
-                                        ${isB2B ? `<option value="Mercado B2B">Mercado B2B</option>` : `<option value="">-- Selecciona comercio --</option>`}
-                                        ${(typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
-                                            { id: 'mercadona', name: 'Mercadona' },
-                                            { id: 'carrefour', name: 'Carrefour' },
-                                            { id: 'eroski', name: 'Eroski' },
-                                            { id: 'dia', name: 'Dia' },
-                                            { id: 'ferreteria', name: 'Ferretería' },
-                                            { id: 'bazar', name: 'Bazar' },
-                                            { id: 'comercio_generico', name: 'Comercio genérico' }
-                                        ]).map(shop => `<option value="${this.escapeHTML(shop.name)}">${this.escapeHTML(shop.name)}</option>`).join('')}
+                                        <select id="real-shop-${this.escapeHTML(order.id)}-${idx}" aria-label="Comercio de adquisición de ${this.escapeHTML(item.name)}" ${(isOperario && !isB2B) ? '' : 'disabled'} onchange="ui.saveOpsReceiptDraft('${this.escapeAttr(order.id)}')" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-slate-700 text-white focus:border-mars-cyan'} border p-2.5 text-base sm:text-xs w-full outline-none">
+                                        ${isB2B
+                                            ? `<option value="Mercado B2B" selected>Mercado B2B</option>`
+                                            : `<option value="">-- Selecciona comercio --</option>${(typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
+                                                { id: 'mercadona', name: 'Mercadona' },
+                                                { id: 'carrefour', name: 'Carrefour' },
+                                                { id: 'eroski', name: 'Eroski' },
+                                                { id: 'dia', name: 'Dia' },
+                                                { id: 'ferreteria', name: 'Ferretería' },
+                                                { id: 'bazar', name: 'Bazar' },
+                                                { id: 'comercio_generico', name: 'Comercio genérico' },
+                                                { id: 'casa_reciclado', name: 'Material de casa / Reciclado' }
+                                            ]).map(shop => `<option value="${this.escapeHTML(shop.name)}" ${shop.name === draftShop ? 'selected' : ''}>${this.escapeHTML(shop.name)}</option>`).join('')}`
+                                        }
                                     </select>
                                 </div>
                             </div>
@@ -139,7 +195,7 @@ Object.assign(ui, {
                     ${isOperario
                         ? ((!isB2B && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-rose-500/60 text-rose-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física B2C Bloqueada (Saldo ≤ 0 €v)</button>`
-                            : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeHTML(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">[ CONFIRMAR ${pendingItemsCount}/${pendingItemsCount} PARTIDAS · ${totalPendingEurV.toFixed(2)} €v ]</button>`)
+                            : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeHTML(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">[ CONFIRMAR ${selCount}/${pendingItemsCount} PARTIDAS · ${selEurV.toFixed(2)} €v ]</button>`)
                         : `<div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 uppercase font-mono">🔒 Vista de Sólo Lectura: Registro de compra física reservado exclusivamente al Operario de Taller.</div>`
                     }`;
                     })()}
@@ -329,20 +385,29 @@ Object.assign(ui, {
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'CEO_REVISION') {
+            const isTeacherRetHoja = Boolean(currentHoja?.returnByTeacher);
+            const retOriginTitle = isTeacherRetHoja ? 'DEVUELTO POR DOCENTE FYQ' : 'DEVUELTO POR CEO';
+            const retOriginMsg = isTeacherRetHoja
+                ? 'El profesorado de FyQ ha devuelto la Hoja de Taller para subsanar. Revisa el montaje/documento y vuelve a validar cuando esté corregido.'
+                : 'El CEO ha devuelto la Hoja de Taller. Revisa las piezas en taller y vuelve a validar cuando esté subsanado.';
+            const retDriveBtn = (currentHoja?.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(currentHoja.returnDriveUrl)))
+                ? `<div class="my-2"><a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(currentHoja.returnDriveUrl) : encodeURI(currentHoja.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-400/60 text-red-200 hover:bg-red-900/60 rounded font-mono font-bold"><span>📄 Ver Correcciones en Google Drive ↗</span></a></div>`
+                : '';
             hojaWorkshopHtml = `
             <div id="ops-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-l-4 border-l-mars-magenta mb-6 w-full">
                 <div class="flex flex-col sm:flex-row justify-between items-start mb-2 gap-2">
                     <div>
-                        <span class="text-xs font-bold uppercase text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 tracking-wider">[REVISIÓN REQUERIDA POR CEO]</span>
+                        <span class="text-xs font-bold uppercase text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 tracking-wider">[${isTeacherRetHoja ? 'SUBSANACIÓN DOCENTE FYQ' : 'REVISIÓN REQUERIDA POR CEO'}]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
-                    <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 rounded">⚠️ DEVUELTO POR CEO</span>
+                    <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 rounded">⚠️ ${retOriginTitle}</span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 2)}
                 <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-2 text-xs text-red-300 font-mono">
-                    <strong>Motivo de Devolución CEO:</strong> ${this.escapeHTML(currentHoja?.returnReason || currentHoja?.returnReasonId || 'Requiere subsanación')}
+                    <strong>Motivo de Devolución (${isTeacherRetHoja ? 'Docente FyQ' : 'CEO'}):</strong> ${this.escapeHTML(currentHoja?.returnReason || currentHoja?.returnReasonId || 'Requiere subsanación')}
                 </div>
-                <p class="text-xs text-slate-300 font-sans mb-3">El CEO ha devuelto la Hoja de Taller. Revisa las piezas en taller y vuelve a validar cuando esté subsanado.</p>
+                ${retDriveBtn}
+                <p class="text-xs text-slate-300 font-sans mb-3">${retOriginMsg}</p>
                 ${isOperario ? `
                 <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-800">
                     <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '[ ✅ VALIDAR REVISIÓN EN HISTÓRICO ]' : '[ ✓ REVALIDAR Y REMITIR A CEO ]'}</button>
@@ -380,11 +445,20 @@ Object.assign(ui, {
                 <span class="text-mars-cyan shrink-0">▼ Ver</span>
             </summary>
             <div class="p-2 pt-0">
-                <div class="mb-3 px-1 pt-2">${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}</div>
+                <details class="mb-3 px-1 pt-2">
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-xs font-mono text-mars-cyan hover:text-white select-none">📄 Ver plantilla oficial de Hoja de Taller ▾</summary>
+                    <div class="pt-1">${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}</div>
+                </details>
                 ${hojaWorkshopHtml}
             </div>
         </details>` : `
-            <div class="mb-3">${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}</div>
+            <details class="mb-3 bg-black/40 border border-slate-800 rounded">
+                <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer text-xs font-mono text-mars-cyan hover:text-white select-none">
+                    <span>📄 Plantilla oficial de Hoja de Taller</span>
+                    <span class="shrink-0">▾</span>
+                </summary>
+                <div class="p-2 pt-0">${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}</div>
+            </details>
             ${hojaWorkshopHtml}
         `;
 
@@ -414,9 +488,6 @@ Object.assign(ui, {
             </div>
         </details>`;
         wrapper.innerHTML = `
-            ${this.renderTechOpsFlowMap ? this.renderTechOpsFlowMap(co, 2) : ''}
-            ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
-            ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
                 <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Taller de Recepción y Ensamble</h2>
             </div>
@@ -473,15 +544,15 @@ Object.assign(ui, {
                 const rawEur = eurInput ? String(eurInput.value || '').trim().replace(',', '.') : '';
                 const parsedEur = isB2B ? (rawEur === '' ? 0 : parseFloat(rawEur)) : parseFloat(rawEur);
                 const valEur = Number.isFinite(parsedEur) ? Math.round(parsedEur * 100) / 100 : NaN;
-                const valShop = shopInput ? this.cleanInput(shopInput.value) : '';
+                const valShop = isB2B ? 'Mercado B2B' : (shopInput ? this.cleanInput(shopInput.value) : '');
 
                 if (rawEur === '' && !isB2B) {
                     if (this.highlightInvalidField && eurInput) this.highlightInvalidField('', eurInput);
-                    return this.notify(`Indica el precio real pagado en tienda (> 0.00 €) para: ${origItem.name}`, "warning");
+                    return this.notify(`Indica el precio estimado en tienda (> 0,00 €, aunque el material venga de casa o sea reciclado) para: ${origItem.name}`, "warning");
                 }
                 if (!Number.isFinite(valEur) || (!isB2B && valEur < 0.01) || valEur < 0 || valEur > 10000) {
                     if (this.highlightInvalidField && eurInput) this.highlightInvalidField('', eurInput);
-                    return this.notify(isB2B ? `Coste inválido en B2B (0–10.000 €) para: ${origItem.name}` : `El coste real en tienda de "${origItem.name}" debe estar entre 0.01 € y 10.000 € (aunque sea material de casa).`, "warning");
+                    return this.notify(isB2B ? `Coste inválido en B2B (0–10.000 €) para: ${origItem.name}` : `Indica el precio estimado en tienda (> 0,00 €, aunque el material venga de casa o sea reciclado; máx. 10.000 €) para: ${origItem.name}`, "warning");
                 }
                 if (!valShop) {
                     if (this.highlightInvalidField && shopInput) this.highlightInvalidField('', shopInput);
@@ -517,6 +588,7 @@ Object.assign(ui, {
                 itemDetails: checkedEntries
             });
             if (res && (res.success || res.ok)) {
+                if (this._opsReceiptDrafts) delete this._opsReceiptDrafts[String(order.id)];
                 const remainingPendingAfter = uncheckedPendingCount;
                 telemetry.log("EJECUCIÓN LOGÍSTICA", `Orden ${isB2B ? 'B2B ' : ''}#${order.id} (${remainingPendingAfter === 0 ? 'completada' : `parcial, quedan ${remainingPendingAfter}`}) por ${chargeNowEurV.toFixed(2)}€v`);
                 if (remainingPendingAfter === 0) {
@@ -547,6 +619,8 @@ Object.assign(ui, {
         const pendingPrompts = co.aiPrompts.filter(p => p.status === 'PENDIENTE_VALIDACION');
         const rejectedPrompts = co.aiPrompts.filter(p => p.status === 'RECHAZADO');
         const approvedPrompts = co.aiPrompts.filter(p => p.status === 'APROBADO');
+        const invalidatedPrompts = co.aiPrompts.filter(p => p.status === 'ANULADO_DOCENTE');
+        const fmtAiAuthor = (p) => (p?.submittedBy && p.submittedBy !== p.role) ? `${p.submittedBy} (${p.role})` : (p?.role || '--');
 
         let pendingHtml = '';
         if (isOps && pendingPrompts.length > 0) {
@@ -555,19 +629,19 @@ Object.assign(ui, {
                 <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base mb-4 uppercase tracking-tighter">Prompts Pendientes de Auditoría (${pendingPrompts.length})</h3>
                 <div class="space-y-4">
                     ${pendingPrompts.map(p => {
-                        const authorLabel = (p.submittedBy && p.submittedBy !== p.role) ? `${p.submittedBy} (${p.role})` : p.role;
+                        const authorLabel = fmtAiAuthor(p);
                         return `
                         <div class="bg-slate-900 border border-mars-yellow/50 p-4 text-xs">
                             <div class="flex flex-wrap justify-between gap-2 mb-2"><span class="text-mars-cyan font-bold uppercase">Autor: ${this.escapeHTML(authorLabel)} | Herramienta: ${this.escapeHTML(p.tool)}</span><span class="text-slate-300">${this.escapeHTML(p.date)}</span></div>
                             <div class="mb-3">
                                 ${(p.bitacoraUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.bitacoraUrl)) || (p.prompt && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.prompt))
                                     ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(p.bitacoraUrl || p.prompt) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Registro de Prompt / IA ↗</span></a>`
-                                    : `<span class="text-xs text-amber-500/80 font-mono italic">[Registro legacy archivado por protocolo RGPD]</span>`
+                                    : `<span class="text-xs text-amber-500/80 font-mono italic">Sin enlace de Google Drive adjunto</span>`
                                 }
                             </div>
                             <div class="flex flex-col sm:flex-row gap-3">
                                 <button type="button" onclick="ui.validateAIPrompt('${this.escapeHTML(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">Aprobar y Registrar</button>
-                                <button type="button" onclick="ui.validateAIPrompt('${this.escapeHTML(p.id)}', false)" class="min-h-[44px] bg-mars-magenta text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Rechazar</button>
+                                <button type="button" onclick="ui.validateAIPrompt('${this.escapeHTML(p.id)}', false)" class="min-h-[44px] bg-mars-magenta text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Devolver</button>
                             </div>
                         </div>
                     `; }).join('')}
@@ -578,7 +652,7 @@ Object.assign(ui, {
             <div class="bg-amber-950/30 border border-amber-500/50 p-3.5 rounded mb-6 text-xs">
                 <p class="text-amber-300 font-bold uppercase font-mono mb-1.5">⏳ Reportes de IA en cola de auditoría por Operaciones (${pendingPrompts.length})</p>
                 <div class="space-y-1 text-slate-200 font-mono text-[11px]">
-                    ${pendingPrompts.map(p => `<div>• ${this.escapeHTML(p.tool || 'IA')} — <span class="text-mars-cyan">${this.escapeHTML(p.role || '')}</span> (${this.escapeHTML(p.date || '')})</div>`).join('')}
+                    ${pendingPrompts.map(p => `<div>• ${this.escapeHTML(p.tool || 'IA')} — <span class="text-mars-cyan">${this.escapeHTML(fmtAiAuthor(p))}</span> (${this.escapeHTML(p.date || '')})</div>`).join('')}
                 </div>
             </div>`;
         }
@@ -586,8 +660,8 @@ Object.assign(ui, {
         const rejectedAiHtml = rejectedPrompts.length > 0 ? `
             <div class="bg-red-950/40 border border-mars-magenta/70 p-4 rounded mb-6 text-xs space-y-2.5">
                 <div class="flex flex-wrap justify-between items-center gap-2">
-                    <span class="text-mars-magenta font-bold uppercase font-mono">❌ Reportes de IA Devueltos para Subsanar (${rejectedPrompts.length})</span>
-                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Declarar Nuevo Reporte Corregido ]</button>
+                    <span class="text-mars-magenta font-bold uppercase font-mono">❌ Fichas de Prompt IA Devueltas para Subsanar (${rejectedPrompts.length})</span>
+                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Registrar Enlace Corregido ]</button>
                 </div>
                 <div class="space-y-2">
                     ${rejectedPrompts.map(p => {
@@ -596,7 +670,7 @@ Object.assign(ui, {
                         return `
                         <div class="bg-black/60 border border-red-500/40 p-2.5 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                             <div class="min-w-0">
-                                <span class="text-white font-bold uppercase font-mono">${this.escapeHTML(p.tool || 'IA')} (${this.escapeHTML(p.role || '')})</span>
+                                <span class="text-white font-bold uppercase font-mono">${this.escapeHTML(p.tool || 'IA')} (${this.escapeHTML(fmtAiAuthor(p))})</span>
                                 <p class="text-red-200 font-sans mt-0.5 break-words">Motivo: "${this.escapeHTML(p.rejectReason || 'Requiere subsanación ética o de permisos.')}"</p>
                                 ${safeRejUrl ? `<a href="${safeRejUrl}" target="_blank" rel="noopener noreferrer" class="mt-1.5 inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1 bg-slate-900 border border-cyan-500/40 text-cyan-300 text-xs font-mono rounded hover:bg-cyan-950">📄 Abrir Ficha Devuelta ↗</a>` : ''}
                             </div>
@@ -639,18 +713,23 @@ Object.assign(ui, {
                 ` : ''}
             </div>` : '';
 
-        const bitacoraCardHtml = `
+        const isPrematurePhaseIBitacoraApr = (bitacoraDocKey === 'decisionDiary_apr' && curPhaseKey === 'I' && !state.user?.admin && this.isDeliverableLocked(bitacoraDocKey, co));
+        const bitacoraCardHtml = isPrematurePhaseIBitacoraApr ? `
+        <div class="bg-emerald-950/25 border border-emerald-500/40 p-3.5 rounded mb-6 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-emerald-300 font-sans">✓ <strong>2. Entrega trimestral de Liderazgo:</strong> <strong>4A. Cuaderno de Bitácora (Diciembre)</strong> ya entregado · Próxima entrega: <strong>4B (Abril, Fase IV)</strong>.</span>
+            <button type="button" onclick="ui.current = 'role_deliverables'; ui.roleDeliverablesPhase = '${curPhaseKey}'; ui.roleDeliverablesScope = 'MY_ROLE'; ui.render();" class="min-h-[44px] px-3 py-1.5 bg-black border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
+        </div>` : `
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-l-4 border-l-mars-cyan mb-8">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3 mb-3">
                 <div>
                     <div class="flex items-center gap-2 mb-1 flex-wrap">
-                        <span class="text-xs bg-mars-cyan/20 text-mars-cyan border border-mars-cyan/40 px-2 py-0.5 font-bold uppercase font-mono">Entregable Curricular Oficial</span>
+                        <span class="text-xs bg-mars-cyan/20 text-mars-cyan border border-mars-cyan/40 px-2 py-0.5 font-bold uppercase font-mono">2. Entrega Trimestral Oficial</span>
                         <span class="text-xs text-mars-yellow font-bold uppercase font-mono">Liderazgo (LYE • 10%)</span>
                         ${bitacoraBadge}
                     </div>
                     <h3 class="text-white font-orbitron text-sm sm:text-base font-bold uppercase">${bitacoraDocKey === 'decisionDiary_apr' ? '4B. Cuaderno de Bitácora — ABRIL' : '4A. Cuaderno de Bitácora — DICIEMBRE'}</h3>
                     <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                        <strong>1º</strong> Registra cada prompt IA usado día a día abajo ➔ <strong>2º</strong> Al cierre del trimestre, entrega la Bitácora oficial recopilando decisiones y uso ético de IA.
+                        <strong>1. Fichas diarias:</strong> registra abajo cada prompt IA usado día a día ➔ <strong>2. Entrega trimestral:</strong> al cierre del trimestre sube aquí la Bitácora recopilando vuestro uso ético de IA.
                     </p>
                 </div>
             </div>
@@ -683,22 +762,42 @@ Object.assign(ui, {
             </div>
         </div>`;
 
+        const invalidatedAiHtml = invalidatedPrompts.length > 0 ? `
+            <div class="bg-slate-950/90 border border-rose-500/50 p-4 rounded mb-6 text-xs space-y-2">
+                <span class="text-rose-300 font-bold uppercase font-mono block">🚫 Fichas Anuladas por el Profesorado (${invalidatedPrompts.length}) · Solo Lectura</span>
+                <p class="text-slate-300 font-sans">Estos registros fueron anulados por un docente: no computan para contratos ni medallas y no pueden editarse.</p>
+                <div class="space-y-1.5">
+                    ${invalidatedPrompts.map(p => {
+                        const invUrl = (p.bitacoraUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.bitacoraUrl)) ? p.bitacoraUrl : ((p.prompt && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.prompt)) ? p.prompt : '');
+                        const safeInvUrl = invUrl && this.sanitizeDriveUrl ? this.sanitizeDriveUrl(invUrl) : '';
+                        return `
+                        <div class="bg-black/60 border border-rose-500/30 p-2.5 rounded flex flex-wrap justify-between items-center gap-2">
+                            <span class="text-slate-200 font-mono">${this.escapeHTML(fmtAiAuthor(p))} · ${this.escapeHTML(p.tool || 'IA')} (${this.escapeHTML(p.date || '')})</span>
+                            ${safeInvUrl ? `<a href="${safeInvUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white rounded font-mono text-xs">Ver Enlace ↗</a>` : ''}
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>` : '';
+
         const activeDeptFilter = this.aiLogDeptFilter || 'ALL';
         const filteredApprovedPrompts = activeDeptFilter === 'ALL'
             ? approvedPrompts
             : approvedPrompts.filter(p => p.role === activeDeptFilter || (activeDeptFilter === 'OPERACIONES_IA' && p.role === 'OPERACIONES'));
 
         wrapper.innerHTML = `
-            ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
-                <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Bitácora y Auditoría de Inteligencia Artificial</h2>
-                <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-all">[ 🤖 + Registrar Ficha de Prompt (DOC_4) ]</button>
+                <div>
+                    <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Bitácora y Auditoría de Inteligencia Artificial</h2>
+                    <p class="text-xs text-slate-300 font-sans mt-0.5"><strong>1. Fichas diarias:</strong> registra cada uso de IA al momento · <strong>2. Entrega trimestral:</strong> recopila las fichas en la Bitácora de Liderazgo.</p>
+                </div>
+                <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">[ 🤖 + Registrar Ficha de Prompt ]</button>
             </div>
             ${(isOps && pendingPrompts.length > 0) ? pendingHtml + bitacoraCardHtml : bitacoraCardHtml + pendingHtml}
             ${rejectedAiHtml}
+            ${invalidatedAiHtml}
             <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
-                    <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">Historial Oficial de Uso de IA (Aprobados)</h3>
+                    <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">1. Fichas Diarias de Uso de IA (Aprobadas)</h3>
                     ${approvedPrompts.length > 0 ? `<button type="button" onclick="ui.copyApprovedAiIndex()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📋 Copiar Índice de Prompts Aprobados</button>` : ''}
                 </div>
                 <div class="flex flex-wrap gap-2 mb-4 pb-3 border-b border-slate-800">
@@ -717,7 +816,7 @@ Object.assign(ui, {
                 </div>
                 <div class="space-y-4">
                     ${filteredApprovedPrompts.map(p => {
-                        const authorLabel = (p.submittedBy && p.submittedBy !== p.role) ? `${p.submittedBy} (${p.role})` : p.role;
+                        const authorLabel = fmtAiAuthor(p);
                         return `
                         <div class="bg-black/60 border border-mars-cyan/40 p-4 text-xs">
                             <div class="flex flex-wrap justify-between gap-2 border-b border-slate-800 pb-2 mb-2">
@@ -727,9 +826,12 @@ Object.assign(ui, {
                             <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
                                 ${(p.bitacoraUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.bitacoraUrl)) || (p.prompt && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.prompt))
                                     ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(p.bitacoraUrl || p.prompt) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Registro de Prompt / IA ↗</span></a>`
-                                    : `<span class="text-xs text-mars-yellow/80 font-mono italic">[Registro legacy archivado por protocolo RGPD]</span>`
+                                    : `<span class="text-xs text-mars-yellow/80 font-mono italic">Sin enlace de Google Drive adjunto</span>`
                                 }
-                                ${state.user?.admin ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeAttr(state.user.coId)}', '${this.escapeAttr(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeAttr(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
+                                    ${state.user?.admin ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeAttr(state.user.coId)}', '${this.escapeAttr(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                </div>
                             </div>
                         </div>
                     `; }).join('') || '<p class="text-slate-300 italic text-xs">No hay registros de IA aprobados todavía.</p>'}
@@ -810,7 +912,7 @@ Object.assign(ui, {
         this.showModal("Devolver Hoja de Taller por Incidencia", html, actions);
     },
 
-    confirmTallerReturnReason() {
+    async confirmTallerReturnReason() {
         if (!state.user || (this.getEffectiveRole() !== 'OPERACIONES_IA' && !state.user.admin)) return;
         const el = document.getElementById('taller-return-reason');
         const elUrl = document.getElementById('taller-return-drive-url');
@@ -827,7 +929,8 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         if (this.acquireActionLock && !this.acquireActionLock('ops-return-hoja-' + state.user.coId, 1500)) return;
 
-        state.returnHojaTallerByOperator(reasonId, label, urlCheck.url);
+        const ok = await state.returnHojaTallerByOperator(reasonId, label, urlCheck.url);
+        if (!ok) return;
         this.closeModal();
         this.notify("⚠️ Incidencia registrada en Histórico y Hoja de Taller devuelta al departamento Técnico.", "warning");
         this.render();
@@ -886,9 +989,9 @@ Object.assign(ui, {
         `;
         const actionLabel = 'Registrar en Bitácora IA';
         const actions = `
-            <button type="button" onclick="ui.submitReportAI(true)" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2.5 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-colors">+ Guardar y Registrar Otro</button>
-            <button type="button" onclick="ui.submitReportAI(false)" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">${actionLabel}</button>`;
-        this.showModal("Registrar Ficha de Prompt IA (DOC_4)", html, actions);
+            <button type="button" id="btn-ai-save-another" onclick="ui.submitReportAI(true)" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2.5 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-colors">+ Guardar y Registrar Otro</button>
+            <button type="button" id="btn-ai-save-close" onclick="ui.submitReportAI(false)" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">${actionLabel}</button>`;
+        this.showModal("Registrar Ficha de Prompt IA", html, actions);
     },
 
     async submitReportAI(addAnother = false) {
@@ -901,13 +1004,11 @@ Object.assign(ui, {
         const tool = this.cleanInput(elTool.value);
         if (!tool) return this.notify("Selecciona la herramienta de IA.", "warning");
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la Bitácora IA (DOC_4)' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la ficha de Prompt IA' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
         const bitacoraUrl = urlCheck.url;
-        if (elPerm && !elPerm.checked) {
-            return this.notify("Marca la casilla confirmando permisos de lectura en Google Drive.", "warning");
-        }
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('input-bitacora-perm-check')) return;
         if (this.hasForbiddenWords(tool, 'Herramienta IA', elTool)) {
             return;
         }
@@ -918,19 +1019,40 @@ Object.assign(ui, {
         const normUrl = (typeof gamification !== 'undefined' && typeof gamification.normalizeDriveUrl === 'function')
             ? gamification.normalizeDriveUrl(bitacoraUrl)
             : bitacoraUrl.toLowerCase();
-        const isLocalDup = co.aiPrompts.some(p => {
+        const blockingMatch = co.aiPrompts.find(p => {
             if (!p) return false;
+            const st = String(p.status || 'APROBADO').toUpperCase();
+            if (st === 'RECHAZADO' || st === 'ARCHIVADO_SUBSANADO') return false;
             const exNorm = (typeof gamification !== 'undefined' && typeof gamification.normalizeDriveUrl === 'function')
                 ? gamification.normalizeDriveUrl(p.bitacoraUrl || p.prompt || '')
                 : String(p.bitacoraUrl || p.prompt || '').toLowerCase();
             return exNorm && exNorm === normUrl;
         });
-        if (isLocalDup) {
+        if (blockingMatch) {
             if (this.highlightInvalidField) this.highlightInvalidField('', elUrl);
-            return this.notify("⚠️ Este enlace de Google Drive ya fue registrado por tu empresa en la Bitácora IA.", "warning");
+            const isTeacherLocked = String(blockingMatch.status || '').toUpperCase() === 'ANULADO_DOCENTE';
+            return this.notify(
+                isTeacherLocked
+                    ? "⚠️ Este enlace fue anulado por el profesorado y no puede volver a registrarse."
+                    : "⚠️ Este enlace de Google Drive ya fue registrado por tu empresa en la Bitácora IA.",
+                "warning"
+            );
         }
 
         if (this.acquireActionLock && !this.acquireActionLock('submit-ai-' + state.user.coId, 1500)) return;
+        const btnAnother = document.getElementById('btn-ai-save-another');
+        const btnClose = document.getElementById('btn-ai-save-close');
+        const setAiModalBusy = (busy) => {
+            if (btnAnother) {
+                btnAnother.disabled = busy;
+                btnAnother.textContent = busy ? '⏳ Guardando...' : '+ Guardar y Registrar Otro';
+            }
+            if (btnClose) {
+                btnClose.disabled = busy;
+                btnClose.textContent = busy ? '⏳ Guardando...' : 'Registrar en Bitácora IA';
+            }
+        };
+        setAiModalBusy(true);
         
         const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
         const phase = (curPhaseKey && curPhaseKey !== 'ALL') ? curPhaseKey : 'II';
@@ -947,10 +1069,12 @@ Object.assign(ui, {
             const unlocked = res.data?.unlockedAchievements || [];
             const medalSuffix = unlocked.length > 0 ? ` · 🏅 ¡Medalla desbloqueada!` : '';
             if (addAnother) {
+                setAiModalBusy(false);
                 if (elUrl) elUrl.value = '';
                 if (elPerm) elPerm.checked = false;
                 this.notify(`✅ Prompt registrado y validado en el servidor. Pega otro enlace si deseas añadir más.${medalSuffix}`, "success");
                 this.render();
+                setTimeout(() => { document.getElementById('input-bitacora-url')?.focus(); }, 30);
                 return;
             }
             this.closeModal();
@@ -958,6 +1082,7 @@ Object.assign(ui, {
             this.render();
             return;
         }
+        setAiModalBusy(false);
         if (res && res.status === 409) {
             if (this.highlightInvalidField) this.highlightInvalidField('', elUrl);
             return this.notify(`⚠️ ${res.error || 'Enlace Drive duplicado en tu empresa.'}`, "warning");
@@ -965,11 +1090,20 @@ Object.assign(ui, {
         this.notify(`⚠️ ${res?.error || 'No se pudo registrar el uso de IA en el servidor.'}`, "error");
     },
 
-    async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null) {
+    async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null, skipConfirm = false) {
         if (!state.user || !state.user.admin) {
             return this.notify("Acceso restringido al Claustro Docente.", "error");
         }
         if (!cid || !promptId) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🚫 Anular Ficha de IA',
+                '¿Confirmas anular este registro de Bitácora IA? Quedará visible como anulado y dejará de contar en contratos y medallas.',
+                () => this.invalidateAIPromptTeacher(cid, promptId, phaseCtx, true),
+                'Sí, Anular Registro',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('inv-ai-' + promptId, 1000)) return;
         const res = await state.executeAction('INVALIDATE_AI_PROMPT', { coId: cid, promptId });
         if (res && res.success) {
@@ -1004,6 +1138,7 @@ Object.assign(ui, {
             }
         });
         btn.textContent = `[ CONFIRMAR ${selCount}/${boxes.length} PARTIDAS · ${selEurV.toFixed(2)} €v ]`;
+        this.saveOpsReceiptDraft(orderId);
     },
 
     copyApprovedAiIndex() {
@@ -1014,7 +1149,8 @@ Object.assign(ui, {
         if (approved.length === 0) return this.notify("No hay prompts aprobados para copiar.", "info");
         const lines = approved.map((p, idx) => {
             const url = p.bitacoraUrl || p.prompt || '';
-            return `${idx + 1}. [${p.role || '--'}] ${p.tool || 'IA'} (${p.date || '--'}) - ${url}`;
+            const authorLabel = (p.submittedBy && p.submittedBy !== p.role) ? `${p.submittedBy} (${p.role})` : (p.role || '--');
+            return `${idx + 1}. [${authorLabel}] ${p.tool || 'IA'} (${p.date || '--'}) - ${url}`;
         });
         const txt = lines.join('\n');
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1048,7 +1184,8 @@ Object.assign(ui, {
             }
         };
         if (this.confirmAction) {
-            this.confirmAction("Archivar Reporte Devuelto", `¿Confirmas archivar el reporte rechazado de ${this.escapeHTML(p.role || '')} (${this.escapeHTML(p.tool || 'IA')})?`, doArchive);
+            const authorLabel = (p.submittedBy && p.submittedBy !== p.role) ? `${p.submittedBy} (${p.role})` : (p.role || '');
+            this.confirmAction("Archivar Reporte Devuelto", `¿Confirmas archivar el reporte devuelto de ${authorLabel} (${p.tool || 'IA'})?`, doArchive);
         } else {
             doArchive();
         }
@@ -1096,17 +1233,18 @@ Object.assign(ui, {
             "Se ha adjuntado una plantilla sin rellenar (/copy)",
             "Uso de herramienta o respuesta sin contraste científico/técnico"
         ];
+        const authorLabel = (p.submittedBy && p.submittedBy !== p.role) ? `${p.submittedBy} (${p.role})` : (p.role || '');
         const html = `
             <div class="space-y-3 font-sans text-xs">
-                <p class="text-slate-300 leading-relaxed">Indica el motivo tipificado por el cual se devuelve el reporte de <strong>${this.escapeHTML(p.tool || 'IA')}</strong> (${this.escapeHTML(p.role || '')}):</p>
+                <p class="text-slate-300 leading-relaxed">Indica el motivo tipificado por el cual se devuelve el reporte de <strong>${this.escapeHTML(p.tool || 'IA')}</strong> (${this.escapeHTML(authorLabel)}):</p>
                 <label for="reject-ai-reason" class="text-mars-magenta uppercase font-bold block">Motivo Tipificado</label>
                 <select id="reject-ai-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none">
                     ${reasons.map(r => `<option value="${this.escapeHTML(r)}">${this.escapeHTML(r)}</option>`).join('')}
                 </select>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmRejectAIPrompt('${this.escapeHTML(pid)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors w-full sm:w-auto">Confirmar Rechazo de Reporte</button>`;
-        this.showModal("Rechazar Reporte de Uso de IA", html, actions);
+        const actions = `<button type="button" onclick="ui.confirmRejectAIPrompt('${this.escapeHTML(pid)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors w-full sm:w-auto">Confirmar Devolución</button>`;
+        this.showModal("Devolver Ficha de Prompt IA", html, actions);
     },
 
     async confirmRejectAIPrompt(pid) {

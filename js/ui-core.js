@@ -532,8 +532,8 @@ const ui = {
         const btnClass = isDanger
             ? 'bg-mars-magenta text-white hover:bg-white hover:text-mars-magenta border border-mars-magenta'
             : 'bg-mars-cyan text-black hover:bg-white border border-mars-cyan';
-        const body = `<p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${this.escapeHTML(message)}</p>`;
-        const actions = `<button type="button" onclick="ui.executeConfirmAction()" class="${btnClass} px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all min-h-[44px]">${this.escapeHTML(confirmLabel)}</button>`;
+        const body = `<p class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">${this.escapeHTML(message)}</p>`;
+        const actions = `<button type="button" onclick="ui.executeConfirmAction()" class="${btnClass} w-full sm:w-auto px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all min-h-[44px]">${this.escapeHTML(confirmLabel)}</button>`;
         this.showModal(title, body, actions);
     },
 
@@ -604,22 +604,53 @@ const ui = {
         return this.getEffectiveRole(targetCo) === 'TECNICO';
     },
 
+    isOpsHubRole(co = null) {
+        if (!state.user || state.user.admin || state.user.isVip) return false;
+        const targetCo = co || state.data?.companies?.[state.user.coId];
+        const eff = this.getEffectiveRole(targetCo);
+        return eff === 'OPERACIONES_IA' || eff === 'OPERACIONES';
+    },
+
+    isMarketingHubRole(co = null) {
+        if (!state.user || state.user.admin || state.user.isVip) return false;
+        const targetCo = co || state.data?.companies?.[state.user.coId];
+        return this.getEffectiveRole(targetCo) === 'MARKETING';
+    },
+
     setEngineeringSubTab(tab) {
         this.engineeringSubTab = ['market', 'tech_workshop', 'tech'].includes(tab) ? tab : 'tech_workshop';
         this.render();
     },
 
+    setOpsSubTab(tab) {
+        this.opsSubTab = ['cart', 'ailog'].includes(tab) ? tab : 'cart';
+        this.render();
+    },
+
+    setMarketingSubTab(tab) {
+        this.mktSubTab = ['brand', 'campaigns'].includes(tab) ? tab : 'brand';
+        this.render();
+    },
+
+    getDefaultEngineeringSubTab(co) {
+        if (!co || !Array.isArray(co.orders)) return 'market';
+        const hasTechOrders = co.orders.some(o => o && o.type !== 'MARKETING');
+        return hasTechOrders ? 'tech_workshop' : 'market';
+    },
+
     viewEngineering(vp) {
         if (!vp || !state.user) return;
+        const co = state.data?.companies?.[state.user.coId];
+        const fallbackSub = this.getDefaultEngineeringSubTab(co);
         const activeSub = ['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)
             ? this.engineeringSubTab
-            : 'tech_workshop';
+            : fallbackSub;
         this.engineeringSubTab = activeSub;
 
         const subTabs = [
-            { id: 'market', labelMobile: '🛒 Tienda', labelDesktop: '🛒 SUPER-MARSKET', badgeId: 'badge-market' },
-            { id: 'tech_workshop', labelMobile: '🔧 Taller', labelDesktop: '🔧 Taller', badgeId: 'badge-workshop' },
-            { id: 'tech', labelMobile: '🧪 I+D', labelDesktop: '🧪 Banco I+D', badgeId: null }
+            { id: 'market', labelMobile: '1. 🛒 Tienda', labelDesktop: '1. 🛒 SUPER-MARSKET', badgeId: 'badge-market' },
+            { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller y BOM', badgeId: 'badge-workshop' },
+            { id: 'tech', labelMobile: '3. 🧪 I+D', labelDesktop: '3. 🧪 Banco I+D', badgeId: null }
         ];
 
         const bar = document.createElement('div');
@@ -651,7 +682,96 @@ const ui = {
         }
     },
 
+    viewOpsHub(vp) {
+        if (!vp || !state.user) return;
+        const activeSub = ['cart', 'ailog'].includes(this.opsSubTab) ? this.opsSubTab : 'cart';
+        this.opsSubTab = activeSub;
+
+        const isCartAct = activeSub === 'cart';
+        const isAiAct = activeSub === 'ailog';
+        const clsAct = 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.35)]';
+        const clsIdle = 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white';
+        const badgeCls = 'hidden inline-flex items-center justify-center bg-mars-magenta text-white text-[11px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0';
+
+        const bar = document.createElement('div');
+        bar.className = 'mb-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3';
+        bar.setAttribute('role', 'tablist');
+        bar.setAttribute('aria-label', 'Submódulos de Operaciones e IA');
+        bar.innerHTML = `
+            <button type="button" role="tab" aria-selected="${isCartAct}" onclick="ui.setOpsSubTab('cart')"
+                class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight ${isCartAct ? clsAct : clsIdle}">
+                <span class="sm:hidden">📦 Taller</span>
+                <span class="hidden sm:inline">📦 Taller y Recepción</span>
+                <span id="badge-ops-cart" class="${badgeCls}">0</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${isAiAct}" onclick="ui.setOpsSubTab('ailog')"
+                class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight ${isAiAct ? clsAct : clsIdle}">
+                <span class="sm:hidden">🤖 Bitácora IA</span>
+                <span class="hidden sm:inline">🤖 Bitácora IA</span>
+                <span id="badge-ailog" class="${badgeCls}">0</span>
+            </button>`;
+        vp.appendChild(bar);
+
+        const subContainer = document.createElement('div');
+        subContainer.id = 'ops-subview';
+        vp.appendChild(subContainer);
+
+        if (activeSub === 'ailog') {
+            this.viewAILog(subContainer);
+        } else {
+            this.viewCart(subContainer);
+        }
+    },
+
+    viewMarketingHub(vp) {
+        if (!vp || !state.user) return;
+        const activeSub = ['brand', 'campaigns'].includes(this.mktSubTab) ? this.mktSubTab : 'brand';
+        this.mktSubTab = activeSub;
+
+        const isBrandAct = activeSub === 'brand';
+        const isCampAct = activeSub === 'campaigns';
+        const clsAct = 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.35)]';
+        const clsIdle = 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white';
+        const badgeCls = 'hidden inline-flex items-center justify-center bg-mars-magenta text-white text-[11px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0';
+
+        const bar = document.createElement('div');
+        bar.className = 'mb-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3';
+        bar.setAttribute('role', 'tablist');
+        bar.setAttribute('aria-label', 'Submódulos de Marketing');
+        bar.innerHTML = `
+            <button type="button" role="tab" aria-selected="${isBrandAct}" onclick="ui.setMarketingSubTab('brand')"
+                class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight ${isBrandAct ? clsAct : clsIdle}">
+                <span class="sm:hidden">🏷️ Identidad</span>
+                <span class="hidden sm:inline">🏷️ Identidad (Logo y Eslogan)</span>
+                <span id="badge-mkt-identity" class="${badgeCls}">0</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${isCampAct}" onclick="ui.setMarketingSubTab('campaigns')"
+                class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight ${isCampAct ? clsAct : clsIdle}">
+                <span class="sm:hidden">📢 Campañas</span>
+                <span class="hidden sm:inline">📢 Campañas</span>
+                <span id="badge-campaigns" class="${badgeCls}">0</span>
+            </button>`;
+        vp.appendChild(bar);
+
+        const subContainer = document.createElement('div');
+        subContainer.id = 'marketing-subview';
+        vp.appendChild(subContainer);
+
+        if (activeSub === 'campaigns') {
+            this.viewCampaigns(subContainer);
+        } else {
+            this.viewBrand(subContainer);
+        }
+    },
+
     navigate(view, opts = null) {
+        if (view !== 'news' && !state.user?.isVip) {
+            if (this._orbitaReadTimer) {
+                clearTimeout(this._orbitaReadTimer);
+                this._orbitaReadTimer = null;
+            }
+            this.activeFullArticleReader = null;
+        }
         if (state.user?.isVip) {
             this.current = 'news';
             this.currentSubView = null;
@@ -670,12 +790,30 @@ const ui = {
                 if (opts && ['market', 'tech_workshop', 'tech'].includes(opts.subTab)) {
                     this.engineeringSubTab = opts.subTab;
                 } else if (!['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)) {
-                    this.engineeringSubTab = 'tech_workshop';
+                    const coNav = state.data?.companies?.[state.user?.coId];
+                    this.engineeringSubTab = this.getDefaultEngineeringSubTab(coNav);
                 }
             } else {
                 this.engineeringSubTab = view;
             }
+            if (this.engineeringSubTab === 'market' && opts && opts.marketTab) {
+                this.marketTab = String(opts.marketTab).toUpperCase();
+            }
             this.current = 'engineering';
+            this.currentSubView = null;
+            this.render();
+            return;
+        }
+        if (this.isOpsHubRole() && ['cart', 'ailog'].includes(view)) {
+            this.opsSubTab = (view === 'cart' && opts?.subTab === 'ailog') ? 'ailog' : (view === 'ailog' ? 'ailog' : 'cart');
+            this.current = 'cart';
+            this.currentSubView = null;
+            this.render();
+            return;
+        }
+        if (this.isMarketingHubRole() && ['brand', 'campaigns'].includes(view)) {
+            this.mktSubTab = (view === 'brand' && opts?.subTab === 'campaigns') ? 'campaigns' : (view === 'campaigns' ? 'campaigns' : 'brand');
+            this.current = 'brand';
             this.currentSubView = null;
             this.render();
             return;
@@ -1416,7 +1554,7 @@ const ui = {
         if (diffHours < 0) {
             return {
                 text: "⚠️ PLAZO EXPIRADO",
-                class: "bg-red-950/90 text-red-300 border border-red-500 animate-pulse shadow-[0_0_10px_rgba(255,0,0,0.5)] font-bold",
+                class: "bg-red-950/90 text-red-300 border border-red-500 shadow-[0_0_10px_rgba(255,0,0,0.4)] font-bold",
                 status: 'EXPIRED'
             };
         }
@@ -1424,7 +1562,7 @@ const ui = {
             const h = Math.max(1, Math.floor(diffHours));
             return {
                 text: `🔥 ¡ÚLTIMAS ${h}H!`,
-                class: "bg-red-600 text-white font-black animate-pulse shadow-[0_0_12px_rgba(255,0,0,0.6)]",
+                class: "bg-red-600 text-white font-black shadow-[0_0_12px_rgba(255,0,0,0.5)]",
                 status: 'CRITICAL'
             };
         }
@@ -1947,12 +2085,16 @@ const ui = {
         // Material I+D Especial fuera de catálogo
         if (msg.includes('i+d especial') || msg.includes('material i+d') || msg.includes('fuera de catálogo')) {
             if (role === 'CEO') return { view: 'dashboard', anchorId: 'ceo-special-items-panel' };
-            return { view: 'tech', anchorId: 'tech-special-items-panel' };
+            return { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' };
         }
 
         // Bitácora IA
         if (!msg.includes('entregable') && /\b(ia|ai|inteligencia artificial)\b|prompt|bitácora/i.test(msg)) {
-            return { view: 'ailog', anchorId: 'ailog-section' };
+            if (role === 'OPERACIONES_IA' || isAdmin) {
+                return { view: 'ailog', anchorId: 'ailog-section' };
+            }
+            const fallbackByRole = { 'CEO': 'dashboard', 'TECNICO': 'engineering', 'FINANZAS': 'finance', 'MARKETING': 'brand' };
+            return { view: fallbackByRole[role] || 'dashboard' };
         }
 
         // Sanciones y Crisis (sin 'expediente' para no colisionar con Slogan/Identidad)
@@ -1963,26 +2105,27 @@ const ui = {
         // Slogan e Identidad
         if (msg.includes('slogan') || msg.includes('eslogan') || msg.includes('logotipo') || msg.includes('identidad corporativa')) {
             if (role === 'MARKETING') return { view: 'brand', anchorId: 'brand-slogan-section' };
+            if (role === 'CEO') return { view: 'dashboard' };
             return { view: 'resolutions', anchorId: 'ceo-slogan-approval-panel' };
         }
 
         // Patrocinios y Contratos Comerciales
         if (msg.includes('patrocinio') || msg.includes('contrato comercial')) {
-            return role === 'FINANZAS' ? { view: 'finance' } : { view: 'contracts' };
+            return { view: 'contracts' };
         }
 
         // Ledger / Libro Mayor
         if (msg.includes('ledger') || msg.includes('libro mayor')) {
-            return (role === 'FINANZAS' || role === 'CEO') ? { view: 'finance' } : { view: 'orders', filter: 'COMPLETADAS', dept: 'TECNICO' };
+            if (role === 'FINANZAS') return { view: 'finance' };
+            if (role === 'CEO') return { view: 'orders' };
+            return { view: 'orders', filter: 'COMPLETADAS', dept: 'TECNICO' };
         }
 
         // Marketing y Campañas
         if (msg.includes('campaña') || msg.includes('publicit') || msg.includes('marketing') || msg.includes('acción') || msg.includes('paquete')) {
             if (role === 'MARKETING') return { view: 'campaigns', anchorId: 'mkt-campaigns-section' };
-            if (role === 'CEO' || role === 'FINANZAS') {
-                const filter = (msg.includes('rechaz') || msg.includes('deneg')) ? 'DENEGADAS' : 'EN_PROCESO';
-                return { view: 'orders', filter, dept: 'MARKETING' };
-            }
+            if (role === 'FINANZAS') return { view: 'finance' };
+            if (role === 'CEO') return { view: 'dashboard' };
             return { view: 'orders', filter: 'EN_PROCESO', dept: 'MARKETING' };
         }
 
@@ -2127,6 +2270,44 @@ const ui = {
         }, 100);
     },
 
+    formatLedgerDeptLabel(dept) {
+        const key = String(dept || '').toUpperCase().trim();
+        const map = {
+            'OPERACIONES_IA': 'Operaciones e IA',
+            'OPERACIONES': 'Operaciones e IA',
+            'TECNICO': 'Técnico / I+D',
+            'FINANZAS': 'Finanzas',
+            'MARKETING': 'Marketing',
+            'CEO': 'Dirección / Contratos',
+            'ADUANA_B2B': 'Mercado B2B',
+            'TASAS_ADMINISTRATIVAS': 'Tasas AEE',
+            'REGISTRO_MERCANTIL': 'Registro Mercantil',
+            'CONTRATO_COMERCIAL': 'Contrato Comercial',
+            'PATROCINIO': 'Patrocinio',
+            'DOCENTE': 'Claustro / AEE',
+            'CLAUSTRO': 'Claustro / AEE'
+        };
+        if (map[key]) return map[key];
+        return key ? key.replace(/_/g, ' ') : 'General';
+    },
+
+    formatHojaActionLabel(action) {
+        const key = String(action || '').toUpperCase().trim();
+        const map = {
+            'ENVIO_A_TALLER': '📤 Enviado a Taller',
+            'ACTUALIZACION_A_TALLER': '🔄 Actualizado a Taller',
+            'ENVIO_TECNICO': '📤 Enviado por Técnico',
+            'REVISION_TALLER_OK': '✅ Montaje validado en Taller',
+            'INCIDENCIA_TALLER': '⚠️ Incidencia en Taller',
+            'ELEVADO_A_CEO': '🚀 Elevado al CEO',
+            'VISADO_CEO': '🏛️ Visado y entregado a FyQ',
+            'DEVUELTO_CEO': '↩️ Devuelto por CEO',
+            'SUBSANADO_CEO': '🔄 Subsanado al Docente'
+        };
+        if (map[key]) return map[key];
+        return key ? key.replace(/_/g, ' ') : 'Actualización';
+    },
+
     renderWorkflowTracker(steps, currentIndex) {
         if (!steps || !steps.length) return '';
         const n = steps.length;
@@ -2154,7 +2335,7 @@ const ui = {
                 <div class="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full border-2 flex items-center justify-center text-xs font-black transition-all duration-300 ${colorClass}">
                     ${isCompleted ? '✓' : idx + 1}
                 </div>
-                <span class="text-[10px] sm:text-xs font-sans uppercase tracking-normal sm:tracking-wide text-center leading-tight break-normal w-full ${textClass}">${this.escapeHTML(cleanStep)}</span>
+                <span class="text-[11px] sm:text-xs font-sans uppercase tracking-normal sm:tracking-wide text-center leading-tight break-words w-full ${textClass}">${this.escapeHTML(cleanStep)}</span>
             </div>`;
         });
         html += `</div>`;
@@ -2232,15 +2413,16 @@ const ui = {
                         <div class="bg-black/60 border border-cyan-500/40 p-2.5 rounded">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1.5">
                                 <span class="text-cyan-400 font-bold uppercase text-xs">🧪 Física y Química (25% del Proyecto)</span>
-                                <span class="text-[10px] font-mono text-cyan-300">5 Criterios</span>
+                                <span class="text-[11px] font-mono text-cyan-300">6 Criterios</span>
                             </div>
-                            <ul class="text-[11px] text-slate-300 space-y-1 pl-1">
+                            <ul class="text-xs text-slate-300 space-y-1 pl-1">
                                 <li>• <strong>1. Informe Preliminar, Boceto y Foto (10%):</strong> Fase I (Dpto. Técnico). Enlace a Docs.</li>
-                                <li>• <strong>2. Hoja Oficial de Taller DOC_10 y BOM (10%):</strong> Fase III (Técnico + Operaciones).</li>
-                                <li>• <strong>3. Informe Técnico Final Exhaustivo (30%):</strong> Fase IV (Dpto. Técnico).</li>
-                                <li>• <strong>4. Prototipo Físico y Prueba de Lanzamiento (30%):</strong> Fases II a V (Evaluación directa en aula).</li>
-                                <li>• <strong>5. Media de Test de Rol y Defensa Q&amp;A (20%):</strong> Fases I a IV (Evaluación directa en aula).</li>
-                                <li class="text-amber-400 pt-0.5">• <em>Trámite en Aduana:</em> Autorización de Licencia de Vuelo AESA (DOC_14, 50 €v).</li>
+                                <li>• <strong>2. Hoja Oficial de Taller y BOM (10%):</strong> Fase III (Técnico + Operaciones).</li>
+                                <li>• <strong>3. Diario de Vuelo — Fase III (10%):</strong> Fase III (Operaciones e IA).</li>
+                                <li>• <strong>4. Informe Técnico Final Exhaustivo (20%):</strong> Fase IV (Dpto. Técnico).</li>
+                                <li>• <strong>5. Prototipo Físico y Prueba de Lanzamiento (30%):</strong> Fases II a V (Evaluación directa en aula).</li>
+                                <li>• <strong>6. Media de Test de Rol y Defensa Q&amp;A (20%):</strong> Fases I a IV (Evaluación directa en aula).</li>
+                                <li class="text-amber-400 pt-0.5">• <em>Trámite en Aduana:</em> Autorización de Licencia de Vuelo AESA (50 €v).</li>
                             </ul>
                         </div>
 
@@ -2248,17 +2430,17 @@ const ui = {
                         <div class="bg-black/60 border border-purple-500/40 p-2.5 rounded">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1.5">
                                 <span class="text-purple-400 font-bold uppercase text-xs">💼 Liderazgo y Emprendimiento (40% del Proyecto)</span>
-                                <span class="text-[10px] font-mono text-purple-300">7 Criterios</span>
+                                <span class="text-[11px] font-mono text-purple-300">7 Criterios</span>
                             </div>
-                            <ul class="text-[11px] text-slate-300 space-y-1 pl-1">
+                            <ul class="text-xs text-slate-300 space-y-1 pl-1">
                                 <li>• <strong>1A. Nombre, Logo y Tagline (10%):</strong> Fase I (Marketing).</li>
                                 <li>• <strong>1B. Identidad de Marca y Manual (10%):</strong> Fase III (Marketing).</li>
                                 <li>• <strong>2. Business Model — Documento Escrito (25%):</strong> Fase III (Marketing).</li>
                                 <li>• <strong>3. Business Model Canvas (15%):</strong> Fase IV (Marketing).</li>
-                                <li>• <strong>4A. Diario de Decisiones e IA Dic (10%, DOC_4):</strong> Fase I (Operaciones e IA).</li>
-                                <li>• <strong>4B. Diario de Decisiones e IA Abr (10%, DOC_4):</strong> Fase IV (Operaciones e IA).</li>
+                                <li>• <strong>4A. Diario de Decisiones e IA Dic (10%):</strong> Fase I (Operaciones e IA).</li>
+                                <li>• <strong>4B. Diario de Decisiones e IA Abr (10%):</strong> Fase IV (Operaciones e IA).</li>
                                 <li>• <strong>Defensas Orales de Emprendimiento (20%):</strong> Fases I a V (Evaluación directa en aula).</li>
-                                <li class="text-amber-400 pt-0.5">• <em>Trámite en Aduana:</em> Validación de Fichas de Campaña Publicitaria (DOC_12).</li>
+                                <li class="text-amber-400 pt-0.5">• <em>Trámite en Aduana:</em> Validación de Fichas de Campaña Publicitaria.</li>
                             </ul>
                         </div>
 
@@ -2266,12 +2448,15 @@ const ui = {
                         <div class="bg-black/60 border border-blue-500/40 p-2.5 rounded">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1.5">
                                 <span class="text-blue-400 font-bold uppercase text-xs">📚 Lengua Castellana (15% del Proyecto)</span>
-                                <span class="text-[10px] font-mono text-blue-300">3 Criterios</span>
+                                <span class="text-[11px] font-mono text-blue-300">6 Criterios</span>
                             </div>
-                            <ul class="text-[11px] text-slate-300 space-y-1 pl-1">
+                            <ul class="text-xs text-slate-300 space-y-1 pl-1">
                                 <li>• <strong>1. Producción Oral / Pitch (50%):</strong> Fases I a V (Evaluación directa en aula).</li>
-                                <li>• <strong>2. Producción Escrita / Dossier para Inversores (40%):</strong> Fase IV (Marketing). Texto argumentativo en Docs.</li>
-                                <li>• <strong>3. Conjunto de Notas de Prensa DOC_15 (10%):</strong> Fases I a IV (CEO a Lengua y Coordinación). Visualizador directo de los 4 comunicados de prensa en panel.</li>
+                                <li>• <strong>2. Dossier para Inversores (40%):</strong> Fase IV (Marketing).</li>
+                                <li>• <strong>3. Nota de prensa (2,5%):</strong> Fase I (CEO).</li>
+                                <li>• <strong>4. Anuncio publicitario (2,5%):</strong> Fase II (Marketing).</li>
+                                <li>• <strong>5. Reportaje (2,5%):</strong> Fase III (CEO).</li>
+                                <li>• <strong>6. Noticia (2,5%):</strong> Fase IV (CEO).</li>
                             </ul>
                         </div>
 
@@ -2297,11 +2482,11 @@ const ui = {
                                     <span class="text-[10px] font-mono text-amber-300">4 Criterios (Fase II)</span>
                                 </div>
                                 <ul class="text-[10px] text-slate-300 space-y-0.5 pl-1">
-                                    <li>• Goniómetro (25%)</li>
-                                    <li>• Distancia Fija Conocida (25%)</li>
-                                    <li>• Dos Mediciones Angulares (25%)</li>
-                                    <li>• Informe Comparativo Final (25%)</li>
-                                    <li class="text-slate-400 italic">Entregados por Operaciones e IA.</li>
+                                    <li>• Goniómetro (25%, Ops.)</li>
+                                    <li>• Distancia Fija Conocida (25%, Ops.)</li>
+                                    <li>• Dos Mediciones Angulares (25%, Ops.)</li>
+                                    <li>• Informe Comparativo Final (25%, CEO)</li>
+                                    <li class="text-slate-400 italic">3 primeros por Operaciones e IA · 4.º por CEO.</li>
                                 </ul>
                             </div>
                             <div class="bg-black/60 border border-pink-500/40 p-2.5 rounded">
@@ -2364,21 +2549,24 @@ const ui = {
         // Estructura limpia de 3 bloques para los 6 roles de alumno
         const activePhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         let roleDeliverables = targetRole === 'CEO'
-            ? defs.filter(d => ((typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === activePhaseKey)
+            ? defs.filter(d => d.role === 'CEO')
             : defs.filter(d => d.role === targetRole || (targetRole === 'OPERACIONES_IA' && d.role === 'OPERACIONES'));
-        if (!state.user?.admin) {
+        if (!state.user?.admin && targetRole !== 'CEO') {
             roleDeliverables = roleDeliverables.filter(d => !this.isDeliverableLocked(d.key, co));
         }
         const roleDeliverablesHtml = roleDeliverables.length > 0 ? roleDeliverables.map(d => {
             const docObj = docs[d.key];
             const isLocked = this.isDeliverableLocked(d.key, co);
+            const dPhase = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
             const lockLabel = isLocked ? '<span class="text-amber-400 font-bold">[🔒 BLOQUEADO]</span>' : '<span class="text-mars-green font-bold">[🟢 ACTIVO]</span>';
             const statusLabel = docObj?.status === 'DELIVERED_TO_TEACHER'
                 ? '<span class="text-mars-green font-bold">✓ Entregado</span>'
                 : (docObj?.status === 'SUBMITTED_TO_CEO'
                     ? '<span class="text-mars-yellow font-bold">🟡 En Revisión CEO</span>'
-                    : '<span class="text-mars-magenta font-bold">⏳ Pendiente</span>');
-            const deptTag = targetRole === 'CEO' ? `<span class="text-mars-cyan font-mono text-[10px]">[${this.escapeHTML((d.role || '').replace('_', ' '))}]</span> ` : '';
+                    : ((docObj?.status === 'CEO_REVISION' || docObj?.status === 'DEVUELTO_A_TECNICO')
+                        ? '<span class="text-red-400 font-bold">🔴 Subsanar</span>'
+                        : '<span class="text-mars-magenta font-bold">⏳ Pendiente</span>'));
+            const deptTag = targetRole === 'CEO' ? `<span class="text-mars-cyan font-mono text-[10px]">[FASE ${this.escapeHTML(dPhase)}]</span> ` : '';
             const tplUrl = this.getDeliverableTemplateUrl(d.key);
             let tplBadge = '';
             if (tplUrl) {
@@ -2404,55 +2592,55 @@ const ui = {
         switch(targetRole) {
             case 'CEO':
                 roleTitle = 'DIRECCIÓN GENERAL // CEO';
-                roleDesc = 'Visar entregables del equipo en Google Drive, gestionar la Licencia AESA (DOC_14), firmar Contratos Comerciales y enviar Notas de Prensa (DOC_15) al cierre de fase.';
+                roleDesc = 'Visar entregables del equipo en Google Drive, gestionar la Licencia AESA, firmar Contratos Comerciales y entregar tus hitos propios (Prensa/Reportaje/Noticia e Informe Comparativo Final).';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Bandeja de Visado:</strong> En <strong>[👑 Sala de Mando]</strong>, abre los Google Docs de tu equipo, revisa permisos y pulsa <strong>[✓ VISAR Y ENTREGAR AL DOCENTE]</strong>.</li>
+                    <li>[ ] <strong>1. Bandeja de Visado:</strong> En <strong>[🎖️ Sala de Mando]</strong>, abre los Google Docs de tu equipo, revisa permisos y pulsa <strong>[✓ VISAR Y ENTREGAR AL DOCENTE]</strong>.</li>
                     <li>[ ] <strong>2. AESA y Contratos:</strong> Cuando Técnico entregue el <em>Informe Preliminar</em>, tramita la <strong>Licencia AESA (50 €v)</strong>; cuando Finanzas entregue el <em>Presupuesto inicial</em>, firma un <strong>Contrato</strong> en <strong>[🚀 MI STARTUP]</strong>.</li>
-                    <li>[ ] <strong>3. Prensa y Trámites:</strong> Al cierre de fase envía la <strong>Nota de Prensa (DOC_15)</strong> y entra en <strong>[⚖️ Trámites]</strong> para avalar el Eslogan (DOC_11), Actas (DOC_16) o votaciones.</li>
+                    <li>[ ] <strong>3. Entregas propias y Trámites:</strong> Entrega en fecha tu <em>Nota de prensa</em> (F-I), <em>4. Informe Comparativo Final</em> (MAT, F-II), <em>Reportaje</em> (F-III) y <em>Noticia</em> (F-IV), y entra en <strong>[⚖️ Trámites]</strong> para Actas o votaciones.</li>
                 </ul>`;
                 teamChain = `Tus directores (Técnico, Finanzas, Marketing, Operaciones) redactan en Google Drive ➔ Tú revisas y visas ➔ Elevas la entrega al Claustro Docente.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Sanciones y Gobernanza)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Sanciones y Gobernanza)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Expediente AEE:</strong> Cuando un docente registra o retira una sanción, el sistema avisa automáticamente a todo el equipo y archiva el expediente en <strong>[⚖️ Trámites]</strong> (sin necesidad de redactar comunicado).</p>
-                        <p>• <strong>Asamblea y Actas (DOC_16):</strong> En <strong>[⚖️ Trámites]</strong> convoca votaciones, registra las actas de dirección (exclusivo CEO) y avala la propuesta de eslogan ante Coordinación.</p>
+                        <p>• <strong>Asamblea y Actas:</strong> En <strong>[⚖️ Trámites]</strong> convoca votaciones, registra las actas de dirección (exclusivo CEO) y gestiona al Socio Auxiliar.</p>
                         <p>• <strong>Devolución de entregables:</strong> Si un documento no cumple la rúbrica o tiene permisos cerrados, pulsa <strong>[↩ DEVOLVER]</strong> para que el departamento subsane.</p>
                     </div>
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.navigate('dashboard'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Sala de Mando</button>
-                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a 🚀 MI STARTUP</button>
-                    <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites &amp; Slogan</button>
+                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a 🚀 MI STARTUP</button>
+                    <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites</button>
                 `;
                 roleWarning = 'Nunca apruebes un documento sin abrir su enlace de Google Drive para comprobar que está completo y compartido con «Fomento centros de enseñanza (Lector)».';
                 break;
 
             case 'TECNICO':
                 roleTitle = 'DPTO. TÉCNICO // I+D';
-                roleDesc = 'Entregar el Informe Técnico Preliminar (para desbloquear la Licencia AESA) y gestionar todo el ciclo técnico desde tu pestaña ⚙️ Ingeniería (SUPER-MARSKET, Taller y Banco I+D).';
+                roleDesc = 'Entregar el Informe Técnico Preliminar (para desbloquear la Licencia AESA) y gestionar todo el ciclo técnico desde ⚙️ Ingeniería (SUPER-MARSKET, Taller y Banco I+D).';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
                     <li>[ ] <strong>1. Informe Preliminar (Fase I):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong>, sube el enlace del Preliminar para que el CEO pueda pedir la <strong>Licencia de Vuelo AESA</strong>.</li>
-                    <li>[ ] <strong>2. Comprar y montar:</strong> Entra en <strong>[⚙️ Ingeniería] ➔ [🛒 SUPER-MARSKET]</strong>, elige materiales y mándalos a Finanzas. Cuando Operaciones los recepcione, marca las piezas en <strong>[🔧 Taller]</strong> y envía la Hoja de Taller.</li>
-                    <li>[ ] <strong>3. Volar en Banco I+D:</strong> Con la Licencia AESA aprobada, ve a <strong>[⚙️ Ingeniería] ➔ [🧪 Banco I+D]</strong>, anota vinagre (ml), bicarbonato (g) y altura en <strong>milímetros (mm)</strong> (el vídeo de E es opcional).</li>
+                    <li>[ ] <strong>2. Comprar y montar:</strong> Entra en <strong>[⚙️ Ingeniería] ➔ [🛒 SUPER-MARSKET]</strong>, elige materiales y envíalos a Finanzas en 1 clic (sin documento previo). Cuando Operaciones los recepcione, marca las piezas del cohete (BOM &gt; 0 €v) en <strong>[🔧 Taller]</strong> y envía la Hoja de Taller.</li>
+                    <li>[ ] <strong>3. Volar en Banco I+D:</strong> Con la Licencia AESA aprobada y el BOM montado, ve a <strong>[🧪 Banco I+D]</strong>, anota vinagre (ml), bicarbonato (g) y altura en <strong>mm</strong> (el vídeo de E es opcional en diario y necesario para Liga/Medallas).</li>
                 </ul>`;
                 teamChain = `Tú entregas el Preliminar y pides piezas en ⚙️ Ingeniería (SUPER-MARSKET) ➔ Finanzas autoriza el presupuesto ➔ Operaciones recepciona y valida contigo la Hoja de Taller.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Aduana B2B y Pedidos)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Mercado 2.ª Mano y Pedidos)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Mercado Secundario B2B:</strong> Si necesitas vender componentes sobrantes a otra startup (o recuperar capital si bajáis a ≤ 0 €v), usa <strong>[VENDER B2B]</strong> en <strong>⚙️ Ingeniería ➔ Taller</strong> para que Finanzas y Aduana Docente lo validen.</p>
-                        <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, ajusta las cantidades en el carrito de SUPER-MARSKET y reenvía.</p>
+                        <p>• <strong>Mercado Secundario B2B:</strong> Para comprar o vender componentes entre startups (con ficha técnica de compra en Drive y validación docente), usa <strong>[VENDER B2B]</strong> en <strong>Taller</strong> o la pestaña <strong>Mercado B2B</strong>.</p>
+                        <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, vuelve a añadir las piezas ajustadas en <strong>SUPER-MARSKET</strong> y reenvía.</p>
                     </div>
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.navigate('market'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a SUPER-MARSKET</button>
-                    <button type="button" onclick="ui.navigate('tech_workshop'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Taller</button>
-                    <button type="button" onclick="ui.navigate('tech'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Banco I+D</button>
+                    <button type="button" onclick="ui.navigate('tech_workshop'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Taller</button>
+                    <button type="button" onclick="ui.navigate('tech'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Banco I+D</button>
                 `;
-                roleWarning = 'La altura del lanzamiento se registra siempre en milímetros (mm) y el Banco I+D solo se abre tras el Informe Preliminar + Licencia AESA.';
+                roleWarning = 'La altura del lanzamiento se registra siempre en milímetros (mm) y el Banco I+D exige Informe Preliminar, Licencia AESA y piezas montadas en BOM.';
                 break;
 
             case 'FINANZAS':
@@ -2462,106 +2650,111 @@ const ui = {
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
                     <li>[ ] <strong>1. Vigila el Saldo Libre Real:</strong> En <strong>[💰 Finanzas &amp; ECO]</strong>, mira el dinero realmente libre (descontando pedidos ya aprobados en taller).</li>
                     <li>[ ] <strong>2. Autoriza en la Bandeja:</strong> Revisa las solicitudes de I+D, Marketing y B2B directamente en la Bandeja de <strong>[💰 Finanzas &amp; ECO]</strong> antes de aprobar o denegar.</li>
-                    <li>[ ] <strong>3. Entregables de Economía (4×25%):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega <em>Presupuesto inicial</em>, <em>Presupuesto post-prototipo</em>, <em>Ingresos-gastos reales</em> y <em>Estudio de Variaciones</em>.</li>
+                    <li>[ ] <strong>3. Entregables de Economía (4×25%):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega <em>Presupuesto inicial</em>, <em>Presupuesto post-prototipo</em>, <em>Ingresos-gastos reales</em> y <em>Estudio de Variaciones Previsión vs Realidad</em>.</li>
                 </ul>`;
                 teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en Finanzas & ECO ➔ Se descuenta del saldo al ejecutarse.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Patrocinios y Números Rojos)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Patrocinios y Números Rojos)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Patrocinios:</strong> Si la empresa obtiene un patrocinador (Oro, Plata, Bronce), el descuento se aplica automáticamente a los costes operativos.</p>
+                        <p>• <strong>Patrocinios:</strong> Si la empresa obtiene un patrocinador en el Micro-Pitch de Inglés (Oro, Plata, Bronce, Cobre o Colaborador, visibles en <strong>🚀 MI STARTUP</strong>), el abono entra directo en caja.</p>
                         <p>• <strong>Bloqueo en Números Rojos (≤ 0 €v):</strong> Si el saldo cae a 0 €v o entra en negativo por tasas o sanciones, todas las compras, pedidos y tasas quedan congelados hasta recuperar saldo positivo con Contratos, Patrocinios o ventas B2B.</p>
-                        <p>• <strong>Exportación del Libro Mayor:</strong> Puedes copiar o descargar en CSV tus movimientos en €v (sin fórmulas) para elaborar tus cálculos en Google Sheets.</p>
+                        <p>• <strong>Exportación del Libro Mayor:</strong> Puedes copiar o descargar en CSV tus movimientos en €v (con fila TOTAL en blanco) para elaborar tus fórmulas en Google Sheets.</p>
                     </div>
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.navigate('finance'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Finanzas & ECO</button>
-                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
-                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
+                    <button type="button" onclick="ui.navigate('orders'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Seguimiento de Órdenes</button>
+                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
                 `;
                 roleWarning = 'No apruebes pedidos que dejen el Saldo Libre Real en 0 €v o negativo: entrar en «números rojos» (≤ 0 €v) bloquea gastos, pedidos, I+D y campañas hasta recuperar liquidez.';
                 break;
 
             case 'MARKETING':
                 roleTitle = 'DPTO. MARKETING // COMUNICACIÓN';
-                roleDesc = 'Construir la identidad corporativa (DOC_11), contratar packs de publicidad con plan de campaña (DOC_5) y publicar creatividades (DOC_12) en Órbita. y redes.';
+                roleDesc = 'Construir la identidad corporativa (Logo y Eslogan), contratar packs de publicidad, publicar creatividades en Órbita. y entregar tus documentos de Liderazgo y Lengua.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Eslogan y Escudo (DOC_11):</strong> En <strong>[🎨 Marca &amp; MKT]</strong>, copia el modelo DOC_11, pega tu enlace y el del escudo (imagen en Drive) y envíalo al CEO.</li>
-                    <li>[ ] <strong>2. Contrata un pack:</strong> En <strong>[📢 Campañas]</strong>, compara los packs, adjunta tu plan de campaña (DOC_5) y envíalo a Finanzas (no cobra €v hasta que Finanzas apruebe).</li>
-                    <li>[ ] <strong>3. Publica acciones (DOC_12):</strong> Con el pack activo, entra en <strong>[📢 Campañas]</strong> y pulsa <strong>[+ Publicar Acción]</strong> (puedes publicar anuncios en <em>Órbita.</em>) para que el CEO lo valide.</li>
+                    <li>[ ] <strong>1. Logo y Eslogan:</strong> En <strong>[🎨 Marketing] ➔ [🏷️ Identidad]</strong>, sube tu Eslogan (Docs) y Escudo (imagen Drive) al CEO. Aprobarlos suma hasta <strong>+2 pts</strong> en el bloque Marca (IGE). <em>El trabajo con nota 1A. Marca se entrega aparte en Entregables.</em></li>
+                    <li>[ ] <strong>2. Contrata packs y publica:</strong> En <strong>[🎨 Marketing] ➔ [📢 Campañas]</strong>, elige un pack con visto bueno de Finanzas y publica tus acciones promocionales para que el CEO las valide.</li>
+                    <li>[ ] <strong>3. Entregas de nota:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega tus hitos de Liderazgo (<em>1A/1B Marca</em>, <em>Business Model</em>, <em>Canvas</em>) y Lengua (<em>Anuncio publicitario</em> en Fase II y <em>Dossier de Inversores</em> en Fase IV).</li>
                 </ul>`;
-                teamChain = `Tú formulas la creatividad publicitaria ➔ Finanzas aprueba la partida presupuestaria ➔ CEO autoriza la publicación oficial.`;
+                teamChain = `Identidad: Tú propones ➔ CEO avala ➔ Coordinación aprueba · Campañas: Finanzas autoriza el pack ➔ CEO valida cada acción ➔ Claustro califica.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Subsanación de Acciones)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Subsanación y Logotipo)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Subsanación CEO:</strong> Si el CEO devuelve una acción con observaciones, corrige el documento en Drive y pulsa <strong>[✏️ Subsanar Enlace y Reenviar]</strong>.</p>
+                        <p>• <strong>Subsanación CEO:</strong> Si el CEO devuelve una acción con observaciones, corrige el documento en Drive y pulsa <strong>[✏️ Subsanar Enlace y Reenviar al CEO]</strong>.</p>
                         <p>• <strong>Logotipo:</strong> El enlace del escudo debe ser un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.</p>
                     </div>
                 </details>`;
                 roleButtons = `
-                    <button type="button" onclick="ui.navigate('brand'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Marca & MKT</button>
-                    <button type="button" onclick="ui.navigate('campaigns'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Campañas</button>
-                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
+                    <button type="button" onclick="ui.navigate('brand'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Marketing</button>
+                    <button type="button" onclick="ui.navigate('campaigns'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Campañas</button>
+                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
                 `;
-                roleWarning = 'Cada acción publicitaria requiere adjuntar la Ficha Técnica oficial (DOC_12) en Google Drive con acceso «Fomento centros de enseñanza (Lector)» antes de entregarla al CEO.';
+                roleWarning = 'Cada acción publicitaria requiere adjuntar su Ficha Técnica en Google Drive con acceso «Fomento centros de enseñanza (Lector)» antes de entregarla al CEO.';
                 break;
 
             case 'OPERACIONES_IA':
                 roleTitle = 'DPTO. OPERACIONES E IA // TALLER';
-                roleDesc = 'Recepcionar compras en Taller Ensamble, validar la Hoja de Taller (DOC_10) con Técnico, auditar prompts IA y entregar los 4 informes de Matemáticas (Fase II) y la Bitácora 4A/4B.';
+                roleDesc = 'Recepcionar compras en Taller, validar la Hoja de Taller con Técnico, gestionar la Bitácora IA y entregar tus informes de Matemáticas (3 primeros), Diario de Vuelo (F-III) y Bitácora 4A/4B.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Recepción en taller:</strong> En <strong>[📦 Taller Ensamble]</strong>, recepciona pedidos aprobados anotando su precio real en tienda (&gt; 0 €, aunque venga de casa; solo es control docente y no resta €v extra).</li>
-                    <li>[ ] <strong>2. Hoja de Taller (DOC_10):</strong> Revisa el montaje que envía Técnico para guardar el histórico y en <strong>Fase III</strong> elévalo al CEO.</li>
-                    <li>[ ] <strong>3. Prompts IA ≠ Bitácora 4A/4B:</strong> En <strong>[🤖 Bitácora IA]</strong> registra cada prompt puntual (<em>Ficha DOC_4</em>) y audita los del equipo. Las entregas trimestrales <strong>4A/4B</strong> se suben aparte.</li>
-                    <li>[ ] <strong>4. Entregables de Matemáticas (Fase II):</strong> Sube el <em>Goniómetro</em> y los <em>3 informes de altura</em> en <strong>[📤 Entregables &amp; Dossier]</strong>.</li>
+                    <li>[ ] <strong>1. Recepción en taller:</strong> En <strong>[📦 Operaciones] ➔ [📦 Taller y Recepción]</strong>, marca las piezas aprobadas indicando su coste estimado en tienda (&gt; 0 €, incluso material de casa; no resta €v extra) y revisa la Hoja de Taller (en <strong>Fase III</strong> se eleva al CEO).</li>
+                    <li>[ ] <strong>2. Bitácora IA (fichas puntuales):</strong> En <strong>[📦 Operaciones] ➔ [🤖 Bitácora IA]</strong>, registra cada prompt puntual y devuelve al compañero las fichas que estén incompletas o sin permisos.</li>
+                    <li>[ ] <strong>3. Entregables propios:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong>, sube los <em>3 primeros informes de Matemáticas</em> (Fase II), el <em>Diario de Vuelo — Fase III</em> (FyQ) y los cuadernos <em>4A/4B</em> (Liderazgo).</li>
                 </ul>`;
-                teamChain = `Finanzas libera los fondos ➔ Tú recepcionas las piezas físicas y verificas cada iteración del montaje con Técnico ➔ Documentas la IA en Bitácora.`;
+                teamChain = `Finanzas libera los fondos ➔ Tú recepcionas las piezas físicas y verificas cada iteración del montaje con Técnico ➔ Documentas y auditas la IA.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Auditoría de IA y Taller)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Auditoría de IA y Taller)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed">
                         <p>• <strong>Evidencias Éticas de IA:</strong> Documenta siempre en tu Google Doc oficial el prompt, el modelo usado y la comprobación humana; el uso opaco de IA conlleva sanción.</p>
-                        <p>• <strong>Hoja de Taller viva (DOC_10):</strong> Técnico diseña y envía las versiones de configuración del cohete a Taller; tú las validas o devuelves con incidencias para formar el histórico. Cuando el prototipo esté listo en <strong>Fase III</strong>, Operaciones eleva la Hoja definitiva al CEO.</p>
+                        <p>• <strong>Hoja de Taller viva:</strong> Técnico diseña y envía las versiones de configuración del cohete a Taller; tú las validas o devuelves con incidencias para formar el histórico. Cuando el prototipo esté listo en <strong>Fase III</strong>, Operaciones eleva la Hoja definitiva al CEO.</p>
                     </div>
                 </details>`;
                 roleButtons = `
-                    <button type="button" onclick="ui.navigate('cart'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Taller Ensamble</button>
-                    <button type="button" onclick="ui.navigate('ailog'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Bitácora IA</button>
-                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
+                    <button type="button" onclick="ui.navigate('cart'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Taller y Recepción</button>
+                    <button type="button" onclick="ui.navigate('ailog'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Bitácora IA</button>
+                    <button type="button" onclick="ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables</button>
                 `;
                 roleWarning = 'El uso de IA no declarado en Bitácora acarrea sanción disciplinaria docente; documenta en Google Docs el prompt, la herramienta y la respuesta verificada.';
                 break;
 
             default: // AUXILIAR
-                roleTitle = 'OBSERVADOR AUXILIAR // CALIDAD';
-                roleDesc = 'Apoyar operativamente a los departamentos de la empresa, auditar permisos de Google Drive y ejercer derecho a voto propio en las asambleas de socios.';
+                roleTitle = 'SOCIO AUXILIAR // APOYO Y CALIDAD';
+                roleDesc = 'Apoyar operativamente a los departamentos de la empresa, auditar permisos de Google Drive, leer Órbita. y ejercer derecho a voto propio en las asambleas de socios.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Auditoría Drive:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> (pestaña Toda la Startup), abre los enlaces del equipo en incógnito para comprobar el acceso «Fomento centros de enseñanza (Lector)».</li>
+                    <li>[ ] <strong>1. Auditoría Drive:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> (Toda la Startup), abre los enlaces del equipo en incógnito para comprobar el acceso «Fomento centros de enseñanza (Lector)».</li>
                     <li>[ ] <strong>2. Voto Asambleario:</strong> En <strong>[⚖️ Trámites]</strong>, vota con tu propio usuario en las mociones de socios.</li>
                     <li>[ ] <strong>3. Apoyo departamental:</strong> Si Coordinación te vincula a un departamento, heredas todas sus herramientas operativas manteniendo tu PIN y voto propio.</li>
                 </ul>`;
                 teamChain = `Auditas permisos y calidad de enlaces de Drive ➔ Respaldas al departamento asignado en paridad operativa ➔ Desbloqueas votaciones con tu voto personal.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3" open>
-                    <summary class="cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Vinculación Departamental Plena (Cómo funciona)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Vinculación Departamental Plena (Cómo funciona)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Paridad + Voto Propio:</strong> Cuando el CEO solicita tu vinculación y Coordinación la aprueba, heredas todas las funciones del departamento asignado (mostrando <code>AUXILIAR (DPTO)</code> en tu HUD) mientras conservas tu propio PIN y tu voto independiente en <strong>[⚖️ Trámites]</strong>.</p>
+                        <p>• <strong>Paridad + Voto Propio:</strong> Cuando el CEO solicita tu vinculación y Coordinación la aprueba, heredas todas las funciones del departamento asignado (mostrando <code>AUXILIAR (DPTO)</code> en tu cabecera) mientras conservas tu propio PIN y tu voto independiente en <strong>[⚖️ Trámites]</strong>.</p>
                     </div>
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Entregables &amp; Dossier</button>
-                    <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites</button>
+                    <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites</button>
                 `;
                 roleWarning = 'Tu misión esencial es el control de calidad de accesos en Google Drive y el desbloqueo de decisiones asamblearias.';
                 break;
         }
 
+        const coGuide = (!state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const auxLinkedBannerHtml = (state.user?.role === 'AUXILIAR' && coGuide?.auxRoleDept && role !== 'AUXILIAR')
+            ? `<div class="bg-cyan-950/40 border border-mars-cyan/50 p-2.5 rounded text-xs text-cyan-200 font-sans">🤝 <strong>Socio Auxiliar vinculado:</strong> Operas en paridad completa con este departamento y conservas tu voto propio independiente como 6.º socio en <strong>[⚖️ Trámites]</strong>.</div>`
+            : '';
+
         return `
         <div class="space-y-4 font-mono text-xs leading-relaxed text-slate-200">
+            ${auxLinkedBannerHtml}
             <!-- 1. Tarjeta de Misión y Checklist de Entrada (3 Minutos) -->
             <div class="bg-mars-cyan/10 border-l-4 border-mars-cyan p-3.5 bg-slate-950">
                 <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
@@ -2606,7 +2799,7 @@ const ui = {
             <div class="bg-slate-900/80 border border-amber-400/40 p-3.5 text-xs text-slate-300 space-y-1">
                 <p class="text-amber-400 font-bold uppercase text-xs mb-1">⚠️ Aviso Clave:</p>
                 <p>${roleWarning}</p>
-                <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">Recuerda: Prohibido usar nombres reales (política Zero-PII). Todos los documentos deben ir en enlaces de Google Drive con acceso «Fomento centros de enseñanza (Lector)».</p>
+                <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">Recuerda: Prohibido usar nombres reales o datos personales en la app y en Drive. Todos los documentos deben ir en enlaces de Google Drive con acceso «Fomento centros de enseñanza (Lector)».</p>
             </div>
         </div>`;
     },
@@ -2755,8 +2948,8 @@ const ui = {
                 <div class="bg-slate-900 border border-slate-800 p-3 space-y-1.5">
                     <p class="text-mars-cyan font-bold uppercase text-xs mb-1 font-mono">⚡ Reglas Básicas de Operación:</p>
                     <p>1. <strong>Documentos:</strong> Pulsa <strong>[📋 Hacer Copia en Drive]</strong>, rellena tu copia y pega el enlace de <em>tu propio documento</em>.</p>
-                    <p>2. <strong>Privacidad (Zero-PII):</strong> No escribas nombres reales, apellidos ni teléfonos. Opera siempre con tu rol de equipo.</p>
-                    <p>3. <strong>Inteligencia Artificial:</strong> Todo uso de IA debe registrarse en <strong>[🤖 Bitácora IA]</strong>.</p>
+                    <p>2. <strong>Privacidad:</strong> No escribas nombres reales, apellidos ni teléfonos. Opera siempre con tu rol de equipo.</p>
+                    <p>3. <strong>Inteligencia Artificial:</strong> Todo uso de IA debe registrarse desde <strong>el botón superior [🤖 IA]</strong>.</p>
                 </div>
 
                 <!-- Ayuda Plegable Drive (Zero-Friction para Novatos) -->
@@ -3206,7 +3399,8 @@ const ui = {
         if (targetRole === 'OPERACIONES') targetRole = 'OPERACIONES_IA';
         if (targetRole === 'SECRETARIO') targetRole = 'AUXILIAR';
         if (state.user && !state.user.admin && targetRole === 'DOCENTE') {
-            targetRole = (state.user && state.user.role) || 'CEO';
+            const co = state.data?.companies?.[state.user.coId];
+            targetRole = (this.getEffectiveRole && this.getEffectiveRole(co)) || state.user.role || 'CEO';
             if (targetRole === 'OPERACIONES') targetRole = 'OPERACIONES_IA';
             if (targetRole === 'SECRETARIO') targetRole = 'AUXILIAR';
         }
@@ -3266,7 +3460,8 @@ const ui = {
         } else if (state.user && !state.user.admin) {
             rolesList = rolesList.filter(r => r.key !== 'DOCENTE');
             if (initialRole === 'DOCENTE') {
-                initialRole = state.user.role || 'CEO';
+                const co = state.data?.companies?.[state.user.coId];
+                initialRole = (this.getEffectiveRole && this.getEffectiveRole(co)) || state.user.role || 'CEO';
             }
         }
 
@@ -3305,11 +3500,8 @@ const ui = {
             </div>
 
             <div class="pt-2 flex flex-wrap gap-2 justify-between">
-                <button type="button" onclick="ui.closeModal(); sessionStorage.removeItem('hideWelcome'); try { localStorage.removeItem('marsket_hide_welcome_date'); } catch(e){} ui.showWelcomeModal();" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all">
+                <button type="button" onclick="ui.closeModal(); sessionStorage.removeItem('hideWelcome'); try { localStorage.removeItem('marsket_hide_welcome_date'); } catch(e){} ui.showWelcomeModal();" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all">
                     🚀 Abrir Asistente de Bienvenida (Tour)
-                </button>
-                <button type="button" onclick="ui.closeModal();" class="min-h-[44px] bg-slate-800 border border-slate-600 text-white font-bold px-5 py-2 text-xs uppercase tracking-wider hover:bg-white hover:text-black transition-all">
-                    Entendido / Cerrar
                 </button>
             </div>
         </div>`;
@@ -3607,10 +3799,10 @@ const ui = {
             : Boolean(docs.preliminaryReport && docs.preliminaryReport.status === 'DELIVERED_TO_TEACHER');
         const aesaSt = co?.launchLicense?.status || 'SIN_SOLICITAR';
         const aesaUnlockedPending = aesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA' || aesaSt === 'NO_SOLICITADA');
-        const lenPrKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const lenPrKeyMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
         const teacherReturnedKeySet = new Set(teacherReturnedDefs.map(d => d.key));
         const prObj = (co?.pressReleases && typeof co.pressReleases === 'object') ? co.pressReleases : {};
-        const returnedPress = ['I', 'II', 'III', 'IV']
+        const returnedPress = ['I', 'III', 'IV']
             .map(ph => ({ ph, p: prObj[ph], dKey: lenPrKeyMap[ph] }))
             .filter(x => x.p && x.p.status === 'RETURNED' && !teacherReturnedKeySet.has(x.dKey))
             .map(x => x.p);
@@ -3653,7 +3845,11 @@ const ui = {
             ? activePhaseDefs
             : defs.filter(d => (d.role === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && d.role === 'OPERACIONES')) && !this.isDeliverableLocked(d.key, co));
 
-        const pendingDocs = roleDefs
+        const ownActionableDefs = (effectiveRole === 'CEO')
+            ? roleDefs.filter(d => d.role !== 'CEO' || !this.isDeliverableLocked(d.key, co))
+            : roleDefs;
+
+        const pendingDocs = ownActionableDefs
             .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO')
             .sort((a, b) => {
                 const aRet = co?.deliverables?.[a.key]?.returnByTeacher ? 1 : 0;
@@ -3711,13 +3907,25 @@ const ui = {
             } else if (sum.aesaUnlockedPending) {
                 missionLabel = 'Licencia AESA desbloqueada';
                 missionValue = '🚀 Solicita la Licencia de Vuelo AESA';
-                directActionView = 'dashboard';
+                directActionView = 'resolutions';
                 directActionLabel = '⚡ Tramitar AESA ➔';
+            } else if (typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !co?.contracts?.[curPhaseKey]) {
+                dlBadge = null;
+                missionLabel = `Contrato Fase ${curPhaseKey}`;
+                missionValue = `✍️ Ventana abierta: firma el Contrato Comercial de Fase ${curPhaseKey}`;
+                directActionView = 'contracts';
+                directActionLabel = '⚡ Elegir Contrato ➔';
             } else if (nextPending && nextPending.role === 'CEO') {
                 missionLabel = `Entregable propio (CEO)`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
                 directActionView = 'role_deliverables';
                 directActionLabel = `⚡ Entregar ➔`;
+            } else if ((co?.votingMotions || []).some(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['CEO']))) {
+                dlBadge = null;
+                missionLabel = 'Asamblea de Socios';
+                missionValue = '🗳️ Tienes una moción abierta pendiente de tu voto en Trámites';
+                directActionView = 'resolutions';
+                directActionLabel = '⚡ Ir a Votar ➔';
             } else {
                 missionLabel = `Estado del equipo (Fase ${curPhaseKey})`;
                 missionValue = nextPending
@@ -3737,6 +3945,7 @@ const ui = {
                 directActionView = 'resolutions';
                 directActionLabel = '⚡ Ir a Votar ➔';
             } else {
+                dlBadge = null;
                 if (req && req.status === 'PENDIENTE') {
                     missionValue = `⏳ Vinculación a ${this.escapeHTML(req.dept)} solicitada (pendiente docente).`;
                 } else {
@@ -3767,8 +3976,10 @@ const ui = {
                 dlBadge = null;
                 missionLabel = 'Solicitud I+D devuelta';
                 missionValue = '🧪 Revisa la solicitud especial I+D devuelta por CEO';
-                directActionView = 'tech';
+                directActionView = 'market';
                 directActionLabel = '⚡ Ver Solicitudes ➔';
+                var directMarketTab = 'SPECIAL';
+                var directAnchorId = 'tech-special-items-panel';
             } else if (cartCount > 0) {
                 dlBadge = null;
                 missionLabel = `Carrito sin enviar (${cartCount})`;
@@ -3809,10 +4020,12 @@ const ui = {
             const approvedOrders = (co?.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
             const pendingAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
             const canDeliverNextOps = Boolean(nextPending && !(nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO')));
+            const opsDeliverableList = pendingDocs.filter(d => !(d.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO')));
+            const nextOpsDeliverable = opsDeliverableList[0] || null;
             if (isUrgentDeliverable && canDeliverNextOps) {
                 if (nextPending.key === 'hoja_taller_fyq' && hojaPending) {
                     missionLabel = 'Hoja de Taller prioritaria (< 7 días)';
-                    missionValue = '⏰ Verifica el montaje en Taller Ensamble';
+                    missionValue = '⏰ Verifica el montaje en Taller';
                     directActionView = 'cart';
                     directActionLabel = '⚡ Revisar Hoja ➔';
                 } else {
@@ -3824,13 +4037,13 @@ const ui = {
             } else if (hojaPending) {
                 dlBadge = null;
                 missionLabel = 'Hoja de Taller en tu turno';
-                missionValue = '🔧 Verifica el montaje en Taller Ensamble';
+                missionValue = '🔧 Verifica el montaje en Taller';
                 directActionView = 'cart';
                 directActionLabel = '⚡ Revisar Hoja ➔';
             } else if (approvedOrders > 0) {
                 dlBadge = null;
                 missionLabel = `Pedidos aprobados (${approvedOrders})`;
-                missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller Ensamble`;
+                missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller`;
                 directActionView = 'cart';
                 directActionLabel = `⚡ Recepcionar (${approvedOrders}) ➔`;
             } else if (pendingAi > 0) {
@@ -3839,9 +4052,9 @@ const ui = {
                 missionValue = `🤖 Audita ${pendingAi} ficha(s) de uso de IA`;
                 directActionView = 'ailog';
                 directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
-            } else if (canDeliverNextOps) {
-                missionLabel = `Entregable (${nextPending.subject || 'MAT'})`;
-                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
+            } else if (nextOpsDeliverable) {
+                missionLabel = `Entregable (${nextOpsDeliverable.subject || 'MAT'})`;
+                missionValue = this.escapeHTML(nextOpsDeliverable.shortName || nextOpsDeliverable.name);
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
             } else {
@@ -3872,6 +4085,19 @@ const ui = {
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
+            } else if (typeof state !== 'undefined' && typeof state.isCompanyBankrupt === 'function' && state.isCompanyBankrupt(co)) {
+                dlBadge = null;
+                if (pendingB2BSales > 0) {
+                    missionLabel = 'Números Rojos · Recuperar caja';
+                    missionValue = `💰 Aprueba la venta B2B pendiente para recuperar liquidez`;
+                    directActionView = 'finance';
+                    directActionLabel = '⚡ Ver Finanzas ➔';
+                } else {
+                    missionLabel = 'Números Rojos (≤ 0 €v)';
+                    missionValue = '🚨 Saldo en ≤ 0 €v: recupera liquidez antes de autorizar gastos';
+                    directActionView = 'contracts';
+                    directActionLabel = '🤝 Contratos y Patrocinios ➔';
+                }
             } else if (totalFin > 0) {
                 dlBadge = null;
                 missionLabel = `Autorizaciones pendientes (${totalFin})`;
@@ -3900,6 +4126,8 @@ const ui = {
             const hasNewerMktAttempt = mktCamps.some(c => c && c.status !== 'DENEGADO' && Number(c.timestamp || c.updatedAt || 0) >= latestDeniedTs);
             const rejectedPack = deniedCamps.length > 0 && !hasNewerMktAttempt;
             const activeIncomplete = mktCamps.find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
+            const waitingCeoActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'PENDIENTE_CEO'));
+            const waitingCoordActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'VALIDADO_CEO'));
             if (isUrgentDeliverable) {
                 missionLabel = 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
@@ -3907,8 +4135,8 @@ const ui = {
                 directActionLabel = '⚡ Ir a entregar ➔';
             } else if (returnedBrand) {
                 dlBadge = null;
-                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Logo devueltos');
-                missionValue = 'Corrige el Eslogan o Logo y vuelve a enviarlo.';
+                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Escudo devueltos');
+                missionValue = 'Corrige el Eslogan o Escudo y vuelve a enviarlo.';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Subsanar Marca ➔';
             } else if (rejectedAction || rejectedPack) {
@@ -3929,22 +4157,42 @@ const ui = {
                 missionLabel = 'Identidad de Marca';
                 missionValue = '🎨 Envía el Eslogan y Escudo al CEO';
                 directActionView = 'brand';
-                directActionLabel = '⚡ Ir a Marca & MKT ➔';
-            } else if (!nextPending) {
+                directActionLabel = '⚡ Ir a Marketing ➔';
+            } else if (nextPending) {
+                missionLabel = `Entregable Marketing (${nextPending.subject || 'LYE'})`;
+                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Ir a entregar ➔';
+            } else {
                 const waitingPack = mktCamps.some(c => c && c.status === 'PENDIENTE_FINANZAS');
                 const waitingCoordBrand = (brandSt === 'PENDIENTE');
                 const waitingCeoMkt = roleDefs.some(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO') || brandSt === 'PENDIENTE_CEO';
-                if (waitingPack || waitingCoordBrand || waitingCeoMkt) {
+                if (waitingPack || waitingCeoActions || waitingCoordActions || waitingCoordBrand || waitingCeoMkt) {
                     dlBadge = null;
                     missionLabel = 'Esperando validación';
                     missionValue = waitingPack
-                        ? '⏳ Turno de Finanzas en Pack MKT · Adelanta creatividades'
-                        : (waitingCoordBrand
-                            ? '⏳ Turno de Coordinación Docente en Eslogan y Logo'
-                            : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña');
-                    directActionView = waitingPack ? 'campaigns' : 'brand';
-                    directActionLabel = '⚡ Ver Estado ➔';
+                        ? '⏳ Turno de Finanzas en Pack Marketing · Adelanta creatividades'
+                        : (waitingCeoActions
+                            ? '⏳ Turno del CEO en tu acción publicitaria · Prepara tu próxima creatividad'
+                            : (waitingCoordActions
+                                ? '⏳ Turno de Coordinación en tu acción publicitaria · Revisa tus campañas'
+                                : (waitingCoordBrand
+                                    ? '⏳ Turno de Coordinación Docente en Eslogan y Escudo · Prepara tu próxima campaña'
+                                    : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña')));
+                    directActionView = 'campaigns';
+                    directActionLabel = '⚡ Ir a Campañas ➔';
                 }
+            }
+        }
+
+        if (!isUrgentDeliverable && !isUnassignedAux && state.user?.role === 'AUXILIAR' && Boolean(co?.auxRoleDept)) {
+            const openAuxVotes = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR']));
+            if (openAuxVotes.length > 0 && directActionView !== 'resolutions') {
+                dlBadge = null;
+                missionLabel = 'Voto propio (6.º socio)';
+                missionValue = `⚖️ Tienes ${openAuxVotes.length} moción(es) abierta(s) pendiente(s) de tu voto`;
+                directActionView = 'resolutions';
+                directActionLabel = '⚡ Ir a Votar ➔';
             }
         }
 
@@ -3961,24 +4209,44 @@ const ui = {
             dlBadge,
             directActionView,
             directActionLabel,
-            directScope
+            directScope,
+            marketTab: typeof directMarketTab !== 'undefined' ? directMarketTab : null,
+            anchorId: typeof directAnchorId !== 'undefined' ? directAnchorId : null
         };
+    },
+
+    handleCompassHereAction(view, anchorId = '') {
+        const co = (!state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        if (view === 'market' && co && Array.isArray(co.cart) && co.cart.length > 0 && typeof this.modalCheckout === 'function') {
+            this.modalCheckout();
+            return;
+        }
+        const targetEl = (anchorId ? document.getElementById(anchorId) : null)
+            || document.querySelector('#viewport .terminal-border, #viewport h2, #viewport h3');
+        if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            targetEl.classList.add('ring-2', 'ring-mars-cyan');
+            setTimeout(() => targetEl.classList.remove('ring-2', 'ring-mars-cyan'), 1600);
+        }
     },
 
     renderNextStepCompass(co) {
         if (!co || !state.user || state.user.admin || state.user.isVip) return '';
         const step = this.getStudentNextStep(co);
-        const alreadyThere = this.current === step.directActionView;
+        const alreadyThere = (this.current === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab))
+            || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab))
+            || (this.current === 'cart' && this.isOpsHubRole(co) && (this.opsSubTab || 'cart') === step.directActionView)
+            || (this.current === 'brand' && this.isMarketingHubRole(co) && (this.mktSubTab || 'brand') === step.directActionView);
         return `
         <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
             <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1 text-xs font-sans">
                 <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
-                <span class="text-slate-100 font-semibold truncate max-w-full" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
-                ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-[10px] shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
+                <span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
+                ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
             </div>
             ${alreadyThere
-                ? `<span class="shrink-0 w-full sm:w-auto text-center text-[11px] font-mono font-bold text-mars-green uppercase px-2 py-1 border border-mars-green/40 bg-mars-green/10 rounded-sm">✓ Estás aquí</span>`
-                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}');" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
+                ? `<button type="button" onclick="ui.handleCompassHereAction('${this.escapeAttr(step.directActionView)}', '${this.escapeAttr(step.anchorId || '')}')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors">↓ Ir a la tarea</button>`
+                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}'${step.marketTab ? `, { marketTab: '${this.escapeAttr(step.marketTab)}' }` : ''});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
             }
         </div>`;
     },
@@ -4009,7 +4277,7 @@ const ui = {
             const btnSugg = document.getElementById('hud-btn-suggs');
             if (btnSugg) {
                 if (isCoord && pendingCount > 0) {
-                    btnSugg.innerHTML = `<span>📬</span><span class="inline-flex items-center gap-1">Buzón <span class="bg-mars-yellow text-black px-1 py-0.5 rounded text-[10px] font-black animate-pulse">${pendingCount}</span></span>`;
+                    btnSugg.innerHTML = `<span>📬</span><span class="inline-flex items-center gap-1">Buzón <span class="bg-mars-yellow text-black px-1 py-0.5 rounded text-[11px] font-black">${pendingCount}</span></span>`;
                     btnSugg.className = 'min-h-[44px] bg-mars-yellow/20 border-2 border-mars-yellow text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wide hover:bg-mars-yellow hover:text-black transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm shadow-[0_0_10px_rgba(255,200,0,0.35)]';
                     btnSugg.title = `${pendingCount} reporte(s) de mejora o bugs pendientes en Buzón`;
                 } else if (isCoord) {
@@ -4115,7 +4383,17 @@ const ui = {
                     : defs.filter(d => d.role === effectiveRole).map(d => d.key));
 
             if (effectiveRole === 'CEO') {
-                pendingDeliverables = Object.values(co.deliverables || {}).filter(d => d && (d.status === 'SUBMITTED_TO_CEO' || ((d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO') && d.returnByTeacher))).length;
+                const curPhaseKeyBadge = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+                pendingDeliverables = defs.filter(def => {
+                    if (def.role !== 'CEO') return false;
+                    const d = co.deliverables?.[def.key];
+                    const st = d?.status;
+                    if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') return true;
+                    const dPhase = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(def.key) : (def.phase || 'I');
+                    if (dPhase !== curPhaseKeyBadge) return false;
+                    if (typeof this.isDeliverableLocked === 'function' && this.isDeliverableLocked(def.key, co)) return false;
+                    return !d || (st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO');
+                }).length;
             } else if (role === 'AUXILIAR' && !co?.auxRoleDept) {
                 pendingDeliverables = 0;
             } else {
@@ -4157,51 +4435,63 @@ const ui = {
         }
 
         const elCart = document.getElementById('badge-cart');
+        const pendingLogistics = (co.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
+        const pendingHojaTaller = (co.deliverables?.hoja_taller_fyq?.status === 'EN_TALLER_OPERARIO' || co.deliverables?.hoja_taller_fyq?.status === 'CEO_REVISION') ? 1 : 0;
+        const opsCartCount = pendingLogistics + pendingHojaTaller;
+        const pendingAI = (co.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
         if (elCart) {
-            const pendingLogistics = (co.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
-            const pendingHojaTaller = (co.deliverables?.hoja_taller_fyq?.status === 'EN_TALLER_OPERARIO' || co.deliverables?.hoja_taller_fyq?.status === 'CEO_REVISION') ? 1 : 0;
-            const totalCartAlerts = pendingLogistics + pendingHojaTaller;
+            const totalCartAlerts = opsCartCount + pendingAI;
             if (totalCartAlerts > 0) { elCart.innerText = totalCartAlerts; elCart.classList.remove('hidden'); }
             else { elCart.classList.add('hidden'); }
         }
+        const elOpsCart = document.getElementById('badge-ops-cart');
+        if (elOpsCart) {
+            if (opsCartCount > 0) { elOpsCart.innerText = opsCartCount; elOpsCart.classList.remove('hidden'); }
+            else { elOpsCart.classList.add('hidden'); }
+        }
 
+        let pendingBrand = 0;
+        if (effectiveRole === 'MARKETING') {
+            const bSt = co.brandApproval?.status;
+            if (bSt === 'DEVUELTO_CEO' || bSt === 'RECHAZADO') pendingBrand = 1;
+        }
+        let pendingCampaigns = 0;
+        if (effectiveRole === 'MARKETING') {
+            const camps = Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : [];
+            camps.forEach((c, idx) => {
+                if (!c) return;
+                (c.executedActions || []).forEach(a => {
+                    if (a && a.status === 'RECHAZADO_CEO') pendingCampaigns++;
+                });
+                if (c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0)) {
+                    pendingCampaigns++;
+                }
+                if (c.status === 'DENEGADO') {
+                    const hasNewerAttempt = camps.slice(0, idx).some(newer => newer && (newer.status === 'PENDIENTE_FINANZAS' || newer.status === 'ACTIVO'));
+                    if (!hasNewerAttempt) pendingCampaigns++;
+                }
+            });
+        }
         const elBrand = document.getElementById('badge-brand');
         if (elBrand) {
-            let pendingBrand = 0;
-            if (effectiveRole === 'MARKETING') {
-                const bSt = co.brandApproval?.status;
-                if (bSt === 'DEVUELTO_CEO' || bSt === 'RECHAZADO') pendingBrand = 1;
-            }
-            if (pendingBrand > 0) { elBrand.innerText = pendingBrand; elBrand.classList.remove('hidden'); }
+            const totalMktAlerts = pendingBrand + pendingCampaigns;
+            if (totalMktAlerts > 0) { elBrand.innerText = totalMktAlerts; elBrand.classList.remove('hidden'); }
             else { elBrand.classList.add('hidden'); }
+        }
+        const elMktId = document.getElementById('badge-mkt-identity');
+        if (elMktId) {
+            if (pendingBrand > 0) { elMktId.innerText = pendingBrand; elMktId.classList.remove('hidden'); }
+            else { elMktId.classList.add('hidden'); }
         }
 
         const elCampaigns = document.getElementById('badge-campaigns');
         if (elCampaigns) {
-            let pendingCampaigns = 0;
-            if (effectiveRole === 'MARKETING') {
-                const camps = Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : [];
-                camps.forEach((c, idx) => {
-                    if (!c) return;
-                    (c.executedActions || []).forEach(a => {
-                        if (a && a.status === 'RECHAZADO_CEO') pendingCampaigns++;
-                    });
-                    if (c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0)) {
-                        pendingCampaigns++;
-                    }
-                    if (c.status === 'DENEGADO') {
-                        const hasNewerAttempt = camps.slice(0, idx).some(newer => newer && (newer.status === 'PENDIENTE_FINANZAS' || newer.status === 'ACTIVO'));
-                        if (!hasNewerAttempt) pendingCampaigns++;
-                    }
-                });
-            }
             if (pendingCampaigns > 0) { elCampaigns.innerText = pendingCampaigns; elCampaigns.classList.remove('hidden'); }
             else { elCampaigns.classList.add('hidden'); }
         }
 
         const elAILog = document.getElementById('badge-ailog');
         if (elAILog) {
-            const pendingAI = (co.aiPrompts || []).filter(p => p.status === 'PENDIENTE_VALIDACION').length;
             if (pendingAI > 0) { elAILog.innerText = pendingAI; elAILog.classList.remove('hidden'); }
             else { elAILog.classList.add('hidden'); }
         }
@@ -4366,7 +4656,7 @@ const ui = {
                 : null;
             const m = this.getPhaseClockMetrics(studentCo);
             if (studentCo && m.isDanger) {
-                phaseBadge.className = 'font-mono font-black text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-red-950/90 border border-red-400 text-amber-300 whitespace-nowrap shadow-[0_0_10px_rgba(255,0,85,0.45)] animate-pulse';
+                phaseBadge.className = 'font-mono font-black text-[11px] px-2 py-0.5 rounded bg-red-950/90 border border-red-400 text-amber-300 whitespace-nowrap shadow-[0_0_10px_rgba(255,0,85,0.45)]';
                 phaseBadge.innerText = `⚠️ FASE ${m.phaseInfo.key} • ${m.daysRemaining}d`;
                 phaseBadge.title = `¡FASE EN PELIGRO! Quedan ${m.daysRemaining} día(s) y faltan ${m.pendingDeliverablesCount} entregable(s) (${m.phaseInfo.deadline})`;
             } else if (studentCo && m.isAllDoneSafe) {
@@ -4440,10 +4730,10 @@ const ui = {
                 balEl.classList.remove('hidden');
                 const balVal = Number(co.balance) || 0;
                 if (balVal <= 0) {
-                    balEl.className = 'text-red-300 font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-red-950/80 border border-red-500 px-2 py-1 rounded-sm shadow-[0_0_12px_rgba(255,0,0,0.4)] shrink-0 animate-pulse';
+                    balEl.className = 'text-red-300 font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap tabular-nums bg-red-950/80 border border-red-500 px-2 py-1 rounded-sm shadow-[0_0_12px_rgba(255,0,0,0.4)] shrink-0';
                     balEl.innerHTML = `${balVal.toFixed(2)} €v <span class="sm:hidden">🔒</span><span class="hidden sm:inline">(BLOQUEADO)</span>`;
                 } else {
-                    balEl.className = 'text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(0,255,150,0.2)] shrink-0';
+                    balEl.className = 'text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap tabular-nums bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(0,255,150,0.2)] shrink-0';
                     balEl.innerText = `${balVal.toFixed(2)} €v`;
                 }
             }
@@ -4451,9 +4741,11 @@ const ui = {
                 const effRole = this.getEffectiveRole(co);
                 const roleHudLabel = (state.user.role === 'AUXILIAR' && co.auxRoleDept)
                     ? `AUXILIAR (${effRole.replace('_',' ')})`
-                    : state.user.role.replace('_',' ');
-                const entityInfo = `${co.name.toUpperCase()} · ${roleHudLabel}`;
-                infoEl.innerText = entityInfo;
+                    : (state.user.role === 'AUXILIAR'
+                        ? (co.auxRoleRequest?.status === 'PENDIENTE' ? 'AUXILIAR · PENDIENTE' : 'AUXILIAR · APOYO GENERAL')
+                        : state.user.role.replace('_',' '));
+                infoEl.className = 'inline-flex items-center gap-1 min-w-0 max-w-full text-xs font-bold text-slate-100 uppercase';
+                infoEl.innerHTML = `<span class="truncate">${this.escapeHTML(co.name.toUpperCase())}</span><span class="shrink-0 text-mars-cyan"> · ${this.escapeHTML(roleHudLabel)}</span>`;
                 infoEl.title = `Startup: ${co.name.toUpperCase()} · Puesto: ${roleHudLabel}`;
             }
             if (sandboxBadgeEl) {
@@ -4501,22 +4793,22 @@ const ui = {
 
         if(cloudEl) {
             if(state.isSyncing) {
-                cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-cyan text-mars-cyan bg-mars-cyan/10 animate-pulse whitespace-nowrap';
+                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-cyan text-mars-cyan bg-mars-cyan/10 whitespace-nowrap';
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚡</span><span class="hidden sm:inline">☁️ Guardando...</span>';
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
             } else if(state._hasUnsyncedChanges) {
-                cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap';
+                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap';
                 cloudEl.innerHTML = '<span class="inline sm:hidden">⚠️ Reint.</span><span class="hidden sm:inline">⚠️ Sin subir (Reintentar)</span>';
                 cloudEl.setAttribute('title', 'Hay cambios locales pendientes de subir al servidor. Pulsa para reintentar ahora');
                 cloudEl.onclick = () => { if (typeof state !== 'undefined' && typeof state.pushToCloud === 'function') state.pushToCloud(false); };
             } else if(state.isCloudOnline) {
-                cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap';
+                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap';
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span>';
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
             } else {
-                cloudEl.className = 'text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap';
+                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap';
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚠️</span><span class="hidden sm:inline">☁️ Sin red</span>';
                 cloudEl.setAttribute('title', 'Sin conexión confirmada con el servidor. Pulsa para reintentar ahora');
                 cloudEl.onclick = async () => {
@@ -4719,12 +5011,20 @@ const ui = {
             currentAllowed = ['admin', 'market', 'dossier', 'news'];
             if (!currentAllowed.includes(this.current)) this.current = 'admin';
         } else {
+            const effectiveRole = this.getEffectiveRole(co) || role;
             const auxDept = (role === 'AUXILIAR') ? co?.auxRoleDept : null;
-            const effectiveRole = (role === 'AUXILIAR' && auxDept) ? auxDept : role;
             const allowed = (roleAllowedMap[effectiveRole] || ['dashboard', 'contracts', 'orders', 'finance', 'dossier', 'resolutions', 'role_deliverables', 'news']).concat(['company']);
             if (this.isTechEngineeringRole(co) && ['market', 'tech_workshop', 'tech'].includes(this.current)) {
                 this.engineeringSubTab = this.current;
                 this.current = 'engineering';
+            }
+            if (this.isOpsHubRole(co) && this.current === 'ailog') {
+                this.opsSubTab = 'ailog';
+                this.current = 'cart';
+            }
+            if (this.isMarketingHubRole(co) && this.current === 'campaigns') {
+                this.mktSubTab = 'campaigns';
+                this.current = 'brand';
             }
             if (!allowed.includes(this.current)) {
                 const landingByRole = {
@@ -4739,7 +5039,9 @@ const ui = {
                 this.current = (role === 'AUXILIAR' ? (landingByRole[auxDept] || 'dashboard') : landingByRole[role]) || 'dashboard';
             }
             if (this.current === 'engineering' && !['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)) {
-                this.engineeringSubTab = 'tech_workshop';
+                this.engineeringSubTab = (typeof this.getDefaultEngineeringSubTab === 'function')
+                    ? this.getDefaultEngineeringSubTab(co)
+                    : 'tech_workshop';
             }
         }
         
@@ -4757,13 +5059,13 @@ const ui = {
                 case 'role_deliverables': vp.innerHTML = topContext; this.viewRoleDeliverables(vp); break;
                 case 'news': vp.innerHTML = topContext; this.viewNewsBoard(vp); break;
                 case 'market': vp.innerHTML = topContext; this.viewMarket(vp); break;
-                case 'cart': vp.innerHTML = topContext; this.viewCart(vp); break;
+                case 'cart': vp.innerHTML = topContext; this.isOpsHubRole(co) ? this.viewOpsHub(vp) : this.viewCart(vp); break;
                 case 'orders': vp.innerHTML = topContext; this.viewOrders(vp); break;
                 case 'finance': vp.innerHTML = topContext; this.viewFinance(vp); break;
                 case 'engineering': vp.innerHTML = topContext; this.viewEngineering(vp); break;
                 case 'admin': this.viewAdmin(vp); break;
                 case 'dossier': vp.innerHTML = topContext; this.viewDossier(vp); break;
-                case 'brand': vp.innerHTML = topContext; this.viewBrand(vp); break;
+                case 'brand': vp.innerHTML = topContext; this.isMarketingHubRole(co) ? this.viewMarketingHub(vp) : this.viewBrand(vp); break;
                 case 'campaigns': vp.innerHTML = topContext; this.viewCampaigns(vp); break;
                 case 'tech_workshop': vp.innerHTML = topContext; this.viewTechWorkshop(vp); break;
                 case 'ailog': vp.innerHTML = topContext; this.viewAILog(vp); break;
@@ -4900,7 +5202,7 @@ const ui = {
             } else if (isPendingCeo) {
                 st = { text: "🟡 EN REVISIÓN DEL CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" };
             } else if (isReturned) {
-                st = { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black animate-pulse" };
+                st = { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" };
             } else {
                 st = this.getDeadlineStatus(dateStr, isDelivered);
             }
@@ -5026,7 +5328,7 @@ const ui = {
             const isTeacher = !!item.returnByTeacher;
             statusBadgeHtml = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA CEO'}]</span>`;
         } else if (isResubmitted) {
-            statusBadgeHtml = `<span class="bg-mars-cyan/25 text-mars-cyan border border-mars-cyan px-2 py-0.5 text-[10px] font-black uppercase shrink-0 animate-pulse">[🔄 SUBSANADO POR CEO · REVISAR]</span>`;
+            statusBadgeHtml = `<span class="bg-mars-cyan/25 text-mars-cyan border border-mars-cyan px-2 py-0.5 text-xs font-black uppercase shrink-0">[🔄 SUBSANADO POR CEO · REVISAR]</span>`;
         } else {
             statusBadgeHtml = `<span class="bg-mars-green/20 text-mars-green border border-mars-green px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[✓ ENTREGADO A DOCENTE]</span>`;
         }
@@ -5060,7 +5362,7 @@ const ui = {
   ${teacherSubsanarBtn}
 </div>`;
         } else {
-            actionHtml = `<div class="flex items-center gap-2 flex-wrap w-full">${statusBadgeHtml}<span class="text-xs text-amber-500/80 font-mono italic">[Contenido legacy no accesible por directiva RGPD]</span>${teacherSubsanarBtn}</div>`;
+            actionHtml = `<div class="flex items-center gap-2 flex-wrap w-full">${statusBadgeHtml}<span class="text-xs text-amber-500/80 font-mono italic">Sin enlace de Google Drive adjunto</span>${teacherSubsanarBtn}</div>`;
         }
 
         const dateStr = item.updatedAt || item.date || '';
@@ -5455,8 +5757,8 @@ const ui = {
             this._pendingConfirmCancelFn = null;
             const body = `<p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Aún no has abierto el enlace de Google Drive de este documento en esta sesión. Ábrelo para revisarlo o confirma si ya lo leíste en otra pestaña.</p>`;
             const actions = `
-                ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(cleanUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all">📄 Abrir en Drive ↗</a>` : ''}
-                <button type="button" onclick="ui.executeConfirmAction()" class="min-h-[44px] bg-mars-cyan text-black hover:bg-white border border-mars-cyan px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all">${this.escapeHTML(actionLabel)}</button>
+                ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(cleanUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-mars-cyan text-black hover:bg-white border border-mars-cyan px-5 py-2.5 text-xs font-black uppercase tracking-wider shadow-[0_0_10px_rgba(0,240,255,0.3)] transition-all">📄 Abrir en Drive ↗</a>` : ''}
+                <button type="button" onclick="ui.executeConfirmAction()" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-white px-4 py-2.5 text-xs font-bold uppercase tracking-widest transition-all">${this.escapeHTML(actionLabel)}</button>
             `;
             this.showModal('📄 Confirmar Revisión del Documento', body, actions);
             return;
@@ -5524,7 +5826,7 @@ const ui = {
             : (isPendingCeo
                 ? { text: "🟡 EN REVISIÓN CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" }
                 : (isReturned
-                    ? { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black animate-pulse" }
+                    ? { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" }
                     : this.getDeadlineStatus(dlDate, !!(doc && doc.driveUrl))));
         const lockBadge = this.getDeliverableLockBadgeHtml(docKey, co, doc);
         const templateBtn = this.renderDocTemplateBtn(docKey, '📄 Ver Plantilla Docente');
@@ -5549,15 +5851,16 @@ const ui = {
         if (doc) {
             const dateStr = item.updatedAt || item.date || '';
             const status = item.status || 'DELIVERED_TO_TEACHER';
+            const isDrawerReturned = (status === 'CEO_REVISION' || status === 'DEVUELTO_A_TECNICO');
             let pipelineLabel = '';
             if (status === 'SUBMITTED_TO_CEO') pipelineLabel = '<span class="text-mars-yellow font-bold uppercase text-xs">[PENDIENTE SUPERVISIÓN CEO]</span>';
-            else if (status === 'CEO_REVISION') {
+            else if (isDrawerReturned) {
                 const isTeacher = !!item.returnByTeacher;
                 pipelineLabel = `<span class="text-mars-magenta font-bold uppercase text-xs">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA POR CEO'}]</span>`;
             }
             else pipelineLabel = '<span class="text-mars-green font-bold uppercase text-xs">[✓ ENTREGADO A DOCENTE]</span>';
 
-            const safeDrawerReturnUrl = (status === 'CEO_REVISION' && item.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.returnDriveUrl)))
+            const safeDrawerReturnUrl = (isDrawerReturned && item.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.returnDriveUrl)))
                 ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.returnDriveUrl) : encodeURI(item.returnDriveUrl).replace(/"/g, '&quot;'))
                 : '';
 
@@ -5573,7 +5876,7 @@ const ui = {
                         ${pipelineLabel}
                         <span class="text-slate-400 text-xs font-mono">(${this.escapeHTML(String(dateStr).slice(0, 10))})</span>
                     </div>
-                    ${status === 'CEO_REVISION' && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? `Claustro Docente · ${this.escapeHTML(item.returnByTeacherRole || '')}` : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
+                    ${isDrawerReturned && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? `Claustro Docente · ${this.escapeHTML(item.returnByTeacherRole || '')}` : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
                     <div class="mt-2 flex items-center gap-2 flex-wrap">
                         <a href="${safeHref}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-950/40 text-blue-400 border border-blue-500/30 rounded hover:bg-blue-900/50 transition-colors">
                             <span>Abrir ${tipoDoc} ↗</span>
@@ -5582,7 +5885,7 @@ const ui = {
                         ${(state.user && this.getEffectiveRole(co) === 'CEO' && status === 'SUBMITTED_TO_CEO') ? `
                             <button type="button" onclick="ui.approveDeliverableByCEO('${docKey}'); ui.closeDrawer()" class="min-h-[44px] px-4 py-2 text-xs bg-mars-green text-black font-black uppercase hover:bg-white transition-all">Aprobar CEO</button>
                             <button type="button" onclick="ui.modalCeoReturnDeliverable('${docKey}'); ui.closeDrawer()" class="min-h-[44px] px-4 py-2 text-xs bg-red-700 text-white font-black uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
-                        ` : ((state.user && this.getEffectiveRole(co) === 'CEO' && status === 'CEO_REVISION' && item.returnByTeacher) ? `
+                        ` : ((state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `
                             <button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>
                         ` : '')}
                     </div>
@@ -5590,10 +5893,10 @@ const ui = {
             } else {
                 deliveryStatusHtml = `
                     <div class="flex items-center gap-2 mb-1">${pipelineLabel} <span class="text-slate-400 text-xs font-mono">(${this.escapeHTML(String(dateStr).slice(0, 10))})</span></div>
-                    ${status === 'CEO_REVISION' && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
+                    ${isDrawerReturned && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
                     <div class="mt-1 flex items-center gap-2 flex-wrap">
-                        <span class="text-xs text-amber-500/80 font-mono italic">[Contenido legacy no accesible por directiva RGPD]</span>
-                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && status === 'CEO_REVISION' && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>` : ''}
+                        <span class="text-xs text-amber-300/90 font-sans italic">Este documento aún no tiene enlace de Google Drive registrado o requiere actualizar su enlace oficial.</span>
+                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>` : ''}
                     </div>
                 `;
             }
@@ -5646,19 +5949,19 @@ const ui = {
         if (!ord) return;
 
         const itemsHtml = isMkt
-            ? `<li class="py-1 text-mars-magenta font-bold">Campaña Publicitaria: ${this.escapeHTML(ord.packName)} (${this.escapeHTML(ord.packType)})</li>`
-            : (ord.items || []).map(i => `<li class="flex justify-between py-1 border-b border-slate-800/80 last:border-0"><span>${i.qty}x ${this.escapeHTML(i.name)} <span class="text-slate-400">(${this.escapeHTML(i.id)})</span></span><span class="text-mars-yellow font-bold">${(i.price * i.qty).toFixed(2)} €v</span></li>`).join('');
+            ? `<li class="py-1 text-mars-magenta font-bold">Campaña Publicitaria: ${this.escapeHTML(ord.packageName || ord.packName || ord.title || ord.type || 'Campaña')} (${this.escapeHTML(ord.packageTier || ord.packType || 'Marketing')})</li>`
+            : (ord.items || []).map(i => `<li class="flex justify-between gap-2 py-1 border-b border-slate-800/80 last:border-0"><span class="min-w-0 break-words">${i.qty}x ${this.escapeHTML(i.name)} <span class="text-slate-400">(${this.escapeHTML(i.id)})</span></span><span class="text-mars-yellow font-bold shrink-0 whitespace-nowrap tabular-nums">${(i.price * i.qty).toFixed(2)} €v</span></li>`).join('');
 
         const bodyHtml = `
             <div class="space-y-3">
-                <div class="flex justify-between items-center bg-slate-900 border border-slate-700 p-3">
-                    <div>
+                <div class="flex justify-between items-center bg-slate-900 border border-slate-700 p-3 gap-2">
+                    <div class="min-w-0">
                         <span class="text-white font-orbitron font-black text-sm block">${this.escapeHTML(ord.id)}</span>
                         <span class="text-slate-300 text-xs uppercase">${this.escapeHTML(ord.date || '')}</span>
                     </div>
-                    <div class="text-right">
-                        <span class="text-mars-yellow font-orbitron font-black text-base block">-${Number(ord.total || ord.price || 0).toFixed(2)} €v</span>
-                        <span class="text-xs font-bold uppercase text-mars-cyan">[${this.escapeHTML((ord.status || '').replace('_',' '))}]</span>
+                    <div class="text-right shrink-0">
+                        <span class="text-mars-yellow font-orbitron font-black text-base block whitespace-nowrap tabular-nums">-${Number(ord.total || ord.price || 0).toFixed(2)} €v</span>
+                        <span class="text-xs font-bold uppercase text-mars-cyan">[${this.escapeHTML(this.formatOrderStatusLabel ? this.formatOrderStatusLabel(ord.status) : (ord.status || '').replace(/_/g,' '))}]</span>
                     </div>
                 </div>
                 <div class="bg-black/70 border border-slate-800 p-3">
@@ -5666,11 +5969,15 @@ const ui = {
                     <ul class="space-y-1 text-xs">${itemsHtml}</ul>
                 </div>
                 <div class="bg-slate-900 border border-slate-800 p-3">
-                    <p class="text-mars-yellow font-bold uppercase text-xs mb-1">Informe Técnico de Especificación</p>
-                    ${(ord.driveUrl && GOOGLE_DRIVE_REGEX.test(ord.driveUrl))
-                        ? `<a href="${encodeURI(ord.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Informe Técnico en Docs ↗</span></a>`
-                        : `<span class="text-xs text-amber-500/80 font-mono italic">[Memoria técnica legacy archivada por protocolo RGPD]</span>`
-                    }
+                    <p class="text-mars-yellow font-bold uppercase text-xs mb-1">Justificación / Documento</p>
+                    ${(() => {
+                        const safeOrdHref = (ord.driveUrl && GOOGLE_DRIVE_REGEX.test(ord.driveUrl))
+                            ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(ord.driveUrl) : encodeURI(ord.driveUrl).replace(/"/g, '&quot;'))
+                            : '';
+                        return safeOrdHref
+                            ? `<a href="${safeOrdHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>${isMkt ? 'Abrir Brief / Dossier ROI en Docs ↗' : 'Abrir Informe Técnico en Docs ↗'}</span></a>`
+                            : `<span class="text-xs text-slate-300 font-mono">${isMkt ? 'Sin documento Drive adjunto' : ((ord.type !== 'B2B_BUY_REQUEST' && !ord.offerId) ? 'Pedido directo a Finanzas (sin documento adjunto)' : '[Documento de orden no adjuntado]')}</span>`;
+                    })()}
                     ${(state.user && state.user.admin && ord.realStore) ? `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio Real: ${this.escapeHTML(ord.realStore)} | Coste Físico: ${Number(ord.realCost || 0).toFixed(2)} €</p>` : (ord.realStore ? `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio: ${this.escapeHTML(ord.realStore)}</p>` : '')}
                 </div>
             </div>
@@ -5688,7 +5995,7 @@ const ui = {
             const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
             const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
             const rBtn = hasStruct
-                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeAttr(safeCid)}', '${this.escapeAttr(sub)}', '${this.escapeAttr(c.id)}')" class="min-h-[36px] px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeAttr(safeCid)}', '${this.escapeAttr(sub)}', '${this.escapeAttr(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
                 : '';
             return `
             <div class="flex justify-between items-center text-xs uppercase border-b border-slate-800/80 pb-1.5 gap-2">
@@ -5716,7 +6023,7 @@ const ui = {
                     <p class="text-mars-yellow font-bold uppercase text-xs mb-1">Dossier / Justificación ROI</p>
                     ${(camp.driveUrl && GOOGLE_DRIVE_REGEX.test(camp.driveUrl) && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(camp.driveUrl)))
                         ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(camp.driveUrl) : encodeURI(camp.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                        : `<span class="text-xs text-amber-500/80 font-mono italic">[Justificación ROI legacy archivada por protocolo RGPD]</span>`
+                        : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
                     }
                 </div>
             </div>`;
@@ -5739,7 +6046,7 @@ const ui = {
         
         if(elTitle) elTitle.innerText = title; 
         if(elBody) elBody.innerHTML = body; 
-        if(elActions) elActions.innerHTML = actions + `<button type="button" onclick="ui.closeModal()" class="bg-slate-800 text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-slate-700 transition-all shadow-md border border-slate-600 min-h-[44px]">Cerrar</button>`; 
+        if(elActions) elActions.innerHTML = actions + `<button type="button" onclick="ui.closeModal()" class="w-full sm:w-auto bg-slate-800 text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-slate-700 transition-all shadow-md border border-slate-600 min-h-[44px]">Cerrar</button>`; 
         if(elOverlay) {
             elOverlay.classList.remove('hidden');
             setTimeout(() => {
@@ -5860,7 +6167,7 @@ const ui = {
         const cm = co.cardMetrics || {
             ige: 0,
             tier: 1,
-            bars: { CEO: 35, TEC: 35, FIN: 35, OPS: 35, MKT: 35 },
+            bars: { CEO: 30, TEC: 30, FIN: 30, OPS: 30, MKT: 30 },
             bestE: Number(co.bestE || 0),
             maxHeightMm: Number(co.maxHeight || 0),
             medalsCount: Number(co.medalsCount || 0),
@@ -5877,16 +6184,16 @@ const ui = {
         const rawLogo = hasApprovedLogo ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : logoApp;
         const coLogoSrc = (rawLogo && !/^https?:|^data:|^blob:/i.test(rawLogo) && prefix) ? (prefix + rawLogo.replace(/^\/+/, '')) : rawLogo;
 
-        const hasApprovedSlogan = co.slogan && (!co.brandApproval || co.brandApproval.status === 'APROBADO');
+        const hasApprovedSlogan = Boolean(co && typeof co.slogan === 'string' && co.slogan.trim());
         const sloganText = hasApprovedSlogan ? co.slogan : 'MARS-KET 2.0 · AEROSPACE';
         const mCount = Number(cm.medalsCount ?? co.medalsCount ?? 0);
         const mTotal = Number(cm.activeMedalsTotal || 32);
 
         if (!isBack) {
-            const bars = cm.bars || { CEO: 35, TEC: 35, FIN: 35, OPS: 35, MKT: 35 };
+            const bars = cm.bars || { CEO: 30, TEC: 30, FIN: 30, OPS: 30, MKT: 30 };
             const roleOrder = ['CEO', 'TEC', 'FIN', 'OPS', 'MKT'];
             const barsHtml = roleOrder.map(rk => {
-                const val = Math.min(99, Math.max(0, Math.round(Number(bars[rk] ?? 35))));
+                const val = Math.min(99, Math.max(0, Math.round(Number(bars[rk] ?? 30))));
                 const bMeta = (typeof gamification !== 'undefined' && gamification.getBarColorMeta)
                     ? gamification.getBarColorMeta(val)
                     : { color: '#00f0ff' };
@@ -5914,7 +6221,7 @@ const ui = {
                     <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
                 </div>
                 <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Number(cm.igePublic ?? cm.ige ?? 0).toFixed(1)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
                     <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
                 <div style="position:absolute;top:39.2%;left:16.5%;right:16.5%;height:4.2%;display:flex;align-items:center;justify-content:center;text-align:center;">
@@ -6003,7 +6310,7 @@ const ui = {
         this._cardModalAllowBack = canSeeBack;
         this._cardModalFlipped = false;
 
-        const frontHtml = this._buildCompanyCardFaceHtml(co, false, '', false);
+        const frontHtml = this._buildCompanyCardFaceHtml(co, false, '', canSeeBack);
         const backHtml = canSeeBack ? this._buildCompanyCardFaceHtml(co, true, '', true) : '';
         const blocked = (isOwnOrAdmin && co.cardMetrics?.blockedByDept) ? co.cardMetrics.blockedByDept : null;
         const radarList = (isOwnOrAdmin && Array.isArray(co.achievementsRadar)) ? co.achievementsRadar.filter(r => r && r.near) : [];
@@ -6079,7 +6386,7 @@ const ui = {
         const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
         if (!isOwnOrAdmin) return this.notify("Solo puedes descargar el PDF de tu propia startup.", "error");
         const origin = new URL('.', window.location.href).href;
-        const frontHtml = this._buildCompanyCardFaceHtml(co, false, origin, false);
+        const frontHtml = this._buildCompanyCardFaceHtml(co, false, origin, true);
         const backHtml = this._buildCompanyCardFaceHtml(co, true, origin, true);
         const w = window.open('', '_blank', 'width=1100,height=780');
         if (!w) return this.notify("El navegador bloqueó la ventana de impresión. Permite ventanas emergentes.", "warning");
@@ -6115,8 +6422,8 @@ const ui = {
         const cls = info.deltaPct > 0
             ? 'bg-rose-950/70 border-rose-500/60 text-rose-200 hover:border-rose-300'
             : (info.deltaPct < 0 ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200 hover:border-emerald-300' : 'bg-slate-900 border-amber-400/50 text-amber-200 hover:border-amber-300');
-        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors whitespace-nowrap ${cls}">
-            🛢️ Brent ${sign}${info.deltaPct.toFixed(1)}% · L/X/V · 🔒 72h
+        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors sm:whitespace-nowrap text-left leading-snug ${cls}">
+            🛢️ Brent ${sign}${info.deltaPct.toFixed(1)}%<span class="hidden sm:inline"> · L/X/V</span> · 🔒 72h
         </button>`;
     },
 

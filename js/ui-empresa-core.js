@@ -908,24 +908,32 @@ Object.assign(ui, {
             return { def: d, dlTs, isUrgent, urgentReason };
         });
 
-        const pendingSpecialItemsCount = (co.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO').length;
-        const pendingSpecialItems = (co.specialItemRequests || []).filter(r => r.status === 'PENDIENTE_CEO');
-        const totalTrayPendingItems = submittedCeoDefs.length + teacherReturnedDefs.length + pendingMktActionsList.length + (pendingSlogan ? 1 : 0) + pendingSpecialItems.length;
+        const pendingSpecialItems = (co.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO');
+        const pendingSpecialItemsCount = pendingSpecialItems.length;
+        const lenPrKeyMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
+        const teacherReturnedKeySet = new Set(teacherReturnedDefs.map(d => d.key));
+        const returnedPressList = ['I', 'III', 'IV']
+            .map(ph => ({ ph, p: co.pressReleases?.[ph], dKey: lenPrKeyMap[ph] }))
+            .filter(x => x.p && x.p.status === 'RETURNED' && !teacherReturnedKeySet.has(x.dKey));
+        const totalTrayPendingItems = submittedCeoDefs.length + teacherReturnedDefs.length + returnedPressList.length + pendingMktActionsList.length + (pendingSlogan ? 1 : 0) + pendingSpecialItems.length;
         const totalPendingCeoItems = totalTrayPendingItems;
-        const urgentCount = teacherReturnedDefs.length + (isSloganUrgent ? 1 : 0) + (isMktUrgent ? pendingMktActionsList.length : 0) + classifiedCeoDefs.filter(x => x.isUrgent).length;
+        const urgentCount = teacherReturnedDefs.length + returnedPressList.length + (isSloganUrgent ? 1 : 0) + (isMktUrgent ? pendingMktActionsList.length : 0) + (isPhaseClosingSoon ? pendingSpecialItems.length : 0) + classifiedCeoDefs.filter(x => x.isUrgent).length;
         const activeTrayFilter = (this.ceoTrayFilter === 'URGENT') ? 'URGENT' : 'ALL';
 
         const visibleSlogan = (activeTrayFilter === 'ALL' || isSloganUrgent) ? pendingSlogan : null;
         const visibleMktActions = (activeTrayFilter === 'ALL') ? pendingMktActionsList : (isMktUrgent ? pendingMktActionsList : []);
         const visibleTeacherReturnedDefs = teacherReturnedDefs;
+        const visibleReturnedPress = returnedPressList;
         const visibleCeoDefs = (activeTrayFilter === 'URGENT') ? classifiedCeoDefs.filter(x => x.isUrgent) : classifiedCeoDefs;
-        const visibleSpecialItems = (activeTrayFilter === 'ALL') ? pendingSpecialItems : [];
-        const visibleTotalCount = visibleTeacherReturnedDefs.length + (visibleSlogan ? 1 : 0) + visibleMktActions.length + visibleCeoDefs.length + visibleSpecialItems.length;
+        const visibleSpecialItems = (activeTrayFilter === 'ALL' || isPhaseClosingSoon) ? pendingSpecialItems : [];
+        const visibleGradesCount = visibleTeacherReturnedDefs.length + visibleReturnedPress.length + visibleCeoDefs.length;
+        const visibleInternalCount = (visibleSlogan ? 1 : 0) + visibleMktActions.length + visibleSpecialItems.length;
+        const visibleTotalCount = visibleGradesCount + visibleInternalCount;
 
         let ceoTrayHtml = '';
         if (isCEO) {
             ceoTrayHtml = `
-            <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow shadow-[0_0_15px_rgba(255,204,0,0.15)]">
+            <div id="ceo-executive-tray" class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow shadow-[0_0_15px_rgba(255,204,0,0.15)]">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3 mb-4">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2 mb-1 flex-wrap">
@@ -952,6 +960,12 @@ Object.assign(ui, {
                         </button>
                     </div>
                 ` : ''}
+                ${(activeTrayFilter === 'URGENT' && totalTrayPendingItems > visibleTotalCount && visibleTotalCount > 0) ? `
+                    <div class="mb-3 px-3 py-2 bg-slate-900/80 border border-slate-700 rounded flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-300">
+                        <span>Mostrando ${visibleTotalCount} urgente(s) · Hay ${totalTrayPendingItems - visibleTotalCount} trámite(s) ordinario(s) en «Todos».</span>
+                        <button type="button" onclick="ui.setCeoTrayFilter('ALL')" class="min-h-[44px] px-2.5 text-mars-yellow hover:underline font-bold">Ver todos (${totalTrayPendingItems})</button>
+                    </div>
+                ` : ''}
                 ${totalTrayPendingItems === 0 ? `
                     <div class="p-5 bg-slate-900/60 border border-slate-800 text-center rounded space-y-2.5">
                         ${clockMetrics.phaseDeliveredCount >= clockMetrics.phaseTotalCount && clockMetrics.phaseTotalCount > 0 ? `
@@ -969,7 +983,9 @@ Object.assign(ui, {
                             const aesaUnlocked = this.isLaunchLicenseUnlocked ? this.isLaunchLicenseUnlocked(co) : false;
                             const aesaSt = co.launchLicense?.status || 'SIN_SOLICITAR';
                             const aesaNeedsCeo = aesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA');
-                            const canChooseContract = (clockMetrics.phaseInfo.key !== 'I') || (typeof this.isBudgetInitialDelivered === 'function' ? this.isBudgetInitialDelivered(co) : (co.deliverables?.budgetInitial?.status === 'DELIVERED_TO_TEACHER'));
+                            const canChooseContract = (typeof state.isContractSelectionWindowOpen === 'function')
+                                ? state.isContractSelectionWindowOpen(clockMetrics.phaseInfo.key, co)
+                                : ((clockMetrics.phaseInfo.key !== 'I') || (typeof this.isBudgetInitialDelivered === 'function' ? this.isBudgetInitialDelivered(co) : false));
                             if (aesaNeedsCeo) {
                                 return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded">🚀 Siguiente acción: ${aesaSt === 'DENEGADA' ? 'Subsanar' : 'Tramitar'} Licencia de Vuelo AESA ➔</button></div>`;
                             } else if (openMotions > 0) {
@@ -979,11 +995,6 @@ Object.assign(ui, {
                             }
                             return '';
                         })()}
-                        ${pendingSpecialItemsCount > 0 ? `
-                            <div class="pt-1">
-                                <p class="text-xs font-mono text-mars-magenta font-bold">🔬 Tienes ${pendingSpecialItemsCount} solicitud(es) de material especial I+D pendiente(s) en el panel inferior.</p>
-                            </div>
-                        ` : ''}
                     </div>
                 ` : (visibleTotalCount === 0 ? `
                     <div class="p-5 bg-slate-900/60 border border-emerald-500/40 text-center rounded space-y-3">
@@ -994,59 +1005,13 @@ Object.assign(ui, {
                         </button>
                     </div>
                 ` : `
-                    <div class="space-y-3">
-                        ${visibleSlogan ? `
-                            <div id="ceo-slogan-approval-panel-dash" class="bg-slate-900/90 border ${isSloganUrgent ? 'border-red-500/80' : 'border-mars-magenta/60'} p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                                <div class="min-w-0 flex-grow">
-                                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                        ${isSloganUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white animate-pulse">⚡ PRIORITARIO · ${this.escapeHTML(sloganUrgentReason)}</span>` : ''}
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-magenta text-mars-magenta">FASE I</span>
-                                        <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Resp: Marketing</span>
-                                        <span class="text-xs text-slate-400 font-mono">Identidad • DOC_11</span>
-                                    </div>
-                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">Propuesta de Slogan Corporativo: ${visibleSlogan.pendingSlogan ? `"${this.escapeHTML(visibleSlogan.pendingSlogan)}"` : `<span class="text-mars-cyan">${this.escapeHTML(visibleSlogan.concept || 'Documento DOC_11 en Drive')}</span>`}</h4>
-                                    ${visibleSlogan.valueProposition ? `<p class="text-[11px] text-slate-300 font-mono mt-1">Lema: "${this.escapeHTML(visibleSlogan.valueProposition)}"</p>` : ''}
-                                    <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                                        ${visibleSlogan.driveUrl ? `
-                                            <a href="${encodeURI(visibleSlogan.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(visibleSlogan.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                                <span>📄 Ver DOC_11 en Docs ↗</span>
-                                            </a>
-                                        ` : ''}
-                                    </div>
-                                </div>
-                                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.endorseBrandProposal('${this.escapeHTML(co.id)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ AVALAR Y ELEVAR A COORDINACIÓN ]</button>
-                                    <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeHTML(co.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MARKETING ]</button>
-                                </div>
+                    <div class="space-y-4">
+                        ${visibleGradesCount > 0 ? `
+                        <div class="space-y-2.5">
+                            <div class="text-[11px] font-mono font-bold uppercase text-mars-cyan tracking-wider flex items-center gap-2">
+                                <span>🎓 Entregables con Nota (al Claustro)</span>
+                                <span class="px-1.5 py-0.5 bg-cyan-950/60 border border-cyan-500/40 rounded text-[10px]">${visibleGradesCount}</span>
                             </div>
-                        ` : ''}
-                        ${visibleMktActions.map(({ camp, act }) => {
-                            const actDrive = act.driveUrl || act.url || '';
-                            const actTitle = act.title || act.type || 'Acción Publicitaria';
-                            return `
-                            <div class="bg-slate-900/90 border ${isMktUrgent ? 'border-red-500/80' : 'border-mars-yellow/50'} p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                                <div class="min-w-0 flex-grow">
-                                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                        ${isMktUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white animate-pulse">⚡ PRIORITARIO · ${this.escapeHTML(mktUrgentReason)}</span>` : ''}
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-purple-950 border border-mars-magenta text-mars-magenta">MARKETING</span>
-                                        <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Acción Publicitaria • DOC_12</span>
-                                    </div>
-                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(actTitle)}</h4>
-                                    <p class="text-[11px] text-slate-300 font-mono mt-1">Pack: ${this.escapeHTML(camp.packageName || camp.type || '')}</p>
-                                    <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                                        ${actDrive ? `
-                                            <a href="${encodeURI(actDrive).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(actDrive)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                                <span>📄 Ver Creatividad DOC_12 en Docs ↗</span>
-                                            </a>
-                                        ` : ''}
-                                    </div>
-                                </div>
-                                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.decideMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}', true)" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ APROBAR ACCIÓN ]</button>
-                                    <button type="button" onclick="ui.modalRejectMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MKT ]</button>
-                                </div>
-                            </div>`;
-                        }).join('')}
                         ${visibleTeacherReturnedDefs.map(d => {
                             const doc = docs[d.key];
                             const tRole = doc?.returnByTeacherRole || 'Claustro';
@@ -1058,7 +1023,7 @@ Object.assign(ui, {
                             <div class="bg-red-950/35 border-2 border-red-500 p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-[0_0_12px_rgba(239,68,68,0.2)]">
                                 <div class="min-w-0 flex-grow">
                                     <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white animate-pulse">🚨 SUBSANACIÓN DOCENTE · ${this.escapeHTML(tRole)}</span>
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">🚨 SUBSANACIÓN DOCENTE · ${this.escapeHTML(tRole)}</span>
                                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-cyan text-mars-cyan">FASE ${ui.getDeliverablePhase ? ui.getDeliverablePhase(d.key) : (d.phase || 'I')}</span>
                                         <span class="text-xs font-bold uppercase text-amber-300 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Resp: ${this.escapeHTML(d.role.replace('_', ' '))}</span>
                                         <span class="text-xs text-slate-300 font-mono">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
@@ -1084,13 +1049,27 @@ Object.assign(ui, {
                                 </div>
                             </div>`;
                         }).join('')}
+                        ${visibleReturnedPress.map(({ ph, p }) => `
+                            <div class="bg-red-950/35 border-2 border-red-500 p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-[0_0_12px_rgba(239,68,68,0.2)]">
+                                <div class="min-w-0 flex-grow">
+                                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">🚨 SUBSANACIÓN PRENSA · FASE ${this.escapeHTML(ph)}</span>
+                                        <span class="text-xs text-slate-300 font-mono">LEN • Órbita.</span>
+                                    </div>
+                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(p.title || `Comunicado Oficial Fase ${ph}`)}</h4>
+                                    <p class="text-xs text-red-200 mt-1 font-mono">Motivo: <span class="text-amber-300 italic">"${this.escapeHTML(p.returnReason || 'Revisar documento antes de reenviar.')}"</span></p>
+                                </div>
+                                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR COMUNICADO ]</button>
+                                </div>
+                            </div>`).join('')}
                         ${visibleCeoDefs.map(({ def: d, isUrgent, urgentReason }) => {
                             const doc = docs[d.key];
                             return `
                             <div class="bg-slate-900/90 border ${isUrgent ? 'border-red-500/80' : 'border-amber-500/50'} p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                                 <div class="min-w-0 flex-grow">
                                     <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                        ${isUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white animate-pulse">⚡ PRIORITARIO · ${this.escapeHTML(urgentReason)}</span>` : ''}
+                                        ${isUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">⚡ PRIORITARIO · ${this.escapeHTML(urgentReason)}</span>` : ''}
                                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-cyan text-mars-cyan">FASE ${ui.getDeliverablePhase ? ui.getDeliverablePhase(d.key) : (d.phase || 'I')}</span>
                                         <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Resp: ${this.escapeHTML(d.role.replace('_', ' '))}</span>
                                         <span class="text-xs text-slate-400 font-mono">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
@@ -1111,17 +1090,80 @@ Object.assign(ui, {
                                 </div>
                             </div>`;
                         }).join('')}
-                        ${visibleSpecialItems.map(item => `
-                            <div id="ceo-special-items-panel" class="bg-slate-900/90 border border-mars-magenta/50 p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        </div>` : ''}
+                        ${visibleInternalCount > 0 ? `
+                        <div class="space-y-2.5">
+                            <div class="text-[11px] font-mono font-bold uppercase text-amber-300 tracking-wider flex items-center gap-2">
+                                <span>⚙️ Trámites Internos (Identidad, Campañas, Material I+D)</span>
+                                <span class="px-1.5 py-0.5 bg-amber-950/60 border border-amber-500/40 rounded text-[10px]">${visibleInternalCount}</span>
+                            </div>
+                        ${visibleSlogan ? `
+                            <div id="ceo-slogan-approval-panel-dash" class="bg-slate-900/90 border ${isSloganUrgent ? 'border-red-500/80' : 'border-mars-magenta/60'} p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                                 <div class="min-w-0 flex-grow">
                                     <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta">I+D · MATERIAL ESPECIAL (DOC_13)</span>
+                                        ${isSloganUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">⚡ PRIORITARIO · ${this.escapeHTML(sloganUrgentReason)}</span>` : ''}
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-magenta text-mars-magenta">FASE I</span>
+                                        <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Resp: Marketing</span>
+                                        <span class="text-xs text-slate-400 font-mono">Identidad Corporativa</span>
+                                    </div>
+                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">Propuesta de Slogan Corporativo: ${visibleSlogan.pendingSlogan ? `"${this.escapeHTML(visibleSlogan.pendingSlogan)}"` : `<span class="text-mars-cyan">${this.escapeHTML(visibleSlogan.concept || 'Documento en Drive')}</span>`}</h4>
+                                    ${visibleSlogan.valueProposition ? `<p class="text-[11px] text-slate-300 font-mono mt-1">Lema: "${this.escapeHTML(visibleSlogan.valueProposition)}"</p>` : ''}
+                                    <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                                        ${(() => {
+                                            const safeSloganUrl = visibleSlogan.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(visibleSlogan.driveUrl) : encodeURI(visibleSlogan.driveUrl).replace(/"/g, '&quot;')) : '';
+                                            return safeSloganUrl ? `
+                                            <a href="${safeSloganUrl}" data-doc-url="${this.escapeAttr(visibleSlogan.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                                <span>📄 Ver Propuesta en Docs ↗</span>
+                                            </a>` : '';
+                                        })()}
+                                    </div>
+                                </div>
+                                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
+                                    <button type="button" onclick="ui.endorseBrandProposal('${this.escapeHTML(co.id)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ AVALAR Y ELEVAR A COORDINACIÓN ]</button>
+                                    <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeHTML(co.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MARKETING ]</button>
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${visibleMktActions.map(({ camp, act }) => {
+                            const actDrive = act.driveUrl || act.url || '';
+                            const actTitle = act.title || act.type || 'Acción Publicitaria';
+                            return `
+                            <div class="bg-slate-900/90 border ${isMktUrgent ? 'border-red-500/80' : 'border-mars-yellow/50'} p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                                <div class="min-w-0 flex-grow">
+                                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                                        ${isMktUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">⚡ PRIORITARIO · ${this.escapeHTML(mktUrgentReason)}</span>` : ''}
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-purple-950 border border-mars-magenta text-mars-magenta">MARKETING</span>
+                                        <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Acción Publicitaria</span>
+                                    </div>
+                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(actTitle)}</h4>
+                                    <p class="text-[11px] text-slate-300 font-mono mt-1">Pack: ${this.escapeHTML(camp.packageName || camp.type || '')}</p>
+                                    <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                                        ${(() => {
+                                            const safeActUrl = actDrive ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(actDrive) : encodeURI(actDrive).replace(/"/g, '&quot;')) : '';
+                                            return safeActUrl ? `
+                                            <a href="${safeActUrl}" data-doc-url="${this.escapeAttr(actDrive)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                                <span>📄 Ver Creatividad en Docs ↗</span>
+                                            </a>` : '';
+                                        })()}
+                                    </div>
+                                </div>
+                                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
+                                    <button type="button" onclick="ui.decideMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}', true)" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ APROBAR ACCIÓN ]</button>
+                                    <button type="button" onclick="ui.modalRejectMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MKT ]</button>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                        ${visibleSpecialItems.length > 0 ? `<div id="ceo-special-items-panel" class="space-y-2.5">` + visibleSpecialItems.map(item => `
+                            <div class="bg-slate-900/90 border border-mars-magenta/50 p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                                <div class="min-w-0 flex-grow">
+                                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta">I+D · MATERIAL ESPECIAL</span>
                                         <span class="text-xs text-slate-400 font-mono">${this.escapeHTML(item.date || '--')}</span>
                                     </div>
                                     <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
                                     <div class="mt-2.5 flex flex-wrap items-center gap-2">
                                         <a href="${encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                            <span>📄 Ver Memoria Técnica DOC_13 ↗</span>
+                                            <span>📄 Ver Memoria Técnica en Drive ↗</span>
                                         </a>
                                     </div>
                                 </div>
@@ -1130,7 +1172,8 @@ Object.assign(ui, {
                                     <button type="button" onclick="ui.modalRejectSpecialItemByCEO('${this.escapeHTML(item.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A TÉCNICO ]</button>
                                 </div>
                             </div>
-                        `).join('')}
+                        `).join('') + `</div>` : ''}
+                        </div>` : ''}
                     </div>
                 `)}
             </div>`;
@@ -1146,367 +1189,135 @@ Object.assign(ui, {
             const prelimItem = co.deliverables?.['preliminaryReport'];
             const isPrelimDelivered = isMasterOrAdmin || Boolean(prelimItem && ((prelimItem.status === 'DELIVERED_TO_TEACHER' && prelimItem.driveUrl) || (typeof prelimItem === 'string' && prelimItem.length > 0)));
             const isPrelimPendingCeo = !isPrelimDelivered && Boolean(prelimItem && prelimItem.status === 'SUBMITTED_TO_CEO' && prelimItem.driveUrl);
+            const aesaSt = license?.status || 'SIN_SOLICITAR';
+            const initFee = (typeof LAUNCH_LICENSE_FEE !== 'undefined') ? LAUNCH_LICENSE_FEE : 50;
+            const resubFee = (typeof LAUNCH_LICENSE_RESUBMISSION_FEE !== 'undefined') ? LAUNCH_LICENSE_RESUBMISSION_FEE : 10;
+            const isResub = Boolean(aesaSt === 'DENEGADA' && Number(license?.feePaid || 0) >= initFee);
+            const feeToPay = isResub ? resubFee : initFee;
 
-            let licenseCardHtml = '';
-            if (!license || license.status === 'SIN_SOLICITAR' || license.status === 'DENEGADA') {
-                if (!isPrelimDelivered) {
-                    if (isPrelimPendingCeo) {
-                        licenseCardHtml = `
-                        <div class="terminal-border bg-mars-card p-5 border-t-2 border-t-amber-400 flex flex-col justify-between hover:border-amber-400 transition-all">
-                            <div>
-                                <div class="flex justify-between items-center mb-2 flex-wrap gap-1.5">
-                                    <span class="text-xs font-black uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">SEGURIDAD AEROESPACIAL // VISADO REQUERIDO</span>
-                                    <span class="text-xs font-mono text-amber-400 whitespace-nowrap shrink-0">Tasa: 50 €v</span>
-                                </div>
-                                <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia de Lanzamiento AESA (Fase II)</h3>
-                                <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                                    Los lanzamientos en el banco de pruebas están bloqueados para Técnico y Operaciones. Requiere validar el Informe Técnico Preliminar antes de tramitar la licencia.
-                                </p>
-                                <div class="mt-2.5 p-2.5 bg-amber-950/40 border border-amber-500/40 text-[11px] text-amber-300 font-sans flex items-start gap-2">
-                                    <span class="text-sm">⚠️</span>
-                                    <span>Tienes el <strong>Informe Técnico Preliminar</strong> en tu Bandeja de Visado de Sala de Mando. Apruébalo y elévalo al Claustro para habilitar la Licencia AESA.</span>
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                                <span class="text-[11px] text-slate-400 font-mono whitespace-nowrap">DOC_14 AESA</span>
-                                <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs px-4 py-2 cursor-not-allowed text-center">[ 🔒 Requiere Visar Informe Preliminar ]</button>
-                            </div>
-                        </div>`;
-                    } else {
-                        const rawLicenseCardHtml = `
-                        <div class="terminal-border bg-mars-card p-5 border-t-2 border-t-slate-700 flex flex-col justify-between hover:border-slate-600 transition-all">
-                            <div>
-                                <div class="flex justify-between items-center mb-2 flex-wrap gap-1.5">
-                                    <span class="text-xs font-black uppercase text-slate-400 bg-slate-900 border border-slate-700 px-2 py-0.5">SEGURIDAD AEROESPACIAL // BLOQUEADA</span>
-                                    <span class="text-xs font-mono text-slate-400 whitespace-nowrap shrink-0">Tasa: 50 €v</span>
-                                </div>
-                                <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia de Lanzamiento AESA (Fase II)</h3>
-                                <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                                    Los lanzamientos en el banco de pruebas están bloqueados para Técnico y Operaciones. Tramita y firma la Solicitud AESA (DOC_14) con tasa de 50 €v para validación del Claustro.
-                                </p>
-                                <div class="mt-2.5 p-2.5 bg-slate-900/80 border border-slate-800 text-[11px] text-slate-400 font-sans flex items-start gap-2">
-                                    <span class="text-sm">🔒</span>
-                                    <span>El Departamento Técnico debe elaborar y subir previamente el <strong>Informe Técnico Preliminar (FYQ)</strong> para habilitar el trámite de la licencia.</span>
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                                <span class="text-[11px] text-slate-400 font-mono whitespace-nowrap">DOC_14 AESA</span>
-                                <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-700 text-slate-500 font-bold uppercase text-xs px-4 py-2 cursor-not-allowed text-center">[ 🔒 Requiere Informe Preliminar ]</button>
-                            </div>
-                        </div>`;
-                        licenseCardHtml = (curPhaseKey === 'I' && !isMasterOrAdmin) ? `
-                        <details class="terminal-border bg-mars-card/80 border border-slate-800 rounded">
-                            <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-white select-none">
-                                <span>🔒 Próxima Fase (Fase II): Licencia de Vuelo AESA (Tras Informe Preliminar)</span>
-                                <span class="text-mars-cyan shrink-0">▼ Ver</span>
-                            </summary>
-                            <div class="p-2 pt-0">${rawLicenseCardHtml}</div>
-                        </details>` : rawLicenseCardHtml;
-                    }
-                } else {
-                    const initFee = (typeof LAUNCH_LICENSE_FEE !== 'undefined') ? LAUNCH_LICENSE_FEE : 50;
-                    const resubFee = (typeof LAUNCH_LICENSE_RESUBMISSION_FEE !== 'undefined') ? LAUNCH_LICENSE_RESUBMISSION_FEE : 10;
-                    const isAesaDenied = Boolean(license && license.status === 'DENEGADA');
-                    const isResubmission = Boolean(isAesaDenied && Number(license.feePaid || 0) >= initFee);
-                    const feeToPay = isResubmission ? resubFee : initFee;
-                    const hasReportUrl = Boolean(isAesaDenied && license.rejectReportUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(license.rejectReportUrl));
-                    licenseCardHtml = `
-                    <div class="terminal-border bg-mars-card p-5 border-t-2 ${isAesaDenied ? 'border-t-red-500' : 'border-t-mars-yellow'} flex flex-col justify-between hover:border-mars-yellow transition-all">
-                        <div>
-                            <div class="flex justify-between items-center mb-2 flex-wrap gap-1">
-                                <span class="text-xs font-black uppercase ${isAesaDenied ? 'text-red-300 bg-red-950/50 border-red-500/60' : 'text-mars-yellow bg-mars-yellow/10 border-mars-yellow/40'} border px-2 py-0.5">${isAesaDenied ? 'AESA // SUBSANACIÓN REQUERIDA' : 'SEGURIDAD AEROESPACIAL'}</span>
-                                <div class="flex items-center gap-1.5">
-                                    ${co.unlockAllContracts === true ? `<span class="px-1.5 py-0.5 bg-amber-400 text-black text-[9px] font-mono font-bold uppercase rounded">🧪 Sandbox Desbloqueado</span>` : `<span style="color: #00ff66 !important;" class="text-[10px] font-mono">✓ Informe Preliminar Entregado</span>`}
-                                    <span class="text-xs font-mono ${isResubmission ? 'text-red-300 font-bold' : 'text-amber-400'}">${isResubmission ? `Subsanación: ${resubFee} €v` : `Tasa: ${initFee} €v`}</span>
-                                </div>
-                            </div>
-                            <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia de Lanzamiento AESA (Fase II)</h3>
-                            <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                                Los lanzamientos en el banco de pruebas están bloqueados para Técnico y Operaciones. Tramita y firma la Solicitud AESA (DOC_14) ${isResubmission ? `subsanada (tasa de subsanación: ${resubFee} €v) para nueva validación del Claustro.` : `con tasa de ${initFee} €v para validación del Claustro.`}
-                            </p>
-                            ${isAesaDenied ? `
-                            <div class="mt-2.5 p-2.5 bg-red-950/50 border border-red-500/60 text-xs text-red-200 font-sans rounded space-y-2">
-                                <div>
-                                    <strong class="uppercase text-red-400 block mb-0.5">❌ Denegada por Coordinación:</strong>
-                                    <span>"${this.escapeHTML(license.rejectReason || 'Revisar documentación y permisos en Drive antes de reenviar.')}"</span>
-                                </div>
-                                ${hasReportUrl ? `
-                                    <a href="${encodeURI(license.rejectReportUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/50 text-red-100 border border-red-400/60 rounded font-mono hover:bg-red-800/70 transition-colors">
-                                        <span>📄 Ver Informe de No Admisión Docente ↗</span>
-                                    </a>
-                                ` : ''}
-                            </div>` : ''}
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                            <span class="text-[11px] text-slate-400 font-mono whitespace-nowrap">DOC_14 AESA</span>
-                            ${(feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
-                                : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full sm:w-auto ${isAesaDenied ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${isResubmission ? `[ 🔄 Subsanar Licencia AESA (${feeToPay} €v) ]` : `[ 🚀 Tramitar Licencia AESA (${feeToPay} €v) ]`}</button>`
-                            }
-                        </div>
-                    </div>`;
-                }
-            } else if (license.status === 'PENDIENTE_DOCENTE') {
-                const paidTotal = Number(license.feePaid || 50);
-                licenseCardHtml = `
-                <div class="terminal-border bg-mars-card p-5 border-t-2 border-t-amber-400 flex flex-col justify-between hover:border-amber-400 transition-all">
-                    <div>
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-xs font-black uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">EN EVALUACIÓN DOCENTE</span>
-                            <span style="color: #00ff66 !important;" class="text-xs font-mono font-bold">${paidTotal} €v Abonados</span>
-                        </div>
-                        <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia AESA Tramitada</h3>
-                        <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                            Solicitud formal tramitada y firmada por el CEO. En espera del visado de Coordinación Docente para desbloquear los ensayos en el banco de pruebas.
-                        </p>
-                    </div>
-                    <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap justify-between items-center gap-2">
-                        <a href="${encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-xs text-cyan-300 underline font-mono">Ver DOC_14 Tramitado ↗</a>
-                        <span class="text-xs text-amber-400 font-mono font-bold">⏳ Pendiente Claustro</span>
-                    </div>
-                </div>`;
-            } else {
-                licenseCardHtml = `
-                <div style="border-top: 2px solid #00ff66 !important;" class="terminal-border bg-mars-card p-5 flex flex-col justify-between transition-all">
-                    <div>
-                        <div class="flex justify-between items-center mb-2">
-                            <span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;" class="text-xs font-black uppercase px-2 py-0.5">AUTORIZADA</span>
-                            <span style="color: #00ff66 !important;" class="text-xs font-mono font-bold">Vuelos Activos</span>
-                        </div>
-                        <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">🚀 Licencia AESA Autorizada</h3>
-                        <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                            Permiso oficial de vuelo y seguridad concedido por Coordinación Docente. El banco de pruebas se encuentra 100% operativo.
-                        </p>
-                    </div>
-                    <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
-                        <a href="${encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" style="color: #5eead4 !important;" class="text-xs underline font-mono">Ver DOC_14 Concedido ↗</a>
-                        <span style="color: #00ff66 !important;" class="text-xs font-mono font-bold">✓ Operativo</span>
-                    </div>
-                </div>`;
+            let aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 border border-slate-700 text-slate-400">BLOQUEADA</span>';
+            let aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver en Trámites ➔</button>`;
+            if (aesaSt === 'APROBADA') {
+                aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/60 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
+                aesaActionBtn = `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(co.id || state.user?.coId || '')}')" class="min-h-[44px] w-full bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">📄 Descargar Licencia PDF</button>`;
+            } else if (aesaSt === 'PENDIENTE_DOCENTE') {
+                aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN CLAUSTRO</span>';
+                aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver Estado en Trámites ➔</button>`;
+            } else if (isPrelimDelivered) {
+                aesaChip = aesaSt === 'DENEGADA'
+                    ? '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950/70 border border-red-500 text-red-300">⚠️ DENEGADA</span>'
+                    : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-mars-yellow text-mars-yellow">LISTA (${feeToPay} €v)</span>`;
+                aesaActionBtn = (feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
+                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-900 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-3 py-2 rounded cursor-not-allowed">🔒 Saldo ≤ 0 €v</button>`
+                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-3 py-2 rounded transition-colors">${isResub ? `🔄 Subsanar AESA (${feeToPay} €v)` : `🚀 Tramitar AESA (${feeToPay} €v)`}</button>`;
+            } else if (isPrelimPendingCeo) {
+                aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">VISAR PRELIMINAR</span>';
+                aesaActionBtn = `<button type="button" onclick="document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] w-full bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">↑ Visar Preliminar Arriba</button>`;
             }
 
-            // Módulo de Contrato en Vigor y Contador para el CEO (Mitad inferior izquierda)
             const signedActiveContract = co.contracts?.[curPhaseKey];
-            const allSignedContracts = Object.values(co.contracts || {}).filter(c => c && c.contractId);
-            const signedContractsCount = allSignedContracts.length;
-            const completedContractsCount = allSignedContracts.filter(c => c.status === 'CUMPLIDO').length;
-
-            let ceoActiveContractCardHtml = '';
+            const isSelOpen = (typeof state.isContractSelectionWindowOpen === 'function')
+                ? state.isContractSelectionWindowOpen(curPhaseKey, co)
+                : (this.isContractPhaseUnlocked ? this.isContractPhaseUnlocked(curPhaseKey, co) : true);
+            let ctrChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 border border-slate-700 text-slate-400">CERRADA</span>';
+            let ctrDesc = `Ventana Fase ${this.escapeHTML(curPhaseKey)} cerrada.`;
+            let ctrBtnLabel = '👀 Ver Contratos ➔';
             if (signedActiveContract && signedActiveContract.contractId) {
-                const isContractCompleted = signedActiveContract.status === 'CUMPLIDO';
-                const isContractFailed = signedActiveContract.status === 'NO_CUMPLIDO';
-
-                let cardStyle = 'background-color: rgba(99, 102, 241, 0.08) !important; border: 2px solid #6366f1 !important; box-shadow: 0 0 15px rgba(99, 102, 241, 0.2) !important;';
-                let headerBorder = 'border-bottom: 1px solid rgba(99, 102, 241, 0.4) !important;';
-                let titleColor = 'color: #a5b4fc !important;';
-                let statusBadge = '<span style="background-color: rgba(99, 102, 241, 0.25) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important; font-weight: bold !important;" class="text-[10px] uppercase font-mono px-2 py-0.5 rounded">⏳ EN CURSO</span>';
-
-                if (isContractCompleted) {
-                    cardStyle = 'background-color: rgba(0, 255, 102, 0.08) !important; border: 2px solid #00ff66 !important; box-shadow: 0 0 20px rgba(0, 255, 102, 0.3) !important;';
-                    headerBorder = 'border-bottom: 1px solid rgba(0, 255, 102, 0.4) !important;';
-                    titleColor = 'color: #00ff66 !important; text-shadow: 0 0 8px rgba(0, 255, 102, 0.4);';
-                    statusBadge = `<span style="background-color: #00ff66 !important; color: #000000 !important; font-weight: 900 !important; box-shadow: 0 0 10px rgba(0, 255, 102, 0.6) !important;" class="text-[10px] uppercase font-orbitron px-2 py-0.5 rounded">✅ CUMPLIDO (+${signedActiveContract.reward} €v)</span>`;
-                } else if (isContractFailed) {
-                    cardStyle = 'background-color: rgba(255, 0, 85, 0.08) !important; border: 2px solid #ff0055 !important; box-shadow: 0 0 20px rgba(255, 0, 85, 0.3) !important;';
-                    headerBorder = 'border-bottom: 1px solid rgba(255, 0, 85, 0.4) !important;';
-                    titleColor = 'color: #ff0055 !important; text-shadow: 0 0 8px rgba(255, 0, 85, 0.4);';
-                    statusBadge = `<span style="background-color: #ff0055 !important; color: #ffffff !important; font-weight: 900 !important; box-shadow: 0 0 10px rgba(255, 0, 85, 0.6) !important;" class="text-[10px] uppercase font-orbitron px-2 py-0.5 rounded">❌ NO CUMPLIDO (-${signedActiveContract.penalty} €v)</span>`;
+                if (signedActiveContract.status === 'CUMPLIDO') {
+                    ctrChip = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/60 border border-mars-green text-mars-green">✅ +${signedActiveContract.reward} €v</span>`;
+                } else if (signedActiveContract.status === 'NO_CUMPLIDO') {
+                    ctrChip = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950/60 border border-red-500 text-red-300">❌ -${signedActiveContract.penalty} €v</span>`;
+                } else {
+                    ctrChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-indigo-950/70 border border-indigo-400 text-indigo-300">⏳ EN CURSO</span>';
                 }
-
-                ceoActiveContractCardHtml = `
-                <div style="${cardStyle}" class="p-4 sm:p-5 rounded flex flex-col justify-between">
-                    <div>
-                        <div style="${headerBorder}" class="flex justify-between items-center mb-2 pb-2 flex-wrap gap-1">
-                            <span style="${titleColor}" class="text-[10px] font-orbitron font-bold uppercase tracking-wider">
-                                🤝 CONTRATO EN VIGOR (FASE ${this.escapeHTML(curPhaseKey)})
-                            </span>
-                            <span class="text-[10px] font-mono font-bold text-slate-300">
-                                🏆 ${completedContractsCount}/${signedContractsCount} Cumplidos
-                            </span>
-                        </div>
-                        <div class="flex items-center gap-2 mb-1 flex-wrap">
-                            <h4 class="font-orbitron font-bold text-white text-xs sm:text-sm uppercase tracking-wide break-words">
-                                ${this.escapeHTML(signedActiveContract.company)} — ${this.escapeHTML(signedActiveContract.title)}
-                            </h4>
-                            ${statusBadge}
-                        </div>
-                        <p class="text-xs text-slate-300 mt-1 line-clamp-2 leading-relaxed">
-                            <strong class="text-slate-400 uppercase">Requisitos:</strong> ${this.escapeHTML(signedActiveContract.requirements)}
-                        </p>
-                    </div>
-                    <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                        ${(() => {
-                            const bomCostEv = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
-                            const actaC = this.getCompanyActaSummary ? this.getCompanyActaSummary(co) : { bestE: null };
-                            return `<span class="px-2 py-0.5 bg-black/60 border border-slate-700 text-cyan-300 rounded">Coste BOM: ${bomCostEv.toFixed(2)} €v</span>
-                                    <span class="px-2 py-0.5 bg-black/60 border border-slate-700 text-mars-yellow rounded">Mejor E: ${actaC.bestE !== null ? actaC.bestE.toFixed(2) : '--'}</span>`;
-                        })()}
-                    </div>
-                    <div class="mt-3 pt-2.5 border-t border-slate-800 flex justify-between items-center gap-2">
-                        <div class="flex items-center gap-2 font-mono text-xs">
-                            <span style="color: #00ff66 !important;" class="font-bold">+${signedActiveContract.reward} €v</span>
-                            <span class="text-slate-600">|</span>
-                            <span style="color: #ff0055 !important;" class="font-bold">-${signedActiveContract.penalty} €v</span>
-                        </div>
-                        <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-3 py-1 bg-slate-900 hover:bg-white text-slate-300 hover:text-black border border-slate-700 font-bold uppercase text-[11px] rounded transition-all">
-                            Ver Contratos ➔
-                        </button>
-                    </div>
-                </div>`;
-            } else {
-                const isWinOpen = this.isContractPhaseUnlocked ? this.isContractPhaseUnlocked(curPhaseKey, co) : true;
-                const isSelOpen = (typeof state.isContractSelectionWindowOpen === 'function')
-                    ? state.isContractSelectionWindowOpen(curPhaseKey, co)
-                    : isWinOpen;
-                const curWin = (typeof state.getContractWindow === 'function')
-                    ? state.getContractWindow(curPhaseKey)
-                    : (typeof CONTRACTS_PHASE_WINDOWS !== 'undefined' ? CONTRACTS_PHASE_WINDOWS[curPhaseKey] : null);
-                const cwoDash = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
-                const ovDash = cwoDash && cwoDash[curPhaseKey];
-                const ovDashUntil = ovDash ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ovDash.until) : Number(ovDash.until)) : 0;
-                const hasOvDash = Boolean(ovDash && ovDashUntil > Date.now());
-                const hasGlobalBypassDash = Boolean(curWin && curWin.bypassBudget);
-                const isBudgetReady = this.isBudgetInitialDelivered ? this.isBudgetInitialDelivered(co) : true;
-                const fmtCloseDash = curWin?.selectionEnd
-                    ? new Date(curWin.selectionEnd).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-                    : '';
-                const fmtOpenDash = curWin?.selectionStart
-                    ? new Date(curWin.selectionStart).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-                    : '21/11/2026';
-                const contractHintText = (hasOvDash && isSelOpen)
-                    ? `🔓 Prórroga individual autorizada por Coordinación hasta ${new Date(ovDashUntil).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Ya puedes elegir y firmar tu contrato de Fase ${this.escapeHTML(curPhaseKey)}.`
-                    : (isSelOpen
-                        ? `🔓 Ventana de contratos de Fase ${this.escapeHTML(curPhaseKey)} abierta${fmtCloseDash ? ` hasta ${this.escapeHTML(fmtCloseDash)}` : ''}. Elige y formaliza tu licitación (hasta +200 €v).`
-                        : ((curPhaseKey === 'I' && !isBudgetReady && !isMasterOrAdmin && !hasGlobalBypassDash && !(hasOvDash && ovDash?.bypassBudget))
-                            ? 'Requisito previo: Finanzas debe entregar primero el Presupuesto Inicial de Economía para desbloquear la firma (hasta +200 €v).'
-                            : (!isWinOpen && !isMasterOrAdmin
-                                ? `La ventana de selección comercial de Fase ${this.escapeHTML(curPhaseKey)} abre el ${this.escapeHTML(fmtOpenDash)}. Recompensas hasta +200 €v.`
-                                : `Ventana de contratos de Fase ${this.escapeHTML(curPhaseKey)} cerrada actualmente por Coordinación.`)));
-                ceoActiveContractCardHtml = `
-                <div class="terminal-border bg-slate-900/60 border border-slate-800 p-4 sm:p-5 rounded flex flex-col justify-between">
-                    <div>
-                        <div class="flex justify-between items-center mb-2 border-b border-slate-800 pb-2">
-                            <span class="text-[10px] font-orbitron font-bold uppercase tracking-wider text-slate-400">
-                                🤝 CONTRATO DE FASE ${this.escapeHTML(curPhaseKey)}
-                            </span>
-                            <span class="text-[10px] font-mono text-slate-400">
-                                ${signedContractsCount > 0 ? `🏆 ${completedContractsCount}/${signedContractsCount} Cumplidos` : (!isWinOpen && curPhaseKey === 'I' && !isMasterOrAdmin ? '🔒 Apertura 21/11' : 'Sin Contratos')}
-                            </span>
-                        </div>
-                        <h4 class="font-orbitron font-bold text-white text-xs sm:text-sm uppercase">${!isWinOpen && curPhaseKey === 'I' && !isMasterOrAdmin ? 'Licitaciones Fase I (Próxima Apertura)' : 'Sin Licitación Suscrita'}</h4>
-                        <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                            ${contractHintText}
-                        </p>
-                    </div>
-                    <div class="mt-3 pt-2.5 border-t border-slate-800 flex justify-end">
-                        <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-3.5 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs rounded transition-all shadow-sm">
-                            ${!isWinOpen && curPhaseKey === 'I' && !isMasterOrAdmin ? '👀 Ver Contratos ➔' : '✍️ Elegir Contrato ➔'}
-                        </button>
-                    </div>
-                </div>`;
+                ctrDesc = `${signedActiveContract.company} — ${signedActiveContract.title}`;
+                ctrBtnLabel = 'Ver Contrato ➔';
+            } else if (isSelOpen) {
+                ctrChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-cyan-950/70 border border-mars-cyan text-mars-cyan">ABIERTA</span>';
+                ctrDesc = `Elige y firma licitación de Fase ${this.escapeHTML(curPhaseKey)} (hasta +200 €v).`;
+                ctrBtnLabel = '✍️ Elegir Contrato ➔';
             }
 
-            const prPhases = typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : [
-                { phase: 'I', title: 'Cierre Fase I', phaseCutoffLabel: '15/12/2026', deadlineLabel: '22/12/2026 (Corte: 15/12 + 7 días)' },
-                { phase: 'II', title: 'Cierre Fase II', phaseCutoffLabel: '15/02/2027', deadlineLabel: '22/02/2027 (Corte: 15/02 + 7 días)' },
-                { phase: 'III', title: 'Cierre Fase III', phaseCutoffLabel: '31/03/2027', deadlineLabel: '07/04/2027 (Corte: 31/03 + 7 días)' },
-                { phase: 'IV', title: 'Cierre Fase IV', phaseCutoffLabel: '23/04/2027', deadlineLabel: '30/04/2027 (Corte: 23/04 + 7 días)' }
-            ];
+            const prPhases = (typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : []).filter(p => p && p.phase !== 'II');
             const coReleases = co.pressReleases || {};
-            const publishedPrCount = prPhases.filter(p => coReleases[p.phase]).length;
-            const anyPrUnlocked = prPhases.some(p => this.isPressReleaseUnlocked(p.phase, co));
+            const publishedPrCount = prPhases.filter(p => coReleases[p.phase] && coReleases[p.phase].status !== 'RETURNED').length;
+            const hasReturnedPr = prPhases.some(p => coReleases[p.phase]?.status === 'RETURNED');
+            const hasReadyPr = prPhases.some(p => !coReleases[p.phase] && this.isPressReleaseUnlocked(p.phase, co));
+            const phase1DefOpen = (defs.find(d => d.key === 'lenPressRelease')?.defaultOpenDate || '2026-12-01');
+            const openDateReal = state.data.config?.deliverableSchedule?.lenPressRelease?.openDate || phase1DefOpen;
+            let openLabelShort = '01/12';
+            try {
+                const od = new Date(openDateReal);
+                if (!isNaN(od.getTime())) openLabelShort = od.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+            } catch(_) {}
 
-            const rawPressReleaseCardHtml = `
-            <div class="terminal-border bg-mars-card p-5 border-t-2 border-t-mars-cyan flex flex-col justify-between hover:border-mars-cyan transition-all">
-                <div>
-                    <div class="flex justify-between items-center mb-2">
-                        <span class="text-xs font-black uppercase text-mars-cyan bg-mars-cyan/10 border border-mars-cyan/40 px-2 py-0.5">COMUNICACIÓN OFICIAL</span>
-                        <span class="text-xs font-mono text-slate-400">${publishedPrCount}/${prPhases.length} Notas Publicadas</span>
+            ceoGovernanceModulesHtml = `
+            <div class="space-y-3">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="terminal-border bg-mars-card p-3.5 border-t-2 border-t-mars-yellow flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-orbitron font-black text-white uppercase">🚀 Licencia AESA</span>
+                                ${aesaChip}
+                            </div>
+                            <p class="text-[11px] text-slate-400 font-sans">${aesaSt === 'APROBADA' ? 'Banco I+D habilitado.' : 'Obligatoria para lanzar en Banco I+D.'}</p>
+                        </div>
+                        ${aesaActionBtn}
                     </div>
-                    <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase">📰 Notas de Prensa Corporativas (CEO)</h3>
-                    <p class="text-xs text-slate-300 mt-1 leading-relaxed font-sans">
-                        Publica los comunicados oficiales de balance con 7 días de margen tras el corte de cada fase en «Órbita.» mediante la plantilla DOC_15.
-                    </p>
-                    <div class="mt-3 space-y-2">
+                    <div class="terminal-border bg-mars-card p-3.5 border-t-2 border-t-mars-cyan flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-orbitron font-black text-white uppercase">🤝 Contrato F-${this.escapeHTML(curPhaseKey)}</span>
+                                ${ctrChip}
+                            </div>
+                            <p class="text-[11px] text-slate-300 font-sans line-clamp-1">${this.escapeHTML(ctrDesc)}</p>
+                        </div>
+                        <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] w-full bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">${ctrBtnLabel}</button>
+                    </div>
+                    <div class="terminal-border bg-mars-card p-3.5 border-t-2 border-t-indigo-400 flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-orbitron font-black text-white uppercase">📰 Prensa CEO</span>
+                                <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${hasReturnedPr ? 'bg-red-950/70 border border-red-500 text-red-300' : 'bg-slate-900 border border-slate-700 text-slate-300'}">${publishedPrCount}/${prPhases.length} Publicados</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 font-sans">Nota F-I (${this.escapeHTML(openLabelShort)}), Reportaje F-III y Noticia F-IV. <em>F-II Anuncio lo entrega Marketing.</em></p>
+                        </div>
+                        <button type="button" onclick="const d=document.getElementById('ceo-press-compact-details'); if(d){ d.open = !d.open; d.scrollIntoView({behavior:'smooth', block:'nearest'}); }" class="min-h-[44px] w-full bg-slate-900 border border-indigo-400/70 text-indigo-200 hover:bg-indigo-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">
+                            ${hasReturnedPr ? '⚠️ Subsanar Comunicado ▾' : (hasReadyPr ? '+ Redactar Comunicado ▾' : 'Ver Comunicados CEO ▾')}
+                        </button>
+                    </div>
+                </div>
+                <details id="ceo-press-compact-details" class="terminal-border bg-mars-card/90 border border-slate-800 rounded" ${(hasReturnedPr || hasReadyPr) ? 'open' : ''}>
+                    <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-white select-none">
+                        <span>📰 Comunicados Oficiales CEO en «Órbita.» (Nota de prensa · Reportaje · Noticia)</span>
+                        <span class="text-mars-cyan shrink-0">▼</span>
+                    </summary>
+                    <div class="p-4 pt-2 border-t border-slate-800 space-y-2">
                         ${prPhases.map(p => {
-                            const lenKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
-                            const dKey = p.deliverableKey || lenKeyMap[p.phase];
-                            const deliv = dKey ? co.deliverables?.[dKey] : null;
                             const published = coReleases[p.phase];
                             const isPrUnlocked = this.isPressReleaseUnlocked(p.phase, co);
-                            const isMarketingItem = (p.role === 'MARKETING' || dKey === 'lenAd');
-                            const isWaitingCeoFromMkt = Boolean(isMarketingItem && deliv && deliv.status === 'SUBMITTED_TO_CEO' && !published);
                             return `
-                            <div class="p-2.5 bg-black/60 border border-slate-800 rounded text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">
-                                <div class="min-w-0 w-full sm:flex-1">
-                                    <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="text-white font-bold block uppercase">${this.escapeHTML(p.title)}</span>
-                                        ${!isPrUnlocked ? `<span class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 text-[9px] font-mono uppercase font-bold">🔒 Bloqueada hasta Cierre</span>` : ''}
-                                    </div>
+                            <div class="p-2.5 bg-black/60 border border-slate-800 rounded text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                                <div class="min-w-0">
+                                    <span class="text-white font-bold uppercase block">${this.escapeHTML(p.title)}</span>
                                     <span class="text-[10px] text-slate-400 font-mono">Plazo Máximo: ${this.escapeHTML(p.deadlineLabel)}</span>
                                 </div>
-                                <div class="w-full sm:w-auto shrink-0">
+                                <div class="shrink-0">
                                     ${published ? (published.status === 'RETURNED' ? `
-                                        <div class="flex flex-col items-end gap-1.5">
-                                            <div class="flex items-center gap-2 flex-wrap justify-end">
-                                                <span class="bg-red-950/80 border border-red-500 text-red-300 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded">⚠️ Subsanación DOC_15</span>
-                                                <a href="${encodeURI(published.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-[11px] text-cyan-300 underline font-mono">Ver DOC_15 ↗</a>
-                                                ${published.returnDriveUrl ? `<a href="${encodeURI(published.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-[11px] text-amber-300 underline font-mono">Notas Docente ↗</a>` : ''}
-                                            </div>
-                                            ${published.returnReason ? `<p class="text-[10px] text-red-300 text-right max-w-xs">${this.escapeHTML(published.returnReason)}</p>` : ''}
-                                            <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-red-950/60 border border-red-400 text-red-200 hover:bg-red-500 hover:text-white font-bold uppercase text-[11px] px-2.5 py-1 transition-all">
-                                                🔄 Reenviar Nota Corregida
-                                            </button>
-                                        </div>
+                                        <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-red-950/60 border border-red-400 text-red-200 hover:bg-red-500 hover:text-white font-bold uppercase text-xs px-3 py-1.5 rounded">🔄 Reenviar Subsanado</button>
+                                    ` : (() => {
+                                        const safePubUrl = published.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(published.driveUrl) : encodeURI(published.driveUrl).replace(/"/g, '&quot;')) : '';
+                                        return safePubUrl ? `<a href="${safePubUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs text-emerald-300 border border-emerald-500/40 bg-emerald-950/40 rounded font-mono">✓ Publicado · Ver ↗</a>` : `<span class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs text-emerald-300 border border-emerald-500/40 bg-emerald-950/40 rounded font-mono">✓ Publicado</span>`;
+                                    })()) : (!isPrUnlocked ? `
+                                        <span class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-slate-900 border border-slate-800 text-slate-400 font-mono text-[11px] rounded">🔒 Abre el ${this.escapeHTML(p.phaseCutoffLabel || '')}</span>
                                     ` : `
-                                        <div class="flex items-center gap-2">
-                                            <span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded">✓ Publicada</span>
-                                            <a href="${encodeURI(published.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-cyan-300 underline font-mono">Ver DOC_15 ↗</a>
-                                        </div>
-                                    `) : (isWaitingCeoFromMkt ? `
-                                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full sm:w-auto bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-[11px] px-2.5 py-1 transition-all">
-                                            ⏳ Visar envío de Marketing ➔
-                                        </button>
-                                    ` : (isMarketingItem ? `
-                                        <span class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300 font-mono text-[10px] uppercase">📢 Elabora Marketing → Visado CEO</span>
-                                    ` : (!isPrUnlocked ? `
-                                        <button type="button" disabled class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-800 text-slate-500 font-bold uppercase text-[11px] px-2.5 py-1 cursor-not-allowed text-center" title="Disponible a partir del ${this.escapeHTML(p.phaseCutoffLabel || '')}">
-                                            🔒 Bloqueada hasta ${this.escapeHTML(p.phaseCutoffLabel || '')}
-                                        </button>
-                                    ` : `
-                                        <div class="flex items-center gap-1 w-full sm:w-auto">
-                                            ${isMasterOrAdmin && p.phaseCutoff && Date.now() < new Date(p.phaseCutoff).getTime() ? `<span class="px-1.5 py-0.5 bg-amber-400 text-black text-[9px] font-mono font-bold uppercase rounded shrink-0">🧪 Sandbox</span>` : ''}
-                                            <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-cyan-950/60 border border-cyan-400 text-cyan-300 hover:bg-cyan-400 hover:text-black font-bold uppercase text-[11px] px-2.5 py-1 transition-all">
-                                                + Redactar y Publicar
-                                            </button>
-                                        </div>
-                                    `)))}
+                                        <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-cyan-950/60 border border-cyan-400 text-cyan-300 hover:bg-cyan-400 hover:text-black font-bold uppercase text-xs px-3 py-1.5 rounded">+ Redactar y Publicar</button>
+                                    `)}
                                 </div>
                             </div>`;
                         }).join('')}
                     </div>
-                </div>
-                <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
-                    <span class="text-[11px] text-slate-400 font-mono">Órbita.</span>
-                    <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-4 py-2 transition-all">Ver Tablón ➔</button>
-                </div>
-            </div>`;
-            const pressReleaseCardHtml = (!anyPrUnlocked && publishedPrCount === 0 && !isMasterOrAdmin) ? `
-            <details class="terminal-border bg-mars-card/80 border border-slate-800 rounded self-start">
-                <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-white select-none">
-                    <span>🔒 Fin de Fase: Notas de Prensa DOC_15 (Se abren el 15/12)</span>
-                    <span class="text-mars-cyan shrink-0">▼ Ver</span>
-                </summary>
-                <div class="p-2 pt-0">${rawPressReleaseCardHtml}</div>
-            </details>` : rawPressReleaseCardHtml;
-
-            ceoGovernanceModulesHtml = `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                <div class="space-y-4 flex flex-col justify-between">
-                    ${licenseCardHtml}
-                    ${ceoActiveContractCardHtml}
-                </div>
-                ${pressReleaseCardHtml}
+                </details>
             </div>`;
         }
 
@@ -1644,7 +1455,7 @@ Object.assign(ui, {
             </div>
 
             <!-- CUADRÍCULA DE MINI-FICHAS DE ENTREGABLES DE FASE (ORDENADOS POR URGENCIA) -->
-            <details class="pt-3 border-t border-slate-800/80">
+            <details id="ceo-phase-radar-details" class="pt-3 border-t border-slate-800/80">
                 <summary class="cursor-pointer min-h-[44px] flex flex-wrap justify-between items-center gap-2 py-1 select-none">
                     <span class="text-xs font-mono text-mars-cyan uppercase font-bold tracking-wider">
                         📋 Radar de Entregables Fase ${this.escapeHTML(phaseInfo.key)} (${phaseDeliveredCount}/${phaseTotalCount} listos) ▼
@@ -1681,8 +1492,8 @@ Object.assign(ui, {
                             } catch (_) { shortDl = dlDateStr.slice(0, 10); }
                         }
 
-                        const deptRole = def.role === 'FINANZAS' ? 'FINANZAS (ECO)' : def.role === 'TECNICO' ? 'TÉCNICO (FYQ)' : def.role === 'MARKETING' ? 'MARKETING (LYE)' : (def.role === 'OPERACIONES_IA' || def.role === 'OPERACIONES') ? 'OPERACIONES IA (LYE)' : def.role;
                         const shortDeptName = def.role === 'FINANZAS' ? 'FINANZAS' : def.role === 'TECNICO' ? 'TÉCNICO' : def.role === 'MARKETING' ? 'MARKETING' : (def.role === 'OPERACIONES_IA' || def.role === 'OPERACIONES') ? 'OPERACIONES' : def.role;
+                        const deptRole = `${shortDeptName} (${def.subject || 'PROY'})`;
 
                         const urg = this.getDeliverableUrgencyStyle(def, doc, co);
                         let cardBorder = urg.cardClass;
@@ -1729,7 +1540,7 @@ Object.assign(ui, {
             const auxReq = co.auxRoleRequest;
             const reqText = (auxReq && auxReq.status === 'PENDIENTE')
                 ? `⏳ El CEO ya ha solicitado vincularte a <strong>${this.escapeHTML(auxReq.dept)}</strong> (pendiente de autorización docente).`
-                : 'Aún no tienes un departamento asignado. Pide al CEO que solicite tu vinculación desde su Sala de Mando (boton «Gestionar Auxiliar»).';
+                : 'Aún no tienes un departamento asignado. Pide al CEO que solicite tu vinculación desde su Sala de Mando (botón «Gestionar Auxiliar»).';
             auxWelcomeCardHtml = `
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-yellow space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
@@ -1739,11 +1550,23 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <p class="text-xs text-slate-200 font-sans leading-relaxed">${reqText}</p>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
                     <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all rounded-sm">🔍 1. Auditar Drive del Equipo ➔</button>
                     <button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Trámites ➔</button>
-                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🤖 3. Registrar Uso de IA</button>
+                    <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] bg-slate-900 border border-indigo-400/70 text-indigo-200 hover:bg-indigo-400 hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">📰 3. Leer Órbita.</button>
+                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🤖 4. Registrar Uso de IA</button>
                 </div>
+                <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
+                    <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-amber-300 font-bold select-none">
+                        <span>🔍 ¿Cómo auditar un enlace Drive del equipo en 30 segundos?</span>
+                        <span class="text-mars-cyan shrink-0">▼</span>
+                    </summary>
+                    <ol class="mt-2 pt-2 border-t border-slate-800 space-y-1 text-slate-300 pl-4 list-decimal font-sans">
+                        <li>Pulsa <strong>[1. Auditar Drive del Equipo]</strong> y abre el enlace que subió el departamento.</li>
+                        <li>Ábrelo en una pestaña de <strong>incógnito</strong>: si pide iniciar sesión o acceso, avísales para que activen <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
+                        <li>Comprueba que no hay nombres ni datos personales reales y que el documento no está vacío.</li>
+                    </ol>
+                </details>
             </div>`;
         }
 
@@ -1754,6 +1577,8 @@ Object.assign(ui, {
                 <span class="text-cyan-200 font-sans">🤝 <strong>Socio Auxiliar vinculado a ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Tienes paridad operativa en ese departamento (tu voto en Trámites es propio).</span>
                 ${co.auxRoleDept !== 'CEO' ? `<button type="button" onclick="ui.navigate('${auxLandingByDept[co.auxRoleDept] || 'dashboard'}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black font-black uppercase text-xs rounded-sm hover:bg-white transition-colors">Ir a mi panel de ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))} ➔</button>` : ''}
             </div>` : '';
+
+        const openMotionsPendingMyVote = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && !(m.votes && m.votes[state.user?.role])).length;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'space-y-6';
@@ -1769,7 +1594,7 @@ Object.assign(ui, {
                         <div class="min-w-0">
                             <div class="flex items-center gap-2.5 mb-1.5 flex-wrap">
                                 <span class="px-2.5 py-0.5 text-xs font-black uppercase bg-mars-cyan/20 border border-mars-cyan text-mars-cyan">
-                                    ${isCEO ? 'DIRECCIÓN GENERAL // SALA DE MANDO' : 'DEPARTAMENTO DE APOYO // OBSERVADOR'}
+                                    ${isCEO ? 'DIRECCIÓN GENERAL // SALA DE MANDO' : 'SOCIO AUXILIAR · APOYO GENERAL'}
                                 </span>
                                 <span class="text-xs text-slate-400 font-mono">[CLASE ${this.escapeHTML(co.classGroup || 'A')}]</span>
                             </div>
@@ -1781,7 +1606,7 @@ Object.assign(ui, {
                     </div>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                         ${(isCEO && state.user.role !== 'AUXILIAR') ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all sm:whitespace-nowrap text-center">[ 👥 Gestionar Auxiliar ]</button>` : ''}
-                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] sm:whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Mis Entregables'} ]</button>
+                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] sm:whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Entregables & Dossier'} ]</button>
                     </div>
                 </div>
 
@@ -1797,69 +1622,67 @@ Object.assign(ui, {
                         <p class="text-base sm:text-xl font-orbitron font-black text-mars-cyan">${netOpCosts.toFixed(2)} €v</p>
                         <span class="text-[10px] text-slate-500 font-mono">${sponsorAmt > 0 ? `Patrocinio: -${sponsorAmt.toFixed(2)} €v ${sponsorTierLabel ? this.getSponsorTierBadge(sponsorTierLabel) : ''}` : 'Sin patrocinios'}</span>
                     </div>
-                    <button type="button" onclick="const p=document.getElementById('ceo-hitos-quick-panel'); if(p){p.classList.toggle('hidden'); const ar=document.getElementById('ceo-hitos-quick-arrow'); if(ar) ar.textContent = p.classList.contains('hidden') ? '▼' : '▲';}" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 transition-all min-h-[44px]">
+                    <button type="button" onclick="const det=document.getElementById('ceo-phase-radar-details'); if(det){ det.open=true; det.scrollIntoView({behavior:'smooth', block:'start'}); }" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Progreso Hitos (Fase ${this.escapeHTML(phaseInfo.key)})</span>
                         <p class="text-base sm:text-xl font-orbitron font-black ${phaseDeliveredCount === 0 ? 'text-slate-300' : (phaseTotalCount > 0 && phaseDeliveredCount >= phaseTotalCount ? 'text-mars-green' : 'text-amber-400')}">${phaseDeliveredCount} / ${phaseTotalCount}</p>
-                        <span class="text-[10px] text-amber-300 font-mono mt-0.5">Entregados en Fase ${this.escapeHTML(phaseInfo.key)} · <span id="ceo-hitos-quick-arrow">▼</span></span>
+                        <span class="text-[10px] text-amber-300 font-mono mt-0.5">Ver Radar de Fase ${this.escapeHTML(phaseInfo.key)} ▾</span>
                     </button>
-                    <div class="bg-black/50 p-3 sm:p-4 border border-slate-800">
+                    ${isUnassignedAux ? `
+                    <button type="button" onclick="ui.navigate('resolutions')" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-cyan/70 transition-all min-h-[44px]">
+                        <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Asamblea &amp; IA</span>
+                        <p class="text-base sm:text-xl font-orbitron font-black ${openMotionsPendingMyVote > 0 ? 'text-mars-yellow' : 'text-mars-cyan'}">${openMotionsPendingMyVote} voto(s)</p>
+                        <span class="text-[10px] text-slate-400 font-mono">${(co.aiPrompts || []).length} prompts IA ➔</span>
+                    </button>` : `
+                    <button type="button" onclick="document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth', block:'start'})" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-yellow/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Visados CEO Pendientes</span>
                         <p class="text-base sm:text-xl font-orbitron font-black ${totalPendingCeoItems > 0 ? 'text-mars-yellow' : 'text-slate-400'}">${totalPendingCeoItems}</p>
-                        <span class="text-[10px] text-slate-500 font-mono">${pendingCeoDeliverables} entregables + ${pendingMktActions + (pendingSlogan ? 1 : 0)} mkt${pendingSpecialItemsCount > 0 ? ` + ${pendingSpecialItemsCount} I+D` : ''}</span>
-                    </div>
-                </div>
-                <div id="ceo-hitos-quick-panel" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-1.5">
-                    <div class="text-[10px] font-mono uppercase text-amber-300 font-bold mb-1">📋 Entregables de Fase ${this.escapeHTML(phaseInfo.key)} (clic para inspeccionar):</div>
-                    ${sortedRadarDefs.map(def => {
-                        const doc = docs[def.key];
-                        const st = doc ? doc.status : null;
-                        const icon = st === 'DELIVERED_TO_TEACHER' ? '✓' : (st === 'SUBMITTED_TO_CEO' ? '🟡' : ((st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') ? '🔴' : '⏳'));
-                        const sched = (state.data?.config?.deliverableSchedule && state.data.config.deliverableSchedule[def.key]) || {};
-                        const dlDateStr = sched.deadline || (state.data?.config?.deadlines && state.data.config.deadlines[def.key]) || def.defaultDate || '';
-                        let shortDl = '--';
-                        if (dlDateStr) {
-                            try { shortDl = new Date(dlDateStr).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }); }
-                            catch (_) { shortDl = dlDateStr.slice(0, 10); }
-                        }
-                        const urg = this.getDeliverableUrgencyStyle(def, doc, co);
-                        const shortDept = def.role === 'FINANZAS' ? 'FIN' : def.role === 'TECNICO' ? 'TÉC' : def.role === 'MARKETING' ? 'MKT' : (def.role === 'OPERACIONES_IA' || def.role === 'OPERACIONES') ? 'OPS' : def.role;
-                        return `
-                        <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeAttr(co.id || state.user.coId)}', '${this.escapeAttr(def.key)}')" class="w-full min-h-[44px] px-3 py-2 hover:bg-slate-900 border ${urg.rowClass} hover:border-mars-cyan/60 rounded flex items-center justify-between gap-2 text-left text-xs transition-colors">
-                            <span class="flex items-center gap-2 min-w-0">
-                                <span class="shrink-0">${icon}</span>
-                                <span class="text-white font-bold uppercase truncate">${this.escapeHTML(def.shortName || def.name)}</span>
-                                <span class="text-[10px] font-mono text-mars-cyan shrink-0">[${this.escapeHTML(shortDept)}]</span>
-                            </span>
-                            <span class="text-[11px] font-mono shrink-0 flex items-center gap-2">
-                                ${urg.label ? `<span class="${urg.textClass} hidden sm:inline">${this.escapeHTML(urg.label)}</span>` : ''}
-                                <span class="text-slate-400">${this.escapeHTML(shortDl)} ➔</span>
-                            </span>
-                        </button>`;
-                    }).join('')}
+                        <span class="text-[10px] text-slate-500 font-mono">${pendingCeoDeliverables + returnedPressList.length} entregables + ${pendingMktActions + (pendingSlogan ? 1 : 0)} mkt${pendingSpecialItemsCount > 0 ? ` + ${pendingSpecialItemsCount} I+D` : ''}</span>
+                    </button>`}
                 </div>
             </div>
 
+            ${ceoTrayHtml}
             ${typeof this.renderContestDashboardBanner === 'function' ? this.renderContestDashboardBanner(co) : ''}
             ${(() => {
-                const tecOrders = (co.orders || []).filter(o => o.type !== 'MARKETING' && o.status === 'PENDIENTE_FINANZAS').length;
-                const finPendOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
+                const tecDelivRet = defs.filter(d => d.role === 'TECNICO' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
+                const tecHojaRet = (docs.hoja_taller_fyq?.status === 'DEVUELTO_A_TECNICO') ? 1 : 0;
+                const tecSpecRet = (co.specialItemRequests || []).filter(r => r && r.status === 'DEVUELTO_CEO').length;
+                const tecCartPend = (co.cart || []).length > 0 ? 1 : 0;
+                const tecPend = tecDelivRet + tecHojaRet + tecSpecRet + tecCartPend;
+                const tecNav = (tecDelivRet > 0 || tecHojaRet > 0) ? "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')" : "ui.ordersDeptFilter='TECNICO'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')";
+
+                const finPendOrders = (co.orders || []).filter(o => o && o.status === 'PENDIENTE_FINANZAS').length;
                 const finPendB2B = (state.data?.b2bMarket || []).filter(o => o && o.sellerCoId === state.user?.coId && o.status === 'PENDIENTE_FINANZAS').length;
-                const finPendMkt = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
-                const finPend = finPendOrders + finPendB2B + finPendMkt;
-                const mktPend = pendingMktActions + (pendingSlogan ? 1 : 0);
-                const opsOrders = (co.orders || []).filter(o => o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE').length;
-                const opsAi = (co.aiPrompts || []).filter(p => p.status === 'PENDIENTE_VALIDACION').length;
+                const finPendMkt = (co.marketingCampaigns || []).filter(c => c && c.status === 'PENDIENTE_FINANZAS').length;
+                const finDelivRet = defs.filter(d => d.role === 'FINANZAS' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
+                const finPend = finPendOrders + finPendB2B + finPendMkt + finDelivRet;
+                const finNav = (finPendOrders + finPendB2B + finPendMkt > 0) ? "ui.ordersDeptFilter='ALL'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')" : "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')";
+
+                const mktBrandRet = (co.brandApproval && ['DEVUELTO_CEO', 'RECHAZADO'].includes(co.brandApproval.status)) ? 1 : 0;
+                let mktActsRet = 0;
+                (co.marketingCampaigns || []).forEach(c => (c.executedActions || []).forEach(a => { if (a && a.status === 'RECHAZADO_CEO') mktActsRet++; }));
+                const mktDelivRet = defs.filter(d => d.role === 'MARKETING' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
+                const mktPend = mktBrandRet + mktActsRet + mktDelivRet;
+                const mktNav = mktDelivRet > 0 ? "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')" : "ui.ordersDeptFilter='MARKETING'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')";
+
+                const opsOrders = (co.orders || []).filter(o => o && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE')).length;
+                const opsAi = (co.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
+                const opsHoja = (docs.hoja_taller_fyq?.status === 'EN_TALLER_OPERARIO') ? 1 : 0;
+                const opsDelivRet = defs.filter(d => (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
+                const opsPend = opsOrders + opsAi + opsHoja + opsDelivRet;
+                const opsNav = opsOrders > 0 ? "ui.ordersDeptFilter='OPERACIONES'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')" : "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')";
+
                 const auxActive = Boolean(co.auxRoleDept);
                 const auxPendingReq = Boolean(co.auxRoleRequest && co.auxRoleRequest.status === 'PENDIENTE');
-                const finOk = (co.deliverables?.budgetInitial?.status === 'DELIVERED_TO_TEACHER' || (co.orders || []).some(o => o.status === 'APROBADO_FINANZAS' || o.status === 'COMPLETADO')) ? '✓' : '○';
-                const opsOk = ((co.aiPrompts || []).length > 0 || (co.orders || []).some(o => o.status === 'COMPLETADO' || o.partialExecuted)) ? '✓' : '○';
+                const finOk = (co.deliverables?.budgetInitial?.status === 'DELIVERED_TO_TEACHER' || (co.orders || []).some(o => o.status === 'APROBADO_FINANZAS' || o.status === 'EJECUTADO' || o.status === 'COMPLETADO')) ? '✓' : '○';
+                const opsOk = ((co.aiPrompts || []).length > 0 || (co.orders || []).some(o => o.status === 'EJECUTADO' || o.status === 'COMPLETADO' || o.partialExecuted)) ? '✓' : '○';
                 const auxDeptMap = { FINANZAS: 'FIN', TECNICO: 'TÉC', MARKETING: 'MKT', OPERACIONES_IA: 'OPS', OPERACIONES: 'OPS', CEO: 'CEO' };
                 const auxDeptShort = auxActive ? (auxDeptMap[co.auxRoleDept] || this.escapeHTML(co.auxRoleDept)) : '';
                 const pulseChips = [
-                    { k: 'TÉC', n: tecOrders, ok: (co.flightTests || []).length > 0 ? '✓' : '○', title: 'Pedidos I+D / Vuelos', action: "ui.navigate('orders')" },
-                    { k: 'FIN', n: finPend, ok: finOk, title: 'Autorizaciones Finanzas', action: "ui.navigate('finance')" },
-                    { k: 'MKT', n: mktPend, ok: co.slogan ? '✓' : '○', title: 'Entregables y Marca', action: "ui.navigate('role_deliverables')" },
-                    { k: 'OPS', n: opsOrders + opsAi, ok: opsOk, title: 'Taller y Auditoría IA', action: "ui.navigate('ailog')" }
+                    { k: 'TÉC', n: tecPend, ok: (co.flightTests || []).length > 0 ? '✓' : '○', title: 'Pedidos I+D / Taller / Entregables', action: tecNav },
+                    { k: 'FIN', n: finPend, ok: finOk, title: 'Autorizaciones Finanzas / ECO', action: finNav },
+                    { k: 'MKT', n: mktPend, ok: co.slogan ? '✓' : '○', title: 'Marca, Campañas y Entregables', action: mktNav },
+                    { k: 'OPS', n: opsPend, ok: opsOk, title: 'Recepción Taller, IA y Entregables', action: opsNav }
                 ];
                 if (auxActive) {
                     pulseChips.push({ k: 'AUX', n: 0, ok: auxDeptShort, title: 'Socio Auxiliar vinculado', action: "ui.navigate('resolutions')" });
@@ -1878,8 +1701,6 @@ Object.assign(ui, {
                     </div>
                 </div>`;
             })()}
-            ${ceoTrayHtml}
-            ${ceoSpecialItemsHtml}
             ${compassCardHtml}
             ${ceoGovernanceModulesHtml}
         `;
@@ -1897,7 +1718,8 @@ Object.assign(ui, {
     },
 
     setRoleDeliverablesStatusFilter(status) {
-        this.roleDeliverablesStatus = status || 'ALL';
+        const next = status || 'ALL';
+        this.roleDeliverablesStatus = (this.roleDeliverablesStatus === next && next !== 'ALL') ? 'ALL' : next;
         this.render();
     },
 
@@ -1907,6 +1729,7 @@ Object.assign(ui, {
     },
 
     setRoleDeliverablesScopeFilter(scope) {
+        this._roleDeliverablesScopeTouched = true;
         this.roleDeliverablesScope = scope || 'MY_ROLE';
         this.render();
     },
@@ -1964,15 +1787,21 @@ Object.assign(ui, {
             myRolePhaseDefs = phaseDefs.filter(d => d.role === effectiveRole);
         }
         const allStartupPhaseDefs = phaseDefs;
-        const scope = this.roleDeliverablesScope || (isCEO ? (myRolePhaseDefs.length > 0 ? 'MY_ROLE' : 'ALL') : 'MY_ROLE');
+        const isUnassignedAuxScope = (isAux && !auxDept);
+        const scope = (isUnassignedAuxScope && !this._roleDeliverablesScopeTouched)
+            ? 'ALL'
+            : (this.roleDeliverablesScope || (isUnassignedAuxScope ? 'ALL' : (isCEO ? (myRolePhaseDefs.length > 0 ? 'MY_ROLE' : 'ALL') : 'MY_ROLE')));
         const baseDefs = (scope === 'MY_ROLE') ? myRolePhaseDefs : allStartupPhaseDefs;
 
         // 5. Contadores del resumen superior calculados sobre la fase y ámbito activos
-        const totalVisible = baseDefs.length;
         const deliveredCount = baseDefs.filter(d => docs[d.key] && docs[d.key].status === 'DELIVERED_TO_TEACHER').length;
         const ceoReviewCount = baseDefs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO').length;
         const actionRequiredCount = baseDefs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
-        const pendingCount = Math.max(0, totalVisible - deliveredCount - ceoReviewCount - actionRequiredCount);
+        const pendingCount = baseDefs.filter(d => {
+            const st = docs[d.key]?.status;
+            const isLockedDef = ui.isDeliverableLocked ? ui.isDeliverableLocked(d.key, co) : false;
+            return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO' && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && !isLockedDef;
+        }).length;
 
         // 6. Filtrado por Estado
         let filteredDefs = baseDefs;
@@ -1984,10 +1813,9 @@ Object.assign(ui, {
             filteredDefs = filteredDefs.filter(d => docs[d.key] && docs[d.key].status === 'DELIVERED_TO_TEACHER');
         } else if (statusFilter === 'OPEN') {
             filteredDefs = filteredDefs.filter(d => {
-                const docObj = docs[d.key];
-                const isDelivered = docObj && docObj.status === 'DELIVERED_TO_TEACHER';
-                const isLocked = ui.isDeliverableLocked(d.key, co);
-                return !isDelivered && !isLocked;
+                const st = docs[d.key]?.status;
+                const isLocked = ui.isDeliverableLocked ? ui.isDeliverableLocked(d.key, co) : false;
+                return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO' && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && !isLocked;
             });
         }
 
@@ -2051,7 +1879,7 @@ Object.assign(ui, {
             debtBannerHtml = `
             <div class="bg-red-950/80 border-2 border-red-500 p-3 mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-mono shadow-[0_0_15px_rgba(255,0,0,0.3)]">
                 <div class="flex items-center gap-2">
-                    <span class="text-base animate-pulse">⚠️</span>
+                    <span class="text-base">⚠️</span>
                     <span class="text-red-200">
                         <strong>Atención:</strong> Tu Startup tiene <strong>${firstDebt.count} entregable(s) pendiente(s)${firstDebt.hasReturned ? ' o devueltos para subsanar' : ''}</strong> de la <strong>Fase ${firstDebt.phaseId}</strong>.
                     </span>
@@ -2062,28 +1890,28 @@ Object.assign(ui, {
             </div>`;
         }
 
-        // Renderizado del resumen con contadores interactivos
+        // Renderizado del resumen con contadores interactivos (tira compacta 4 cols en móvil)
         const summaryHtml = `
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-4">
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">🟢 Entregados a Docente</span>
-                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-green">${deliveredCount}</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Calificación final</span>
+        <div class="grid grid-cols-4 gap-1.5 sm:gap-3 mb-3 sm:mb-4">
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="flex flex-col items-start text-left w-full terminal-border p-2 sm:p-3.5 min-h-[44px] transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">🟢 Listos</span><span class="hidden sm:inline">🟢 Entregados a Docente</span></span>
+                <p class="text-base sm:text-2xl font-orbitron font-black text-mars-green">${deliveredCount}</p>
+                <span class="hidden sm:block text-[10px] text-slate-400 mt-0.5 font-mono leading-tight">Calificación final</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('CEO_REVIEW')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${statusFilter === 'CEO_REVIEW' ? 'bg-amber-950/60 border-2 border-amber-400 shadow-[0_0_12px_rgba(255,204,0,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-yellow hover:border-mars-yellow'}">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">🟡 En Revisión CEO</span>
-                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-yellow">${ceoReviewCount}</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Pendientes de visado</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('CEO_REVIEW')" class="flex flex-col items-start text-left w-full terminal-border p-2 sm:p-3.5 min-h-[44px] transition-all ${statusFilter === 'CEO_REVIEW' ? 'bg-amber-950/60 border-2 border-amber-400 shadow-[0_0_12px_rgba(255,204,0,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-yellow hover:border-mars-yellow'}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">🟡 CEO</span><span class="hidden sm:inline">🟡 En Revisión CEO</span></span>
+                <p class="text-base sm:text-2xl font-orbitron font-black text-mars-yellow">${ceoReviewCount}</p>
+                <span class="hidden sm:block text-[10px] text-slate-400 mt-0.5 font-mono leading-tight">Pendientes de visado</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)]' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">🔴 Requieren Acción</span>
-                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-magenta">${actionRequiredCount}</p>
-                <span class="text-[10px] text-red-300 block mt-0.5 font-mono font-bold leading-tight">${actionRequiredCount > 0 ? '⚠️ Subsanar y Reenviar' : 'Cero incidencias'}</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="flex flex-col items-start text-left w-full terminal-border p-2 sm:p-3.5 min-h-[44px] transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)]' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">🔴 Subs.</span><span class="hidden sm:inline">🔴 Requieren Acción</span></span>
+                <p class="text-base sm:text-2xl font-orbitron font-black text-mars-magenta">${actionRequiredCount}</p>
+                <span class="hidden sm:block text-[10px] text-red-300 mt-0.5 font-mono font-bold leading-tight">${actionRequiredCount > 0 ? '⚠️ Subsanar y Reenviar' : 'Cero incidencias'}</span>
             </button>
-            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('OPEN')" class="flex flex-col items-start text-left w-full terminal-border p-2.5 sm:p-3.5 transition-all ${statusFilter === 'OPEN' ? 'bg-cyan-950/60 border-2 border-cyan-400' : 'bg-mars-card border-t-2 border-t-mars-cyan hover:border-mars-cyan'}">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">⏳ Pendientes / Abiertos</span>
-                <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-cyan">${pendingCount}</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">En plazo de entrega</span>
+            <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('OPEN')" class="flex flex-col items-start text-left w-full terminal-border p-2 sm:p-3.5 min-h-[44px] transition-all ${statusFilter === 'OPEN' ? 'bg-cyan-950/60 border-2 border-cyan-400' : 'bg-mars-card border-t-2 border-t-mars-cyan hover:border-mars-cyan'}">
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">⏳ Abiertos</span><span class="hidden sm:inline">⏳ Pendientes / Abiertos</span></span>
+                <p class="text-base sm:text-2xl font-orbitron font-black text-mars-cyan">${pendingCount}</p>
+                <span class="hidden sm:block text-[10px] text-slate-400 mt-0.5 font-mono leading-tight">En plazo de entrega</span>
             </button>
         </div>`;
 
@@ -2237,13 +2065,11 @@ Object.assign(ui, {
                 const cardCritInfo = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(def.key) : null;
                 const cardHasStruct = cardCritInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(cardCritInfo.subject, cardCritInfo.critId));
                 const cardHasBd = cardCritInfo && Boolean(co.grades?.[cardCritInfo.subject]?.rubricBreakdowns?.[cardCritInfo.critId]);
-                if (cardRubricHref || cardHasStruct) {
-                    stepperHtml += `
-                    <div class="mt-2 flex flex-wrap justify-end gap-2">
-                        ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(cardCritInfo.subject)}', '${this.escapeAttr(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
-                        ${(!cardHasStruct && cardRubricHref) ? `<a href="${encodeURI(cardRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
-                    </div>`;
-                }
+                const safeRubricHref = (cardRubricHref && /^https:\/\//i.test(String(cardRubricHref).trim())) ? encodeURI(String(cardRubricHref).trim()).replace(/"/g, '&quot;') : '';
+                const rubricQuickBtnHtml = (cardHasStruct || safeRubricHref) ? `
+                    ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(cardCritInfo.subject)}', '${this.escapeAttr(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Rúbrica'}</button>` : ''}
+                    ${(!cardHasStruct && safeRubricHref) ? `<a href="${safeRubricHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica ↗</a>` : ''}
+                ` : '';
 
                 // Banner de correcciones devueltas
                 const isTeacherReturn = !!docObj?.returnByTeacher;
@@ -2342,7 +2168,8 @@ Object.assign(ui, {
                         ` : ''}
                     </div>`;
                 } else {
-                    const submitVerb = (isCEO && def.role === 'CEO') ? 'AL DOCENTE' : 'AL CEO';
+                    const isTechHoja = (def.key === 'hoja_taller_fyq' && effectiveRole === 'TECNICO');
+                    const submitVerb = isTechHoja ? 'A TALLER (OPERACIONES)' : ((isCEO && def.role === 'CEO') ? 'AL DOCENTE' : 'AL CEO');
                     actionControlsHtml = `
                     <div class="space-y-2 pt-2 border-t border-slate-800">
                         <div class="flex flex-col sm:flex-row gap-2">
@@ -2370,7 +2197,8 @@ Object.assign(ui, {
                 } else if (isSubmittedCeo) {
                     statusBadge = '<span class="text-xs font-black uppercase text-mars-yellow bg-mars-yellow/20 border border-mars-yellow px-2.5 py-0.5">🟡 EN REVISIÓN CEO</span>';
                 } else if (isReturned) {
-                    statusBadge = '<span class="text-xs font-black uppercase text-red-400 bg-red-950/60 border border-red-500 px-2.5 py-0.5 animate-pulse">🔴 REVISIÓN REQUERIDA</span>';
+                    const retBadgeTxt = (def.key === 'hoja_taller_fyq' && docObj?.status === 'DEVUELTO_A_TECNICO') ? '🟠 DEVUELTO POR TALLER (I+D)' : '🔴 REVISIÓN REQUERIDA';
+                    statusBadge = `<span class="text-xs font-black uppercase text-red-400 bg-red-950/60 border border-red-500 px-2.5 py-0.5">${retBadgeTxt}</span>`;
                 } else if (isWorkshopWork) {
                     statusBadge = '<span class="text-xs font-black uppercase text-blue-400 bg-blue-900/30 border border-blue-500 px-2.5 py-0.5">⚙️ EN TALLER FÍSICO</span>';
                 }
@@ -2382,7 +2210,7 @@ Object.assign(ui, {
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-cyan text-mars-cyan">FASE ${ui.getDeliverablePhase ? ui.getDeliverablePhase(def.key) : (def.phase || 'I')}</span>
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-white">${this.escapeHTML(def.subject)} • ${this.escapeHTML(def.weight)}</span>
                             ${statusBadge}
-                            <span class="text-xs font-mono px-2 py-0.5 uppercase ${dlStatus.class}">${this.escapeHTML(dlStatus.text)}</span>
+                            ${(!isDelivered && !isSubmittedCeo && !isReturned) ? `<span class="text-xs font-mono px-2 py-0.5 uppercase ${dlStatus.class}">${this.escapeHTML(dlStatus.text)}</span>` : ''}
                         </div>
                         <span class="text-xs text-slate-400 font-mono">Límite: ${this.escapeHTML(dlDate.replace('T', ' '))}</span>
                     </div>
@@ -2405,9 +2233,10 @@ Object.assign(ui, {
                         </div>
                     </details>
 
-                    <!-- Enlaces Docs activos -->
+                    <!-- Enlaces Docs activos y Rúbrica -->
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         ${this.renderDocTemplateBtn(def.key) || `<span class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-[11px] bg-slate-900/70 text-slate-400 border border-slate-800 rounded font-mono">📄 Plantilla Google Docs aún no adjuntada por Coordinación</span>`}
+                        ${rubricQuickBtnHtml}
                         ${docObj?.driveUrl ? `
                             <a href="${encodeURI(docObj.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(docObj.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/60 transition-colors">
                                 <span>📄 Abrir Mi Documento en Google Docs ↗</span>
@@ -2443,7 +2272,7 @@ Object.assign(ui, {
                     <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center gap-1 leading-tight ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                         <span class="sm:hidden">📤 Entregas</span>
                         <span class="hidden sm:inline">📤 Gestión de Entregables</span>
-                        ${(actionRequiredCount > 0) ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none animate-pulse shrink-0">${actionRequiredCount}</span>` : ''}
+                        ${(actionRequiredCount > 0) ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[11px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${actionRequiredCount}</span>` : ''}
                     </button>
                     <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center gap-1 leading-tight ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black shadow-sm' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                         <span class="sm:hidden">📊 Notas</span>
@@ -2668,7 +2497,7 @@ Object.assign(ui, {
                 <div class="flex items-start gap-2">
                     <span class="text-base shrink-0">🔐</span>
                     <div class="text-xs font-sans text-amber-100 leading-snug">
-                        <strong class="text-amber-300 uppercase font-mono block text-[11px]">PASO 1 OBLIGATORIO — Permisos de Lectura en Google Drive:</strong>
+                        <strong class="text-amber-300 uppercase font-mono block text-[11px]">${(tplBtnHtml || modalRubricHref || modalHasStruct) ? 'Paso 2 obligatorio' : 'Paso 1 obligatorio'} — Permisos de Lectura en Google Drive:</strong>
                         <span>En tu Google Doc/Drive pulsa <strong>Compartir</strong> ➔ Acceso general ➔ <strong>«Fomento centros de enseñanza (Lector)»</strong>.</span>
                     </div>
                 </div>
@@ -2679,18 +2508,22 @@ Object.assign(ui, {
                 </label>
             </div>
             <div class="space-y-2">
-                <label for="deliverable-drive-input" class="text-xs text-mars-cyan uppercase font-bold block">Paso 2: Enlace de TU documento rellenado en Google Drive / Docs</label>
+                <label for="deliverable-drive-input" class="text-xs text-mars-cyan uppercase font-bold block">${(tplBtnHtml || modalRubricHref || modalHasStruct) ? 'Paso 3' : 'Paso 2'}: Enlace de TU documento rellenado en Google Drive / Docs</label>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="deliverable-drive-input" value="${this.escapeHTML(existingUrl)}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border-2 border-mars-cyan p-3 text-base sm:text-xs text-mars-cyan font-mono outline-none focus:shadow-neon-cyan min-h-[44px]">
+                    <input type="url" id="deliverable-drive-input" value="${this.escapeHTML(existingUrl)}" placeholder="https://docs.google.com/document/d/..." oninput="ui.checkDriveInputLive && ui.checkDriveInputLive(this)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border-2 border-mars-cyan p-3 text-base sm:text-xs text-mars-cyan font-mono outline-none focus:shadow-neon-cyan min-h-[44px]">
                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('deliverable-drive-input') : ''}
                 </div>
                 <p class="text-[11px] text-slate-300 font-sans">No pegues el enlace de la plantilla vacía (<code>/copy</code>): usa primero <strong>[📋 Hacer Copia en Drive]</strong> y pega aquí el enlace de vuestra copia.</p>
             </div>
         </div>`;
 
+        const isTechHojaModal = (docKey === 'hoja_taller_fyq' && effectiveRole === 'TECNICO');
+        const submitModalBtnLabel = isTechHojaModal
+            ? '[ 🔧 ENVIAR ITERACIÓN A TALLER (OPERACIONES) ]'
+            : ((effectiveRole === 'CEO' && def.role === 'CEO') ? '[ 🚀 ENTREGAR AL DOCENTE ]' : '[ 🚀 REMITIR AL CEO PARA SU VISADO ]');
         const actionsHtml = `
             <button type="button" id="btn-submit-role-deliverable" onclick="ui.submitRoleDeliverable('${this.escapeHTML(docKey)}')" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all shadow-sm">
-                [ 🚀 REMITIR AL CEO PARA SU VISADO ]
+                ${submitModalBtnLabel}
             </button>
         `;
 
@@ -2736,7 +2569,7 @@ Object.assign(ui, {
         const rows = [...hist].reverse().map((ev, idx) => {
             const iterNum = ev.iteration || (hist.length - idx);
             let badgeCls = 'text-cyan-300 bg-cyan-950/60 border-cyan-500/40';
-            let badgeTxt = ev.action || 'REGISTRO';
+            let badgeTxt = (typeof this.formatHojaActionLabel === 'function') ? this.formatHojaActionLabel(ev.action) : (ev.action || 'Registro');
             if (ev.action === 'INCIDENCIA_TALLER' || ev.action === 'DEVUELTO_CEO') {
                 badgeCls = 'text-amber-300 bg-amber-950/60 border-amber-500/50';
             } else if (ev.action === 'REVISION_TALLER_OK' || ev.action === 'ELEVADO_A_CEO' || ev.action === 'VISADO_CEO') {
@@ -2816,8 +2649,8 @@ Object.assign(ui, {
         // Si es Hoja de Taller (DOC_10)
         if (docKey === 'hoja_taller_fyq') {
             if (effectiveRole === 'TECNICO' && typeof state.sendHojaTallerToWorkshop === 'function') {
-                ui.closeModal();
-                await state.sendHojaTallerToWorkshop(url);
+                const ok = await state.sendHojaTallerToWorkshop(url);
+                if (ok) ui.closeModal();
                 return;
             }
             co.deliverables = co.deliverables || {};
@@ -2849,9 +2682,8 @@ Object.assign(ui, {
                     driveUrl: url
                 });
             }
-            co.deliverables.hoja_taller_fyq = newDoc;
-            state.save(state.user.coId);
             let actionOkHoja = false;
+            let errMsgHoja = '';
             try {
                 if (typeof state.executeAction === 'function') {
                     const resH = await state.executeAction('SUBMIT_DELIVERABLE', {
@@ -2861,9 +2693,16 @@ Object.assign(ui, {
                         history: newDoc.history
                     });
                     actionOkHoja = Boolean(resH && (resH.success || resH.ok));
+                    if (!actionOkHoja) errMsgHoja = resH?.error || '';
                 }
-            } catch(e) {}
-            if (!actionOkHoja && typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            } catch(e) { actionOkHoja = false; }
+            if (!actionOkHoja) {
+                return this.notify("❌ " + (errMsgHoja || "No se pudo remitir la Hoja de Taller en el servidor."), "error");
+            }
+            const coFreshHoja = state.data.companies?.[state.user.coId] || co;
+            coFreshHoja.deliverables = coFreshHoja.deliverables || {};
+            coFreshHoja.deliverables.hoja_taller_fyq = newDoc;
+            state.save(state.user.coId);
             ui.pushNotification(state.user.coId, 'OPERACIONES_IA', '⚙️ Hoja de Taller enviada al operario para comprobación de ensamble.', 'info', { view: 'cart' });
             ui.closeModal();
             this.notify("✅ Hoja de Taller remitida a taller para comprobación de ensamble.", "success");
@@ -2899,13 +2738,8 @@ Object.assign(ui, {
             newDoc.wasTeacherReturned = true;
             if (prevDoc.returnByTeacherRole) newDoc.returnByTeacherRole = prevDoc.returnByTeacherRole;
         }
-        co.deliverables[docKey] = newDoc;
-        if (typeof state.syncCompanyLenDeliverables === 'function') {
-            state.syncCompanyLenDeliverables(co, state.user.coId);
-        }
-
-        state.save(state.user.coId);
         let actionOk = false;
+        let errMsg = '';
         try {
             if (typeof state.executeAction === 'function') {
                 const resSub = await state.executeAction('SUBMIT_DELIVERABLE', {
@@ -2916,13 +2750,24 @@ Object.assign(ui, {
                     ...(cameFromTeacher && targetStatus === 'DELIVERED_TO_TEACHER' ? { resubmittedAfterTeacherReturn: true } : {})
                 });
                 actionOk = Boolean(resSub && (resSub.success || resSub.ok));
+                if (!actionOk) errMsg = resSub?.error || '';
             }
         } catch(e) {}
-        if (!actionOk && typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        if (!actionOk) {
+            return this.notify("❌ " + (errMsg || "No se pudo guardar el entregable en el servidor. Comprueba tu conexión."), "error");
+        }
+
+        const coFresh = state.data.companies?.[state.user.coId] || co;
+        coFresh.deliverables = coFresh.deliverables || {};
+        coFresh.deliverables[docKey] = newDoc;
+        if (typeof state.syncCompanyLenDeliverables === 'function') {
+            state.syncCompanyLenDeliverables(coFresh, state.user.coId);
+        }
+        state.save(state.user.coId);
 
         if (!isCEO) {
             const senderLabel = (effectiveRole !== state.user.role) ? `${state.user.role} (${effectiveRole})` : state.user.role;
-            ui.pushNotification(state.user.coId, 'CEO', `📤 Entregable [${docKey}] remitido por ${senderLabel} para visado.`, 'info', { view: 'role_deliverables', section: 'deliverables', docKey });
+            ui.pushNotification(state.user.coId, 'CEO', `📤 "${def?.shortName || def?.name || docKey}" remitido por ${senderLabel} para visado.`, 'info', { view: 'role_deliverables', section: 'deliverables', docKey });
         }
 
         ui.closeModal();
@@ -2930,7 +2775,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    approveSpecialItemByCEO(reqId, skipReadCheck = false) {
+    async approveSpecialItemByCEO(reqId, skipReadCheck = false) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -2947,6 +2792,7 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('ceo-special-' + reqId, 1500)) return;
 
+        const prevReqSnap = { ...req };
         req.status = 'PENDIENTE_COORDINACION';
         req.approvedByCEO = true;
         req.approvedAt = Date.now();
@@ -2954,6 +2800,7 @@ Object.assign(ui, {
 
         state.data.pendingCustom = state.data.pendingCustom || [];
         const existingIdx = state.data.pendingCustom.findIndex(p => p.id === req.id);
+        const prevCustomSnap = existingIdx >= 0 ? { ...state.data.pendingCustom[existingIdx] } : null;
         const customObj = {
             id: req.id,
             company: coId,
@@ -2972,11 +2819,16 @@ Object.assign(ui, {
 
         co.updatedAt = Date.now();
         state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (synced === false) {
+            Object.assign(req, prevReqSnap);
+            if (prevCustomSnap) state.data.pendingCustom[existingIdx] = prevCustomSnap;
+            else if (existingIdx < 0) state.data.pendingCustom = state.data.pendingCustom.filter(p => p.id !== req.id);
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo sincronizar la aprobación con el servidor.", "error");
+        }
 
-        // Notificación al Coordinador docente ("Este último que reciba notificación de aviso")
         ui.pushNotification('ADMIN', 'ALL', `🔬 [${co.name}] Nueva solicitud de material I+D aprobada por el CEO y elevada a Coordinación.`, 'info', { view: 'coordination' });
-        // Notificación al Técnico
         ui.pushNotification(coId, 'TECNICO', `✓ Tu solicitud de material I+D ha sido visada por el CEO y elevada a Coordinación Docente.`, 'success', { view: 'tech' });
 
         this.notify("✅ Solicitud de material I+D visada y elevada a Coordinación Docente con notificación de aviso.", "success");
@@ -3012,7 +2864,7 @@ Object.assign(ui, {
         this.showModal("Devolver Solicitud de Material I+D", html, actions);
     },
 
-    rejectSpecialItemByCEO(reqId) {
+    async rejectSpecialItemByCEO(reqId) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const elReason = document.getElementById('reject-special-item-reason');
         if (!elReason) return;
@@ -3025,6 +2877,7 @@ Object.assign(ui, {
         const req = co.specialItemRequests.find(r => r.id === reqId);
         if (!req) return;
 
+        const prevSnap = { ...req };
         req.status = 'DEVUELTO_CEO';
         req.returnReason = reason;
         req.rejectedAt = Date.now();
@@ -3032,9 +2885,14 @@ Object.assign(ui, {
 
         co.updatedAt = Date.now();
         state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (synced === false) {
+            Object.assign(req, prevSnap);
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo guardar la devolución en el servidor.", "error");
+        }
 
-        ui.pushNotification(coId, 'TECNICO', `↩ Solicitud de material I+D devuelta por el CEO: "${reason}".`, 'warning', { view: 'tech' });
+        ui.pushNotification(coId, 'TECNICO', `↩ Solicitud de material I+D devuelta por el CEO: "${reason}".`, 'warning', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
         this.closeModal();
         this.notify("Solicitud de material devuelta al Dpto. Técnico.", "info");
         this.render();
@@ -3182,6 +3040,15 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co) return;
 
+        if (String(phaseKey) === 'II') {
+            if (co.deliverables?.lenAd?.returnByTeacher) {
+                return this.modalCeoResubmitDeliverable('lenAd');
+            }
+            this.notify("ℹ️ El Anuncio publicitario (Fase II) lo elabora Marketing desde Entregables y tú lo visas en tu Bandeja.", "info");
+            this.navigate('role_deliverables');
+            return;
+        }
+
         if (!this.isPressReleaseUnlocked(phaseKey, co)) {
             const prPhases = typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : [];
             const phaseDef = prPhases.find(p => p.phase === phaseKey);
@@ -3189,19 +3056,35 @@ Object.assign(ui, {
         }
 
         const prPhases = typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : [
-            { phase: 'I', title: 'Nota de Prensa Oficial — Cierre Fase I', deadlineLabel: '22/12/2026 (Corte: 15/12 + 7 días)', requiredContent: 'Presentación del concepto de cohete, capital obtenido por patrocinio y objetivos corporativos.' },
-            { phase: 'II', title: 'Nota de Prensa Oficial — Cierre Fase II', deadlineLabel: '22/02/2027 (Corte: 15/02 + 7 días)', requiredContent: 'Resultados preliminares de las pruebas de vuelo, mediciones angulares y estado financiero a mitad del proyecto.' },
-            { phase: 'III', title: 'Nota de Prensa Oficial — Cierre Fase III', deadlineLabel: '07/04/2027 (Corte: 31/03 + 7 días)', requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.' },
-            { phase: 'IV', title: 'Nota de Prensa Oficial — Cierre Fase IV', deadlineLabel: '30/04/2027 (Corte: 23/04 + 7 días)', requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.' }
+            { phase: 'I', title: 'Nota de Prensa Oficial — Cierre Fase I', deadlineLabel: '22/12/2026', requiredContent: 'Presentación del concepto de cohete, capital obtenido por patrocinio y objetivos corporativos.' },
+            { phase: 'III', title: 'Nota de Prensa Oficial — Cierre Fase III', deadlineLabel: '31/03/2027', requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.' },
+            { phase: 'IV', title: 'Nota de Prensa Oficial — Cierre Fase IV', deadlineLabel: '30/04/2027', requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.' }
         ];
         const phaseDef = prPhases.find(p => p.phase === phaseKey) || prPhases[0];
+        const lenPrMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
+        const mappedDocKey = phaseDef.deliverableKey || lenPrMap[phaseKey];
+        const existingPr = co.pressReleases?.[phaseKey] || null;
+        const existingDeliv = mappedDocKey ? co.deliverables?.[mappedDocKey] : null;
+        const prefillUrl = existingPr?.driveUrl || existingDeliv?.driveUrl || '';
+        const returnReason = existingDeliv?.returnReason || existingPr?.returnReason || '';
+        const returnDriveUrl = existingDeliv?.returnDriveUrl || existingPr?.returnDriveUrl || '';
+        const isReturnedPr = Boolean(existingPr?.status === 'RETURNED' || existingDeliv?.returnByTeacher);
 
         const html = `
             <div class="space-y-4 font-mono text-xs">
+                ${isReturnedPr ? `
+                <div class="p-3 bg-red-950/50 border border-red-500 text-red-200 rounded space-y-1.5">
+                    <span class="font-bold uppercase text-red-300 block">⚠️ Subsanación solicitada por el Claustro:</span>
+                    <p class="font-sans text-[11px]">${this.escapeHTML(returnReason || 'Revisa el documento y los permisos antes de reenviar.')}</p>
+                    ${(() => {
+                        const safeRetUrl = returnDriveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(returnDriveUrl) : encodeURI(returnDriveUrl).replace(/"/g, '&quot;')) : '';
+                        return safeRetUrl ? `<a href="${safeRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-red-900/60 border border-amber-400/60 rounded text-xs text-amber-300 hover:bg-amber-400 hover:text-black font-mono font-bold transition-colors">Ver notas del docente ↗</a>` : '';
+                    })()}
+                </div>` : ''}
                 <div class="p-3 bg-cyan-950/40 border border-cyan-500/40 text-slate-200 space-y-1">
                     <p class="text-cyan-400 font-bold uppercase">${this.escapeHTML(phaseDef.title)}</p>
                     <p class="font-sans text-[11px] leading-relaxed">
-                        Fecha límite de emisión: <strong>${this.escapeHTML(phaseDef.deadlineLabel)}</strong> (7 días de cortesía tras corte de fase). Sintetiza los avances de todas las áreas antes de su publicación en el Órbita..
+                        Fecha límite de emisión: <strong>${this.escapeHTML(phaseDef.deadlineLabel)}</strong>. Sintetiza los avances de todas las áreas antes de su publicación en «Órbita.».
                     </p>
                 </div>
                 <div class="p-3 bg-black/60 border border-slate-800 text-slate-300 space-y-1">
@@ -3230,7 +3113,7 @@ Object.assign(ui, {
                         Paso 2: Enlace a la Nota de Prensa en Google Drive o Docs (URL)
                     </label>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="press-release-drive-url" placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
+                        <input type="url" id="press-release-drive-url" value="${this.escapeAttr(prefillUrl)}" placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
                         ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('press-release-drive-url') : ''}
                     </div>
                 </div>
@@ -3242,6 +3125,9 @@ Object.assign(ui, {
 
     async submitPressRelease(phaseKey) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
+        if (String(phaseKey) === 'II') {
+            return this.notify("ℹ️ El Anuncio publicitario (Fase II) corresponde a Marketing desde Entregables.", "info");
+        }
         const shareChk = document.getElementById('press-release-share-ok');
         if (shareChk && !shareChk.checked) {
             return this.notify("⚠️ Paso 1 obligatorio: marca la casilla confirmando que compartiste la Nota de Prensa con «Fomento centros de enseñanza (Lector)».", "warning");
@@ -3266,8 +3152,31 @@ Object.assign(ui, {
         const prevPrTs = prevPr ? Math.max(Number(prevPr.updatedAt) || 0, Number(prevPr.publishedAt) || 0, Number(prevPr.returnedAt) || 0) : 0;
         const nowTs = Math.max(Date.now(), prevPrTs + 1);
         const wasReturned = Boolean(prevPr && prevPr.status === 'RETURNED');
-        co.pressReleases = co.pressReleases || {};
-        co.pressReleases[phaseKey] = {
+        const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
+        const mappedDocKey = lenPrMap[phaseKey];
+
+        // Enviar primero al servidor antes de mutar estado local
+        let prActionOk = true;
+        let prErrMsg = '';
+        try {
+            if (mappedDocKey && typeof state.executeAction === 'function') {
+                const resPr = await state.executeAction('SUBMIT_DELIVERABLE', {
+                    key: mappedDocKey,
+                    driveUrl: driveUrl,
+                    status: 'DELIVERED_TO_TEACHER',
+                    ...(wasReturned ? { resubmittedAfterTeacherReturn: true } : {})
+                });
+                prActionOk = Boolean(resPr && (resPr.success || resPr.ok));
+                if (!prActionOk) prErrMsg = resPr?.error || '';
+            }
+        } catch(e) { prActionOk = false; }
+        if (!prActionOk) {
+            return this.notify("❌ " + (prErrMsg || "No se pudo enviar el documento en el servidor."), "error");
+        }
+
+        const coFreshPr = state.data.companies?.[coId] || co;
+        coFreshPr.pressReleases = coFreshPr.pressReleases || {};
+        coFreshPr.pressReleases[phaseKey] = {
             id: 'PR-' + coId + '-' + phaseKey,
             phase: phaseKey,
             status: 'PENDING_REVIEW',
@@ -3275,21 +3184,19 @@ Object.assign(ui, {
             returnDriveUrl: '',
             resubmittedAfterTeacherReturn: wasReturned,
             resubmittedAt: wasReturned ? nowTs : 0,
-            title: `Nota de Prensa Oficial Fase ${phaseKey} — ${co.name}`,
+            title: `Nota de Prensa Oficial Fase ${phaseKey} — ${coFreshPr.name}`,
             driveUrl: driveUrl,
             publishedAt: nowTs,
             updatedAt: nowTs,
             publishedDate: new Date().toLocaleDateString(),
-            author: this.getActorRoleLabel ? this.getActorRoleLabel(co) : 'CEO'
+            author: this.getActorRoleLabel ? this.getActorRoleLabel(coFreshPr) : 'CEO'
         };
-        co.updatedAt = nowTs;
+        coFreshPr.updatedAt = nowTs;
 
-        const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
-        const mappedDocKey = lenPrMap[phaseKey];
         if (mappedDocKey) {
-            const prevDeliv = (co.deliverables?.[mappedDocKey] && typeof co.deliverables[mappedDocKey] === 'object') ? co.deliverables[mappedDocKey] : {};
-            co.deliverables = co.deliverables || {};
-            co.deliverables[mappedDocKey] = {
+            const prevDeliv = (coFreshPr.deliverables?.[mappedDocKey] && typeof coFreshPr.deliverables[mappedDocKey] === 'object') ? coFreshPr.deliverables[mappedDocKey] : {};
+            coFreshPr.deliverables = coFreshPr.deliverables || {};
+            coFreshPr.deliverables[mappedDocKey] = {
                 ...prevDeliv,
                 driveUrl: driveUrl,
                 url: driveUrl,
@@ -3305,18 +3212,17 @@ Object.assign(ui, {
             };
         }
 
-        // Registro en listado global para el Órbita. (pendiente de aprobación LEN / COORD)
         state.data.pressReleases = Array.isArray(state.data.pressReleases)
             ? state.data.pressReleases.filter(p => !(p && String(p.coId) === String(coId) && String(p.phase) === String(phaseKey)))
             : [];
         const item = {
             id: 'PR-' + coId + '-' + phaseKey,
             coId: coId,
-            companyName: co.name,
-            classGroup: co.classGroup || 'A',
+            companyName: coFreshPr.name,
+            classGroup: coFreshPr.classGroup || 'A',
             phase: phaseKey,
             status: 'PENDING_REVIEW',
-            title: `Nota de Prensa Oficial — Cierre Fase ${phaseKey} (${co.name})`,
+            title: `Nota de Prensa Oficial — Cierre Fase ${phaseKey} (${coFreshPr.name})`,
             driveUrl: driveUrl,
             publishedAt: nowTs,
             updatedAt: nowTs,
@@ -3324,26 +3230,12 @@ Object.assign(ui, {
         };
         state.data.pressReleases.unshift(item);
 
-        ui.pushNotification(coId, 'ALL', `📰 El CEO ha remitido la Nota de Prensa de Fase ${phaseKey} (DOC_15) a Lengua y Coordinación para su revisión y publicación.`, 'info', { view: 'dashboard', subTab: 'press' });
-        ui.pushNotification('ADMIN', 'ALL', `📰 [${co.name}] Nota de Prensa DOC_15 de Fase ${phaseKey} pendiente de aprobación editorial (LEN / COORD).`, 'info', { view: 'news' });
-
+        ui.pushNotification(coId, 'ALL', `📰 El CEO ha remitido el comunicado de Fase ${phaseKey} a Lengua y Coordinación para su revisión y publicación.`, 'info', { view: 'news' });
+        ui.pushNotification('ADMIN', 'ALL', `📰 [${coFreshPr.name}] Comunicado de Fase ${phaseKey} pendiente de aprobación editorial (LEN / COORD).`, 'info', { view: 'news' });
         state.save(coId);
-        let prActionOk = false;
-        try {
-            if (mappedDocKey && typeof state.executeAction === 'function') {
-                const resPr = await state.executeAction('SUBMIT_DELIVERABLE', {
-                    key: mappedDocKey,
-                    driveUrl: driveUrl,
-                    status: 'DELIVERED_TO_TEACHER',
-                    ...(wasReturned ? { resubmittedAfterTeacherReturn: true } : {})
-                });
-                prActionOk = Boolean(resPr && (resPr.success || resPr.ok));
-            }
-        } catch(e) {}
-        if (!prActionOk && typeof state.pushToCloud === 'function') state.pushToCloud(false);
 
         this.closeModal();
-        this.notify("✅ Nota de Prensa enviada a Lengua y Coordinación. Coordinación podrá redactar la noticia en Órbita tras revisar vuestro documento.", "success");
+        this.notify("✅ Enviado a Lengua y Coordinación. Coordinación podrá redactar la noticia en Órbita tras revisar vuestro documento.", "success");
         this.render();
     },
 
@@ -3688,7 +3580,7 @@ Object.assign(ui, {
                 statusBadge = '<span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded">🏛️ ENTREGADO A DOCENTE</span>';
                 borderStyle = 'border: 1px solid rgba(0, 255, 102, 0.4);';
             } else if (rawStatus === 'CEO_REVISION' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'RETURNED_BY_CEO' || rawStatus === 'RETURNED_BY_TEACHER') {
-                statusBadge = '<span style="background-color: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055;" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded animate-pulse">↩️ SUBSANAR</span>';
+                statusBadge = '<span style="background-color: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055;" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded">↩️ SUBSANAR</span>';
                 borderStyle = 'border: 1px solid rgba(255, 0, 85, 0.5);';
             } else if (rawStatus === 'REVIEWED' || rawStatus === 'ACCEPTED') {
                 statusBadge = '<span style="background-color: #00ff66; color: #000; font-weight: 900;" class="text-[11px] font-mono px-2 py-0.5 rounded">✓ CALIFICADO</span>';
@@ -3696,7 +3588,8 @@ Object.assign(ui, {
             }
 
             const deadlineLabel = d.defaultDate ? d.defaultDate.replace('T', ' ') : 'Fin de Fase';
-            const canDirectSubmit = (targetRole !== 'CEO') && (rawStatus === 'PENDING' || rawStatus === 'CEO_REVISION' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'RETURNED_BY_CEO' || rawStatus === 'RETURNED_BY_TEACHER');
+            const isOpsWaitingTechHoja = (targetRole === 'OPERACIONES_IA' || targetRole === 'OPERACIONES') && d.key === 'hoja_taller_fyq' && (rawStatus === 'DRAFT_TECNICO' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'PENDING');
+            const canDirectSubmit = (targetRole !== 'CEO') && !isOpsWaitingTechHoja && (rawStatus === 'PENDING' || rawStatus === 'CEO_REVISION' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'RETURNED_BY_CEO' || rawStatus === 'RETURNED_BY_TEACHER');
 
             return `
             <div style="${borderStyle}" class="bg-black/60 p-3 rounded flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5">
@@ -3740,7 +3633,7 @@ Object.assign(ui, {
                     countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-rose-950/70 border border-rose-500/70 text-rose-300 whitespace-nowrap">⌛ Plazo vencido</span>`;
                 } else if (clock.daysRemaining <= 3) {
                     const urgencyText = clock.daysRemaining <= 1 ? '🚨 ¡Último día!' : `🚨 ¡Últimos ${clock.daysRemaining} días!`;
-                    countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-red-950/70 border border-red-500 text-red-300 animate-pulse whitespace-nowrap">${urgencyText}</span>`;
+                    countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-red-950/70 border border-red-500 text-red-300 whitespace-nowrap">${urgencyText}</span>`;
                 } else {
                     countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300 whitespace-nowrap">⏱️ Cierre en ${clock.daysRemaining} días</span>`;
                 }
@@ -4030,9 +3923,9 @@ Object.assign(ui, {
                                     <div class="flex items-center justify-between gap-1 mb-1.5">
                                         <span class="text-xl">${t.emoji}</span>
                                         ${isMyTier ? `
-                                            <span style="background-color: ${t.colorHex} !important; color: #000000 !important; font-weight: 900 !important;" class="text-[9px] uppercase px-1.5 py-0.5 font-mono rounded">CONCEDIDO</span>
+                                            <span style="background-color: ${t.colorHex} !important; color: #000000 !important; font-weight: 900 !important;" class="text-[10px] uppercase px-1.5 py-0.5 font-mono rounded">CONCEDIDO</span>
                                         ` : `
-                                            <span class="text-[9px] font-mono uppercase text-slate-400">${sponsorAwarded ? 'Disponible' : 'En Juego'}</span>
+                                            <span class="text-[10px] font-mono uppercase text-slate-400">${sponsorAwarded ? 'Otro nivel' : 'En Juego'}</span>
                                         `}
                                     </div>
                                     <h4 style="color: ${t.colorHex} !important;" class="font-orbitron font-bold text-xs uppercase">${this.escapeHTML(t.name)}</h4>
@@ -4155,7 +4048,7 @@ Object.assign(ui, {
                                 const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(row.tier) : { label: 'ACERO', badgeClass: 'bg-slate-800 border-slate-500 text-slate-200' };
                                 const hLabel = row.maxH > 0 ? (row.maxH / 1000).toFixed(2) + ' m' : '--';
                                 return `
-                                <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeAttr(row.cid)}', false)"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
+                                <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeAttr(row.cid)}', ${isOwn})"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
                                     <td class="p-2 md:p-3 font-orbitron font-black whitespace-nowrap ${idx < 3 ? 'text-amber-400' : 'text-slate-300'}">#${idx + 1}</td>
                                     <td class="p-2 md:p-3 font-bold text-white min-w-0">
                                         <div class="flex items-center gap-2 min-w-0">
@@ -4177,6 +4070,16 @@ Object.assign(ui, {
                         </tbody>
                     </table>
                 </div>
+                <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
+                    <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-mars-cyan font-mono font-bold select-none">
+                        <span>📈 ¿Cómo subir nuestro IGE y el nivel de nuestra Carta?</span>
+                        <span class="shrink-0">▾</span>
+                    </summary>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 font-sans space-y-1.5 leading-relaxed">
+                        <p>• El <strong>IGE (0–100)</strong> combina 5 bloques: <strong>Académico (40%)</strong>, <strong>Técnico/Vuelos (25%)</strong>, <strong>Marca y Órbita. (15%)</strong>, <strong>Económico (10%)</strong> y <strong>Gobernanza (10%)</strong>, menos posibles sanciones.</p>
+                        <p>• Tu <strong>Carta</strong> sube a <strong>Bronce (≥ 45)</strong>, <strong>Plata (≥ 58)</strong> y <strong>Oro (≥ 72)</strong> según tu IGE y el <em>eslabón más débil</em> de las 5 barras (CEO, TEC, FIN, OPS, MKT): ¡las medallas ocultas suman +3 pts a la barra de su rol!</p>
+                    </div>
+                </details>
             </div>`;
         }
 
@@ -4187,7 +4090,7 @@ Object.assign(ui, {
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                     <div>
                         <div class="flex items-center gap-2 mb-1">
-                            <span class="px-2 py-0.5 text-[10px] font-orbitron font-bold uppercase bg-cyan-950/60 border border-cyan-400 text-cyan-300">Módulo Ejecutivo</span>
+                            <span class="px-2 py-0.5 text-[10px] font-orbitron font-bold uppercase bg-cyan-950/60 border border-cyan-400 text-cyan-300">Estrategia de Equipo</span>
                             <span class="text-xs text-slate-400 font-mono">[STARTUP: ${this.escapeHTML(co.name)}]</span>
                         </div>
                         <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight">
@@ -4200,7 +4103,7 @@ Object.assign(ui, {
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
                         ${cardsOn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                         <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
-                            ${isCEO ? '👑 Firma: CEO' : '👁️ Consulta'}
+                            ${isCEO ? '👑 Firma: CEO' : '🤝 Equipo · Firma CEO'}
                         </span>
                     </div>
                 </div>
@@ -4415,13 +4318,21 @@ Object.assign(ui, {
                         innerBoxStyle = 'background-color: rgba(0, 0, 0, 0.7) !important; border: 1px solid rgba(255, 0, 85, 0.3) !important;';
                     }
 
+                    const catItemSigned = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).find(x => x && x.id === signedForTab.contractId);
+                    const signedDeptLabel = catItemSigned?.dept || signedForTab.dept || '';
+                    const liveProg = (!isSuccess && !isFailed && typeof gamification !== 'undefined' && typeof gamification.evaluateContractProgress === 'function')
+                        ? gamification.evaluateContractProgress(co, state.user?.coId, currentPhaseTab, state.data)
+                        : null;
                     return `
                     <div style="${boxStyle}" class="terminal-border p-5 rounded">
                         <div style="${headerBorderStyle}" class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 pb-2">
                             <div>
-                                <span style="${labelColorStyle}" class="text-[10px] font-orbitron font-bold uppercase tracking-widest">
-                                    ${isSuccess ? '🏆 CONTRATO OFICIAL COMPLETADO CON ÉXITO' : (isFailed ? '⚠️ CONTRATO OFICIAL RESUELTO CON PENALIZACIÓN' : 'Contrato Oficial Vinculante Suscrito')}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span style="${labelColorStyle}" class="text-[10px] font-orbitron font-bold uppercase tracking-widest">
+                                        ${isSuccess ? '🏆 CONTRATO OFICIAL COMPLETADO CON ÉXITO' : (isFailed ? '⚠️ CONTRATO OFICIAL RESUELTO CON PENALIZACIÓN' : 'Contrato Oficial Vinculante Suscrito')}
+                                    </span>
+                                    ${signedDeptLabel ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-black/60 border border-slate-600 text-mars-cyan rounded">Tractor: ${this.escapeHTML(signedDeptLabel)}</span>` : ''}
+                                </div>
                                 <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase mt-0.5">
                                     ${this.escapeHTML(signedForTab.company)} — ${this.escapeHTML(signedForTab.title)}
                                 </h3>
@@ -4437,17 +4348,22 @@ Object.assign(ui, {
                                     </span>
                                 ` : `
                                     <span style="background-color: rgba(99, 102, 241, 0.25) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important; font-weight: bold !important;" class="px-3 py-1 text-xs uppercase font-mono rounded">
-                                        ⏳ En Curso • Pendiente de Auditoría Docente
+                                        ⏳ En Curso • ${liveProg?.mode === 'AUTO' ? 'Seguimiento Automático' : 'Revisión Docente'}
                                     </span>
                                 `)}
                             </div>
                         </div>
+                        ${liveProg && liveProg.progressText ? `
+                        <div class="mb-3 px-3 py-2 bg-black/50 border border-indigo-500/40 rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-indigo-200">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
+                            <span class="text-[10px] uppercase px-2 py-0.5 rounded bg-indigo-950/70 border border-indigo-400/40 text-indigo-300">${liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento'}</span>
+                        </div>` : ''}
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                             <div class="md:col-span-2">
                                 <span class="text-slate-400 font-bold uppercase block mb-0.5">Requisitos Operativos Exigidos:</span>
-                                <p class="text-white leading-relaxed font-sans">${this.escapeHTML(signedForTab.requirements)}</p>
+                                <p class="text-white leading-relaxed font-sans">${this.escapeHTML(catItemSigned?.requirements || signedForTab.requirements)}</p>
                                 <span class="text-slate-400 font-bold uppercase block mt-2 mb-0.5">Método de Verificación Docente:</span>
-                                <p style="${isSuccess ? 'color: #5eead4 !important;' : (isFailed ? 'color: #fca5a5 !important;' : 'color: #a5b4fc !important;')}" class="font-sans font-semibold">${this.escapeHTML(signedForTab.verification)}</p>
+                                <p style="${isSuccess ? 'color: #5eead4 !important;' : (isFailed ? 'color: #fca5a5 !important;' : 'color: #a5b4fc !important;')}" class="font-sans font-semibold">${this.escapeHTML(catItemSigned?.verification || signedForTab.verification)}</p>
                             </div>
                             <div style="${innerBoxStyle}" class="p-3 rounded flex flex-col justify-between">
                                 <div>
@@ -4493,8 +4409,9 @@ Object.assign(ui, {
                                             <span class="text-[10px] font-mono font-bold text-mars-cyan uppercase tracking-wider block">[${this.escapeHTML(c.id)}] ${this.escapeHTML(c.dept)}</span>
                                             <h4 class="font-orbitron font-bold text-white text-sm uppercase mt-0.5 break-words">${this.escapeHTML(c.company)}</h4>
                                         </div>
+                                        <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded border shrink-0 ${Number(c.penalty || 0) >= 140 ? 'bg-rose-950/70 border-rose-500/60 text-rose-300' : (Number(c.penalty || 0) >= 90 ? 'bg-amber-950/60 border-amber-500/50 text-amber-300' : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300')}">${Number(c.penalty || 0) >= 140 ? '🔥 Riesgo Alto' : (Number(c.penalty || 0) >= 90 ? '⚡ Riesgo Medio' : '🛡️ Riesgo Moderado')}</span>
                                         ${isThisSigned ? `
-                                            <span class="px-2 py-0.5 text-[9px] bg-indigo-500 text-black font-black uppercase font-orbitron shrink-0">Suscrito</span>
+                                            <span class="px-2 py-0.5 text-[10px] bg-indigo-500 text-black font-black uppercase font-orbitron shrink-0">Suscrito</span>
                                         ` : ''}
                                     </div>
                                     <h5 class="text-xs font-bold text-slate-200 uppercase mb-2 leading-snug">${this.escapeHTML(c.title)}</h5>
@@ -4601,16 +4518,12 @@ Object.assign(ui, {
             </div>
 
             <div class="p-3 bg-amber-950/30 border border-amber-500/50 text-xs text-amber-200">
-                ⚠️ <strong>Aviso Legal Inmutable:</strong> La firma de este contrato comercial es <strong>exclusiva e irreversible</strong>. No se admiten modificaciones estatutarias ni cancelaciones posteriores durante la fase.
-            </div>
-
-            <div class="flex flex-col-reverse sm:flex-row gap-2.5 pt-2">
-                <button type="button" onclick="ui.closeModal()" class="flex-1 min-h-[44px] bg-slate-800 text-slate-300 hover:text-white font-bold text-xs uppercase transition-colors">Cancelar</button>
-                <button type="button" onclick="ui.executeSignContract('${this.escapeHTML(contract.id)}')" class="flex-1 min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">✍️ Confirmar y Firmar</button>
+                ⚠️ <strong>Aviso Legal Inmutable:</strong> La firma de este contrato comercial es <strong>exclusiva e irreversible</strong> durante toda la fase.
             </div>
         </div>`;
 
-        this.showModal(`FIRMA VINCULANTE DE CONTRATO COMERCIAL`, body, "");
+        const actions = `<button type="button" onclick="ui.executeSignContract('${this.escapeHTML(contract.id)}')" class="w-full sm:w-auto min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black text-xs px-5 py-2.5 uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">✍️ Confirmar y Firmar</button>`;
+        this.showModal(`FIRMA VINCULANTE DE CONTRATO COMERCIAL`, body, actions);
     },
 
     async executeSignContract(contractId) {

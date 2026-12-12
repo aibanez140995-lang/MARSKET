@@ -50,6 +50,9 @@ Object.assign(ui, {
         const h1 = parseFloat(String(elH1 ? elH1.value : '').replace(',', '.'));
         const h2 = parseFloat(String(elH2 ? elH2.value : '').replace(',', '.'));
 
+        const co = (typeof state !== 'undefined' && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const bomFloor = (co && typeof state.calculateBomCost === 'function') ? state.calculateBomCost(co) : 0;
+
         let extraBadges = '';
         if (Number.isFinite(na) && na > 0 && Number.isFinite(vin) && vin > 0 && Number.isFinite(conc) && conc > 0 && conc <= 100) {
             extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300">⚗️ Reactivos registrados</span>`;
@@ -58,15 +61,19 @@ Object.assign(ui, {
             extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300">📐 Mediciones h1/h2 registradas</span>`;
         }
 
+        const bomWarn = (!isNaN(c) && c > 0 && bomFloor > 0 && c < bomFloor && !state.user?.admin)
+            ? `<span class="block text-[11px] text-rose-300 mt-1">⛔ El coste (${c.toFixed(2)} €v) es menor que tu BOM actual (${bomFloor.toFixed(2)} €v). Usa al menos ${bomFloor.toFixed(2)} €v para poder registrar el vuelo.</span>`
+            : '';
+
         if (!isNaN(c) && c > 0 && !isNaN(h) && h >= 0) {
             const eVal = h / c;
             const eCls = eVal > 0 ? 'text-mars-yellow' : 'text-amber-400';
             const unitHint = (h > 0 && h < 100)
                 ? `<span class="block text-[10px] text-amber-300 mt-1">⚠️ ¿Seguro que son ${h} mm (&lt; 10 cm)? Recuerda: 1 metro = 1000 mm (ej. 6,5 m = 6500 mm).</span>`
                 : '';
-            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <strong class="${eCls} font-orbitron">E = ${eVal.toFixed(2)} mm/€v</strong> <span class="text-slate-400">(${h.toFixed(0)} mm / ${c.toFixed(2)} €v)</span>${extraBadges}${unitHint}`;
+            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <strong class="${eCls} font-orbitron">E = ${eVal.toFixed(2)} mm/€v</strong> <span class="text-slate-400">(${h.toFixed(0)} mm / ${c.toFixed(2)} €v)</span>${extraBadges}${bomWarn}${unitHint}`;
         } else {
-            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>${extraBadges}`;
+            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>${extraBadges}${bomWarn}`;
         }
     },
 
@@ -259,68 +266,15 @@ Object.assign(ui, {
         const techRejectedCount = techOrders.filter(o => o.type !== 'MARKETING' && (o.status === 'RECHAZADO' || o.status === 'DENEGADO_DOCENTE' || o.status === 'CANCELADO_OTRA_EMPRESA')).length;
         const currentBomCost = state.calculateBomCost ? state.calculateBomCost(co) : 0;
 
-        const myHistoryCustom = Array.isArray(co.specialItemRequests) ? co.specialItemRequests : [];
-        const legacyCustom = (state.data.pendingCustom || []).filter(p => p && p.company === state.user.coId && !myHistoryCustom.some(m => m.id === p.id));
-        const allMyCustom = [...myHistoryCustom, ...legacyCustom.map(p => ({ ...p, status: 'PENDIENTE_COORDINACION' }))];
-
-        const specialItemsListHtml = allMyCustom.length === 0
-            ? `<div class="p-5 bg-slate-900/50 border border-slate-800 text-center rounded"><span class="text-xs font-mono uppercase text-slate-400 italic">No hay solicitudes de material especial registradas. Si tu diseño requiere componentes fuera de catálogo, pulsa [+ Solicitar Material I+D].</span></div>`
-            : `<div class="space-y-3">
-                ${allMyCustom.map(item => {
-                    let stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">🟡 PENDIENTE VISADO CEO</span>';
-                    if (item.status === 'PENDIENTE_COORDINACION' || item.status === 'PENDIENTE') {
-                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400">🟠 EN EVALUACIÓN COORDINACIÓN</span>';
-                    } else if (item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') {
-                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-rose-950/40 border border-rose-500 text-rose-400">↩ DEVUELTO POR CEO</span>';
-                    } else if (item.status === 'APROBADA') {
-                        stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${item.price !== undefined ? item.price + ' €v' : 'En Catálogo'})</span>`;
-                    } else if (item.status === 'DENEGADA') {
-                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-red-950/40 border border-red-500 text-red-400">🔴 DENEGADA</span>';
-                    }
-
-                    return `
-                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded flex flex-col gap-3">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2 mb-1 flex-wrap">
-                                ${stBadge}
-                                <span class="text-xs text-slate-400 font-mono">${this.escapeHTML(item.date || '--')}</span>
-                            </div>
-                            <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
-                            ${item.returnReason ? `<p class="text-xs text-rose-300 font-mono mt-1"><strong>Observación CEO:</strong> ${this.escapeHTML(item.returnReason)}</p>` : ''}
-                            <div class="mt-2 flex flex-wrap items-center gap-2">
-                                ${(item.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.driveUrl))) ? `
-                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-300 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 transition-colors">
-                                        <span>📄 Abrir Mi Solicitud en Docs ↗</span>
-                                    </a>
-                                ` : ''}
-                                ${(item.responseDriveUrl && (item.status === 'DENEGADA' || item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.responseDriveUrl))) ? `
-                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.responseDriveUrl) : encodeURI(item.responseDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/50 text-red-200 border border-red-400 rounded font-mono hover:bg-red-900/60 transition-colors font-bold">
-                                        <span>📄 Ver Dictamen / Respuesta de Coordinación ↗</span>
-                                    </a>
-                                ` : ''}
-                            </div>
-                        </div>
-                        ${(item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && (this.getEffectiveRole(co) === 'TECNICO' || state.user?.admin) ? `
-                            <div class="w-full pt-2 border-t border-slate-800">
-                                <button type="button" onclick="ui.modalResubmitSpecialItem('${this.escapeHTML(item.id)}')" class="min-h-[44px] w-full bg-mars-yellow text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ ✏️ Subsanar y Reenviar ]</button>
-                            </div>
-                        ` : ''}
-                    </div>`;
-                }).join('')}
-            </div>`;
-
         wrapper.innerHTML = `
         <div class="space-y-6">
-            ${this.renderTechOpsFlowMap(co, 4)}
-            ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
-            ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <!-- Columna Izquierda: Banco de Pruebas de Vuelo -->
                 <div class="lg:col-span-7 space-y-6">
                     <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow">
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-2 gap-3">
                             <div class="min-w-0 flex-1">
-                                <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Banco de Pruebas de Vuelo (Fase II)</h2>
+                                <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Banco de Pruebas de Vuelo (Fase ${this.escapeHTML(activeFlightPhase)})</h2>
                                 <p class="text-[11px] text-mars-cyan font-mono">ℹ️ La Eficiencia (E = Altura / Coste) es calculada de forma matemática automática por la terminal al registrar el ensayo.</p>
                             </div>
                             <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
@@ -353,7 +307,7 @@ Object.assign(ui, {
                                         </div>
                                         <div class="flex flex-wrap items-center gap-2">
                                             ${(license && license.status === 'APROBADA') ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(state.user?.coId || '')}')" class="min-h-[44px] px-3 py-1.5 bg-emerald-400 hover:bg-white text-black font-black uppercase text-[11px] rounded transition-colors">📄 Licencia AESA (PDF)</button>` : ''}
-                                            ${(license?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(license.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(license.driveUrl) : encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-emerald-300 underline font-mono text-[11px]">Ver DOC_14 ↗</a>` : ''}
+                                            ${(license?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(license.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(license.driveUrl) : encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-emerald-300 underline font-mono text-[11px]">Ver expediente AESA ↗</a>` : ''}
                                         </div>
                                     </div>`;
                             }
@@ -401,7 +355,7 @@ Object.assign(ui, {
                                     </div>
                                     <p class="text-slate-200">
                                         ${isPrelimDelivered
-                                            ? '¡Informe Técnico Preliminar ya entregado! Ahora el <strong>CEO</strong> debe tramitar la <strong>Licencia Oficial AESA (DOC_14, 50 €v)</strong> en su Sala de Mando.'
+                                            ? '¡Informe Técnico Preliminar ya entregado! Ahora el <strong>CEO</strong> debe tramitar la <strong>Licencia de Vuelo AESA (50 €v)</strong> en su Sala de Mando.'
                                             : (isPrelimAtCeo
                                                 ? 'Tu <strong>Informe Técnico Preliminar</strong> está pendiente de visado en la Sala de Mando del <strong>CEO</strong> para desbloquear la Licencia AESA.'
                                                 : 'Para desbloquear los lanzamientos, primero sube el <strong>Informe Técnico Preliminar (FYQ)</strong> desde <em>Entregables &amp; Dossier</em> y luego el CEO tramitará la Licencia AESA (50 €v).')}
@@ -410,11 +364,11 @@ Object.assign(ui, {
                                         <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">[ 📤 Subir Informe Preliminar ➔ ]</button>
                                     ` : `
                                         <details class="bg-black/60 border border-red-500/30 p-2.5 rounded">
-                                            <summary class="cursor-pointer text-amber-300 font-mono font-bold text-xs select-none">🤝 ¿El CEO ha faltado hoy? Qué puedes adelantar mientras tanto</summary>
+                                            <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold text-xs select-none">🤝 ¿El CEO ha faltado hoy? Qué puedes adelantar mientras tanto</summary>
                                             <div class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 space-y-2">
                                                 <p>• Prepara o revisa la <strong>Lista de piezas (BOM)</strong> en <strong>Taller</strong> y vende excedentes en <strong>Mercado B2B</strong>.</p>
                                                 <p>• Avanza el borrador de tu siguiente entrega en Google Docs o registra usos de IA.</p>
-                                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
+                                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón Confidencial al Profesorado ➔</button>
                                             </div>
                                         </details>
                                     `}
@@ -481,29 +435,34 @@ Object.assign(ui, {
                                 <div class="p-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <label for="ft-trig-h1" class="text-[11px] text-slate-300 uppercase block mb-1">Medición 1 · h1 (mm)</label>
-                                        <input type="number" inputmode="numeric" min="1" step="1" id="ft-trig-h1" oninput="ui.previewFlightEfficiency()" placeholder="Opcional (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white outline-none focus:border-indigo-400 w-full">
+                                        <input type="number" inputmode="numeric" min="1" step="1" id="ft-trig-h1" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white outline-none focus:border-indigo-400 w-full">
                                     </div>
                                     <div>
                                         <label for="ft-trig-h2" class="text-[11px] text-slate-300 uppercase block mb-1">Medición 2 · h2 (mm)</label>
-                                        <input type="number" inputmode="numeric" min="1" step="1" id="ft-trig-h2" oninput="ui.previewFlightEfficiency()" placeholder="Opcional (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white outline-none focus:border-indigo-400 w-full">
+                                        <input type="number" inputmode="numeric" min="1" step="1" id="ft-trig-h2" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional (mm)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white outline-none focus:border-indigo-400 w-full">
                                     </div>
                                 </div>
                             </details>
                             <div class="sm:col-span-2 md:col-span-2">
-                                <label for="ft-video-url" class="text-xs text-slate-300 uppercase block mb-1">Vídeo Cálculo E (Opcional · Obligatorio para Liga/Medallas)</label>
-                                <div class="flex flex-col sm:flex-row gap-2">
-                                    <input type="url" id="ft-video-url" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional: https://drive.google.com/... (explicación de E = H/C)" class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full">
-                                    ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ft-video-url') : ''}
-                                </div>
+                                <label for="ft-video-url" class="text-xs text-slate-300 uppercase block mb-1">Vídeo del vuelo en Drive (opcional para tu diario · necesario para Liga y Medallas)</label>
+                                ${(() => {
+                                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ft-video-url', 'ft-video-perm-check') : { btn: '', checkbox: '' };
+                                    return `
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <input type="url" id="ft-video-url" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional: https://drive.google.com/... (explicación de E = H/C)" class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full">
+                                        ${dt.btn || ''}
+                                    </div>
+                                    ${dt.checkbox ? `<div class="mt-2">${dt.checkbox}<span class="block text-[10px] text-slate-400 font-sans mt-0.5">Marca esta casilla solo si adjuntas enlace de vídeo.</span></div>` : ''}`;
+                                })()}
                             </div>
-                            <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2 sm:col-span-2 md:col-span-1">
+                            <div class="flex flex-col sm:flex-row md:flex-col items-stretch gap-2 sm:col-span-2 md:col-span-1">
                                 ${canFlyNow ? (hasBomMounted ? `
                                     <button type="button" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-yellow text-black font-black uppercase tracking-wider hover:bg-white transition-all py-2.5 px-3 flex-1">Registrar Vuelo</button>
                                     ${co.flightTests.length > 0 ? `<button type="button" onclick="ui.prefillLastFlightTest()" title="Cargar fuselaje, mix y coste del último vuelo" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2.5 whitespace-nowrap transition-colors">⚡ Repetir último vuelo</button>` : ''}
                                 ` : `
                                     <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] bg-slate-800 text-amber-300 border border-amber-500/50 font-black uppercase tracking-wider py-2.5 px-3 w-full hover:bg-amber-950/40">🔒 Monta tu BOM primero</button>
                                 `) : `
-                                    <button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Licencia de Lanzamiento AESA (DOC_14) tramitada por el CEO y aprobada por Coordinación.', 'error')" class="min-h-[44px] bg-slate-800 text-slate-500 border border-slate-700 font-black uppercase tracking-wider cursor-not-allowed py-2.5 px-3 w-full">🔒 Vuelos Bloqueados</button>
+                                    <button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Licencia de Lanzamiento AESA tramitada por el CEO y aprobada por Coordinación.', 'error')" class="min-h-[44px] bg-slate-800 text-slate-500 border border-slate-700 font-black uppercase tracking-wider cursor-not-allowed py-2.5 px-3 w-full">🔒 Vuelos Bloqueados</button>
                                 `}
                             </div>
                             <div id="ft-live-preview" class="sm:col-span-2 md:col-span-3 text-[11px] font-mono text-slate-300 bg-slate-950 border border-slate-800 px-3 py-2 rounded">
@@ -535,7 +494,7 @@ Object.assign(ui, {
                     </div>
                 </div>
 
-                <!-- Columna Derecha: Acceso a Órdenes y Solicitudes Especiales de Material I+D -->
+                <!-- Columna Derecha: Acceso a Órdenes y Solicitudes Especiales I+D -->
                 <div class="lg:col-span-5 space-y-6">
                     <!-- Acceso a Seguimiento de Órdenes -->
                     <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400">
@@ -553,38 +512,98 @@ Object.assign(ui, {
                             <span>📡 VER SEGUIMIENTO DE ÓRDENES</span> ➔
                         </button>
                     </div>
-
-                    <!-- Panel de Solicitudes de Material I+D a Coordinación -->
-                    <div id="tech-special-items-panel" class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-magenta shadow-sm">
-                        <div class="flex flex-col gap-3 border-b border-mars-border pb-3 mb-4">
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2 mb-1 flex-wrap">
-                                    <span class="px-2 py-0.5 text-xs font-black uppercase bg-mars-magenta/20 border border-mars-magenta text-mars-magenta">I+D ESPECIAL // FUERA DE CATÁLOGO</span>
-                                    <span class="text-xs text-slate-400 font-mono">TÉCNICO ➔ CEO ➔ COORDINACIÓN</span>
-                                </div>
-                                <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tight font-black">
-                                    📡 Solicitudes Especiales I+D
-                                </h3>
-                                <p class="text-xs text-slate-300 uppercase mt-0.5 leading-relaxed">
-                                    Solicita al claustro piezas o reactivos especiales no listados en catálogo con memoria oficial en Drive.
-                                </p>
-                            </div>
-                            ${(this.isCompanyBankrupt && this.isCompanyBankrupt(co)) ? `
-                                <button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full justify-center min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 font-black px-4 py-2 text-xs uppercase cursor-not-allowed whitespace-nowrap text-center">
-                                    🔒 I+D Bloqueado (Saldo ≤ 0 €v)
-                                </button>
-                            ` : `
-                                <button type="button" onclick="ui.modalSpecialItem()" class="w-full justify-center min-h-[44px] bg-mars-magenta text-white font-black px-4 py-2 text-xs uppercase hover:bg-white hover:text-mars-magenta transition-all whitespace-nowrap shadow-[0_0_10px_rgba(255,0,85,0.3)] text-center">
-                                    + Solicitar Material I+D
-                                </button>
-                            `}
-                        </div>
-                        ${specialItemsListHtml}
+                    <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-slate-600">
+                        <h3 class="font-orbitron text-slate-200 text-xs uppercase tracking-tight mb-1.5">📡 Solicitudes Especiales I+D</h3>
+                        <p class="text-xs text-slate-300 font-sans mb-3">Las solicitudes de material fuera de catálogo ahora se gestionan dentro de <strong>1. SUPER-MARSKET ➔ Especiales I+D</strong>.</p>
+                        <button type="button" onclick="ui.setMarketTab('SPECIAL'); ui.navigate('market');" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs py-2 px-3 transition-colors">📡 Ir a Especiales I+D en SUPER-MARSKET ➔</button>
                     </div>
                 </div>
             </div>
         </div>`;
         el.appendChild(wrapper);
+    },
+
+    renderSpecialItemsPanelHtml(co) {
+        if (!co || !state.user) return '';
+        const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
+        const canEditSpecial = this.getEffectiveRole(co) === 'TECNICO' || Boolean(state.user?.admin);
+        const myHistoryCustom = Array.isArray(co.specialItemRequests) ? co.specialItemRequests : [];
+        const legacyCustom = (state.data.pendingCustom || []).filter(p => p && p.company === state.user.coId && !myHistoryCustom.some(m => m.id === p.id));
+        const allMyCustom = [...myHistoryCustom, ...legacyCustom.map(p => ({ ...p, status: 'PENDIENTE_COORDINACION' }))];
+
+        const specialItemsListHtml = allMyCustom.length === 0
+            ? `<div class="p-5 bg-slate-900/50 border border-slate-800 text-center rounded"><span class="text-xs font-mono uppercase text-slate-400 italic">No hay solicitudes de material especial registradas. Si tu diseño requiere componentes fuera de catálogo, pulsa [+ Solicitar Material I+D].</span></div>`
+            : `<div class="space-y-3">
+                ${allMyCustom.map(item => {
+                    let stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">🟡 PENDIENTE VISADO CEO</span>';
+                    if (item.status === 'PENDIENTE_COORDINACION' || item.status === 'PENDIENTE') {
+                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400">🟠 EN EVALUACIÓN COORDINACIÓN</span>';
+                    } else if (item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') {
+                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-rose-950/40 border border-rose-500 text-rose-400">↩ DEVUELTO POR CEO</span>';
+                    } else if (item.status === 'APROBADA') {
+                        stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${item.price !== undefined ? item.price + ' €v' : 'En Catálogo'})</span>`;
+                    } else if (item.status === 'DENEGADA') {
+                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-red-950/40 border border-red-500 text-red-400">🔴 DENEGADA</span>';
+                    }
+
+                    return `
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded flex flex-col gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                ${stBadge}
+                                <span class="text-xs text-slate-400 font-mono">${this.escapeHTML(item.date || '--')}</span>
+                            </div>
+                            <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
+                            ${item.returnReason ? `<p class="text-xs text-rose-300 font-mono mt-1"><strong>Observación CEO:</strong> ${this.escapeHTML(item.returnReason)}</p>` : ''}
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                ${(item.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.driveUrl))) ? `
+                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-300 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 transition-colors">
+                                        <span>📄 Abrir Mi Solicitud en Docs ↗</span>
+                                    </a>
+                                ` : ''}
+                                ${(item.responseDriveUrl && (item.status === 'DENEGADA' || item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.responseDriveUrl))) ? `
+                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.responseDriveUrl) : encodeURI(item.responseDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/50 text-red-200 border border-red-400 rounded font-mono hover:bg-red-900/60 transition-colors font-bold">
+                                        <span>📄 Ver Dictamen / Respuesta de Coordinación ↗</span>
+                                    </a>
+                                ` : ''}
+                            </div>
+                        </div>
+                        ${(item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && canEditSpecial ? `
+                            <div class="w-full pt-2 border-t border-slate-800">
+                                <button type="button" onclick="ui.modalResubmitSpecialItem('${this.escapeHTML(item.id)}')" class="min-h-[44px] w-full bg-mars-yellow text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ ✏️ Subsanar y Reenviar ]</button>
+                            </div>
+                        ` : ''}
+                    </div>`;
+                }).join('')}
+            </div>`;
+
+        return `
+        <div id="tech-special-items-panel" class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-cyan shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-mars-border pb-3 mb-4">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan">I+D ESPECIAL // FUERA DE CATÁLOGO</span>
+                        <span class="text-xs text-slate-400 font-mono">TÉCNICO ➔ CEO ➔ COORDINACIÓN</span>
+                    </div>
+                    <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tight font-black">
+                        📡 Solicitudes de Material Especial I+D
+                    </h3>
+                    <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                        Solicita al claustro piezas o reactivos especiales no listados en catálogo con memoria oficial en Drive.
+                    </p>
+                </div>
+                ${canEditSpecial ? (isBankrupt ? `
+                    <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] shrink-0 bg-slate-800 border border-red-500/40 text-slate-400 font-black px-4 py-2 text-xs uppercase cursor-not-allowed whitespace-nowrap text-center">
+                        🔒 I+D Bloqueado (Saldo ≤ 0 €v)
+                    </button>
+                ` : `
+                    <button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] shrink-0 bg-mars-cyan text-black font-black px-4 py-2 text-xs uppercase hover:bg-white transition-all whitespace-nowrap text-center">
+                        + Solicitar Material I+D
+                    </button>
+                `) : ''}
+            </div>
+            ${specialItemsListHtml}
+        </div>`;
     },
 
     viewTechWorkshop(el) {
@@ -615,10 +634,11 @@ Object.assign(ui, {
             const isListed = item.b2bStatus === 'EN_VENTA';
             const isPendingFin = item.b2bStatus === 'PENDIENTE_FINANZAS';
             const isRejectedFin = item.b2bStatus === 'RECHAZADO_FINANZAS';
-            const isChecked = !isSold && !isListed && !isPendingFin && !isRejectedFin && co.bom.includes(item.itemKey);
-            if (!isSold && !isListed && !isPendingFin && !isChecked) stockCount++;
-            if (isChecked) bomCount++;
-            if (isListed || isPendingFin) b2bCount++;
+            const isB2BItem = isSold || isListed || isPendingFin || isRejectedFin;
+            const isChecked = !isB2BItem && co.bom.includes(item.itemKey);
+            if (isB2BItem) b2bCount++;
+            else if (isChecked) bomCount++;
+            else stockCount++;
         });
 
         const inTransitOrders = (co.orders || []).filter(o => o.type !== 'MARKETING' && (o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_DOCENTE'));
@@ -643,6 +663,13 @@ Object.assign(ui, {
                     return `<div class="flex justify-between items-center gap-2 text-slate-200"><span class="truncate">Orden #${this.escapeHTML(o.id)} (${itemsArr.length} part.)</span><span class="text-amber-300 shrink-0">${stTxt}</span></div>`;
                 }).join('')}
             </div>
+            <details class="mt-2 pt-2 border-t border-cyan-500/20">
+                <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold text-xs select-none">🤝 ¿Finanzas u Operaciones ha faltado hoy? Qué adelantar</summary>
+                <div class="mt-1.5 text-xs text-slate-300 font-sans space-y-1.5">
+                    <p>• Prepara el borrador de tu entrega de FyQ en Google Docs o registra tus prompts en <strong>Bitácora IA</strong>.</p>
+                    <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón Confidencial al Profesorado ➔</button>
+                </div>
+            </details>
         </div>` : '';
 
         if (executedItems.length === 0) {
@@ -671,7 +698,7 @@ Object.assign(ui, {
                 const isChecked = !isLocked && !isRejectedFin && co.bom.includes(item.itemKey);
                 if (wFilter === 'bom') return isChecked;
                 if (wFilter === 'b2b') return isListed || isPendingFin || isSold || isRejectedFin;
-                if (wFilter === 'stock') return !isLocked && !isChecked;
+                if (wFilter === 'stock') return !isLocked && !isRejectedFin && !isChecked;
                 return true;
             });
             bomHtml = transitBannerHtml + (filteredItems.length === 0
@@ -804,10 +831,10 @@ Object.assign(ui, {
                     ${(hojaUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(hojaUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : encodeURI(hojaUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>Ver Documento Drive ↗</span></a>` : ''}
                 </div>
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
-                    <summary class="cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Operaciones aún no ha validado? Qué adelantar hoy</summary>
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Operaciones aún no ha validado? Qué adelantar hoy</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
                         <p>• Prepara tu siguiente prueba en <strong>Banco I+D</strong> o separa excedentes en <strong>Taller</strong> para vender en B2B.</p>
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón Confidencial al Profesorado ➔</button>
                     </div>
                 </details>
             </div>`;
@@ -911,8 +938,6 @@ Object.assign(ui, {
 
         wrapper.innerHTML = `
         <div class="space-y-6">
-            ${this.renderTechOpsFlowMap(co, 3)}
-            ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             ${!canEditWorkshop ? `<div class="bg-slate-950 border border-slate-700 p-3 text-xs font-mono text-slate-300 rounded">🔒 Vista de solo lectura: La edición del BOM, ventas B2B y envíos de Hoja de Taller corresponden al Dpto. Técnico (I+D).</div>` : ''}
             <!-- Cabecera Taller -->
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -951,8 +976,10 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full pt-1">
+                                <button type="button" onclick="ui.copyBomForSheets()" class="min-h-[44px] bg-emerald-950/50 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center leading-tight">📋 Copiar BOM</button>
+                                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center leading-tight">🧪 Ir a Banco I+D ➔</button>
+                                <button type="button" onclick="ui.setMarketTab('b2b'); ui.navigate('market')" class="min-h-[44px] bg-slate-900 border border-mars-yellow/60 text-mars-yellow px-2 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center leading-tight">🤝 Mercado B2B</button>
                                 <button type="button" onclick="ui.roleDeliverablesSection = 'grades'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan/10 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-all flex items-center justify-center text-center leading-tight">📊 Notas y Dossier ↗</button>
-                                <button type="button" onclick="ui.setMarketTab('b2b'); ui.navigate('market')" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-2 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center text-center leading-tight">🤝 Mercado B2B</button>
                             </div>
                         </div>
                         
@@ -987,7 +1014,7 @@ Object.assign(ui, {
                             </div>
                         </details>
 
-                        <div class="max-h-[460px] overflow-y-auto pr-1">
+                        <div id="tech-bom-scroll-list" class="max-h-[460px] overflow-y-auto pr-1">
                             ${bomHtml}
                         </div>
                     </div>
@@ -995,11 +1022,67 @@ Object.assign(ui, {
 
                 <!-- Columna Derecha: Hoja de Taller (lg:col-span-5) -->
                 <div class="lg:col-span-5 space-y-6 ${(hojaStatus === 'DEVUELTO_A_TECNICO' || hojaStatus === 'CEO_REVISION') ? 'order-first lg:order-none' : ''}">
-                    ${hojaPanelHtml}
+                    ${(executedItems.length === 0 && !hojaFyq) ? `
+                    <details class="terminal-border bg-mars-card/80 border border-slate-800 rounded">
+                        <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-white select-none">
+                            <span>🛠️ Hoja de Taller e Histórico (se usa tras recibir piezas en Taller)</span>
+                            <span class="text-mars-cyan shrink-0">▼ Ver</span>
+                        </summary>
+                        <div class="p-2 pt-0">${hojaPanelHtml}</div>
+                    </details>` : hojaPanelHtml}
                 </div>
             </div>
         </div>`;
         el.appendChild(wrapper);
+    },
+
+    async copyBomForSheets() {
+        if (!state.user) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co) return;
+        const bomKeys = new Set(Array.isArray(co.bom) ? co.bom : []);
+        const rows = [];
+        (co.orders || []).filter(o => o && (o.status === 'EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
+            (o.items || []).forEach((it, idx) => {
+                if (!(o.status === 'EJECUTADO' || (it && it.executed === true))) return;
+                if (['VENDIDO', 'EN_VENTA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(it.b2bStatus)) return;
+                const itemKey = `${o.id}-${idx}`;
+                if (!bomKeys.has(itemKey)) return;
+                const qty = Math.max(1, Number(it.qty) || 1);
+                const price = Number(it.price) || 0;
+                const safeName = String(it.name || 'Pieza').replace(/[\t\r\n]+/g, ' ').trim();
+                rows.push(`${safeName}\t${qty}\t${price.toFixed(2).replace('.', ',')}\t\t`);
+            });
+        });
+        if (rows.length === 0) {
+            return this.notify("Marca primero al menos una pieza en tu BOM para copiarla.", "warning");
+        }
+        const header = 'Pieza / Material\tCantidad\tPrecio Unit. (€v)\tSubtotal (€v)\tFunción / Justificación Técnica';
+        // Fila TOTAL deliberadamente en blanco sin fórmulas preconstruidas (Economía / FyQ)
+        const totalRow = 'TOTAL\t\t\t\t';
+        const tsv = [header, ...rows, totalRow].join('\n');
+        let copied = false;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try { await navigator.clipboard.writeText(tsv); copied = true; } catch (e) {}
+        }
+        if (!copied) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = tsv;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                copied = document.execCommand('copy');
+                document.body.removeChild(ta);
+            } catch (e) {}
+        }
+        if (copied) {
+            this.notify(`📋 BOM copiado (${rows.length} piezas, sin fórmulas para Economía/FyQ). Pega en Google Sheets o Docs con Ctrl+V.`, "success");
+        } else {
+            this.notify("No se pudo copiar automáticamente al portapapeles.", "warning");
+        }
     },
 
     setTechOrdersFilter(tab) {
@@ -1014,6 +1097,10 @@ Object.assign(ui, {
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
             return this.notify("Solo el Departamento Técnico (I+D) puede modificar el desglose BOM.", "warning");
         }
+        const winY = (typeof window !== 'undefined') ? window.scrollY : 0;
+        const listEl = (typeof document !== 'undefined') ? document.getElementById('tech-bom-scroll-list') : null;
+        const listScroll = listEl ? listEl.scrollTop : 0;
+
         co.bom = co.bom || [];
         
         if (isChecked) {
@@ -1031,6 +1118,13 @@ Object.assign(ui, {
             state.save(state.user.coId);
         }
         this.render();
+        if (typeof document !== 'undefined') {
+            const newList = document.getElementById('tech-bom-scroll-list');
+            if (newList) newList.scrollTop = listScroll;
+        }
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+            window.scrollTo(0, winY);
+        }
     },
 
     modalSplitOrderItem(orderId, itemIdx) {
@@ -1188,7 +1282,7 @@ Object.assign(ui, {
         this.showModal(item.b2bStatus === 'RECHAZADO_FINANZAS' ? "Reajustar Propuesta B2B" : "Proponer Venta B2B a Finanzas", html, actions);
     },
 
-    confirmSellB2B(orderId, itemIdx) {
+    async confirmSellB2B(orderId, itemIdx) {
         if (!state.user || state.user.admin) return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
@@ -1227,6 +1321,19 @@ Object.assign(ui, {
         const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock(`tech-sell-b2b-${orderId}-${itemIdx}`, 1500)) return;
 
+        const prevItems = ord.items.map(it => it ? { ...it } : it);
+        const prevBom = Array.isArray(co.bom) ? [...co.bom] : [];
+        const prevBomUpdatedAt = co.bomUpdatedAt;
+        const prevOrdUpdatedAt = ord.updatedAt;
+        const prevCoUpdatedAt = co.updatedAt;
+
+        state.data.b2bMarket = state.data.b2bMarket || [];
+        const predictedTargetIdx = sellQty < totalQty ? ord.items.length : Number(itemIdx);
+        const predictedItemKey = `${orderId}-${predictedTargetIdx}`;
+        const existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === predictedItemKey && o.sellerCoId === state.user.coId);
+        const prevOfferSnap = existingOffer ? { ...existingOffer } : null;
+        const createdNewOfferId = !existingOffer ? ('LST-' + Date.now()) : null;
+
         let targetItem = origItem;
         let targetIdx = Number(itemIdx);
 
@@ -1258,11 +1365,10 @@ Object.assign(ui, {
         targetItem.b2bDriveUrl = driveUrl;
         delete targetItem.b2bRejectReason;
 
-        state.data.b2bMarket = state.data.b2bMarket || [];
-        let offer = state.data.b2bMarket.find(o => o.sourceOrderKey === itemKey && o.sellerCoId === state.user.coId);
+        let offer = existingOffer;
         if (!offer) {
             offer = {
-                id: 'LST-' + Date.now(),
+                id: createdNewOfferId,
                 sellerCoId: state.user.coId,
                 sellerName: co.name,
                 itemName: targetItem.name,
@@ -1290,22 +1396,39 @@ Object.assign(ui, {
             offer.updatedAt = Date.now();
         }
 
-        ui.pushNotification(state.user.coId, 'FINANZAS', `I+D propone venta B2B de "${targetItem.name}" (x${sellQty}) por ${price.toFixed(2)} €v. Revisa la propuesta en Órdenes.`, 'info', { view: 'finance' });
-        telemetry.log("PROPUESTA B2B", `I+D propone venta B2B: ${targetItem.name} (x${sellQty}) por ${price}€v`);
         const nowSell = Date.now();
         ord.updatedAt = nowSell;
         co.updatedAt = nowSell;
+        if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            ord.items = prevItems;
+            co.bom = prevBom;
+            co.bomUpdatedAt = prevBomUpdatedAt;
+            ord.updatedAt = prevOrdUpdatedAt;
+            co.updatedAt = prevCoUpdatedAt;
+            if (createdNewOfferId) {
+                state.data.b2bMarket = (state.data.b2bMarket || []).filter(o => o.id !== createdNewOfferId);
+            } else if (prevOfferSnap && existingOffer) {
+                Object.assign(existingOffer, prevOfferSnap);
+            }
+            if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+            return this.notify("❌ No se pudo enviar la propuesta B2B al servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+        }
+
+        ui.pushNotification(state.user.coId, 'FINANZAS', `I+D propone venta B2B de "${targetItem.name}" (x${sellQty}) por ${price.toFixed(2)} €v. Revisa la propuesta en Órdenes.`, 'info', { view: 'finance' });
+        telemetry.log("PROPUESTA B2B", `I+D propone venta B2B: ${targetItem.name} (x${sellQty}) por ${price}€v`);
         state.save(state.user.coId);
         if (sellQty === totalQty && typeof state.syncBomAtomic === 'function') {
             state.syncBomAtomic(state.user.coId);
         }
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.closeModal();
         this.notify(`✅ Propuesta de venta de "${targetItem.name}" (x${sellQty}) enviada a Finanzas por ${price.toFixed(2)} €v.`, "success");
         this.render();
     },
 
-    cancelRejectedB2BSell(orderId, itemIdx) {
+    async cancelRejectedB2BSell(orderId, itemIdx) {
         if (!state.user || state.user.admin) return;
         const co = state.data.companies?.[state.user.coId];
         if (!co || !co.orders) return;
@@ -1317,6 +1440,14 @@ Object.assign(ui, {
         if (!ord || !item || item.b2bStatus !== 'RECHAZADO_FINANZAS') return;
         if (this.acquireActionLock && !this.acquireActionLock(`cancel-rej-b2b-${orderId}-${itemIdx}`, 1000)) return;
 
+        const prevSnap = {
+            b2bStatus: item.b2bStatus,
+            b2bProposedPrice: item.b2bProposedPrice,
+            b2bSuggestedPrice: item.b2bSuggestedPrice,
+            b2bRejectReason: item.b2bRejectReason,
+            ordUpdatedAt: ord.updatedAt,
+            coUpdatedAt: co.updatedAt
+        };
         const nowTs = Date.now();
         const itemKey = `${orderId}-${itemIdx}`;
         delete item.b2bStatus;
@@ -1324,8 +1455,10 @@ Object.assign(ui, {
         delete item.b2bSuggestedPrice;
         delete item.b2bRejectReason;
 
+        const touchedOffers = [];
         (state.data.b2bMarket || []).forEach(off => {
             if (off && off.sellerCoId === state.user.coId && off.sourceOrderKey === itemKey && off.status === 'RECHAZADO_FINANZAS') {
+                touchedOffers.push({ off, status: off.status, updatedAt: off.updatedAt });
                 off.status = 'RETIRADO';
                 off.updatedAt = nowTs;
             }
@@ -1333,8 +1466,20 @@ Object.assign(ui, {
 
         ord.updatedAt = nowTs;
         co.updatedAt = nowTs;
+        state.saveLocalOnly();
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            item.b2bStatus = prevSnap.b2bStatus;
+            if (prevSnap.b2bProposedPrice !== undefined) item.b2bProposedPrice = prevSnap.b2bProposedPrice;
+            if (prevSnap.b2bSuggestedPrice !== undefined) item.b2bSuggestedPrice = prevSnap.b2bSuggestedPrice;
+            if (prevSnap.b2bRejectReason !== undefined) item.b2bRejectReason = prevSnap.b2bRejectReason;
+            ord.updatedAt = prevSnap.ordUpdatedAt;
+            co.updatedAt = prevSnap.coUpdatedAt;
+            touchedOffers.forEach(t => { t.off.status = t.status; t.off.updatedAt = t.updatedAt; });
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo sincronizar la devolución a stock con el servidor.", "error");
+        }
         state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.notify(`↩ "${item.name}" devuelto a stock. Ya puedes usarlo en el BOM o separarlo.`, "success");
         this.render();
     },
@@ -1394,6 +1539,7 @@ Object.assign(ui, {
         const vinVal = !isNaN(Number(f.vinegar)) ? Number(f.vinegar) : (!isNaN(Number(f.waterMl)) ? Number(f.waterMl) : 150);
         const costVal = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 1;
         const hMm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 100);
+        const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
         const bottleOpts = bottles.includes(curBottle) ? bottles : [curBottle, ...bottles];
         const html = `
             <div class="space-y-3 font-mono text-xs">
@@ -1406,31 +1552,33 @@ Object.assign(ui, {
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="edit-ft-nahco3" class="text-slate-300 uppercase font-bold block mb-1">NaHCO3 (g)</label>
-                        <input type="number" id="edit-ft-nahco3" inputmode="decimal" min="0.1" step="0.1" value="${naVal}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                        <input type="number" id="edit-ft-nahco3" inputmode="decimal" min="0.1" step="0.1" value="${naVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                     <div>
                         <label for="edit-ft-vinegar" class="text-slate-300 uppercase font-bold block mb-1">Vinagre (ml)</label>
-                        <input type="number" id="edit-ft-vinegar" inputmode="numeric" min="1" step="1" value="${vinVal}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                        <input type="number" id="edit-ft-vinegar" inputmode="numeric" min="1" step="1" value="${vinVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                     <div>
-                        <label for="edit-ft-cost" class="text-slate-300 uppercase font-bold block mb-1">Coste (€v)</label>
-                        <input type="number" id="edit-ft-cost" inputmode="decimal" min="0.01" step="0.01" value="${costVal}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta">
+                        <label for="edit-ft-cost" class="text-slate-300 uppercase font-bold block mb-1">Coste (€v) ${bomFloor > 0 ? `<span class="text-cyan-300">(mín. BOM ${bomFloor.toFixed(2)})</span>` : ''}</label>
+                        <input type="number" id="edit-ft-cost" inputmode="decimal" min="${bomFloor > 0 ? bomFloor.toFixed(2) : '0.01'}" step="0.01" value="${costVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" oninput="const w=document.getElementById('edit-ft-cost-warn'); if(w){const v=parseFloat(String(this.value||'').replace(',','.')); w.classList.toggle('hidden', !(${bomFloor > 0 && !state.user?.admin ? 'true' : 'false'} && Number.isFinite(v) && v < ${bomFloor.toFixed(2)}));}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta">
+                        ${bomFloor > 0 ? `<button type="button" onclick="const el=document.getElementById('edit-ft-cost'); if(el){el.value='${bomFloor.toFixed(2)}'; el.dispatchEvent(new Event('input'));}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2 py-1 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">⚡ Usar coste BOM (${bomFloor.toFixed(2)} €v)</button>` : ''}
+                        <p id="edit-ft-cost-warn" class="${(bomFloor > 0 && !state.user?.admin && costVal < bomFloor) ? '' : 'hidden '}text-[11px] text-rose-300 font-sans mt-1">⛔ No puede ser inferior al BOM (${bomFloor.toFixed(2)} €v).</p>
                     </div>
                     <div>
                         <label for="edit-ft-height" class="text-slate-300 uppercase font-bold block mb-1">Altura H (mm)</label>
-                        <input type="number" id="edit-ft-height" inputmode="numeric" min="1" step="1" value="${hMm.toFixed(0)}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green">
+                        <input type="number" id="edit-ft-height" inputmode="numeric" min="1" step="1" value="${hMm.toFixed(0)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green">
                     </div>
                     <div>
                         <label for="edit-ft-acid-conc" class="text-slate-300 uppercase font-bold block mb-1">% Ácido</label>
-                        <input type="number" id="edit-ft-acid-conc" inputmode="decimal" min="0.5" max="100" step="0.1" value="${Number(f.acidConcPct || 5)}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                        <input type="number" id="edit-ft-acid-conc" inputmode="decimal" min="0.5" max="100" step="0.1" value="${Number(f.acidConcPct || 5)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                     <div>
                         <label for="edit-ft-trig-h1" class="text-slate-300 uppercase font-bold block mb-1">Trig h1 (mm)</label>
-                        <input type="number" id="edit-ft-trig-h1" inputmode="numeric" min="1" step="1" value="${f.trigH1Mm ? Number(f.trigH1Mm).toFixed(0) : ''}" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-indigo-400">
+                        <input type="number" id="edit-ft-trig-h1" inputmode="numeric" min="1" step="1" value="${f.trigH1Mm ? Number(f.trigH1Mm).toFixed(0) : ''}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-indigo-400">
                     </div>
                     <div class="col-span-2">
                         <label for="edit-ft-trig-h2" class="text-slate-300 uppercase font-bold block mb-1">Trig h2 (mm)</label>
-                        <input type="number" id="edit-ft-trig-h2" inputmode="numeric" min="1" step="1" value="${f.trigH2Mm ? Number(f.trigH2Mm).toFixed(0) : ''}" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-indigo-400">
+                        <input type="number" id="edit-ft-trig-h2" inputmode="numeric" min="1" step="1" value="${f.trigH2Mm ? Number(f.trigH2Mm).toFixed(0) : ''}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-indigo-400">
                     </div>
                 </div>
             </div>`;
@@ -1525,7 +1673,7 @@ Object.assign(ui, {
             }
         };
         if (this.confirmAction) {
-            this.confirmAction("Eliminar Ensayo de Vuelo", `¿Seguro que deseas borrar el ensayo "${this.escapeHTML(f.bottle || 'Prototipo')}" (${Number(f.heightMm || 0).toFixed(0)} mm)?`, doDelete, true);
+            this.confirmAction("Eliminar Ensayo de Vuelo", `¿Seguro que deseas borrar el ensayo "${f.bottle || 'Prototipo'}" (${Number(f.heightMm || 0).toFixed(0)} mm)?`, doDelete, "🗑️ Eliminar Ensayo", true);
         } else {
             doDelete();
         }
@@ -1609,6 +1757,7 @@ Object.assign(ui, {
                 ? this.validateStudentDriveUrl(rawVideoUrl, elVideoUrl, { required: false, label: 'el vídeo de cálculo E' })
                 : { valid: (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(rawVideoUrl)) };
             if (!videoCheck.valid) return;
+            if (this.requireDrivePermCheck && !this.requireDrivePermCheck('ft-video-perm-check')) return;
         }
         if (this.acquireActionLock && !this.acquireActionLock('flight-test-' + (state.user.coId || 'co'), 1200)) return;
 
@@ -1689,12 +1838,17 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label for="attach-flight-video-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">
-                        🎥 Enlace al Vídeo en Google Drive demostrando E = Altura / Coste (Opcional)
+                        🎥 Vídeo del vuelo en Drive (opcional para tu diario · necesario para Liga y Medallas)
                     </label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="attach-flight-video-url" value="${this.escapeHTML(curVideo)}" placeholder="https://drive.google.com/file/d/..." class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('attach-flight-video-url') : ''}
-                    </div>
+                    ${(() => {
+                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('attach-flight-video-url', 'attach-flight-video-perm-check') : { btn: '', checkbox: '' };
+                        return `
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="attach-flight-video-url" value="${this.escapeHTML(curVideo)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="https://drive.google.com/file/d/..." class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
+                            ${dt.btn || ''}
+                        </div>
+                        ${dt.checkbox ? `<div class="mt-2">${dt.checkbox}</div>` : ''}`;
+                    })()}
                     <p class="text-[10px] text-slate-400 mt-1 font-sans">Asegúrate de configurar el Acceso general como <em>"Fomento centros de enseñanza (Lector)"</em>. Déjalo vacío si deseas quitar el vídeo.</p>
                 </div>
             </div>
@@ -1722,6 +1876,7 @@ Object.assign(ui, {
             : { valid: true, url: this.cleanInput(elUrl.value).trim() };
         if (!urlCheck.valid) return;
         const videoUrl = urlCheck.url;
+        if (videoUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('attach-flight-video-perm-check')) return;
 
         const nowTs = Date.now();
         f.videoUrl = videoUrl;
@@ -1742,17 +1897,14 @@ Object.assign(ui, {
         }
         const html = `
             <div class="space-y-4 font-mono">
-                <div class="bg-mars-cyan/10 border border-mars-cyan/40 p-3">
-                    <p class="text-xs text-mars-cyan font-black uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                        <span>🔒 Directiva RGPD / Cero Texto Libre</span>
-                    </p>
-                    <p class="text-[11px] text-slate-300 leading-relaxed font-sans">
-                        Para salvaguardar la privacidad y evitar filtraciones, no se admite descripción libre en la app. Describe el nombre técnico de la pieza, sus especificaciones, planos y justificación directamente en tu documento oficial de Google Drive o Google Docs.
-                    </p>
+                <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
+                    <span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial de Solicitud de Material I+D:</span>
+                    ${this.renderDocTemplateBtn('DOC_13_SOLICITUD_ID', '📄 Plantilla Solicitud Material I+D')}
+                    <p class="text-[11px] text-slate-300 font-sans">Haz primero tu copia en Google Docs y describe ahí la pieza, planos y justificación técnica.</p>
                 </div>
                 <div>
                     <label for="special-item-category" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">
-                        🏷️ Categoría del Material / Pieza Especial
+                        Paso 2 — Categoría del Material / Pieza Especial
                     </label>
                     <select id="special-item-category" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
                         <option value="">-- Selecciona categoría técnica --</option>
@@ -1765,7 +1917,7 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label for="special-item-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">
-                        📄 Memoria Técnica / Ficha de Pieza en Google Drive o Docs (URL)
+                        📄 Enlace a tu Solicitud en Google Drive / Docs (URL)
                     </label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('special-item-drive-url', 'special-item-perm-check') : { btn: '', checkbox: '' };
@@ -1777,19 +1929,16 @@ Object.assign(ui, {
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
                     <p class="text-[10px] text-slate-400 mt-1 font-sans">
-                        Configura los permisos del documento en Google Drive (Acceso general) como <em>"Fomento centros de enseñanza (Lector)"</em> para que el CEO y el claustro docente examinen los planos y especificaciones.
+                        Configura el Acceso general como <em>"Fomento centros de enseñanza (Lector)"</em> para que el CEO y el profesorado puedan revisarla.
                     </p>
-                </div>
-                <div class="pt-1">
-                    ${this.renderDocTemplateBtn('DOC_13_SOLICITUD_ID', '📄 Ver Plantilla Solicitud I+D (DOC_13)')}
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitSpecialItem()" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors tracking-wider">Enviar a CEO para Aprobación</button>`;
-        this.showModal("Solicitar Ítem Especial / Fuera de Mercado", html, actions);
+        const actions = `<button type="button" onclick="ui.submitSpecialItem()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">Enviar a CEO para Visado</button>`;
+        this.showModal("Solicitar Material Especial I+D", html, actions);
     },
 
-    submitSpecialItem() {
+    async submitSpecialItem() {
         if (!state.user) return;
         const coId = state.user.coId;
         const co = state.data.companies?.[coId];
@@ -1808,7 +1957,7 @@ Object.assign(ui, {
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('special-item-perm-check')) return;
         
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la solicitud I+D (DOC_13)' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la solicitud de material I+D' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
         const driveUrl = urlCheck.url;
@@ -1823,7 +1972,7 @@ Object.assign(ui, {
         const defaultName = `[${catVal}] Solicitud I+D #${reqNum} (${coName})`;
         const nowTs = Date.now();
         const reqId = 'SP-' + nowTs;
-        co.specialItemRequests.unshift({ 
+        const newReq = { 
             id: reqId, 
             companyId: coId, 
             companyName: coName, 
@@ -1833,13 +1982,22 @@ Object.assign(ui, {
             status: 'PENDIENTE_CEO',
             createdAt: nowTs,
             updatedAt: nowTs
-        });
-        
-        ui.pushNotification(coId, 'CEO', `🔬 Solicitud de Material I+D fuera de catálogo remitida por el Dpto. Técnico para visado.`, 'info', { view: 'dashboard', anchorId: 'ceo-special-items-panel' });
-        
+        };
+        const prevUpdatedAt = co.updatedAt;
+        co.specialItemRequests.unshift(newReq);
         co.updatedAt = nowTs;
+        state.saveLocalOnly();
+
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            co.specialItemRequests = co.specialItemRequests.filter(r => r.id !== reqId);
+            co.updatedAt = prevUpdatedAt;
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo enviar la solicitud al servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+        }
+
+        ui.pushNotification(coId, 'CEO', `🔬 Solicitud de Material I+D fuera de catálogo remitida por el Dpto. Técnico para visado.`, 'info', { view: 'dashboard', anchorId: 'ceo-special-items-panel' });
         state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.closeModal();
         this.notify("✅ Solicitud de material I+D enviada al CEO para su aprobación previa.", "success");
         this.render();
@@ -1859,11 +2017,15 @@ Object.assign(ui, {
             <div class="space-y-4 font-mono text-xs">
                 <div class="bg-rose-950/40 border border-rose-500/50 p-3 text-rose-200 space-y-1">
                     <strong class="uppercase text-rose-400 block">↩ Observación del CEO:</strong>
-                    <p>${this.escapeHTML(req.returnReason || 'Revisión de memoria técnica DOC_13 solicitada por el CEO.')}</p>
+                    <p>${this.escapeHTML(req.returnReason || 'Revisión de memoria técnica solicitada por el CEO.')}</p>
+                </div>
+                <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
+                    <span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial de Solicitud I+D:</span>
+                    ${this.renderDocTemplateBtn('DOC_13_SOLICITUD_ID', '📄 Plantilla Solicitud Material I+D')}
                 </div>
                 <div>
                     <label for="resubmit-special-item-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">
-                        📄 Nuevo o Actualizado Enlace a DOC_13 en Google Drive / Docs (URL)
+                        Paso 2 — Enlace Actualizado en Google Drive / Docs (URL)
                     </label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('resubmit-special-item-url', 'resubmit-special-perm-check') : { btn: '', checkbox: '' };
@@ -1876,16 +2038,13 @@ Object.assign(ui, {
                     })()}
                     <p class="text-[10px] text-slate-400 mt-1 font-sans">Asegúrate de haber corregido el documento y mantenido el acceso en «Fomento centros de enseñanza (Lector)».</p>
                 </div>
-                <div class="pt-1">
-                    ${this.renderDocTemplateBtn('DOC_13_SOLICITUD_ID', '📄 Ver Plantilla Solicitud I+D (DOC_13)')}
-                </div>
             </div>
         `;
         const actions = `<button type="button" onclick="ui.resubmitSpecialItem('${this.escapeHTML(reqId)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">[ 🔄 Reenviar al CEO para Visado ]</button>`;
         this.showModal("Subsanar Solicitud de Material I+D", html, actions);
     },
 
-    resubmitSpecialItem(reqId) {
+    async resubmitSpecialItem(reqId) {
         if (!state.user) return;
         const coId = state.user.coId;
         const co = state.data.companies?.[coId];
@@ -1897,7 +2056,7 @@ Object.assign(ui, {
         if (!elUrl) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-special-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la subsanación DOC_13' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la subsanación de material I+D' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
         const driveUrl = urlCheck.url;
@@ -1909,6 +2068,7 @@ Object.assign(ui, {
         const req = co.specialItemRequests.find(r => r.id === reqId);
         if (!req) return;
 
+        const prevSnap = { ...req, coUpdatedAt: co.updatedAt };
         const nowTs = Date.now();
         req.driveUrl = driveUrl;
         req.status = 'PENDIENTE_CEO';
@@ -1916,12 +2076,19 @@ Object.assign(ui, {
         req.rejectedAt = null;
         req.resubmittedAt = nowTs;
         req.updatedAt = nowTs;
+        co.updatedAt = nowTs;
+        state.saveLocalOnly();
+
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            Object.assign(req, { driveUrl: prevSnap.driveUrl, status: prevSnap.status, returnReason: prevSnap.returnReason, rejectedAt: prevSnap.rejectedAt, resubmittedAt: prevSnap.resubmittedAt, updatedAt: prevSnap.updatedAt });
+            co.updatedAt = prevSnap.coUpdatedAt;
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo reenviar la subsanación al servidor. Inténtalo de nuevo.", "error");
+        }
 
         ui.pushNotification(coId, 'CEO', `🔬 El Dpto. Técnico ha subsanado y reenviado la solicitud de Material I+D "${req.name || 'Componente'}" para visado.`, 'info', { view: 'dashboard', anchorId: 'ceo-special-items-panel' });
-
-        co.updatedAt = nowTs;
         state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.closeModal();
         this.notify("✅ Solicitud subsanada y reenviada al CEO.", "success");
         this.render();

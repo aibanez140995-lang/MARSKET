@@ -11,6 +11,7 @@ marsket_cdmon.sql
 credentials*.json
 ftp-secrets*
 GEMINI.md
+GEMINI_HISTORIAL.md
 
 # Bases de datos SQLite locales en tiempo de ejecución
 data/*.sqlite

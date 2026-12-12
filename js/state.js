@@ -4448,7 +4448,7 @@ const state = {
 
     getCommittedB2CBalance(co) {
         if (!co || !Array.isArray(co.orders)) return 0;
-        return co.orders
+        const sum = co.orders
             .filter(o => o && (o.status === 'APROBADO_FINANZAS' || o.status === 'PARCIAL_EJECUTADO') && o.type !== 'MARKETING' && o.type !== 'B2B_BUY_REQUEST' && !o.offerId)
             .reduce((acc, o) => {
                 const pendingSum = (o.items || []).reduce((s, it) => {
@@ -4457,11 +4457,14 @@ const state = {
                 }, 0);
                 return acc + pendingSum;
             }, 0);
+        const r = Math.round((sum + Number.EPSILON) * 100) / 100;
+        return r === 0 ? 0 : r;
     },
 
     getFreeVirtualBalance(co) {
         if (!co) return 0;
-        return (Number(co.balance) || 0) - this.getCommittedB2CBalance(co);
+        const r = Math.round((((Number(co.balance) || 0) - this.getCommittedB2CBalance(co)) + Number.EPSILON) * 100) / 100;
+        return r === 0 ? 0 : r;
     },
 
     _appendHojaHistoryEntry(hojaObj, co, entry) {
@@ -4480,20 +4483,21 @@ const state = {
     },
 
     async sendHojaTallerToWorkshop(driveUrl) {
-        if (!this.user || !this.user.coId) return;
+        if (!this.user || !this.user.coId) return false;
         if (this.getEffectiveRole() !== 'TECNICO' && !this.user.admin) {
             if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                 ui.notify("Acceso restringido: solo el departamento Técnico puede remitir la Hoja de Taller.", "error");
             }
-            return;
+            return false;
         }
-        const co = this.data.companies?.[this.user.coId];
-        if (!co) return;
+        const coId = this.user.coId;
+        const co = this.data.companies?.[coId];
+        if (!co) return false;
 
         co.deliverables = co.deliverables || {};
         const prevHoja = (co.deliverables.hoja_taller_fyq && typeof co.deliverables.hoja_taller_fyq === 'object') ? co.deliverables.hoja_taller_fyq : {};
         const prevHistory = Array.isArray(prevHoja.history) ? [...prevHoja.history] : [];
-        const newDoc = {
+        const draftDoc = {
             ...prevHoja,
             driveUrl: driveUrl,
             url: driveUrl,
@@ -4505,7 +4509,7 @@ const state = {
             updatedAt: new Date().toISOString()
         };
         const isResub = prevHoja.status === 'DEVUELTO_A_TECNICO' || prevHoja.status === 'CEO_REVISION' || prevHistory.length > 0;
-        this._appendHojaHistoryEntry(newDoc, co, {
+        this._appendHojaHistoryEntry(draftDoc, co, {
             actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'TECNICO',
             action: isResub ? 'ACTUALIZACION_A_TALLER' : 'ENVIO_A_TALLER',
             summary: isResub
@@ -4513,204 +4517,297 @@ const state = {
                 : 'I+D envió la configuración inicial del cohete y BOM a Taller para montaje.',
             driveUrl: driveUrl
         });
-        co.deliverables.hoja_taller_fyq = newDoc;
 
-        if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log("TALLER_FYQ", "Hoja de Taller y BOM remitidos a Taller: " + driveUrl);
-        }
-        ui.pushNotification(this.user.coId, 'OPERACIONES_IA', 'Técnico ha enviado una actualización de la Hoja de Taller (BOM) para configurar y revisar el cohete.', 'info', {
-            view: 'cart'
-        });
-        this.save(this.user.coId);
-        if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
-            ui.render();
-            ui.notify("🚀 Hoja de Taller registrada en el Histórico y remitida al Operario de Taller.", "success");
-        }
-
+        let res = null;
         try {
-            await this.executeAction('SUBMIT_DELIVERABLE', {
+            res = await this.executeAction('SUBMIT_DELIVERABLE', {
                 key: 'hoja_taller_fyq',
                 driveUrl: driveUrl,
                 status: 'EN_TALLER_OPERARIO',
-                history: newDoc.history
+                history: draftDoc.history
             });
         } catch(e) {
             console.warn("[ACTION] Error sincronizando Hoja de Taller:", e);
         }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                ui.notify("❌ " + (res?.error || "No se pudo remitir la Hoja de Taller al servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[coId] || co;
+        coFresh.deliverables = coFresh.deliverables || {};
+        coFresh.deliverables.hoja_taller_fyq = draftDoc;
+
+        if (typeof telemetry !== 'undefined' && telemetry.log) {
+            telemetry.log("TALLER_FYQ", "Hoja de Taller y BOM remitidos a Taller: " + driveUrl);
+        }
+        ui.pushNotification(coId, 'OPERACIONES_IA', 'Técnico ha enviado una actualización de la Hoja de Taller (BOM) para configurar y revisar el cohete.', 'info', {
+            view: 'cart'
+        });
+        this.save(coId);
+        if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
+            ui.render();
+            ui.notify("🚀 Hoja de Taller registrada en el Histórico y remitida al Operario de Taller.", "success");
+        }
+        return true;
     },
 
     async recordHojaWorkshopCheckByOperator() {
-        if (!this.user || !this.user.coId) return;
+        if (!this.user || !this.user.coId) return false;
         const co = this.data.companies?.[this.user.coId];
-        if (!co || !co.deliverables?.hoja_taller_fyq) return;
+        if (!co || !co.deliverables?.hoja_taller_fyq) return false;
 
         const hoja = co.deliverables.hoja_taller_fyq;
-        hoja.status = 'DRAFT_TECNICO';
-        hoja.lastWorkshopCheckAt = new Date().toISOString();
-        hoja.returnReasonId = null;
-        hoja.returnReason = null;
-        hoja.updatedAt = new Date().toISOString();
-        this._appendHojaHistoryEntry(hoja, co, {
-            actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
-            action: 'REVISION_TALLER_OK',
-            summary: 'Operaciones verificó este montaje físico en Taller (checkpoint guardado en el histórico previo a Fase III).',
-            driveUrl: hoja.driveUrl || ''
-        });
+        const checkIso = new Date().toISOString();
+        const nextHistory = this._appendHojaHistoryEntry(
+            { history: Array.isArray(hoja.history) ? JSON.parse(JSON.stringify(hoja.history)) : [] },
+            co,
+            {
+                actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
+                action: 'REVISION_TALLER_OK',
+                summary: 'Operaciones verificó este montaje físico en Taller (checkpoint guardado en el histórico previo a Fase III).',
+                driveUrl: hoja.driveUrl || ''
+            }
+        );
 
-        if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log("TALLER_CHECKPOINT", "Operaciones registró verificación de montaje en Histórico.");
-        }
-        ui.pushNotification(this.user.coId, 'TECNICO', '✅ Operaciones ha verificado la configuración actual en Taller y la ha guardado en el Histórico de Montaje.', 'success', {
-            view: 'tech_workshop',
-            anchorId: 'tech-hoja-taller-panel'
-        });
-        this.save(this.user.coId);
-
+        let res = null;
         try {
-            await this.executeAction('SUBMIT_DELIVERABLE', {
+            res = await this.executeAction('SUBMIT_DELIVERABLE', {
                 key: 'hoja_taller_fyq',
                 driveUrl: hoja.driveUrl || '',
                 status: 'DRAFT_TECNICO',
-                lastWorkshopCheckAt: hoja.lastWorkshopCheckAt,
-                history: hoja.history
+                lastWorkshopCheckAt: checkIso,
+                history: nextHistory
             });
-        } catch(e) {
+        } catch (e) {
             console.warn("[ACTION] Error sincronizando checkpoint de taller:", e);
         }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo guardar la verificación en el servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[this.user.coId] || co;
+        if (coFresh.deliverables?.hoja_taller_fyq) {
+            coFresh.deliverables.hoja_taller_fyq.status = 'DRAFT_TECNICO';
+            coFresh.deliverables.hoja_taller_fyq.lastWorkshopCheckAt = checkIso;
+            coFresh.deliverables.hoja_taller_fyq.returnReasonId = null;
+            coFresh.deliverables.hoja_taller_fyq.returnReason = null;
+            coFresh.deliverables.hoja_taller_fyq.updatedAt = checkIso;
+            coFresh.deliverables.hoja_taller_fyq.history = nextHistory;
+        }
+        if (typeof telemetry !== 'undefined' && telemetry.log) {
+            telemetry.log("TALLER_CHECKPOINT", "Operaciones registró verificación de montaje en Histórico.");
+        }
+        if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
+            ui.pushNotification(this.user.coId, 'TECNICO', '✅ Operaciones ha verificado la configuración actual en Taller y la ha guardado en el Histórico de Montaje.', 'success', {
+                view: 'tech_workshop',
+                anchorId: 'tech-hoja-taller-panel'
+            });
+        }
+        this.save(this.user.coId);
+        if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
+        return true;
     },
 
     async validateHojaTallerByOperator() {
-        if (!this.user || !this.user.coId) return;
+        if (!this.user || !this.user.coId) return false;
         const co = this.data.companies?.[this.user.coId];
-        if (!co || !co.deliverables?.hoja_taller_fyq) return;
+        if (!co || !co.deliverables?.hoja_taller_fyq) return false;
         const hoja = co.deliverables.hoja_taller_fyq;
-        if (!['EN_TALLER_OPERARIO', 'CEO_REVISION'].includes(hoja.status)) return;
+        if (!['EN_TALLER_OPERARIO', 'CEO_REVISION'].includes(hoja.status)) return false;
 
         const isHojaLocked = !this.user.admin && typeof ui !== 'undefined' && typeof ui.isDeliverableLocked === 'function' && ui.isDeliverableLocked('hoja_taller_fyq', co);
         if (isHojaLocked) {
-            await this.recordHojaWorkshopCheckByOperator();
-            return 'CHECKPOINT_SAVED';
+            return (await this.recordHojaWorkshopCheckByOperator()) ? 'CHECKPOINT_SAVED' : false;
         }
-        hoja.status = 'SUBMITTED_TO_CEO';
-        hoja.returnReasonId = null;
-        hoja.returnReason = null;
-        hoja.updatedAt = new Date().toISOString();
-        this._appendHojaHistoryEntry(hoja, co, {
-            actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
-            action: 'ELEVADO_A_CEO',
-            summary: 'Ensamble definitivo de Fase III validado en Taller y elevado al CEO para evaluación en FyQ.',
-            driveUrl: hoja.driveUrl || ''
-        });
+        const nowIso = new Date().toISOString();
+        const nextHistory = this._appendHojaHistoryEntry(
+            { history: Array.isArray(hoja.history) ? JSON.parse(JSON.stringify(hoja.history)) : [] },
+            co,
+            {
+                actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
+                action: 'ELEVADO_A_CEO',
+                summary: 'Ensamble definitivo de Fase III validado en Taller y elevado al CEO para evaluación en FyQ.',
+                driveUrl: hoja.driveUrl || ''
+            }
+        );
 
-        if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log("TALLER_VALIDADO", "Operario validó ensamble físico de Hoja de Taller.");
-        }
-        ui.pushNotification(this.user.coId, 'CEO', 'El Operario ha validado el ensamble físico de la Hoja de Taller. Pendiente de tu visado final.', 'warning', {
-            view: 'role_deliverables',
-            section: 'deliverables',
-            docKey: 'hoja_taller_fyq'
-        });
-        this.save(this.user.coId);
-
+        let res = null;
         try {
-            await this.executeAction('SUBMIT_DELIVERABLE', {
+            res = await this.executeAction('SUBMIT_DELIVERABLE', {
                 key: 'hoja_taller_fyq',
                 driveUrl: hoja.driveUrl,
                 status: 'SUBMITTED_TO_CEO',
-                history: hoja.history
+                history: nextHistory
             });
-        } catch(e) {
+        } catch (e) {
             console.warn("[ACTION] Error sincronizando validación de taller:", e);
         }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo elevar la Hoja de Taller en el servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[this.user.coId] || co;
+        if (coFresh.deliverables?.hoja_taller_fyq) {
+            coFresh.deliverables.hoja_taller_fyq.status = 'SUBMITTED_TO_CEO';
+            coFresh.deliverables.hoja_taller_fyq.returnReasonId = null;
+            coFresh.deliverables.hoja_taller_fyq.returnReason = null;
+            coFresh.deliverables.hoja_taller_fyq.updatedAt = nowIso;
+            coFresh.deliverables.hoja_taller_fyq.history = nextHistory;
+        }
+        if (typeof telemetry !== 'undefined' && telemetry.log) {
+            telemetry.log("TALLER_VALIDADO", "Operario validó ensamble físico de Hoja de Taller.");
+        }
+        if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
+            ui.pushNotification(this.user.coId, 'CEO', 'Operaciones ha validado el ensamble físico de la Hoja de Taller. Pendiente de tu visado final.', 'warning', {
+                view: 'role_deliverables',
+                section: 'deliverables',
+                docKey: 'hoja_taller_fyq'
+            });
+        }
+        this.save(this.user.coId);
+        if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
         return 'ELEVATED_TO_CEO';
     },
 
     async returnHojaTallerByOperator(reasonId, reasonLabel, driveUrl) {
-        if (!this.user || !this.user.coId) return;
+        if (!this.user || !this.user.coId) return false;
         const co = this.data.companies?.[this.user.coId];
-        if (!co || !co.deliverables?.hoja_taller_fyq) return;
+        if (!co || !co.deliverables?.hoja_taller_fyq) return false;
 
         const hoja = co.deliverables.hoja_taller_fyq;
-        hoja.status = 'DEVUELTO_A_TECNICO';
-        hoja.returnReasonId = reasonId;
-        hoja.returnReason = reasonLabel;
-        if (driveUrl) {
-            hoja.returnDriveUrl = driveUrl;
-        }
-        hoja.updatedAt = new Date().toISOString();
-        this._appendHojaHistoryEntry(hoja, co, {
-            actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
-            action: 'INCIDENCIA_TALLER',
-            reasonId: reasonId,
-            summary: `Incidencia en Taller: ${reasonLabel}`,
-            driveUrl: driveUrl || hoja.driveUrl || ''
-        });
+        const nowIso = new Date().toISOString();
+        const nextHistory = this._appendHojaHistoryEntry(
+            { history: Array.isArray(hoja.history) ? JSON.parse(JSON.stringify(hoja.history)) : [] },
+            co,
+            {
+                actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'OPERACIONES_IA',
+                action: 'INCIDENCIA_TALLER',
+                reasonId: reasonId,
+                summary: `Incidencia en Taller: ${reasonLabel}`,
+                driveUrl: driveUrl || hoja.driveUrl || ''
+            }
+        );
 
-        if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log("TALLER_DEVUELTO", "Operario devolvió Hoja de Taller por: " + reasonId);
-        }
-        ui.pushNotification(this.user.coId, 'TECNICO', 'Operaciones ha DEVUELTO la Hoja de Taller por incidencia: "' + reasonLabel + '". Revisa el BOM y actualiza el Google Doc.', 'error', {
-            view: 'tech_workshop',
-            anchorId: 'tech-hoja-taller-panel'
-        });
-        this.save(this.user.coId);
-
+        let res = null;
         try {
-            await this.executeAction('SUBMIT_DELIVERABLE', {
+            res = await this.executeAction('SUBMIT_DELIVERABLE', {
                 key: 'hoja_taller_fyq',
                 driveUrl: hoja.driveUrl,
                 status: 'DEVUELTO_A_TECNICO',
                 returnReasonId: reasonId,
                 returnReason: reasonLabel,
                 returnDriveUrl: driveUrl || hoja.returnDriveUrl || null,
-                history: hoja.history
+                history: nextHistory
             });
-        } catch(e) {
+        } catch (e) {
             console.warn("[ACTION] Error sincronizando devolución de taller:", e);
         }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo registrar la incidencia en el servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[this.user.coId] || co;
+        if (coFresh.deliverables?.hoja_taller_fyq) {
+            coFresh.deliverables.hoja_taller_fyq.status = 'DEVUELTO_A_TECNICO';
+            coFresh.deliverables.hoja_taller_fyq.returnReasonId = reasonId;
+            coFresh.deliverables.hoja_taller_fyq.returnReason = reasonLabel;
+            if (driveUrl) coFresh.deliverables.hoja_taller_fyq.returnDriveUrl = driveUrl;
+            coFresh.deliverables.hoja_taller_fyq.updatedAt = nowIso;
+            coFresh.deliverables.hoja_taller_fyq.history = nextHistory;
+        }
+        if (typeof telemetry !== 'undefined' && telemetry.log) {
+            telemetry.log("TALLER_DEVUELTO", "Operario devolvió Hoja de Taller por: " + reasonId);
+        }
+        if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
+            ui.pushNotification(this.user.coId, 'TECNICO', 'Operaciones ha DEVUELTO la Hoja de Taller por incidencia: "' + reasonLabel + '". Revisa el BOM y actualiza el Google Doc.', 'error', {
+                view: 'tech_workshop',
+                anchorId: 'tech-hoja-taller-panel'
+            });
+        }
+        this.save(this.user.coId);
+        if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
+        return true;
     },
 
     async approveDeliverableByCEO(docType) {
-        if (!this.user || !this.user.coId || this.getEffectiveRole() !== 'CEO') return;
+        if (!this.user || !this.user.coId || this.getEffectiveRole() !== 'CEO') return false;
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
-        if (!co || !co.deliverables || !co.deliverables[docType]) return;
+        if (!co || !co.deliverables || !co.deliverables[docType]) return false;
         if (co.deliverables[docType].status !== 'SUBMITTED_TO_CEO') {
             if (typeof ui !== 'undefined' && ui.notify) ui.notify("Este entregable ya fue procesado o no está pendiente de visado CEO.", "warning");
-            return;
+            return false;
         }
 
         const cameFromTeacher = Boolean(co.deliverables[docType].returnByTeacher || co.deliverables[docType].wasTeacherReturned);
-        co.deliverables[docType].status = 'DELIVERED_TO_TEACHER';
-        co.deliverables[docType].returnReasonId = null;
-        co.deliverables[docType].returnReason = null;
-        co.deliverables[docType].returnDriveUrl = null;
-        co.deliverables[docType].returnByTeacher = false;
-        co.deliverables[docType].returnByTeacherRole = null;
-        co.deliverables[docType].wasTeacherReturned = false;
-        const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
-        const monoIso = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
-        co.deliverables[docType].updatedAt = monoIso;
-        if (!co.deliverables[docType].firstDeliveredAt) {
-            co.deliverables[docType].firstDeliveredAt = monoIso;
-        }
-        if (cameFromTeacher) {
-            co.deliverables[docType].resubmittedAfterTeacherReturn = true;
-            co.deliverables[docType].resubmittedAt = monoIso;
-        }
+        let nextHistory = null;
         if (docType === 'hoja_taller_fyq') {
-            this._appendHojaHistoryEntry(co.deliverables[docType], co, {
-                actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'CEO',
-                action: 'VISADO_CEO',
-                summary: cameFromTeacher ? 'El CEO visó la Hoja de Taller subsanada y la elevó a FyQ.' : 'El CEO visó el histórico y la Hoja de Taller definitiva y la elevó a FyQ.',
-                driveUrl: co.deliverables[docType].driveUrl || ''
+            nextHistory = this._appendHojaHistoryEntry(
+                { history: Array.isArray(co.deliverables[docType].history) ? JSON.parse(JSON.stringify(co.deliverables[docType].history)) : [] },
+                co,
+                {
+                    actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'CEO',
+                    action: 'VISADO_CEO',
+                    summary: cameFromTeacher ? 'El CEO visó la Hoja de Taller subsanada y la elevó a FyQ.' : 'El CEO visó el histórico y la Hoja de Taller definitiva y la elevó a FyQ.',
+                    driveUrl: co.deliverables[docType].driveUrl || ''
+                }
+            );
+        }
+
+        let res = null;
+        try {
+            res = await this.executeAction('CEO_REVIEW_DELIVERABLE', {
+                key: docType,
+                action: 'APPROVE',
+                ...(cameFromTeacher ? { resubmittedAfterTeacherReturn: true } : {}),
+                ...(docType === 'hoja_taller_fyq' ? { history: nextHistory } : {})
             });
+        } catch (e) {
+            console.warn("[ACTION] Error sincronizando aprobación del CEO:", e);
+        }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo visar el entregable en el servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[coId] || co;
+        const docRef = coFresh.deliverables?.[docType];
+        if (docRef) {
+            docRef.status = 'DELIVERED_TO_TEACHER';
+            docRef.returnReasonId = null;
+            docRef.returnReason = null;
+            docRef.returnDriveUrl = null;
+            docRef.returnByTeacher = false;
+            docRef.returnByTeacherRole = null;
+            docRef.wasTeacherReturned = false;
+            const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(docRef.updatedAt) : (Date.parse(docRef.updatedAt) || 0);
+            const monoIso = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
+            docRef.updatedAt = monoIso;
+            if (!docRef.firstDeliveredAt) docRef.firstDeliveredAt = monoIso;
+            if (cameFromTeacher) {
+                docRef.resubmittedAfterTeacherReturn = true;
+                docRef.resubmittedAt = monoIso;
+            }
+            if (nextHistory) docRef.history = nextHistory;
         }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("CEO_APROBACION", `Entregable aprobado y elevado a docente: ${docType}`);
         }
-
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docType);
         const docName = def ? (def.shortName || def.name) : docType;
@@ -4722,27 +4819,16 @@ const state = {
                 docKey: docType
             });
         }
-
         this.save(coId);
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("✅ Entregable validado por el CEO y elevado a evaluación docente.", "success");
         }
-
-        try {
-            await this.executeAction('CEO_REVIEW_DELIVERABLE', {
-                key: docType,
-                action: 'APPROVE',
-                ...(cameFromTeacher ? { resubmittedAfterTeacherReturn: true } : {}),
-                ...(docType === 'hoja_taller_fyq' ? { history: co.deliverables[docType].history } : {})
-            });
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando aprobación del CEO:", e);
-        }
+        return true;
     },
 
     async resubmitDeliverableByCEO(docType, newDriveUrl = null) {
-        if (!this.user || !this.user.coId || this.getEffectiveRole() !== 'CEO') return;
+        if (!this.user || !this.user.coId || this.getEffectiveRole() !== 'CEO') return false;
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
         const doc = co?.deliverables?.[docType];
@@ -4750,45 +4836,71 @@ const state = {
             if (typeof ui !== 'undefined' && ui.notify) {
                 ui.notify("Este entregable ya fue reenviado o no corresponde a una subsanación docente.", "warning");
             }
-            return;
+            return false;
         }
         const finalUrl = String(newDriveUrl || doc.driveUrl || '').trim();
         if (!finalUrl) {
             if (typeof ui !== 'undefined' && ui.notify) {
                 ui.notify("Falta un enlace válido de Google Drive para reenviar al docente.", "error");
             }
-            return;
+            return false;
         }
 
-        const prevMs = this._parseSafeTs ? this._parseSafeTs(doc.updatedAt) : (Date.parse(doc.updatedAt) || 0);
-        const monoIso = new Date(Math.max(Date.now(), prevMs + 1)).toISOString();
-
-        doc.driveUrl = finalUrl;
-        doc.status = 'DELIVERED_TO_TEACHER';
-        if (!doc.firstDeliveredAt) doc.firstDeliveredAt = monoIso;
-        doc.resubmittedAfterTeacherReturn = true;
-        doc.resubmittedAt = monoIso;
-        doc.updatedAt = monoIso;
-        doc.returnReasonId = null;
-        doc.returnReason = null;
-        doc.returnDriveUrl = null;
-        doc.returnByTeacher = null;
-        doc.returnByTeacherRole = null;
-        doc.wasTeacherReturned = false;
-
+        let nextHistory = null;
         if (docType === 'hoja_taller_fyq') {
-            this._appendHojaHistoryEntry(doc, co, {
-                actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'CEO',
-                action: 'SUBSANADO_CEO',
-                summary: 'El CEO confirmó la subsanación docente y reenvió la Hoja de Taller a FyQ.',
-                driveUrl: finalUrl
+            nextHistory = this._appendHojaHistoryEntry(
+                { history: Array.isArray(doc.history) ? JSON.parse(JSON.stringify(doc.history)) : [] },
+                co,
+                {
+                    actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'CEO',
+                    action: 'SUBSANADO_CEO',
+                    summary: 'El CEO confirmó la subsanación docente y reenvió la Hoja de Taller a FyQ.',
+                    driveUrl: finalUrl
+                }
+            );
+        }
+
+        let res = null;
+        try {
+            res = await this.executeAction('CEO_REVIEW_DELIVERABLE', {
+                key: docType,
+                action: 'RESUBMIT_TO_TEACHER',
+                driveUrl: finalUrl,
+                ...(docType === 'hoja_taller_fyq' ? { history: nextHistory } : {})
             });
+        } catch (e) {
+            console.warn("[ACTION] Error sincronizando reenvío subsanado del CEO:", e);
+        }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo reenviar el documento subsanado al servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[coId] || co;
+        const docRef = coFresh.deliverables?.[docType];
+        if (docRef) {
+            const prevMs = this._parseSafeTs ? this._parseSafeTs(docRef.updatedAt) : (Date.parse(docRef.updatedAt) || 0);
+            const monoIso = new Date(Math.max(Date.now(), prevMs + 1)).toISOString();
+            docRef.driveUrl = finalUrl;
+            docRef.status = 'DELIVERED_TO_TEACHER';
+            if (!docRef.firstDeliveredAt) docRef.firstDeliveredAt = monoIso;
+            docRef.resubmittedAfterTeacherReturn = true;
+            docRef.resubmittedAt = monoIso;
+            docRef.updatedAt = monoIso;
+            docRef.returnReasonId = null;
+            docRef.returnReason = null;
+            docRef.returnDriveUrl = null;
+            docRef.returnByTeacher = null;
+            docRef.returnByTeacherRole = null;
+            docRef.wasTeacherReturned = false;
+            if (nextHistory) docRef.history = nextHistory;
         }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("CEO_SUBSANACION", `Documento subsanado reenviado a evaluación docente: ${docType}`);
         }
-
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docType);
         const docName = def ? (def.shortName || def.name) : docType;
@@ -4800,61 +4912,79 @@ const state = {
                 docKey: docType
             });
         }
-
         this.save(coId);
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("✅ Documento subsanado reenviado al docente para su revisión.", "success");
         }
-
-        try {
-            await this.executeAction('CEO_REVIEW_DELIVERABLE', {
-                key: docType,
-                action: 'RESUBMIT_TO_TEACHER',
-                driveUrl: finalUrl,
-                ...(docType === 'hoja_taller_fyq' ? { history: doc.history } : {})
-            });
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando reenvío subsanado del CEO:", e);
-        }
-        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        return true;
     },
 
     async returnDeliverableByCEO(docType, reasonId, returnDriveUrl = null) {
-        if (!this.user || !this.user.coId || this.getEffectiveRole() !== 'CEO') return;
+        if (!this.user || !this.user.coId || this.getEffectiveRole() !== 'CEO') return false;
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
-        if (!co || !co.deliverables || !co.deliverables[docType]) return;
+        if (!co || !co.deliverables || !co.deliverables[docType]) return false;
         if (co.deliverables[docType].status !== 'SUBMITTED_TO_CEO') {
             if (typeof ui !== 'undefined' && ui.notify) ui.notify("Este entregable ya fue procesado o no está pendiente de visado CEO.", "warning");
-            return;
+            return false;
         }
 
         const reasonList = typeof CEO_RETURN_REASONS !== 'undefined' ? CEO_RETURN_REASONS : [];
         const reasonObj = reasonList.find(r => r.id === reasonId);
         const reasonText = reasonObj ? reasonObj.label : (reasonId || 'Revisión técnica requerida por CEO');
 
-        co.deliverables[docType].status = 'CEO_REVISION';
-        co.deliverables[docType].returnReasonId = reasonId;
-        co.deliverables[docType].returnReason = reasonText;
-        co.deliverables[docType].returnDriveUrl = returnDriveUrl || null;
-        co.deliverables[docType].returnByTeacher = false;
-        const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
-        co.deliverables[docType].updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
+        let nextHistory = null;
         if (docType === 'hoja_taller_fyq') {
-            this._appendHojaHistoryEntry(co.deliverables[docType], co, {
-                actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'CEO',
-                action: 'DEVUELTO_CEO',
+            nextHistory = this._appendHojaHistoryEntry(
+                { history: Array.isArray(co.deliverables[docType].history) ? JSON.parse(JSON.stringify(co.deliverables[docType].history)) : [] },
+                co,
+                {
+                    actor: (typeof ui !== 'undefined' && typeof ui.getActorRoleLabel === 'function') ? ui.getActorRoleLabel(co) : 'CEO',
+                    action: 'DEVUELTO_CEO',
+                    reasonId: reasonId,
+                    summary: `Devuelto por el CEO: ${reasonText}`,
+                    driveUrl: returnDriveUrl || co.deliverables[docType].driveUrl || ''
+                }
+            );
+        }
+
+        let res = null;
+        try {
+            res = await this.executeAction('CEO_REVIEW_DELIVERABLE', {
+                key: docType,
+                action: 'RETURN',
                 reasonId: reasonId,
-                summary: `Devuelto por el CEO: ${reasonText}`,
-                driveUrl: returnDriveUrl || co.deliverables[docType].driveUrl || ''
+                reasonText: reasonText,
+                returnDriveUrl: returnDriveUrl || null,
+                ...(docType === 'hoja_taller_fyq' ? { history: nextHistory } : {})
             });
+        } catch (e) {
+            console.warn("[ACTION] Error sincronizando devolución del CEO:", e);
+        }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo devolver el entregable en el servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[coId] || co;
+        const docRef = coFresh.deliverables?.[docType];
+        if (docRef) {
+            docRef.status = 'CEO_REVISION';
+            docRef.returnReasonId = reasonId;
+            docRef.returnReason = reasonText;
+            docRef.returnDriveUrl = returnDriveUrl || null;
+            docRef.returnByTeacher = false;
+            const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(docRef.updatedAt) : (Date.parse(docRef.updatedAt) || 0);
+            docRef.updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
+            if (nextHistory) docRef.history = nextHistory;
         }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("CEO_DEVOLUCION", `Entregable devuelto a departamento: ${docType} (${reasonId})`);
         }
-
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docType);
         const docName = def ? (def.shortName || def.name) : docType;
@@ -4866,25 +4996,12 @@ const state = {
                 docKey: docType
             });
         }
-
         this.save(coId);
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("↩️ Entregable devuelto al departamento para subsanación.", "warning");
         }
-
-        try {
-            await this.executeAction('CEO_REVIEW_DELIVERABLE', {
-                key: docType,
-                action: 'RETURN',
-                reasonId: reasonId,
-                reasonText: reasonText,
-                returnDriveUrl: returnDriveUrl || null,
-                ...(docType === 'hoja_taller_fyq' ? { history: co.deliverables[docType].history } : {})
-            });
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando devolución del CEO:", e);
-        }
+        return true;
     },
 
     async returnDeliverableByTeacher(coId, docType, reasonId, returnDriveUrl = null) {
@@ -4962,30 +5079,52 @@ const state = {
     },
 
     async decideMktAction(campId, actId, approved, feedback = '', returnDriveUrl = '') {
-        if (!this.user || !this.user.coId || (this.getEffectiveRole() !== 'CEO' && !this.user.admin && !this.user.isCoordinator)) return;
+        if (!this.user || !this.user.coId || (this.getEffectiveRole() !== 'CEO' && !this.user.admin && !this.user.isCoordinator)) return false;
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
-        if (!co || !Array.isArray(co.marketingCampaigns)) return;
+        if (!co || !Array.isArray(co.marketingCampaigns)) return false;
 
         const camp = co.marketingCampaigns.find(c => String(c.id) === String(campId));
-        if (!camp || !Array.isArray(camp.executedActions)) return;
+        if (!camp || !Array.isArray(camp.executedActions)) return false;
 
         const act = camp.executedActions.find(a => String(a.id) === String(actId));
-        if (!act) return;
+        if (!act) return false;
 
         const revTs = Math.max(Date.now(), (Number(act.resubmittedAt) || 0) + 1);
-        act.status = approved ? 'VALIDADO_CEO' : 'RECHAZADO_CEO';
-        act.reviewedAt = revTs;
-        act.updatedAt = revTs;
-        act.feedback = approved ? '' : (feedback || 'Revisión requerida por CEO');
-        act.returnDriveUrl = approved ? '' : (returnDriveUrl || '');
-        camp.updatedAt = revTs;
-        co.updatedAt = revTs;
+        const finalFeedback = approved ? '' : (feedback || 'Revisión requerida por CEO');
+        const finalReturnUrl = approved ? '' : (returnDriveUrl || '');
+
+        let res = null;
+        try {
+            res = await this.executeAction('UPDATE_MARKETING', {
+                decideAction: { campId, actId, approved, feedback: finalFeedback, returnDriveUrl: finalReturnUrl }
+            });
+        } catch (e) {
+            console.warn("[ACTION] Error sincronizando decisión del CEO sobre acción publicitaria:", e);
+        }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo registrar la decisión sobre la acción publicitaria."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[coId] || co;
+        const campFresh = (coFresh.marketingCampaigns || []).find(c => String(c.id) === String(campId));
+        const actFresh = campFresh?.executedActions?.find(a => String(a.id) === String(actId));
+        if (actFresh) {
+            actFresh.status = approved ? 'VALIDADO_CEO' : 'RECHAZADO_CEO';
+            actFresh.reviewedAt = revTs;
+            actFresh.updatedAt = revTs;
+            actFresh.feedback = finalFeedback;
+            actFresh.returnDriveUrl = finalReturnUrl;
+            campFresh.updatedAt = revTs;
+            coFresh.updatedAt = revTs;
+        }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log(approved ? "CEO_MKT_ACCION_APROBADA" : "CEO_MKT_ACCION_RECHAZADA", `Acción publicitaria ${act.title}: ${approved ? 'Aprobada y elevada a Liderazgo' : 'Devuelta a Marketing'}`);
         }
-
         if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
             if (approved) {
                 ui.pushNotification(coId, 'MARKETING', `El CEO ha VALIDADO la acción publicitaria "${act.title}". Elevada al docente de Liderazgo y Coordinación.`, 'success', {
@@ -4993,84 +5132,90 @@ const state = {
                     anchorId: 'mkt-campaigns-section'
                 });
             } else {
-                ui.pushNotification(coId, 'MARKETING', `El CEO ha DEVUELTO la acción publicitaria "${act.title}". Motivo: ${act.feedback}`, 'error', {
+                ui.pushNotification(coId, 'MARKETING', `El CEO ha DEVUELTO la acción publicitaria "${act.title}". Motivo: ${finalFeedback}`, 'error', {
                     view: 'campaigns',
                     anchorId: 'mkt-campaigns-section'
                 });
             }
         }
-
         this.save(coId);
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify(approved ? "✅ Acción publicitaria validada y elevada a Liderazgo y Coordinación." : "↩️ Acción publicitaria devuelta a Marketing para subsanación.", approved ? "success" : "warning");
         }
-
-        try {
-            await this.executeAction('UPDATE_MARKETING', {
-                decideAction: { campId, actId, approved, feedback: act.feedback, returnDriveUrl: act.returnDriveUrl }
-            });
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando decisión del CEO sobre acción publicitaria:", e);
-        }
+        return true;
     },
 
     async resubmitMktAction(campId, actId, newDriveUrl) {
-        if (!this.user || !this.user.coId) return;
+        if (!this.user || !this.user.coId) return false;
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
-        if (!co || !Array.isArray(co.marketingCampaigns)) return;
+        if (!co || !Array.isArray(co.marketingCampaigns)) return false;
 
         const camp = co.marketingCampaigns.find(c => String(c.id) === String(campId));
-        if (!camp || !Array.isArray(camp.executedActions)) return;
+        if (!camp || !Array.isArray(camp.executedActions)) return false;
 
         const act = camp.executedActions.find(a => String(a.id) === String(actId));
-        if (!act) return;
+        if (!act) return false;
 
         const totalAllowed = camp.totalActions || 3;
         if ((camp.executedActions || []).length > totalAllowed) {
             if (typeof ui !== 'undefined' && ui.notify) ui.notify("Cupo de acciones excedido en este paquete.", "error");
-            return;
+            return false;
         }
 
         const subTs = Math.max(Date.now(), (Number(act.reviewedAt) || 0) + 1);
-        act.url = newDriveUrl;
-        act.driveUrl = newDriveUrl;
-        act.status = 'PENDIENTE_CEO';
-        act.date = new Date().toLocaleDateString();
-        act.resubmittedAt = subTs;
-        act.updatedAt = subTs;
-        act.feedback = '';
-        act.returnDriveUrl = '';
-        camp.updatedAt = subTs;
-        co.updatedAt = subTs;
+        const updatedAct = {
+            ...act,
+            url: newDriveUrl,
+            driveUrl: newDriveUrl,
+            status: 'PENDIENTE_CEO',
+            date: new Date().toLocaleDateString(),
+            resubmittedAt: subTs,
+            updatedAt: subTs,
+            feedback: '',
+            returnDriveUrl: ''
+        };
+
+        let res = null;
+        try {
+            res = await this.executeAction('UPDATE_MARKETING', {
+                campaignId: campId,
+                actionItem: updatedAct
+            });
+        } catch (e) {
+            console.warn("[ACTION] Error sincronizando reenvío de acción publicitaria:", e);
+        }
+        if (!res || (!res.ok && !res.success)) {
+            if (typeof ui !== 'undefined' && ui.notify) {
+                ui.notify("❌ " + (res?.error || "No se pudo reenviar la acción publicitaria al servidor."), "error");
+            }
+            return false;
+        }
+
+        const coFresh = this.data.companies?.[coId] || co;
+        const campFresh = (coFresh.marketingCampaigns || []).find(c => String(c.id) === String(campId));
+        const actFresh = campFresh?.executedActions?.find(a => String(a.id) === String(actId));
+        if (actFresh) {
+            Object.assign(actFresh, updatedAct);
+            campFresh.updatedAt = subTs;
+            coFresh.updatedAt = subTs;
+        }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("MKT_ACCION_SUBSANADA", `Marketing ha subsanado y reenviado al CEO la acción: ${act.title}`);
         }
-
         if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
             ui.pushNotification(coId, 'CEO', `Marketing ha subsanado y reenviado la acción "${act.title}" para tu revisión.`, 'info', {
-                view: 'orders',
-                filter: 'EN_PROCESO',
-                dept: 'MARKETING'
+                view: 'dashboard'
             });
         }
-
         this.save(coId);
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("✅ Acción publicitaria subsanada y reenviada al CEO.", "success");
         }
-
-        try {
-            await this.executeAction('UPDATE_MARKETING', {
-                campaignId: campId,
-                actionItem: act
-            });
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando reenvío de acción publicitaria:", e);
-        }
+        return true;
     },
 
     async retryCloudConnection() {

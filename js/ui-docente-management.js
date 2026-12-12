@@ -4265,7 +4265,7 @@ Object.assign(ui, {
             state.data.companies[coId].updatedAt = Date.now();
         }
 
-        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${req.name || 'Componente'}" ha sido DENEGADA. Puedes revisar el dictamen técnico adjunto en tu Banco de I+D.`, 'error', { view: 'tech', anchorId: 'tech-special-items-panel' });
+        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${req.name || 'Componente'}" ha sido DENEGADA. Puedes revisar el dictamen técnico adjunto en SUPER-MARSKET (Especiales I+D).`, 'error', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
 
         state.data.deletedPendingCustomIds = Array.isArray(state.data.deletedPendingCustomIds) ? state.data.deletedPendingCustomIds : [];
         if (req.id !== undefined && req.id !== null && !state.data.deletedPendingCustomIds.includes(String(req.id))) {
@@ -4336,7 +4336,7 @@ Object.assign(ui, {
             state.data.companies[coId].updatedAt = Date.now();
         }
         
-        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${cleanOfficialName}" ha sido APROBADA e integrada al catálogo por ${price} €v.`, 'success', { view: 'tech', anchorId: 'tech-special-items-panel' });
+        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${cleanOfficialName}" ha sido APROBADA e integrada al catálogo por ${price} €v.`, 'success', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
         
         if (state.data.companies && state.data.companies[coId]) {
             state.data.companies[coId].updatedAt = Date.now();

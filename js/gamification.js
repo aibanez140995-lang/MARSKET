@@ -320,7 +320,7 @@ const gamification = {
                 <line x1="${padLeft}" y1="${(padTop + innerH).toFixed(1)}" x2="${w - padRight}" y2="${(padTop + innerH).toFixed(1)}" stroke="#e7e5e4" stroke-width="1" />
                 ${baseY !== null ? `<line x1="${padLeft}" y1="${baseY.toFixed(1)}" x2="${w - padRight}" y2="${baseY.toFixed(1)}" stroke="#a8a29e" stroke-dasharray="4 3" stroke-width="1" />` : ''}
                 ${markerX !== null ? `<line x1="${markerX.toFixed(1)}" y1="${padTop - 4}" x2="${markerX.toFixed(1)}" y2="${(padTop + innerH).toFixed(1)}" stroke="#8B0000" stroke-dasharray="2 2" stroke-width="1.2" opacity="0.75" />` : ''}
-                ${markerX !== null ? `<text x="${markerX.toFixed(1)}" y="13" text-anchor="middle" fill="#8B0000" font-size="11" font-weight="bold" font-family="ui-monospace, monospace">Inicio</text>` : ''}
+                ${markerX !== null ? `<text x="${Math.max(padLeft + 18, Math.min(w - padRight - 18, markerX)).toFixed(1)}" y="13" text-anchor="middle" fill="#8B0000" font-size="11" font-weight="bold" font-family="ui-monospace, monospace">Inicio</text>` : ''}
                 ${sessAreaPts ? `<polygon fill="${areaFill}" points="${sessAreaPts}" />` : ''}
                 ${preSegmentPts ? `<polyline fill="none" stroke="#a8a29e" stroke-dasharray="3 3" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${preSegmentPts}" />` : ''}
                 ${sessSegmentPts ? `<polyline fill="none" stroke="${sessColor}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${sessSegmentPts}" />` : ''}

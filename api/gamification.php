@@ -1912,6 +1912,17 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $out[$cidStr]['private']['maxHeightMm'] = round($fs['maxH'], 0);
         $out[$cidStr]['private']['medalsCount'] = $medalsCount;
         $out[$cidStr]['private']['activeMedalsTotal'] = $activeTotal;
+        $out[$cidStr]['private']['orbitaReads'] = (int)$readsCnt;
+        $out[$cidStr]['private']['brandSummary'] = [
+            'actionsPts' => round(7.0 * $mktActionRatio, 1),
+            'pressPts' => round(3.5 * $orbitaPubRatio, 1),
+            'readsPts' => round(2.5 * $orbitaReadsRatio, 1),
+            'identityPts' => round(2.0 * $mktBrandReady, 1),
+            'totalPts' => round(15.0 * $brandRatio, 1),
+            'gradedActionsCount' => (int)$mktCnt,
+            'prPubCount' => (int)$prPubCount,
+            'orbitaReads' => (int)$readsCnt
+        ];
 
         // Desglose transparente del IGE exclusivo para Coordinación
         $scaleW = 100.0 / $wTotal;

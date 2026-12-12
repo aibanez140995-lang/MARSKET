@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.0.148
+// Versión: v2.1.00
 
 declare(strict_types=1);
 
@@ -762,17 +762,17 @@ function getContractsCatalogServer(): array {
         'F2-C03' => ['id' => 'F2-C03', 'phase' => 'II', 'company' => 'DJI Technologies', 'title' => 'Registro Audiovisual y Análisis Fotogramétrico', 'requirements' => 'Adjuntar al informe técnico grabaciones completas en plano continuo (despegue, apogeo y aterrizaje) de al menos 2 vuelos, con análisis segundo a segundo.', 'reward' => 160, 'penalty' => 70, 'verification' => 'Validación de enlaces de vídeo y marcas de tiempo por docente de FyQ.', 'dept' => 'OPERACIONES'],
         'F2-C04' => ['id' => 'F2-C04', 'phase' => 'II', 'company' => 'SAP Enterprise', 'title' => 'Rebalanceo Presupuestario Post-Prototipo', 'requirements' => 'Entregar a tiempo el Presupuesto post-prototipo (09/01/2027) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.', 'reward' => 100, 'penalty' => 20, 'verification' => 'Auditoría de la entrega de Economía por el profesorado.', 'dept' => 'FINANZAS'],
         'F2-C05' => ['id' => 'F2-C05', 'phase' => 'II', 'company' => 'Dassault Systèmes', 'title' => 'Modelado Cinemático de Vuelo', 'requirements' => 'Incluir en el informe comparativo final el cálculo analítico de velocidad media de ascenso y aceleración inicial a partir del análisis del metraje de vídeo.', 'reward' => 170, 'penalty' => 60, 'verification' => 'Parámetros complementarios evaluados en informe de Matemáticas y FyQ.', 'dept' => 'TECNICO'],
-        'F2-C06' => ['id' => 'F2-C06', 'phase' => 'II', 'company' => 'MIT Technology Review', 'title' => 'Campaña Científica: Top 3 Anuncios Publicitarios F2', 'requirements' => 'El anuncio publicitario de la Fase 2 (análisis de pruebas de vuelo y avances técnicos) es elegido entre los 3 mejores de la promoción para portada internacional.', 'reward' => 200, 'penalty' => 70, 'verification' => 'Rúbrica de comunicación y selección en el Top 3 por el profesorado.', 'dept' => 'CEO'],
+        'F2-C06' => ['id' => 'F2-C06', 'phase' => 'II', 'company' => 'MIT Technology Review', 'title' => 'Campaña Científica: Top 3 Anuncios Publicitarios F2', 'requirements' => 'El anuncio publicitario de la Fase 2 (análisis de pruebas de vuelo y avances técnicos) es elegido entre los 3 mejores de la promoción para portada internacional.', 'reward' => 200, 'penalty' => 70, 'verification' => 'Rúbrica de comunicación y selección en el Top 3 por el profesorado.', 'dept' => 'MARKETING'],
         'F3-C01' => ['id' => 'F3-C01', 'phase' => 'III', 'company' => 'Aernnova Aerospace', 'title' => 'Certificación Aeronáutica Taller Cero Defectos', 'requirements' => 'Completar la Hoja de Taller conjunta justificando tolerancias mecánicas, centro de gravedad y seguridad estructural sin devoluciones del docente.', 'reward' => 80, 'penalty' => 20, 'verification' => 'Calificación mayor o igual a 8/10 en el entregable de Taller para FyQ.', 'dept' => 'TECNICO'],
-        'F3-C02' => ['id' => 'F3-C02', 'phase' => 'III', 'company' => 'BBVA Spark', 'title' => 'Línea de Liquidez y Solvencia Corporativa', 'requirements' => 'Presentar el Balance de Situación al 31/03/2027 con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.', 'reward' => 150, 'penalty' => 45, 'verification' => 'Cuadre contable y ratios auditados por el profesor de Economía.', 'dept' => 'FINANZAS'],
+        'F3-C02' => ['id' => 'F3-C02', 'phase' => 'III', 'company' => 'BBVA Spark', 'title' => 'Línea de Liquidez y Solvencia Corporativa', 'requirements' => 'Presentar Ingresos-gastos reales al 31/03/2027 con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.', 'reward' => 150, 'penalty' => 45, 'verification' => 'Cuadre contable y ratios auditados por el profesor de Economía.', 'dept' => 'FINANZAS'],
         'F3-C03' => ['id' => 'F3-C03', 'phase' => 'III', 'company' => 'Wallapop PRO', 'title' => 'Licitación de Logística y Economía Circular', 'requirements' => 'Ingresar un mínimo de 90 €v vendiendo componentes o excedentes de stock a otras empresas de la clase mediante transferencias de la app.', 'reward' => 150, 'penalty' => 50, 'verification' => 'Registro oficial de transferencias B2B auditadas en Aduana.', 'dept' => 'TECNICO'],
-        'F3-C04' => ['id' => 'F3-C04', 'phase' => 'III', 'company' => 'Wayra Telefónica', 'title' => 'Programa de Escalamiento Corporativo', 'requirements' => 'Entregar el Business Model Doc integrando un modelo de negocio con escalabilidad y un organigrama ejecutivo donde cada miembro haya cumplido sus misiones.', 'reward' => 180, 'penalty' => 60, 'verification' => 'Evaluación docente de la memoria de emprendimiento en LyE.', 'dept' => 'CEO'],
-        'F3-C05' => ['id' => 'F3-C05', 'phase' => 'III', 'company' => 'Meta / Google Marketing', 'title' => 'Campaña de Alto Impacto Auditada', 'requirements' => 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (375 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.', 'reward' => 90, 'penalty' => 30, 'verification' => 'Aprobación de la Ficha Técnica de Campaña por el docente de Marketing.', 'dept' => 'MARKETING'],
+        'F3-C04' => ['id' => 'F3-C04', 'phase' => 'III', 'company' => 'Wayra Telefónica', 'title' => 'Programa de Escalamiento Corporativo', 'requirements' => 'Entregar el Business Model Doc integrando un modelo de negocio con escalabilidad y un organigrama ejecutivo donde cada miembro haya cumplido sus misiones.', 'reward' => 180, 'penalty' => 60, 'verification' => 'Evaluación docente de la memoria de emprendimiento en LyE.', 'dept' => 'MARKETING'],
+        'F3-C05' => ['id' => 'F3-C05', 'phase' => 'III', 'company' => 'Meta / Google Marketing', 'title' => 'Campaña de Alto Impacto Auditada', 'requirements' => 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (375 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.', 'reward' => 90, 'penalty' => 30, 'verification' => 'Aprobación de la Ficha Técnica de Campaña por el docente de LyE / Coordinación.', 'dept' => 'MARKETING'],
         'F3-C06' => ['id' => 'F3-C06', 'phase' => 'III', 'company' => 'The Wall Street Journal', 'title' => 'Reportaje Corporativo: Top 3 Reportajes F3', 'requirements' => 'El reportaje de la Fase 3 (economía circular y preparación comercial) es elegido entre los 3 mejores para la sección global de mercados.', 'reward' => 220, 'penalty' => 80, 'verification' => 'Selección del jurado docente evaluador de comunicación (LEN/ING).', 'dept' => 'CEO'],
         'F4-C01' => ['id' => 'F4-C01', 'phase' => 'IV', 'company' => 'BASF Chemical', 'title' => 'Optimización Estequiométrica Avanzada', 'requirements' => 'Obtener una calificación superior a 8,5 en el informe técnico final de FyQ, justificando la relación molar y rendimiento de propelentes.', 'reward' => 300, 'penalty' => 120, 'verification' => 'Nota asignada por el profesor de Física y Química en el entregable.', 'dept' => 'TECNICO'],
-        'F4-C02' => ['id' => 'F4-C02', 'phase' => 'IV', 'company' => 'KPMG / PwC', 'title' => 'Auditoría y Cierre Fiscal Pulcro', 'requirements' => 'Obtener una calificación superior a 8,5 en la Cuenta de Resultados y Balance final presentado al profesor de Economía, con cero descuadres.', 'reward' => 250, 'penalty' => 100, 'verification' => 'Auditoría contable y calificación oficial en Economía.', 'dept' => 'FINANZAS'],
-        'F4-C03' => ['id' => 'F4-C03', 'phase' => 'IV', 'company' => 'Kibo Ventures', 'title' => 'Inversión Serie A para Startups Tecnológicas', 'requirements' => 'Obtener al menos un 85% de la puntuación máxima en el Dossier de Inversores evaluado por Lengua Castellana y Literatura (mínimo 8,5/10).', 'reward' => 280, 'penalty' => 110, 'verification' => 'Acta de evaluación de Lengua del documento final.', 'dept' => 'CEO'],
-        'F4-C04' => ['id' => 'F4-C04', 'phase' => 'IV', 'company' => 'Amazon Web Services (AWS)', 'title' => 'Despliegue de Business Model Canvas Cuantitativo', 'requirements' => 'Presentar el Canvas de Modelo de Negocio el 23/04/2027 con métricas clave cuantitativas y calificación igual o superior a 8,5/10.', 'reward' => 220, 'penalty' => 80, 'verification' => 'Rúbrica de modelo de negocio evaluada por LyE/Economía.', 'dept' => 'OPERACIONES'],
+        'F4-C02' => ['id' => 'F4-C02', 'phase' => 'IV', 'company' => 'KPMG / PwC', 'title' => 'Auditoría y Cierre Fiscal Pulcro', 'requirements' => 'Obtener una calificación superior a 8,5 en el Estudio de Variaciones Previsión vs Realidad presentado al profesor de Economía, con cero descuadres.', 'reward' => 250, 'penalty' => 100, 'verification' => 'Auditoría contable y calificación oficial en Economía.', 'dept' => 'FINANZAS'],
+        'F4-C03' => ['id' => 'F4-C03', 'phase' => 'IV', 'company' => 'Kibo Ventures', 'title' => 'Inversión Serie A para Startups Tecnológicas', 'requirements' => 'Obtener al menos un 85% de la puntuación máxima en el Dossier de Inversores evaluado por Lengua Castellana y Literatura (mínimo 8,5/10).', 'reward' => 280, 'penalty' => 110, 'verification' => 'Acta de evaluación de Lengua del documento final.', 'dept' => 'MARKETING'],
+        'F4-C04' => ['id' => 'F4-C04', 'phase' => 'IV', 'company' => 'Amazon Web Services (AWS)', 'title' => 'Despliegue de Business Model Canvas Cuantitativo', 'requirements' => 'Presentar el Canvas de Modelo de Negocio el 23/04/2027 con métricas clave cuantitativas y calificación igual o superior a 8,5/10.', 'reward' => 220, 'penalty' => 80, 'verification' => 'Rúbrica de modelo de negocio evaluada por LyE/Economía.', 'dept' => 'MARKETING'],
         'F4-C05' => ['id' => 'F4-C05', 'phase' => 'IV', 'company' => 'Apple Enterprise', 'title' => 'Campaña Publicitaria de Calidad Máxima', 'requirements' => 'Alcanzar una media ponderada superior a 8,5 en todas las campañas de Marketing y contenido audiovisual entregado.', 'reward' => 240, 'penalty' => 80, 'verification' => 'Puntuación de Marketing auditada por el Coordinador.', 'dept' => 'MARKETING'],
         'F4-C06' => ['id' => 'F4-C06', 'phase' => 'IV', 'company' => 'The New York Times (Science & Tech)', 'title' => 'Exclusiva Aeroespacial: Top 3 Noticias F4', 'requirements' => 'La noticia final de la Fase 4 es clasificada entre las 3 mejores de la promoción por el jurado del Pitch y publicada en primera plana.', 'reward' => 250, 'penalty' => 90, 'verification' => 'Votación del jurado del Concurso Final.', 'dept' => 'CEO'],
     ];
@@ -5428,14 +5428,36 @@ try {
                                     }
                                 }
                                 $smMatch['votes'] = $mergedVotes;
-                                if (($im['status'] ?? '') === 'CERRADA' && $stuEffRole === 'CEO') {
-                                    $smMatch['status'] = 'CERRADA';
-                                    if (!empty($im['result'])) $smMatch['result'] = $im['result'];
+                                $y = 0;
+                                $n = 0;
+                                foreach ($mergedVotes as $vVal) {
+                                    if ($vVal === 'A_FAVOR') $y++;
+                                    elseif ($vVal === 'EN_CONTRA') $n++;
+                                }
+                                if (($im['status'] ?? '') === 'CERRADA') {
+                                    if ($y === $n) {
+                                        if ($stuRawRole === 'CEO' && in_array($im['result'] ?? '', ['APROBADA', 'RECHAZADA'], true)) {
+                                            $smMatch['status'] = 'CERRADA';
+                                            $smMatch['result'] = $im['result'];
+                                        }
+                                    } elseif ($stuEffRole === 'CEO') {
+                                        $smMatch['status'] = 'CERRADA';
+                                        $smMatch['result'] = ($y > $n) ? 'APROBADA' : 'RECHAZADA';
+                                    }
                                 }
                                 $smMatch['updatedAt'] = max((int)($smMatch['updatedAt'] ?? 0), (int)($im['updatedAt'] ?? 0));
                                 $motMap[$mid] = $smMatch;
                             } else {
-                                $motMap[$mid] = $im;
+                                $newMot = $im;
+                                $newMot['status'] = 'ABIERTA';
+                                unset($newMot['result']);
+                                $cleanVotes = [];
+                                $iVotesNew = is_array($im['votes'] ?? null) ? $im['votes'] : [];
+                                if ($stuRawRole !== '' && isset($iVotesNew[$stuRawRole]) && in_array($iVotesNew[$stuRawRole], ['A_FAVOR', 'EN_CONTRA', 'NO_ESTOY_SEGURO'], true)) {
+                                    $cleanVotes[$stuRawRole] = $iVotesNew[$stuRawRole];
+                                }
+                                $newMot['votes'] = $cleanVotes;
+                                $motMap[$mid] = $newMot;
                             }
                         }
                         $incCo['votingMotions'] = array_values($motMap);
@@ -7093,10 +7115,11 @@ try {
                 exit;
             }
             $price = round(max(0.0, (float)($offerRef['price'] ?? 0)), 2);
-            if ($buyerBal < $price) {
+            $freeBalBuyer = round($buyerBal - computeCommittedB2CServer($buyerCo), 2);
+            if ($buyerBal < $price || $freeBalBuyer < $price) {
                 rollbackQuietly($pdo);
                 http_response_code(400);
-                echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Fondos virtuales insuficientes para esta compra B2B.'], JSON_UNESCAPED_UNICODE);
+                echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalBuyer, 2, '.', '') . ' €v libres tras descontar pedidos de taller) para esta compra B2B.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
 
@@ -8283,6 +8306,7 @@ try {
                 }
                 if (!$isB2BOrd && $chargeRounded > 0 && (!$isTeacherAdmin || empty($inner['skipLedger']))) {
                     $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+                    $curBalBeforeExec = $calcBalance($co['ledger']);
                     $txId = 'TX-' . $now . '-' . substr(md5($targetExecOid . $now), 0, 5);
                     $ledgerDesc = $remainingPendingAfter === 0
                         ? ($wasPartialBefore ? 'Liquidación Final Logística Orden #' . $targetExecOid : 'Ejecución Logística Orden #' . $targetExecOid)
@@ -8294,6 +8318,7 @@ try {
                         'concept' => $ledgerDesc,
                         'dept' => 'OPERACIONES_IA',
                         'delta' => -$chargeRounded,
+                        'final' => round($curBalBeforeExec - $chargeRounded, 2),
                         'timestamp' => $now
                     ]);
                 }
@@ -8541,6 +8566,7 @@ try {
                         'concept' => '[PUBLICIDAD] Contratación de ' . $pkgNameLbl,
                         'dept' => 'MARKETING',
                         'delta' => -$mktPrice,
+                        'final' => round($curBalMkt - $mktPrice, 2),
                         'timestamp' => $now
                     ]);
                 }
@@ -8671,6 +8697,26 @@ try {
                         }
                     } else {
                         if (!$isCoord) {
+                            $pendingMktCount = 0;
+                            foreach ($co['marketingCampaigns'] as $existingCampPend) {
+                                if (is_array($existingCampPend) && ($existingCampPend['status'] ?? '') === 'PENDIENTE_FINANZAS') {
+                                    $pendingMktCount++;
+                                }
+                            }
+                            if ($pendingMktCount >= 1) {
+                                rollbackQuietly($pdo);
+                                http_response_code(409);
+                                echo json_encode(['error' => 'MAX_PENDING_CAMPAIGNS', 'message' => 'Ya tenéis un paquete publicitario pendiente de revisión en Finanzas.'], JSON_UNESCAPED_UNICODE);
+                                exit;
+                            }
+                            $freeBalCreateMkt = round($curBal - computeCommittedB2CServer($co), 2);
+                            $reqMktPrice = (float)$camp['price'];
+                            if ($curBal < $reqMktPrice || $freeBalCreateMkt < $reqMktPrice) {
+                                rollbackQuietly($pdo);
+                                http_response_code(400);
+                                echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalCreateMkt, 2, '.', '') . ' €v libres tras descontar pedidos de taller) para contratar este paquete.'], JSON_UNESCAPED_UNICODE);
+                                exit;
+                            }
                             $camp['status'] = 'PENDIENTE_FINANZAS';
                             $camp['executedActions'] = [];
                             unset($camp['approvedAt'], $camp['rejectedAt']);
@@ -10364,15 +10410,30 @@ try {
                 $normAiUrl = normalizeDriveUrlServer($urlAi);
                 $co['aiPrompts'] = is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [];
                 $isDupAi = false;
-                foreach ($co['aiPrompts'] as $exPrompt) {
+                $isLockedTeacherAi = false;
+                $hasSubsanableAiMatch = false;
+                foreach ($co['aiPrompts'] as &$exPrompt) {
                     if (!is_array($exPrompt)) continue;
                     $exNorm = normalizeDriveUrlServer((string)($exPrompt['bitacoraUrl'] ?? ''));
                     if ($exNorm !== '' && $exNorm === $normAiUrl) {
-                        $isDupAi = true;
-                        break;
+                        $exSt = strtoupper(trim((string)($exPrompt['status'] ?? 'APROBADO')));
+                        if (in_array($exSt, ['RECHAZADO', 'ARCHIVADO_SUBSANADO'], true)) {
+                            $hasSubsanableAiMatch = true;
+                            if ($exSt === 'RECHAZADO') {
+                                $exPrompt['status'] = 'ARCHIVADO_SUBSANADO';
+                                $exPrompt['updatedAt'] = $now;
+                            }
+                        } else {
+                            $isDupAi = true;
+                            if ($exSt === 'ANULADO_DOCENTE') {
+                                $isLockedTeacherAi = true;
+                            }
+                            break;
+                        }
                     }
                 }
-                if (!$isDupAi) {
+                unset($exPrompt);
+                if (!$isDupAi && !$hasSubsanableAiMatch) {
                     $chkAi = $pdo->prepare("SELECT 1 FROM bitacora_ia_urls WHERE company_id = :cid AND normalized_url = :u LIMIT 1");
                     $chkAi->execute([':cid' => $cid, ':u' => $normAiUrl]);
                     if ($chkAi->fetchColumn()) {
@@ -10383,13 +10444,18 @@ try {
                 if ($isDupAi) {
                     rollbackQuietly($pdo);
                     http_response_code(409);
-                    echo json_encode(['error' => 'DUPLICATE_DRIVE_URL', 'message' => 'Este enlace de Google Drive ya fue registrado anteriormente por tu empresa en la Bitácora IA.'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode([
+                        'error' => $isLockedTeacherAi ? 'PROMPT_LOCKED_BY_TEACHER' : 'DUPLICATE_DRIVE_URL',
+                        'message' => $isLockedTeacherAi
+                            ? 'Este enlace fue anulado por el profesorado y no puede volver a registrarse.'
+                            : 'Este enlace de Google Drive ya fue registrado anteriormente por tu empresa en la Bitácora IA.'
+                    ], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $promptId = 'AI-' . $now;
                 $aiPhase = strtoupper(trim((string)($inner['phase'] ?? 'II')));
                 if (!in_array($aiPhase, ['I', 'II', 'III', 'IV', 'V'], true)) $aiPhase = 'II';
-                $insAi = $pdo->prepare("INSERT OR IGNORE INTO bitacora_ia_urls (company_id, normalized_url, prompt_id, created_at) VALUES (:cid, :u, :pid, :ts)");
+                $insAi = $pdo->prepare("INSERT INTO bitacora_ia_urls (company_id, normalized_url, prompt_id, created_at) VALUES (:cid, :u, :pid, :ts) ON CONFLICT(company_id, normalized_url) DO UPDATE SET prompt_id = excluded.prompt_id, created_at = excluded.created_at");
                 $insAi->execute([':cid' => $cid, ':u' => $normAiUrl, ':pid' => $promptId, ':ts' => $now]);
                 array_unshift($co['aiPrompts'], [
                     'id' => $promptId,
@@ -10822,8 +10888,9 @@ try {
                     }
                     $pRole = (string)($pRef['role'] ?? 'ALL');
                     $pTool = (string)($pRef['tool'] ?? 'IA');
+                    $curSt = strtoupper((string)($pRef['status'] ?? 'APROBADO'));
                     if ($decision === 'VALIDATE') {
-                        if (strtoupper((string)($pRef['status'] ?? '')) !== 'APROBADO') {
+                        if ($curSt !== 'APROBADO') {
                             $pRef['status'] = 'APROBADO';
                             $pRef['rejectReason'] = null;
                             $pRef['updatedAt'] = max($now, (int)($pRef['updatedAt'] ?? 0) + 1);
@@ -10837,11 +10904,30 @@ try {
                             );
                         }
                     } elseif ($decision === 'REJECT') {
+                        if (!in_array($curSt, ['APROBADO', 'PENDIENTE_VALIDACION'], true)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'INVALID_AI_PROMPT_TRANSITION', 'message' => 'Este registro de IA ya no puede devolverse desde su estado actual.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
                         $reason = trim((string)($inner['reason'] ?? ''));
                         if ($reason === '') {
                             rollbackQuietly($pdo);
                             http_response_code(400);
                             echo json_encode(['error' => 'MISSING_REJECT_REASON', 'message' => 'Debes indicar el motivo de devolución.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $allowedRejectReasons = [
+                            'Falta incluir el prompt exacto o la verificación humana en el Google Doc',
+                            'El enlace de Google Drive no tiene acceso «Fomento centros de enseñanza (Lector)»',
+                            'Se ha adjuntado una plantilla sin rellenar (/copy)',
+                            'Uso de herramienta o respuesta sin contraste científico/técnico',
+                            'Falta verificación humana rigurosa'
+                        ];
+                        if ((!$isTeacherAdmin && !in_array($reason, $allowedRejectReasons, true)) || ($isTeacherAdmin && mb_strlen($reason) > 240)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_REJECT_REASON', 'message' => 'Selecciona un motivo tipificado válido.'], JSON_UNESCAPED_UNICODE);
                             exit;
                         }
                         $pRef['status'] = 'RECHAZADO';
@@ -10857,6 +10943,12 @@ try {
                             ['view' => 'ailog', 'anchorId' => 'ailog-section']
                         );
                     } else {
+                        if ($curSt !== 'RECHAZADO') {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'INVALID_AI_PROMPT_TRANSITION', 'message' => 'Solo se pueden archivar registros de IA previamente devueltos.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
                         $pRef['status'] = 'ARCHIVADO_SUBSANADO';
                         $pRef['updatedAt'] = max($now, (int)($pRef['updatedAt'] ?? 0) + 1);
                     }
@@ -11031,16 +11123,17 @@ try {
                 $feeToPay = $isResub ? $resubFee : $initFee;
 
                 $curBalAesa = $calcBalance($co['ledger']);
+                $freeBalAesa = round($curBalAesa - computeCommittedB2CServer($co), 2);
                 if ($curBalAesa <= 0.0) {
                     rollbackQuietly($pdo);
                     http_response_code(409);
                     echo json_encode(['error' => 'BANKRUPT_LOCK', 'message' => 'Empresa en números rojos: recupera liquidez antes de abonar tasas administrativas.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                if ($curBalAesa < $feeToPay) {
+                if ($curBalAesa < $feeToPay || $freeBalAesa < $feeToPay) {
                     rollbackQuietly($pdo);
                     http_response_code(409);
-                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => "Saldo insuficiente: se requieren {$feeToPay} €v para la licencia AESA."], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => "Saldo libre insuficiente (" . number_format($freeBalAesa, 2, '.', '') . " €v libres): se requieren {$feeToPay} €v para la licencia AESA."], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
 
@@ -12692,6 +12785,7 @@ try {
                     'timestamp' => $nowMs
                 ]);
                 $coRef['balance'] = $calcBalFn($coRef);
+                $coRef['ledger'][0]['final'] = $coRef['balance'];
             }
             $coRef['dividendHistory'] = is_array($coRef['dividendHistory'] ?? null) ? $coRef['dividendHistory'] : [];
             $coRef['dividendHistory']['phase2'] = [

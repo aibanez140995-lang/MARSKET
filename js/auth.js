@@ -152,16 +152,23 @@ const auth = (function() {
                     'CEO': 'dashboard',
                     'MARKETING': 'brand'
                 };
+                const coLogin = state.data?.companies?.[userObj.coId];
+                const auxDept = coLogin?.auxRoleDept;
+                const effLoginRole = (userObj.role === 'AUXILIAR' && auxDept) ? auxDept : userObj.role;
                 if (userObj.role === 'AUXILIAR') {
-                    const co = state.data?.companies?.[userObj.coId];
-                    const auxDept = co?.auxRoleDept;
                     ui.current = landingByRole[auxDept] || 'dashboard';
+                    if (!auxDept) {
+                        ui.roleDeliverablesScope = 'ALL';
+                    }
                 } else {
                     ui.current = landingByRole[userObj.role] || 'dashboard';
                 }
                 if (ui.current === 'engineering') {
-                    ui.engineeringSubTab = 'tech_workshop';
+                    ui.engineeringSubTab = (typeof ui.getDefaultEngineeringSubTab === 'function')
+                        ? ui.getDefaultEngineeringSubTab(coLogin)
+                        : 'tech_workshop';
                 }
+                ui.ordersDeptFilter = (effLoginRole === 'TECNICO') ? 'TECNICO' : 'ALL';
                 ui.currentSubView = null;
             }
 
@@ -395,7 +402,7 @@ const auth = (function() {
                     const auxDeptHuman = auxDeptRaw
                         ? ((typeof ui !== 'undefined' && typeof ui.getDeptDisplayName === 'function') ? ui.getDeptDisplayName(auxDeptRaw) : auxDeptRaw)
                         : 'Sin asignar';
-                    const auxOptionText = auxDeptRaw ? `Socio Auxiliar · Apoyo ${auxDeptHuman}` : 'Observador Auxiliar (Sin asignar)';
+                    const auxOptionText = auxDeptRaw ? `Socio Auxiliar · Apoyo ${auxDeptHuman}` : '🤝 Socio Auxiliar · Apoyo General';
                     html += `<option value="AUXILIAR">${ui.escapeHTML(auxOptionText)}</option>`;
                 }
                 roleSelect.innerHTML = html;
@@ -638,9 +645,9 @@ const auth = (function() {
                 'tech': { id: 'tech', label: '🧪 Banco I+D' },
                 'tech_workshop': { id: 'tech_workshop', label: '🔧 Taller', badge: 'badge-workshop' },
                 'market': { id: 'market', label: '🛒 SUPER-MARSKET', badge: 'badge-market' },
-                'brand': { id: 'brand', label: '🎨 Marca & MKT', badge: 'badge-brand' },
+                'brand': { id: 'brand', label: '🎨 Marketing', badge: 'badge-brand' },
                 'campaigns': { id: 'campaigns', label: '📢 Campañas', badge: 'badge-campaigns' },
-                'cart': { id: 'cart', label: '📦 Taller Ensamble', badge: 'badge-cart' },
+                'cart': { id: 'cart', label: '📦 Operaciones', badge: 'badge-cart' },
                 'ailog': { id: 'ailog', label: '🤖 Bitácora IA', badge: 'badge-ailog' },
                 'dossier': { id: 'dossier', label: '📋 Dossier', badge: 'badge-dossier' },
                 'resolutions': { id: 'resolutions', label: '⚖️ Trámites', badge: 'badge-resolutions' },
@@ -651,9 +658,9 @@ const auth = (function() {
                 'CEO': ['dashboard', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
                 'TECNICO': ['engineering', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
                 'FINANZAS': ['finance', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'MARKETING': ['brand', 'campaigns', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'OPERACIONES_IA': ['cart', 'ailog', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'OPERACIONES': ['cart', 'ailog', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
+                'MARKETING': ['brand', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
+                'OPERACIONES_IA': ['cart', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
+                'OPERACIONES': ['cart', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
                 'AUXILIAR': ['dashboard', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news']
             };
 
@@ -765,12 +772,15 @@ const auth = (function() {
                 ui.selectedKeychainClass = 'ALL';
                 ui.telemetryClassFilter = 'ALL';
                 ui._snapshotSelectedClass = 'ALL';
-                ui.engineeringSubTab = 'tech_workshop';
+                ui.engineeringSubTab = null;
+                ui.ordersDeptFilter = 'ALL';
                 ui.contractsSubTab = 'contracts';
                 ui.leagueScopeFilter = 'promo';
                 ui.ordersFilterTab = 'EN_PROCESO';
                 ui.ledgerFilter = 'ALL';
                 ui.roleDeliverablesScope = null;
+                ui._roleDeliverablesScopeTouched = false;
+                ui.roleDeliverablesStatus = 'ALL';
                 ui._phaseAnnDraft = null;
             }
             ui.current = 'login';

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.0.148) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.00) ---
 
-const APP_VERSION = "2.0.148";
+const APP_VERSION = "2.1.00";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -386,7 +386,8 @@ const COMMERCIAL_SHOPS_DEF = [
   { id: 'dia', name: 'Dia' },
   { id: 'ferreteria', name: 'Ferretería' },
   { id: 'bazar', name: 'Bazar' },
-  { id: 'comercio_generico', name: 'Comercio genérico' }
+  { id: 'comercio_generico', name: 'Comercio genérico' },
+  { id: 'casa_reciclado', name: 'Material de casa / Reciclado' }
 ];
 const ROLES_EXTRA = { AUXILIAR: 'AUXILIAR' };
 
@@ -432,8 +433,8 @@ const OFFICIAL_DOC_TEMPLATES = Object.freeze({
     },
     DOC_9_ORDEN_ADQUISICION: {
         id: 'DOC_9_ORDEN_ADQUISICION',
-        title: 'ORDEN DE ADQUISICIÓN E INFORME TÉCNICO',
-        flow: 'Técnico Solicitante ➔ Financiero Autorizador',
+        title: 'ORDEN DE ADQUISICIÓN B2B (2.ª MANO) E INFORME TÉCNICO',
+        flow: 'Técnico Solicitante (Mercado B2B) ➔ Finanzas ➔ Aduana Docente',
         copyUrl: 'https://docs.google.com/document/d/1WrkvVwEEi0uJ9pKNI6U2nlvRrxDbt75SU1oh6gUqM_o/copy'
     },
     DOC_10_HOJA_TALLER: {
@@ -721,7 +722,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         reward: 200,
         penalty: 70,
         verification: 'Rúbrica de comunicación y selección en el Top 3 por el profesorado.',
-        dept: 'CEO'
+        dept: 'MARKETING'
     },
 
     // --- FASE 3: Taller de Montaje, Balance y Modelo de Negocio (15/02/2027 – 31/03/2027) ---
@@ -741,7 +742,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         phase: 'III',
         company: 'BBVA Spark',
         title: 'Línea de Liquidez y Solvencia Corporativa',
-        requirements: 'Presentar el Balance de Situación al 31/03/2027 con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.',
+        requirements: 'Presentar Ingresos-gastos reales al 31/03/2027 con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.',
         reward: 150,
         penalty: 45,
         verification: 'Cuadre contable y ratios auditados por el profesor de Economía.',
@@ -767,7 +768,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         reward: 180,
         penalty: 60,
         verification: 'Evaluación docente de la memoria de emprendimiento en LyE.',
-        dept: 'CEO'
+        dept: 'MARKETING'
     },
     {
         id: 'F3-C05',
@@ -777,7 +778,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         requirements: 'Contratar el Pack \'Prensa Tradicional\' (300 €v) o \'Despegue Híbrido\' (375 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del 31/03/2027.',
         reward: 90,
         penalty: 30,
-        verification: 'Aprobación de la Ficha Técnica de Campaña por el docente de Marketing.',
+        verification: 'Aprobación de la Ficha Técnica de Campaña por el docente de LyE / Coordinación.',
         dept: 'MARKETING'
     },
     {
@@ -809,7 +810,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         phase: 'IV',
         company: 'KPMG / PwC',
         title: 'Auditoría y Cierre Fiscal Pulcro',
-        requirements: 'Obtener una calificación superior a 8,5 en la Cuenta de Resultados y Balance final presentado al profesor de Economía, con cero descuadres.',
+        requirements: 'Obtener una calificación superior a 8,5 en el Estudio de Variaciones Previsión vs Realidad presentado al profesor de Economía, con cero descuadres.',
         reward: 250,
         penalty: 100,
         verification: 'Auditoría contable y calificación oficial en Economía.',
@@ -824,7 +825,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         reward: 280,
         penalty: 110,
         verification: 'Acta de evaluación de Lengua del documento final.',
-        dept: 'CEO'
+        dept: 'MARKETING'
     },
     {
         id: 'F4-C04',
@@ -835,7 +836,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         reward: 220,
         penalty: 80,
         verification: 'Rúbrica de modelo de negocio evaluada por LyE/Economía.',
-        dept: 'OPERACIONES'
+        dept: 'MARKETING'
     },
     {
         id: 'F4-C05',
@@ -892,7 +893,7 @@ const FINANCIAL_PHASE_BALANCES_DEF = Object.freeze([
         windowEndLabel: '14/04/2027',
         deadlineLabel: '14/04/2027 (Corte: 31/03 + 14 días)',
         title: 'Balance Contable de Cierre — Fase III',
-        desc: 'Costes de taller, transacciones del mercado B2B, campañas publicitarias y balance de situación.',
+        desc: 'Costes de taller, transacciones del mercado B2B, campañas publicitarias e Ingresos-gastos reales.',
         docKey: 'DOC_17_BALANCE_FASE'
     },
     {
@@ -903,7 +904,7 @@ const FINANCIAL_PHASE_BALANCES_DEF = Object.freeze([
         windowEndLabel: '07/05/2027',
         deadlineLabel: '07/05/2027 (Corte: 23/04 + 14 días)',
         title: 'Balance Contable de Cierre — Fase IV',
-        desc: 'Liquidación final, cuenta de pérdidas y ganancias provisional, solvencia y preparación del Pitch.',
+        desc: 'Liquidación final, Estudio de Variaciones Previsión vs Realidad, solvencia y preparación del Pitch.',
         docKey: 'DOC_17_BALANCE_FASE'
     }
 ]);
@@ -992,12 +993,12 @@ const CEO_RETURN_REASONS = [
 ];
 
 const WORKSHOP_INCIDENCE_REASONS = Object.freeze([
-  { id: "INCOMPATIBILIDAD_PIEZAS", label: "Incompatibilidad dimensional o mecánica de piezas" },
-  { id: "FALLO_ESTRUCTURAL_PROPULSOR", label: "Fallo estructural en tobera o cámara de propulsión" },
-  { id: "FALTA_ESTANQUEIDAD", label: "Falta de estanqueidad o fugas en sellado de presión" },
-  { id: "DESVIACION_CENTRO_MASAS", label: "Desviación crítica en centro de gravedad / alerones" },
-  { id: "BOM_DISCREPANTE", label: "Discrepancia entre piezas reales disponibles y el BOM diseñado" },
-  { id: "RIESGO_SEGURIDAD_TALLER", label: "Incumplimiento de checklist de seguridad en banco de pruebas" }
+  { id: "INCOMPATIBILIDAD_PIEZAS", label: "Piezas que no encajan por tamaño o forma (incompatibilidad mecánica)" },
+  { id: "FALLO_ESTRUCTURAL_PROPULSOR", label: "Fallo o debilidad en la boquilla/tobera o botella propulsora" },
+  { id: "FALTA_ESTANQUEIDAD", label: "Fugas de presión o mal sellado (falta de estanqueidad)" },
+  { id: "DESVIACION_CENTRO_MASAS", label: "Cohete desequilibrado: centro de gravedad o aletas torcidas" },
+  { id: "BOM_DISCREPANTE", label: "Las piezas físicas en taller no coinciden con la lista BOM de Técnico" },
+  { id: "RIESGO_SEGURIDAD_TALLER", label: "Riesgo de seguridad en el montaje antes de ir al banco de pruebas" }
 ]);
 
 const AUTHORIZED_AI_PROVIDERS = [
@@ -1160,15 +1161,15 @@ const PROJECT_PHASES_DEF = Object.freeze({
     },
     III: {
         id: "III",
-        name: "Fase III: Documentación Técnica, Balance y Modelo de Negocio",
+        name: "Fase III: Documentación Técnica, Ingresos-Gastos Reales y Modelo de Negocio",
         startDate: "2027-02-15",
-        desc: "Consiste en la documentación técnica del montaje del prototipo definitivo mediante la hoja de taller (Física y Química), el balance económico (Economía), la definición de la imagen corporativa y la redacción del modelo de negocio (Liderazgo y Emprendimiento)."
+        desc: "Consiste en la documentación técnica del montaje del prototipo definitivo mediante la hoja de taller (Física y Química), el registro de Ingresos-gastos reales (Economía), la definición de la imagen corporativa y la redacción del modelo de negocio (Liderazgo y Emprendimiento)."
     },
     IV: {
         id: "IV",
-        name: "Fase IV: Cierre Formal, Dossier de Inversión y Cuenta de Resultados",
+        name: "Fase IV: Cierre Formal, Dossier de Inversión y Estudio de Variaciones",
         startDate: "2027-03-31",
-        desc: "Fase de síntesis y cierre formal que abarca el informe técnico exhaustivo (Física y Química), el Business Model Canvas y la bitácora de decisiones (Liderazgo y Emprendimiento), el dossier argumentativo para inversores (Lengua) y la cuenta de resultados (Economía). Se realiza la presentación de la Start-up ante inversores."
+        desc: "Fase de síntesis y cierre formal que abarca el informe técnico exhaustivo (Física y Química), el Business Model Canvas y la bitácora de decisiones (Liderazgo y Emprendimiento), el dossier argumentativo para inversores (Lengua) y el Estudio de Variaciones Previsión vs Realidad (Economía). Se realiza la presentación de la Start-up ante inversores."
     },
     V: {
         id: "V",
@@ -1571,6 +1572,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.00",
+      date: "2026-12-11",
+      title: "Renovación Integral UX/UI por Roles: Navegación 6 Pestañas, Brújula Accionable, Auxiliar, Mi Startup y Órbita.",
+      highlights: [
+        { type: "NAVEGACIÓN Y FOCO", text: "Unificadas todas las barras de alumnos en 6 pestañas limpias con sub-estaciones internas, eliminados los banners repetidos y convertida la brújula «Hoy te toca» en acceso directo a la tarea." },
+        { type: "ROLES DEPARTAMENTALES", text: "Ingeniería suma checklist de desbloqueo de vuelo y BOM con desglose; Operaciones añade devolución de fichas IA y coste tienda > 0 €; Finanzas previsualiza el saldo tras aprobar; Marketing distingue Identidad IGE del entregable 1A y guía la subsanación." },
+        { type: "SALA DE MANDO CEO Y AUXILIAR", text: "Bandeja de Visado Ejecutivo en primer pantallazo dividida entre Entregables con Nota y Trámites, voto de calidad exclusivo del CEO titular, fila ejecutiva compacta (AESA, Contrato, Prensa sin Fase II) y panel activo para Socio Auxiliar · Apoyo General." },
+        { type: "MI STARTUP, ÓRBITA. Y FIABILIDAD", text: "Carta propia girable desde Liga y Quién es quién (IGE exacto y suelo 30), progreso en vivo de contratos, Brent arriba en móvil con confirmación de lectura 15 s en Órbita., y guardado server-first en todos los trámites." }
+      ]
+    },
     {
       version: "2.0.148",
       date: "2026-12-11",

@@ -1811,6 +1811,7 @@ Object.assign(ui, {
 
         this._orbitaReadTimer = setTimeout(() => {
             this._orbitaReadTimer = null;
+            if (this.current !== 'news') return;
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
             if (!this.activeFullArticleReader || String(this.activeFullArticleReader.id || '') !== id) return;
             if (this._orbitaInFlightViews.has(id)) return;
@@ -1842,6 +1843,14 @@ Object.assign(ui, {
                     }
                     this._orbitaTopViewCounts.sort((a, b) => (Number(b.views) || 0) - (Number(a.views) || 0));
                     this.renderOrbitaTopReadsIntoDom();
+                    if (state.user && !state.user.admin && !state.user.isVip && state.user.coId && typeof document !== 'undefined') {
+                        const badgeEl = document.getElementById('orbita-read-ige-badge');
+                        if (badgeEl && String(this.activeFullArticleReader?.id || '') === id) {
+                            const lang = (this.newsLang === 'EN') ? 'EN' : 'ES';
+                            badgeEl.textContent = lang === 'EN' ? '✓ Read recorded · Counts toward Brand (IGE)' : '✓ Lectura registrada · Suma a Marca (IGE)';
+                            badgeEl.className = 'min-h-[28px] inline-flex items-center px-2.5 py-1 bg-emerald-50 border border-emerald-600 text-emerald-900 text-[11px] font-mono font-bold rounded-sm';
+                        }
+                    }
                 }
             }).catch(() => {}).finally(() => {
                 if (this._orbitaInFlightViews) this._orbitaInFlightViews.delete(id);
@@ -2112,19 +2121,37 @@ Object.assign(ui, {
             ? `<span class="px-2 py-0.5 border border-[#8B0000] text-[#8B0000] text-[10px] font-mono font-bold uppercase">${lang === 'EN' ? 'MARS-KET SIMULATION' : 'SIMULACIÓN MARS-KET'}</span>`
             : `<span class="px-2 py-0.5 border border-[#111111] text-[#111111] text-[10px] font-mono font-bold uppercase">${lang === 'EN' ? 'REAL JOURNALISM' : 'ACTUALIDAD REAL'}</span>`;
 
+        const isStudentIgeReader = Boolean(officialId && state.user && !state.user.admin && !state.user.isVip && state.user.coId);
+        let isAlreadyViewedIge = false;
+        if (isStudentIgeReader) {
+            try {
+                const rawSeen = sessionStorage.getItem('orbita_viewed_ids_v2');
+                const arrSeen = rawSeen ? JSON.parse(rawSeen) : [];
+                isAlreadyViewedIge = Array.isArray(arrSeen) && arrSeen.includes(String(officialId));
+            } catch (e) {}
+        }
+
         return `
             <article class="bg-white border border-stone-300 p-3.5 sm:p-10 max-w-4xl mx-auto shadow-sm">
-                <div class="sticky top-0 z-20 bg-white/95 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-stone-300 py-2.5 sm:pb-4 mb-4 sm:mb-6">
-                    <button type="button" onclick="ui.closeFullArticleReader()" class="min-h-[44px] px-3 sm:px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
-                        &larr; ${lang === 'EN' ? 'Back to Órbita' : 'Volver a Órbita'}
+                <div class="sticky top-0 z-20 bg-white/95 backdrop-blur-sm flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 border-b border-stone-300 py-2 sm:pb-4 mb-4 sm:mb-6">
+                    <button type="button" onclick="ui.closeFullArticleReader()" class="min-h-[44px] px-3 sm:px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors whitespace-nowrap shrink-0">
+                        &larr; ${lang === 'EN' ? 'Back' : 'Volver'}
                     </button>
-                    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                        ${isDraft ? `<span class="px-2 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[10px] font-mono font-bold uppercase">BORRADOR OCULTO</span>` : ''}
-                        ${originBadge}
-                        <button type="button" onclick="ui.setNewsLang('ES')" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold border ${lang === 'ES' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-400'}">ES</button>
-                        <button type="button" onclick="ui.setNewsLang('EN')" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold border ${lang === 'EN' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-400'}">EN</button>
+                    <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
+                        ${isDraft ? `<span class="hidden sm:inline-block px-2 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[10px] font-mono font-bold uppercase">BORRADOR</span>` : ''}
+                        <span class="hidden sm:inline-flex">${originBadge}</span>
+                        <button type="button" onclick="ui.setNewsLang('ES')" class="min-h-[44px] px-2.5 sm:px-3 py-1 text-xs font-mono font-bold border ${lang === 'ES' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-400'}">ES</button>
+                        <button type="button" onclick="ui.setNewsLang('EN')" class="min-h-[44px] px-2.5 sm:px-3 py-1 text-xs font-mono font-bold border ${lang === 'EN' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-400'}">EN</button>
                     </div>
                 </div>
+                ${isStudentIgeReader ? `
+                <div class="mb-3 flex flex-wrap items-center gap-2 min-h-[28px]">
+                    <span id="orbita-read-ige-badge" class="min-h-[28px] inline-flex items-center px-2.5 py-1 border text-[11px] font-mono font-bold rounded-sm ${isAlreadyViewedIge ? 'bg-emerald-50 border-emerald-600 text-emerald-900' : 'bg-stone-100 border-stone-300 text-stone-700'}">
+                        ${isAlreadyViewedIge
+                            ? (lang === 'EN' ? '✓ Read recorded · Counts toward Brand (IGE)' : '✓ Lectura registrada · Suma a Marca (IGE)')
+                            : (lang === 'EN' ? '📖 Reading… counts toward Brand (IGE) after 15s' : '📖 Leyendo… suma a Marca (IGE) tras 15 s')}
+                    </span>
+                </div>` : ''}
 
                 ${reader.loading ? `
                     <div class="mb-5 px-4 py-2.5 bg-amber-50 border border-amber-300 text-xs font-mono text-amber-900">
@@ -2551,10 +2578,10 @@ Object.assign(ui, {
                                 <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-2.5">
                                     <div class="flex items-start gap-3">
                                         ${logoSrc
-                                            ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" onerror="this.style.display='none';" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0">`
+                                            ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0"><div class="hidden w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`
                                             : `<div class="w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
                                         <div class="min-w-0 flex-1">
-                                            <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">&middot; Navarra</span>
+                                            <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">${st.sector ? this.escapeHTML(st.sector) : 'MARS-KET'} &middot; Navarra</span>
                                             <h5 class="text-base font-orbita-serif font-bold text-[#111111] leading-snug break-words">${this.escapeHTML(st.name)}</h5>
                                             ${st.slogan ? `<p class="text-xs font-orbita-serif italic text-stone-600 line-clamp-2 mt-0.5">${this.escapeHTML(st.slogan)}</p>` : ''}
                                         </div>
@@ -2562,7 +2589,7 @@ Object.assign(ui, {
                                     <div class="flex items-center justify-between text-[11px] font-mono text-stone-600 border-t border-stone-200 pt-2">
                                         <span>${lang === 'EN' ? 'Flights' : 'Vuelos'}: <strong>${st.flightCount}</strong></span>
                                         <span>${lang === 'EN' ? 'Max E' : 'Mejor E'}: <strong>${st.bestE > 0 ? st.bestE.toFixed(2) : '--'}</strong></span>
-                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(st.id)}', false)" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
+                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(st.id)}', ${Boolean(state.user?.admin) || String(st.id) === String(state.user?.coId || '')})" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
                                     </div>
                                 </article>`;
                             }).join('')}
@@ -2939,19 +2966,22 @@ Object.assign(ui, {
                     ` : ''}
                 </div>
 
-                <nav class="relative -mx-3 px-3 sm:mx-0 sm:px-0 border-t border-stone-300 pt-2 overflow-x-auto snap-x snap-mandatory" aria-label="Secciones de Órbita">
-                    <div class="flex items-center gap-1.5 min-w-max pb-1">
-                        ${sections.map(sec => {
-                            const isActive = activeTab === sec.id;
-                            const label = lang === 'EN' ? sec.shortLabelEn : sec.shortLabelEs;
-                            return `
-                            <button type="button" data-orbita-tab="${this.escapeAttr(sec.id)}" onclick="ui.setNewsSectionTab('${this.escapeAttr(sec.id)}')" class="snap-start min-h-[44px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-mono font-bold uppercase whitespace-nowrap border transition-colors ${isActive ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-300 hover:border-[#111111]'}">
-                                ${this.getOrbitaIcon(sec.iconKey)}
-                                <span>${this.escapeHTML(label)}</span>
-                            </button>`;
-                        }).join('')}
-                    </div>
-                </nav>
+                <div class="relative border-t border-stone-300 pt-2">
+                    <nav class="relative -mx-3 px-3 pr-7 sm:mx-0 sm:px-0 overflow-x-auto snap-x snap-mandatory" aria-label="Secciones de Órbita">
+                        <div class="flex items-center gap-1.5 min-w-max pb-1">
+                            ${sections.map(sec => {
+                                const isActive = activeTab === sec.id;
+                                const label = lang === 'EN' ? sec.shortLabelEn : sec.shortLabelEs;
+                                return `
+                                <button type="button" data-orbita-tab="${this.escapeAttr(sec.id)}" onclick="ui.setNewsSectionTab('${this.escapeAttr(sec.id)}')" class="snap-start min-h-[44px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-mono font-bold uppercase whitespace-nowrap border transition-colors ${isActive ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-300 hover:border-[#111111]'}">
+                                    ${this.getOrbitaIcon(sec.iconKey)}
+                                    <span>${this.escapeHTML(label)}</span>
+                                </button>`;
+                            }).join('')}
+                        </div>
+                    </nav>
+                    <span aria-hidden="true" class="sm:hidden pointer-events-none absolute right-0 top-2 bottom-1 w-7 bg-gradient-to-l from-[#FAF8F5] via-[#FAF8F5]/90 to-transparent flex items-center justify-end pr-0.5 text-stone-500 font-mono font-black text-sm">›</span>
+                </div>
             </header>
 
             ${contestShowcaseHtml ? `<div class="bg-[#0b1120] text-white p-4 border border-stone-400">${contestShowcaseHtml}</div>` : ''}
@@ -3106,7 +3136,7 @@ Object.assign(ui, {
                     return `
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                         <div class="lg:col-span-8 space-y-7">${sectionMainHtml}</div>
-                        <aside class="lg:col-span-4 space-y-4" aria-label="Índice Energético Brent">
+                        <aside class="order-first lg:order-none lg:col-span-4 space-y-4" aria-label="Índice Energético Brent">
                             ${marsketBrentHtml}
                         </aside>
                     </div>`;

@@ -23,7 +23,7 @@
 | :--- | :--- | :--- |
 | **Fase II** | *I+D y Prototipado Aeroespacial* | Verificación de `E` en 1 clic (`3–10` vuelos), Liga Global (`0–100`) de 5 bloques + dividendos máx. `100 €v`, Cartas Coleccionables, 40 medallas ocultas (`???`) con radar `>= 70 %`, Índice Brent (L/X/V + `72h`), resumen semanal en *Órbita.* y pistas tácticas selectivas. |
 | **Fase III** | *Producción y Finanzas B2B* | Cupo de `2–6` vuelos verificables, **Salida a Bolsa (IPO)** con cotización L/X/V en vivo para CEO/Finanzas y semanal en *Órbita.*, **Duelos Bursátiles a 4** en 3 ventanas de 15 días (`15-F`, `15-M`, `15-A`) con ascensos/descensos, **Eventos AEE (ON/OFF)**, dividendo de cierre y *(pendiente tras Fase II)* elegir entre solo cotización o Cartera de Inversión alimentada por dividendos de Fase II. |
-| **Fase IV** | *Validación Científica y Comercialización* | **Línea de Vida** en la Carta Coleccionable (recorrido histórico Fases I–III) y **Quiniela «Favorito del Público»** en *Órbita.* durante el Roadshow Final. |
+| **Fase IV** | *Validación Científica y Comercialización* | **Quiniela «Favorito del Público»** en *Órbita.* durante el Roadshow Final y clasificación de 1 finalista por clase (`A–F`). |
 | **Fase V** | *Concurso Final (`19/05/2027`)* | 1 empresa finalista por clase (`A`–`F`), lanzamientos en directo, **Trofeo «MarsKet Gold»** y los **6 galardones institucionales** (sin peso en nota curricular). |
 
 ---
@@ -113,6 +113,5 @@ Visibles en la **Sala de Mando** y en **Quién es quién** de *Órbita.*:
 
 # BLOQUE C · Hoja de Ruta de Fase IV rumbo a la Gran Final (Fase V · 19/05/2027)
 
-- **Línea de Vida en la Carta Coleccionable:** Incorpora el recorrido histórico de hitos de la empresa (Fases I–III aprobadas, evolución en Liga/Bolsa y medallas acumuladas).
 - **Quiniela «Favorito del Público» en *Órbita.*:** Votación abierta durante el Roadshow Final de Fase IV (conectada con el logro `MKT_03` *Imán de Inversores*).
 - **Cierre hacia Fase V (`19/05/2027`):** Selección de **1 empresa finalista por clase (`A–F`)** para los lanzamientos en directo ante todo el alumnado, otorgando el **Trofeo «MarsKet Gold»** y los **6 galardones oficiales** (Campeón Absoluto, CEO, Técnico, Finanzas, Marketing y Operaciones e IA), siempre sin peso en la nota curricular.

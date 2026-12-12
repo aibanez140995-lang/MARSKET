@@ -66,24 +66,31 @@ Object.assign(ui, {
                     🛒 Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)
                 </button>` : ''}
             </div>
+            <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > freeBalMkt && freeBalMkt > 0) ? '' : 'hidden '}w-full text-[11px] font-sans text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">
+                ⚠️ Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.
+            </div>
         </div>` : '';
 
+        const myHistSpec = Array.isArray(co?.specialItemRequests) ? co.specialItemRequests : [];
+        const legSpec = co ? (state.data?.pendingCustom || []).filter(p => p && p.company === co.id && !myHistSpec.some(m => m.id === p.id)) : [];
+        const specialCountMkt = myHistSpec.length + legSpec.length;
+        const returnedSpecialMkt = myHistSpec.filter(i => i && (i.status === 'DEVUELTO_CEO' || i.status === 'RECHAZADO_CEO')).length;
+
         let tabsHtml = `
-        ${canBuy && this.renderTechOpsFlowMap ? this.renderTechOpsFlowMap(co, 1) : ''}
-        ${(co && this.renderRoleActivePhaseDeliverableBanner) ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
         ${stickyMarketBarHtml}
         ${canBuy ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
-            <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo (B2C)</span><span class="hidden sm:inline">🚀 Catálogo Oficial (B2C)</span></button>
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2B'}" onclick="ui.setMarketTab('B2B')" class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2B'?'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🤝 Mercado B2B</span><span class="hidden sm:inline">🤝 Mercado Secundario (B2B)</span></button>
+            <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 3 : 2} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
+                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo</span><span class="hidden sm:inline">🚀 Catálogo Oficial (B2C)</span></button>
+                <button type="button" role="tab" aria-selected="${this.marketTab==='B2B'}" onclick="ui.setMarketTab('B2B')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2B'?'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🤝 B2B</span><span class="hidden sm:inline">🤝 Mercado Secundario (B2B)</span></button>
+                ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden">📡 I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline">📡 Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
             </div>
             ${canBuy ? (isBankrupt ? `
                 <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-4 py-2 font-black uppercase text-xs tracking-wider cursor-not-allowed whitespace-nowrap flex items-center justify-center gap-1.5 w-full sm:w-auto">
                     <span>🔒 I+D Bloqueado (Saldo ≤ 0 €v)</span>
                 </button>
             ` : `
-                <button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] bg-mars-magenta text-white hover:bg-white hover:text-mars-magenta px-4 py-2 font-black uppercase text-xs tracking-wider transition-all whitespace-nowrap shadow-[0_0_12px_rgba(255,0,85,0.4)] flex items-center justify-center gap-1.5 w-full sm:w-auto">
+                <button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5 w-full sm:w-auto">
                     <span>📡 + Solicitar Material I+D</span>
                 </button>
             `) : ''}
@@ -91,8 +98,13 @@ Object.assign(ui, {
         wrapper.innerHTML = tabsHtml;
 
         const content = document.createElement('div');
-        if(this.marketTab === 'B2C') content.innerHTML = this.renderCatalog();
-        else content.innerHTML = this.renderB2BMarket();
+        if (this.marketTab === 'SPECIAL' && co && typeof this.renderSpecialItemsPanelHtml === 'function') {
+            content.innerHTML = this.renderSpecialItemsPanelHtml(co);
+        } else if (this.marketTab === 'B2B') {
+            content.innerHTML = this.renderB2BMarket();
+        } else {
+            content.innerHTML = this.renderCatalog();
+        }
         
         wrapper.appendChild(content);
         el.appendChild(wrapper);
@@ -149,21 +161,26 @@ Object.assign(ui, {
             const items = visibleItems.filter(i => i.category === cat);
             const itemsHtml = items.map(item => {
                 const isConsumable = this.isConsumableCatalogItem ? this.isConsumableCatalogItem(item) : false;
+                const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
+                const minusBtn = `<button type="button" data-catalog-minus-btn="${this.escapeHTML(item.id)}" onclick="ui.removeFromCart('${this.escapeHTML(item.id)}')" aria-label="Quitar 1 de ${this.escapeAttr(item.name)}" class="${inCartQty > 0 ? '' : 'hidden '}min-h-[44px] min-w-[44px] bg-slate-900 text-mars-magenta border border-mars-magenta/60 hover:bg-mars-magenta hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all">-1</button>`;
                 let actionBtn = canBuy 
                     ? (isBankrupt
                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 cursor-not-allowed font-black py-2 px-3 text-xs uppercase tracking-wider">🔒 Bloqueado Saldo ≤ 0</button>`
                         : (isConsumable
                             ? `<div class="flex gap-1.5 w-full">
+                                ${minusBtn}
                                 <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 1)" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-2 text-xs uppercase tracking-wider transition-all">🛒 +1</button>
                                 <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 5)" aria-label="Añadir 5 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-green border border-mars-green/60 hover:bg-mars-green hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+5</button>
                                 <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 hover:bg-mars-yellow hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+10</button>
                                </div>`
-                            : `<button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}')" class="w-full min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>`)) 
+                            : `<div class="flex gap-1.5 w-full">
+                                ${minusBtn}
+                                <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}')" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>
+                               </div>`)) 
                     : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : '');
 
                 const hasCatImg = Boolean(item.imageUrl && /^(https?:\/\/|data:image\/|\/api\/media\/)/i.test(item.imageUrl));
                 const catImgSrc = hasCatImg ? (this.getNewsImageSrc ? this.getNewsImageSrc(item.imageUrl) : item.imageUrl) : '';
-                const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
                 const baseCatPrice = Number(item.price) || 0;
                 const effCatPrice = (typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice)
                     ? gamification.getEffectiveCatalogPrice(item, state.data?.config, co, co?.id || '')
@@ -411,6 +428,15 @@ Object.assign(ui, {
             catBadge.textContent = `En carrito: x${addedItem.qty}`;
             catBadge.classList.remove('hidden');
         }
+        const minusEl = document.querySelector(`[data-catalog-minus-btn="${itemId}"]`);
+        if (minusEl) minusEl.classList.remove('hidden');
+        const overBar = document.getElementById('market-cart-over-budget');
+        if (overBar && state.getFreeVirtualBalance) {
+            const fb = state.getFreeVirtualBalance(co);
+            const showOver = fb > 0 && cartTotal > fb;
+            overBar.classList.toggle('hidden', !showOver);
+            if (showOver) overBar.textContent = `⚠️ Tu carrito (${cartTotal.toFixed(2)} €v) supera el Saldo Libre Real (${fb.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.`;
+        }
         if (typeof this.updateBadges === 'function') this.updateBadges();
 
         if (fromModal) {
@@ -469,6 +495,15 @@ Object.assign(ui, {
         if (catBadge) {
             catBadge.textContent = 'En carrito: x0';
             catBadge.classList.add('hidden');
+        }
+        const minusEl = document.querySelector(`[data-catalog-minus-btn="${itemId}"]`);
+        if (minusEl) minusEl.classList.add('hidden');
+        const overBar = document.getElementById('market-cart-over-budget');
+        if (overBar && state.getFreeVirtualBalance) {
+            const fb = state.getFreeVirtualBalance(co);
+            const showOver = fb > 0 && newTotal > fb;
+            overBar.classList.toggle('hidden', !showOver);
+            if (showOver) overBar.textContent = `⚠️ Tu carrito (${newTotal.toFixed(2)} €v) supera el Saldo Libre Real (${fb.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.`;
         }
         if (typeof this.updateBadges === 'function') this.updateBadges();
         const btnTrans = document.getElementById('btn-transmit-cart');
@@ -533,6 +568,18 @@ Object.assign(ui, {
                 const rem = Number((co.cart || []).find(c => String(c.id) === String(itemId))?.qty || 0);
                 catBadge.textContent = `En carrito: x${rem}`;
                 catBadge.classList.toggle('hidden', rem <= 0);
+            }
+            const minusEl = document.querySelector(`[data-catalog-minus-btn="${itemId}"]`);
+            if (minusEl) {
+                const rem = Number((co.cart || []).find(c => String(c.id) === String(itemId))?.qty || 0);
+                minusEl.classList.toggle('hidden', rem <= 0);
+            }
+            const overBar = document.getElementById('market-cart-over-budget');
+            if (overBar && state.getFreeVirtualBalance) {
+                const fb = state.getFreeVirtualBalance(co);
+                const showOver = fb > 0 && newTotal > fb;
+                overBar.classList.toggle('hidden', !showOver);
+                if (showOver) overBar.textContent = `⚠️ Tu carrito (${newTotal.toFixed(2)} €v) supera el Saldo Libre Real (${fb.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.`;
             }
             const btnTrans = document.getElementById('btn-transmit-cart');
             if (btnTrans) {
@@ -626,7 +673,7 @@ Object.assign(ui, {
         this.showModal("Solicitar Compra B2B a Finanzas", html, actions);
     },
 
-    confirmBuyB2B(offerId) {
+    async confirmBuyB2B(offerId) {
         if (!state.user || this.getEffectiveRole() !== 'TECNICO') return;
         const offer = state.data.b2bMarket.find(o => o.id === offerId);
         if(!offer || (offer.status && offer.status !== 'EN_VENTA')) {
@@ -685,13 +732,21 @@ Object.assign(ui, {
             timestamp: now
         };
 
+        const prevUpdatedAt = co.updatedAt;
         co.orders.unshift(newOrder);
         co.updatedAt = now;
+        state.saveLocalOnly();
+
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            co.orders = co.orders.filter(o => o.id !== orderNum);
+            co.updatedAt = prevUpdatedAt;
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo enviar la solicitud B2B al servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+        }
 
         ui.pushNotification(state.user.coId, 'FINANZAS', `🤝 Técnico ha solicitado adquirir la pieza B2B "${offer.itemName}" (${Number(offer.price).toFixed(2)} €v, Orden #${orderNum}). Autoriza antes de que otra empresa la compre.`, 'warning', { view: 'finance' });
-
         state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
 
         this.closeModal();
         this.render();

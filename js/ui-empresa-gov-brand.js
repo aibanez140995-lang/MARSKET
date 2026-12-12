@@ -2,11 +2,6 @@
 // --- MÓDULO GOBERNANZA Y MARCA: MOCIONES, HR, REGISTRO MERCANTIL Y PAQUETES MARKETING (v1.1.28) ---
 
 Object.assign(ui, {
-    setBrandDocTab(tab) {
-        this.brandDocTab = tab;
-        this.render();
-    },
-
     modalCreateAuxRole() {
         if (!state.user) return;
         if (state.user.role !== 'CEO' && !state.user.admin) {
@@ -20,8 +15,9 @@ Object.assign(ui, {
         co.auxRoleRequest = co.auxRoleRequest || { status: co.roles['AUXILIAR'] ? 'APROBADO' : 'INACTIVO', dept: co.auxRoleDept || '', pin: auxPinVal };
         
         const req = co.auxRoleRequest;
-        const currentPin = auxPinVal || (req.pin && req.pin !== 'PROTECTED' ? req.pin : 'No activo');
-        const currentDept = co.auxRoleDept || 'No asignado';
+        const isAuxActive = (req.status === 'APROBADO' || Boolean(co.auxRoleDept) || Boolean(co.roles['AUXILIAR']));
+        const currentPin = auxPinVal || (req.pin && req.pin !== 'PROTECTED' ? req.pin : 'PIN protegido (oculto por seguridad)');
+        const currentDept = co.auxRoleDept || 'Socio Auxiliar · Apoyo General';
 
         let statusBanner = '';
         if (req.status === 'PENDIENTE') {
@@ -36,15 +32,19 @@ Object.assign(ui, {
                 <span class="text-mars-magenta font-black uppercase block mb-1">❌ Solicitud Denegada por Coordinación</span>
                 <p class="text-slate-200">La última solicitud de Rol Auxiliar fue rechazada. Puedes enviar una nueva propuesta corregida.</p>
             </div>`;
-        } else if (req.status === 'APROBADO' || Boolean(co.auxRoleDept) || Boolean(co.roles['AUXILIAR'])) {
+        } else if (isAuxActive) {
             statusBanner = `
-            <div class="bg-mars-green/15 border border-mars-green p-3 mb-4 text-xs">
-                <span class="text-mars-green font-black uppercase block mb-1">✓ Rol Auxiliar Activo y Autorizado</span>
+            <div class="bg-mars-green/15 border border-mars-green p-3 mb-4 text-xs space-y-1.5">
+                <span class="text-mars-green font-black uppercase block">✓ Socio Auxiliar Activo y Autorizado</span>
                 <p class="text-slate-200">PIN Operativo: <strong class="text-white font-mono">${this.escapeHTML(currentPin)}</strong> | Vinculado a: <strong class="text-mars-cyan">${this.escapeHTML(currentDept)}</strong></p>
+                <p class="text-[11px] text-slate-300 font-sans pt-1 border-t border-emerald-500/30">✅ El Socio Auxiliar ya está activo. Cualquier cambio de departamento o consulta de PIN debe solicitarse directamente a <strong>Coordinación Docente</strong> en el aula.</p>
             </div>`;
         }
         
-        const html = `
+        const html = isAuxActive ? `
+            <p class="text-xs text-slate-300 mb-3 leading-relaxed">El Rol Socio Auxiliar ya se encuentra operativo en tu startup con su propio acceso y voto independiente como 6.º socio.</p>
+            ${statusBanner}
+        ` : `
             <p class="text-xs text-slate-300 mb-3 leading-relaxed">El Rol Socio Auxiliar requiere autorización previa de Coordinación Docente. Propón el departamento al que prestará apoyo y el PIN de 4 dígitos deseado.</p>
             ${statusBanner}
             <div class="bg-slate-900 p-4 border border-mars-cyan mb-2">
@@ -61,14 +61,20 @@ Object.assign(ui, {
                 </select>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitAuxRole()" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">Solicitar Alta a Coordinación</button>`;
-        this.showModal("Solicitud de Rol Observador (Auxiliar)", html, actions);
+        const actions = isAuxActive
+            ? `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-white px-6 py-2.5 text-xs font-black uppercase hover:bg-slate-700 transition-colors">Entendido</button>`
+            : `<button type="button" onclick="ui.submitAuxRole()" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">Solicitar Alta a Coordinación</button>`;
+        this.showModal("Gestión de Socio Auxiliar", html, actions);
     },
 
     async submitAuxRole() {
         if (!state.user) return;
         if (state.user.role !== 'CEO' && !state.user.admin) {
             return this.notify("Solo el CEO titular puede enviar solicitudes de Socio Auxiliar.", "warning");
+        }
+        const coCheck = state.data.companies?.[state.user.coId];
+        if (coCheck && (coCheck.auxRoleRequest?.status === 'APROBADO' || Boolean(coCheck.auxRoleDept) || Boolean(coCheck.roles?.AUXILIAR))) {
+            return this.notify("ℹ️ El Socio Auxiliar ya está activo. Solicita cambios directamente a Coordinación Docente.", "info");
         }
         const elPin = document.getElementById('aux-pin-input');
         const elDept = document.getElementById('aux-dept-select');
@@ -92,20 +98,11 @@ Object.assign(ui, {
             date: new Date().toLocaleString(),
             updatedAt: nowTs
         };
-        co.auxRoleRequest = reqObj;
-        co.updatedAt = nowTs;
-        state.data.lastUpdated = nowTs;
-        state.saveLocalOnly();
-        try { if (typeof ui.updateHUD === 'function') ui.updateHUD(); } catch(e) {}
 
-        this.closeModal();
-        this.notify(`⏳ Solicitud enviada a Coordinación Docente. Una vez aprobada, el PIN quedará habilitado.`, "info");
-        this.render();
-
-        let actionSynced = false;
-        try {
-            const token = state.getAuthToken(state.user, state.data);
-            if (token) {
+        let synced = false;
+        const token = state.getAuthToken(state.user, state.data);
+        if (token) {
+            try {
                 const actRes = await fetch(`/api/company/${encodeURIComponent(coId)}/action`, {
                     method: 'POST',
                     headers: {
@@ -117,17 +114,36 @@ Object.assign(ui, {
                         payload: reqObj
                     })
                 });
-                if (actRes && actRes.ok) {
-                    actionSynced = true;
-                    if (typeof state.fetchFromCloud === 'function') {
-                        await state.fetchFromCloud(true).catch(() => {});
-                    }
+                const json = await actRes.json().catch(() => null);
+                if (!actRes.ok || (json && json.ok === false)) {
+                    return this.notify("❌ " + (json?.message || json?.error || "No se pudo enviar la solicitud de Socio Auxiliar (verifica que el PIN no coincida con otro rol)."), "error");
                 }
+                synced = true;
+            } catch (e) {
+                return this.notify("❌ Error de conexión al enviar la solicitud de Socio Auxiliar. Inténtalo de nuevo.", "error");
             }
-        } catch(e) {}
-        if (!actionSynced && typeof state.pushToCloud === 'function') {
-            await state.pushToCloud(false);
         }
+
+        co.auxRoleRequest = reqObj;
+        co.updatedAt = nowTs;
+        state.data.lastUpdated = nowTs;
+        state.saveLocalOnly();
+
+        if (!synced && typeof state.pushToCloud === 'function') {
+            const ok = await state.pushToCloud(false);
+            if (ok === false) {
+                delete co.auxRoleRequest;
+                state.saveLocalOnly();
+                return this.notify("❌ No se pudo sincronizar la solicitud con el servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+            }
+        } else if (synced && typeof state.fetchFromCloud === 'function') {
+            await state.fetchFromCloud(true).catch(() => {});
+        }
+
+        try { if (typeof ui.updateHUD === 'function') ui.updateHUD(); } catch(e) {}
+        this.closeModal();
+        this.notify(`⏳ Solicitud enviada a Coordinación Docente. Una vez aprobada, el PIN quedará habilitado.`, "success");
+        this.render();
     },
 
     viewResolutions(el) {
@@ -149,8 +165,7 @@ Object.assign(ui, {
         if (isCEO) {
             const hasPendingName = co.nameChangeRequest && co.nameChangeRequest.status === 'PENDIENTE';
             const hasRejectedName = co.nameChangeRequest && (co.nameChangeRequest.status === 'RECHAZADO' || co.nameChangeRequest.status === 'DENEGADO');
-            nameChangeHtml = `
-            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400">
+            const nameChangeCardInner = `
                 <div class="flex flex-col gap-3">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -161,7 +176,7 @@ Object.assign(ui, {
                             🏛️ Modificación Estatutaria // Cambio de Razón Social
                         </h3>
                         <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                            Razón Social Actual: <strong class="text-white">${this.escapeHTML(co.name)}</strong>. La tramitación de rebranding devenga una tasa mercantil de 50 €v en el Libro Mayor y se formaliza mediante la plantilla oficial DOC_1 en Google Drive.
+                            Razón Social Actual: <strong class="text-white">${this.escapeHTML(co.name)}</strong>. La tramitación de rebranding devenga una tasa mercantil de 50 €v en el Libro Mayor y se formaliza mediante la plantilla oficial en Google Drive.
                         </p>
                     </div>
                     <div class="w-full pt-2 border-t border-slate-800/80">
@@ -176,7 +191,13 @@ Object.assign(ui, {
                             <span class="text-xs font-bold text-amber-400 uppercase tracking-wide block">⏳ Solicitud de Modificación Estatutaria en Tramitación</span>
                             <p class="text-[11px] text-slate-300 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.reason || 'Rebranding')}</em>. Tasa de 50 €v abonada. Pendiente de dictamen y asignación de nombre oficial por Coordinación Docente.</p>
                         </div>
-                        ${co.nameChangeRequest.driveUrl ? `<a href="${encodeURI(co.nameChangeRequest.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Solicitud DOC_1 en Docs ↗</span></a>` : ''}
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            ${(() => {
+                                const safeNameUrl = co.nameChangeRequest.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(co.nameChangeRequest.driveUrl) : encodeURI(co.nameChangeRequest.driveUrl).replace(/"/g, '&quot;')) : '';
+                                return safeNameUrl ? `<a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Solicitud en Docs ↗</span></a>` : '';
+                            })()}
+                            <button type="button" onclick="ui.cancelNameChangeRequest()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">[ ↩ Retirar Solicitud ]</button>
+                        </div>
                     </div>
                 ` : ''}
                 ${hasRejectedName ? `
@@ -196,7 +217,17 @@ Object.assign(ui, {
                         <span class="font-mono text-amber-300 font-bold uppercase">Histórico de Nombres:</span>
                         ${co.previousNames.map(p => `<span class="inline-block ml-2 px-1.5 py-0.5 bg-black/50 border border-slate-700 font-mono">${this.escapeHTML(p.oldName)} ➔ ${this.escapeHTML(p.newName)} (${this.escapeHTML(p.date)})</span>`).join('')}
                     </div>
-                ` : ''}
+                ` : ''}`;
+            nameChangeHtml = (!hasPendingName && !hasRejectedName) ? `
+            <details class="terminal-border bg-mars-card/85 border border-amber-500/30 rounded overflow-hidden">
+                <summary class="min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 cursor-pointer text-xs font-mono text-amber-300 hover:text-white select-none">
+                    <span>🏛️ Modificación Estatutaria // Cambio de Razón Social (-50 €v)</span>
+                    <span class="text-slate-400 shrink-0">▼ Abrir</span>
+                </summary>
+                <div class="p-4 pt-2 border-t border-slate-800">${nameChangeCardInner}</div>
+            </details>` : `
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400">
+                ${nameChangeCardInner}
             </div>`;
         } else {
             nameChangeHtml = `
@@ -369,15 +400,18 @@ Object.assign(ui, {
         });
 
         const isAssignedAuxRes = (state.user.role === 'AUXILIAR' && Boolean(co.auxRoleDept));
+        const isUnassignedAuxRes = (state.user.role === 'AUXILIAR' && !co.auxRoleDept);
         const auxResPillHtml = isAssignedAuxRes ? `
             <div class="bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">
                 🤝 Operas en paridad con <strong>${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Aquí en Asamblea tu voto cuenta como <strong>6º socio independiente</strong>.
-            </div>` : '';
+            </div>` : (isUnassignedAuxRes ? `
+            <div class="bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">
+                🤝 Actúas como <strong>Socio Auxiliar · Apoyo General</strong> · Aquí en Asamblea tu voto cuenta como <strong>6.º socio independiente</strong>.
+            </div>` : '');
 
         wrapper.innerHTML = `
         <div class="space-y-6">
             ${auxResPillHtml}
-            ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
             <div class="bg-slate-950/90 border border-mars-cyan/40 p-2.5 rounded flex flex-wrap items-center gap-2 text-xs font-mono">
                 <span class="text-mars-cyan font-black uppercase mr-1">⚡ Tu turno aquí:</span>
                 <button type="button" onclick="document.getElementById('resolutions-motions-panel')?.scrollIntoView({behavior:'smooth'})" class="min-h-[44px] px-3 py-1.5 rounded-sm border ${openPendingVoteCount > 0 ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-slate-900 border-slate-700 text-slate-300 font-bold'}">
@@ -438,10 +472,14 @@ Object.assign(ui, {
                                 ${ui.renderWorkflowTracker(['Propuesta', 'Votación', 'Cierre (Acta)'], m.status === 'ABIERTA' ? (total > 0 ? 1 : 0) : 3)}
                                 <div class="flex flex-wrap justify-between gap-2 mb-2 mt-3"><h3 class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(m.title)}</h3><span class="text-xs text-slate-300">${this.escapeHTML(m.date)}</span></div>
                                 <div class="mb-3">
-                                    ${(m.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(m.driveUrl))
-                                        ? `<a href="${encodeURI(m.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Propuesta en Docs ↗</span></a>`
-                                        : `<span class="text-xs text-mars-yellow/80 font-mono italic">[Propuesta legacy archivada por protocolo RGPD]</span>`
-                                    }
+                                    ${(() => {
+                                        const safeMotUrl = (m.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(m.driveUrl))
+                                            ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(m.driveUrl) : encodeURI(m.driveUrl).replace(/"/g, '&quot;'))
+                                            : '';
+                                        return safeMotUrl
+                                            ? `<a href="${safeMotUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Propuesta en Docs ↗</span></a>`
+                                            : `<span class="text-xs text-mars-yellow/80 font-mono italic">Sin enlace de Google Drive adjunto</span>`;
+                                    })()}
                                 </div>
                                 <div class="w-full bg-black h-2.5 flex rounded-sm overflow-hidden mb-1.5">
                                     <div class="bg-mars-cyan h-full transition-all" style="width: ${totalRoles>0?(y/totalRoles)*100:0}%"></div>
@@ -563,7 +601,7 @@ Object.assign(ui, {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN APROBACIÓN COORDINACIÓN</span>';
                         aesaMsg = `Solicitud tramitada por el CEO (${Number(aesaLic?.feePaid || initFee)} €v abonados). Coordinación Docente tiene la aprobación final.`;
                     } else if (aesaSt === 'DENEGADA') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300 animate-pulse">❌ DENEGADA · SUBSANAR</span>';
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300">❌ DENEGADA · SUBSANAR</span>';
                         aesaMsg = `Motivo: "${this.escapeHTML(aesaLic?.rejectReason || 'Revisar documentación y permisos Drive')}".`;
                     } else if (isAesaUnlocked) {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
@@ -621,6 +659,22 @@ Object.assign(ui, {
                     return cardBody;
                 })()}
                 ${ceoSloganApprovalHtml}
+                ${(() => {
+                    const isAuxActiveCard = (co.auxRoleRequest?.status === 'APROBADO' || Boolean(co.auxRoleDept) || Boolean(co.roles?.AUXILIAR));
+                    const isAuxPendCard = (co.auxRoleRequest?.status === 'PENDIENTE');
+                    const auxDeptTxt = co.auxRoleDept ? (this.getDeptDisplayName ? this.getDeptDisplayName(co.auxRoleDept) : co.auxRoleDept.replace('_', ' ')) : 'Apoyo General (6.º socio con voto)';
+                    const auxStateLabel = isAuxActiveCard
+                        ? `✅ Activo · ${this.escapeHTML(auxDeptTxt)}`
+                        : (isAuxPendCard ? `⏳ Solicitud pendiente (${this.escapeHTML(co.auxRoleRequest?.dept || 'Dpto.')})` : '○ Sin activar en la startup');
+                    return `
+                    <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold block">🤝 Socio Auxiliar (6.º Socio)</span>
+                            <p class="text-xs text-white font-bold mt-0.5">${auxStateLabel}</p>
+                        </div>
+                        ${state.user?.role === 'CEO' ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full sm:w-auto px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">Gestionar Auxiliar</button>` : ''}
+                    </div>`;
+                })()}
                 ${nameChangeHtml}
                 ${crisisResolutionsHtml}
             </div>
@@ -804,7 +858,7 @@ Object.assign(ui, {
         this.showModal("Registrar Acta de Comité de Dirección (DOC_16)", html, actions);
     },
 
-    submitMeetingMinute() {
+    async submitMeetingMinute() {
         if (!state.user) return;
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -831,7 +885,7 @@ Object.assign(ui, {
 
         const authorLabel = (state.user.role !== effRole) ? `${state.user.role} (${effRole})` : effRole;
         co.meetingMinutes = co.meetingMinutes || [];
-        co.meetingMinutes.unshift({
+        const newMinute = {
             id: 'ACTA-' + Date.now(),
             session: session,
             topic: topic,
@@ -839,13 +893,22 @@ Object.assign(ui, {
             authorRole: authorLabel,
             date: new Date().toLocaleDateString(),
             timestamp: Date.now()
-        });
+        };
+        const prevUpdatedAt = co.updatedAt;
+        co.meetingMinutes.unshift(newMinute);
         co.updatedAt = Date.now();
+        state.saveLocalOnly();
 
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            co.meetingMinutes = co.meetingMinutes.filter(x => x.id !== newMinute.id);
+            co.updatedAt = prevUpdatedAt;
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo guardar el acta en el servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+        }
 
         ui.pushNotification(coId, 'ALL', `📓 Nueva Acta de Comité de Dirección registrada por ${authorLabel}: "${session}".`, 'info', { view: 'resolutions' });
+        state.save(coId);
         this.closeModal();
         this.notify("✅ Acta de Comité de Dirección registrada en el Diario Oficial.", "success");
         this.render();
@@ -1018,7 +1081,7 @@ Object.assign(ui, {
         this.showModal("Proponer Moción de Gobernanza", html, actions);
     },
 
-    submitMotion() {
+    async submitMotion() {
         if (!state.user) return;
         const elType = document.getElementById('motion-type');
         const elUrl = document.getElementById('motion-drive-url');
@@ -1042,7 +1105,7 @@ Object.assign(ui, {
         
         const effRole = this.getEffectiveRole(co);
         const authorLabel = (state.user.role !== effRole) ? `${state.user.role} (${effRole})` : effRole;
-        co.votingMotions.unshift({ 
+        const newMotion = { 
             id: 'MOT-'+Date.now(), 
             title, 
             motionTypeId,
@@ -1052,9 +1115,22 @@ Object.assign(ui, {
             date: new Date().toLocaleString(), 
             status: 'ABIERTA', 
             votes: {} 
-        });
+        };
+        const prevUpdatedAt = co.updatedAt;
+        co.votingMotions.unshift(newMotion);
+        co.updatedAt = Date.now();
+        state.saveLocalOnly();
+
+        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (ok === false) {
+            co.votingMotions = co.votingMotions.filter(x => x.id !== newMotion.id);
+            co.updatedAt = prevUpdatedAt;
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo registrar la moción en el servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+        }
+
         ui.pushNotification(state.user.coId, 'CEO', `Nueva moción propuesta por ${authorLabel}.`, 'info', { view: 'resolutions' });
-        state.save(); 
+        state.save();
         this.closeModal(); 
         this.notify("Moción registrada en la Asamblea.", "success");
         this.render();
@@ -1087,7 +1163,7 @@ Object.assign(ui, {
         }
     },
 
-    resolveMotion(id) {
+    async resolveMotion(id, skipConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return this.notify("Solo el CEO puede cerrar votaciones.", "warning");
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
@@ -1096,10 +1172,26 @@ Object.assign(ui, {
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
-            if (this.acquireActionLock && !this.acquireActionLock('resolve-motion-' + id, 1500)) return;
             const votes = Object.values(m.votes || {});
+            const total = Object.keys(m.votes || {}).length;
+            const hasActiveAux = Boolean(co.auxRoleDept || (co.roles && co.roles.AUXILIAR));
+            const totalRoles = hasActiveAux ? 6 : 5;
             const y = votes.filter(v => v === 'A_FAVOR' || v === 'A FAVOR').length;
             const n = votes.filter(v => v === 'EN_CONTRA' || v === 'EN CONTRA').length;
+            if (y === n && state.user?.role !== 'CEO') {
+                return this.notify("⚖️ Empate técnico: solo el CEO titular puede ejercer el voto de calidad para desempatar.", "warning");
+            }
+            if (!skipConfirm && total < totalRoles && typeof this.confirmHUD === 'function') {
+                return this.confirmHUD(
+                    "Forzar Cierre de Votación",
+                    `Aún faltan socios por votar (${total}/${totalRoles}). ¿Confirmas cerrar el escrutinio con los votos emitidos hasta ahora?`,
+                    () => this.resolveMotion(id, true),
+                    "Sí, Cerrar Votación",
+                    true
+                );
+            }
+            if (this.acquireActionLock && !this.acquireActionLock('resolve-motion-' + id, 1500)) return;
+            const prevState = { result: m.result, status: m.status, updatedAt: m.updatedAt, coUpdatedAt: co.updatedAt };
             if(y > n) { m.result = 'APROBADA'; m.status = 'CERRADA'; }
             else if(n > y) { m.result = 'RECHAZADA'; m.status = 'CERRADA'; }
             else {
@@ -1107,28 +1199,44 @@ Object.assign(ui, {
             }
             const nowTs = Date.now();
             m.updatedAt = nowTs;
-            ui.pushNotification(state.user.coId, m.authorRole, `Tu moción ha sido ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
             co.updatedAt = nowTs;
+            state.saveLocalOnly();
+
+            const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (ok === false) {
+                m.result = prevState.result;
+                m.status = prevState.status;
+                m.updatedAt = prevState.updatedAt;
+                co.updatedAt = prevState.coUpdatedAt;
+                state.saveLocalOnly();
+                return this.notify("❌ No se pudo sincronizar el cierre de votación con el servidor. Inténtalo de nuevo.", "error");
+            }
+
+            ui.pushNotification(state.user.coId, m.authorRole, `Tu moción ha sido ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
             state.save(state.user.coId);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            this.notify(`✅ Votación cerrada: ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'info');
             this.render();
         }
     },
 
     promptTieBreaker(id) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return;
+        if (!state.user || state.user.role !== 'CEO') {
+            return this.notify("⚖️ Empate técnico: solo el CEO titular puede ejercer el voto de calidad para desempatar.", "warning");
+        }
         const html = `
-            <p class="text-xs text-slate-200 mb-4">La votación ha resultado en empate. Como CEO, debes ejercer tu voto de calidad para desempatar.</p>
+            <p class="text-xs text-slate-200 mb-4">La votación ha resultado en empate. Como CEO titular, debes ejercer tu voto de calidad para desempatar.</p>
             <div class="flex gap-4">
                 <button type="button" onclick="ui.executeTieBreaker('${this.escapeHTML(id)}', 'APROBADA')" class="flex-1 min-h-[44px] bg-mars-green text-black font-bold py-2.5 text-xs uppercase hover:bg-white transition-colors">Aprobar</button>
                 <button type="button" onclick="ui.executeTieBreaker('${this.escapeHTML(id)}', 'RECHAZADA')" class="flex-1 min-h-[44px] bg-mars-magenta text-white font-bold py-2.5 text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">Rechazar</button>
             </div>
         `;
-        this.showModal("Voto de Calidad (CEO)", html, "");
+        this.showModal("Voto de Calidad (CEO Titular)", html, "");
     },
 
-    executeTieBreaker(id, result) {
-        if (!state.user || this.getEffectiveRole() !== 'CEO') return;
+    async executeTieBreaker(id, result) {
+        if (!state.user || state.user.role !== 'CEO') {
+            return this.notify("⚖️ Empate técnico: solo el CEO titular puede ejercer el voto de calidad para desempatar.", "warning");
+        }
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
         co.votingMotions = co.votingMotions || [];
@@ -1137,15 +1245,28 @@ Object.assign(ui, {
         if(m) {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
             if (this.acquireActionLock && !this.acquireActionLock('tiebreak-motion-' + id, 1500)) return;
+            const prevState = { result: m.result, status: m.status, updatedAt: m.updatedAt, coUpdatedAt: co.updatedAt };
             const nowTs = Date.now();
             m.result = result;
             m.status = 'CERRADA';
             m.updatedAt = nowTs;
-            ui.pushNotification(state.user.coId, m.authorRole, `Tu moción ha sido ${m.result} (Voto de Calidad).`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
             co.updatedAt = nowTs;
+            state.saveLocalOnly();
+
+            const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (ok === false) {
+                m.result = prevState.result;
+                m.status = prevState.status;
+                m.updatedAt = prevState.updatedAt;
+                co.updatedAt = prevState.coUpdatedAt;
+                state.saveLocalOnly();
+                return this.notify("❌ No se pudo sincronizar el voto de calidad con el servidor. Inténtalo de nuevo.", "error");
+            }
+
+            ui.pushNotification(state.user.coId, m.authorRole, `Tu moción ha sido ${m.result} (Voto de Calidad).`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
             state.save(state.user.coId);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
             this.closeModal();
+            this.notify(`✅ Votación cerrada por voto de calidad: ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'info');
             this.render();
         }
     },
@@ -1208,7 +1329,7 @@ Object.assign(ui, {
                     <div class="mb-2">
                         ${(c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl))
                             ? `<a href="${encodeURI(c.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                            : `<span class="text-xs text-mars-yellow/80 font-mono italic">[Dossier legacy archivado por protocolo RGPD]</span>`
+                            : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
                         }
                     </div>
                     ${c.url ? `<a href="${this.escapeHTML(c.url)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-xs text-mars-yellow hover:underline">🔗 Ver Creatividad</a>` : ''}
@@ -1245,6 +1366,13 @@ Object.assign(ui, {
                     statusBadge = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[❌ DEVUELTA POR CEO]</span>`;
                 }
 
+                const actScoreChip = (act.teacherScore !== undefined && act.teacherScore !== null && Number.isFinite(Number(act.teacherScore)))
+                    ? `<span class="bg-emerald-950/60 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 text-xs font-mono font-bold">⭐ ${Number(act.teacherScore)}/10</span>`
+                    : '';
+                const actOrbitaChip = act.publishedInOrbita
+                    ? `<span class="bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 px-2 py-0.5 text-xs font-mono font-bold">📰 En Órbita.</span>`
+                    : '';
+
                 let actionControls = '';
                 if (actStatus === 'PENDIENTE_CEO' && isCEO) {
                     actionControls = `
@@ -1269,6 +1397,8 @@ Object.assign(ui, {
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-mars-cyan font-bold uppercase break-words">#${idx + 1}: ${this.escapeHTML(act.title)}</span>
                             ${statusBadge}
+                            ${actScoreChip}
+                            ${actOrbitaChip}
                         </div>
                         <span class="text-slate-300 italic block break-words">"${this.escapeHTML(act.desc)}"</span>
                         ${act.date ? `<span class="text-[10px] text-slate-400 block font-mono">Fecha: ${this.escapeHTML(act.date)}</span>` : ''}
@@ -1306,16 +1436,16 @@ Object.assign(ui, {
                 <div class="mb-3">
                     ${(c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl))
                         ? `<a href="${encodeURI(c.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                        : `<span class="text-xs text-mars-yellow/80 font-mono italic">[Dossier legacy archivado por protocolo RGPD]</span>`
+                        : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
                     }
                 </div>
                 ${status === 'PENDIENTE_FINANZAS' ? `
                 <details class="bg-slate-950/80 border border-slate-800 p-2.5 mt-2 rounded text-xs">
-                    <summary class="cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Finanzas aún no ha aprobado? Qué adelantar hoy</summary>
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Finanzas aún no ha aprobado? Qué adelantar hoy</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
-                        <p>• Prepara en Google Docs el borrador de tu próxima creatividad (DOC_12) o revisa tus entregables de Marca/Lengua.</p>
-                        ${this.renderDocTemplateBtn ? `<div class="pt-0.5">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial DOC_12 (Adelantar Borrador)')}</div>` : ''}
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
+                        <p>• Prepara en Google Docs el borrador de tu próxima creatividad o revisa tus entregables de Marca y Lengua.</p>
+                        ${this.renderDocTemplateBtn ? `<div class="pt-0.5">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial de Acción (Adelantar Borrador)')}</div>` : ''}
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial ➔</button>
                     </div>
                 </details>` : ''}
                 ${(status === 'DENEGADO' || status === 'RECHAZADO') ? `
@@ -1345,6 +1475,7 @@ Object.assign(ui, {
 
         const wrapper = document.createElement('div');
         const hasCampaigns = Array.isArray(co.marketingCampaigns) && co.marketingCampaigns.length > 0;
+        const hasActiveOrPendingCamp = co.marketingCampaigns.some(c => c && (c.status === 'ACTIVO' || c.status === 'PENDIENTE_FINANZAS'));
         const activeCampaignsSectionHtml = `
                 <div class="${hasCampaigns ? 'mb-6 pb-6 border-b' : 'border-t pt-4'} border-mars-border">
                     <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider mb-3 border-b border-mars-border pb-1.5">Mis Paquetes y Acciones Ejecutadas</h3>
@@ -1352,25 +1483,34 @@ Object.assign(ui, {
                         ${(!co.marketingCampaigns || !co.marketingCampaigns.some(c => c.status === 'ACTIVO')) ? `
                         <div class="bg-mars-yellow/10 border-l-4 border-l-mars-yellow border border-mars-yellow/30 p-3.5 mb-3 text-xs font-mono">
                             <div class="flex items-center gap-2 mb-1">
-                                <span class="text-mars-yellow font-bold uppercase">⚡ Circuito Oficial de Acciones Publicitarias (DOC_12):</span>
+                                <span class="text-mars-yellow font-bold uppercase">⚡ Circuito Oficial de Acciones Publicitarias:</span>
                             </div>
                             <p class="text-slate-200 leading-relaxed mb-2">
-                                Para publicar acciones comerciales y registrar la Ficha Técnica oficial (<strong class="text-white">DOC_12</strong>), tu empresa debe contratar previamente un <strong class="text-mars-yellow">Paquete de Campaña</strong> y solicitar la aprobación presupuestaria a <strong class="text-mars-cyan">Finanzas</strong>.
+                                Para publicar acciones comerciales y registrar su ficha técnica oficial, tu empresa debe contratar previamente un <strong class="text-mars-yellow">Paquete de Campaña</strong> y solicitar la aprobación presupuestaria a <strong class="text-mars-cyan">Finanzas</strong>.
                             </p>
-                            ${this.renderDocTemplateBtn ? `<div class="mb-2">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial DOC_12 (Adelantar Borrador)')}</div>` : ''}
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300">
+                            ${this.renderDocTemplateBtn ? `<div class="mb-2">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial de Acción (Adelantar Borrador)')}</div>` : ''}
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
                                 <div><strong>1.</strong> Contrata paquete</div>
                                 <div><strong>2.</strong> Finanzas audita</div>
-                                <div><strong>3.</strong> Publica acción DOC_12</div>
+                                <div><strong>3.</strong> Publica acción</div>
                             </div>
                         </div>` : ''}
                         ${campaignsHtml}
                     </div>
                 </div>`;
-        const packagesShowcaseHtml = `
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-4">
+        const packagesShowcaseHtml = hasActiveOrPendingCamp
+            ? `<details class="bg-black/50 border border-slate-800 rounded p-3 my-4">
+                <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-orbitron font-bold text-mars-yellow uppercase hover:text-white">
+                    <span>➕ Ver catálogo de Paquetes Publicitarios (${mktPackages.length} niveles)</span>
+                    <span class="text-mars-cyan shrink-0">▼ Ver</span>
+                </summary>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-800">
                     ${packagesGridHtml}
-                </div>`;
+                </div>
+               </details>`
+            : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-4">
+                    ${packagesGridHtml}
+               </div>`;
 
         wrapper.className = 'w-full';
         wrapper.innerHTML = `
@@ -1378,12 +1518,16 @@ Object.assign(ui, {
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                     <div>
                         <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Campañas y Paquetes Publicitarios</h2>
-                        <p class="text-xs text-slate-300 mt-1 uppercase leading-relaxed">Contrata un paquete (con visto bueno de Finanzas) y registra tus acciones promocionales DOC_12.</p>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">Contrata un paquete (con visto bueno de Finanzas) y registra tus acciones promocionales en Google Drive.</p>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <button type="button" onclick="ui.navigate('brand')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded-sm">← Volver a Marca</button>
+                        ${!(this.isMarketingHubRole && this.isMarketingHubRole(co)) ? `<button type="button" onclick="ui.navigate('brand')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded-sm">← Volver a Marca</button>` : ''}
                         <span class="text-xs bg-mars-yellow/10 text-mars-yellow border border-mars-yellow px-2.5 py-1 font-bold uppercase">Requiere Finanzas</span>
                     </div>
+                </div>
+                <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-4 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span class="text-cyan-200 font-sans">💡 Los <strong>Paquetes de Campaña</strong> invierten <code class="text-mars-yellow font-mono">€v</code> para sumar puntos de Marca (IGE). El <strong>Anuncio publicitario</strong> obligatorio de Lengua (Fase II) es <strong>gratuito (0 €v)</strong> y se entrega en Entregables.</span>
+                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
                 </div>
                 ${hasCampaigns ? (activeCampaignsSectionHtml + packagesShowcaseHtml) : (packagesShowcaseHtml + activeCampaignsSectionHtml)}
             </div>
@@ -1402,7 +1546,6 @@ Object.assign(ui, {
         co.marketingCampaigns = co.marketingCampaigns || [];
         co.brandApproval = co.brandApproval || { status: 'APROBADO', pendingLogo: null, pendingSlogan: "", feedback: "" };
         
-        const activeDocTab = this.brandDocTab || 'LYE';
         const wrapper = document.createElement('div');
         
         const hasAnyBrandSubmission = Boolean(co.slogan || co.logo || co.pendingSlogan || co.brandApproval?.driveUrl || co.brandApproval?.expId);
@@ -1446,10 +1589,15 @@ Object.assign(ui, {
         const isBrandBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
         const isBrandLockedInReview = (estadoActual === 'PENDIENTE_CEO' || estadoActual === 'PENDIENTE');
 
-        const doc11Btn = ui.renderDocTemplateBtn ? ui.renderDocTemplateBtn('DOC_11_SLOGAN', '📄 Modelo Oficial Solicitud de Slogan') : '';
+        const doc11Btn = ui.renderDocTemplateBtn ? ui.renderDocTemplateBtn('DOC_11_SLOGAN', '📄 Modelo Oficial Propuesta de Eslogan') : '';
 
         const brandStepIdx = (estadoActual === 'APROBADO') ? 3 : ((estadoActual === 'PENDIENTE') ? 2 : ((estadoActual === 'PENDIENTE_CEO') ? 1 : 0));
-        const brandTrackerHtml = ui.renderWorkflowTracker ? ui.renderWorkflowTracker(['1. Marketing (DOC_11)', '2. Aval CEO', '3. Coordinación'], brandStepIdx) : '';
+        const brandTrackerHtml = ui.renderWorkflowTracker ? ui.renderWorkflowTracker(['1. Marketing (Eslogan/Logo)', '2. Aval CEO', '3. Coordinación'], brandStepIdx) : '';
+
+        const curMktPhase = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const getMktDelPhase = (d) => (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+        const activeMktDelDef = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d && d.role === 'MARKETING' && getMktDelPhase(d) === curMktPhase && !co.deliverables?.[d.key]?.driveUrl);
+        const activeMktDelLabel = activeMktDelDef ? this.escapeHTML(activeMktDelDef.shortName || activeMktDelDef.name) : 'tu próximo entregable de Entregables';
 
         let unifiedBrandStatusHtml = '';
         if (estadoActual === 'PENDIENTE_CEO') {
@@ -1474,10 +1622,13 @@ Object.assign(ui, {
                     <span class="text-mars-yellow font-bold uppercase block">⏳ Paso 2: En revisión del CEO</span>
                     <p class="text-slate-200 font-sans">Tu propuesta de Slogan y Logo está esperando el aval del CEO antes de pasar a Coordinación Docente.</p>
                     <details class="bg-black/60 border border-slate-800 p-2.5 rounded">
-                        <summary class="cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿El CEO aún no ha revisado? Qué adelantar hoy</summary>
+                        <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿El CEO aún no ha revisado? Qué adelantar hoy</summary>
                         <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
-                            <p>• Prepara tu plan de campaña (DOC_5) en <strong>📢 Campañas</strong> o avanza el entregable <strong>1A. Marca Dic</strong>.</p>
-                            <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR Confidencial (DOC_2) ➔</button>
+                            <p>• Prepara tu plan de campaña en <strong>📢 Campañas</strong> o avanza el entregable <strong>${activeMktDelLabel}</strong>.</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="ui.navigate('campaigns')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded">📢 Ir a Campañas ➔</button>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón HR ➔</button>
+                            </div>
                         </div>
                     </details>
                 </div>`;
@@ -1512,7 +1663,7 @@ Object.assign(ui, {
                 ${brandTrackerHtml}
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <span class="text-mars-cyan font-bold uppercase">🎨 Identidad Corporativa Pendiente de Propuesta</span>
-                    <span class="text-slate-300 font-sans">Envía tu Slogan/Logo en DOC_11 abajo para visado del CEO y Coordinación.</span>
+                    <span class="text-slate-300 font-sans">Envía tu Eslogan y Escudo abajo para visado del CEO y Coordinación.</span>
                 </div>
             </div>`;
         } else {
@@ -1535,17 +1686,15 @@ Object.assign(ui, {
         wrapper.innerHTML = `
         <div class="space-y-6">
             ${auxBrandPillHtml}
-            ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
-            ${this.renderRoleActivePhaseDeliverableBanner ? this.renderRoleActivePhaseDeliverableBanner(co) : ''}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div class="lg:col-span-6 space-y-6 w-full overflow-hidden">
-                <!-- Bloque Oficial Registro Mercantil // Aprobación Slogan Corporativo -->
-                <div id="brand-slogan-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-magenta w-full">
+                <!-- Bloque Oficial Registro Mercantil // Aprobación Eslogan Corporativo -->
+                <div id="brand-slogan-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan w-full">
                     <div class="border-b border-mars-border pb-3 mb-4 flex items-center gap-3.5 min-w-0">
                         ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-                                <span class="text-[10px] font-mono text-mars-cyan tracking-widest uppercase">REGISTRO MERCANTIL // SOLICITUD DE APROBACIÓN DE SLOGAN CORPORATIVO</span>
+                                <span class="text-[10px] font-mono text-mars-cyan tracking-widest uppercase">REGISTRO MERCANTIL // SOLICITUD DE APROBACIÓN DE ESLOGAN CORPORATIVO</span>
                                 <span class="text-[10px] font-bold px-2 py-0.5 uppercase ${estadoActual==='APROBADO'?'bg-mars-green/20 text-mars-green border border-mars-green':(estadoActual==='SIN_PROPUESTA'?'bg-slate-800 text-mars-cyan border border-mars-cyan/50':'bg-mars-yellow/20 text-mars-yellow border border-mars-yellow')}">${this.escapeHTML(estadoBadgeLabel)}</span>
                             </div>
                             <h2 class="font-orbitron text-white text-xs sm:text-sm font-bold uppercase break-words">EXPEDIENTE: ${this.escapeHTML(expId)} | EMPRESA: ${this.escapeHTML(co.name)}</h2>
@@ -1554,28 +1703,71 @@ Object.assign(ui, {
 
                     ${unifiedBrandStatusHtml}
 
+                    ${(() => {
+                        const srvBs = co.cardMetrics?.brandSummary;
+                        let actPts = 0, pressPts = 0, readsPts = 0, idPts = 0;
+                        if (srvBs) {
+                            actPts = Number(srvBs.actionsPts || 0);
+                            pressPts = Number(srvBs.pressPts || 0);
+                            readsPts = Number(srvBs.readsPts || 0);
+                            idPts = Number(srvBs.identityPts || 0);
+                        } else {
+                            let sSum = 0, sCnt = 0;
+                            (co.marketingCampaigns || []).forEach(mc => {
+                                (mc.executedActions || []).forEach(a => {
+                                    if (a && a.teacherScore !== undefined && a.teacherScore !== null && Number.isFinite(Number(a.teacherScore))) {
+                                        sSum += Math.max(0, Math.min(10, Number(a.teacherScore)));
+                                        sCnt++;
+                                    }
+                                });
+                            });
+                            actPts = Math.round(7.0 * (sCnt > 0 ? (sSum / sCnt) / 10 : 0) * 10) / 10;
+                            const prCnt = Object.values(co.pressReleases || {}).filter(p => p && p.status === 'PUBLISHED').length;
+                            pressPts = Math.round(3.5 * Math.min(1, prCnt / 2) * 10) / 10;
+                            const rdCnt = Number(co.cardMetrics?.orbitaReads || 0);
+                            readsPts = Math.round(2.5 * Math.min(1, rdCnt / 10) * 10) / 10;
+                            idPts = ((co.slogan ? 1 : 0) + (co.logo ? 1 : 0));
+                        }
+                        const totBrandPts = Math.round((actPts + pressPts + readsPts + idPts) * 10) / 10;
+                        return `
+                        <div class="bg-slate-950/90 border border-mars-cyan/35 p-3 mb-3 rounded space-y-2 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-mono font-bold text-mars-cyan uppercase">⭐ Bloque Marca del IGE: ${totBrandPts.toFixed(1)} / 15 pts</span>
+                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px]">
+                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Acciones</span><strong class="text-mars-yellow">${actPts.toFixed(1)} / 7</strong></div>
+                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Prensa</span><strong class="text-mars-cyan">${pressPts.toFixed(1)} / 3.5</strong></div>
+                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Lecturas Órbita.</span><strong class="text-emerald-300">${readsPts.toFixed(1)} / 2.5</strong></div>
+                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Logo y Eslogan</span><strong class="text-white">${idPts.toFixed(1)} / 2</strong></div>
+                            </div>
+                        </div>`;
+                    })()}
+
                     <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                        <span class="text-cyan-200 font-sans">ℹ️ <strong>DOC_11</strong> registra vuestro Logo y Eslogan en la app. El trabajo con nota de LyE (<strong>1A. Marca</strong>) se entrega aparte.</span>
+                        <span class="text-cyan-200 font-sans">ℹ️ Aquí registráis vuestro <strong>Eslogan y Escudo</strong> en la app y en la Carta Oficial (+2 pts IGE). El trabajo con nota de LyE (<strong>1A / 1B. Marca</strong>) se entrega aparte en <strong>Entregables</strong>.</span>
                         <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
                     </div>
 
                     <!-- Instrucciones del Flujo de Trámite Oficial (Plegable) -->
                     <details class="bg-black/60 border border-slate-800 mb-4 text-xs text-slate-300 rounded">
                         <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-mars-yellow font-bold uppercase tracking-wider text-xs flex items-center justify-between select-none">
-                            <span>📋 Cómo funciona el trámite DOC_11</span>
+                            <span>📋 Cómo funciona el trámite de Eslogan y Escudo</span>
                             <span class="text-mars-cyan">▼ Ver</span>
                         </summary>
                         <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-800/80">
                             <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
-                                <li><strong class="text-white">Marketing ➔ CEO:</strong> Marketing formula el slogan en Google Docs y lo presenta al CEO.</li>
+                                <li><strong class="text-white">Marketing ➔ CEO:</strong> Marketing formula el eslogan en Google Docs y lo presenta al CEO.</li>
                                 <li><strong class="text-white">CEO ➔ Coordinación:</strong> El CEO revisa, avala la propuesta y la eleva a Coordinación Docente.</li>
-                                <li><strong class="text-white">Coordinación Docente:</strong> Aprueba e inscribe el slogan y escudo oficiales en la app.</li>
+                                <li><strong class="text-white">Coordinación Docente:</strong> Aprueba e inscribe el eslogan y escudo oficiales en la app.</li>
                             </ol>
                         </div>
                     </details>
 
                     ${(() => {
-                        const rawLogo = co.logo || co.brandApproval?.pendingLogo || '';
+                        const pendingLogoRaw = String(co.brandApproval?.pendingLogo || '').trim();
+                        const showingPendingLogo = Boolean(pendingLogoRaw && estadoActual !== 'APROBADO');
+                        const rawLogo = showingPendingLogo ? pendingLogoRaw : (co.logo || pendingLogoRaw || '');
                         const logoSrc = (rawLogo && this.getDirectDriveImageUrl) ? this.getDirectDriveImageUrl(rawLogo) : rawLogo;
                         if (!co.slogan && !logoSrc) return '';
                         return `
@@ -1583,17 +1775,17 @@ Object.assign(ui, {
                             <div class="flex items-center gap-3 min-w-0 flex-1">
                                 ${logoSrc ? `<img src="${this.escapeAttr(logoSrc)}" alt="Logo ${this.escapeAttr(co.name || '')}" onerror="this.style.display='none'; const fb = this.nextElementSibling; if (fb) fb.classList.remove('hidden');" class="w-12 h-12 rounded border border-mars-cyan/50 bg-black object-cover shrink-0"><div class="hidden px-2.5 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 text-[11px] rounded font-sans">⚠️ No se puede cargar el logo: revisa que sea un archivo de imagen y tenga permiso «Fomento centros de enseñanza (Lector)».</div>` : ''}
                                 <div class="min-w-0">
-                                    <span class="text-mars-green font-bold uppercase block mb-0.5">${co.slogan ? '✓ Slogan Corporativo Oficial Activo:' : '🖼️ Vista previa de Logo:'}</span>
-                                    ${co.slogan ? `<p class="text-white font-orbitron font-bold italic text-sm break-words">"${this.escapeHTML(co.slogan)}"</p>` : `<p class="text-slate-300 font-mono text-[11px]">Pendiente de slogan oficial</p>`}
+                                    <span class="text-mars-green font-bold uppercase block mb-0.5">${showingPendingLogo ? '🖼️ Vista previa de nuevo Escudo (en trámite)' : (co.slogan ? '✓ Eslogan Corporativo Oficial Activo:' : '🖼️ Vista previa de Logo:')}</span>
+                                    ${co.slogan ? `<p class="text-white font-orbitron font-bold italic text-sm break-words">"${this.escapeHTML(co.slogan)}"</p>` : `<p class="text-slate-300 font-mono text-[11px]">Pendiente de eslogan oficial</p>`}
                                 </div>
                             </div>
                             <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">📰 Ver en Órbita. ➔</button>
                         </div>`;
                     })()}
 
-                    <!-- Paso 1: Formulación de Propuesta (Marketing) -->
+                    <!-- Paso 1 y 2: Formulación de Propuesta (Marketing) -->
                     <div class="bg-slate-950 p-4 border border-slate-800 space-y-3">
-                        <span class="text-xs text-mars-cyan font-bold uppercase block">Paso 1: Formulación de Propuesta (Dpto. Marketing)</span>
+                        <span class="text-xs text-mars-cyan font-bold uppercase block">Formulación de Propuesta (Dpto. Marketing)</span>
                         ${(() => {
                             const isMktBrand = this.getEffectiveRole(co) === 'MARKETING' || Boolean(state.user?.admin);
                             if (isBrandLockedInReview) {
@@ -1609,7 +1801,7 @@ Object.assign(ui, {
                             if (!isMktBrand) {
                                 return `
                                 <div class="bg-black/60 border border-slate-800 p-3 rounded text-xs text-slate-300 font-sans">
-                                    Solo el <strong>Departamento de Marketing</strong> puede formular y enviar propuestas de Logo y Slogan al CEO.
+                                    Solo el <strong>Departamento de Marketing</strong> puede formular y enviar propuestas de Escudo y Eslogan al CEO.
                                 </div>`;
                             }
                             return `
@@ -1617,22 +1809,7 @@ Object.assign(ui, {
                                 ${doc11Btn}
                             </div>
                             <div>
-                                <label for="company-logo-drive" class="text-xs text-slate-300 uppercase font-bold block mb-1.5">Enlace al Escudo / Logo Corporativo (Imagen en Google Drive)</label>
-                                ${(() => {
-                                    const currentLogoVal = String((co.brandApproval && co.brandApproval.pendingLogo) ? co.brandApproval.pendingLogo : (co.logo || '')).trim();
-                                    const isCdmonLogo = /^\/?api\/media\//i.test(currentLogoVal);
-                                    const inputLogoVal = isCdmonLogo ? '' : currentLogoVal;
-                                    return `
-                                    <div class="flex flex-col sm:flex-row gap-2">
-                                        <input type="url" id="company-logo-drive" value="${this.escapeHTML(inputLogoVal)}" placeholder="https://drive.google.com/file/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-magenta">
-                                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('company-logo-drive') : ''}
-                                    </div>
-                                    ${isCdmonLogo ? `<p class="text-xs text-emerald-300 mt-1 font-sans">✓ Escudo oficial ya cargado en servidor CDMON. Déjalo vacío para conservarlo o pega un enlace de imagen en Google Drive si deseas sustituirlo.</p>` : ''}`;
-                                })()}
-                                <p class="text-xs text-slate-400 mt-1">Pega el enlace a un archivo de imagen en Drive compartido con <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
-                            </div>
-                            <div>
-                                <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace a la Propuesta de Slogan en Google Drive (Obligatorio)</label>
+                                <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Paso 1: Enlace a la Propuesta de Eslogan en Google Docs (Obligatorio)</label>
                                 ${(() => {
                                     const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('brand-slogan-drive-url', 'brand-slogan-perm-check') : { btn: '', checkbox: '' };
                                     return `
@@ -1643,6 +1820,32 @@ Object.assign(ui, {
                                     <div class="mt-2">${dt.checkbox || ''}</div>`;
                                 })()}
                             </div>
+                            <div>
+                                <label for="company-logo-drive" class="text-xs text-slate-300 uppercase font-bold block mb-1.5">Paso 2: Enlace al Escudo / Logo Corporativo (Opcional · Imagen en Google Drive)</label>
+                                ${(() => {
+                                    const currentLogoVal = String((co.brandApproval && co.brandApproval.pendingLogo) ? co.brandApproval.pendingLogo : (co.logo || '')).trim();
+                                    const isCdmonLogo = /^\/?api\/media\//i.test(currentLogoVal);
+                                    const inputLogoVal = isCdmonLogo ? '' : currentLogoVal;
+                                    return `
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <input type="url" id="company-logo-drive" value="${this.escapeHTML(inputLogoVal)}" placeholder="https://drive.google.com/file/d/..." oninput="ui.checkLogoDriveInputLive(this)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan">
+                                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('company-logo-drive') : ''}
+                                    </div>
+                                    <p id="company-logo-live-warning" class="hidden mt-1.5 p-2 bg-amber-950/70 border border-amber-500/60 text-amber-200 text-xs font-sans rounded"></p>
+                                    ${isCdmonLogo ? `<p class="text-xs text-emerald-300 mt-1 font-sans">✓ Escudo oficial ya cargado en servidor. Déjalo vacío para conservarlo o pega un enlace de imagen en Google Drive si deseas sustituirlo.</p>` : ''}`;
+                                })()}
+                                <details class="mt-2 bg-black/50 border border-slate-800 rounded text-xs">
+                                    <summary class="min-h-[44px] px-3 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none text-cyan-300 hover:text-white font-sans font-semibold">
+                                        <span>🖼️ ¿Cómo sacar el enlace de imagen del escudo en Google Drive? (3 pasos)</span>
+                                        <span class="shrink-0 text-mars-cyan">▾</span>
+                                    </summary>
+                                    <ol class="px-4 pb-2.5 pt-1 border-t border-slate-800/80 list-decimal list-inside space-y-1 text-slate-300 font-sans">
+                                        <li>Sube tu escudo (<code class="text-white">.png</code>, <code class="text-white">.jpg</code> o <code class="text-white">.webp</code>) a Google Drive.</li>
+                                        <li>Haz clic derecho ➔ <strong>Compartir</strong> y elige <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
+                                        <li>Pulsa <strong>Copiar enlace</strong> (<code class="text-mars-cyan">drive.google.com/file/d/...</code>) y pégalo arriba.</li>
+                                    </ol>
+                                </details>
+                            </div>
                             <button type="button" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📤 1. Presentar Propuesta al CEO ]</button>`;
                         })()}
                     </div>
@@ -1652,6 +1855,14 @@ Object.assign(ui, {
             <!-- Columna Derecha: Campañas Publicitarias y Difusión B2C + KPIs Técnicos -->
             <div class="lg:col-span-6 space-y-6 w-full">
                 <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
+                    ${(this.isMarketingHubRole && this.isMarketingHubRole(co)) ? `
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3 border-b border-mars-border pb-2.5">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-mars-cyan bg-cyan-950/40 border border-mars-cyan/40 px-2.5 py-1 tracking-wider">[INTELIGENCIA DE MERCADO]</span>
+                            <h2 class="font-orbitron text-white text-base uppercase tracking-tighter mt-2">Radar del Aula y Datos del Prototipo</h2>
+                        </div>
+                        <span class="text-xs bg-black text-mars-cyan border border-mars-cyan/50 px-2.5 py-1 font-bold font-mono">Solo Lectura</span>
+                    </div>` : `
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                         <div>
                             <span class="text-xs font-bold uppercase text-mars-yellow bg-mars-yellow/10 border border-mars-yellow/40 px-2.5 py-1 tracking-wider">[DIFUSIÓN Y MEDIOS]</span>
@@ -1693,7 +1904,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.navigate('campaigns')" class="min-h-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center gap-1.5">
                             <span>📡 Ver Mis Campañas ➔</span>
                         </button>
-                    </div>
+                    </div>`}
                     ${(() => {
                         const myCls = co.classGroup || '';
                         const peers = Object.values(state.data?.companies || {}).filter(c => c && c.classGroup && c.classGroup !== 'TEST' && !c.isTestCompany && (!myCls || c.classGroup === myCls));
@@ -1819,7 +2030,7 @@ Object.assign(ui, {
                     <p id="campaign-lowbal-warning" class="${initAfter <= 0 ? '' : 'hidden'} text-xs text-rose-300 font-sans pt-1">⚠️ Con este pack quedaríais en ≤ 0 €v (Números Rojos) o sin saldo libre suficiente.</p>
                 </div>
                 <div>
-                    <label for="campaign-drive-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Plan de Campaña y Por Qué Merece la Pena (DOC_5 · Drive)</label>
+                    <label for="campaign-drive-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Plan de Campaña y Por Qué Merece la Pena (Google Drive)</label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('campaign-drive-url', 'campaign-perm-check') : { btn: '', checkbox: '' };
                         return `
@@ -1836,7 +2047,7 @@ Object.assign(ui, {
         this.showModal("Contratar Paquete Publicitario", html, actions);
     },
 
-    confirmRequestMktPackage(pkgId = null) {
+    async confirmRequestMktPackage(pkgId = null) {
         if (!state.user) return;
         if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
             return this.notify("Solo el Departamento de Marketing puede solicitar paquetes publicitarios.", "warning");
@@ -1860,18 +2071,20 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('campaign-perm-check')) return;
         const driveUrl = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('mkt-pack-' + finalPkgId, 1500)) return;
 
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
-        const freeBalMkt = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-        if (freeBalMkt <= Number(budget)) {
-            return this.notify(`Saldo libre insuficiente (${freeBalMkt.toFixed(2)} €v): solicitar este pack (${Number(budget).toFixed(2)} €v) os dejaría en ≤ 0 €v (Números Rojos). Elige un pack más económico o espera a ingresar fondos.`, "error");
+        if ((co.marketingCampaigns || []).some(c => c && c.status === 'PENDIENTE_FINANZAS')) {
+            return this.notify("⏳ Ya tenéis un paquete publicitario pendiente de autorización en Finanzas. Esperad a que Finanzas lo apruebe o deniegue antes de solicitar otro.", "warning");
         }
-        co.marketingCampaigns = co.marketingCampaigns || [];
+        const freeBalMkt = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        if (freeBalMkt < Number(budget)) {
+            return this.notify(`Saldo libre insuficiente (${freeBalMkt.toFixed(2)} €v libres contando pedidos comprometidos en taller): el pack cuesta ${Number(budget).toFixed(2)} €v. Elige un pack más económico o espera a ingresar fondos.`, "error");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('mkt-pack-' + finalPkgId, 1500)) return;
 
         const nowMktTs = Date.now();
         const newCamp = {
@@ -1890,19 +2103,27 @@ Object.assign(ui, {
             updatedAt: nowMktTs
         };
 
-        co.marketingCampaigns.unshift(newCamp);
-        co.updatedAt = nowMktTs;
-        const effMktPack = this.getEffectiveRole(co);
+        let res = null;
+        try {
+            res = await state.executeAction('UPDATE_MARKETING', { campaign: newCamp, driveUrl: driveUrl });
+        } catch(e) {}
+        if (!res || (!res.ok && !res.success)) {
+            return this.notify("❌ " + (res?.error || res?.message || "No se pudo enviar la solicitud a Finanzas."), "error");
+        }
+
+        const coFresh = state.data.companies[state.user.coId] || co;
+        coFresh.marketingCampaigns = coFresh.marketingCampaigns || [];
+        if (!coFresh.marketingCampaigns.some(c => String(c.id) === String(newCamp.id))) {
+            coFresh.marketingCampaigns.unshift(newCamp);
+        }
+        coFresh.updatedAt = Math.max(Number(coFresh.updatedAt) || 0, nowMktTs);
+        const effMktPack = this.getEffectiveRole(coFresh);
         const actorLabelPack = (state.user.role !== effMktPack) ? `${state.user.role} (${effMktPack})` : 'Marketing';
         ui.pushNotification(state.user.coId, 'FINANZAS', `${actorLabelPack} solicita aprobar el paquete "${pkg.name}" por ${budget} €v.`, 'warning', { view: 'finance' });
-        state.save();
+        state.saveLocalOnly();
         this.closeModal();
         this.notify(`✅ Solicitud del ${pkg.name} enviada a Finanzas para su aprobación.`, "success");
         this.render();
-
-        try {
-            state.executeAction('UPDATE_MARKETING', { campaign: newCamp, driveUrl: driveUrl });
-        } catch(e) {}
     },
 
     modalAddMktAction(campId) {
@@ -1929,7 +2150,7 @@ Object.assign(ui, {
             "Cartelera / Póster Físico para Pasillos del Centro",
             "Folleto Informativo / Flyer Impreso de Stand",
             "Banner Digital Promocional en Web / Portal",
-            "Nota de Prensa Oficial / Entrevista Boletín Escolar",
+            "Artículo promocional en boletín escolar",
             "Pitch / Vídeo Promocional del Prototipo Aeroespacial",
             "Merchandising y Ambientación de Stand de Venta",
             "Cuña Publicitaria de Audio / Emisión por Megafonía"
@@ -1946,7 +2167,7 @@ Object.assign(ui, {
                 "📰 Publicidad en Periódico Impreso (Órbita.)",
                 "Diseño e Impresión de Póster de Pasillos",
                 "Reparto de Flyers y Folletos Físicos",
-                "Nota de Prensa en Tablón Escolar",
+                "Artículo promocional en tablón escolar",
                 "Cartelería Física para Stand de Venta"
             ];
         } else if (camp.packageId === 'MK-HYB') {
@@ -1962,7 +2183,7 @@ Object.assign(ui, {
                 "📰 Publicidad en Periódico Impreso (Órbita.)",
                 "Campaña Multiplataforma Integral",
                 "Vídeo / Teaser Oficial de Apogeo",
-                "Rueda de Prensa y Nota Institucional",
+                "Presentación promocional y artículo en boletín",
                 "Merchandising Oficial y Stand Premium",
                 "Emisión de Cuña de Audio por Megafonía",
                 "Presentación en Directo y Pitch Escolar"
@@ -2007,7 +2228,7 @@ Object.assign(ui, {
         this.showModal("Ejecutar Acción Publicitaria", html, actions);
     },
 
-    confirmConsumeMktAction(campId) {
+    async confirmConsumeMktAction(campId) {
         if (!state.user) return;
         if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
             return this.notify("Solo el Departamento de Marketing puede entregar acciones publicitarias.", "warning");
@@ -2050,28 +2271,38 @@ Object.assign(ui, {
             updatedAt: nowActTs
         };
 
-        camp.executedActions = camp.executedActions || [];
-        camp.executedActions.push(newAction);
-        camp.updatedAt = nowActTs;
-        co.updatedAt = nowActTs;
-
-        const effMktAct = this.getEffectiveRole(co);
-        const actorLabelMktAct = (state.user.role !== effMktAct) ? `${state.user.role} (${effMktAct})` : 'Marketing';
-        ui.pushNotification(state.user.coId, 'CEO', `${actorLabelMktAct} ha presentado la acción "${actionType}" para su revisión y validación.`, 'info', { view: 'dashboard' });
-
-        state.save();
-        this.closeModal();
-        this.notify("✅ Acción publicitaria entregada al CEO para su validación.", "success");
-        this.render();
-
+        let res = null;
         try {
-            state.executeAction('UPDATE_MARKETING', {
+            res = await state.executeAction('UPDATE_MARKETING', {
                 campaignId: campId,
                 actionItem: newAction
             });
         } catch(e) {
             console.warn("[ACTION] Error sincronizando entrega de acción publicitaria:", e);
         }
+        if (!res || (!res.ok && !res.success)) {
+            return this.notify("❌ " + (res?.error || res?.message || "No se pudo registrar la acción publicitaria en el servidor."), "error");
+        }
+
+        const coFresh = state.data.companies[state.user.coId] || co;
+        const campFresh = (coFresh.marketingCampaigns || []).find(c => String(c.id) === String(campId));
+        if (campFresh) {
+            campFresh.executedActions = campFresh.executedActions || [];
+            if (!campFresh.executedActions.some(a => String(a.id) === String(newAction.id))) {
+                campFresh.executedActions.push(newAction);
+            }
+            campFresh.updatedAt = Math.max(Number(campFresh.updatedAt) || 0, nowActTs);
+        }
+        coFresh.updatedAt = Math.max(Number(coFresh.updatedAt) || 0, nowActTs);
+
+        const effMktAct = this.getEffectiveRole(coFresh);
+        const actorLabelMktAct = (state.user.role !== effMktAct) ? `${state.user.role} (${effMktAct})` : 'Marketing';
+        ui.pushNotification(state.user.coId, 'CEO', `${actorLabelMktAct} ha presentado la acción "${actionType}" para su revisión y validación.`, 'info', { view: 'dashboard' });
+
+        state.saveLocalOnly();
+        this.closeModal();
+        this.notify("✅ Acción publicitaria entregada al CEO para su validación.", "success");
+        this.render();
     },
 
     decideMktAction(campId, actId, approved, skipReadCheck = false) {
@@ -2130,7 +2361,7 @@ Object.assign(ui, {
         this.showModal("Devolver Acción al Dpto. Marketing", html, actions);
     },
 
-    confirmRejectMktAction(campId, actId) {
+    async confirmRejectMktAction(campId, actId) {
         const sel = document.getElementById('reject-mkt-reason-select');
         const reason = sel ? this.cleanInput(sel.value) : 'Revisión requerida por CEO';
         const elUrl = document.getElementById('reject-mkt-drive-url');
@@ -2138,8 +2369,8 @@ Object.assign(ui, {
             ? this.validateStudentDriveUrl(elUrl ? elUrl.value : '', elUrl, { required: true, label: 'observaciones en Docs' })
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
-        this.closeModal();
-        state.decideMktAction(campId, actId, false, reason, urlCheck.url);
+        const ok = await state.decideMktAction(campId, actId, false, reason, urlCheck.url);
+        if (ok) this.closeModal();
     },
 
     modalResubmitMktAction(campId, actId) {
@@ -2193,7 +2424,7 @@ Object.assign(ui, {
         this.showModal("Subsanar y Reenviar Acción", html, actions);
     },
 
-    confirmResubmitMktAction(campId, actId) {
+    async confirmResubmitMktAction(campId, actId) {
         if (!state.user) return;
         if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
             return this.notify("Solo el Departamento de Marketing puede subsanar acciones publicitarias.", "warning");
@@ -2206,8 +2437,8 @@ Object.assign(ui, {
             : { valid: Boolean(this.cleanInput(el.value)), url: this.cleanInput(el.value) };
         if (!urlCheck.valid) return;
         if (this.acquireActionLock && !this.acquireActionLock('resubmit-mkt-' + actId, 1500)) return;
-        this.closeModal();
-        state.resubmitMktAction(campId, actId, urlCheck.url);
+        const ok = await state.resubmitMktAction(campId, actId, urlCheck.url);
+        if (ok) this.closeModal();
     },
 
     saveBrandIdentityText() {
@@ -2220,6 +2451,32 @@ Object.assign(ui, {
 
     handleLogoUpload(e) {
         this.notify("Sube tu logotipo a Google Drive y preséntalo junto al Slogan mediante [ 📤 1. Presentar Propuesta al CEO ].", "info");
+    },
+
+    checkLogoDriveInputLive(inputEl) {
+        const warnEl = document.getElementById('company-logo-live-warning');
+        if (!warnEl || !inputEl) return;
+        const val = String(inputEl.value || '').trim();
+        if (!val || /^\/?api\/media\//i.test(val)) {
+            warnEl.classList.add('hidden');
+            warnEl.textContent = '';
+            return;
+        }
+        if (/docs\.google\.com\//i.test(val) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(val)) {
+            warnEl.textContent = '⚠️ Has pegado un Google Doc o una carpeta. El escudo debe ser un archivo de imagen (.png, .jpg, .webp) en Drive con enlace tipo drive.google.com/file/d/...';
+            warnEl.classList.remove('hidden');
+            return;
+        }
+        const isDriveOk = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+            ? GOOGLE_DRIVE_REGEX.test(val)
+            : /^https:\/\/(drive|docs)\.google\.com\//i.test(val);
+        if (!isDriveOk) {
+            warnEl.textContent = '⚠️ El escudo debe ser un enlace válido de archivo de imagen alojado en Google Drive (drive.google.com/file/d/...).';
+            warnEl.classList.remove('hidden');
+            return;
+        }
+        warnEl.classList.add('hidden');
+        warnEl.textContent = '';
     },
 
     async withdrawBrandProposalByMkt(skipConfirm = false) {
@@ -2235,10 +2492,10 @@ Object.assign(ui, {
         if (!skipConfirm && typeof this.confirmAction === 'function') {
             return this.confirmAction(
                 '↩️ Retirar Propuesta de Marca',
-                '¿Seguro que quieres retirar la propuesta de Eslogan/Logo de la bandeja del CEO para editarla?',
+                '¿Seguro que quieres retirar la propuesta de Eslogan/Escudo de la bandeja del CEO para editarla?',
                 () => this.withdrawBrandProposalByMkt(true),
                 'Sí, Retirar para Editar',
-                true
+                false
             );
         }
         if (this.acquireActionLock && !this.acquireActionLock('withdraw-brand-' + state.user.coId, 1500)) return;
