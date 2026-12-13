@@ -165,20 +165,26 @@ Object.assign(ui, {
 
         let nameChangeHtml = '';
         if (isCEO) {
-            const hasPendingName = co.nameChangeRequest && co.nameChangeRequest.status === 'PENDIENTE';
-            const hasRejectedName = co.nameChangeRequest && (co.nameChangeRequest.status === 'RECHAZADO' || co.nameChangeRequest.status === 'DENEGADO');
+            const ncrObj = co.nameChangeRequest || null;
+            const ncrStUpper = String(ncrObj?.status || '').toUpperCase();
+            const legacyDeniedNcr = Boolean(ncrObj && ncrObj.hasDeniedBefore === undefined && (ncrStUpper === 'ARCHIVADO' || Boolean(ncrObj.rejectReason || ncrObj.rejectionReason)));
+            const isNameResub = Boolean(ncrObj && (ncrObj.hasDeniedBefore || ['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(ncrStUpper) || legacyDeniedNcr));
+            const currentNameFee = isNameResub ? 10 : 50;
+            const hasPendingName = ncrStUpper === 'PENDIENTE';
+            const hasRejectedName = (ncrStUpper === 'RECHAZADO' || ncrStUpper === 'DENEGADO');
+            const pendingPaidFee = Number(ncrObj?.lastFeePaid ?? ncrObj?.feePaid ?? 50);
             const nameChangeCardInner = `
                 <div class="flex flex-col gap-3">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 mb-1.5 flex-wrap">
                             <span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">REGISTRO MERCANTIL</span>
-                            <span class="text-xs text-slate-400 font-mono">Tasa Mercantil: 50 €v</span>
+                            <span class="text-xs text-slate-400 font-mono">Tasa Mercantil: ${currentNameFee} €v${isNameResub ? ' (subsanación)' : ''}</span>
                         </div>
                         <h3 class="font-orbitron text-amber-400 text-sm sm:text-base uppercase tracking-tight font-black">
                             🏛️ Modificación Estatutaria // Cambio de Razón Social
                         </h3>
                         <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                            Razón Social Actual: <strong class="text-white">${this.escapeHTML(co.name)}</strong>. La tramitación de rebranding devenga una tasa mercantil de 50 €v en el Libro Mayor y se formaliza mediante la plantilla oficial en Google Drive.
+                            Razón Social Actual: <strong class="text-white">${this.escapeHTML(co.name)}</strong>. Tramitar un cambio de nombre cuesta <strong>${currentNameFee} €v</strong>. Si retiras la solicitud mientras sigue pendiente se reembolsa; si Coordinación la deniega no se reembolsa y volver a presentarla cuesta <strong>10 €v</strong>.
                         </p>
                     </div>
                     <div class="w-full pt-2 border-t border-slate-800/80">
@@ -186,14 +192,14 @@ Object.assign(ui, {
                             ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">⏳ Solicitud de Modificación en Tramitación</button>`
                             : ((this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                                 ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-800 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
-                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🏛️ Modificación Estatutaria (-50 €v) ]</button>`)}
+                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🏛️ ${isNameResub ? 'Subsanar Modificación Estatutaria (-10 €v)' : 'Modificación Estatutaria (-50 €v)'} ]</button>`)}
                     </div>
                 </div>
                 ${hasPendingName ? `
                     <div class="mt-3 p-3 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col gap-2.5">
                         <div class="min-w-0">
                             <span class="text-xs font-bold text-amber-400 uppercase tracking-wide block">⏳ Solicitud de Modificación Estatutaria en Tramitación</span>
-                            <p class="text-[11px] text-slate-300 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.reason || 'Rebranding')}</em>. Tasa de 50 €v abonada. Pendiente de dictamen y asignación de nombre oficial por Coordinación Docente.</p>
+                            <p class="text-[11px] text-slate-300 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.reason || 'Rebranding')}</em>. Tasa de ${pendingPaidFee.toFixed(2)} €v abonada (reembolsable si la retiras antes de que Coordinación la resuelva).</p>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2">
                             ${(() => {
@@ -209,6 +215,7 @@ Object.assign(ui, {
                         <div class="min-w-0">
                             <span class="text-xs font-bold text-red-400 uppercase tracking-wide block">❌ Modificación Estatutaria Denegada por Coordinación</span>
                             <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Dictamen: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.rejectionReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios del Registro Mercantil.')}</em></p>
+                            <p class="text-[11px] text-amber-300 font-sans mt-1">La tasa abonada no es reembolsable tras denegación. Puedes presentar una nueva solicitud subsanada abonando la tasa reducida de <strong>10 €v</strong>.</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             ${(() => { const safeRetNameUrl = (co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? this.sanitizeDriveUrl(co.nameChangeRequest.returnDriveUrl) : ''; return safeRetNameUrl ? `<a href="${safeRetNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Dictamen ↗</span></a>` : ''; })()}
@@ -225,7 +232,7 @@ Object.assign(ui, {
             nameChangeHtml = (!hasPendingName && !hasRejectedName) ? `
             <details class="terminal-border bg-mars-card/85 border border-amber-500/30 rounded overflow-hidden">
                 <summary class="min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 cursor-pointer text-xs font-mono text-amber-300 hover:text-white select-none">
-                    <span>🏛️ Modificación Estatutaria // Cambio de Razón Social (-50 €v)</span>
+                    <span>🏛️ Modificación Estatutaria // Cambio de Razón Social (-${currentNameFee} €v)</span>
                     <span class="text-slate-400 shrink-0">▼ Abrir</span>
                 </summary>
                 <div class="p-4 pt-2 border-t border-slate-800">${nameChangeCardInner}</div>
@@ -271,7 +278,13 @@ Object.assign(ui, {
 
         const sanctionsListHtml = hasSanctions ? `
             <div class="space-y-3">
-                ${co.sanctions.map(s => `
+                ${co.sanctions.map(s => {
+                    const absAmt = Math.abs(Number(s.amount || 0));
+                    const igePenPts = absAmt >= 200 ? 6 : (absAmt >= 100 ? 3 : 1);
+                    const gPen = Number(s.gradePenalty || 0);
+                    const hasGradePen = Number.isFinite(gPen) && gPen < 0;
+                    const strikeCls = s.revoked ? 'line-through text-slate-400' : '';
+                    return `
                     <div class="p-3.5 ${s.revoked ? 'bg-slate-900/50 border-slate-700 opacity-70' : 'bg-red-950/20 border-red-500/40'} border rounded-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2 flex-wrap mb-1">
@@ -282,13 +295,17 @@ Object.assign(ui, {
                             </div>
                             <h4 class="text-xs font-bold text-white uppercase">${this.escapeHTML(s.article || 'Infracción Disciplinaria')}</h4>
                             <p class="text-xs text-slate-300 mt-1 italic bg-black/40 p-2 border-l-2 border-red-500/70">"${this.escapeHTML(s.reason || 'Sin observaciones adicionales del inspector.')}"</p>
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded border ${s.revoked ? 'bg-slate-900 border-slate-700 text-slate-400 line-through' : 'bg-amber-950/60 border-amber-500/50 text-amber-300'}">📉 Liga IGE: -${igePenPts} ${igePenPts === 1 ? 'pt' : 'pts'}</span>
+                                ${hasGradePen ? `<span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded border ${s.revoked ? 'bg-slate-900 border-slate-700 text-slate-400 line-through' : 'bg-rose-950/70 border-rose-500/60 text-rose-200'}">📝 Nota: ${gPen.toFixed(2).replace('.', ',')} pt${s.subject ? ` en ${this.escapeHTML(s.subject)}` : ''}${s.critName ? ` (${this.escapeHTML(s.critName)})` : ''}</span>` : ''}
+                            </div>
                         </div>
                         <div class="shrink-0 text-right sm:text-right w-full sm:w-auto border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
-                            <span class="text-[10px] font-mono uppercase text-red-400 block font-bold">Multa Aplicada</span>
-                            <span class="text-base sm:text-lg font-orbitron font-black text-red-400">${Number(s.amount || 0).toFixed(2)} €v</span>
+                            <span class="text-[10px] font-mono uppercase ${s.revoked ? 'text-slate-400' : 'text-red-400'} block font-bold">${s.revoked ? 'Multa Anulada' : 'Multa Aplicada'}</span>
+                            <span class="text-base sm:text-lg font-orbitron font-black ${s.revoked ? strikeCls : 'text-red-400'}">${Number(s.amount || 0).toFixed(2)} €v</span>
                         </div>
-                    </div>
-                `).join('')}
+                    </div>`;
+                }).join('')}
             </div>
         ` : `
             <div class="p-3.5 bg-emerald-950/20 border border-emerald-500/30 rounded-sm flex items-center gap-3">
@@ -313,7 +330,7 @@ Object.assign(ui, {
                     </summary>
                     <div class="mt-3 space-y-3 text-xs bg-black/60 border border-slate-800 p-3.5 rounded-sm">
                         <p class="text-[11px] text-slate-300 leading-relaxed mb-2">
-                            Marco sancionador oficial de la <strong>Agencia Espacial Escolar (AEE)</strong>. Las sanciones se aplican directamente sobre la tesorería de la empresa y se notifican automáticamente a todo el equipo en cuanto el docente las registra.
+                            Marco sancionador oficial de la <strong>Agencia Espacial Escolar (AEE)</strong>. Las sanciones descuentan saldo de la empresa, restan puntos en la <strong>Liga IGE</strong> (Leve -10 €v = -1 pt · Moderada -100 €v = -3 pts · Grave -200 €v = -6 pts) y, si van ligadas a un entregable, pueden aplicar ajuste en nota (-0,25 a -1,00 pt).
                         </p>
                         <div class="grid grid-cols-1 gap-2.5">
                             ${regulatoryArticlesList.map(art => `
@@ -704,16 +721,21 @@ Object.assign(ui, {
         const rawBalStat = Number(co.balance || 0);
         const curBalStat = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : rawBalStat;
         const committedStat = Math.max(0, Math.round((rawBalStat - curBalStat) * 100) / 100);
-        const lowBalStatBanner = curBalStat < 50
-            ? `<div class="p-2.5 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo libre insuficiente:</strong> Tienes <strong>${curBalStat.toFixed(2)} €v libres</strong>${committedStat > 0 ? ` (${rawBalStat.toFixed(2)} €v en caja − ${committedStat.toFixed(2)} €v comprometidos en pedidos B2C)` : ''} y la tasa mercantil es de <strong>50.00 €v</strong>.</div>`
+        const ncrPrev = co.nameChangeRequest || null;
+        const ncrPrevSt = String(ncrPrev?.status || '').toUpperCase();
+        const legacyDeniedPrev = Boolean(ncrPrev && ncrPrev.hasDeniedBefore === undefined && (ncrPrevSt === 'ARCHIVADO' || Boolean(ncrPrev.rejectReason || ncrPrev.rejectionReason)));
+        const isResubStat = Boolean(ncrPrev && (ncrPrev.hasDeniedBefore || ['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(ncrPrevSt) || legacyDeniedPrev));
+        const feeStat = isResubStat ? 10 : 50;
+        const lowBalStatBanner = curBalStat < feeStat
+            ? `<div class="p-2.5 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo libre insuficiente:</strong> Tienes <strong>${curBalStat.toFixed(2)} €v libres</strong>${committedStat > 0 ? ` (${rawBalStat.toFixed(2)} €v en caja − ${committedStat.toFixed(2)} €v comprometidos en pedidos B2C)` : ''} y la tasa mercantil es de <strong>${feeStat}.00 €v</strong>.</div>`
             : '';
         const html = `
             <div class="space-y-4 font-mono text-xs">
                 ${lowBalStatBanner}
                 <div class="p-3 bg-amber-950/40 border border-amber-500/50 text-slate-200 space-y-1">
-                    <p class="text-amber-400 font-bold uppercase">⚖️ Efecto Jurídico y Económico Inmediato:</p>
+                    <p class="text-amber-400 font-bold uppercase">⚖️ Efecto Económico del Trámite:</p>
                     <p class="font-sans text-[11px] leading-relaxed">
-                        El cambio de denominación social constituye una modificación estatutaria formal ante el Registro Mercantil. El devengo de la tasa mercantil es de <strong>50 €v</strong> y se formaliza mediante la plantilla oficial en Google Docs sin campos de texto libre.
+                        El cambio de nombre se formaliza con la plantilla oficial en Google Docs. La tasa actual es de <strong>${feeStat} €v</strong>: si retiras la solicitud mientras sigue pendiente se te devuelve íntegra en cuenta; si Coordinación la deniega no es reembolsable y volver a presentar costará <strong>10 €v</strong>.
                     </p>
                 </div>
                 <div>
@@ -743,12 +765,12 @@ Object.assign(ui, {
                     })()}
                 </div>
                 <div class="p-2.5 bg-black/60 border border-slate-800 flex justify-between items-center text-xs">
-                    <span class="text-slate-300">Tasa Registro Mercantil:</span>
-                    <span class="text-amber-400 font-bold font-orbitron">-50.00 €v</span>
+                    <span class="text-slate-300">Tasa Registro Mercantil${isResubStat ? ' (Subsanación)' : ''}:</span>
+                    <span class="text-amber-400 font-bold font-orbitron">-${feeStat}.00 €v</span>
                 </div>
             </div>
         `;
-        const actions = `<button type="button" ${curBalStat < 50 ? 'disabled' : ''} onclick="ui.executeStatutoryNameChange()" class="min-h-[44px] w-full sm:w-auto ${curBalStat < 50 ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-amber-400 text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalStat < 50 ? '🔒 Saldo insuficiente (< 50 €v)' : '[ Tramitar Modificación y Abonar 50 €v ]'}</button>`;
+        const actions = `<button type="button" ${curBalStat < feeStat ? 'disabled' : ''} onclick="ui.executeStatutoryNameChange()" class="min-h-[44px] w-full sm:w-auto ${curBalStat < feeStat ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-amber-400 text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalStat < feeStat ? `🔒 Saldo insuficiente (< ${feeStat} €v)` : `[ Tramitar Modificación y Abonar ${feeStat} €v ]`}</button>`;
         this.showModal("Modificación Estatutaria de Denominación Social", html, actions);
     },
 
@@ -778,9 +800,14 @@ Object.assign(ui, {
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
+        const ncrPrevExec = co.nameChangeRequest || null;
+        const ncrPrevExecSt = String(ncrPrevExec?.status || '').toUpperCase();
+        const legacyDeniedExec = Boolean(ncrPrevExec && ncrPrevExec.hasDeniedBefore === undefined && (ncrPrevExecSt === 'ARCHIVADO' || Boolean(ncrPrevExec.rejectReason || ncrPrevExec.rejectionReason)));
+        const isResubExec = Boolean(ncrPrevExec && (ncrPrevExec.hasDeniedBefore || ['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(ncrPrevExecSt) || legacyDeniedExec));
+        const feeExec = isResubExec ? 10 : 50;
         const freeBalStat = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-        if (Number(co.balance || 0) < 50 || freeBalStat < 50) {
-            return this.notify(`Saldo libre insuficiente (${freeBalStat.toFixed(2)} €v libres): se requieren 50 €v de tesorería para abonar la tasa mercantil de modificación estatutaria.`, "error");
+        if (Number(co.balance || 0) < feeExec || freeBalStat < feeExec) {
+            return this.notify(`Saldo libre insuficiente (${freeBalStat.toFixed(2)} €v libres): se requieren ${feeExec} €v de tesorería para abonar la tasa mercantil de modificación estatutaria.`, "error");
         }
 
         const res = await state.executeAction('REQUEST_NAME_CHANGE', {
@@ -790,7 +817,7 @@ Object.assign(ui, {
         });
         if (res && res.ok) {
             this.closeModal();
-            this.notify(`✅ Solicitud de Modificación Estatutaria tramitada con éxito. Tasa mercantil de 50 €v devengada y remitida al Registro Mercantil (Coordinación).`, "success");
+            this.notify(`✅ Solicitud tramitada con éxito. Tasa mercantil de ${feeExec} €v abonada y remitida al Registro Mercantil (Coordinación).`, "success");
             this.updateHUD();
             this.render();
         } else {
@@ -933,10 +960,11 @@ Object.assign(ui, {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.nameChangeRequest || co.nameChangeRequest.status !== 'PENDIENTE') return;
+        const refundPreview = Number(co.nameChangeRequest.lastFeePaid ?? (co.nameChangeRequest.hasDeniedBefore ? 10 : (co.nameChangeRequest.feePaid ?? 50)));
 
         ui.confirmHUD(
-            "Cancelar Solicitud de Nombre",
-            "¿Deseas retirar la solicitud de cambio de denominación social enviada al Registro Mercantil?",
+            "Retirar Solicitud de Nombre",
+            `¿Deseas retirar la solicitud pendiente? Se reembolsarán en tu cuenta los ${refundPreview.toFixed(2)} €v abonados en este envío.`,
             async () => {
                 if (this.acquireActionLock && !this.acquireActionLock('cancel-name-' + state.user.coId, 1500)) return;
                 const res = await state.executeAction('CANCEL_NAME_CHANGE', {
@@ -944,13 +972,14 @@ Object.assign(ui, {
                     mode: 'CANCEL'
                 });
                 if (res && res.ok) {
+                    this.updateHUD();
                     this.render();
-                    this.notify("Solicitud de cambio de nombre cancelada.", "info");
+                    this.notify(`✅ Solicitud retirada y tasa (+${refundPreview.toFixed(2)} €v) reembolsada en el Libro Mayor.`, "success");
                 } else {
                     this.notify(`❌ ${res?.error || 'No se pudo cancelar la solicitud.'}`, "error");
                 }
             },
-            "Retirar Solicitud",
+            "Retirar y Reembolsar",
             true
         );
     },
@@ -1025,10 +1054,8 @@ Object.assign(ui, {
         const dept = elDept.value;
         const reason = this.cleanInput(elReason.value);
         if (!dept || !reason) return this.notify("Debes seleccionar un departamento y el motivo tipificado.", "warning");
-        const coCur = state.data?.companies?.[state.user.coId];
-        const linkedAuxDept = (String(state.user.role || '').toUpperCase() === 'AUXILIAR') ? String(coCur?.auxRoleDept || '').toUpperCase() : '';
-        if (dept === String(state.user.role || '').toUpperCase() || (linkedAuxDept && dept === linkedAuxDept)) {
-            return this.notify("No puedes reportarte a ti mismo ni a tu departamento vinculado.", "warning");
+        if (dept === String(state.user.role || '').toUpperCase()) {
+            return this.notify("No puedes reportarte a ti mismo.", "warning");
         }
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el expediente HR (DOC_2)' })
@@ -1140,14 +1167,14 @@ Object.assign(ui, {
             return this.notify("❌ No se pudo registrar la moción en el servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
         }
 
-        ui.pushNotification(state.user.coId, 'CEO', `Nueva moción propuesta por ${authorLabel}.`, 'info', { view: 'resolutions' });
+        ui.pushNotification(state.user.coId, 'ALL', `🗳️ Nueva moción en Asamblea propuesta por ${authorLabel}: "${title}". Entra con tu PIN para votar.`, 'info', { view: 'resolutions' });
         state.save();
         this.closeModal(); 
         this.notify("Moción registrada en la Asamblea.", "success");
         this.render();
     },
 
-    async voteMotion(id, vote) {
+    async voteMotion(id, vote, skipConfirm = false) {
         if (!state.user) return;
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -1160,6 +1187,17 @@ Object.assign(ui, {
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
+            if (!skipConfirm && typeof this.confirmHUD === 'function') {
+                const voteLabelMap = { A_FAVOR: '✓ A FAVOR', EN_CONTRA: '✗ EN CONTRA', NO_ESTOY_SEGURO: '? NO ESTOY SEGURO' };
+                const roleName = this.getDeptDisplayName ? this.getDeptDisplayName(state.user.role) : state.user.role;
+                return this.confirmHUD(
+                    "Confirmar Voto en Asamblea",
+                    `Vas a votar ${voteLabelMap[vote] || vote} como ${roleName} en "${m.title || 'esta moción'}". Tu voto es definitivo y no podrá modificarse.`,
+                    () => this.voteMotion(id, vote, true),
+                    "Confirmar Voto",
+                    false
+                );
+            }
             if (this.acquireActionLock && !this.acquireActionLock('vote-motion-' + id, 1200)) return;
             const prevVotes = { ...(m.votes || {}) };
             const prevUpd = m.updatedAt;
@@ -1208,6 +1246,9 @@ Object.assign(ui, {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
             const votes = Object.values(m.votes || {});
             const total = Object.keys(m.votes || {}).length;
+            if (total === 0) {
+                return this.notify("⚠️ No se puede cerrar una votación sin ningún voto emitido.", "warning");
+            }
             const hasActiveAux = Boolean(co.auxRoleDept || co.auxRoleRequest?.status === 'APROBADO' || (co.roles && co.roles.AUXILIAR));
             const totalRoles = hasActiveAux ? 6 : 5;
             const y = votes.filter(v => v === 'A_FAVOR' || v === 'A FAVOR').length;
@@ -1246,7 +1287,7 @@ Object.assign(ui, {
                 return this.notify("❌ No se pudo sincronizar el cierre de votación con el servidor. Inténtalo de nuevo.", "error");
             }
 
-            ui.pushNotification(state.user.coId, m.authorRole, `Tu moción ha sido ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
+            ui.pushNotification(state.user.coId, 'ALL', `🗳️ Moción "${m.title || 'Asamblea'}" cerrada: ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
             state.save(state.user.coId);
             this.notify(`✅ Votación cerrada: ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'info');
             this.render();
@@ -1256,6 +1297,11 @@ Object.assign(ui, {
     promptTieBreaker(id) {
         if (!state.user || state.user.role !== 'CEO') {
             return this.notify("⚖️ Empate técnico: solo el CEO titular puede ejercer el voto de calidad para desempatar.", "warning");
+        }
+        const co = state.data.companies?.[state.user.coId];
+        const m = co?.votingMotions?.find(x => x.id === id);
+        if (!m || Object.keys(m.votes || {}).length === 0) {
+            return this.notify("⚠️ No se puede cerrar una votación sin ningún voto emitido.", "warning");
         }
         const html = `
             <p class="text-xs text-slate-200 mb-4">La votación ha resultado en empate. Como CEO titular, debes ejercer tu voto de calidad para desempatar.</p>
@@ -1278,6 +1324,9 @@ Object.assign(ui, {
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
+            if (Object.keys(m.votes || {}).length === 0) {
+                return this.notify("⚠️ No se puede cerrar una votación sin ningún voto emitido.", "warning");
+            }
             if (this.acquireActionLock && !this.acquireActionLock('tiebreak-motion-' + id, 1500)) return;
             const prevState = { result: m.result, status: m.status, updatedAt: m.updatedAt, coUpdatedAt: co.updatedAt };
             const nowTs = Date.now();
@@ -1297,7 +1346,7 @@ Object.assign(ui, {
                 return this.notify("❌ No se pudo sincronizar el voto de calidad con el servidor. Inténtalo de nuevo.", "error");
             }
 
-            ui.pushNotification(state.user.coId, m.authorRole, `Tu moción ha sido ${m.result} (Voto de Calidad).`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
+            ui.pushNotification(state.user.coId, 'ALL', `🗳️ Moción "${m.title || 'Asamblea'}" cerrada por voto de calidad: ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'error', { view: 'resolutions' });
             state.save(state.user.coId);
             this.closeModal();
             this.notify(`✅ Votación cerrada por voto de calidad: ${m.result}.`, m.result === 'APROBADA' ? 'success' : 'info');
@@ -1392,9 +1441,10 @@ Object.assign(ui, {
                 if (actStatus === 'PENDIENTE_CEO') {
                     statusBadge = `<span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[⏳ PENDIENTE DE APROBACIÓN CEO]</span>`;
                 } else if (actStatus === 'APROBADO_DOCENTE') {
-                    statusBadge = `<span class="bg-mars-green/25 text-mars-green border border-mars-green px-2 py-0.5 text-xs font-black uppercase tracking-wider">[📰 APROBADA POR COORDINACIÓN]</span>`;
+                    const gradedByLbl = act.gradedBy ? ` (${this.escapeHTML(act.gradedBy)})` : '';
+                    statusBadge = `<span class="bg-mars-green/25 text-mars-green border border-mars-green px-2 py-0.5 text-xs font-black uppercase tracking-wider">[✅ APROBADA POR CLAUSTRO${gradedByLbl}]</span>`;
                 } else if (actStatus === 'VALIDADO_CEO') {
-                    statusBadge = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/60 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[⏳ VISADA CEO · PENDIENTE COORDINACIÓN]</span>`;
+                    statusBadge = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/60 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[⏳ VISADA CEO · PENDIENTE EVALUACIÓN DOCENTE]</span>`;
                 } else if (actStatus === 'RECHAZADO_CEO') {
                     statusBadge = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[❌ DEVUELTA POR CEO]</span>`;
                 }
@@ -1424,7 +1474,7 @@ Object.assign(ui, {
 
                 return `
                 <div class="bg-slate-900/90 border border-slate-800 p-3 text-xs flex flex-col gap-2">
-                    ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Docente Liderazgo'], actStatus === 'APROBADO_DOCENTE' ? 3 : (actStatus === 'VALIDADO_CEO' ? 2 : (actStatus === 'PENDIENTE_CEO' ? 1 : 0)))}
+                    ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Evaluación Docente'], actStatus === 'APROBADO_DOCENTE' ? 3 : (actStatus === 'VALIDADO_CEO' ? 2 : (actStatus === 'PENDIENTE_CEO' ? 1 : 0)))}
                     <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-2">
                     <div class="overflow-hidden min-w-0 space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
@@ -1750,7 +1800,8 @@ Object.assign(ui, {
                             let sSum = 0, sCnt = 0;
                             (co.marketingCampaigns || []).forEach(mc => {
                                 (mc.executedActions || []).forEach(a => {
-                                    if (a && a.teacherScore !== undefined && a.teacherScore !== null && Number.isFinite(Number(a.teacherScore))) {
+                                    const aSt = String(a?.status || 'VALIDADO_CEO').toUpperCase();
+                                    if (a && ['VALIDADO_CEO', 'APROBADO_DOCENTE'].includes(aSt) && a.teacherScore !== undefined && a.teacherScore !== null && Number.isFinite(Number(a.teacherScore))) {
                                         sSum += Math.max(0, Math.min(10, Number(a.teacherScore)));
                                         sCnt++;
                                     }
@@ -1771,11 +1822,18 @@ Object.assign(ui, {
                             readsPts = Math.round(2.5 * Math.min(1, rdCnt / 10) * 10) / 10;
                             totBrandPts = Math.round((rawAct + rawPress + rawReads + idPts) * 10) / 10;
                         }
+                        const canShowBrandCardBtn = Boolean(
+                            state.user?.admin ||
+                            state.user?.isCoordinator ||
+                            ((typeof gamification !== 'undefined' && gamification.isFeatureEnabled) &&
+                                (gamification.isFeatureEnabled('cards', state.data?.config, co, co.id || state.user?.coId) ||
+                                 gamification.isFeatureEnabled('medals', state.data?.config, co, co.id || state.user?.coId)))
+                        );
                         return `
                         <div class="bg-slate-950/90 border border-mars-cyan/35 p-3 mb-3 rounded space-y-2 text-xs">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="font-mono font-bold text-mars-cyan uppercase">⭐ Bloque Marca del IGE: ${totBrandPts.toFixed(1)} / 15 pts</span>
-                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>
+                                ${canShowBrandCardBtn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>` : ''}
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px]">
                                 <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Acciones</span><strong class="text-mars-yellow">${actPts.toFixed(1)} / 7</strong></div>

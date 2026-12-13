@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.09
+// Versión: v2.1.10
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -4210,7 +4210,7 @@ try {
                     $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
                 }
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
-                $needCardMetrics = $isCoordReader || ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
+                $needCardMetrics = $isCoordReader || ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off' || $ffRaw['medals'] !== 'off');
                 $allCardMetrics = $needCardMetrics ? computeAllCardMetricsServer($pdo, $decoded) : [];
                 if ($isVipReader) {
                     $rawVipNews = is_array($decoded['news'] ?? null) ? $decoded['news'] : (is_array($decoded['officialNews'] ?? null) ? $decoded['officialNews'] : []);
@@ -4503,7 +4503,9 @@ try {
                         }));
                     }
                     if ($viewerCoArr !== null && isset($sanitized['companies'][$studentReaderCoId]) && is_array($sanitized['companies'][$studentReaderCoId])) {
-                        $ownCardsOn = isFeatureEnabledServer('cards', $decoded, $viewerCoArr, $studentReaderCoId) || isFeatureEnabledServer('league', $decoded, $viewerCoArr, $studentReaderCoId);
+                        $ownCardsOn = isFeatureEnabledServer('cards', $decoded, $viewerCoArr, $studentReaderCoId)
+                            || isFeatureEnabledServer('league', $decoded, $viewerCoArr, $studentReaderCoId)
+                            || isFeatureEnabledServer('medals', $decoded, $viewerCoArr, $studentReaderCoId);
                         if ($ownCardsOn && isset($allCardMetrics[$studentReaderCoId]['private'])) {
                             $sanitized['companies'][$studentReaderCoId]['cardMetrics'] = $allCardMetrics[$studentReaderCoId]['private'];
                         }
@@ -4521,7 +4523,10 @@ try {
                     foreach ($sanitized['companies'] as $tCid => &$tCo) {
                         if (!is_array($tCo)) continue;
                         $origCo = is_array($decoded['companies'][$tCid] ?? null) ? $decoded['companies'][$tCid] : $tCo;
-                        $tCardsOn = $isCoordReader || isFeatureEnabledServer('cards', $decoded, $origCo, (string)$tCid) || isFeatureEnabledServer('league', $decoded, $origCo, (string)$tCid);
+                        $tCardsOn = $isCoordReader
+                            || isFeatureEnabledServer('cards', $decoded, $origCo, (string)$tCid)
+                            || isFeatureEnabledServer('league', $decoded, $origCo, (string)$tCid)
+                            || isFeatureEnabledServer('medals', $decoded, $origCo, (string)$tCid);
                         if ($tCardsOn && isset($allCardMetrics[(string)$tCid]['private'])) {
                             $tCo['cardMetrics'] = $allCardMetrics[(string)$tCid]['private'];
                             if ($isCoordReader && isset($allCardMetrics[(string)$tCid]['coordBreakdown'])) {
@@ -5499,7 +5504,7 @@ try {
                             'contracts', 'name', 'previousNames', 'nameUpdatedAt',
                             'logo', 'logoUpdatedAt', 'slogan', 'brandStatus', 'brandUpdatedAt', 'mission', 'valueProposition',
                             'cart', 'cartUpdatedAt', 'bom', 'bomUpdatedAt',
-                            'realCosts', 'loginStats', 'ledger', 'balance', 'launchLicense', 'marketingCampaigns', 'executiveResolutions'
+                            'realCosts', 'loginStats', 'ledger', 'balance', 'launchLicense', 'marketingCampaigns', 'executiveResolutions', 'inactivityReports'
                         ] as $docField) {
                             if (array_key_exists($docField, $otherCo)) {
                                 $incCo[$docField] = $otherCo[$docField];
@@ -5783,24 +5788,12 @@ try {
                             }
                         }
 
-                        // Proteger nameChangeRequest (DOC_1), brandApproval (DOC_11) y specialItemRequests (DOC_13) frente a auto-aprobación
+                        // Proteger nameChangeRequest (DOC_1) con el estado autoritativo de servidor (acciones atómicas)
                         $srvNcr = (isset($otherCo['nameChangeRequest']) && is_array($otherCo['nameChangeRequest'])) ? $otherCo['nameChangeRequest'] : null;
-                        if (isset($incCo['nameChangeRequest']) && is_array($incCo['nameChangeRequest'])) {
-                            $getNcrTs = function ($r) {
-                                return is_array($r) ? max((int)($r['resolvedAt'] ?? 0), (int)($r['updatedAt'] ?? 0), (int)($r['requestedAt'] ?? 0), (int)($r['rejectedAt'] ?? 0), (int)($r['dismissedAt'] ?? 0)) : 0;
-                            };
-                            $lNcrSt = (string)($incCo['nameChangeRequest']['status'] ?? '');
-                            $sNcrSt = $srvNcr ? (string)($srvNcr['status'] ?? '') : '';
-                            if ($srvNcr && $sNcrSt === 'APROBADO') {
-                                $incCo['nameChangeRequest'] = $srvNcr;
-                            } elseif (in_array($lNcrSt, ['APROBADO', 'APROBADA', 'RECHAZADO', 'DENEGADA'], true) && $lNcrSt !== $sNcrSt) {
-                                if ($srvNcr !== null) $incCo['nameChangeRequest'] = $srvNcr;
-                                else unset($incCo['nameChangeRequest']);
-                            } elseif ($srvNcr && $getNcrTs($srvNcr) > $getNcrTs($incCo['nameChangeRequest'])) {
-                                $incCo['nameChangeRequest'] = $srvNcr;
-                            }
-                        } elseif ($srvNcr !== null) {
+                        if ($srvNcr !== null) {
                             $incCo['nameChangeRequest'] = $srvNcr;
+                        } else {
+                            unset($incCo['nameChangeRequest']);
                         }
 
                         $srvBrandApp = (isset($otherCo['brandApproval']) && is_array($otherCo['brandApproval'])) ? $otherCo['brandApproval'] : null;
@@ -5819,24 +5812,7 @@ try {
                             $incCo['brandApproval'] = $srvBrandApp;
                         }
 
-                        // Proteger Buzón HR (DOC_2) resuelto por docente y Solicitudes I+D (DOC_13)
-                        if (isset($otherCo['inactivityReports']) && is_array($otherCo['inactivityReports'])) {
-                            $hrMap = [];
-                            foreach (($incCo['inactivityReports'] ?? []) as $h) {
-                                if (is_array($h) && !empty($h['id'])) $hrMap[(string)$h['id']] = $h;
-                            }
-                            $getHrTs = function ($h) {
-                                return max((int)($h['resolvedAt'] ?? 0), (int)($h['updatedAt'] ?? 0), (int)($h['warnedAt'] ?? 0), (int)($h['timestamp'] ?? 0));
-                            };
-                            foreach ($otherCo['inactivityReports'] as $sH) {
-                                if (!is_array($sH) || empty($sH['id'])) continue;
-                                $hid = (string)$sH['id'];
-                                if (!isset($hrMap[$hid]) || $getHrTs($sH) >= $getHrTs($hrMap[$hid])) {
-                                    $hrMap[$hid] = $sH;
-                                }
-                            }
-                            $incCo['inactivityReports'] = array_values($hrMap);
-                        }
+                        // Proteger Solicitudes I+D (DOC_13)
                         $spMap = [];
                         $srvSpById = [];
                         foreach (($otherCo['specialItemRequests'] ?? []) as $sSp) {
@@ -5926,7 +5902,7 @@ try {
                                     if ($vVal === 'A_FAVOR') $y++;
                                     elseif ($vVal === 'EN_CONTRA') $n++;
                                 }
-                                if (($im['status'] ?? '') === 'CERRADA') {
+                                if (($im['status'] ?? '') === 'CERRADA' && count($mergedVotes) > 0) {
                                     if ($y === $n) {
                                         if ($stuRawRole === 'CEO' && in_array($im['result'] ?? '', ['APROBADA', 'RECHAZADA'], true)) {
                                             $smMatch['status'] = 'CERRADA';
@@ -5940,16 +5916,51 @@ try {
                                 $smMatch['updatedAt'] = max((int)($smMatch['updatedAt'] ?? 0), (int)($im['updatedAt'] ?? 0));
                                 $motMap[$mid] = $smMatch;
                             } else {
-                                $newMot = $im;
-                                $newMot['status'] = 'ABIERTA';
-                                unset($newMot['result']);
+                                $motDriveUrl = trim((string)($im['driveUrl'] ?? ''));
+                                if ($motDriveUrl === '' || !isValidDriveUrlServer($motDriveUrl)) continue;
+                                $allowedMotionTypesServer = [
+                                    'DISCREPANCIA_DEPT' => '[DISCREPANCIA] Discrepancia de criterio entre departamentos',
+                                    'CONSULTA_EQUIPO' => '[CONSULTA] Consulta general al equipo para toma de decisión',
+                                    'PROPUESTA_ALTERNATIVA' => '[ALTERNATIVA] Propuesta alternativa de diseño, presupuesto o enfoque',
+                                    'MODIFICAR_HOJA_RUTA' => '[HOJA DE RUTA] Modificación de la hoja de ruta o plazos internos',
+                                    'IDEA_DEBATIR' => '[IDEA A DEBATIR] Nueva propuesta o mejora para debatir en asamblea',
+                                    'REPARTO_TAREAS' => '[ORGANIZACIÓN] Reajuste o apoyo en el reparto de tareas interdepartamentales',
+                                    'SOLICITUD_MEDIACION' => '[MEDIACIÓN] Solicitud de orientación o mediación al equipo docente',
+                                    'CESE_RELEVO' => '[CESE/RELEVO] Cese o redistribución de rol por inactividad',
+                                    'REORGANIZACION_PINS' => '[REORGANIZACIÓN] Reestructuración de cargos y PINs',
+                                    'PACTO_SOCIOS' => '[CONVIVENCIA] Vulneración del Pacto de Socios',
+                                    'MEDIACION_DOCENTE' => '[MEDIACIÓN] Solicitud formal de mediación docente',
+                                    'AUDITORIA_FINANZAS' => '[AUDITORÍA] Petición de intervención a Tesorería',
+                                    'REPARTO_TRABAJO' => '[REPARTO] Reasignación urgente de cargas de trabajo',
+                                    'JUNTA_GENERAL' => '[EXTRAORDINARIA] Convocatoria de Junta General de Socios'
+                                ];
+                                $mTypeKey = strtoupper(trim((string)($im['motionTypeId'] ?? '')));
+                                $mRawTitle = trim((string)($im['title'] ?? ''));
+                                if (isset($allowedMotionTypesServer[$mTypeKey])) {
+                                    $canonTitle = $allowedMotionTypesServer[$mTypeKey];
+                                } else {
+                                    $foundKey = array_search($mRawTitle, $allowedMotionTypesServer, true);
+                                    if ($foundKey === false) continue;
+                                    $mTypeKey = (string)$foundKey;
+                                    $canonTitle = $allowedMotionTypesServer[$mTypeKey];
+                                }
                                 $cleanVotes = [];
                                 $iVotesNew = is_array($im['votes'] ?? null) ? $im['votes'] : [];
                                 if ($stuRawRole !== '' && isset($iVotesNew[$stuRawRole]) && in_array($iVotesNew[$stuRawRole], ['A_FAVOR', 'EN_CONTRA', 'NO_ESTOY_SEGURO'], true)) {
                                     $cleanVotes[$stuRawRole] = $iVotesNew[$stuRawRole];
                                 }
-                                $newMot['votes'] = $cleanVotes;
-                                $motMap[$mid] = $newMot;
+                                $motMap[$mid] = [
+                                    'id' => $mid,
+                                    'title' => $canonTitle,
+                                    'motionTypeId' => $mTypeKey,
+                                    'driveUrl' => $motDriveUrl,
+                                    'authorRole' => $stuEffRole,
+                                    'submittedBy' => $stuRawRole,
+                                    'date' => substr(trim((string)($im['date'] ?? date('d/m/Y, H:i:s'))), 0, 40),
+                                    'status' => 'ABIERTA',
+                                    'votes' => $cleanVotes,
+                                    'updatedAt' => (int)($im['updatedAt'] ?? $srvNowStudentMs)
+                                ];
                             }
                         }
                         $incCo['votingMotions'] = array_values($motMap);
@@ -11799,7 +11810,7 @@ try {
 
             case 'GRADE_MKT_ACTION':
                 $actorUpper = strtoupper(trim((string)($auth['role'] ?? '')));
-                $canGradeMkt = $isCoord || in_array($actorUpper, ['LEN', 'LYE', 'DOCENTE'], true);
+                $canGradeMkt = $isCoord || in_array($actorUpper, ['LEN', 'LYE'], true);
                 if (!$canGradeMkt) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
@@ -11808,7 +11819,7 @@ try {
                 }
                 $campIdM = trim((string)($inner['campId'] ?? ''));
                 $actIdM = trim((string)($inner['actId'] ?? ''));
-                $approveM = $isCoord && !empty($inner['approve']);
+                $approveM = $canGradeMkt && !empty($inner['approve']);
                 $hasExplicitScore = isset($inner['score']) && is_numeric($inner['score']);
                 $rawScore = $hasExplicitScore ? (int)$inner['score'] : 6;
                 if (!in_array($rawScore, [4, 6, 8, 10], true)) {
@@ -11827,10 +11838,19 @@ try {
                         if (!is_array($actRef)) continue;
                         if ((string)($actRef['id'] ?? '') !== $actIdM) continue;
                         $foundMkt = true;
+                        $curActSt = strtoupper(trim((string)($actRef['status'] ?? 'VALIDADO_CEO')));
+                        if (!in_array($curActSt, ['VALIDADO_CEO', 'APROBADO_DOCENTE'], true)) {
+                            unset($actRef, $mcRef);
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'MKT_ACTION_NOT_VALIDATED_BY_CEO', 'message' => 'La acción publicitaria debe ser validada antes por el CEO.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
                         $actTitle = (string)($actRef['title'] ?? 'Acción publicitaria');
                         if ($approveM && ($actRef['status'] ?? '') !== 'APROBADO_DOCENTE') {
                             $actRef['status'] = 'APROBADO_DOCENTE';
                             $actRef['approvedByCoordAt'] = $now;
+                            $actRef['approvedByRole'] = $actorUpper ?: 'DOCENTE';
                         }
                         $existingMktScore = isset($actRef['teacherScore']) && is_numeric($actRef['teacherScore']) ? (int)$actRef['teacherScore'] : null;
                         $finalMktScore = ($approveM && !$hasExplicitScore && $existingMktScore !== null && in_array($existingMktScore, [4, 6, 8, 10], true))
@@ -12551,7 +12571,7 @@ try {
                     echo json_encode(['error' => 'INVALID_REPORTED_DEPT', 'message' => 'Departamento seleccionado no válido.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                if ($reportedDept === strtoupper($rawRole) || $reportedDept === strtoupper($effectiveRole)) {
+                if ($reportedDept === strtoupper($rawRole)) {
                     rollbackQuietly($pdo);
                     http_response_code(400);
                     echo json_encode(['error' => 'CANNOT_REPORT_SELF', 'message' => 'No puedes reportarte a ti mismo.'], JSON_UNESCAPED_UNICODE);
@@ -12892,54 +12912,65 @@ try {
                     echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar el enlace válido de Google Drive de DOC_1.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                $prevNcr = is_array($co['nameChangeRequest'] ?? null) ? $co['nameChangeRequest'] : [];
+                $prevNcrSt = strtoupper(trim((string)($prevNcr['status'] ?? '')));
+                $legacyDeniedStat = !array_key_exists('hasDeniedBefore', $prevNcr) && ($prevNcrSt === 'ARCHIVADO' || !empty($prevNcr['rejectReason']) || !empty($prevNcr['rejectionReason']));
+                $isResubStat = !empty($prevNcr['hasDeniedBefore']) || in_array($prevNcrSt, ['RECHAZADO', 'DENEGADO', 'DENEGADA'], true) || $legacyDeniedStat;
+                $feeStat = $isResubStat ? 10.0 : 50.0;
                 $curBalStat = $calcBalance($co['ledger']);
                 $freeBalStat = round($curBalStat - computeCommittedB2CServer($co), 2);
                 if ($curBalStat <= 0.0) {
-                    rollbackQuietly($pdo);
-                    http_response_code(409);
+                    rollbackQuietly($pdo); http_response_code(409);
                     echo json_encode(['error' => 'BANKRUPT_LOCK', 'message' => 'Empresa en números rojos: recupera liquidez antes de abonar la tasa mercantil.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                if ($curBalStat < 50.0 || $freeBalStat < 50.0) {
-                    rollbackQuietly($pdo);
-                    http_response_code(409);
-                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalStat, 2, '.', '') . ' €v libres): se requieren 50 €v para la tasa mercantil.'], JSON_UNESCAPED_UNICODE);
+                if ($isResubStat ? ($curBalStat < 10.0 || $freeBalStat < 10.0) : ($curBalStat < 50.0 || $freeBalStat < 50.0)) {
+                    rollbackQuietly($pdo); http_response_code(409);
+                    echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalStat, 2, '.', '') . ' €v libres): se requieren ' . number_format($feeStat, 0, '.', '') . ' €v para la tasa mercantil.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-
-                $txStatId = 'TX-STAT-' . $now;
+                $prevResubCountStat = (int)($prevNcr['resubmissionCount'] ?? 0);
+                $prevTotalFeeStat = (float)($prevNcr['feePaid'] ?? 0);
+                $ncrTs = max($now, ((int)($prevNcr['updatedAt'] ?? 0)) + 1);
+                $txStatId = 'TX-STAT-' . $ncrTs . '-' . strtoupper(substr(md5(uniqid('', true)), 0, 5));
                 array_unshift($co['ledger'], [
                     'id' => $txStatId,
                     'tx_id' => $txStatId,
                     'date' => date('d/m/Y, H:i:s'),
-                    'concept' => "Tasa Registro Mercantil — Trámite Modificación Estatutaria (DOC_1: {$reason})",
+                    'concept' => $isResubStat
+                        ? "Tasa Registro Mercantil — Subsanación Modificación Estatutaria (DOC_1: {$reason})"
+                        : "Tasa Registro Mercantil — Trámite Modificación Estatutaria (DOC_1: {$reason})",
                     'dept' => 'REGISTRO_MERCANTIL',
-                    'delta' => -50.0,
-                    'timestamp' => $now,
-                    'updatedAt' => $now,
+                    'delta' => -$feeStat,
+                    'timestamp' => $ncrTs,
+                    'updatedAt' => $ncrTs,
                     'final' => 0
                 ]);
                 $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
 
                 $actorLabel = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;
                 $co['nameChangeRequest'] = [
-                    'id' => 'STAT-' . $now,
+                    'id' => 'STAT-' . $ncrTs,
                     'status' => 'PENDIENTE',
                     'reason' => $reason,
                     'driveUrl' => $driveUrl,
                     'proposedName' => 'Propuesta en Documento Drive',
                     'date' => date('d/m/Y'),
-                    'timestamp' => $now,
-                    'updatedAt' => $now,
-                    'feePaid' => 50,
+                    'timestamp' => $ncrTs,
+                    'updatedAt' => $ncrTs,
+                    'feePaid' => round($prevTotalFeeStat + $feeStat, 2),
+                    'lastFeePaid' => $feeStat,
+                    'hasDeniedBefore' => $isResubStat,
+                    'resubmissionCount' => $isResubStat ? ($prevResubCountStat + 1) : 0,
                     'requestedBy' => $actorLabel,
                     'rejectReason' => null,
                     'rejectionReason' => null
                 ];
+                $feeStatLabel = number_format($feeStat, 0, '.', '');
                 pushCompanyNotificationServer(
                     $co,
                     'ALL',
-                    '🏛️ Modificación Estatutaria: El CEO ha tramitado solicitud de renombramiento en el Registro Mercantil. Tasa de 50 €v abonada.',
+                    "🏛️ Modificación Estatutaria: El CEO ha tramitado solicitud de renombramiento en el Registro Mercantil. Tasa de {$feeStatLabel} €v abonada.",
                     'info',
                     $now,
                     ['view' => 'resolutions']
@@ -12962,7 +12993,20 @@ try {
                 $mode = strtoupper(trim((string)($inner['mode'] ?? 'CANCEL')));
                 $prevNcrTs = (int)($co['nameChangeRequest']['updatedAt'] ?? 0);
                 if ($mode === 'DISMISS') {
+                    if (strtoupper((string)($co['nameChangeRequest']['status'] ?? '')) === 'PENDIENTE') {
+                        rollbackQuietly($pdo);
+                        http_response_code(409);
+                        echo json_encode(['error' => 'STILL_PENDING', 'message' => 'No puedes archivar una solicitud pendiente; retírala primero si deseas cancelar.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $curDismissSt = strtoupper(trim((string)($co['nameChangeRequest']['status'] ?? '')));
+                    $legacyDeniedDismiss = !array_key_exists('hasDeniedBefore', $co['nameChangeRequest']) && ($curDismissSt === 'ARCHIVADO' || !empty($co['nameChangeRequest']['rejectReason']) || !empty($co['nameChangeRequest']['rejectionReason']));
+                    $hadDeniedDismiss = !empty($co['nameChangeRequest']['hasDeniedBefore'])
+                        || in_array($curDismissSt, ['RECHAZADO', 'DENEGADO', 'DENEGADA'], true)
+                        || $legacyDeniedDismiss;
                     $co['nameChangeRequest']['status'] = 'ARCHIVADO';
+                    $co['nameChangeRequest']['hasDeniedBefore'] = $hadDeniedDismiss;
+                    $co['nameChangeRequest']['lastFeePaid'] = 0.0;
                     $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
                 } else {
                     if (strtoupper((string)($co['nameChangeRequest']['status'] ?? '')) !== 'PENDIENTE') {
@@ -12971,9 +13015,45 @@ try {
                         echo json_encode(['error' => 'NOT_PENDING', 'message' => 'La solicitud ya no está pendiente.'], JSON_UNESCAPED_UNICODE);
                         exit;
                     }
+                    $hasPriorDenial = !empty($co['nameChangeRequest']['hasDeniedBefore']) || ((int)($co['nameChangeRequest']['resubmissionCount'] ?? 0) > 0);
+                    $rawLastFee = isset($co['nameChangeRequest']['lastFeePaid'])
+                        ? (float)$co['nameChangeRequest']['lastFeePaid']
+                        : ($hasPriorDenial ? 10.0 : (float)($co['nameChangeRequest']['feePaid'] ?? 50.0));
+                    $refundStat = ($rawLastFee > 0.0) ? round(min($rawLastFee, 50.0), 2) : 0.0;
+                    $ncrCancelTs = max($now, $prevNcrTs + 1);
+                    if ($refundStat > 0.0) {
+                        $txRefId = 'TX-STAT-REF-' . $ncrCancelTs . '-' . strtoupper(substr(md5(uniqid('', true)), 0, 5));
+                        array_unshift($co['ledger'], [
+                            'id' => $txRefId,
+                            'tx_id' => $txRefId,
+                            'date' => date('d/m/Y, H:i:s'),
+                            'concept' => 'Reembolso Registro Mercantil — Retirada de Solicitud Pendiente (DOC_1)',
+                            'dept' => 'REGISTRO_MERCANTIL',
+                            'delta' => $refundStat,
+                            'timestamp' => $ncrCancelTs,
+                            'updatedAt' => $ncrCancelTs,
+                            'final' => 0
+                        ]);
+                        $co['ledger'][0]['final'] = $calcBalance($co['ledger']);
+                    }
                     $co['nameChangeRequest']['status'] = 'CANCELADO';
-                    $co['nameChangeRequest']['resolvedAt'] = $now;
-                    $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
+                    $co['nameChangeRequest']['lastFeePaid'] = 0.0;
+                    $co['nameChangeRequest']['feePaid'] = max(0.0, round(((float)($co['nameChangeRequest']['feePaid'] ?? 0)) - $refundStat, 2));
+                    $co['nameChangeRequest']['hasDeniedBefore'] = $hasPriorDenial;
+                    $co['nameChangeRequest']['refundedAmount'] = $refundStat;
+                    $co['nameChangeRequest']['resolvedAt'] = $ncrCancelTs;
+                    $co['nameChangeRequest']['updatedAt'] = $ncrCancelTs;
+                    if ($refundStat > 0.0) {
+                        $refundLabel = number_format($refundStat, 2, '.', '');
+                        pushCompanyNotificationServer(
+                            $co,
+                            'ALL',
+                            "↩️ Modificación Estatutaria retirada antes de su resolución: reembolso de +{$refundLabel} €v abonado en cuenta.",
+                            'info',
+                            $now,
+                            ['view' => 'resolutions']
+                        );
+                    }
                 }
                 break;
 
@@ -13007,6 +13087,9 @@ try {
                     $co['nameChangeRequest']['status'] = 'APROBADO';
                     $co['nameChangeRequest']['rejectReason'] = null;
                     $co['nameChangeRequest']['rejectionReason'] = null;
+                    $co['nameChangeRequest']['lastFeePaid'] = 0.0;
+                    $co['nameChangeRequest']['hasDeniedBefore'] = false;
+                    $co['nameChangeRequest']['resubmissionCount'] = 0;
                     $co['nameChangeRequest']['resolvedAt'] = $now;
                     $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
                     $co['previousNames'] = is_array($co['previousNames'] ?? null) ? $co['previousNames'] : [];
@@ -13028,12 +13111,14 @@ try {
                     $co['nameChangeRequest']['status'] = 'RECHAZADO';
                     $co['nameChangeRequest']['rejectReason'] = $customReason;
                     $co['nameChangeRequest']['rejectionReason'] = $customReason;
+                    $co['nameChangeRequest']['lastFeePaid'] = 0.0;
+                    $co['nameChangeRequest']['hasDeniedBefore'] = true;
                     $co['nameChangeRequest']['resolvedAt'] = $now;
                     $co['nameChangeRequest']['updatedAt'] = max($now, $prevNcrTs + 1);
                     pushCompanyNotificationServer(
                         $co,
                         'CEO',
-                        "El Registro Mercantil ha RECHAZADO la solicitud de cambio de denominación social. Motivo: {$customReason}",
+                        "El Registro Mercantil ha RECHAZADO la solicitud de cambio de denominación social. Motivo: {$customReason}. La tasa abonada no es reembolsable; volver a presentar costará 10 €v.",
                         'error',
                         $now,
                         ['view' => 'resolutions']

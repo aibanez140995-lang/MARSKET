@@ -733,7 +733,7 @@ Object.assign(ui, {
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-purple-950 text-mars-magenta border border-mars-magenta/40">DEPTO: MARKETING (ACCIÓN ESPECÍFICA)</span>
                                 </div>
-                                ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Docente Liderazgo'], ast === 'APROBADO_DOCENTE' ? 3 : (ast === 'VALIDADO_CEO' ? 2 : (ast === 'PENDIENTE_CEO' ? 1 : 0)))}
+                                ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Evaluación Docente'], ast === 'APROBADO_DOCENTE' ? 3 : (ast === 'VALIDADO_CEO' ? 2 : (ast === 'PENDIENTE_CEO' ? 1 : 0)))}
                                 <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                     <div>
                                         <div class="flex flex-wrap items-center gap-1.5">
@@ -1249,10 +1249,6 @@ Object.assign(ui, {
         if (!offer) return this.notify("Oferta B2B no localizada.", "error");
         if (offer.status !== 'PENDIENTE_FINANZAS') {
             return this.notify("Esta propuesta B2B ya ha sido tramitada.", "warning");
-        }
-        const minCounter = Math.max(0.10, Math.round(0.01 * Math.max(1, Number(offer.qty) || 1) * 100) / 100);
-        if (counterPrice < minCounter) {
-            return this.notify(`El precio sugerido mínimo es de ${minCounter.toFixed(2)} €v.`, "warning");
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-b2bsell-' + offerId, 1500)) return;
 

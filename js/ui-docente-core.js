@@ -896,7 +896,7 @@ Object.assign(ui, {
                 actions.forEach(act => {
                     if (act && (act.status === 'VALIDADO_CEO' || act.status === 'APROBADO_DOCENTE')) {
                         const actUrl = act.url || act.driveUrl || '';
-                        const safeHref = actUrl ? encodeURI(actUrl).replace(/"/g, '&quot;') : '';
+                        const safeHref = actUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(actUrl) : '') : '';
                         const dateFormatted = act.reviewedAt ? new Date(act.reviewedAt).toLocaleDateString() : (act.date || '--');
                         const isApproved = act.status === 'APROBADO_DOCENTE';
                         const curScore = (act.teacherScore !== undefined && act.teacherScore !== null) ? Number(act.teacherScore) : (isApproved ? 6 : null);
@@ -1011,11 +1011,11 @@ Object.assign(ui, {
             coId,
             campId,
             actId,
-            approve: this.isNewsCoordinator ? this.isNewsCoordinator() : false,
+            approve: true,
             score: cleanScore
         });
         if (res && res.success) {
-            this.notify(`⭐ Acción publicitaria valorada con ${cleanScore}/10 pt.`, "success");
+            this.notify(`✅ Acción publicitaria aprobada y valorada con ${cleanScore}/10 pt.`, "success");
             this.render();
         } else {
             this.notify(`⚠️ ${res?.error || 'No se pudo guardar la valoración.'}`, "error");

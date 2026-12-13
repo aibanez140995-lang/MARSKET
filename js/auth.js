@@ -263,6 +263,9 @@ const auth = (function() {
                     if (inputEl) ui.highlightInvalidField(inputCode, inputEl);
                     ui.notify("❌ AUTORIZACIÓN DENEGADA // CREDENCIAL DE MISIÓN NO VÁLIDA.", "error");
                     return false;
+                } else if (res.status === 429) {
+                    ui.notify("⏳ Demasiados intentos fallidos. Espera 5 minutos e inténtalo de nuevo.", "warning");
+                    return false;
                 }
             } catch (e) {}
 
@@ -477,6 +480,7 @@ const auth = (function() {
                 let serverPinStamp = null;
 
                 let teacherNetErr = false;
+                let teacherRateLimited = false;
                 // 1. Verificación en servidor Zero-Trust (con 1 reintento ante micro-corte)
                 for (let attempt = 0; attempt < 2; attempt++) {
                     teacherNetErr = false;
@@ -492,6 +496,9 @@ const auth = (function() {
                             if (json.token) serverToken = json.token;
                             if (json.pinStamp !== undefined && json.pinStamp !== null) serverPinStamp = json.pinStamp;
                             break;
+                        } else if (res.status === 429) {
+                            teacherRateLimited = true;
+                            break;
                         } else if (res.status === 401 || res.status === 403 || res.status === 400) {
                             break;
                         } else {
@@ -506,7 +513,7 @@ const auth = (function() {
                 }
 
                 // 2. Fallback local si el pin estuviera presente en memoria
-                if (!teacherOk) {
+                if (!teacherOk && !teacherRateLimited) {
                     const t = state.data.config?.teachers?.[role];
                     if (t && t.pin === pinAttempt) teacherOk = true;
                 }
@@ -518,6 +525,9 @@ const auth = (function() {
                     } finally {
                         _internalExecutionGuard = false;
                     }
+                } else if (teacherRateLimited) {
+                    ui.notify("⏳ Demasiados intentos fallidos. Espera 5 minutos e inténtalo de nuevo.", "warning");
+                    this.clear();
                 } else if (teacherNetErr) {
                     ui.notify("⚠️ No se pudo conectar con el servidor para comprobar el PIN. Revisa tu conexión e inténtalo de nuevo.", "warning");
                 } else {
@@ -527,6 +537,7 @@ const auth = (function() {
             } else {
                 let studentOk = false;
                 let studentNetErr = false;
+                let studentRateLimited = false;
                 let serverToken = null;
                 let serverAuthStamp = null;
                 const co = state.data.companies[_verifiedCoId];
@@ -548,6 +559,9 @@ const auth = (function() {
                             if (json.token) serverToken = json.token;
                             if (json.authStamp !== undefined && json.authStamp !== null) serverAuthStamp = json.authStamp;
                             break;
+                        } else if (res.status === 429) {
+                            studentRateLimited = true;
+                            break;
                         } else if (res.status === 401 || res.status === 403 || res.status === 400) {
                             break;
                         } else {
@@ -562,10 +576,10 @@ const auth = (function() {
                 }
 
                 // 2. Fallback local si el pin estuviera presente en memoria (o acceso VIP 0000)
-                if (!studentOk && _verifiedCoId === 'vip_reader' && role === 'VIP_READER' && pinAttempt === '0000') {
+                if (!studentOk && !studentRateLimited && _verifiedCoId === 'vip_reader' && role === 'VIP_READER' && pinAttempt === '0000') {
                     studentOk = true;
                     coName = 'Órbita. · Lector VIP';
-                } else if (!studentOk && co) {
+                } else if (!studentOk && !studentRateLimited && co) {
                     const expectedPin = state.getRolePin(co, role);
                     if (expectedPin && expectedPin === pinAttempt) studentOk = true;
                 }
@@ -586,6 +600,9 @@ const auth = (function() {
                     } finally {
                         _internalExecutionGuard = false;
                     }
+                } else if (studentRateLimited) {
+                    ui.notify("⏳ Demasiados intentos fallidos. Espera 5 minutos e inténtalo de nuevo.", "warning");
+                    this.clear();
                 } else if (studentNetErr) {
                     ui.notify("⚠️ No se pudo conectar con el servidor para comprobar el PIN. Revisa tu conexión e inténtalo de nuevo.", "warning");
                 } else {

@@ -353,6 +353,14 @@ const ui = {
                     if (m && m[1]) templateIds.add(m[1]);
                 }
             });
+            const schedMap = state.data?.config?.deliverableSchedule || {};
+            Object.values(schedMap).forEach(entry => {
+                const u = (typeof entry === 'string') ? entry : (entry?.guideDocUrl || entry?.templateUrl || '');
+                if (typeof u === 'string' && u) {
+                    const m = u.match(/\/d\/([a-zA-Z0-9_-]{15,})/) || u.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+                    if (m && m[1]) templateIds.add(m[1]);
+                }
+            });
             if (templateIds.has(docId)) {
                 return {
                     isTemplate: true,
@@ -431,10 +439,13 @@ const ui = {
         const tplCheck = (val && val.includes('google.com') && typeof this.isTemplateDriveUrl === 'function')
             ? this.isTemplateDriveUrl(val)
             : { isTemplate: false };
+        const isFolderUrl = Boolean(val && /google\.com/i.test(val) && /\/folders\/[a-zA-Z0-9_-]+/i.test(val));
 
         if (tplCheck.isTemplate) {
+            inputEl.classList.remove('border-amber-400', 'ring-amber-400');
             inputEl.classList.add('border-rose-500', 'ring-1', 'ring-rose-500');
-            if (!existingWarn && container) {
+            if (existingWarn) existingWarn.remove();
+            if (container) {
                 const warn = document.createElement('p');
                 warn.setAttribute('data-drive-live-warn', '1');
                 warn.className = 'text-xs text-rose-300 bg-rose-950/60 border border-rose-500/60 px-2.5 py-1.5 rounded mt-1 font-sans';
@@ -444,7 +455,21 @@ const ui = {
             }
             return true;
         }
-        inputEl.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500');
+        if (isFolderUrl) {
+            inputEl.classList.remove('border-rose-500', 'ring-rose-500');
+            inputEl.classList.add('border-amber-400', 'ring-1', 'ring-amber-400');
+            if (existingWarn) existingWarn.remove();
+            if (container) {
+                const warn = document.createElement('p');
+                warn.setAttribute('data-drive-live-warn', '1');
+                warn.className = 'text-xs text-amber-200 bg-amber-950/60 border border-amber-500/60 px-2.5 py-1.5 rounded mt-1 font-sans';
+                warn.textContent = '⚠️ Has pegado una carpeta de Drive (/folders/): recuerda que el visor del profesor y la copia PDF requieren un documento individual (Google Docs, Sheets o Slides).';
+                const anchorDiv = inputEl.closest('div') || inputEl;
+                anchorDiv.insertAdjacentElement('afterend', warn);
+            }
+            return false;
+        }
+        inputEl.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500', 'border-amber-400', 'ring-amber-400');
         if (existingWarn) existingWarn.remove();
         return false;
     },
@@ -4137,7 +4162,7 @@ const ui = {
                         : (waitingCeoActions
                             ? '⏳ Turno del CEO en tu acción publicitaria · Prepara tu próxima creatividad'
                             : (waitingCoordActions
-                                ? '⏳ Turno de Coordinación en tu acción publicitaria · Revisa tus campañas'
+                                ? '⏳ Turno del Profesorado en tu acción publicitaria · Revisa tus campañas'
                                 : (waitingCoordBrand
                                     ? '⏳ Turno de Coordinación Docente en Eslogan y Escudo · Prepara tu próxima campaña'
                                     : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña')));
@@ -6070,7 +6095,7 @@ const ui = {
             bestE: Number(co.bestE || 0),
             maxHeightMm: Number(co.maxHeight || 0),
             medalsCount: Number(co.medalsCount || 0),
-            activeMedalsTotal: 32
+            activeMedalsTotal: 0
         };
         const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta)
             ? gamification.getTierMeta(cm.tier)
@@ -6086,7 +6111,11 @@ const ui = {
         const hasApprovedSlogan = Boolean(co && typeof co.slogan === 'string' && co.slogan.trim());
         const sloganText = hasApprovedSlogan ? co.slogan : 'MARS-KET 2.0 · AEROSPACE';
         const mCount = Number(cm.medalsCount ?? co.medalsCount ?? 0);
-        const mTotal = Number(cm.activeMedalsTotal || 32);
+        const mTotal = Number(cm.activeMedalsTotal ?? 0);
+        const medalsEnabledForFront = (typeof gamification !== 'undefined' && gamification.isFeatureEnabled)
+            ? gamification.isFeatureEnabled('medals', state.data?.config, co, co.id)
+            : mTotal > 0;
+        const frontMedalsLabel = (medalsEnabledForFront && mTotal > 0) ? `🏅 ${mCount}/${mTotal}` : '🏅 Próximamente';
 
         if (!isBack) {
             const bars = cm.bars || { CEO: 30, TEC: 30, FIN: 30, OPS: 30, MKT: 30 };
@@ -6138,7 +6167,7 @@ const ui = {
                     ${barsHtml}
                 </div>
                 <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                    <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
+                    <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
                     <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
                     <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
                 </div>

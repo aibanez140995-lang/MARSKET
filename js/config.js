@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.09) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.10) ---
 
-const APP_VERSION = "2.1.09";
+const APP_VERSION = "2.1.10";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -341,6 +341,15 @@ const AEE_SANCTION_ARTICLES_DEF = Object.freeze([
             { tier: 'Moderada (-100 €v)', condition: 'Retraso de entre 24 y 72 horas sin justificación previa validada.' },
             { tier: 'Grave (-200 €v)', condition: 'Retraso superior a 72 horas (bloquea certificaciones de fase hasta subsanación).' }
         ],
+        amounts: [-10, -100, -200]
+    },
+    {
+        id: 'ART_12B',
+        code: 'Art. 12-B',
+        title: 'Documento de Google Drive inaccesible o sin permisos de lectura del centro',
+        shortTitle: 'Documento Drive Inaccesible / Sin Permisos',
+        desc: 'Entregar enlaces de Google Drive privados, rotos o sin permiso de lectura para «Fomento centros de enseñanza (Lector)» que impidan la revisión docente.',
+        criteria: 'Leve (-10 €v), Moderada (-100 €v) o Grave (-200 €v), con posible ajuste en la nota del entregable (-0,25 a -1,00 pt).',
         amounts: [-10, -100, -200]
     },
     {
@@ -1547,6 +1556,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.10",
+      date: "2026-12-13",
+      title: "Mercado de 2.ª Mano, Cambio de Nombre, Marketing, Sanciones y Enlaces Drive",
+      highlights: [
+        { type: "MERCADO 2.ª MANO", text: "Corregido el fallo que impedía a Finanzas aprobar y publicar ofertas de material sobrante en el Mercado de 2.ª mano." },
+        { type: "TRÁMITES Y GOBERNANZA", text: "Si retiras una solicitud de cambio de nombre mientras sigue pendiente se te reembolsa la tasa; si Coordinación la deniega no se reembolsa y volver a presentarla cuesta 10 €v. Además, las votaciones en Asamblea piden confirmación previa, avisan a todo el equipo, no pueden cerrarse con cero votos, el Socio Auxiliar ya puede avisar en Buzón HR si falta su titular, y las sanciones muestran su impacto real en nota e IGE." },
+        { type: "MARKETING Y CARTAS", text: "Lengua y Liderazgo ya aprueban directamente las acciones publicitarias al calificarlas sin esperar doble visto bueno. Las Cartas funcionan aunque solo estén activadas las Medallas y muestran «Próximamente» en vez de 0/32 si están apagadas." },
+        { type: "ACCESO Y ENLACES DRIVE", text: "Si se bloquea el PIN tras varios fallos aparece el aviso de espera de 5 minutos, y el detector de Google Drive bloquea también las plantillas del Cronograma Maestro y avisa al pegar carpetas." }
+      ]
+    },
     {
       version: "2.1.09",
       date: "2026-12-13",

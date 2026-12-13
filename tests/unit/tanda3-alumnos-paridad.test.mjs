@@ -662,7 +662,7 @@ test('REG-S2-04 [S2-ALTO-04 y S2-MED-09]: submitFlightTest, saveEditedFlightTest
     assert.equal(techJs.includes('async saveFlightVideo(flightId)'), true);
     assert.equal(techJs.includes('const doDelete = async () =>'), true);
 
-    await ui.voteMotion('M-1', 'EN_CONTRA');
+    await ui.voteMotion('M-1', 'EN_CONTRA', true);
     assert.equal(state.data.companies['CO-FT'].votingMotions[0].votes.TECNICO, undefined);
     assert.equal(notifications.some(n => n.type === 'error'), true);
 

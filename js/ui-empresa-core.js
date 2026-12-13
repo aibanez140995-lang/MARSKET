@@ -2392,7 +2392,7 @@ Object.assign(ui, {
             <div class="space-y-2">
                 <label for="ceo-resubmit-drive-input" class="text-xs text-mars-cyan uppercase font-bold block">Paso 2: Enlace del Documento Subsanado en Google Drive / Docs</label>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="ceo-resubmit-drive-input" value="${this.escapeAttr(existingUrl)}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border-2 border-mars-cyan p-3 text-base sm:text-xs text-mars-cyan font-mono outline-none focus:shadow-neon-cyan min-h-[44px]">
+                    <input type="url" id="ceo-resubmit-drive-input" value="${this.escapeAttr(existingUrl)}" placeholder="https://docs.google.com/document/d/..." oninput="ui.checkDriveInputLive && ui.checkDriveInputLive(this)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border-2 border-mars-cyan p-3 text-base sm:text-xs text-mars-cyan font-mono outline-none focus:shadow-neon-cyan min-h-[44px]">
                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ceo-resubmit-drive-input') : ''}
                 </div>
                 <p class="text-[11px] text-slate-300 font-sans">Si ya corregisteis el mismo Google Doc o arreglasteis sus permisos de lectura, deja este enlace tal cual; si creasteis un documento nuevo, pégalo aquí.</p>
@@ -2653,6 +2653,14 @@ Object.assign(ui, {
         }
         const co = state.data.companies[state.user.coId];
         if (!co) return;
+
+        const prevDocObj = co.deliverables?.[docKey];
+        const prevRetId = String(prevDocObj?.returnReasonId || '').toUpperCase();
+        const prevDocUrl = String(prevDocObj?.driveUrl || '').trim();
+        if ((prevDocObj?.status === 'CEO_REVISION' || prevDocObj?.status === 'DEVUELTO_A_TECNICO') && (prevRetId === 'ENLACE_INVALIDO' || prevRetId === 'PLANTILLA_INCORRECTA') && prevDocUrl && url === prevDocUrl) {
+            if (this.highlightInvalidField) this.highlightInvalidField('', inputEl);
+            return this.notify("Este entregable fue devuelto por enlace o plantilla incorrecta. Pega un enlace corregido diferente antes de reenviar.", "error");
+        }
 
         const def = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d.key === docKey);
         if (!def) return;
@@ -3843,6 +3851,7 @@ Object.assign(ui, {
 
         const leagueOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId);
         const cardsOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, co, state.user.coId);
+        const medalsOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('medals', state.data?.config, co, state.user.coId);
         if (!['contracts', 'sponsors', 'league'].includes(this.contractsSubTab)) this.contractsSubTab = 'contracts';
         if (this.contractsSubTab === 'league' && !leagueOn) this.contractsSubTab = 'contracts';
         const activeSubTab = this.contractsSubTab;
@@ -4076,8 +4085,11 @@ Object.assign(ui, {
                     const maxH = Number(cm.maxHeightMm || 0);
                     const tier = Number(cm.tierPublic ?? cm.tier ?? 1);
                     const mCount = Number(cm.medalsCount ?? item.medalsCount ?? 0);
-                    const mTotal = Number(cm.activeMedalsTotal || 32);
-                    return { cid, item, ige, bestE, maxH, tier, mCount, mTotal, igePrivate: cm.ige };
+                    const mTotal = Number(cm.activeMedalsTotal ?? 0);
+                    const itemMedalsOn = (typeof gamification !== 'undefined' && gamification.isFeatureEnabled)
+                        ? gamification.isFeatureEnabled('medals', state.data?.config, item, cid)
+                        : mTotal > 0;
+                    return { cid, item, ige, bestE, maxH, tier, mCount, mTotal, itemMedalsOn, igePrivate: cm.ige };
                 })
                 .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.item.name || a.cid).localeCompare(String(b.item.name || b.cid)));
 
@@ -4130,7 +4142,7 @@ Object.assign(ui, {
                                     <td class="p-2 md:p-3 text-right font-orbitron font-black text-white whitespace-nowrap">${row.ige.toFixed(1)}${(isOwn && row.igePrivate !== undefined && Number(row.igePrivate).toFixed(1) !== row.ige.toFixed(1)) ? `<span class="block text-[10px] font-mono font-normal text-mars-cyan">Carta: ${Number(row.igePrivate).toFixed(1)}</span>` : ''}</td>
                                     <td class="hidden md:table-cell p-3 text-right font-mono text-mars-cyan">${row.bestE > 0 ? row.bestE.toFixed(2) : '--'}</td>
                                     <td class="hidden md:table-cell p-3 text-right font-mono text-amber-300">${hLabel}</td>
-                                    <td class="p-2 md:p-3 text-right font-mono text-amber-300 whitespace-nowrap">🏅 ${row.mCount}/${row.mTotal}</td>
+                                    <td class="p-2 md:p-3 text-right font-mono text-amber-300 whitespace-nowrap">${(row.itemMedalsOn && row.mTotal > 0) ? `🏅 ${row.mCount}/${row.mTotal}` : '🏅 Próximamente'}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -4167,7 +4179,7 @@ Object.assign(ui, {
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                        ${cardsOn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
+                        ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                         <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
                             ${isCEO ? '👑 Firma: CEO' : '🤝 Equipo · Firma CEO'}
                         </span>

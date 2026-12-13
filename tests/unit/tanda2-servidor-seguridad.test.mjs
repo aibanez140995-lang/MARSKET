@@ -285,7 +285,7 @@ test('T2-06: Números Rojos y saldo libre comprometido B2C se validan en cliente
 
 test('T2-06b [S1-ALTO-06]: REQUEST_NAME_CHANGE descuenta computeCommittedB2CServer antes de cobrar 50 €v', () => {
     const php = read('api/index.php');
-    const nameBlock = extractBlock(php, "case 'REQUEST_NAME_CHANGE':", 3500);
+    const nameBlock = extractBlock(php, "case 'REQUEST_NAME_CHANGE':", 4200);
     assert.equal(nameBlock.includes('computeCommittedB2CServer($co)'), true);
     assert.equal(nameBlock.includes('$freeBalStat < 50.0'), true);
 });
@@ -982,6 +982,6 @@ test('REG-S1-17 [Bloque 8.8B — S2-BAJO-03/04/07 y S3-BAJO-04]: UI limpia, PDF 
 
     const govJs = read('js/ui-empresa-gov-brand.js');
     assert.equal(govJs.includes("const sortedMotions = (co.votingMotions || []).filter(Boolean)"), true);
-    assert.equal(govJs.includes('linkedAuxDept && dept === linkedAuxDept'), true);
+    assert.equal(govJs.includes("dept === String(state.user.role || '').toUpperCase()"), true);
     assert.equal(read('js/ui-print-newspaper.js').includes('secondPhotoHtml'), false);
 });

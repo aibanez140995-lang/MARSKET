@@ -458,7 +458,7 @@ function isValidDriveUrlServer(string $url): bool {
     if (preg_match('#^https://(docs|drive)\.google\.com/((document|spreadsheets|presentation|file)/(u/\d+/)?(d/)?[a-zA-Z0-9_-]+(/[a-zA-Z0-9_.-]*)*|drive/(u/\d+/)?folders/[a-zA-Z0-9_-]+|open\?id=[a-zA-Z0-9_-]+)(\?[^"\'\s<>]*)?(\#[^"\'\s<>]*)?$#', $u) !== 1) {
         return false;
     }
-    if (preg_match('#/copy(\?|$|\#)#i', $u)) {
+    if (preg_match('#/(copy|template/preview)(\?|$|\#|/)#i', $u)) {
         return false;
     }
     return true;
@@ -1701,7 +1701,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         foreach (($co['marketingCampaigns'] ?? []) as $mc) {
             if (!is_array($mc)) continue;
             foreach (($mc['executedActions'] ?? []) as $act) {
-                if (is_array($act) && isset($act['teacherScore']) && is_numeric($act['teacherScore'])) {
+                if (is_array($act) && in_array(strtoupper(trim((string)($act['status'] ?? 'VALIDADO_CEO'))), ['VALIDADO_CEO', 'APROBADO_DOCENTE'], true) && isset($act['teacherScore']) && is_numeric($act['teacherScore'])) {
                     $mktSum += max(0.0, min(10.0, (float)$act['teacherScore']));
                     $mktCnt++;
                 }

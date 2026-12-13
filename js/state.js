@@ -2924,6 +2924,11 @@ const state = {
                         if (Array.isArray(sCo.achievementsRadar)) {
                             merged.companies[k].achievementsRadar = JSON.parse(JSON.stringify(sCo.achievementsRadar));
                         }
+                        if (sCo.cardMetrics && typeof sCo.cardMetrics === 'object') {
+                            merged.companies[k].cardMetrics = JSON.parse(JSON.stringify(sCo.cardMetrics));
+                        } else {
+                            delete merged.companies[k].cardMetrics;
+                        }
                     }
                 } else {
                     if (lAuthTime > sAuthTime) {

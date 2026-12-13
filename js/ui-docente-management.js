@@ -1642,6 +1642,7 @@ Object.assign(ui, {
             const bestE = Number(cm.bestE ?? 0);
             const medalsCount = Number(cm.medalsCount ?? Object.keys(co.achievements || {}).length);
             const activeTotal = Number(cm.activeMedalsTotal ?? 0);
+            const medalsOn = Boolean(typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('medals', state.data?.config, co, cid));
             const hasBreakdown = Boolean(cm.igeBreakdown);
             return {
                 cid,
@@ -1654,6 +1655,7 @@ Object.assign(ui, {
                 bestE,
                 medalsCount,
                 activeTotal,
+                medalsOn,
                 hasMetrics: Boolean(co.cardMetrics),
                 hasBreakdown
             };
@@ -1701,7 +1703,7 @@ Object.assign(ui, {
                             <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${r.tierMeta.badgeClass}">${this.escapeHTML(r.tierMeta.badgeLabel)}</span></td>
                             <td class="p-2.5 text-right font-mono font-black text-white whitespace-nowrap">${r.hasMetrics ? `${r.ige.toFixed(1)}${(r.igePublicVal !== null && r.igePublicVal.toFixed(1) !== r.ige.toFixed(1)) ? `<span class="block text-[10px] font-normal text-slate-400">Púb: ${r.igePublicVal.toFixed(1)}</span>` : ''}` : '--'}</td>
                             <td class="p-2.5 text-right font-mono text-emerald-300 whitespace-nowrap">${r.bestE.toFixed(2)}</td>
-                            <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">🏅 ${r.medalsCount}${r.activeTotal > 0 ? ` / ${r.activeTotal}` : ''}</td>
+                            <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">${(r.medalsOn && r.activeTotal > 0) ? `🏅 ${r.medalsCount} / ${r.activeTotal}` : '🏅 Próximamente'}</td>
                             <td class="p-2.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5" onclick="event.stopPropagation()">
                                     <button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(r.cid)}')" ${r.hasBreakdown ? '' : 'disabled'} title="Ver desglose detallado del IGE"
