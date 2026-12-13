@@ -2546,16 +2546,20 @@ Object.assign(ui, {
             : (typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, viewerCo, state.user?.coId || ''));
         let startups = [];
         if (isVipMode && Array.isArray(state.data.vipStartups)) {
-            startups = state.data.vipStartups.map(vs => ({
-                id: vs.id,
-                name: vs.name,
-                slogan: vs.slogan || '',
-                logo: vs.logo || '',
-                bestE: Number(vs.bestE) || 0,
-                maxHeight: Number(vs.maxHeight) || 0,
-                flightCount: Number(vs.flightCount) || 0,
-                cardMetrics: vs.cardMetrics || null
-            }));
+            startups = state.data.vipStartups.map(vs => {
+                const classGrp = vs.classGroup || '';
+                return {
+                    id: vs.id,
+                    name: vs.name,
+                    slogan: vs.slogan || '',
+                    logo: vs.logo || '',
+                    classGroup: classGrp,
+                    bestE: Number(vs.bestE) || 0,
+                    maxHeight: Number(vs.maxHeight) || 0,
+                    flightCount: Number(vs.flightCount) || 0,
+                    cardMetrics: vs.cardMetrics || null
+                };
+            });
         } else {
             startups = Object.entries(state.data.companies || {})
                 .filter(([cid, co]) => co && !co.isTestCompany && cid !== 'sandbox_master' && cid !== 'sandbox_student' && String(co.classGroup || '').toUpperCase() !== 'TEST')
@@ -2584,6 +2588,7 @@ Object.assign(ui, {
                         name: co.name || cid.toUpperCase(),
                         slogan: co.slogan || '',
                         logo: co.logo || '',
+                        classGroup: co.classGroup || 'A',
                         bestE,
                         maxHeight: maxH,
                         flightCount: flights.length
@@ -2595,10 +2600,15 @@ Object.assign(ui, {
 
         return `
             <section class="space-y-8" aria-label="Quién es quién">
-                <div class="border-b-2 border-[#111111] pb-3">
-                    <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${lang === 'EN' ? 'SECTION // DIRECTORY' : 'SECCIÓN // DIRECTORIO'}</span>
-                    <h3 class="text-2xl sm:text-3xl font-orbita-serif font-black text-[#111111] mt-0.5">${this.escapeHTML(lang === 'EN' ? meta.titleEn : meta.titleEs)}</h3>
-                    <p class="text-xs sm:text-sm font-orbita-serif text-stone-700 mt-1">${this.escapeHTML(lang === 'EN' ? meta.subtitleEn : meta.subtitleEs)}</p>
+                <div class="border-b-2 border-[#111111] pb-3 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div>
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${lang === 'EN' ? 'SECTION // DIRECTORY' : 'SECCIÓN // DIRECTORIO'}</span>
+                        <h3 class="text-2xl sm:text-3xl font-orbita-serif font-black text-[#111111] mt-0.5">${this.escapeHTML(lang === 'EN' ? meta.titleEn : meta.titleEs)}</h3>
+                        <p class="text-xs sm:text-sm font-orbita-serif text-stone-700 mt-1">${this.escapeHTML(lang === 'EN' ? meta.subtitleEn : meta.subtitleEs)}</p>
+                    </div>
+                    <div class="w-full sm:w-72">
+                        <input type="search" id="orbita-who-search" value="${this.escapeAttr(this.whoIsWhoSearchQuery || '')}" oninput="ui.whoIsWhoSearchQuery=this.value; ui.filterWhoIsWhoDirectory(this.value)" placeholder="${lang === 'EN' ? '🔍 Search startup, agency or class...' : '🔍 Buscar startup, agencia o clase...'}" class="w-full min-h-[44px] bg-white border border-stone-400 px-3 py-2 text-base sm:text-xs text-[#111111] font-mono outline-none focus:border-[#8B0000]">
+                    </div>
                 </div>
 
                 <div>
@@ -2613,7 +2623,7 @@ Object.assign(ui, {
                             const countryLabel = p.country || p.countryEs || '';
                             const descLabel = p.summary || p.roleEs || '';
                             return `
-                            <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-3">
+                            <article data-who-card="${this.escapeAttr((p.name + ' ' + countryLabel + ' ' + descLabel).toLowerCase())}" class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-3">
                                 <div class="flex items-start gap-3">
                                     ${customUrl
                                         ? `<img src="${this.escapeAttr(customUrl)}" alt="${this.escapeAttr(p.name)}" onerror="this.style.display='none';" class="w-12 h-12 object-contain border border-stone-200 bg-white p-1 shrink-0">`
@@ -2647,14 +2657,19 @@ Object.assign(ui, {
                             ${startups.map(st => {
                                 const logoSrc = st.logo ? this.getNewsImageSrc(st.logo) : '';
                                 const initials = st.name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+                                const isOwnWho = !isVipMode && Boolean(state.user?.coId && String(st.id) === String(state.user.coId));
+                                const searchTokens = `${st.name} ${st.slogan || ''} ${st.classGroup || ''}`.toLowerCase();
                                 return `
-                                <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-2.5">
+                                <article data-who-card="${this.escapeAttr(searchTokens)}" class="${isOwnWho ? 'bg-[#FFFDF8] border-2 border-[#8B0000] ring-1 ring-[#8B0000]/30' : 'bg-white border border-stone-300'} p-4 flex flex-col justify-between gap-2.5">
                                     <div class="flex items-start gap-3">
                                         ${logoSrc
                                             ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0"><div class="hidden w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`
                                             : `<div class="w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
                                         <div class="min-w-0 flex-1">
-                                            <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">${st.sector ? this.escapeHTML(st.sector) : 'MARS-KET'} &middot; Navarra</span>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">${st.sector ? this.escapeHTML(st.sector) : 'MARS-KET'}${st.classGroup ? ` · ${this.escapeHTML(st.classGroup)}` : ''} · Navarra</span>
+                                                ${isOwnWho ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black uppercase bg-[#8B0000] text-white rounded-sm">TU STARTUP</span>` : ''}
+                                            </div>
                                             <h5 class="text-base font-orbita-serif font-bold text-[#111111] leading-snug break-words">${this.escapeHTML(st.name)}</h5>
                                             ${st.slogan ? `<p class="text-xs font-orbita-serif italic text-stone-600 line-clamp-2 mt-0.5">${this.escapeHTML(st.slogan)}</p>` : ''}
                                         </div>
@@ -2671,6 +2686,15 @@ Object.assign(ui, {
                 </div>
             </section>
         `;
+    },
+
+    filterWhoIsWhoDirectory(query) {
+        if (typeof document === 'undefined') return;
+        const q = String(query || '').trim().toLowerCase();
+        document.querySelectorAll('[data-who-card]').forEach(card => {
+            const hay = String(card.getAttribute('data-who-card') || '');
+            card.style.display = (!q || hay.includes(q)) ? '' : 'none';
+        });
     },
 
     renderNewsSectionArticlesGrid(articles, sectionKey, isCoord, lang) {
@@ -2727,7 +2751,7 @@ Object.assign(ui, {
                         return `
                         <article class="bg-white border ${isDraft ? 'border-amber-500 ring-1 ring-amber-400' : 'border-stone-300'} p-4 flex flex-col justify-between gap-3">
                             <div>
-                                ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="w-full h-40 ${art.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 mb-3 cursor-pointer">` : ''}
+                                ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="w-full h-40 ${art.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 mb-3 cursor-pointer">` : ''}
                                 <div class="flex items-center justify-between gap-2 text-[10px] font-mono mb-1.5 flex-wrap">
                                     <span class="text-[#8B0000] font-bold uppercase truncate">${this.escapeHTML(cat)}</span>
                                     <span class="text-stone-500 shrink-0">${this.escapeHTML(art.publishedDate || '--')}</span>
@@ -3081,7 +3105,7 @@ Object.assign(ui, {
                                     ${this.escapeHTML(cTitle)}
                                 </button>
                                 ${cSub ? `<p class="text-base font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(cSub)}</p>` : ''}
-                                ${cImg ? `<img src="${this.escapeAttr(cImg)}" alt="${this.escapeAttr(cTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="w-full max-h-80 ${coverArticle.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 cursor-pointer">` : ''}
+                                ${cImg ? `<img src="${this.escapeAttr(cImg)}" alt="${this.escapeAttr(cTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="w-full max-h-80 ${coverArticle.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 cursor-pointer">` : ''}
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-200 flex-wrap">
                                     <span class="text-[11px] font-mono text-stone-500">${this.escapeHTML(coverArticle.sourceName || 'Órbita.')} &bull; ${this.escapeHTML(coverArticle.publishedDate || '')}</span>
                                     <div class="flex items-center gap-1.5">
@@ -3104,7 +3128,7 @@ Object.assign(ui, {
                                     return `
                                     <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-2">
                                         <div class="space-y-2">
-                                            ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
+                                            ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
                                             <span class="block text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(lang === 'EN' ? sSec.shortLabelEn : sSec.shortLabelEs)}</span>
                                             <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(sTitle)}
@@ -3142,7 +3166,7 @@ Object.assign(ui, {
                                         </div>
                                     </div>
                                     <div class="flex items-start gap-3">
-                                        ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
+                                        ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
                                         <div class="min-w-0 flex-1 space-y-1">
                                             <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(pickTitle)}

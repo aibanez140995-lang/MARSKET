@@ -431,7 +431,7 @@ test('T3-06: Privacidad Opción A en Cartas muestra reverso y exacto a la propia
     assert.equal(lastModalHtml.includes('74.3'), true);
     assert.equal(lastModalHtml.includes('VITRINA'), true);
     assert.equal(lastModalHtml.includes('retenido: sube'), true);
-    assert.equal(lastModalHtml.includes('Señal (&gt;=70%)'), true);
+    assert.equal(lastModalHtml.includes('Medalla cerca de desbloquear'), true);
 
     // 2. Rival y VIP-0000 intentando forzar allowBack=true: solo igePublic (68.5), sin VITRINA/radar ni PDF
     let openCalled = 0;

@@ -4781,14 +4781,24 @@ const ui = {
                     gamification.isFeatureEnabled('medals', state.data?.config, co, state.user.coId)
                 );
                 if (canOpenCard) {
-                    miniLogo.classList.add('cursor-pointer', 'hover:border-mars-cyan', 'transition-colors', 'min-h-[44px]', 'min-w-[44px]');
+                    miniLogo.classList.add('relative', 'cursor-pointer', 'hover:border-mars-cyan', 'transition-colors', 'min-h-[44px]', 'min-w-[44px]');
+                    if (!miniLogo.querySelector('[data-card-badge="1"]')) {
+                        const cardBadge = document.createElement('span');
+                        cardBadge.setAttribute('data-card-badge', '1');
+                        cardBadge.setAttribute('aria-hidden', 'true');
+                        cardBadge.className = 'absolute -bottom-0.5 -right-0.5 text-[10px] leading-none bg-black/90 border border-mars-cyan/60 rounded-sm px-0.5 pointer-events-none';
+                        cardBadge.textContent = '🃏';
+                        miniLogo.appendChild(cardBadge);
+                    }
                     miniLogo.setAttribute('role', 'button');
                     miniLogo.setAttribute('tabindex', '0');
                     miniLogo.setAttribute('title', 'Abrir Carta Coleccionable y Vitrina de Medallas');
                     miniLogo.onclick = () => this.openCompanyCardModal(state.user.coId, true);
                     miniLogo.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openCompanyCardModal(state.user.coId, true); } };
                 } else {
-                    miniLogo.classList.remove('cursor-pointer', 'hover:border-mars-cyan', 'min-h-[44px]', 'min-w-[44px]');
+                    miniLogo.classList.remove('relative', 'cursor-pointer', 'hover:border-mars-cyan', 'min-h-[44px]', 'min-w-[44px]');
+                    const prevCardBadge = miniLogo.querySelector ? miniLogo.querySelector('[data-card-badge="1"]') : null;
+                    if (prevCardBadge) prevCardBadge.remove();
                     miniLogo.removeAttribute('role');
                     miniLogo.removeAttribute('tabindex');
                     miniLogo.removeAttribute('title');
@@ -6225,9 +6235,14 @@ const ui = {
                 </button>`;
             }
             const hasRadar = radarDepts.has(String(def.dept || '').toUpperCase());
-            return `<div title="${hasRadar ? 'Señal detectada en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};">
+            if (forPrint) {
+                return `<div title="${hasRadar ? 'Medalla cercana en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};">
                 <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
             </div>`;
+            }
+            return `<button type="button" onclick="event.stopPropagation(); ui.notify('🔒 Logro secreto: se desbloquea automáticamente al cumplir hitos ocultos durante la misión.', 'info');" title="${hasRadar ? 'Medalla cercana en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};cursor:pointer;">
+                <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
+            </button>`;
         }).join('');
 
         return `
@@ -6262,36 +6277,67 @@ const ui = {
         </div>`;
     },
 
-    openCompanyCardModal(cid, allowBack = false) {
+    openCompanyCardModal(cid, allowBack = false, startFlipped = false) {
         const co = this._resolveCardStartup(cid);
         if (!co) return this.notify("Startup no disponible para vista de carta.", "warning");
         const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
         const canSeeBack = Boolean(allowBack && isOwnOrAdmin);
         this._cardModalCid = co.id;
         this._cardModalAllowBack = canSeeBack;
-        this._cardModalFlipped = false;
+        this._cardModalFlipped = Boolean(canSeeBack && startFlipped);
 
         const frontHtml = this._buildCompanyCardFaceHtml(co, false, '', canSeeBack);
         const backHtml = canSeeBack ? this._buildCompanyCardFaceHtml(co, true, '', true) : '';
         const blocked = (isOwnOrAdmin && co.cardMetrics?.blockedByDept) ? co.cardMetrics.blockedByDept : null;
         const radarList = (isOwnOrAdmin && Array.isArray(co.achievementsRadar)) ? co.achievementsRadar.filter(r => r && r.near) : [];
 
-        const bannerCount = (blocked ? 1 : 0) + (radarList.length > 0 ? 1 : 0);
+        let tierProgressHtml = '';
+        if (isOwnOrAdmin && co.cardMetrics) {
+            const curIge = Number(co.cardMetrics.ige || 0);
+            const curTier = Number(co.cardMetrics.tier || 1);
+            const tierSteps = [
+                { tier: 1, nextName: 'Cian', targetIge: 55, targetBar: 45 },
+                { tier: 2, nextName: 'Oro', targetIge: 72, targetBar: 58 },
+                { tier: 3, nextName: 'Élite', targetIge: 86, targetBar: 72 }
+            ];
+            const stepObj = tierSteps.find(s => curTier <= s.tier);
+            if (stepObj && curTier < 4) {
+                const missingPts = Math.max(0, stepObj.targetIge - curIge);
+                const pctBar = Math.max(4, Math.min(100, Math.round((curIge / stepObj.targetIge) * 100)));
+                tierProgressHtml = `
+                <div class="mx-auto px-2.5 py-1.5 bg-slate-950/80 border border-slate-800 rounded text-[11px] font-sans space-y-1">
+                    <div class="flex justify-between items-center text-slate-200 gap-2">
+                        <span>Progreso de Carta: <strong>Acero ➔ Cian ➔ Oro ➔ Élite</strong></span>
+                        <span class="font-mono text-mars-cyan shrink-0">${curIge.toFixed(1)} / ${stepObj.targetIge} IGE</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden"><div class="h-full bg-mars-cyan transition-all" style="width:${pctBar}%;"></div></div>
+                    <span class="block text-[10px] text-slate-300">${missingPts > 0 ? `Te faltan <strong>${missingPts.toFixed(1)} pts</strong> de IGE para subir a <strong>${stepObj.nextName}</strong> (y todas las barras ≥ ${stepObj.targetBar}).` : `Ya superas el IGE de <strong>${stepObj.nextName}</strong> (${stepObj.targetIge}): sube tus barras mínimas a ≥ ${stepObj.targetBar} para desbloquearlo.`}</span>
+                </div>`;
+            } else {
+                tierProgressHtml = `
+                <div class="mx-auto px-2.5 py-1.5 bg-emerald-950/40 border border-emerald-500/50 rounded text-[11px] font-sans text-emerald-200 text-center">
+                    🏆 <strong>Nivel máximo Élite alcanzado</strong> (${curIge.toFixed(1)} IGE)
+                </div>`;
+            }
+        }
+
+        const bannerCount = (blocked ? 1 : 0) + (radarList.length > 0 ? 1 : 0) + (tierProgressHtml ? 1 : 0);
         const cardWidthExpr = `min(360px, 100%, max(168px, calc((90dvh - ${224 + bannerCount * 44}px) * 0.75)))`;
 
         const html = `
         <div class="space-y-1.5">
             <div id="company-card-stage" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
-                <div id="company-card-front">${frontHtml}</div>
-                ${canSeeBack ? `<div id="company-card-back" class="hidden">${backHtml}</div>` : ''}
+                <div id="company-card-front" class="${this._cardModalFlipped ? 'hidden' : ''}">${frontHtml}</div>
+                ${canSeeBack ? `<div id="company-card-back" class="${this._cardModalFlipped ? '' : 'hidden'}">${backHtml}</div>` : ''}
             </div>
+            ${tierProgressHtml ? `<div style="width: ${cardWidthExpr};" class="mx-auto">${tierProgressHtml}</div>` : ''}
             ${blocked ? `
             <div style="width: ${cardWidthExpr};" class="mx-auto px-2.5 py-1.5 bg-amber-950/50 border border-amber-500/50 rounded text-[11px] leading-tight text-amber-200 font-mono text-center">
                 🔒 <strong>${this.escapeHTML(blocked.targetTier)}</strong> retenido: sube <strong>${this.escapeHTML(blocked.depts.join(', '))}</strong> a <strong>&gt;= ${blocked.requiredBar}</strong>
             </div>` : ''}
             ${radarList.length > 0 ? `
             <div style="width: ${cardWidthExpr};" class="mx-auto px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 rounded text-[11px] leading-tight text-cyan-200 font-mono text-center">
-                📡 Señal (&gt;=70%): <strong>${this.escapeHTML([...new Set(radarList.map(r => r.dept))].join(', '))}</strong>
+                📡 Medalla cerca de desbloquear: <strong>${this.escapeHTML([...new Set(radarList.map(r => r.dept))].join(', '))}</strong>
             </div>` : ''}
         </div>`;
 
@@ -6337,7 +6383,7 @@ const ui = {
                 <p class="text-[11px] font-mono text-mars-cyan mt-3">Desbloqueada: ${this.escapeHTML(earnedStr)}${Number(ach.count || 1) > 1 ? ` · Veces: ${Number(ach.count)}` : ''}</p>
             </div>
         </div>`;
-        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Carta</button>`;
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true, true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Vitrina</button>`;
         this.showModal(`🏅 Insignia Oficial`, html, actions, 'max-w-md');
     },
 

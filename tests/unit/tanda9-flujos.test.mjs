@@ -448,3 +448,173 @@ test('T9-02d [C1-08, C2-04, 3.3a]: Semáforo Precio Justo B2B, step=0.01 en vuel
     assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 10.5, 1).includes('🟡 Precio similar'), true);
     assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 13, 1).includes('🔴 Más caro que nuevo'), true);
 });
+
+test('T9-03a [DOC_11]: submitBrandProposalToCEO preserva pendingLogo CDMON, renderAdminDash clasifica DEVUELTO_CEO y vista previa Drive en directo', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    ui.notify = () => {};
+    ui.render = () => {};
+
+    state.user = { role: 'MARKETING', coId: 'CO-A', admin: false };
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            classGroup: 'A',
+            brandApproval: { status: 'DRAFT', pendingLogo: '/api/media/logo-aero.png' }
+        },
+        'CO-B': {
+            id: 'CO-B',
+            name: 'BETA',
+            classGroup: 'A',
+            brandApproval: { status: 'DEVUELTO_CEO', driveUrl: 'https://docs.google.com/document/d/1BetaBrand123/edit' }
+        }
+    };
+
+    state.executeAction = async (act) => (act === 'SUBMIT_BRAND_PROPOSAL' ? { ok: true } : { ok: false });
+    ctx.document.getElementById = (id) => {
+        if (id === 'brand-slogan-drive-url') return { value: 'https://docs.google.com/document/d/1BrandTest123456/edit' };
+        if (id === 'company-logo-drive') return { value: '' };
+        if (id === 'brand-slogan-perm-check') return { checked: true };
+        return null;
+    };
+    await ui.submitBrandProposalToCEO();
+    assert.equal(state.data.companies['CO-A'].brandApproval.pendingLogo, '/api/media/logo-aero.png');
+
+    const appendedTags = [];
+    const prevEl = {
+        innerHTML: '',
+        className: '',
+        classList: { add() {}, remove() {} },
+        appendChild(node) { appendedTags.push({ tag: node.tagName || node._tag || 'node', src: node.src || '', text: node.textContent || '' }); }
+    };
+    const warnEl = { textContent: '', classList: { add() {}, remove() {} } };
+    ctx.document.getElementById = (id) => {
+        if (id === 'company-logo-live-preview') return prevEl;
+        if (id === 'company-logo-live-warning') return warnEl;
+        return null;
+    };
+    ui.checkLogoDriveInputLive({ value: 'https://drive.google.com/file/d/1LogoTestId987654321/view' });
+    assert.equal(appendedTags.some(n => String(n.src).includes('1LogoTestId987654321')), true);
+
+    state.user = { role: 'COORD_FYQ', admin: true };
+    const adminHtml = ui.renderAdminDash();
+    assert.equal(adminHtml.includes('↩️ Devuelto por CEO'), true);
+});
+
+test('T9-03b [DOC_15 / Órbita.]: CEO Prensa muestra En revisión por Redacción, openMyStartupArticleInOrbita abre Órbita y Quién es quién filtra y destaca TU STARTUP', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'CEO', coId: 'CO-A', admin: false };
+    state.data.config = { openPhases: ['I', 'II'] };
+    state.data.news = [{ id: 'ART-1', section: 'marsket', status: 'PUBLISHED', titleEs: 'Nota de AERO', companyId: 'CO-A', doc15Phase: 'I' }];
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            classGroup: 'A',
+            pressReleases: {
+                I: { status: 'PUBLISHED', driveUrl: 'https://docs.google.com/document/d/1PRTest123456/edit' },
+                III: { status: 'PENDING_REVIEW', driveUrl: 'https://docs.google.com/document/d/1PRTest999999/edit' }
+            },
+            deliverables: {}
+        },
+        'CO-B': { id: 'CO-B', name: 'BETA', classGroup: 'B' }
+    };
+
+    const dashHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
+    ui.viewDashboard(dashHost);
+    assert.equal(dashHost.innerHTML.includes('⏳ En revisión por Redacción'), true);
+    assert.equal(dashHost.innerHTML.includes('📰 Ver en Órbita.'), true);
+
+    let navigatedTo = null;
+    ui.navigate = (v) => { navigatedTo = v; };
+    const openedId = ui.openMyStartupArticleInOrbita('I');
+    assert.equal(navigatedTo, 'news');
+    assert.equal(openedId, 'ART-1');
+
+    const whoHtml = ui.renderWhoIsWhoDirectoryView('ES');
+    assert.equal(whoHtml.includes('id="orbita-who-search"'), true);
+    assert.equal(whoHtml.includes('TU STARTUP'), true);
+});
+
+test('T9-03c [DOC_4_BITACORA_IA / DOC_2 / DOC_6]: Bitácora IA ordena fichas primero, HR elimina anónimo y exige perm-check al igual que Moción', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'OPERACIONES_IA', coId: 'CO-A', admin: false };
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            aiLogs: [{ id: 'AI-1', phase: 'I', status: 'APROBADO', category: 'Diseno', driveUrl: 'https://docs.google.com/document/d/1AiLog123456/edit' }],
+            deliverables: {}
+        }
+    };
+
+    const aiHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
+    ui.viewAILog(aiHost);
+    const idxFichas = aiHost.innerHTML.indexOf('1. Fichas Diarias de Uso de IA');
+    const idxTrimestral = aiHost.innerHTML.indexOf('2. Entrega Trimestral');
+    assert.equal(idxFichas >= 0 && idxTrimestral > idxFichas, true);
+
+    let modalHtml = '';
+    ui.showModal = (_t, html) => { modalHtml = String(html || ''); };
+    ui.modalReportInactivity();
+    assert.equal(modalHtml.toLowerCase().includes('anónimo'), false);
+    assert.equal(modalHtml.includes('inactivity-perm-check'), true);
+
+    state.user = { role: 'CEO', coId: 'CO-A', admin: false };
+    ui.modalMotion();
+    assert.equal(modalHtml.includes('motion-perm-check'), true);
+});
+
+test('T9-03d [Carta y Contratos]: startFlipped, Volver a la Vitrina, barra Acero->Élite, ??? neutro y chips en viewContracts', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'MARKETING', coId: 'CO-A', admin: false };
+    state.data.config = {
+        ...state.data.config,
+        openPhases: ['I', 'II'],
+        featureFlags: { cards: 'all', medals: 'all', contracts: 'all' },
+        contractWindows: { active: true, phases: ['II'], closeAt: new Date(Date.now() + 2 * 86400000).toISOString() },
+        contractsCatalog: [{
+            id: 'CTR-MKT-1',
+            title: 'Campaña Estelar',
+            phase: 'II',
+            type: 'EXTERNAL_CLIENT',
+            reward: 300,
+            leadDept: 'MARKETING',
+            isAutoEval: false,
+            desc: 'Reto MKT'
+        }]
+    };
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            classGroup: 'A',
+            balance: 500,
+            cardMetrics: { tier: 2, ige: 60, medalsCount: 0, activeMedalsTotal: 32, unlockedMedals: [] }
+        }
+    };
+
+    let cardModalHtml = '';
+    ui.showModal = (_t, html) => { cardModalHtml = String(html || ''); };
+    ui.openCompanyCardModal('CO-A', true, true);
+    assert.equal(ui._cardModalFlipped, true);
+    assert.equal(cardModalHtml.includes('Acero ➔ Cian ➔ Oro ➔ Élite'), true);
+    assert.equal(cardModalHtml.includes('60.0 / 72 IGE'), true);
+    assert.equal(cardModalHtml.includes('12.0 pts'), true);
+    assert.equal(cardModalHtml.includes('≥ 58'), true);
+    assert.equal(ctx.APP_CHANGELOG[0].version, '2.1.12');
+    assert.equal(ctx.APP_CHANGELOG[0].highlights.every(h => typeof h.type === 'string' && h.type.length > 0), true);
+
+    const coreSrc = read('js/ui-core.js');
+    assert.equal(coreSrc.includes('← Volver a la Vitrina'), true);
+    assert.equal(coreSrc.includes('🔒 Logro secreto: se desbloquea automáticamente al cumplir hitos ocultos durante la misión.'), true);
+
+    const ctrHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
+    ui.viewContracts(ctrHost);
+    assert.equal(ctrHost.innerHTML.includes('👁️ Valoración del jurado'), true);
+    assert.equal(ctrHost.innerHTML.includes('⭐ Tu departamento lidera este reto'), true);
+});

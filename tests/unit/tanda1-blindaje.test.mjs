@@ -202,7 +202,8 @@ const SAFE_INPUT_TYPES = new Set(['checkbox', 'radio', 'number', 'file', 'hidden
 const ZERO_TEXT_ALLOWLIST_IDS = {
     'login-company-code': 'Código de acceso de empresa en el login (no es comunicación)',
     'aux-pin-input': 'PIN numérico de 4 dígitos (inputmode numeric, maxlength 4)',
-    'catalog-search-input': 'Buscador local del catálogo (filtra, no se guarda ni se envía)'
+    'catalog-search-input': 'Buscador local del catálogo (filtra, no se guarda ni se envía)',
+    'orbita-who-search': 'Buscador local de Quién es quién en Órbita. (filtra en memoria, no se guarda ni se envía)'
 };
 // Funciones docentes con texto libre permitido: se verifican además dinámicamente (guarda de acceso)
 const TEACHER_ONLY_TEXT_FUNCTIONS = {

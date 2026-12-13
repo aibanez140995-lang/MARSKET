@@ -346,11 +346,12 @@ Object.assign(ui, {
                     let stateCode = 'SIN_PROPUESTA';
                     if (rawSt === 'PENDIENTE' || co.brandStatus === 'PENDING_APPROVAL') stateCode = 'PENDIENTE';
                     else if (rawSt === 'PENDIENTE_CEO') stateCode = 'PENDIENTE_CEO';
+                    else if (rawSt === 'DEVUELTO_CEO') stateCode = 'DEVUELTO_CEO';
                     else if (rawSt === 'RECHAZADO') stateCode = 'RECHAZADO';
                     else if (co.slogan || co.logo || rawSt === 'APROBADO' && (bApp.driveUrl || bApp.expId)) stateCode = 'APROBADO';
                     return { cid, co, bApp, stateCode };
                 });
-            const brandOrder = { PENDIENTE: 0, PENDIENTE_CEO: 1, RECHAZADO: 2, APROBADO: 3, SIN_PROPUESTA: 4 };
+            const brandOrder = { PENDIENTE: 0, PENDIENTE_CEO: 1, DEVUELTO_CEO: 2, RECHAZADO: 3, APROBADO: 4, SIN_PROPUESTA: 5 };
             brandDirEntries.sort((a, b) => (brandOrder[a.stateCode] ?? 9) - (brandOrder[b.stateCode] ?? 9) || String(a.co.name || '').localeCompare(String(b.co.name || '')));
             const cntApproved = brandDirEntries.filter(e => e.stateCode === 'APROBADO').length;
             const cntPendingCeo = brandDirEntries.filter(e => e.stateCode === 'PENDIENTE_CEO').length;
@@ -430,6 +431,7 @@ Object.assign(ui, {
                                     const badgeMap = {
                                         PENDIENTE: '<span class="px-2 py-0.5 border rounded bg-amber-950/80 text-amber-300 border-amber-500/50">⏳ Pend. Coord.</span>',
                                         PENDIENTE_CEO: '<span class="px-2 py-0.5 border rounded bg-yellow-950/70 text-yellow-300 border-yellow-500/40">🟡 Esperando CEO</span>',
+                                        DEVUELTO_CEO: '<span class="px-2 py-0.5 border rounded bg-orange-950/80 text-orange-300 border-orange-500/50">↩️ Devuelto por CEO</span>',
                                         RECHAZADO: '<span class="px-2 py-0.5 border rounded bg-rose-950/80 text-rose-300 border-rose-500/50">❌ Rechazado</span>',
                                         APROBADO: '<span class="px-2 py-0.5 border rounded bg-emerald-950/80 text-emerald-300 border-emerald-500/50">✅ Aprobado</span>',
                                         SIN_PROPUESTA: '<span class="px-2 py-0.5 border rounded bg-slate-900 text-slate-400 border-slate-700">⚪ Sin propuesta</span>'

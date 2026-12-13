@@ -786,10 +786,10 @@ Object.assign(ui, {
                 </div>
                 <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">[ 🤖 + Registrar Ficha de Prompt ]</button>
             </div>
-            ${(isOps && pendingPrompts.length > 0) ? pendingHtml + bitacoraCardHtml : bitacoraCardHtml + pendingHtml}
+            ${isOps && pendingPrompts.length > 0 ? pendingHtml : ''}
             ${rejectedAiHtml}
             ${invalidatedAiHtml}
-            <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan">
+            <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan mb-6">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
                     <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">1. Fichas Diarias de Uso de IA (Aprobadas)</h3>
                     ${approvedPrompts.length > 0 ? `<button type="button" onclick="ui.copyApprovedAiIndex()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📋 Copiar Índice de Prompts Aprobados</button>` : ''}
@@ -831,6 +831,8 @@ Object.assign(ui, {
                     `; }).join('') || '<p class="text-slate-300 italic text-xs">No hay registros de IA aprobados todavía.</p>'}
                 </div>
             </div>
+            ${!isOps && pendingPrompts.length > 0 ? pendingHtml : ''}
+            ${bitacoraCardHtml}
         `;
         el.appendChild(wrapper);
     },

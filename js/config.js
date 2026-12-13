@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.11) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.12) ---
 
-const APP_VERSION = "2.1.11";
+const APP_VERSION = "2.1.12";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.12",
+      date: "2026-12-13",
+      title: "Marca con Vista Previa, Órbita. más Clara, Bitácora IA, Carta y Contratos",
+      highlights: [
+        { type: "MARCA Y PRENSA", text: "Vista previa en directo del escudo al pegar el enlace de Drive, el CEO ve la imagen propuesta antes de aprobar y las notas de prensa muestran si están en revisión de Redacción o ya publicadas en Órbita. con acceso directo al artículo." },
+        { type: "ÓRBITA.", text: "Buscador por nombre o clase en Quién es quién y destaque visual de tu propia startup." },
+        { type: "IA Y GOBERNANZA", text: "Bitácora de IA ordenada poniendo primero las fichas diarias aprobadas; buzón confidencial HR y votaciones de junta con confirmación explícita y casilla de permisos de Drive." },
+        { type: "CARTA Y CONTRATOS", text: "Aviso visual en el logo para descubrir la Carta de Empresa, progreso entre niveles Acero, Cian, Oro y Élite, botón para volver a la vitrina desde una medalla, cuenta atrás de cierre y etiquetas claras en contratos." }
+      ]
+    },
     {
       version: "2.1.11",
       date: "2026-12-13",

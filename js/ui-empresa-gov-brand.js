@@ -1015,7 +1015,7 @@ Object.assign(ui, {
         const coHr = state.data?.companies?.[state.user?.coId];
         const hasAuxActive = Boolean(coHr && (coHr.auxRoleDept || coHr.roles?.AUXILIAR || coHr.auxRoleRequest?.status === 'APROBADO'));
         const html = `
-            <p class="text-xs text-slate-300 mb-3 leading-relaxed">Canal <strong>100% confidencial y anónimo</strong> hacia el Claustro Docente si un compañero bloquea el progreso del equipo por inactividad. Nunca se notifica al CEO ni a otros socios.</p>
+            <p class="text-xs text-slate-300 mb-3 leading-relaxed">Canal <strong>100% confidencial</strong> hacia el Claustro Docente (el profesorado sabe qué puesto envía el aviso, pero <strong>el CEO y tus socios nunca lo verán</strong>).</p>
             <div class="mb-4">
                 ${templateBtn}
             </div>
@@ -1034,10 +1034,15 @@ Object.assign(ui, {
                 ${reasonsOpts}
             </select>
             <label for="inactivity-drive-url" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">Enlace a Expediente HR Oficial (Google Drive / Docs)</label>
-            <div class="flex flex-col sm:flex-row gap-2 mb-2">
-                <input type="url" id="inactivity-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
-                ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('inactivity-drive-url') : ''}
-            </div>
+            ${(() => {
+                const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('inactivity-drive-url', 'inactivity-perm-check') : { btn: '', checkbox: '' };
+                return `
+                <div class="flex flex-col sm:flex-row gap-2 mb-2">
+                    <input type="url" id="inactivity-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
+                    ${dt.btn || ''}
+                </div>
+                <div class="mb-2">${dt.checkbox || ''}</div>`;
+            })()}
             <p class="text-[10px] text-slate-400 mb-2">Adjunta tu copia del expediente completado con las evidencias (acceso «Fomento centros de enseñanza (Lector)» en Drive).</p>
         `;
         const actions = `<button type="button" onclick="ui.submitInactivityReport()" class="min-h-[44px] w-full sm:w-auto bg-mars-magenta text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Enviar Reporte Confidencial al Claustro</button>`;
@@ -1057,6 +1062,7 @@ Object.assign(ui, {
         if (dept === String(state.user.role || '').toUpperCase()) {
             return this.notify("No puedes reportarte a ti mismo.", "warning");
         }
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('inactivity-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el expediente HR (DOC_2)' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
@@ -1109,10 +1115,15 @@ Object.assign(ui, {
                 ${optionsHtml}
             </select>
             <label for="motion-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace al Documento de la Propuesta (Google Docs)</label>
-            <div class="flex flex-col sm:flex-row gap-2 mb-2">
-                <input type="url" id="motion-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow font-mono" required>
-                ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('motion-drive-url') : ''}
-            </div>
+            ${(() => {
+                const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('motion-drive-url', 'motion-perm-check') : { btn: '', checkbox: '' };
+                return `
+                <div class="flex flex-col sm:flex-row gap-2 mb-2">
+                    <input type="url" id="motion-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow font-mono" required>
+                    ${dt.btn || ''}
+                </div>
+                <div class="mb-2">${dt.checkbox || ''}</div>`;
+            })()}
             <p class="text-[10px] text-slate-400 mb-2">La memoria y argumentario de la moción se desarrolla en tu copia del Google Doc con acceso «Fomento centros de enseñanza (Lector)».</p>
         `;
         const actions = `<button type="button" onclick="ui.submitMotion()" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2.5 text-xs font-bold uppercase hover:bg-white transition-colors">Registrar Moción</button>`;
@@ -1130,6 +1141,7 @@ Object.assign(ui, {
         const motionObj = motionList.find(m => m.id === motionTypeId);
         const title = motionObj ? motionObj.label : motionTypeId;
         if(!title) return this.notify("Selecciona un tipo de moción.", "warning");
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('motion-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la moción (DOC_6)' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
@@ -1544,7 +1556,7 @@ Object.assign(ui, {
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-bold uppercase text-mars-yellow">Acciones Consumidas: ${usedActions} / ${totalActions}</span>
-                            ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
+                            ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.openMyStartupArticleInOrbita ? ui.openMyStartupArticleInOrbita('') : ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
                         </div>
                         ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-mono uppercase">Solo Dpto. Marketing (${remaining} disp.)</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
                     </div>
@@ -1691,6 +1703,12 @@ Object.assign(ui, {
                     <p class="text-xs text-white font-sans">Marketing ha presentado esta propuesta. Revisa el documento Drive y decide si avalarla ante Coordinación Docente:</p>
                     <div>
                         ${(() => { const safeBrandCeoUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandCeoUrl ? `<a href="${safeBrandCeoUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Propuesta de Slogan en Google Drive ↗</span></a>` : ''; })()}
+                        ${(() => {
+                            const rawPendLogo = String(co.brandApproval?.pendingLogo || '').trim();
+                            if (!rawPendLogo || !/^(\/?api\/media\/|https?:\/\/)/i.test(rawPendLogo)) return '';
+                            const logoPreviewSrc = this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(rawPendLogo) : rawPendLogo;
+                            return `<div class="mt-2.5 flex items-center gap-3 p-2 bg-black/50 border border-slate-700 rounded w-fit"><img src="${this.escapeAttr(logoPreviewSrc)}" alt="Escudo propuesto" width="44" height="44" onerror="this.style.display='none';" class="w-11 h-11 object-contain bg-white rounded border border-slate-600 p-0.5 shrink-0"><div class="text-[11px] font-sans text-slate-200"><strong class="text-mars-cyan block uppercase">Escudo propuesto por Marketing</strong><span>Comprueba que se ve nítido antes de avalarlo.</span></div></div>`;
+                        })()}
                     </div>
                     <div class="flex flex-wrap gap-2 pt-1">
                         <button type="button" onclick="ui.endorseBrandProposal('${state.user.coId}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">[ ✅ 2. Avalar y Elevar a Coordinación ]</button>
@@ -1932,6 +1950,7 @@ Object.assign(ui, {
                                         ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('company-logo-drive') : ''}
                                     </div>
                                     <p id="company-logo-live-warning" class="hidden mt-1.5 p-2 bg-amber-950/70 border border-amber-500/60 text-amber-200 text-xs font-sans rounded"></p>
+                                    <div id="company-logo-live-preview" class="hidden mt-2 p-2.5 bg-slate-950 border border-slate-700 rounded flex items-center gap-3"></div>
                                     ${isCdmonLogo ? `<p class="text-xs text-emerald-300 mt-1 font-sans">✓ Escudo oficial ya cargado en servidor. Déjalo vacío para conservarlo o pega un enlace de imagen en Google Drive si deseas sustituirlo.</p>` : ''}`;
                                 })()}
                                 <details class="mt-2 bg-black/50 border border-slate-800 rounded text-xs">
@@ -2558,16 +2577,24 @@ Object.assign(ui, {
 
     checkLogoDriveInputLive(inputEl) {
         const warnEl = document.getElementById('company-logo-live-warning');
+        const prevEl = document.getElementById('company-logo-live-preview');
+        const clearPrev = () => {
+            if (!prevEl) return;
+            prevEl.classList.add('hidden');
+            prevEl.innerHTML = '';
+        };
         if (!warnEl || !inputEl) return;
         const val = String(inputEl.value || '').trim();
         if (!val || /^\/?api\/media\//i.test(val)) {
             warnEl.classList.add('hidden');
             warnEl.textContent = '';
+            clearPrev();
             return;
         }
         if (/docs\.google\.com\//i.test(val) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(val)) {
             warnEl.textContent = '⚠️ Has pegado un Google Doc o una carpeta. El escudo debe ser un archivo de imagen (.png, .jpg, .webp) en Drive con enlace tipo drive.google.com/file/d/...';
             warnEl.classList.remove('hidden');
+            clearPrev();
             return;
         }
         const isDriveOk = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
@@ -2576,10 +2603,38 @@ Object.assign(ui, {
         if (!isDriveOk) {
             warnEl.textContent = '⚠️ El escudo debe ser un enlace válido de archivo de imagen alojado en Google Drive (drive.google.com/file/d/...).';
             warnEl.classList.remove('hidden');
+            clearPrev();
             return;
         }
         warnEl.classList.add('hidden');
         warnEl.textContent = '';
+        if (prevEl && typeof document !== 'undefined') {
+            const directSrc = this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(val) : val;
+            prevEl.innerHTML = '';
+            prevEl.className = 'mt-2 p-2.5 bg-slate-950 border border-slate-700 rounded flex items-center gap-3';
+            const img = document.createElement('img');
+            img.width = 48;
+            img.height = 48;
+            img.alt = 'Vista previa del escudo';
+            img.className = 'w-12 h-12 object-contain bg-white rounded border border-slate-600 p-0.5 shrink-0';
+            const msg = document.createElement('span');
+            msg.className = 'text-xs font-sans text-slate-300';
+            msg.textContent = '⏳ Comprobando permisos y vista previa del escudo...';
+            img.onload = () => {
+                prevEl.className = 'mt-2 p-2.5 bg-emerald-950/40 border border-emerald-500/60 rounded flex items-center gap-3';
+                msg.className = 'text-xs font-sans text-emerald-200 font-bold';
+                msg.textContent = '✅ Escudo visible correctamente (permisos de Drive verificados).';
+            };
+            img.onerror = () => {
+                img.style.display = 'none';
+                prevEl.className = 'mt-2 p-2.5 bg-amber-950/60 border border-amber-500/70 rounded flex items-center gap-3';
+                msg.className = 'text-xs font-sans text-amber-200';
+                msg.textContent = '⚠️ Imagen bloqueada en Google Drive: abre Compartir ➔ Acceso general ➔ «Fomento centros de enseñanza (Lector)» antes de enviarla al CEO.';
+            };
+            img.src = directSrc;
+            prevEl.appendChild(img);
+            prevEl.appendChild(msg);
+        }
     },
 
     async withdrawBrandProposalByMkt(skipConfirm = false) {
@@ -2666,7 +2721,7 @@ Object.assign(ui, {
             this.render();
             return this.notify(`⚠️ ${res?.error || 'No se pudo enviar la propuesta al servidor.'}`, "error");
         }
-        if (!logoUrl && co.brandApproval) {
+        if (!logoUrl && co.brandApproval && !/^\/?api\/media\//i.test(String(co.brandApproval.pendingLogo || co.logo || ''))) {
             co.brandApproval.pendingLogo = null;
             if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
         }
