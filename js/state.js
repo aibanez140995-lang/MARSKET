@@ -2857,6 +2857,8 @@ const state = {
                                 }
                                 if (sDoc.returnByTeacher && !lDoc.resubmittedAfterTeacherReturn && !lDoc.wasTeacherReturned) {
                                     merged.companies[k].deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
+                                } else if (sDoc.autoEscalatedByDeadline && sDoc.status === 'DELIVERED_TO_TEACHER' && lDoc.status === 'SUBMITTED_TO_CEO') {
+                                    merged.companies[k].deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
                                 } else if (sDocTime >= lDocTime) {
                                     merged.companies[k].deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
                                 }
@@ -2995,6 +2997,8 @@ const state = {
                                         mergedHist = Array.from(histMap.values()).sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
                                     }
                                     if (sDoc.returnByTeacher && !lDoc.resubmittedAfterTeacherReturn && !lDoc.wasTeacherReturned) {
+                                        sCo.deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
+                                    } else if (sDoc.autoEscalatedByDeadline && sDoc.status === 'DELIVERED_TO_TEACHER' && lDoc.status === 'SUBMITTED_TO_CEO') {
                                         sCo.deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
                                     } else if (lDocTime > sDocTime) {
                                         sCo.deliverables[dKey] = JSON.parse(JSON.stringify(lDoc));

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.08
+// Versión: v2.1.09
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -782,35 +782,266 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
 function getDeliverableOwnerMapServer(): array {
     return [
         // Física y Química
-        'preliminaryReport' => ['subject' => 'FYQ', 'phase' => 'I', 'role' => 'TECNICO', 'defaultOpenDate' => '2026-11-02T00:00'],
-        'hoja_taller_fyq' => ['subject' => 'FYQ', 'phase' => 'III', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2027-02-15T00:00'],
-        'technicalReport' => ['subject' => 'FYQ', 'phase' => 'IV', 'role' => 'TECNICO', 'defaultOpenDate' => '2027-03-31T00:00'],
-        'flightDiary_f2' => ['subject' => 'FYQ', 'phase' => 'II', 'role' => 'TECNICO', 'defaultOpenDate' => '2026-12-15T00:00'],
-        'flightDiary_f3' => ['subject' => 'FYQ', 'phase' => 'III', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2027-02-15T00:00'],
+        'preliminaryReport' => ['subject' => 'FYQ', 'phase' => 'I', 'role' => 'TECNICO', 'defaultOpenDate' => '2026-11-02T00:00', 'defaultDate' => '2026-12-15T23:59', 'label' => 'Preliminar FYQ'],
+        'hoja_taller_fyq' => ['subject' => 'FYQ', 'phase' => 'III', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2027-02-15T00:00', 'defaultDate' => '2027-03-31T23:59', 'label' => 'Hoja de Taller (FYQ)'],
+        'technicalReport' => ['subject' => 'FYQ', 'phase' => 'IV', 'role' => 'TECNICO', 'defaultOpenDate' => '2027-03-31T00:00', 'defaultDate' => '2027-04-10T23:59', 'label' => 'Técnico Final FYQ'],
+        'flightDiary_f2' => ['subject' => 'FYQ', 'phase' => 'II', 'role' => 'TECNICO', 'defaultOpenDate' => '2026-12-15T00:00', 'defaultDate' => '2027-02-15T23:59', 'label' => 'Diario Vuelo F2 (FYQ)'],
+        'flightDiary_f3' => ['subject' => 'FYQ', 'phase' => 'III', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2027-02-15T00:00', 'defaultDate' => '2027-03-31T23:59', 'label' => 'Diario Vuelo F3 (FYQ)'],
         // Liderazgo y Emprendimiento
-        'brandIdentity_dec' => ['subject' => 'LYE', 'phase' => 'I', 'role' => 'MARKETING', 'defaultOpenDate' => '2026-11-02T00:00'],
-        'decisionDiary_dec' => ['subject' => 'LYE', 'phase' => 'I', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-11-02T00:00'],
-        'brandIdentity_apr' => ['subject' => 'LYE', 'phase' => 'III', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-02-15T00:00'],
-        'businessModelDoc' => ['subject' => 'LYE', 'phase' => 'III', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-02-15T00:00'],
-        'businessModelCanvas' => ['subject' => 'LYE', 'phase' => 'IV', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-03-31T00:00'],
-        'decisionDiary_apr' => ['subject' => 'LYE', 'phase' => 'IV', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2027-03-31T00:00'],
+        'brandIdentity_dec' => ['subject' => 'LYE', 'phase' => 'I', 'role' => 'MARKETING', 'defaultOpenDate' => '2026-11-02T00:00', 'defaultDate' => '2026-12-15T23:59', 'label' => 'Marca Dic (LYE)'],
+        'decisionDiary_dec' => ['subject' => 'LYE', 'phase' => 'I', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-11-02T00:00', 'defaultDate' => '2026-12-15T23:59', 'label' => 'Diario/Bitácora Dic (LYE)'],
+        'brandIdentity_apr' => ['subject' => 'LYE', 'phase' => 'III', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-02-15T00:00', 'defaultDate' => '2027-03-31T23:59', 'label' => 'Marca Act (LYE)'],
+        'businessModelDoc' => ['subject' => 'LYE', 'phase' => 'III', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-02-15T00:00', 'defaultDate' => '2027-03-31T23:59', 'label' => 'Business Model (Doc)'],
+        'businessModelCanvas' => ['subject' => 'LYE', 'phase' => 'IV', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-03-31T00:00', 'defaultDate' => '2027-04-23T23:59', 'label' => 'Canvas (LYE)'],
+        'decisionDiary_apr' => ['subject' => 'LYE', 'phase' => 'IV', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2027-03-31T00:00', 'defaultDate' => '2027-04-23T23:59', 'label' => 'Diario/Bitácora Abr (LYE)'],
         // Lengua Castellana
-        'investorDossier' => ['subject' => 'LEN', 'phase' => 'IV', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-03-31T00:00'],
-        'lenPressRelease' => ['subject' => 'LEN', 'phase' => 'I', 'role' => 'CEO', 'defaultOpenDate' => '2026-12-01T00:00'],
-        'lenAd' => ['subject' => 'LEN', 'phase' => 'II', 'role' => 'MARKETING', 'defaultOpenDate' => '2026-12-22T00:00'],
-        'lenReportage' => ['subject' => 'LEN', 'phase' => 'III', 'role' => 'CEO', 'defaultOpenDate' => '2027-02-15T00:00'],
-        'lenNews' => ['subject' => 'LEN', 'phase' => 'IV', 'role' => 'CEO', 'defaultOpenDate' => '2027-04-23T00:00'],
+        'investorDossier' => ['subject' => 'LEN', 'phase' => 'IV', 'role' => 'MARKETING', 'defaultOpenDate' => '2027-03-31T00:00', 'defaultDate' => '2027-04-23T23:59', 'label' => 'Dossier Inversores (LEN)'],
+        'lenPressRelease' => ['subject' => 'LEN', 'phase' => 'I', 'role' => 'CEO', 'defaultOpenDate' => '2026-12-01T00:00', 'defaultDate' => '2026-12-22T23:59', 'label' => 'Nota de prensa'],
+        'lenAd' => ['subject' => 'LEN', 'phase' => 'II', 'role' => 'MARKETING', 'defaultOpenDate' => '2026-12-22T00:00', 'defaultDate' => '2027-02-15T23:59', 'label' => 'Anuncio publicitario'],
+        'lenReportage' => ['subject' => 'LEN', 'phase' => 'III', 'role' => 'CEO', 'defaultOpenDate' => '2027-02-15T00:00', 'defaultDate' => '2027-03-31T23:59', 'label' => 'Reportaje'],
+        'lenNews' => ['subject' => 'LEN', 'phase' => 'IV', 'role' => 'CEO', 'defaultOpenDate' => '2027-04-23T00:00', 'defaultDate' => '2027-04-30T23:59', 'label' => 'Noticia'],
         // Matemáticas
-        'goniometerEvidence' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-12-15T00:00'],
-        'mathReportDist' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-12-15T00:00'],
-        'mathReportTwoPoints' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-12-15T00:00'],
-        'mathReportFinal' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'CEO', 'defaultOpenDate' => '2026-12-15T00:00'],
+        'goniometerEvidence' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-12-15T00:00', 'defaultDate' => '2027-02-15T23:59', 'label' => 'Goniómetro (MAT)'],
+        'mathReportDist' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-12-15T00:00', 'defaultDate' => '2027-02-15T23:59', 'label' => 'Dist. Conocida (MAT)'],
+        'mathReportTwoPoints' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'OPERACIONES_IA', 'defaultOpenDate' => '2026-12-15T00:00', 'defaultDate' => '2027-02-15T23:59', 'label' => 'Dos Mediciones (MAT)'],
+        'mathReportFinal' => ['subject' => 'MAT', 'phase' => 'II', 'role' => 'CEO', 'defaultOpenDate' => '2026-12-15T00:00', 'defaultDate' => '2027-02-15T23:59', 'label' => 'Comparativo Final (MAT)'],
         // Economía
-        'budgetInitial' => ['subject' => 'ECO', 'phase' => 'I', 'role' => 'FINANZAS', 'defaultOpenDate' => '2026-11-02T00:00'],
-        'budgetPostProto' => ['subject' => 'ECO', 'phase' => 'II', 'role' => 'FINANZAS', 'defaultOpenDate' => '2026-12-15T00:00'],
-        'balanceSheet' => ['subject' => 'ECO', 'phase' => 'III', 'role' => 'FINANZAS', 'defaultOpenDate' => '2027-02-15T00:00'],
-        'incomeStatement' => ['subject' => 'ECO', 'phase' => 'IV', 'role' => 'FINANZAS', 'defaultOpenDate' => '2027-03-31T00:00'],
+        'budgetInitial' => ['subject' => 'ECO', 'phase' => 'I', 'role' => 'FINANZAS', 'defaultOpenDate' => '2026-11-02T00:00', 'defaultDate' => '2026-11-20T23:59', 'label' => 'Presupuesto inicial'],
+        'budgetPostProto' => ['subject' => 'ECO', 'phase' => 'II', 'role' => 'FINANZAS', 'defaultOpenDate' => '2026-12-15T00:00', 'defaultDate' => '2027-01-09T23:59', 'label' => 'Presupuesto post-prototipo'],
+        'balanceSheet' => ['subject' => 'ECO', 'phase' => 'III', 'role' => 'FINANZAS', 'defaultOpenDate' => '2027-02-15T00:00', 'defaultDate' => '2027-03-31T23:59', 'label' => 'Ingresos-gastos reales'],
+        'incomeStatement' => ['subject' => 'ECO', 'phase' => 'IV', 'role' => 'FINANZAS', 'defaultOpenDate' => '2027-03-31T00:00', 'defaultDate' => '2027-04-23T23:59', 'label' => 'Estudio Variaciones'],
     ];
+}
+
+function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $nowMs, string $coId = ''): array {
+    if (empty($co['deliverables']) || !is_array($co['deliverables'])) {
+        return [];
+    }
+    $ownerMap = getDeliverableOwnerMapServer();
+    $escalatedKeys = [];
+    foreach ($ownerMap as $docKey => $ownerDef) {
+        $doc = $co['deliverables'][$docKey] ?? null;
+        if (!is_array($doc)) continue;
+        if (strtoupper(trim((string)($doc['status'] ?? ''))) !== 'SUBMITTED_TO_CEO') continue;
+        $driveUrl = trim((string)($doc['driveUrl'] ?? ($doc['url'] ?? '')));
+        if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) continue;
+        if (!isDeliverableUnlockedServer($docKey, $co, $config, $nowMs)) continue;
+
+        $schedDl = $config['deliverableSchedule'][$docKey]['deadline'] ?? ($config['deadlines'][$docKey] ?? ($ownerDef['defaultDate'] ?? ''));
+        $dlMs = parseMadridDeadlineMsServer($schedDl);
+        if ($dlMs <= 0) continue;
+        if (($dlMs - $nowMs) >= 86400000) continue;
+
+        $prevMs = parseMsTimestamp($doc['updatedAt'] ?? 0);
+        $effMs = max($nowMs, $prevMs + 1);
+        $monoIso = isoFromMsServer($effMs);
+        $cameFromTeacher = !empty($doc['returnByTeacher']) || !empty($doc['wasTeacherReturned']);
+
+        $doc['status'] = 'DELIVERED_TO_TEACHER';
+        $doc['autoEscalatedByDeadline'] = true;
+        $doc['autoEscalatedAt'] = $monoIso;
+        $doc['updatedAt'] = $monoIso;
+        if (empty($doc['firstDeliveredAt'])) {
+            $doc['firstDeliveredAt'] = $monoIso;
+        }
+        if ($cameFromTeacher) {
+            $doc['resubmittedAfterTeacherReturn'] = true;
+            $doc['resubmittedAt'] = $monoIso;
+        }
+        unset($doc['returnReasonId'], $doc['returnReason'], $doc['returnDriveUrl'], $doc['returnByTeacher'], $doc['returnByTeacherRole'], $doc['wasTeacherReturned']);
+        $co['deliverables'][$docKey] = $doc;
+        $escalatedKeys[] = $docKey;
+
+        // Notificaciones deduplicadas al CEO y al departamento propietario
+        if (!isset($co['notifications']) || !is_array($co['notifications'])) {
+            $co['notifications'] = [];
+        }
+        $label = (string)($ownerDef['label'] ?? $docKey);
+        $ownerRole = strtoupper(trim((string)($ownerDef['role'] ?? '')));
+        $targetRoles = ['CEO'];
+        if ($ownerRole !== '' && $ownerRole !== 'CEO') {
+            $targetRoles[] = $ownerRole;
+        }
+        foreach ($targetRoles as $tRole) {
+            $notifId = 'AUTO-ESC-' . ($coId !== '' ? $coId : 'CO') . '-' . $docKey . '-' . $tRole;
+            $alreadyExists = false;
+            foreach ($co['notifications'] as $exN) {
+                if (is_array($exN) && (string)($exN['id'] ?? '') === $notifId) {
+                    $alreadyExists = true;
+                    break;
+                }
+            }
+            if (!$alreadyExists) {
+                $msg = $tRole === 'CEO'
+                    ? "⚡ Auto-escalado por plazo (< 24 h): «{$label}» se ha elevado automáticamente al profesorado al tener enlace Drive válido."
+                    : "⚡ Auto-escalado por plazo (< 24 h): tu entregable «{$label}» se ha elevado automáticamente al profesorado.";
+                array_unshift($co['notifications'], [
+                    'id' => $notifId,
+                    'role' => $tRole,
+                    'type' => 'warning',
+                    'message' => $msg,
+                    'timestamp' => $effMs,
+                    'updatedAt' => $effMs,
+                    'read' => false
+                ]);
+            }
+        }
+        if (count($co['notifications']) > 150) {
+            $co['notifications'] = array_slice($co['notifications'], 0, 150);
+        }
+    }
+    if (!empty($escalatedKeys)) {
+        syncCompanyLenDeliverablesServer($co, $coId !== '' ? $coId : (string)($co['id'] ?? ''));
+    }
+    return $escalatedKeys;
+}
+
+function maybeAutoEscalateDeliverablesServer(PDO $pdo, array &$decoded, ?int $nowMs = null): bool {
+    if (empty($decoded['companies']) || !is_array($decoded['companies'])) {
+        return false;
+    }
+    $nowCheck = $nowMs ?? (int)round(microtime(true) * 1000);
+    $cfgCheck = is_array($decoded['config'] ?? null) ? $decoded['config'] : [];
+    $ownerMap = getDeliverableOwnerMapServer();
+    $hasCandidate = false;
+    foreach ($decoded['companies'] as $coCheck) {
+        if (!is_array($coCheck) || empty($coCheck['deliverables']) || !is_array($coCheck['deliverables'])) continue;
+        foreach ($ownerMap as $dk => $def) {
+            $d = $coCheck['deliverables'][$dk] ?? null;
+            if (!is_array($d)) continue;
+            if (strtoupper(trim((string)($d['status'] ?? ''))) !== 'SUBMITTED_TO_CEO') continue;
+            $u = trim((string)($d['driveUrl'] ?? ($d['url'] ?? '')));
+            if ($u === '' || !isValidDriveUrlServer($u)) continue;
+            if (!isDeliverableUnlockedServer($dk, $coCheck, $cfgCheck, $nowCheck)) continue;
+            $dlMs = parseMadridDeadlineMsServer($cfgCheck['deliverableSchedule'][$dk]['deadline'] ?? ($cfgCheck['deadlines'][$dk] ?? ($def['defaultDate'] ?? '')));
+            if ($dlMs > 0 && ($dlMs - $nowCheck) < 86400000) {
+                $hasCandidate = true;
+                break 2;
+            }
+        }
+    }
+    if (!$hasCandidate) {
+        return false;
+    }
+
+    $lockPath = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'marsket_autoescalate.lock';
+    $fp = @fopen($lockPath, 'c');
+    if (!$fp) return false;
+    if (!@flock($fp, LOCK_EX | LOCK_NB)) {
+        @fclose($fp);
+        return false;
+    }
+
+    try {
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $freshState = ($row && !empty($row['data'])) ? json_decode($row['data'], true) : null;
+        if (!is_array($freshState) || empty($freshState['companies']) || !is_array($freshState['companies'])) {
+            rollbackQuietly($pdo);
+            return false;
+        }
+        $freshCfg = is_array($freshState['config'] ?? null) ? $freshState['config'] : [];
+        $nowSave = $nowMs ?? (int)round(microtime(true) * 1000);
+        $changedCoIds = [];
+
+        $csStmt = $pdo->prepare("SELECT data, version FROM company_state WHERE company_id = :cid");
+        $csUpd = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :ver, CURRENT_TIMESTAMP)");
+
+        foreach ($freshState['companies'] as $cid => $sCo) {
+            if (!is_array($sCo)) continue;
+            $csStmt->execute([':cid' => (string)$cid]);
+            $csRow = $csStmt->fetch();
+            $csStmt->closeCursor();
+            $csData = ($csRow && !empty($csRow['data'])) ? json_decode($csRow['data'], true) : null;
+            $coMerged = is_array($csData) ? reconcileCompanyFromStateToCompanyState($sCo, $csData) : $sCo;
+
+            $escList = autoEscalateCompanyDeliverablesServer($coMerged, $freshCfg, $nowSave, (string)$cid);
+            if (!empty($escList)) {
+                $changedCoIds[] = (string)$cid;
+                $freshState['companies'][$cid] = $coMerged;
+                $newCsVer = (int)($csRow['version'] ?? 0) + 1;
+                $csUpd->execute([
+                    ':cid' => (string)$cid,
+                    ':data' => json_encode($coMerged, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':ver' => $newCsVer
+                ]);
+            }
+        }
+
+        if (empty($changedCoIds)) {
+            rollbackQuietly($pdo);
+            return false;
+        }
+
+        $medalsModeAuto = strtolower(trim((string)($freshCfg['featureFlags']['medals'] ?? 'off')));
+        $extraModifiedCids = [];
+        foreach ($changedCoIds as $cIdChanged) {
+            if (empty($freshState['companies'][$cIdChanged]) || !is_array($freshState['companies'][$cIdChanged])) continue;
+            if (function_exists('autoSettleEligibleContractsServer')) {
+                $calcBalAuto = function (array $comp): float {
+                    return recalculateCompanyBalanceServer($comp);
+                };
+                autoSettleEligibleContractsServer($freshState['companies'][$cIdChanged], $cIdChanged, $freshState, $freshCfg, $nowSave, $calcBalAuto);
+            }
+            $shouldEvalAuto = ($medalsModeAuto === 'all') || ($medalsModeAuto === 'test' && isTestCompanyArr($freshState['companies'][$cIdChanged], $cIdChanged));
+            if ($shouldEvalAuto && function_exists('evaluateAchievementsServer')) {
+                $evalAutoRes = evaluateAchievementsServer($pdo, $freshState, $cIdChanged, 'SUBMIT_DELIVERABLE', [
+                    'isStudentActor' => false,
+                    'trigValidated' => false
+                ]);
+                foreach (($evalAutoRes['modifiedCompanyIds'] ?? []) as $mCidAuto) {
+                    $mCidStr = (string)$mCidAuto;
+                    if ($mCidStr !== '' && !in_array($mCidStr, $changedCoIds, true)) {
+                        $extraModifiedCids[$mCidStr] = true;
+                    }
+                }
+            }
+        }
+        $allDirtyCids = array_values(array_unique(array_merge($changedCoIds, array_keys($extraModifiedCids))));
+        foreach ($allDirtyCids as $cIdDirty) {
+            if (isset($freshState['companies'][$cIdDirty]) && is_array($freshState['companies'][$cIdDirty])) {
+                $csStmt->execute([':cid' => $cIdDirty]);
+                $csRowAfter = $csStmt->fetch();
+                $csStmt->closeCursor();
+                $csUpd->execute([
+                    ':cid' => $cIdDirty,
+                    ':data' => json_encode($freshState['companies'][$cIdDirty], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':ver' => (int)($csRowAfter['version'] ?? 0) + 1
+                ]);
+            }
+        }
+
+        $freshState['sharedUpdatedAt'] = $nowSave;
+        $freshState['lastUpdated'] = $nowSave;
+        $freshState['version'] = ((int)($freshState['version'] ?? 0)) + 1;
+
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        }
+        syncStateMeta($pdo, $freshState);
+        commitTx($pdo);
+
+        foreach ($allDirtyCids as $cIdDirtyOut) {
+            if (isset($freshState['companies'][$cIdDirtyOut])) {
+                $decoded['companies'][$cIdDirtyOut] = $freshState['companies'][$cIdDirtyOut];
+            }
+        }
+        $decoded['sharedUpdatedAt'] = $freshState['sharedUpdatedAt'];
+        $decoded['lastUpdated'] = $freshState['lastUpdated'];
+        $decoded['version'] = $freshState['version'];
+        return true;
+    } catch (\Throwable $e) {
+        rollbackQuietly($pdo);
+        return false;
+    } finally {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
 }
 
 function parseMadridDateMsServer(string $isoStr): int {
@@ -1402,7 +1633,7 @@ function reconcileCompanyFromStateToCompanyState(
                     $mergedHist[] = $hIt;
                 }
             }
-            $winnerDel = ($sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT)) ? $sDel : $lDel;
+            $winnerDel = ($sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT) || (!empty($sDel['autoEscalatedByDeadline']) && ($sDel['status'] ?? '') === 'DELIVERED_TO_TEACHER' && empty($lDel['returnByTeacher']) && !in_array(strtoupper(trim((string)($lDel['status'] ?? ''))), ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'], true))) ? $sDel : $lDel;
             if (!empty($mergedHist)) $winnerDel['history'] = $mergedHist;
             $winnerDel['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($lDel['returnCount'] ?? 0));
             $sFd = parseMsTimestamp($sDel['firstDeliveredAt'] ?? 0);
@@ -3975,6 +4206,9 @@ try {
                 if (maybeAutoRefreshBrentServer($pdo, $decoded)) {
                     $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
                 }
+                if (maybeAutoEscalateDeliverablesServer($pdo, $decoded)) {
+                    $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
+                }
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
                 $needCardMetrics = $isCoordReader || ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off');
                 $allCardMetrics = $needCardMetrics ? computeAllCardMetricsServer($pdo, $decoded) : [];
@@ -5481,16 +5715,22 @@ try {
                                 $sDT = $sDel ? parseMsTimestamp($sDel['updatedAt'] ?? 0) : 0;
                                 $lDT = parseMsTimestamp($lDel['updatedAt'] ?? 0);
                                 $sLockedReturn = $sDel && !empty($sDel['returnByTeacher']) && empty($lDel['resubmittedAfterTeacherReturn']) && empty($lDel['wasTeacherReturned']);
-                                if ($sDel && ($sLockedReturn || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT))) {
+                                $sLockedAutoEsc = $sDel && !empty($sDel['autoEscalatedByDeadline']) && $sDelStUpper === 'DELIVERED_TO_TEACHER';
+                                $lStDRaw = strtoupper(trim((string)($lDel['status'] ?? '')));
+                                if ($sDel && ($sLockedReturn || $sLockedAutoEsc || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT))) {
                                     $cleanDelivsStu[$dKey] = $sDel;
                                 } else {
                                     $allowedStudentDelivStatuses = ['PENDING', 'DRAFT_TECNICO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'SUBMITTED_TO_CEO', 'CEO_REVISION', 'RETURNED_BY_CEO', 'DELIVERED_TO_TEACHER'];
-                                    $lStD = strtoupper(trim((string)($lDel['status'] ?? '')));
+                                    $lStD = $lStDRaw;
                                     if (!in_array($lStD, $allowedStudentDelivStatuses, true)) {
                                         $lStD = ($sDel && !empty($sDel['status'])) ? (string)$sDel['status'] : 'SUBMITTED_TO_CEO';
                                     }
                                     $lDel['status'] = $lStD;
-                                    unset($lDel['gradedBy'], $lDel['gradedAt'], $lDel['teacherScore'], $lDel['teacherFeedback']);
+                                    unset($lDel['gradedBy'], $lDel['gradedAt'], $lDel['teacherScore'], $lDel['teacherFeedback'], $lDel['autoEscalatedByDeadline'], $lDel['autoEscalatedAt']);
+                                    if ($sLockedAutoEsc && $lDel['status'] === 'DELIVERED_TO_TEACHER') {
+                                        $lDel['autoEscalatedByDeadline'] = true;
+                                        if (!empty($sDel['autoEscalatedAt'])) $lDel['autoEscalatedAt'] = $sDel['autoEscalatedAt'];
+                                    }
                                     $isUnlockedStu = isDeliverableUnlockedServer($dKey, $otherCo, $currentState['config'] ?? [], $srvNowStudentMs);
                                     if ($dKey === 'hoja_taller_fyq') {
                                         if (in_array($lStD, ['SUBMITTED_TO_CEO', 'DELIVERED_TO_TEACHER'], true) && !$isUnlockedStu) {
@@ -6747,7 +6987,7 @@ try {
                                     }
                                     $sDT = parseMsTimestamp($sDelD['updatedAt'] ?? 0);
                                     $iDT = parseMsTimestamp($iDelD['updatedAt'] ?? 0);
-                                    $winnerD = ($sDT > $iDT || (!empty($sDelD['returnByTeacher']) && $sDT >= $iDT)) ? $sDelD : $iDelD;
+                                    $winnerD = ($sDT > $iDT || (!empty($sDelD['returnByTeacher']) && $sDT >= $iDT) || (!empty($sDelD['autoEscalatedByDeadline']) && ($sDelD['status'] ?? '') === 'DELIVERED_TO_TEACHER' && empty($iDelD['returnByTeacher']) && !in_array(strtoupper(trim((string)($iDelD['status'] ?? ''))), ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'], true))) ? $sDelD : $iDelD;
                                     $mergedHD = [];
                                     $seenHD = [];
                                     foreach (array_merge(is_array($iDelD['history'] ?? null) ? $iDelD['history'] : [], is_array($sDelD['history'] ?? null) ? $sDelD['history'] : []) as $hItD) {
@@ -10128,7 +10368,7 @@ try {
                         if (empty($currentDoc['firstDeliveredAt'])) {
                             $currentDoc['firstDeliveredAt'] = $monoIso;
                         }
-                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned']);
+                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
                         $currentDoc['updatedAt'] = $monoIso;
                     }
                     if ($cameFromTeacher) {
@@ -10166,7 +10406,7 @@ try {
                         $currentDoc['resubmittedAfterTeacherReturn'] = true;
                         $currentDoc['resubmittedAt'] = $monoIso;
                         $currentDoc['updatedAt'] = $monoIso;
-                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned']);
+                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
                     }
                     if ($rawKey === 'hoja_taller_fyq' && is_array($inner['history'] ?? null)) {
                         $histById = [];
@@ -10207,7 +10447,7 @@ try {
                         if ($retDriveUrl) {
                             $currentDoc['returnDriveUrl'] = $retDriveUrl;
                         }
-                        unset($currentDoc['returnByTeacher']);
+                        unset($currentDoc['returnByTeacher'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
                         if ($cameFromTeacherRet) {
                             $currentDoc['wasTeacherReturned'] = true;
                             $currentDoc['returnByTeacherRole'] = $savedTeacherRetRole !== '' ? $savedTeacherRetRole : 'DOCENTE';

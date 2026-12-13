@@ -733,8 +733,10 @@ Object.assign(ui, {
                             : '<span class="text-xs font-black uppercase text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2 py-0.5">🔴 DEVUELTO / SUBSANAR</span>';
                         borderColor = 'border-mars-magenta/60';
                     } else if (st === 'DELIVERED_TO_TEACHER') {
-                        pipelineBadge = '<span class="text-xs font-black uppercase text-mars-green bg-mars-green/20 border border-mars-green px-2 py-0.5">🟢 ENTREGADO A DOCENTE</span>';
-                        borderColor = 'border-mars-green/60';
+                        pipelineBadge = docObj?.autoEscalatedByDeadline
+                            ? '<span class="text-xs font-black uppercase text-amber-300 bg-amber-500/20 border border-amber-400/60 px-2 py-0.5">⚡ ELEVADO POR PLAZO</span>'
+                            : '<span class="text-xs font-black uppercase text-mars-green bg-mars-green/20 border border-mars-green px-2 py-0.5">🟢 ENTREGADO A DOCENTE</span>';
+                        borderColor = docObj?.autoEscalatedByDeadline ? 'border-amber-400/60' : 'border-mars-green/60';
                     }
 
                     const templateBtn = this.renderDocTemplateBtn(def.key);
@@ -2003,9 +2005,13 @@ Object.assign(ui, {
                 let dlStatus;
                 const urg = this.getDeliverableUrgencyStyle(def, docObj, co);
                 if (isDelivered) {
-                    dlStatus = urg.tone === 'DELIVERED_LATE'
-                        ? { text: "⚠️ ENTREGADO CON RETRASO", class: "bg-rose-950/60 text-rose-200 border border-rose-400/60 font-bold", status: 'DELIVERED_LATE' }
-                        : { text: "✓ EN REGLA", class: "bg-mars-green/20 text-mars-green border border-mars-green/50 font-bold", status: 'DELIVERED' };
+                    if (docObj?.autoEscalatedByDeadline) {
+                        dlStatus = { text: "⚡ ELEVADO POR PLAZO", class: "bg-amber-500/20 text-amber-300 border border-amber-400/60 font-bold", status: 'DELIVERED' };
+                    } else {
+                        dlStatus = urg.tone === 'DELIVERED_LATE'
+                            ? { text: "⚠️ ENTREGADO CON RETRASO", class: "bg-rose-950/60 text-rose-200 border border-rose-400/60 font-bold", status: 'DELIVERED_LATE' }
+                            : { text: "✓ EN REGLA", class: "bg-mars-green/20 text-mars-green border border-mars-green/50 font-bold", status: 'DELIVERED' };
+                    }
                 } else if (isSubmittedCeo) {
                     dlStatus = { text: "🟡 EN REVISIÓN CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/50 font-bold", status: 'PENDING_CEO' };
                 } else if (isReturned) {

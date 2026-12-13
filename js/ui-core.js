@@ -3391,9 +3391,9 @@ const ui = {
                     if (h.type === 'SEGURIDAD') badgeClass = 'bg-purple-500/20 text-purple-400 border-purple-500';
                     
                     return `
-                    <li class="flex items-start gap-2.5 pb-2 border-b border-slate-800/80 last:border-0">
-                        <span class="text-xs font-black uppercase px-1.5 py-0.5 border shrink-0 mt-0.5 ${badgeClass}">${this.escapeHTML(h.type)}</span>
-                        <span class="text-slate-200 text-xs leading-relaxed">${this.escapeHTML(h.text)}</span>
+                    <li class="flex flex-col sm:flex-row items-start gap-1.5 sm:gap-2.5 pb-2.5 border-b border-slate-800/80 last:border-0">
+                        <span class="text-xs font-black uppercase px-1.5 py-0.5 border shrink-0 self-start whitespace-nowrap mt-0.5 ${badgeClass}">${this.escapeHTML(h.type)}</span>
+                        <span class="text-slate-200 text-xs leading-relaxed min-w-0 break-words">${this.escapeHTML(h.text)}</span>
                     </li>`;
                 }).join('');
 
@@ -3796,6 +3796,7 @@ const ui = {
         let directActionView = nextPending ? 'role_deliverables' : (effectiveRole === 'CEO' ? 'dashboard' : (effectiveRole === 'FINANZAS' ? 'finance' : (effectiveRole === 'TECNICO' ? 'tech_workshop' : (effectiveRole === 'MARKETING' ? 'brand' : 'ailog'))));
         let directActionLabel = nextPending ? `⚡ Ir a entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)} ➔` : '⚡ Ir a mi Panel ➔';
         let directScope = 'MY_ROLE';
+        let tip = '';
 
         if (effectiveRole === 'CEO') {
             const sum = this.getCeoPendingSummary(co);
@@ -3809,6 +3810,8 @@ const ui = {
                 missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa';
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Subsanar Ahora ➔';
+                const retDept = firstRet ? (firstRet.role || '').replace('_', ' ') : 'MARKETING';
+                tip = `El profesorado pidió correcciones. Revisa el enlace o avisa a ${retDept || 'tu equipo'} antes de reenviar.`;
             } else if (urgentSubmittedCeoDef) {
                 const urgDl = getDlDateFor(urgentSubmittedCeoDef);
                 dlBadge = urgDl ? this.getDeadlineStatus(urgDl) : null;
@@ -3816,6 +3819,7 @@ const ui = {
                 missionValue = `⏰ Visar: ${this.escapeHTML(urgentSubmittedCeoDef.shortName || urgentSubmittedCeoDef.name)}`;
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Visar Ahora ➔';
+                tip = 'Tu equipo ya subió el Drive. Revísalo y pulsa Visar; si faltan < 24 h se elevará solo al profe.';
             } else if (ownUrgentCeoDef) {
                 const ownDl = getDlDateFor(ownUrgentCeoDef);
                 dlBadge = ownDl ? this.getDeadlineStatus(ownDl) : null;
@@ -3823,23 +3827,27 @@ const ui = {
                 missionValue = `⏰ Entregar: ${this.escapeHTML(ownUrgentCeoDef.shortName || ownUrgentCeoDef.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Entregar ➔';
+                tip = 'Comprueba que el Google Doc tenga permiso «Fomento centros de enseñanza (Lector)».';
             } else if (sum.totalVisados > 0) {
                 const firstLabel = sum.submittedCeoDefs[0] ? (sum.submittedCeoDefs[0].shortName || sum.submittedCeoDefs[0].name) : (sum.pendingSlogan ? 'Eslogan y Logo' : (sum.pendingMktActions.length ? 'Creatividad de Marketing' : 'Material Especial I+D'));
                 missionLabel = `Visado CEO pendiente (${sum.totalVisados})`;
                 missionValue = `✍️ Visar: ${this.escapeHTML(firstLabel)}`;
                 directActionView = 'dashboard';
                 directActionLabel = `⚡ Visar (${sum.totalVisados}) ➔`;
+                tip = 'Tienes envíos del equipo esperando tu visto bueno en la Bandeja Ejecutiva.';
             } else if (sum.aesaUnlockedPending) {
                 missionLabel = 'Licencia AESA desbloqueada';
                 missionValue = '🚀 Solicita la Licencia de Vuelo AESA';
                 directActionView = 'resolutions';
                 directActionLabel = '⚡ Tramitar AESA ➔';
+                tip = 'Asegura con Finanzas que tenéis > 50 €v de saldo libre antes de tramitar la tasa.';
             } else if (typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !co?.contracts?.[curPhaseKey]) {
                 dlBadge = null;
                 missionLabel = `Contrato Fase ${curPhaseKey}`;
                 missionValue = `✍️ Ventana abierta: firma el Contrato Comercial de Fase ${curPhaseKey}`;
                 directActionView = 'contracts';
                 directActionLabel = '⚡ Elegir Contrato ➔';
+                tip = 'Consensúa con Finanzas y Técnico qué objetivo podéis cumplir antes del cierre.';
             } else if (nextPending && nextPending.role === 'CEO') {
                 missionLabel = `Entregable propio (CEO)`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
@@ -3851,6 +3859,7 @@ const ui = {
                 missionValue = '🗳️ Tienes una moción abierta pendiente de tu voto en Trámites';
                 directActionView = 'resolutions';
                 directActionLabel = '⚡ Ir a Votar ➔';
+                tip = 'Avisa a los socios que aún no hayan votado para cerrar la moción.';
             } else {
                 missionLabel = `Estado del equipo (Fase ${curPhaseKey})`;
                 missionValue = nextPending
@@ -3858,6 +3867,10 @@ const ui = {
                     : '✓ Sin trámites pendientes para ti ahora (esperando a tu equipo)';
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Sala de Mando ➔';
+                if (nextPending) {
+                    const roleTxt = (nextPending.role || '').replace('_', ' ');
+                    tip = `Falta que ${roleTxt} suba «${nextPending.shortName || nextPending.name}». Recuérdale enviar el enlace Drive.`;
+                }
             }
         } else if (isUnassignedAux) {
             const req = co?.auxRoleRequest;
@@ -3873,8 +3886,10 @@ const ui = {
                 dlBadge = null;
                 if (req && req.status === 'PENDIENTE') {
                     missionValue = `⏳ Vinculación a ${this.escapeHTML(req.dept)} solicitada (pendiente docente).`;
+                    tip = 'Avisa al profe en clase para que valide tu vinculación mientras apoyas al departamento.';
                 } else {
                     missionValue = 'Audita enlaces Drive del equipo, vota en Trámites o registra IA.';
+                    tip = 'Pide al CEO que solicite tu vinculación a un departamento en Trámites si quieres permiso de edición.';
                 }
                 directActionView = 'role_deliverables';
                 directScope = 'ALL';
@@ -3891,12 +3906,14 @@ const ui = {
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
+                tip = 'Al enviarlo pasará al CEO para visado; si faltan < 24 h del cierre, se elevará automático.';
             } else if (returnedHoja) {
                 if (!isUrgentDeliverable) dlBadge = null;
                 missionLabel = 'Hoja de Taller devuelta';
                 missionValue = '🔧 Corrige la Hoja de Taller en Taller';
                 directActionView = 'tech_workshop';
                 directActionLabel = '⚡ Ir a Taller ➔';
+                tip = 'Revisa el motivo de devolución, actualiza el montaje y reenvíala a Operaciones.';
             } else if (returnedSpecial) {
                 dlBadge = null;
                 missionLabel = 'Solicitud I+D devuelta';
@@ -3905,12 +3922,14 @@ const ui = {
                 directActionLabel = '⚡ Ver Solicitudes ➔';
                 var directMarketTab = 'SPECIAL';
                 var directAnchorId = 'tech-special-items-panel';
+                tip = 'Ajusta la solicitud especial en SUPER-MARSKET y vuelve a enviarla al CEO.';
             } else if (cartCount > 0) {
                 dlBadge = null;
                 missionLabel = `Carrito sin enviar (${cartCount})`;
                 missionValue = `🛒 Envía tus ${cartCount} partida(s) del carrito a Finanzas`;
                 directActionView = 'market';
                 directActionLabel = '⚡ Ir al Carrito ➔';
+                tip = 'El carrito es solo borrador: pulsa enviar para que Finanzas pueda autorizar el gasto.';
             } else if (nextPending) {
                 missionLabel = `Entregable I+D (${nextPending.subject || 'FYQ'})`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
@@ -3937,6 +3956,11 @@ const ui = {
                             : '⏳ Turno del CEO en entregable I+D · Adelanta pruebas');
                     directActionView = (waitingFinOrders || waitingOpsOrders) ? 'orders' : 'tech_workshop';
                     directActionLabel = '⚡ Ver Estado ➔';
+                    tip = waitingFinOrders
+                        ? 'Avisa a Finanzas para que apruebe tu pedido pendiente.'
+                        : (waitingOpsOrders || waitingOpsHoja
+                            ? 'Avisa a Operaciones e IA para que recepcione el pedido o revise la Hoja de Taller.'
+                            : 'Avisa al CEO para que vise tu entregable (se auto-eleva si faltan < 24 h).');
                 }
             }
         } else if (effectiveRole === 'OPERACIONES_IA') {
@@ -3958,6 +3982,7 @@ const ui = {
                     missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                     directActionView = 'role_deliverables';
                     directActionLabel = '⚡ Ir a entregar ➔';
+                    tip = 'Comprueba que el Google Doc esté compartido como «Fomento centros de enseñanza (Lector)».';
                 }
             } else if (hojaPending) {
                 dlBadge = null;
@@ -3965,18 +3990,21 @@ const ui = {
                 missionValue = '🔧 Verifica el montaje en Taller';
                 directActionView = 'cart';
                 directActionLabel = '⚡ Revisar Hoja ➔';
+                tip = 'Confirma el montaje si todo encaja o devuélvela a Técnico con el motivo concreto.';
             } else if (approvedOrders > 0) {
                 dlBadge = null;
                 missionLabel = `Pedidos aprobados (${approvedOrders})`;
                 missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller`;
                 directActionView = 'cart';
                 directActionLabel = `⚡ Recepcionar (${approvedOrders}) ➔`;
+                tip = 'Si el material es comprado fuera de clase, introduce su coste real en euros (> 0 €) al recepcionar.';
             } else if (pendingAi > 0) {
                 dlBadge = null;
                 missionLabel = `Prompts IA por auditar (${pendingAi})`;
                 missionValue = `🤖 Audita ${pendingAi} ficha(s) de uso de IA`;
                 directActionView = 'ailog';
                 directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
+                tip = 'Revisa que la bitácora Drive del compañero tenga acceso de lectura antes de validarla.';
             } else if (nextOpsDeliverable) {
                 missionLabel = `Entregable (${nextOpsDeliverable.subject || 'MAT'})`;
                 missionValue = this.escapeHTML(nextOpsDeliverable.shortName || nextOpsDeliverable.name);
@@ -3992,12 +4020,14 @@ const ui = {
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoDoc.shortName || waitingCeoDoc.name)}`;
                     directActionView = 'ailog';
                     directActionLabel = '⚡ Adelantar IA ➔';
+                    tip = 'Avisa al CEO para que revise tu entregable (se auto-eleva si faltan < 24 h).';
                 } else if (waitingOrders || waitingTechHoja) {
                     dlBadge = null;
                     missionLabel = 'Esperando al equipo';
                     missionValue = '⏳ Turno de Técnico/Finanzas · Puedes adelantar auditoría IA o Matemáticas';
                     directActionView = 'ailog';
                     directActionLabel = '⚡ Ir a Bitácora IA ➔';
+                    tip = 'Avisa a Finanzas (si hay orden pendiente) o a Técnico (si está preparando la Hoja de Taller).';
                 }
             }
         } else if (effectiveRole === 'FINANZAS') {
@@ -4010,6 +4040,7 @@ const ui = {
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
+                tip = 'Asegúrate de exportar/enlazar el cálculo sin fórmulas erróneas y enviarlo al CEO.';
             } else if (typeof state !== 'undefined' && typeof state.isCompanyBankrupt === 'function' && state.isCompanyBankrupt(co)) {
                 dlBadge = null;
                 if (pendingB2BSales > 0) {
@@ -4029,6 +4060,7 @@ const ui = {
                 missionValue = `💰 ${totalFin} solicitud(es) esperando tu visto bueno financiero`;
                 directActionView = 'finance';
                 directActionLabel = `⚡ Autorizar en Finanzas (${totalFin}) ➔`;
+                tip = 'Fíjate en la previsualización del saldo libre para no dejar la empresa en ≤ 0 €v.';
             } else if (!nextPending) {
                 const waitingCeoEco = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
                 if (waitingCeoEco) {
@@ -4037,6 +4069,7 @@ const ui = {
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoEco.shortName || waitingCeoEco.name)}`;
                     directActionView = 'finance';
                     directActionLabel = '⚡ Ver Finanzas ➔';
+                    tip = 'Avisa al CEO para que vise tu entregable de Economía antes del cierre.';
                 }
             }
         } else if (effectiveRole === 'MARKETING') {
@@ -4058,18 +4091,21 @@ const ui = {
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
+                tip = 'Sube tu enlace Drive y avisa al CEO para que lo vise a tiempo.';
             } else if (returnedBrand) {
                 dlBadge = null;
                 missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Escudo devueltos');
                 missionValue = 'Corrige el Eslogan o Escudo y vuelve a enviarlo.';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Subsanar Marca ➔';
+                tip = 'Revisa el motivo de devolución en Marca y vuelve a enviarlo al CEO.';
             } else if (rejectedAction || rejectedPack) {
                 dlBadge = null;
                 missionLabel = 'Campaña por subsanar';
                 missionValue = rejectedAction ? 'El CEO ha devuelto una creatividad de Marketing.' : 'Finanzas ha denegado un paquete de campaña.';
                 directActionView = 'campaigns';
                 directActionLabel = '⚡ Revisar Campañas ➔';
+                tip = rejectedAction ? 'Corrige la creatividad y reenvíala al CEO.' : 'Habla con Finanzas para ajustar el presupuesto del pack.';
             } else if (activeIncomplete) {
                 dlBadge = null;
                 const nextIdx = (activeIncomplete.executedActions || []).length + 1;
@@ -4083,6 +4119,7 @@ const ui = {
                 missionValue = '🎨 Envía el Eslogan y Escudo al CEO';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Ir a Marketing ➔';
+                tip = 'Aprobar Logo y Eslogan suma hasta 2 puntos extra en el bloque Marca del IGE.';
             } else if (nextPending) {
                 missionLabel = `Entregable Marketing (${nextPending.subject || 'LYE'})`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
@@ -4106,6 +4143,11 @@ const ui = {
                                     : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña')));
                     directActionView = 'campaigns';
                     directActionLabel = '⚡ Ir a Campañas ➔';
+                    tip = waitingPack
+                        ? 'Avisa a Finanzas para que autorice el coste del Pack de Marketing.'
+                        : ((waitingCeoActions || waitingCeoMkt)
+                            ? 'Avisa al CEO para que dé el visto bueno en su Sala de Mando.'
+                            : 'El profesorado ya tiene tu envío en su bandeja de revisión.');
                 }
             }
         }
@@ -4135,6 +4177,7 @@ const ui = {
             directActionView,
             directActionLabel,
             directScope,
+            tip,
             marketTab: typeof directMarketTab !== 'undefined' ? directMarketTab : null,
             anchorId: typeof directAnchorId !== 'undefined' ? directAnchorId : null
         };
@@ -4164,10 +4207,13 @@ const ui = {
             || (this.current === 'brand' && this.isMarketingHubRole(co) && (this.mktSubTab || 'brand') === step.directActionView);
         return `
         <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
-            <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1 text-xs font-sans">
-                <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
-                ${(() => { const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); return `<span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>`; })()}
-                ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
+            <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
+                    ${(() => { const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); return `<span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>`; })()}
+                    ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
+                </div>
+                ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
             </div>
             ${alreadyThere
                 ? `<button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors">↓ Ir a la tarea</button>`
@@ -5261,6 +5307,8 @@ const ui = {
             statusBadgeHtml = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA CEO'}]</span>`;
         } else if (isResubmitted) {
             statusBadgeHtml = `<span class="bg-mars-cyan/25 text-mars-cyan border border-mars-cyan px-2 py-0.5 text-xs font-black uppercase shrink-0">[🔄 SUBSANADO POR CEO · REVISAR]</span>`;
+        } else if (item.autoEscalatedByDeadline) {
+            statusBadgeHtml = `<span class="bg-amber-500/20 text-amber-300 border border-amber-400/60 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚡ ELEVADO POR PLAZO]</span>`;
         } else {
             statusBadgeHtml = `<span class="bg-mars-green/20 text-mars-green border border-mars-green px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[✓ ENTREGADO A DOCENTE]</span>`;
         }

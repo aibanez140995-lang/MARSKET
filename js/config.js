@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.08) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.09) ---
 
-const APP_VERSION = "2.1.08";
+const APP_VERSION = "2.1.09";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1548,84 +1548,93 @@ const AEROSPACE_WHITELIST = [
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
     {
+      version: "2.1.09",
+      date: "2026-12-13",
+      title: "Auto-escalado < 24 h, Consejos en «Hoy te toca» y Novedades más Claras",
+      highlights: [
+        { type: "ANTI-ATASCO", text: "Si falta menos de 24 horas para la fecha límite de un entregable que ya tiene enlace de Google Drive válido y está esperando al CEO, el sistema lo eleva automáticamente al profesorado («⚡ Elevado por plazo») para que ningún equipo pierda la nota por un olvido." },
+        { type: "HOY TE TOCA", text: "La brújula superior incorpora micro-recordatorios prácticos con lo que falta exactamente en cada paso y a qué compañero del equipo conviene avisar." },
+        { type: "NOVEDADES", text: "Mejorada la lectura del Registro de Novedades en móvil para que las etiquetas no aplasten el texto y redactados los últimos cambios en lenguaje claro para toda la clase." }
+      ]
+    },
+    {
       version: "2.1.08",
       date: "2026-12-13",
-      title: "Bloque 8.8 — Pulido Final de Servidor, Motor Brent/Contratos, UI y Poda de Código Muerto",
+      title: "Ajustes de Estabilidad, Barril Brent, Contratos y Limpieza Interna",
       highlights: [
-        { type: "SERVIDOR & DATOS", text: "Guardas is_array en GRADE_MKT_ACTION, validación de fechas Madrid en deliverableSchedule/deadlines y retirada de ORBITA_CONFLICT en rúbricas; purga de bitacora_ia_urls/orbita_reads/pendingCustom al eliminar startups, propagación de sharedUpdatedAt tras auto-refresh Brent, guardado multi-empresa en news/view y registro de dividendHistory.phase2 en tramo 0 €v; parseMsTimestamp en $getPrTs, readBy deduplicado y sin {} vacíos en rivales." },
-        { type: "BRENT, CONTRATOS & UI", text: "Multiplicador Brent a 6 decimales y guardas NaN/Date en renderBrentChartSvg; descripción exacta FIN_01 (10 % / 15 %); _parseSafeTs con formato DD/MM/YYYY; eliminación de carrera 250 ms en removeFromCart; mejoras en Gobernanza/Marca (PIN Aux, bloqueo DOC_1 pendiente, sortedMotions, auto-reporte AUXILIAR, pendingLogo), Brújula sin doble escape, PDF de Carta sin onclick muertos y estado de entrega en Dossier." },
-        { type: "LIMPIEZA", text: "Retirada segura de símbolos muertos (EXECUTE_PURCHASE, RECORD_REAL_SPEND, completeLogin, dev.handleTrigger, modalCoordinatorInbox, renderDriveLinkBox, saveDeadlines, secondPhotoHtml y auxiliares sin uso) con sincronización de audit-integrity.mjs." }
+        { type: "DATOS & BRENT", text: "Reforzada la validación de fechas de entrega en horario de Madrid, limpieza automática de datos auxiliares al borrar empresas de prueba, actualización inmediata del marcador cuando cambia el precio del barril de Brent y registro correcto de dividendos aunque la empresa esté a 0 €v." },
+        { type: "CONTRATOS & MARCA", text: "Precisión mejorada en los cálculos del precio del petróleo y su gráfica, texto aclarado en el contrato de liquidez, prevención de clics repetidos al vaciar el carrito y mejoras en votaciones de socios, escudo corporativo y estado de entrega en el Dossier." },
+        { type: "LIMPIEZA", text: "Retirados controles y avisos antiguos que ya no se utilizaban para que la aplicación sea más ligera y rápida." }
       ]
     },
     {
       version: "2.1.07",
       date: "2026-12-13",
-      title: "Bloque 8.7 — Blindaje Final de Servidor, Colas Atómicas y Enlaces Seguros",
+      title: "Seguridad Reforzada, Sincronización Fiable y Enlaces Protegidos",
       highlights: [
-        { type: "SEGURIDAD & SESIONES", text: "CORS restringido con Vary: Origin (sin Access-Control-Allow-Origin: *), rate-limit de login hasheado con sal rotativa diaria y purga > 24h, verifySession fail-closed para docentes/alumnos verificando empresas eliminadas, y aislamiento total de config.teachers, notificaciones y recálculo de notas/contratos para docentes no-COORD." },
-        { type: "VALIDACIONES & REGLAS", text: "Bloqueo 409 en REVIEW_AI_PROMPT para fichas archivadas/anulados y deduplicación de URLs IA en OPS_03/IGE; isoFromMsServer UTC determinista preservando firstDeliveredAt; validación estricta de cantidades (1..100), approvedIndices, EXECUTE_PHYSICAL_ORDER y PATCH /api/catalog/:id; ampliación de stripDangerousUrlsRecursive y límite en /api/news/translate." },
-        { type: "SINCRONIZACIÓN & ENLACES", text: "Colas atómicas syncCartAtomic/syncBomAtomic con promesa compartida, sellado de timestamps y aviso de red en el mismo epoch; eliminación de POST /api/state redundantes tras executeAction; y saneamiento completo con sanitizeDriveUrl en enlaces documentales de UI." }
+        { type: "SEGURIDAD & SESIONES", text: "Protección reforzada del servidor frente a accesos no autorizados, control de intentos de inicio de sesión, cierre automático si una empresa ha sido eliminada y separación estricta entre los permisos del profesorado de cada materia y Coordinación." },
+        { type: "VALIDACIONES", text: "Bloqueo de fichas de Inteligencia Artificial ya archivadas o anuladas para evitar duplicados, registro exacto de la primera fecha de entrega y validación estricta de cantidades en pedidos y catálogo." },
+        { type: "SINCRONIZACIÓN", text: "Guardado secuencial más fiable del carrito de compras y la lista de materiales (BOM), avisando si se pierde la conexión para evitar cambios fantasma." }
       ]
     },
     {
       version: "2.1.06",
       date: "2026-12-13",
-      title: "Bloque 8.6 — Exportaciones CSV, Enlaces Seguros, Carta «Próximamente», Offline sw.js y .htaccess",
+      title: "Exportaciones Seguras, Carta «Próximamente» y Mejoras Sin Conexión",
       highlights: [
-        { type: "CSV & CARTA", text: "Blindaje anti-fórmulas (ui.escapeCSVCell y ui.escapeTSVCell) en Llavero, Catálogo Oficial, Calificaciones, BOM y Listas de Compra; BOM UTF-8 en Llavero y fallback classGroup || 'A'; y aviso «Próximamente» en la Vitrina del reverso de la Carta cuando medals='off'." },
-        { type: "SEGURIDAD & .HTACCESS", text: "VOTE_MOTION restringido exclusivamente a alumnos de la startup (bloquea sesiones docentes), ampliación de stripDangerousUrlsRecursive a imageUrl2/nanoBananaImage, bloqueo de data:image/svg+xml en Órbita/A3, escapeHTML(windowLabel), sanitizeDriveUrl en enlaces documentales y bloqueo HTTP 403 de rutas ocultas y scripts api/*.php auxiliares." },
-        { type: "OFFLINE & PANELES", text: "Service Worker sw.js precachea orbitron.woff2 y restringe el fallback index.html únicamente a navegación (mode === 'navigate'); guardas informativas para perfil BIO, coma decimal y pendingPenaltyPts en el visor de rúbrica, avisos !resp.ok en Telemetría y soporte APROBADA_DOCENTE en AESA PDF." }
+        { type: "TABLAS & CARTA", text: "Protección de las descargas en formato CSV/hoja de cálculo (llavero de claves, catálogo, notas, materiales y listas de compra) y aviso claro de «Próximamente» en la vitrina del reverso de la Carta Oficial cuando las medallas aún estén desactivadas." },
+        { type: "SEGURIDAD", text: "Las votaciones de asamblea quedan reservadas exclusivamente al alumnado de cada startup, refuerzo en la comprobación de enlaces de documentos e imágenes de Órbita. y protección adicional del servidor." },
+        { type: "PANELES", text: "Mejoras al usar la aplicación sin conexión, avisos claros en el visor de rúbricas cuando hay sanciones pendientes o decimales con coma, y soporte completo de Licencia AESA aprobada en los justificantes PDF." }
       ]
     },
     {
       version: "2.1.05",
       date: "2026-12-13",
-      title: "Bloque 8.5 — Fase V, Estudio A3, Órbita., Zonas Horarias Europe/Madrid y Hoja de Taller",
+      title: "Concurso Final (Fase V), Periódico A3, Órbita., Horario de Madrid y Hoja de Taller",
       highlights: [
-        { type: "FASE V & ESTUDIO A3", text: "Control de concurrencia 409 en /api/contest/save y rollback seguro (preservando conflictos refrescados) en persistContestState; cola multi-edición en _persistPrintStudio con flush al cambiar edición y confirmaciones ✅ solo tras respuesta del servidor; captura del Paso 3 en PDFs y precarga prefillContestCost con vuelo verificado y suelo BOM." },
-        { type: "ÓRBITA. & EUROPE/MADRID", text: "Reconciliación previa en POST /api/orbita/save antes de mutar company_state, conservación de doc15Phase, permiso de edición de borradores propios DRAFT para Lengua (LEN), filtro de vídeo Drive en Quién es quién y unificación total de plazos/cortes Brent en Europe/Madrid (sin desfase UTC ni DST) con validación openDate <= deadline." },
-        { type: "HOJA TALLER & PARIDAD UI", text: "Estados intermedios de taller (DRAFT_TECNICO, EN_TALLER_OPERARIO, DEVUELTO_A_TECNICO) diferenciados en badges/cronograma sin marcarse como entregados al docente; flujo completo de Hoja de Taller en Técnico/Operaciones; guías de Liga/Carta actualizadas; modo supervisión docente y voto AUXILIAR en brújula; y unificación target en notificaciones." }
+        { type: "FASE V & PERIÓDICO A3", text: "Protección frente a ediciones simultáneas en el marcador de la Gala Final y en el Estudio Impreso A3, confirmaciones de guardado solo tras respuesta real del servidor y precarga de datos del último vuelo verificado." },
+        { type: "ÓRBITA. & HORARIOS", text: "Lengua (LEN) ya puede ver y editar sus propios borradores en Órbita. antes de su publicación, filtro de vídeo en Quién es quién y unificación de todos los plazos y cortes del barril de Brent al horario oficial de Madrid." },
+        { type: "HOJA DE TALLER & GUÍAS", text: "Diferenciación clara de los pasos intermedios de la Hoja de Taller entre Técnico y Operaciones sin marcarse como entregados antes de tiempo, guías de Liga/Carta actualizadas y voto del socio auxiliar visible en la brújula." }
       ]
     },
     {
       version: "2.1.04",
       date: "2026-12-13",
-      title: "Bloque 8.4 — Sesiones, Colas, Backups, Resets, Credenciales y Catálogo/I+D",
+      title: "Sesiones Seguras, Backups, Resets y Confirmación Real de Cambios",
       highlights: [
-        { type: "SESIONES & BACKUPS", text: "Aislamiento estricto de colas y reintentos pushWithBackoff por época de sesión y token sellado, cierre ante 401/403, preservación de borradores DRAFT para Lengua, reconstrucción de bitacora_ia_urls y PINs/authVault al restaurar backups, y limpieza total de TEST en resets." },
-        { type: "FLUJOS & ROLLBACKS", text: "Eliminados los falsos éxitos sin confirmación ni rollback en Banco de Pruebas de Vuelo, votaciones (voteMotion), entregas de rol/CEO, credenciales, flags de gamificación y edición de Órbita.; corregido crash de viewDossier docente y guardia anti-recarga del Service Worker." },
-        { type: "CATÁLOGO, I+D & BRENT", text: "Aprobaciones de I+D con recreatedAt para evitar borrados por tombstone, guardado de precios sin carreras onchange/onclick, bloqueo Brent 2 pedidos alineado con el servidor, plazos iniciales sincronizados con los 24 entregables y locks anti-doble clic en acciones docentes." }
+        { type: "SESIONES & COPIAS", text: "Aislamiento total al cambiar de cuenta en un mismo ordenador o tablet, cierre automático si caduca la sesión, conservación de borradores de Lengua y copias de seguridad más completas." },
+        { type: "FLUJOS FIABLES", text: "Eliminados los avisos verdes prematuros en pruebas de vuelo, votaciones, entregas de rol, claves y edición de Órbita.: ahora solo confirman cuando el servidor ha guardado el cambio." },
+        { type: "CATÁLOGO & I+D", text: "Las piezas especiales I+D aprobadas se mantienen visibles en el catálogo sin borrarse por error, guardado de precios sin saltos y plazos iniciales alineados con los 24 entregables oficiales." }
       ]
     },
     {
       version: "2.1.03",
       date: "2026-12-13",
-      title: "Bloque 8.3 — Evaluación Docente, Visor de Rúbrica sin Evaluar, Subsanaciones y Permisos del Claustro",
+      title: "Evaluación Docente, Rúbricas Flexibles, Subsanaciones y Privacidad",
       highlights: [
-        { type: "RÚBRICA & SANCIONES", text: "Descuento autoritativo de sanciones académicas en servidor (SAVE_GRADE) incluso al reabrir rúbricas ya corregidas, poda automática de desgloses sobrescritos, protección de borradores al abrir Drive y soporte para dejar filas o criterios «Sin evaluar» con confirmación." },
-        { type: "SUBSANACIONES BLINDADAS", text: "Entregas y devoluciones de entregables/Notas de Prensa DOC_15 en modo server-first con rollback ante error, preservación de wasTeacherReturned al devolver el CEO al departamento y limpieza selectiva de [🔄 Subsanado] solo en criterios calificados." },
-        { type: "AISLAMIENTO & PRIVACIDAD", text: "Permisos horizontales estrictos entre los 6 docentes (AESA solo FyQ/Coord., Bitácora IA solo LYE/Coord., MKT solo LEN/LYE/Coord.), redacción de costes reales (€) fuera de Coordinación, y validación trigonométrica sin vídeo (sin contar en Liga)." }
+        { type: "RÚBRICA & SANCIONES", text: "Descuento automático de sanciones académicas al guardar notas, protección de borradores al abrir Google Drive y posibilidad de dejar apartados de la rúbrica «Sin evaluar» con confirmación previa." },
+        { type: "SUBSANACIONES", text: "Las entregas y devoluciones de trabajos o Notas de Prensa se confirman directamente con el servidor, manteniendo el aviso de «Subsanado» solo en los apartados pendientes de revisar." },
+        { type: "PERMISOS & PRIVACIDAD", text: "Cada docente evalúa únicamente las áreas de su competencia, los costes reales en euros (€) quedan reservados exclusivamente a Coordinación y los vuelos sin vídeo se validan sin puntuar en la Liga." }
       ]
     },
     {
       version: "2.1.02",
       date: "2026-12-13",
-      title: "Bloque 8.2 — Motor Económico B2B/B2C, Suelos BOM, Contratos y Permisos del Claustro",
+      title: "Mercado de 2.ª Mano (B2B), Costes de Cohete, Contratos y Claustro",
       highlights: [
-        { type: "B2B/B2C & BOM EXACTO", text: "Aislamiento por empresa vendedora en Aduana B2B, solicitudes B2B atómicas con prefijo B2B- sin colisiones, precisión al céntimo en lotes del BOM (lineTotal), y ciclo completo de devolución/reajuste tras rechazo financiero." },
-        { type: "VUELOS & CARTAS", text: "Suelo BOM congelado tras verificación oficial (costVerifiedEurV) en IGE, Medallas, VIP, Docente y Órbita., cálculo del nivel público de Carta sobre barras exactas y desglose de Marca sincronizado con el servidor." },
-        { type: "CONTRATOS & TASAS", text: "Paridad 1:1 en plazos dinámicos de contratos automáticos, validación de saldo libre comprometido en tasas DOC_1/DOC_14, bloqueo de reenvío en AESA aprobada y rectificación completa al anular penalizaciones de contrato." },
-        { type: "CLAUSTRO & STARTUPS", text: "Acta General (100%) visible en solo lectura para los 6 docentes evaluadores, liquidación manual de contratos exclusiva de Coordinación, verificación de vuelos restringida a FyQ/MAT/Coord. y rollback/liberación B2B al crear o eliminar startups." }
+        { type: "MERCADO B2B & BOM", text: "Separación segura de ofertas por empresa en la Aduana B2B, códigos independientes para evitar choques entre pedidos de tienda y 2.ª mano, cálculo exacto al céntimo en lotes y recuperación automática si Finanzas rechaza una venta." },
+        { type: "VUELOS & CARTAS", text: "El coste de materiales (BOM) verificado en cada vuelo queda congelado en la Liga, Medallas y Órbita., y el nivel de cada Carta Oficial se calcula sobre la puntuación exacta." },
+        { type: "CONTRATOS & CLAUSTRO", text: "Plazos sincronizados en contratos automáticos, comprobación del saldo disponible real al pagar tasas de nombre o licencia AESA, Acta General (100 %) visible en solo lectura para todo el claustro y verificación de vuelos reservada a FyQ/MAT/Coordinación." }
       ]
     },
     {
       version: "2.1.01",
       date: "2026-12-13",
-      title: "Bloque 8.1 — Blindaje de Seguridad, Enlaces Órbita., Cierre B2B Atómico y Estabilidad de Servidor",
+      title: "Blindaje de Seguridad, Enlaces Órbita., Mercado B2B Directo y Estabilidad",
       highlights: [
-        { type: "MERCADO B2B ATÓMICO", text: "Dividir lotes del taller, proponer ofertas B2B a Finanzas, aprobarlas/devolverlas y retirarlas del mercado ahora se ejecutan de forma atómica en el servidor, protegiendo las operaciones de alumnos y bloqueando retiradas si el lote ya está en Aduana." },
-        { type: "SEGURIDAD & ZERO-TEXT", text: "Blindaje integral contra caracteres especiales e invisibles en botones y enlaces de Órbita., validación estricta de las listas cerradas Zero-Text en servidor y protección reforzada del Libro Mayor y envíos de alumnos." },
-        { type: "ÓRBITA. & ESTABILIDAD", text: "Autenticación de sesión en el teletipo de Órbita., filtrado seguro de imágenes y URLs externas en servidor, y normalización de respuestas JSON para evitar errores 500 ante peticiones malformadas." }
+        { type: "MERCADO B2B", text: "Dividir lotes del taller, proponer ofertas de 2.ª mano a Finanzas, aprobarlas o retirarlas se guarda ahora directamente en el servidor, evitando que se retiren piezas que ya están en Aduana." },
+        { type: "SEGURIDAD & ZERO-TEXT", text: "Protección reforzada en enlaces y botones de Órbita., comprobación estricta de las listas cerradas de motivos (Zero-Text) en el servidor y mayor protección del libro de cuentas y envíos." },
+        { type: "ÓRBITA. & ESTABILIDAD", text: "Acceso autenticado al teletipo espacial de Órbita., filtrado seguro de imágenes externas y respuestas más estables ante fallos de red." }
       ]
     },
     {

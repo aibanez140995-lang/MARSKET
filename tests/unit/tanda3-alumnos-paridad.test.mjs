@@ -469,9 +469,110 @@ test('T3-06b [S2-MED-02]: computeAllCardMetricsServer calcula $tierPub sobre bar
 });
 
 // ---------------------------------------------------------------------------
-// T3-07: Futuro auto-escalado (plan §11)
+// T3-07: Auto-escalado ⚡ Elevado por plazo (< 24 h) y micro-recordatorios en «Hoy te toca»
 // ---------------------------------------------------------------------------
-test.todo('T3-07: Futuro auto-escalado ⚡ Elevado por plazo (< 24 h para fecha límite en SUBMITTED_TO_CEO / PENDIENTE_CEO)');
+test('T3-07: Auto-escalado ⚡ Elevado por plazo (< 24 h en SUBMITTED_TO_CEO con Drive válido) y preservación LWW/UI', () => {
+    const phpIndex = read('api/index.php');
+    const autoFn = extractBlock(phpIndex, 'function autoEscalateCompanyDeliverablesServer(', 4200);
+    assert.equal(autoFn.includes("!== 'SUBMITTED_TO_CEO'"), true);
+    assert.equal(autoFn.includes('isValidDriveUrlServer($driveUrl)'), true);
+    assert.equal(autoFn.includes('isDeliverableUnlockedServer($docKey, $co, $config, $nowMs)'), true);
+    assert.equal(autoFn.includes('parseMadridDeadlineMsServer($schedDl)'), true);
+    assert.equal(autoFn.includes('($dlMs - $nowMs) >= 86400000'), true);
+    assert.equal(autoFn.includes("'DELIVERED_TO_TEACHER'"), true);
+    assert.equal(autoFn.includes("'autoEscalatedByDeadline'] = true"), true);
+    assert.equal(autoFn.includes('AUTO-ESC-'), true);
+    assert.equal(autoFn.includes('syncCompanyLenDeliverablesServer('), true);
+
+    const maybeFn = extractBlock(phpIndex, 'function maybeAutoEscalateDeliverablesServer(', 7500);
+    assert.equal(maybeFn.includes('beginImmediateTx($pdo)'), true);
+    assert.equal(maybeFn.includes('autoEscalateCompanyDeliverablesServer('), true);
+    assert.equal(maybeFn.includes('autoSettleEligibleContractsServer('), true);
+    assert.equal(maybeFn.includes('evaluateAchievementsServer('), true);
+    assert.equal(maybeFn.includes('commitTx($pdo)'), true);
+
+    const postStuDelivBlock = extractBlock(phpIndex, '$sLockedAutoEsc = $sDel && !empty($sDel[\'autoEscalatedByDeadline\'])', 1500);
+    assert.equal(postStuDelivBlock.includes('($sLockedReturn || $sLockedAutoEsc ||'), true);
+    assert.equal(postStuDelivBlock.includes("'autoEscalatedByDeadline'"), true);
+    assert.equal(postStuDelivBlock.includes("'autoEscalatedAt'"), true);
+
+    const getStateBlock = extractBlock(phpIndex, 'if (maybeAutoRefreshBrentServer($pdo, $decoded)) {', 500);
+    assert.equal(getStateBlock.includes('maybeAutoEscalateDeliverablesServer($pdo, $decoded)'), true);
+
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { admin: false, coId: 'CO-T307', role: 'TECNICO' };
+    const badgeHtml = ui.renderDocBadge('Preliminar FYQ', {
+        driveUrl: 'https://docs.google.com/document/d/abc123/edit',
+        status: 'DELIVERED_TO_TEACHER',
+        autoEscalatedByDeadline: true
+    });
+    assert.equal(badgeHtml.includes('ELEVADO POR PLAZO'), true);
+
+    // Fusión LWW en state.mergeData: el auto-escalado del servidor prevalece sobre SUBMITTED_TO_CEO local
+    const merged = state.mergeData(
+        {
+            version: 2,
+            companies: {
+                'CO-T307': {
+                    deliverables: {
+                        preliminaryReport: {
+                            driveUrl: 'https://docs.google.com/document/d/abc123/edit',
+                            status: 'DELIVERED_TO_TEACHER',
+                            autoEscalatedByDeadline: true,
+                            updatedAt: '2026-12-15T10:00:00.000Z'
+                        }
+                    }
+                }
+            }
+        },
+        {
+            version: 1,
+            companies: {
+                'CO-T307': {
+                    deliverables: {
+                        preliminaryReport: {
+                            driveUrl: 'https://docs.google.com/document/d/abc123/edit',
+                            status: 'SUBMITTED_TO_CEO',
+                            updatedAt: '2026-12-15T11:00:00.000Z'
+                        }
+                    }
+                }
+            }
+        }
+    );
+    assert.equal(merged.companies['CO-T307'].deliverables.preliminaryReport.status, 'DELIVERED_TO_TEACHER');
+    assert.equal(merged.companies['CO-T307'].deliverables.preliminaryReport.autoEscalatedByDeadline, true);
+});
+
+test('T3-07b: Micro-recordatorios prácticos (tip) en Hoy te toca y maquetación móvil de modalChangelog', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { admin: false, coId: 'CO-TIP', role: 'TECNICO' };
+    state.data.config = { ...state.data.config, currentPhase: 'I' };
+    const co = {
+        id: 'CO-TIP',
+        name: 'Tip Rocket',
+        balance: 500,
+        deliverables: {
+            preliminaryReport: {
+                driveUrl: 'https://docs.google.com/document/d/xyz/edit',
+                status: 'SUBMITTED_TO_CEO',
+                updatedAt: '2026-12-10T10:00:00.000Z'
+            }
+        },
+        orders: [{ id: 'O-1', status: 'PENDIENTE_FINANZAS', type: 'B2C' }]
+    };
+    state.data.companies = { 'CO-TIP': co };
+    const step = ui.getStudentNextStep(co);
+    assert.equal(typeof step.tip, 'string');
+    assert.equal(step.tip.length > 10, true);
+    const compassHtml = ui.renderNextStepCompass(co);
+    assert.equal(compassHtml.includes('💡 '), true);
+
+    const uiCoreSrc = read('js/ui-core.js');
+    assert.equal(uiCoreSrc.includes('flex flex-col sm:flex-row items-start gap-1.5 sm:gap-2.5'), true);
+});
 
 // ---------------------------------------------------------------------------
 // Regresiones pendientes detectadas en Sesión 2 (se activan en Tanda 8B)

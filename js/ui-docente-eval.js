@@ -974,9 +974,10 @@ Object.assign(ui, {
                                     const isReturned = Boolean(typeof dObj === 'object' && dObj.returnByTeacher);
                                     const isResub = Boolean(typeof dObj === 'object' && (dObj.resubmittedAfterTeacherReturn || dObj.wasTeacherReturned) && !isReturned && dStatus === 'DELIVERED_TO_TEACHER');
                                     const isCeoPending = dStatus === 'SUBMITTED_TO_CEO' || dStatus === 'PENDIENTE_CEO' || dStatus === 'EN_TALLER_OPERARIO' || dStatus === 'PENDIENTE_REVISION_CEO' || dStatus === 'DEVUELTO_A_TECNICO';
+                                    const isAutoEscalated = Boolean(typeof dObj === 'object' && dObj.autoEscalatedByDeadline && dStatus === 'DELIVERED_TO_TEACHER');
                                     const stBadge = isReturned
                                         ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
-                                        : (isResub ? '<span class="text-cyan-300 font-bold">🔄 Reenviado</span>' : (isCeoPending ? '<span class="text-amber-300 font-bold">⏳ En CEO/Taller</span>' : '<span class="text-emerald-300 font-bold">✅ Entregado</span>'));
+                                        : (isResub ? '<span class="text-cyan-300 font-bold">🔄 Reenviado</span>' : (isCeoPending ? '<span class="text-amber-300 font-bold">⏳ En CEO/Taller</span>' : (isAutoEscalated ? '<span class="text-amber-300 font-bold">⚡ Elevado por plazo</span>' : '<span class="text-emerald-300 font-bold">✅ Entregado</span>')));
                                     const dPdf = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(dUrl) : '';
                                     return `
                                     <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
