@@ -1288,7 +1288,7 @@ Object.assign(ui, {
                         <span class="text-slate-400">⚪ ${unsubmittedCount} sin entregar</span>
                     </div>
                     ${firstPendingCo ? `
-                        <button type="button" onclick="ui.selectEvalCo('${firstPendingCid}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider px-3 py-1.5 rounded transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                        <button type="button" onclick="ui.selectEvalCo('${this.escapeJsArg(firstPendingCid)}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider px-3 py-1.5 rounded transition-colors flex items-center justify-center gap-1.5 shadow-sm">
                             <span>👉 Calificar: ${this.escapeHTML(firstPendingCo.name)} ➔</span>
                         </button>
                     ` : `

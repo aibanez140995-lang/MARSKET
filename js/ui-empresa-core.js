@@ -708,7 +708,8 @@ Object.assign(ui, {
                     const openDate = sched.openDate || def.defaultOpenDate;
                     const isLocked = this.isDeliverableLocked(def.key, co);
                     const dlDate = sched.deadline || (state.data.config?.deadlines && state.data.config.deadlines[def.key]) ? (sched.deadline || state.data.config.deadlines[def.key]) : def.defaultDate;
-                    const dlStatus = this.getDeadlineStatus(dlDate);
+                    const isDocDelivered = Boolean(docObj && docObj.driveUrl && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && !docObj.returnByTeacher);
+                    const dlStatus = this.getDeadlineStatus(dlDate, isDocDelivered);
 
                     const lockBadge = this.getDeliverableLockBadgeHtml
                         ? this.getDeliverableLockBadgeHtml(def.key, co, docObj)

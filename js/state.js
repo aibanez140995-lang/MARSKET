@@ -132,7 +132,6 @@ const state = {
     _offlineConfirmTimer: null,
     _vaultKey: 'MARS_AEE_2026_SECRET_KEY',
     _adminCredentialsFetched: false,
-    _fetchingCredentials: false,
 
     // WP5: Acceso encapsulado a la estructura reactiva sin congelar state.data
     get(path) {
@@ -2013,9 +2012,24 @@ const state = {
     _parseSafeTs(val) {
         if (val === null || val === undefined || val === '') return 0;
         if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-        const asNum = Number(val);
+        const str = String(val).trim();
+        if (!str) return 0;
+        const asNum = Number(str);
         if (Number.isFinite(asNum)) return asNum;
-        const parsed = Date.parse(String(val));
+        const esMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+        if (esMatch) {
+            const d = Number(esMatch[1]);
+            const m = Number(esMatch[2]);
+            const y = Number(esMatch[3]);
+            const hh = Number(esMatch[4] || 0);
+            const mm = Number(esMatch[5] || 0);
+            const ss = Number(esMatch[6] || 0);
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                const dt = new Date(y, m - 1, d, hh, mm, ss);
+                if (Number.isFinite(dt.getTime())) return dt.getTime();
+            }
+        }
+        const parsed = Date.parse(str);
         return Number.isFinite(parsed) ? parsed : 0;
     },
 
@@ -4384,7 +4398,7 @@ const state = {
                 this.isCloudOnline = true;
                 this.consecutiveNetworkFailures = 0;
                 if (this.isOfflineContained) this.setOfflineContainment(false);
-                if (data.version) this.lastVersion = Number(data.version) || this.lastVersion;
+                if (data.version) this.lastCompanyVersion = Number(data.version) || this.lastCompanyVersion;
                 try {
                     await this.fetchFromCloud(true);
                 } catch (_) {}

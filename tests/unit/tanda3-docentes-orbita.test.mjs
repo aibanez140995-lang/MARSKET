@@ -356,7 +356,7 @@ test('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si fal
 
     const delIdx = php.indexOf('if (!empty($allDeletedCompanyIds)) {');
     assert.notEqual(delIdx, -1);
-    const delBlock = php.slice(delIdx, delIdx + 3600);
+    const delBlock = php.slice(delIdx, delIdx + 4600);
     assert.equal(delBlock.includes("\$bmRe['status'] = 'EN_VENTA';"), true);
 
     const mgmtJs = read('js/ui-docente-management.js');

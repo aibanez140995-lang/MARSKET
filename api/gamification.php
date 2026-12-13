@@ -88,7 +88,7 @@ function getAchievementCatalogServer(): array {
         'TEC_01' => ['name' => 'Cero Peso Muerto', 'desc' => 'Registrar un lanzamiento validado con desviación estequiométrica <= ±10 % (NaHCO3, ml de ácido y % concentración).', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'TEC_02' => ['name' => 'Cazador de Chollos B2B', 'desc' => 'Comprar material excedente en el Mercado Secundario a un precio inferior al del catálogo oficial.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'TEC_03' => ['name' => 'Laboratorio Secreto', 'desc' => 'Desbloquear y homologar un componente exclusivo de I+D aprobado por Coordinación.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
-        'FIN_01' => ['name' => 'Tiburón del Brent y Ofertas', 'desc' => 'Aprobar una compra ahorrando >= 15 % respecto al máximo histórico del Brent o con descuento activo.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
+        'FIN_01' => ['name' => 'Tiburón del Brent y Ofertas', 'desc' => 'Aprobar una compra ahorrando respecto al máximo histórico del Brent (≥ 10 % en modo ±15 % o ≥ 15 % en modo completo).', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
         'FIN_02' => ['name' => 'Dividendo Estelar', 'desc' => 'Repartir dividendos en €v al cierre de fase estando en el Top 3 de la Liga.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => true, 'stealable' => false, 'requiresFeature' => 'league'],
         'OPS_01' => ['name' => 'Francotirador Trigonométrico', 'desc' => 'Lograr una desviación < 5 % entre las dos mediciones angulares (h1 y h2) con validación docente.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'OPS_02' => ['name' => 'Cadena de Montaje', 'desc' => 'Completar 5 órdenes seguidas aprobadas y ensambladas en taller sin cuellos de botella ni rechazos.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
@@ -423,6 +423,8 @@ function maybeAutoRefreshBrentServer(\PDO $pdo, array &$decoded): bool {
         if ($fetchedUsd !== null) {
             $decoded['config']['brent'] = $bCfg;
             $decoded['config']['updatedAt'] = $freshState['config']['updatedAt'];
+            $decoded['sharedUpdatedAt'] = $freshState['sharedUpdatedAt'];
+            $decoded['lastUpdated'] = $freshState['lastUpdated'];
             $decoded['version'] = $freshState['version'];
             return true;
         }

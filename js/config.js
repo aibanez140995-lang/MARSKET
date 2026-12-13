@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.07) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.08) ---
 
-const APP_VERSION = "2.1.07";
+const APP_VERSION = "2.1.08";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -30,13 +30,6 @@ const DEFAULT_LEAGUE_WEIGHTS = Object.freeze({
     brand: 15,
     culture: 20,
     sanctionCap: 15
-});
-
-const TACTICAL_HINTS_F2_DEF = Object.freeze({
-    MARKETING: 'Lanza una acción publicitaria para aumentar la visibilidad de tu empresa.',
-    TECNICO: 'Registra tu primer lanzamiento con vídeo para validar tu eficiencia E en la Liga.',
-    FINANZAS: 'Revisa la evolución del Índice Brent antes de autorizar nuevas compras.',
-    CEO: 'Vigila los plazos de entrega para mantener a cero las sanciones.'
 });
 
 const ACHIEVEMENTS_DEF = Object.freeze([
@@ -389,7 +382,6 @@ const COMMERCIAL_SHOPS_DEF = [
   { id: 'comercio_generico', name: 'Comercio genérico' },
   { id: 'casa_reciclado', name: 'Material de casa / Reciclado' }
 ];
-const ROLES_EXTRA = { AUXILIAR: 'AUXILIAR' };
 
 const GOOGLE_DRIVE_REGEX = /^https:\/\/(docs|drive)\.google\.com\/((document|spreadsheets|presentation|file)\/(u\/\d+\/)?(d\/)?[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_.-]*)*|drive\/(u\/\d+\/)?folders\/[a-zA-Z0-9_-]+|open\?id=[a-zA-Z0-9_-]+)(\?[^"'\s<>]*)?(#[^"'\s<>]*)?$/;
 
@@ -909,14 +901,6 @@ const FINANCIAL_PHASE_BALANCES_DEF = Object.freeze([
     }
 ]);
 
-const FINANCIAL_AUDIT_VERDICTS_DEF = Object.freeze([
-    { id: 'SUPERAVIT_ESTABLE', label: 'Superávit Financiero y Tesorería Estable' },
-    { id: 'EQUILIBRIO_PRESUPUESTARIO', label: 'Equilibrio Presupuestario según Previsiones' },
-    { id: 'DEFICIT_CONTROLADO', label: 'Déficit Controlado por Inversión en I+D/Materiales' },
-    { id: 'REAJUSTE_GASTOS', label: 'Reajuste Operativo Necesario para Próxima Fase' },
-    { id: 'AUDITORIA_CONFORME', label: 'Auditoría Interna Conforme sin Desviaciones Significativas' }
-]);
-
 const MEETING_MINUTE_SESSIONS_DEF = Object.freeze([
     { id: 'ORD_1_FASE_I', label: 'Sesión Ordinaria nº 1 — Planificación y Constitución (Fase I)' },
     { id: 'ORD_2_FASE_I', label: 'Sesión Ordinaria nº 2 — Asignación de Roles y Presupuesto (Fase I)' },
@@ -964,15 +948,6 @@ const STUDENT_SUGGESTION_TOPICS_DEF = Object.freeze([
     { id: 'UI_ERGONOMIA', label: 'Propuesta de mejora en la interfaz o usabilidad de la plataforma' },
     { id: 'CONTABILIDAD_LEDGER', label: 'Duda sobre Libro Mayor, contabilidad o compras de materiales' },
     { id: 'BUG_SISTEMA', label: 'Reporte de error técnico o comportamiento inesperado del sistema' }
-]);
-
-const BRAND_CONCEPTS_DEF = Object.freeze([
-    { id: 'TRANSPORTE_PLANETARIO', label: 'Exploración y Transporte Planetario Marte-Tierra' },
-    { id: 'RECURSOS_ISRU', label: 'Minería de Recursos In Situ y Manufactura Espacial (ISRU)' },
-    { id: 'PROPULSION_SOSTENIBLE', label: 'Sistemas de Propulsión Sostenible y Eficiencia de Combustible' },
-    { id: 'SOPORTE_VITAL', label: 'Soporte Vital, Habitabilidad y Biología Marciana' },
-    { id: 'TELECOMUNICACIONES_ORBITA', label: 'Telecomunicaciones Orbitales y Redes de Satélites' },
-    { id: 'SENSORES_ATMOSFERICOS', label: 'Detección Remota, Sensores y Observación Atmosférica' }
 ]);
 
 const BRAND_DENIAL_REASONS_DEF = Object.freeze([
@@ -1572,6 +1547,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.08",
+      date: "2026-12-13",
+      title: "Bloque 8.8 — Pulido Final de Servidor, Motor Brent/Contratos, UI y Poda de Código Muerto",
+      highlights: [
+        { type: "SERVIDOR & DATOS", text: "Guardas is_array en GRADE_MKT_ACTION, validación de fechas Madrid en deliverableSchedule/deadlines y retirada de ORBITA_CONFLICT en rúbricas; purga de bitacora_ia_urls/orbita_reads/pendingCustom al eliminar startups, propagación de sharedUpdatedAt tras auto-refresh Brent, guardado multi-empresa en news/view y registro de dividendHistory.phase2 en tramo 0 €v; parseMsTimestamp en $getPrTs, readBy deduplicado y sin {} vacíos en rivales." },
+        { type: "BRENT, CONTRATOS & UI", text: "Multiplicador Brent a 6 decimales y guardas NaN/Date en renderBrentChartSvg; descripción exacta FIN_01 (10 % / 15 %); _parseSafeTs con formato DD/MM/YYYY; eliminación de carrera 250 ms en removeFromCart; mejoras en Gobernanza/Marca (PIN Aux, bloqueo DOC_1 pendiente, sortedMotions, auto-reporte AUXILIAR, pendingLogo), Brújula sin doble escape, PDF de Carta sin onclick muertos y estado de entrega en Dossier." },
+        { type: "LIMPIEZA", text: "Retirada segura de símbolos muertos (EXECUTE_PURCHASE, RECORD_REAL_SPEND, completeLogin, dev.handleTrigger, modalCoordinatorInbox, renderDriveLinkBox, saveDeadlines, secondPhotoHtml y auxiliares sin uso) con sincronización de audit-integrity.mjs." }
+      ]
+    },
     {
       version: "2.1.07",
       date: "2026-12-13",

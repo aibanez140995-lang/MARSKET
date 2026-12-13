@@ -3201,7 +3201,6 @@ Object.assign(ui, {
                     </figure>`;
                 const formattedBodyHtml = this.formatPrintEditorialText(slot.body || '');
                 let mediaAndBodyHtml = '';
-                let secondPhotoHtml = '';
 
                 const hasSingleColPhoto = (hasPhoto && imgLayout !== 'full') || (hasPhoto2 && imgLayout2 !== 'full');
                 if (!hasPhoto && !hasPhoto2) {
@@ -3289,7 +3288,6 @@ Object.assign(ui, {
                         ${slot.subtitle ? `<p style="margin:0 0 1.4mm 0;font-family:${serifFont};font-style:italic;font-size:9.5pt;line-height:1.25;color:#44403c;">${this.escapeHTML(slot.subtitle)}</p>` : ''}
                     ` : ''}
                     ${mediaAndBodyHtml}
-                    ${secondPhotoHtml}
                     ${continueFooterHtml}
                 </article>`;
             }).join('');

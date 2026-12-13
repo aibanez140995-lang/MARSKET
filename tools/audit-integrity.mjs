@@ -59,7 +59,7 @@ if (!BASELINE_FUNCTIONS) {
             "finalizeRenameStartup", "forceCloudBackup", "generateHeroBanner", "getDeadlineStatus",
             "handleDeliverableLinkSubmit", "handleLogoUpload", "hasForbiddenWords", "modalAEEFine",
             "modalAssignSponsor", "modalBuyB2B", "modalChangelog", "modalCheckout", "modalConsumeMktAction",
-            "modalCreateAuxRole", "modalCustom", "modalMotion", "modalPublishB2B",
+            "modalCreateAuxRole", "modalMotion", "modalPublishB2B",
             "modalReportAI", "modalReportInactivity", "modalRequestMktPackage", "modalSellB2B",
             "modalSuggestion", "modalVirtualSpend", "navigate", "playLoginAnimation", "promptDenyBrand",
             "promptRenameStartup", "promptRequestNameChange", "promptTieBreaker", "pushNotification",
@@ -67,13 +67,13 @@ if (!BASELINE_FUNCTIONS) {
             "removeFromCart", "render", "renderAdminBackups", "renderAdminCatalog", "renderAdminDash",
             "renderAdminEval", "renderAdminHR", "renderAdminSettings", "renderAdminStartups",
             "renderAdminTelemetry", "renderB2BMarket", "renderCatalog", "renderDocBadge",
-            "renderDossierContent", "renderDriveLinkBox", "renderNotifications", "renderWorkflowTracker",
+            "renderDossierContent", "renderNotifications", "renderWorkflowTracker",
             "resolveAuxRoleRequest", "resolveB2BContract", "resolveBrandApproval", "resolveHRReport",
             "resolveMotion", "resolveNameChangeRequest", "resolveSecurityIncident", "restoreStateFromJSON",
-            "saveBrandIdentityText", "saveDeadlines", "saveGrade", "selectEvalCo",
-            "setCronogramaSubjectFilter", "setTechDocTab", "setupPwaBlackIcon", "showCompanyLogins",
+            "saveBrandIdentityText", "saveGrade", "selectEvalCo",
+            "setCronogramaSubjectFilter", "setupPwaBlackIcon", "showCompanyLogins",
             "showDossierTab", "showGuide", "showModal", "showWelcomeModal", "submitAEEFine",
-            "submitAuxRole", "submitCustom", "submitFlightTest",
+            "submitAuxRole", "submitFlightTest",
             "submitInactivityReport", "submitMotion", "submitNameChangeRequest", "submitReportAI",
             "submitSuggestion", "teacherValidate", "toggleBomItem", "updateBadges",
             "updateCatalogPrice", "updateCompanyCode", "updateHUD", "updatePIN", "updateSuggestionStatus",
@@ -87,11 +87,10 @@ if (!BASELINE_FUNCTIONS) {
             "save", "saveLocalOnly", "setCompanyCode", "setRolePin"
         ],
         auth: [
-            "activateTeacherLogin", "buildNav", "clear", "completeLogin", "logout", "press",
+            "activateTeacherLogin", "buildNav", "clear", "logout", "press",
             "resetCompanyStep", "updateDots", "updateRoleOptions", "validateCompanyCode", "verify"
         ],
-        telemetry: ["log", "startSession"],
-        dev: ["handleTrigger"]
+        telemetry: ["log", "startSession"]
     };
 }
 
@@ -192,7 +191,7 @@ function runAudit() {
         const content = fileContents[f];
         // Reemplazar const al nivel superior con var para adjuntarse al sandbox
         const modContent = content.replace(
-            /^const (state|telemetry|auth|dev|ui|gamification|APP_VERSION|ROLES_EXTRA|REGULATORY_AGENCIES|GLOBAL_WEIGHTS|RUBRIC_CONFIG|DELIVERABLES_DEF|MARKETING_PACKAGES|FORBIDDEN_WORDS|APP_CHANGELOG|DEFAULT_DEADLINES|INITIAL_DATA|MASTER_TEACHER_DIGESTS|ACHIEVEMENTS_DEF|FEATURE_FLAGS_DEFAULT|FLIGHT_QUOTAS_DEF|DEFAULT_LEAGUE_WEIGHTS|TACTICAL_HINTS_F2_DEF)\b/gm,
+            /^const (state|telemetry|auth|dev|ui|gamification|APP_VERSION|REGULATORY_AGENCIES|GLOBAL_WEIGHTS|RUBRIC_CONFIG|DELIVERABLES_DEF|MARKETING_PACKAGES|FORBIDDEN_WORDS|APP_CHANGELOG|DEFAULT_DEADLINES|INITIAL_DATA|MASTER_TEACHER_DIGESTS|ACHIEVEMENTS_DEF|FEATURE_FLAGS_DEFAULT|FLIGHT_QUOTAS_DEF|DEFAULT_LEAGUE_WEIGHTS)\b/gm,
             'var $1'
         );
         try {

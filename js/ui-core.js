@@ -3693,123 +3693,6 @@ const ui = {
         }
     },
 
-    modalCoordinatorInbox(filterCategory = 'TODOS') {
-        const isCoord = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
-        const allSuggs = state.data.suggestionsToAlex || [];
-        const isResolvedStatus = (s) => s.status === 'IMPLEMENTADO' || s.status === 'RESUELTO' || s.resolved === true;
-        const activeSuggs = allSuggs.filter(s => !isResolvedStatus(s));
-        const resolvedSuggs = allSuggs.filter(s => isResolvedStatus(s));
-
-        const bugCount = activeSuggs.filter(s => s.category === 'BUG').length;
-        const improveCount = activeSuggs.filter(s => s.category === 'MEJORA').length;
-        const rulesCount = activeSuggs.filter(s => s.category === 'REGLAS').length;
-
-        let displayList = allSuggs;
-        if (filterCategory === 'BUGS') displayList = allSuggs.filter(s => s.category === 'BUG');
-        else if (filterCategory === 'MEJORAS') displayList = allSuggs.filter(s => s.category === 'MEJORA');
-        else if (filterCategory === 'REGLAS') displayList = allSuggs.filter(s => s.category === 'REGLAS');
-        else if (filterCategory === 'PENDIENTES') displayList = activeSuggs;
-        else if (filterCategory === 'RESUELTOS') displayList = resolvedSuggs;
-
-        const itemsHtml = displayList.map(sugg => {
-            const cat = sugg.category || 'MEJORA';
-            const status = sugg.status || 'RECIBIDO';
-            const isRes = isResolvedStatus(sugg);
-            const catBadge = cat === 'BUG'
-                ? 'text-mars-magenta border-mars-magenta bg-mars-magenta/10'
-                : (cat === 'REGLAS' ? 'text-mars-cyan border-mars-cyan bg-mars-cyan/10' : 'text-mars-yellow border-mars-yellow bg-mars-yellow/10');
-            const statusColor = status === 'IMPLEMENTADO' ? 'text-mars-green' : (status === 'EN_REVISION' ? 'text-mars-yellow' : 'text-slate-300');
-
-            return `
-            <div class="bg-slate-900 border ${isRes ? 'border-slate-800 opacity-70' : 'border-mars-border'} p-3.5 text-xs mb-2.5 transition-all">
-                <div class="flex justify-between items-start mb-2 flex-wrap gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-black uppercase px-2 py-0.5 border ${catBadge}">${this.escapeHTML(cat)}</span>
-                        <span class="text-white font-bold uppercase">${this.escapeHTML(sugg.author || 'ANÓNIMO')}</span>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-[10px] uppercase font-bold px-2 py-0.5 bg-black border border-slate-700 ${statusColor}">[${this.escapeHTML(status)}]</span>
-                        ${isCoord ? `
-                        <select aria-label="Cambiar estado" onchange="ui.updateSuggestionStatus('${this.escapeJsArg(sugg.id)}', this.value).then(() => ui.modalCoordinatorInbox('${filterCategory}'));" class="min-h-[44px] bg-black border border-slate-700 text-white p-1 text-xs uppercase font-bold outline-none focus:border-mars-cyan">
-                            <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
-                            <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
-                            <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
-                        </select>
-                        <button type="button" onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', async () => { await ui.deleteSuggestion('${this.escapeJsArg(sugg.id)}'); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Eliminar', true);" aria-label="Eliminar reporte" class="min-h-[44px] px-2.5 bg-black text-mars-magenta border border-mars-magenta/40 hover:bg-mars-magenta hover:text-white font-black text-xs transition-all">✕</button>` : ''}
-                    </div>
-                </div>
-                <p class="text-slate-200 italic mb-2 bg-black/60 p-2.5 border border-slate-800 break-words font-mono">"${this.escapeHTML(sugg.text)}"</p>
-                ${sugg.driveUrl ? `
-                <div class="mb-2">
-                    <a href="${this.escapeHTML(sugg.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
-                        <span>📄 Abrir Evidencia / Detalle en Google Drive ↗</span>
-                    </a>
-                </div>` : ''}
-                <div class="flex justify-between items-center text-[10px] text-slate-400">
-                    <span>ID: ${this.escapeHTML(sugg.id)}</span>
-                    <span>${this.escapeHTML(sugg.date)}</span>
-                </div>
-            </div>`;
-        }).join('') || '<p class="text-slate-400 italic text-xs py-4 text-center">No hay reportes que coincidan con este filtro.</p>';
-
-        const filterPills = [
-            { id: 'TODOS', label: `Todos (${allSuggs.length})` },
-            { id: 'PENDIENTES', label: `Pendientes (${activeSuggs.length})` },
-            { id: 'BUGS', label: `🐛 Bugs (${bugCount})` },
-            { id: 'MEJORAS', label: `💡 Ideas (${improveCount})` },
-            { id: 'REGLAS', label: `⚖️ Dudas (${rulesCount})` },
-            { id: 'RESUELTOS', label: `Resueltos (${resolvedSuggs.length})` }
-        ].map(f => {
-            const isSel = filterCategory === f.id;
-            const cls = isSel
-                ? 'min-h-[44px] px-3 py-1.5 text-xs font-black uppercase bg-mars-yellow text-black border border-mars-yellow transition-all shadow-[0_0_8px_rgba(255,200,0,0.4)]'
-                : 'min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase bg-slate-900 text-slate-300 border border-slate-700 hover:text-white transition-all';
-            return `<button type="button" onclick="ui.modalCoordinatorInbox('${f.id}')" class="${cls}">${f.label}</button>`;
-        }).join('');
-
-        const html = `
-        <div class="space-y-4 font-mono text-xs text-slate-200">
-            <!-- Resumen superior de telemetría de buzón -->
-            <div class="bg-mars-yellow/10 border border-mars-yellow p-3 flex justify-between items-center flex-wrap gap-2">
-                <div>
-                    <h3 class="text-mars-yellow font-black uppercase text-xs sm:text-sm">📬 Buzón de Coordinación y Feedback de Alumnos</h3>
-                    <p class="text-slate-300 text-xs mt-0.5">Mensajes directos de los 6 grupos de trabajo (dudas normativas, sugerencias de mejora y reporte de bugs).</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="text-xs uppercase font-bold px-2 py-1 bg-black border border-mars-yellow text-mars-yellow">${activeSuggs.length} Activos</span>
-                </div>
-            </div>
-
-            <!-- Filtros rápidos -->
-            <div class="flex flex-wrap gap-1.5 border-b border-slate-800 pb-2">
-                ${filterPills}
-            </div>
-
-            <!-- Listado con scroll acotado -->
-            <div class="max-h-[380px] overflow-y-auto pr-1">
-                ${itemsHtml}
-            </div>
-
-            <!-- Acciones -->
-            <div class="pt-2 flex flex-wrap gap-2 justify-between items-center border-t border-slate-800">
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.modalSuggestion()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-white font-bold px-4 py-2 text-xs uppercase hover:bg-white hover:text-black transition-all">
-                        + Redactar Nuevo Mensaje
-                    </button>
-                    ${isCoord ? `
-                    <button type="button" onclick="ui.confirmAction('Purgar Mensajes', '¿Deseas purgar permanentemente todos los mensajes resueltos o con más de 7 días del buzón?', async () => { await ui.purgeResolvedSuggestions(); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Purgar', true);" class="min-h-[44px] bg-red-950/40 border border-red-500 text-red-300 font-bold px-3 py-2 text-xs uppercase hover:bg-red-700 hover:text-white transition-all">
-                        🗑️ Purgar Resueltos / Antiguos
-                    </button>` : ''}
-                </div>
-                <button type="button" onclick="ui.closeModal(); ui.current='admin'; ui.adminMode='coord'; ui.adminTab='settings'; ui.render();" class="min-h-[44px] bg-mars-cyan text-black font-black px-4 py-2 text-xs uppercase hover:bg-white transition-all">
-                    ⚙️ Ir a Panel de Ajustes y Plazos
-                </button>
-            </div>
-        </div>`;
-
-        this.showModal("Buzón de Coordinación", html, "");
-    },
-
     getDirectDriveImageUrl(url) {
         const clean = String(url || '').trim();
         if (!clean) return '';
@@ -4283,7 +4166,7 @@ const ui = {
         <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
             <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1 text-xs font-sans">
                 <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
-                <span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(step.missionLabel + ': ' + step.missionValue)}">${step.missionValue}</span>
+                ${(() => { const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); return `<span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>`; })()}
                 ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
             </div>
             ${alreadyThere
@@ -4877,8 +4760,6 @@ const ui = {
 
         if (state.user) {
             this.setHUDVisibility(true);
-            const hdrLogo = document.getElementById('hud-marsket-logo') || document.getElementById('marsket-logo');
-            if (hdrLogo) hdrLogo.id = 'marsket-logo';
             if (typeof auth !== 'undefined' && typeof auth.buildNav === 'function') {
                 auth.buildNav(!!state.user.admin);
             }
@@ -5596,93 +5477,6 @@ const ui = {
         </div>`;
     },
 
-    renderDriveLinkBox(title, desc, docKey, currentDoc) {
-        const co = (typeof state !== 'undefined' && state.user?.coId && state.data?.companies) ? state.data.companies[state.user.coId] : null;
-        if (!state.user?.admin && this.isDeliverableLocked(docKey, co)) {
-            return '';
-        }
-        const isCEO = (typeof state !== 'undefined' && state.user && this.getEffectiveRole(co) === 'CEO');
-        const item = (typeof currentDoc === 'object' && currentDoc !== null) ? currentDoc : null;
-        const status = item?.status;
-
-        const sched = (state.data.config?.deliverableSchedule && state.data.config.deliverableSchedule[docKey]) || {};
-        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-        const def = defs.find(d => d.key === docKey) || {};
-        const openDate = sched.openDate || def.defaultOpenDate;
-        const isLocked = this.isDeliverableLocked(docKey, co);
-
-        const lockBadge = this.getDeliverableLockBadgeHtml(docKey, co, currentDoc);
-
-        const tplHtml = this.renderDocTemplateBtn(docKey, '📄 Ver Plantilla Docente');
-        const templateBtn = tplHtml ? `<div class="mb-2">${tplHtml}</div>` : '';
-
-        let ceoControlsHtml = '';
-        if (isCEO && item && status === 'SUBMITTED_TO_CEO') {
-            ceoControlsHtml = `
-            <div class="bg-slate-950 border border-mars-cyan/40 p-3 mt-2 flex flex-col sm:flex-row gap-2 justify-end">
-                <button type="button" onclick="ui.approveDeliverableByCEO('${docKey}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ ✓ APROBAR Y ELEVAR A DOCENTE ]</button>
-                <button type="button" onclick="ui.modalCeoReturnDeliverable('${docKey}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ⚠️ DEVOLVER PARA SUBSANACIÓN ]</button>
-            </div>
-            `;
-        } else if (isCEO && item && (status === 'CEO_REVISION' || status === 'DEVUELTO_A_TECNICO') && item.returnByTeacher) {
-            ceoControlsHtml = `
-            <div class="bg-red-950/40 border border-red-500/60 p-3 mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                <span class="text-[11px] text-red-200 font-mono">⚠️ Devuelto por docente (${this.escapeHTML(item.returnByTeacherRole || 'Claustro')}): ${this.escapeHTML(item.returnReason || item.returnReasonId || 'Subsanar')}</span>
-                <button type="button" onclick="ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shrink-0">[ 🔄 REENVIAR SUBSANADO AL DOCENTE ]</button>
-            </div>
-            `;
-        }
-
-        const userRole = this.getEffectiveRole(co);
-        const isAdmin = state.user ? !!state.user.admin : false;
-        const normalizedDefRole = def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role;
-        const canUpload = (userRole === normalizedDefRole) || (normalizedDefRole === 'OPERACIONES_IA' && userRole === 'OPERACIONES') || isAdmin;
-
-        let uploadSectionHtml = '';
-        if (canUpload) {
-            const step1Box = isLocked ? '' : this.renderDriveShareStep1Box(`confirm-drive-share-${docKey}`);
-            uploadSectionHtml = `
-            <div class="bg-slate-900 border border-slate-700 p-3 mt-2 space-y-2">
-                ${step1Box}
-                <label for="input-drive-url-${docKey}" class="text-xs text-mars-yellow font-bold uppercase block">${isLocked ? '🔒 Entrega Bloqueada hasta la Fecha de Apertura' : (isAdmin ? 'Paso 2: Entregar o Actualizar Enlace Google Drive' : 'Paso 2: Subir Enlace para Supervisión del CEO')}</label>
-                <div class="space-y-1.5">
-                  <input type="url" 
-                         id="input-drive-url-${docKey}" 
-                         name="driveUrl" 
-                         onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })"
-                         ${isLocked ? 'disabled' : 'required'} 
-                         placeholder="${isLocked ? '🔒 Entrega bloqueada hasta ' + new Date(openDate).toLocaleString() : 'https://docs.google.com/... o https://drive.google.com/...'}" 
-                         class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white rounded font-mono outline-none focus:border-mars-cyan ${isLocked ? 'opacity-50 cursor-not-allowed bg-slate-950' : ''}">
-                  <p class="text-[10px] text-slate-400">
-                    ${isLocked ? 'El equipo docente ha programado la apertura de este entregable. Podéis consultar la plantilla oficial arriba.' : 'Pega únicamente el enlace de tu archivo o carpeta en Google Drive configurado con permisos de lectura.'}
-                  </p>
-                </div>
-                <div class="flex justify-end pt-1">
-                    <button type="button" ${isLocked ? 'disabled' : ''} onclick="ui.submitDeliverable('${docKey}', this)" class="bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white flex-shrink-0 w-full sm:w-auto min-h-[44px] ${isLocked ? 'opacity-50 cursor-not-allowed' : ''}">${isLocked ? '🔒 Entrega Bloqueada' : (isAdmin ? 'Entregar y Elevar a Docente' : 'Enviar a Supervisión CEO')}</button>
-                </div>
-            </div>`;
-        } else {
-            uploadSectionHtml = `
-            <div class="bg-slate-900/60 border border-slate-800 p-3 mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-mono">
-                <span class="text-slate-400">Departamento Responsable: <strong class="text-mars-yellow uppercase">${this.escapeHTML(def.role ? def.role.replace('_',' ') : 'ASIGNADO')}</strong></span>
-                ${item && item.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.driveUrl)) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] text-mars-cyan hover:underline font-bold inline-flex items-center gap-1"><span>Abrir Documento Cloud</span> ↗</a>` : '<span class="text-slate-400 italic">Pendiente de subida por el responsable</span>'}
-            </div>`;
-        }
-
-        return `
-        <div class="border-b border-slate-800 pb-4 mb-4 last:border-0 last:pb-0 last:mb-0">
-            <div class="flex justify-between items-start gap-2 flex-wrap mb-1">
-                <h3 class="text-mars-cyan font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(title)}</h3>
-                ${lockBadge}
-            </div>
-            <p class="text-xs text-slate-300 mb-2 uppercase leading-relaxed">${this.escapeHTML(desc)}</p>
-            ${templateBtn}
-            ${this.renderDocBadge(title, currentDoc)}
-            ${ceoControlsHtml}
-            ${uploadSectionHtml}
-        </div>`;
-    },
-
     modalCeoReturnDeliverable(docKey) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const reasons = (typeof CEO_RETURN_REASONS !== 'undefined' ? CEO_RETURN_REASONS : [
@@ -6220,7 +6014,7 @@ const ui = {
         return null;
     },
 
-    _buildCompanyCardFaceHtml(co, isBack = false, absOrigin = '', canSeeBack = false) {
+    _buildCompanyCardFaceHtml(co, isBack = false, absOrigin = '', canSeeBack = false, forPrint = false) {
         const cm = co.cardMetrics || {
             ige: 0,
             tier: 1,
@@ -6327,6 +6121,12 @@ const ui = {
                 const starHtml = (def.repeatable && repCount > 1)
                     ? `<span style="position:absolute;bottom:-2px;right:-2px;background:#fbbf24;color:#000;font-size:7px;font-weight:900;padding:0 2px;border-radius:4px;">★${repCount}</span>`
                     : '';
+                if (forPrint) {
+                    return `<div title="${this.escapeAttr(def.name)}" class="company-card-medal-btn" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;">
+                    <img src="${this.escapeAttr(iconSrc)}" alt="${this.escapeAttr(def.name)}" style="width:100%;height:100%;object-fit:contain;">
+                    ${starHtml}
+                </div>`;
+                }
                 return `<button type="button" onclick="event.stopPropagation(); ui.openMedalDetailModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(def.code)}')" title="${this.escapeAttr(def.name)}" class="company-card-medal-btn" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;cursor:pointer;">
                     <img src="${this.escapeAttr(iconSrc)}" alt="${this.escapeAttr(def.name)}" style="width:100%;height:100%;object-fit:contain;">
                     ${starHtml}
@@ -6455,8 +6255,8 @@ const ui = {
         const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
         if (!isOwnOrAdmin) return this.notify("Solo puedes descargar el PDF de tu propia startup.", "error");
         const origin = new URL('.', window.location.href).href;
-        const frontHtml = this._buildCompanyCardFaceHtml(co, false, origin, true);
-        const backHtml = this._buildCompanyCardFaceHtml(co, true, origin, true);
+        const frontHtml = this._buildCompanyCardFaceHtml(co, false, origin, true, true);
+        const backHtml = this._buildCompanyCardFaceHtml(co, true, origin, true, true);
         const w = window.open('', '_blank', 'width=1100,height=780');
         if (!w) return this.notify("El navegador bloqueó la ventana de impresión. Permite ventanas emergentes.", "warning");
         w.document.open();

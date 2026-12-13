@@ -595,15 +595,6 @@ const auth = (function() {
             }
         },
 
-        completeLogin(userObj, entityName, roleName, verifiedCredential) {
-            // Guarda anti-manipulación CWE-602: Bloquea ejecución manual desde DevTools (F12)
-            if (!_internalExecutionGuard) {
-                console.error("[SECURITY_VIOLATION] Invocación manual no autorizada de completeLogin desde consola DevTools.");
-                throw new Error("SECURITY_EXCEPTION: Acceso no autorizado a completeLogin.");
-            }
-            return _doCompleteLogin(userObj, entityName, roleName, verifiedCredential);
-        },
-
         buildNav(isAdmin) {
             const nav = document.getElementById('nav-container');
             if (!nav) return;
@@ -762,10 +753,6 @@ const auth = (function() {
                 loginScreen.style.opacity = '1';
             }
 
-            const hdrLogo = document.getElementById('marsket-logo');
-            if (hdrLogo && hdrLogo.closest('#hud-header')) {
-                hdrLogo.id = 'hud-marsket-logo';
-            }
             if (typeof ui !== 'undefined' && typeof ui.setHUDVisibility === 'function') {
                 ui.setHUDVisibility(false);
             }
@@ -800,23 +787,3 @@ const auth = (function() {
 
     return authInstance;
 })();
-
-// Backdoor de Consola de Desarrollo
-const dev = {
-    clicks: 0, timer: null,
-    handleTrigger() {
-        this.clicks++;
-        clearTimeout(this.timer);
-        if (this.clicks >= 3) {
-            this.clicks = 0;
-            if (state.user && state.user.admin && state.user.role.startsWith('COORD')) {
-                ui.current = 'admin';
-                ui.adminMode = 'coord';
-                ui.adminTab = 'settings';
-                ui.render();
-            }
-        } else {
-            this.timer = setTimeout(() => { this.clicks = 0; }, 600);
-        }
-    }
-};

@@ -18,12 +18,6 @@ Object.assign(ui, {
         this.render();
     },
 
-    modalCustomOrder() {
-        if (typeof this.modalCheckout === 'function') {
-            this.modalCheckout();
-        }
-    },
-
     setMarketTab(tab) {
         this.marketTab = String(tab || 'B2C').toUpperCase();
         this.render();
@@ -535,6 +529,11 @@ Object.assign(ui, {
                     row.style.opacity = '0';
                     row.style.transform = 'translateX(-20px)';
                     setTimeout(() => {
+                        if (Array.isArray(co.cart) && co.cart.some(i => String(i.id) === String(itemId))) {
+                            row.style.opacity = '';
+                            row.style.transform = '';
+                            return;
+                        }
                         row.remove();
                         const container = document.getElementById('cart-modal-items');
                         if (container && (!co.cart || co.cart.length === 0)) {

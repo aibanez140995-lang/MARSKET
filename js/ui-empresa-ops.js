@@ -28,10 +28,6 @@ Object.assign(ui, {
         };
     },
 
-    modalLogAI() {
-        return this.modalReportAI();
-    },
-
     applyShopToOrder(orderId, shopName) {
         if (!orderId || !shopName) return;
         const selects = document.querySelectorAll(`[id^="real-shop-${CSS.escape(String(orderId))}-"]`);
@@ -495,11 +491,6 @@ Object.assign(ui, {
             ${opsFlightsReadOnlyHtml}
         `;
         el.appendChild(wrapper);
-    },
-
-    setOpsOrdersTab(tab) {
-        this.opsOrdersTab = tab || 'APROBADAS';
-        this.render();
     },
 
     async executePhysicalOrder(oid, skipPartialConfirm = false) {

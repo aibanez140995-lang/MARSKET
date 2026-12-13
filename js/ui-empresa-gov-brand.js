@@ -21,10 +21,11 @@ Object.assign(ui, {
 
         let statusBanner = '';
         if (req.status === 'PENDIENTE') {
+            const auxPinTxt = (req.pin && req.pin !== 'PROTECTED') ? ` con el PIN propuesto <strong>${this.escapeHTML(req.pin)}</strong>` : '';
             statusBanner = `
             <div class="bg-mars-yellow/15 border border-mars-yellow p-3 mb-4 text-xs">
                 <span class="text-mars-yellow font-black uppercase block mb-1">⏳ Solicitud Pendiente en Coordinación</span>
-                <p class="text-slate-200">Has solicitado vincular el Rol Auxiliar a <strong>${this.escapeHTML(req.dept)}</strong> con el PIN propuesto <strong>${this.escapeHTML(req.pin)}</strong>. Coordinación debe autorizarlo para que sea operativo.</p>
+                <p class="text-slate-200">Has solicitado vincular el Rol Auxiliar a <strong>${this.escapeHTML(req.dept)}</strong>${auxPinTxt}. Coordinación debe autorizarlo para que sea operativo.</p>
             </div>`;
         } else if (req.status === 'RECHAZADO') {
             statusBanner = `
@@ -181,9 +182,11 @@ Object.assign(ui, {
                         </p>
                     </div>
                     <div class="w-full pt-2 border-t border-slate-800/80">
-                        ${(this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-800 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
-                            : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🏛️ Modificación Estatutaria (-50 €v) ]</button>`}
+                        ${hasPendingName
+                            ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">⏳ Solicitud de Modificación en Tramitación</button>`
+                            : ((this.isCompanyBankrupt && this.isCompanyBankrupt(co))
+                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-800 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
+                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🏛️ Modificación Estatutaria (-50 €v) ]</button>`)}
                     </div>
                 </div>
                 ${hasPendingName ? `
@@ -394,7 +397,7 @@ Object.assign(ui, {
         </div>`;
 
         const openPendingVoteCount = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length;
-        const sortedMotions = [...(co.votingMotions || [])].sort((a, b) => {
+        const sortedMotions = (co.votingMotions || []).filter(Boolean).sort((a, b) => {
             const aNeed = (a.status === 'ABIERTA' && (!a.votes || !a.votes[state.user.role])) ? 0 : (a.status === 'ABIERTA' ? 1 : 2);
             const bNeed = (b.status === 'ABIERTA' && (!b.votes || !b.votes[state.user.role])) ? 0 : (b.status === 'ABIERTA' ? 1 : 2);
             return aNeed - bNeed;
@@ -1022,7 +1025,11 @@ Object.assign(ui, {
         const dept = elDept.value;
         const reason = this.cleanInput(elReason.value);
         if (!dept || !reason) return this.notify("Debes seleccionar un departamento y el motivo tipificado.", "warning");
-        if (dept === String(state.user.role || '').toUpperCase()) return this.notify("No puedes reportarte a ti mismo.", "warning");
+        const coCur = state.data?.companies?.[state.user.coId];
+        const linkedAuxDept = (String(state.user.role || '').toUpperCase() === 'AUXILIAR') ? String(coCur?.auxRoleDept || '').toUpperCase() : '';
+        if (dept === String(state.user.role || '').toUpperCase() || (linkedAuxDept && dept === linkedAuxDept)) {
+            return this.notify("No puedes reportarte a ti mismo ni a tu departamento vinculado.", "warning");
+        }
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el expediente HR (DOC_2)' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
@@ -1201,7 +1208,7 @@ Object.assign(ui, {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
             const votes = Object.values(m.votes || {});
             const total = Object.keys(m.votes || {}).length;
-            const hasActiveAux = Boolean(co.auxRoleDept || (co.roles && co.roles.AUXILIAR));
+            const hasActiveAux = Boolean(co.auxRoleDept || co.auxRoleRequest?.status === 'APROBADO' || (co.roles && co.roles.AUXILIAR));
             const totalRoles = hasActiveAux ? 6 : 5;
             const y = votes.filter(v => v === 'A_FAVOR' || v === 'A FAVOR').length;
             const n = votes.filter(v => v === 'EN_CONTRA' || v === 'EN CONTRA').length;
@@ -1455,7 +1462,7 @@ Object.assign(ui, {
                         <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5 break-words">${this.escapeHTML(c.packageName)} — ${this.escapeHTML(c.title)}</h4>
                     </div>
                     <div class="text-right">
-                        <span class="text-mars-green font-mono font-bold text-xs sm:text-sm">${Number(c.price).toFixed(2)} €v</span>
+                        <span class="text-mars-green font-mono font-bold text-xs sm:text-sm">${(Number(c.price ?? c.cost) || 0).toFixed(2)} €v</span>
                         <span class="block text-xs text-slate-300">${this.escapeHTML(c.date)}</span>
                     </div>
                 </div>
@@ -2600,6 +2607,10 @@ Object.assign(ui, {
         if (!res || !(res.success || res.ok)) {
             this.render();
             return this.notify(`⚠️ ${res?.error || 'No se pudo enviar la propuesta al servidor.'}`, "error");
+        }
+        if (!logoUrl && co.brandApproval) {
+            co.brandApproval.pendingLogo = null;
+            if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
         }
         this.render();
         this.notify("✅ Propuesta presentada al CEO exitosamente. En espera de su aval.", "success");

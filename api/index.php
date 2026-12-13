@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.07
+// Versión: v2.1.08
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -227,9 +227,13 @@ function rollbackQuietly(PDO $pdo): void {
     } catch (\Throwable $e) {}
 }
 
-function normalizeCompanyDictsForJson(&$co): void {
+function normalizeCompanyDictsForJson(&$co, array $skipKeys = []): void {
     if (!is_array($co)) return;
+    $skipMap = !empty($skipKeys) ? array_flip($skipKeys) : [];
     foreach (['deliverables', 'grades', 'contracts', 'phaseBalances', 'pressReleases', 'roles', 'contractWindowOverrides', 'achievements', 'dividendHistory'] as $dictKey) {
+        if (isset($skipMap[$dictKey]) && !array_key_exists($dictKey, $co)) {
+            continue;
+        }
         if (!isset($co[$dictKey]) || !is_array($co[$dictKey]) || count($co[$dictKey]) === 0) {
             $co[$dictKey] = new \stdClass();
         }
@@ -1096,10 +1100,10 @@ function mergeCompanyArraysLWWServer(array $srvArr, array $incArr, array $tsKeys
             $winner['read'] = !empty($sItem['read']) || !empty($iIt['read']);
         }
         if (is_array($sItem['readBy'] ?? null) || is_array($iIt['readBy'] ?? null)) {
-            $winner['readBy'] = array_merge(
+            $winner['readBy'] = array_values(array_unique(array_map('strval', array_merge(
                 is_array($sItem['readBy'] ?? null) ? $sItem['readBy'] : [],
                 is_array($iIt['readBy'] ?? null) ? $iIt['readBy'] : []
-            );
+            ))));
         }
         $map[$id] = $winner;
     }
@@ -1414,7 +1418,7 @@ function reconcileCompanyFromStateToCompanyState(
     if (!empty($sCo['pressReleases']) && is_array($sCo['pressReleases'])) {
         $co['pressReleases'] = is_array($co['pressReleases'] ?? null) ? $co['pressReleases'] : [];
         $getPrTs = function ($p): int {
-            return is_array($p) ? max((int)($p['updatedAt'] ?? 0), (int)($p['returnedAt'] ?? 0), (int)($p['publishedAt'] ?? 0), (int)($p['ceoValidatedAt'] ?? 0)) : 0;
+            return is_array($p) ? max(parseMsTimestamp($p['updatedAt'] ?? 0), parseMsTimestamp($p['returnedAt'] ?? 0), parseMsTimestamp($p['publishedAt'] ?? 0), parseMsTimestamp($p['ceoValidatedAt'] ?? 0)) : 0;
         };
         foreach ($sCo['pressReleases'] as $ph => $sPr) {
             if (!is_array($sPr)) continue;
@@ -1645,7 +1649,16 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
                     }
                     $co['achievementsRadar'] = $medalsOnForCo ? computeRadarForCompanyServer($state, $co, (string)$cid) : [];
                 }
-                normalizeCompanyDictsForJson($co);
+                $skipDicts = [];
+                if (!$includeTeacherPrivate) {
+                    if (!$medalsOnForCo || $viewerCompanyId === null || (string)$cid !== $viewerCompanyId) {
+                        $skipDicts[] = 'achievements';
+                    }
+                    if ($viewerCompanyId === null || (string)$cid !== $viewerCompanyId) {
+                        $skipDicts[] = 'grades';
+                    }
+                }
+                normalizeCompanyDictsForJson($co, $skipDicts);
             }
         }
         unset($co);
@@ -1959,12 +1972,7 @@ function ensureMarketingTariffsInState(array &$state): bool {
                 }
             }
             if ($fbChanged) {
-                $initBal = isset($co['initialBalance']) ? (float)$co['initialBalance'] : 2400.0;
-                $sumDelta = 0.0;
-                foreach ($co['ledger'] as $tx) {
-                    if (is_array($tx)) $sumDelta += (float)($tx['delta'] ?? 0);
-                }
-                $co['balance'] = round($initBal + $sumDelta, 2);
+                $co['balance'] = recalculateCompanyBalanceServer($co);
                 if (isset($co['ledger'][0]) && is_array($co['ledger'][0]) && strpos((string)($co['ledger'][0]['id'] ?? ''), 'MKT-ADJ-') === 0) {
                     $co['ledger'][0]['final'] = $co['balance'];
                 }
@@ -2289,14 +2297,6 @@ try {
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
 
-        $expectedOrbitaUpd = (int)($body['expectedOrbitaUpdatedAt'] ?? 0);
-        $serverOrbitaUpd = (int)($currentState['config']['orbita']['updatedAt'] ?? 0);
-        if ($expectedOrbitaUpd > 0 && $serverOrbitaUpd > $expectedOrbitaUpd) {
-            rollbackQuietly($pdo);
-            http_response_code(409);
-            echo json_encode(['error' => 'ORBITA_CONFLICT', 'message' => 'Órbita fue actualizada desde otro dispositivo. Recarga antes de guardar.', 'orbitaUpdatedAt' => $serverOrbitaUpd], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
         if (!isset($currentState['config']['structuredRubrics']) || !is_array($currentState['config']['structuredRubrics'])) {
             $currentState['config']['structuredRubrics'] = [];
@@ -3281,10 +3281,22 @@ try {
                 $cleanEntry = [];
                 if (array_key_exists('openDate', $entry)) {
                     $od = trim((string)($entry['openDate'] ?? ''));
+                    if ($od !== '' && parseMadridDateMsServer($od) <= 0) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DATE', 'message' => "La fecha de apertura de {$dk} no es válida."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
                     $cleanEntry['openDate'] = $od !== '' ? $od : null;
                 }
                 if (array_key_exists('deadline', $entry)) {
                     $dl = trim((string)($entry['deadline'] ?? ''));
+                    if ($dl !== '' && parseMadridDateMsServer($dl) <= 0) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DATE', 'message' => "La fecha límite de {$dk} no es válida."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
                     $cleanEntry['deadline'] = $dl !== '' ? $dl : null;
                     if ($dl !== '') {
                         $currentState['config']['deadlines'][$dk] = $dl;
@@ -3348,6 +3360,12 @@ try {
                     }
                 }
                 $dlStr = $dlVal === null ? '' : trim((string)$dlVal);
+                if ($dlStr !== '' && parseMadridDateMsServer($dlStr) <= 0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_DATE', 'message' => "La fecha límite de {$dk} no es válida."], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 if ($dlStr === '') {
                     unset($currentState['config']['deadlines'][$dk]);
                 } else {
@@ -5514,7 +5532,7 @@ try {
                         if (isset($otherCo['pressReleases']) && is_array($otherCo['pressReleases'])) {
                             $incCo['pressReleases'] = is_array($incCo['pressReleases'] ?? null) ? $incCo['pressReleases'] : [];
                             $getPrTs = function ($p) {
-                                return is_array($p) ? max((int)($p['updatedAt'] ?? 0), (int)($p['returnedAt'] ?? 0), (int)($p['publishedAt'] ?? 0), (int)($p['ceoValidatedAt'] ?? 0)) : 0;
+                                return is_array($p) ? max(parseMsTimestamp($p['updatedAt'] ?? 0), parseMsTimestamp($p['returnedAt'] ?? 0), parseMsTimestamp($p['publishedAt'] ?? 0), parseMsTimestamp($p['ceoValidatedAt'] ?? 0)) : 0;
                             };
                             foreach ($otherCo['pressReleases'] as $ph => $sPr) {
                                 if (!is_array($sPr)) continue;
@@ -6164,10 +6182,28 @@ try {
                         try {
                             $pdo->prepare("DELETE FROM company_state WHERE company_id = :cid")->execute([':cid' => $delCid]);
                         } catch (\Exception $e) {}
+                        try {
+                            $pdo->prepare("DELETE FROM bitacora_ia_urls WHERE company_id = :cid")->execute([':cid' => $delCid]);
+                        } catch (\Exception $e) {}
+                        try {
+                            $pdo->prepare("DELETE FROM orbita_reads WHERE company_id = :cid")->execute([':cid' => $delCid]);
+                        } catch (\Exception $e) {}
                     }
                 }
                 if (!empty($allDeletedCompanyIds)) {
                     $delCoSetGlobal = array_flip($allDeletedCompanyIds);
+                    if (isset($currentState['pendingCustom']) && is_array($currentState['pendingCustom'])) {
+                        $currentState['pendingCustom'] = array_values(array_filter($currentState['pendingCustom'], function ($pc) use ($delCoSetGlobal) {
+                            $pcCid = (string)($pc['companyId'] ?? ($pc['coId'] ?? ''));
+                            return $pcCid === '' || !isset($delCoSetGlobal[$pcCid]);
+                        }));
+                    }
+                    if (isset($payload['pendingCustom']) && is_array($payload['pendingCustom'])) {
+                        $payload['pendingCustom'] = array_values(array_filter($payload['pendingCustom'], function ($pc) use ($delCoSetGlobal) {
+                            $pcCid = (string)($pc['companyId'] ?? ($pc['coId'] ?? ''));
+                            return $pcCid === '' || !isset($delCoSetGlobal[$pcCid]);
+                        }));
+                    }
                     $nowDelB2b = (int)round(microtime(true) * 1000);
                     $allB2bContractsCheck = array_merge(
                         is_array($currentState['b2bContracts'] ?? null) ? $currentState['b2bContracts'] : [],
@@ -8783,82 +8819,6 @@ try {
         if ($effectiveRole === 'OPERACIONES') $effectiveRole = 'OPERACIONES_IA';
 
         switch ($action) {
-            case 'EXECUTE_PURCHASE':
-                if (!$isCoord) {
-                    rollbackQuietly($pdo);
-                    http_response_code(403);
-                    echo json_encode(['error' => 'DEPRECATED_ACTION', 'message' => 'Acción retirada. Usa el flujo oficial de carrito y recepción logística.'], JSON_UNESCAPED_UNICODE);
-                    exit;
-                }
-                $items = !empty($inner['items']) && is_array($inner['items']) ? $inner['items'] : $co['cart'];
-                if (empty($items)) {
-                    rollbackQuietly($pdo);
-                    http_response_code(400);
-                    echo json_encode(['error' => 'EMPTY_CART']);
-                    exit;
-                }
-                $totalPurchase = 0.0;
-                $catPriceMap = [];
-                $stCatRow = $pdo->query("SELECT json_extract(data, '$.catalog') AS cat FROM state WHERE id = 'current'")->fetch();
-                $srvCat = ($stCatRow && !empty($stCatRow['cat'])) ? json_decode((string)$stCatRow['cat'], true) : [];
-                if (is_array($srvCat)) {
-                    foreach ($srvCat as $catIt) {
-                        if (is_array($catIt) && !empty($catIt['id']) && isset($catIt['price']) && is_numeric($catIt['price'])) {
-                            $catPriceMap[(string)$catIt['id']] = (float)$catIt['price'];
-                        }
-                    }
-                }
-                foreach ($items as &$it) {
-                    $itId = (string)($it['id'] ?? '');
-                    if ($itId !== '' && isset($catPriceMap[$itId])) {
-                        $it['price'] = $catPriceMap[$itId];
-                    }
-                    $p = (float)($it['price'] ?? 0);
-                    $q = (int)($it['qty'] ?? 1);
-                    if ($p < 0 || $q < 1) {
-                        rollbackQuietly($pdo);
-                        http_response_code(400);
-                        echo json_encode(['error' => 'INVALID_ITEM_VALUES']);
-                        exit;
-                    }
-                    $totalPurchase += round($p * $q, 2);
-                }
-                unset($it);
-                $curBal = $calcBalance($co['ledger']);
-                if ($curBal <= 0 || $curBal < $totalPurchase) {
-                    rollbackQuietly($pdo);
-                    http_response_code(400);
-                    echo json_encode([
-                        'error' => 'INSUFFICIENT_FUNDS',
-                        'message' => $curBal <= 0 ? 'Empresa bloqueada en números rojos (saldo <= 0 €v).' : 'Saldo insuficiente para completar la compra.',
-                        'currentBalance' => $curBal,
-                        'required' => $totalPurchase
-                    ]);
-                    exit;
-                }
-                $orderId = (string)($inner['orderId'] ?? ('ORD-' . substr((string)$now, -4)));
-                $txId = 'TX-' . strtoupper(base_convert((string)$now, 10, 36)) . '-' . strtoupper(substr(md5(uniqid()), 0, 4));
-                $concept = (string)($inner['concept'] ?? ("Compra Catálogo (" . count($items) . " ítems) - Pedido #" . $orderId));
-                array_unshift($co['ledger'], [
-                    'id' => $txId,
-                    'tx_id' => $txId,
-                    'date' => date('d/m/Y, H:i:s'),
-                    'concept' => $concept,
-                    'dept' => $inner['dept'] ?? 'TECNICO',
-                    'delta' => -$totalPurchase,
-                    'timestamp' => $now,
-                    'orderId' => $orderId
-                ]);
-                array_unshift($co['orders'], [
-                    'id' => $orderId,
-                    'items' => $items,
-                    'total' => $totalPurchase,
-                    'date' => date('c'),
-                    'status' => 'ENTREGADO'
-                ]);
-                $co['cart'] = [];
-                break;
-
             case 'ADD_LEDGER_TX':
                 if (empty($auth['isCoordinator'])) {
                     rollbackQuietly($pdo);
@@ -9240,7 +9200,6 @@ try {
                 ]);
                 break;
 
-            case 'RECORD_REAL_SPEND':
             case 'EXECUTE_PHYSICAL_ORDER':
                 if ($effectiveRole !== 'OPERACIONES_IA' && !$isCoord) {
                     rollbackQuietly($pdo);
@@ -11620,10 +11579,12 @@ try {
                 $actTitle = 'Acción publicitaria';
                 $campName = 'Campaña MKT';
                 foreach ($co['marketingCampaigns'] as &$mcRef) {
+                    if (!is_array($mcRef)) continue;
                     if ((string)($mcRef['id'] ?? '') !== $campIdM) continue;
                     $campName = (string)($mcRef['packageName'] ?? $mcRef['title'] ?? 'Campaña MKT');
                     if (!is_array($mcRef['executedActions'] ?? null)) continue;
                     foreach ($mcRef['executedActions'] as &$actRef) {
+                        if (!is_array($actRef)) continue;
                         if ((string)($actRef['id'] ?? '') !== $actIdM) continue;
                         $foundMkt = true;
                         $actTitle = (string)($actRef['title'] ?? 'Acción publicitaria');
@@ -14191,33 +14152,50 @@ try {
             return round($b, 2);
         };
 
-        foreach ($plan['awards'] as $aw) {
+        foreach ($plan['ranking'] as $aw) {
             $aCid = $aw['cid'];
             $amt = (float)$aw['amount'];
-            if ($amt <= 0 || !isset($currentState['companies'][$aCid]) || !is_array($currentState['companies'][$aCid])) continue;
+            if (!isset($currentState['companies'][$aCid]) || !is_array($currentState['companies'][$aCid])) continue;
             $coRef = &$currentState['companies'][$aCid];
-            $txId = 'DIV-F2-' . $aCid;
-            $coRef['ledger'] = is_array($coRef['ledger'] ?? null) ? $coRef['ledger'] : [];
-            $alreadyTx = false;
-            foreach ($coRef['ledger'] as $tx) {
-                if (is_array($tx) && (($tx['id'] ?? '') === $txId || ($tx['tx_id'] ?? '') === $txId)) {
-                    $alreadyTx = true;
-                    break;
-                }
-            }
             $tierLbl = (string)($aw['tierLabel'] ?? ('#' . $aw['rank'] . ' General'));
-            if (!$alreadyTx) {
-                array_unshift($coRef['ledger'], [
-                    'id' => $txId,
-                    'tx_id' => $txId,
-                    'date' => date('d/m/Y, H:i:s'),
-                    'concept' => 'Dividendo Liga Fase II (' . $tierLbl . ' · #' . $aw['rank'] . ' Promoción)',
-                    'dept' => 'FINANZAS',
-                    'delta' => $amt,
-                    'timestamp' => $nowMs
+            if ($amt > 0) {
+                $txId = 'DIV-F2-' . $aCid;
+                $coRef['ledger'] = is_array($coRef['ledger'] ?? null) ? $coRef['ledger'] : [];
+                $alreadyTx = false;
+                foreach ($coRef['ledger'] as $tx) {
+                    if (is_array($tx) && (($tx['id'] ?? '') === $txId || ($tx['tx_id'] ?? '') === $txId)) {
+                        $alreadyTx = true;
+                        break;
+                    }
+                }
+                if (!$alreadyTx) {
+                    array_unshift($coRef['ledger'], [
+                        'id' => $txId,
+                        'tx_id' => $txId,
+                        'date' => date('d/m/Y, H:i:s'),
+                        'concept' => 'Dividendo Liga Fase II (' . $tierLbl . ' · #' . $aw['rank'] . ' Promoción)',
+                        'dept' => 'FINANZAS',
+                        'delta' => $amt,
+                        'timestamp' => $nowMs
+                    ]);
+                    $coRef['balance'] = $calcBalFn($coRef);
+                    $coRef['ledger'][0]['final'] = $coRef['balance'];
+                }
+                $coRef['notifications'] = is_array($coRef['notifications'] ?? null) ? $coRef['notifications'] : [];
+                array_unshift($coRef['notifications'], [
+                    'id' => 'N-' . $nowMs . '-DIV-' . $aCid,
+                    'role' => 'FINANZAS',
+                    'message' => '💶 ¡Dividendo Liga Fase II recibido! +' . $amt . ' €v (' . $tierLbl . ' · #' . $aw['rank'] . ' General).',
+                    'type' => 'success',
+                    'date' => date('H:i'),
+                    'read' => false,
+                    'target' => ['view' => 'contracts']
                 ]);
-                $coRef['balance'] = $calcBalFn($coRef);
-                $coRef['ledger'][0]['final'] = $coRef['balance'];
+                // Conceder FIN_02 (repetible por fase II) si Medallas y Liga están activas y está en Top 3 General
+                if ((int)$aw['rank'] <= 3 && isFeatureEnabledServer('medals', $currentState, $coRef, $aCid) && isFeatureEnabledServer('league', $currentState, $coRef, $aCid)) {
+                    grantAchievementToCompany($coRef, 'FIN_02', 'II', ['rank' => $aw['rank'], 'amount' => $amt], true, null, $nowIso);
+                }
+                $awardsByCid[$aCid] = $aw;
             }
             $coRef['dividendHistory'] = is_array($coRef['dividendHistory'] ?? null) ? $coRef['dividendHistory'] : [];
             $coRef['dividendHistory']['phase2'] = [
@@ -14228,23 +14206,8 @@ try {
                 'ige' => $aw['ige'],
                 'distributedAt' => $nowIso
             ];
-            $coRef['notifications'] = is_array($coRef['notifications'] ?? null) ? $coRef['notifications'] : [];
-            array_unshift($coRef['notifications'], [
-                'id' => 'N-' . $nowMs . '-DIV-' . $aCid,
-                'role' => 'FINANZAS',
-                'message' => '💶 ¡Dividendo Liga Fase II recibido! +' . $amt . ' €v (' . $tierLbl . ' · #' . $aw['rank'] . ' General).',
-                'type' => 'success',
-                'date' => date('H:i'),
-                'read' => false,
-                'target' => ['view' => 'contracts']
-            ]);
-            // Conceder FIN_02 (repetible por fase II) si Medallas y Liga están activas y está en Top 3 General
-            if ((int)$aw['rank'] <= 3 && isFeatureEnabledServer('medals', $currentState, $coRef, $aCid) && isFeatureEnabledServer('league', $currentState, $coRef, $aCid)) {
-                grantAchievementToCompany($coRef, 'FIN_02', 'II', ['rank' => $aw['rank'], 'amount' => $amt], true, null, $nowIso);
-            }
             $coRef['updatedAt'] = $nowMs;
             unset($coRef);
-            $awardsByCid[$aCid] = $aw;
             $modifiedCids[] = $aCid;
         }
 
@@ -15005,14 +14968,18 @@ try {
                                 if (!empty($evRead['modifiedCompanyIds'])) {
                                     $stRead['version'] = ((int)($stRead['version'] ?? 0)) + 1;
                                     $stRead['lastUpdated'] = $nowReadMs;
-                                    $stRead['companies'][$rCid]['updatedAt'] = $nowReadMs;
-                                    $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :upd)")
-                                        ->execute([
-                                            ':cid' => $rCid,
-                                            ':data' => json_encode($stRead['companies'][$rCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                                    $csUpdReadStmt = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :upd)");
+                                    foreach ($evRead['modifiedCompanyIds'] as $mReadCid) {
+                                        $mReadCidStr = (string)$mReadCid;
+                                        if ($mReadCidStr === '' || !isset($stRead['companies'][$mReadCidStr]) || !is_array($stRead['companies'][$mReadCidStr])) continue;
+                                        $stRead['companies'][$mReadCidStr]['updatedAt'] = $nowReadMs;
+                                        $csUpdReadStmt->execute([
+                                            ':cid' => $mReadCidStr,
+                                            ':data' => json_encode($stRead['companies'][$mReadCidStr], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                                             ':ver' => (int)$stRead['version'],
                                             ':upd' => $nowReadMs
                                         ]);
+                                    }
                                     $pdo->prepare("UPDATE state SET data = :d, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
                                         ->execute([':d' => json_encode($stRead, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                                     syncStateMeta($pdo, $stRead);

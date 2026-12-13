@@ -52,10 +52,10 @@ Informe detallado y contra-prueba en [sesion1_hallazgos.md](audits/sesion1_halla
 #### ⚪ Bajos (6)
 - [x] `[S1-BAJO-01]` *(v2.1.02)* `VERIFY_FLIGHT` descongela `costVerifiedEurV` al corregir la altura de un vuelo ya verificado (`api/index.php:10292-10298`).
 - [x] `[S1-BAJO-02]` *(v2.1.02)* Doble cómputo de compras B2B ejecutadas en `purchaseActivityFactor` y `tsMs === 0` aceptado en `F4-C04` (`api/gamification.php:1588, 1652-1666`, `api/contracts.php:355`).
-- [ ] `[S1-BAJO-03]` Falta `is_array()` en `GRADE_MKT_ACTION`, validación de fechas en `deliverableSchedule` y residuo `ORBITA_CONFLICT` en rúbricas (`api/index.php:2084-2091, 2986-2998, 3054-3065, 10349-10353`).
-- [ ] `[S1-BAJO-04]` Limpieza de tablas auxiliares al borrar empresa en `POST /api/state`, `ETag` tras auto-refresh Brent, `news/view` multi-empresa y tramo `0 €v` en dividendos (`api/index.php:3650-3652, 5952-5985, 12682-12684, 13545-13560`).
-- [ ] `[S1-BAJO-05]` Cast `(int)` en `$getPrTs`, crecimiento de `readBy` sin `array_unique` y objetos vacíos `{}` en rivales tras `normalizeCompanyDictsForJson` (`api/index.php:911-915, 1226, 1441`).
-- [ ] `[S1-BAJO-06]` Símbolos muertos (`EXECUTE_PURCHASE`, `RECORD_REAL_SPEND`, `completeLogin`, `dev.handleTrigger`, `_fetchingCredentials`, `lastVersion`) y `DD/MM/YYYY` en `_parseSafeTs` (`api/index.php:7751, 8163`, `js/auth.js:595, 798`, `js/state.js:135, 1915, 4187`).
+- [x] `[S1-BAJO-03]` *(v2.1.08)* Falta `is_array()` en `GRADE_MKT_ACTION`, validación de fechas en `deliverableSchedule` y residuo `ORBITA_CONFLICT` en rúbricas (`api/index.php:2084-2091, 2986-2998, 3054-3065, 10349-10353`).
+- [x] `[S1-BAJO-04]` *(v2.1.08)* Limpieza de tablas auxiliares al borrar empresa en `POST /api/state`, `ETag` tras auto-refresh Brent, `news/view` multi-empresa y tramo `0 €v` en dividendos (`api/index.php:3650-3652, 5952-5985, 12682-12684, 13545-13560`).
+- [x] `[S1-BAJO-05]` *(v2.1.08)* Cast `(int)` en `$getPrTs`, crecimiento de `readBy` sin `array_unique` y objetos vacíos `{}` en rivales tras `normalizeCompanyDictsForJson` (`api/index.php:911-915, 1226, 1441`).
+- [x] `[S1-BAJO-06]` *(v2.1.08)* Símbolos muertos (`EXECUTE_PURCHASE`, `RECORD_REAL_SPEND`, `completeLogin`, `dev.handleTrigger`, `_fetchingCredentials`, `lastVersion`) y `DD/MM/YYYY` en `_parseSafeTs` (`api/index.php:7751, 8163`, `js/auth.js:595, 798`, `js/state.js:135, 1915, 4187`).
 
 #### ❓ Dudas de Negocio — Decisiones del Usuario (3)
 - [x] `[S1-DUDA-01]` **Resuelta ✅:** `REVOKE_CONTRACT_PENALTY` (`api/gamification.php:1639, 1759`, `api/index.php:10801`): Coordinación no condona deuda manteniendo `NO_CUMPLIDO`; si revoca una penalización es por error y debe pasar el contrato a `CUMPLIDO` (eliminando automáticamente su penalización en IGE/Carta). *(Añadir a Tanda 8A).*
@@ -95,12 +95,12 @@ Informe detallado y contra-prueba en [sesion2_hallazgos.md](audits/sesion2_halla
 
 #### ⚪ Bajos (7)
 - [x] `[S2-BAJO-01]` *(v2.1.06)* Escape de fórmulas (`^[=+\-@\t]`) y comillas simples en exportaciones TSV/CSV de BOM/compras y catálogo (`js/ui-empresa-tech.js:1053-1054`, `js/ui-empresa-finance.js:215-253`, `js/ui-empresa-market.js:142-204`).
-- [ ] `[S2-BAJO-02]` Redondeo a 6 decimales del multiplicador Brent, bordes en `renderBrentChartSvg` y texto de `FIN_01` (`js/gamification.js:189-256`, `api/gamification.php:91, 213, 232`).
-- [ ] `[S2-BAJO-03]` Fricciones menores en `gov-brand.js` (`pendingLogo`, `c.cost`, PIN ausente en Aux, `sortedMotions`, `totalRoles`, auto-reporte `AUXILIAR`) (`js/ui-empresa-gov-brand.js:27-2561`).
-- [ ] `[S2-BAJO-04]` `#marsket-logo` duplicado en DOM, doble escape en brújula, `onclick` muertos en PDF y `PLAZO EXPIRADO` en `renderDossierContent` (`index.html:585, 595`, `js/ui-core.js:4244, 4838, 6269, 6383`, `js/ui-empresa-core.js:711-786`).
-- [ ] `[S2-BAJO-05]` Race visual 250 ms en `removeFromCart` y estado `'DENEGADO'` / `firstDeliveredAt === ""` en contratos (`js/ui-empresa-market.js:442-545`, `js/gamification.js:459-716`, `api/contracts.php:63, 283, 376`).
+- [x] `[S2-BAJO-02]` *(v2.1.08)* Redondeo a 6 decimales del multiplicador Brent, bordes en `renderBrentChartSvg` y texto de `FIN_01` (`js/gamification.js:189-256`, `api/gamification.php:91, 213, 232`).
+- [x] `[S2-BAJO-03]` *(v2.1.08)* Fricciones menores en `gov-brand.js` (`pendingLogo`, `c.cost`, PIN ausente en Aux, `sortedMotions`, `totalRoles`, auto-reporte `AUXILIAR`) (`js/ui-empresa-gov-brand.js:27-2561`).
+- [x] `[S2-BAJO-04]` *(v2.1.08)* `#marsket-logo` duplicado en DOM, doble escape en brújula, `onclick` muertos en PDF y `PLAZO EXPIRADO` en `renderDossierContent` (`index.html:585, 595`, `js/ui-core.js:4244, 4838, 6269, 6383`, `js/ui-empresa-core.js:711-786`).
+- [x] `[S2-BAJO-05]` *(v2.1.08)* Race visual 250 ms en `removeFromCart` y estado `'DENEGADO'` / `firstDeliveredAt === ""` en contratos (`js/ui-empresa-market.js:442-545`, `js/gamification.js:459-716`, `api/contracts.php:63, 283, 376`).
 - [x] `[S2-BAJO-06]` *(v2.1.06)* Clave obsoleta `'budget_init'` en banner Finanzas y texto `"18 hitos"` en guía docente (`js/ui-empresa-finance.js:1586`, `js/ui-core.js:2531`).
-- [ ] `[S2-BAJO-07]` Código muerto y residuos sin llamadores en vistas de alumno, `config.js` y `ui-core.js` (`js/ui-empresa-*.js`, `js/ui-core.js`, `js/config.js`).
+- [x] `[S2-BAJO-07]` *(v2.1.08)* Código muerto y residuos sin llamadores en vistas de alumno, `config.js` y `ui-core.js` (`js/ui-empresa-*.js`, `js/ui-core.js`, `js/config.js`).
 
 #### ❓ Dudas de Negocio — Decisiones del Usuario (2)
 - [x] `[S2-DUDA-01]` **Resuelta ✅:** Mantener **media aritmética simple `> 8,5`** filtrando únicamente acciones en estado `APROBADO_DOCENTE` (con al menos una campaña completada) en `F4-C05` (`api/contracts.php:368-401`, `js/gamification.js:709-738`) y actualizar el texto del catálogo (`js/config.js:846` y `api/index.php:776`) para retirar «ponderada». *(Añadir a Tanda 8B).*
@@ -146,7 +146,7 @@ Informe detallado y contra-prueba en [sesion3_hallazgos.md](audits/sesion3_halla
 - [x] `[S3-BAJO-01]` *(v2.1.06)* Esquemas abiertos / `data:image/svg+xml` en `getNewsImageSrc` y `resolvePrintImageUrl` (`js/ui-orbita.js:195-208`, `js/ui-print-newspaper.js:12-21`).
 - [x] `[S3-BAJO-02]` *(v2.1.06)* Desajustes menores en botones PDF docentes (`'APROBADA_DOCENTE'` en `exportAesaLicensePDF`, `[⬇️ PDF]` en histórico B2B y `BIO` en `exportTeacherBadgesPDF`) (`js/ui-docente-core.js:1481, 1567, 1743`, `js/ui-docente-management.js:536, 6318`).
 - [x] `[S3-BAJO-03]` *(v2.1.06)* Endurecimiento preventivo en `.htaccess` ante subdirectorios ocultos (`/.git/...`) e invocación HTTP directa de `api/*.php` auxiliares (`.htaccess:27-48`).
-- [ ] `[S3-BAJO-04]` Código muerto (`saveDeadlines`, segundo flujo `modalConfirmSimulationReset`, ramas `PR:`/`isPress`, `secondPhotoHtml`) y `optional chaining`/escape menor (`js/ui-docente-core.js:1099-1447`, `js/ui-docente-eval.js:1269`, `js/ui-print-newspaper.js:3119, 3207`).
+- [x] `[S3-BAJO-04]` *(v2.1.08)* Código muerto (`saveDeadlines`, segundo flujo `modalConfirmSimulationReset`, ramas `PR:`/`isPress`, `secondPhotoHtml`) y `optional chaining`/escape menor (`js/ui-docente-core.js:1099-1447`, `js/ui-docente-eval.js:1269`, `js/ui-print-newspaper.js:3119, 3207`).
 
 #### ❓ Dudas de Negocio — Decisiones del Usuario (4)
 - [x] `[S3-DUDA-01]` **Resuelta ✅ (comportamiento esperado, sin cambio de regla):** En Fase V (`js/ui-docente-contest.js:285-328, 347-370`), mantener el **coste 100 % libre** para Coordinación en el Marcador en Directo de la Gala (sin suelo automático BOM; `↩ Traer BOM/Vuelo` de `[S3-MED-06]` sigue siendo solo precarga opcional editable).

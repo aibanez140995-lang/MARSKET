@@ -1095,34 +1095,6 @@ Object.assign(ui, {
         </details>`;
     },
 
-    async saveDeadlines() {
-        const fields = ['technicalReport', 'brandIdentity_dec', 'brandIdentity_apr', 'businessModelDoc', 'investorDossier', 'balanceSheet'];
-        const nextDeadlines = {};
-        const nextSched = {};
-        const now = Date.now();
-        fields.forEach(f => {
-            const el = document.getElementById(`dl-${f}`);
-            if (el) {
-                nextDeadlines[f] = el.value;
-                nextSched[f] = {
-                    ...(state.data?.config?.deliverableSchedule?.[f] || {}),
-                    deadline: el.value,
-                    updatedAt: now
-                };
-            }
-        });
-        const res = await state.saveConfigPatch({
-            deadlines: nextDeadlines,
-            deliverableSchedule: nextSched
-        });
-        if (res && res.ok) {
-            this.notify("Plazos institucionales actualizados.", "success");
-            this.render();
-        } else {
-            this.notify(`❌ ${res?.error || 'No se pudieron actualizar los plazos en el servidor.'}`, "error");
-        }
-    },
-
     async updateSuggestionStatus(suggId, newStatus) {
         if (!state.user || !String(state.user.role || '').startsWith('COORD')) {
             return this.notify("Solo Coordinación puede cambiar el estado de consultas del buzón.", "warning");
@@ -1355,93 +1327,6 @@ Object.assign(ui, {
         } catch (err) {
             console.error("Error durante el factory reset:", err);
             this.notify("Error al ejecutar el reset: " + err.message, "error");
-        }
-    },
-
-    modalConfirmSimulationReset() {
-        if (!state.user || !state.user.admin) return;
-        const html = `
-            <div class="space-y-3 font-mono text-xs">
-                <div class="bg-red-950/40 border border-red-500/60 p-3 text-red-200">
-                    <p class="font-bold uppercase text-red-400 mb-1">⚠️ PROTOCOLO DE RESET GLOBAL DE FÁBRICA</p>
-                    <p>Esta acción ejecutará una transacción estricta en servidor (órdenes, buzón, sugerencias, 22 entregables pendientes, balances a 2400.00 €v y catálogo por defecto) y forzará la recarga en todos los clientes.</p>
-                </div>
-                <div>
-                    <label for="reset-master-code-input" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Introduce el Código Maestro de Coordinador:</label>
-                    <input type="password" id="reset-master-code-input" placeholder="Código de Coordinador..." class="w-full min-h-[44px] bg-slate-900 border border-red-500/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-red-400 font-mono">
-                </div>
-            </div>
-        `;
-        const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700 transition-all">Cancelar</button>
-            <button type="button" onclick="ui.confirmSimulationReset()" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">[ ⚠️ EJECUTAR RESET TOTAL ]</button>
-        `;
-        this.showModal("Confirmación de Reset Global", html, actions);
-    },
-
-    async confirmSimulationReset() {
-        const el = document.getElementById('reset-master-code-input');
-        const code = el ? el.value.trim() : '';
-        if (!code) return this.notify("Debes introducir el código maestro para autorizar el reset.", "warning");
-        this.closeModal();
-        await this.globalTransactionalReset(code);
-    },
-
-    async globalTransactionalReset(authorizedCode = null) {
-        if (!state.user || !state.user.admin) return;
-        const cu = (typeof currentUser !== 'undefined' ? currentUser : null) || state.currentUser || state.user;
-        const r = String(cu?.role || '').toLowerCase();
-        if (!cu || !cu.admin || (r !== 'coordinador' && !r.startsWith('coord'))) {
-            return this.notify("Operación reservada exclusivamente para el rol de Coordinador.", "error");
-        }
-
-        if (!authorizedCode) {
-            return this.modalConfirmSimulationReset();
-        }
-
-        const inputCode = authorizedCode;
-
-        this.notify("Ejecutando transacción estricta de reset global en CDMON...", "info");
-
-        try {
-            const token = state.getAuthToken(state.user, state.data);
-            const res = await fetch('/api/admin/reset', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Marsket-Auth': token
-                },
-                body: JSON.stringify({
-                    token: token,
-                    code: inputCode.trim(),
-                    role: state.user.role
-                })
-            });
-
-            if (!res.ok) {
-                const errJson = await res.json().catch(() => ({}));
-                return this.notify(`Error en el reset del servidor: ${errJson.error || res.statusText}`, "error");
-            }
-
-            // En el cliente: Vaciar localStorage selectivo (preservando sesión del coordinador)
-            try {
-                localStorage.removeItem(state.storageKey);
-                localStorage.removeItem('marsket_emergency_snapshot');
-            } catch(e) {}
-
-            // Forzar recarga de estado en todos los clientes mediante broadcast
-            if (typeof BroadcastChannel !== 'undefined') {
-                try {
-                    const bc = new BroadcastChannel('marsket_channel');
-                    bc.postMessage({ type: 'MARSKET_GLOBAL_RESET', timestamp: Date.now() });
-                } catch(e) {}
-            }
-
-            await state.fetchFromCloud();
-            this.notify("✅ Protocolo de Reset Global Transaccional ejecutado exitosamente. Clientes sincronizados.", "success");
-            this.render();
-        } catch(netErr) {
-            this.notify(`Excepción durante el reset: ${netErr.message}`, "error");
         }
     },
 

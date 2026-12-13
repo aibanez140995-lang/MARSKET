@@ -204,7 +204,7 @@ const gamification = {
         const deltaPct = active
             ? (mode === 'capped15' ? Math.max(-15, Math.min(15, rawDeltaPct)) : Math.max(-80, Math.min(200, rawDeltaPct)))
             : 0;
-        const multiplier = active ? Math.max(0.20, 1 + (deltaPct / 100)) : 1;
+        const multiplier = active ? Math.round(Math.max(0.20, 1 + (deltaPct / 100)) * 1e6) / 1e6 : 1;
         return {
             active,
             flagOn,
@@ -263,16 +263,19 @@ const gamification = {
     },
 
     renderBrentChartSvg(history, baseUsd = 0, heightPx = 110, prePhaseHistory = [], opts = {}) {
+        const safeBaseUsd = Number.isFinite(Number(baseUsd)) && Number(baseUsd) > 0 ? Number(baseUsd) : 0;
         const sessionPts = (Array.isArray(history) ? history : [])
-            .filter(h => h && Number(h.usd) > 0)
+            .filter(h => h && Number.isFinite(Number(h.usd)) && Number(h.usd) > 0)
             .slice(-30)
             .map(h => ({ ...h, _pre: false }));
         const firstSess = sessionPts[0] || null;
+        const firstSessDateObj = firstSess && firstSess.updatedAt ? new Date(firstSess.updatedAt) : null;
+        const firstSessIso = (firstSessDateObj && !isNaN(firstSessDateObj.getTime())) ? firstSessDateObj.toISOString().slice(0, 10) : '';
         const firstSessDate = firstSess
-            ? (String(firstSess.sessionKey || '').slice(0, 10) || (firstSess.updatedAt ? new Date(firstSess.updatedAt).toISOString().slice(0, 10) : ''))
+            ? (String(firstSess.sessionKey || '').slice(0, 10) || firstSessIso)
             : '';
         const prePts = (Array.isArray(prePhaseHistory) ? prePhaseHistory : [])
-            .filter(h => h && Number(h.usd) > 0 && (!firstSessDate || String(h.date || '') < firstSessDate))
+            .filter(h => h && Number.isFinite(Number(h.usd)) && Number(h.usd) > 0 && (!firstSessDate || String(h.date || '') < firstSessDate))
             .slice(-22)
             .map(h => ({ ...h, _pre: true }));
         const pts = [...prePts, ...sessionPts].slice(-35);
@@ -280,7 +283,7 @@ const gamification = {
             return `<div class="text-center text-[11px] font-mono text-slate-400 py-4">Sin sesiones registradas todavía.</div>`;
         }
         const vals = pts.map(p => Number(p.usd));
-        const allVals = baseUsd > 0 ? [...vals, baseUsd] : vals;
+        const allVals = safeBaseUsd > 0 ? [...vals, safeBaseUsd] : vals;
         let minV = Math.min(...allVals);
         let maxV = Math.max(...allVals);
         if (maxV - minV < 1) { minV -= 1; maxV += 1; }

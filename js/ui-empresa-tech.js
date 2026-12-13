@@ -2,36 +2,6 @@
 // --- MÓDULO I+D: BANCO DE PRUEBAS (en mm), MATEMÁTICAS, ENTREGABLES CIENTÍFICOS Y TALLER BOM (v1.1.44) ---
 
 Object.assign(ui, {
-    renderTechOpsFlowMap(co, activeStep = 1) {
-        const effRole = (typeof this.getEffectiveRole === 'function') ? this.getEffectiveRole(co) : String(state.user?.role || '').toUpperCase();
-        const isOps = (effRole === 'OPERACIONES_IA' || effRole === 'OPERACIONES');
-        const isTech = (effRole === 'TECNICO');
-        const steps = [
-            { num: 1, label: '1. Comprar', view: 'market', desc: 'SUPER-MARSKET', enabled: true },
-            { num: 2, label: '2. Recepcionar', view: isTech ? 'orders' : 'cart', desc: isTech ? 'Seguimiento (Ops)' : 'Taller Ensamble', enabled: true },
-            { num: 3, label: '3. Montar BOM', view: 'tech_workshop', desc: isOps ? 'Auditar BOM (Lectura)' : 'Lista piezas y Hoja', enabled: true },
-            { num: 4, label: '4. Volar', view: 'tech', desc: isOps ? 'Solo I+D (Técnico)' : 'Banco Pruebas', enabled: !isOps }
-        ];
-        return `
-        <div class="bg-slate-950/90 border border-slate-800 p-2 rounded grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-4">
-            ${steps.map(s => {
-                const isCur = s.num === activeStep;
-                if (!s.enabled) {
-                    return `
-                    <div class="min-h-[44px] flex flex-col justify-center min-w-0 px-2.5 py-1.5 rounded-sm text-left border bg-slate-950/60 border-slate-800/70 text-slate-500 opacity-75 cursor-default">
-                        <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
-                        <span class="block text-xs text-slate-500 truncate">${s.desc}</span>
-                    </div>`;
-                }
-                return `
-                <button type="button" onclick="ui.navigate('${s.view}')" class="min-h-[44px] flex flex-col justify-center min-w-0 px-2.5 py-1.5 rounded-sm text-left transition-all border ${isCur ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'}">
-                    <span class="block font-mono font-black text-xs uppercase">${s.label}</span>
-                    <span class="block text-xs text-slate-400 truncate">${s.desc}</span>
-                </button>`;
-            }).join('')}
-        </div>`;
-    },
-
     previewFlightEfficiency() {
         const elCost = document.getElementById('ft-cost');
         const elHeight = document.getElementById('ft-height-mm');
@@ -1086,11 +1056,6 @@ Object.assign(ui, {
         } else {
             this.notify("No se pudo copiar automáticamente al portapapeles.", "warning");
         }
-    },
-
-    setTechOrdersFilter(tab) {
-        this.techOrdersFilter = tab || 'EN_PROCESO';
-        this.render();
     },
 
     toggleBomItem(itemKey, isChecked) {
@@ -2240,19 +2205,6 @@ Object.assign(ui, {
         state.save(coId);
         this.closeModal();
         this.notify("✅ Solicitud subsanada y reenviada al CEO.", "success");
-        this.render();
-    },
-
-    modalCustom() {
-        return this.modalSpecialItem();
-    },
-
-    submitCustom() {
-        return this.submitSpecialItem();
-    },
-
-    setTechDocTab(tab) {
-        this.techDocTab = tab;
         this.render();
     }
 });
