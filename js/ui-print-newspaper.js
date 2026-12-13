@@ -336,6 +336,15 @@ Object.assign(ui, {
         return this.ensureActivePrintEdition();
     },
 
+    _guardPrintEditionEditable(edOverride = null) {
+        const ed = edOverride || this.getActivePrintEdition();
+        if (ed && ed.status === 'FINALIZED') {
+            this.notify('🔒 Esta edición está cerrada como Definitiva. Pulsa «🔓 Reabrir Edición» para modificarla.', 'warning');
+            return false;
+        }
+        return true;
+    },
+
     getPrintImposedPairs(totalPages) {
         const n = Math.max(8, Math.floor((Number(totalPages) || 8) / 4) * 4);
         const sheets = n / 4;
@@ -569,7 +578,7 @@ Object.assign(ui, {
     async addPrintEditionSheet() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
-        if (!ed) return;
+        if (!ed || !this._guardPrintEditionEditable(ed)) return;
         this.normalizePrintEditionPages(ed);
         if (ed.pages.length >= 24) {
             return this.notify("Máximo recomendado de 24 páginas (6 pliegos A3 / 12 caras) alcanzado.", "warning");
@@ -594,7 +603,7 @@ Object.assign(ui, {
     removePrintEditionSheet() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
-        if (!ed) return;
+        if (!ed || !this._guardPrintEditionEditable(ed)) return;
         this.normalizePrintEditionPages(ed);
         if (ed.pages.length <= 8) {
             return this.notify("La edición mínima en formato periódico A3 es de 8 páginas (2 pliegos).", "warning");
@@ -668,10 +677,20 @@ Object.assign(ui, {
         }
     },
 
-    async autoLayoutPrintEdition(silent = false) {
+    async autoLayoutPrintEdition(silent = false, skipConfirm = false) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         if (!ed || !Array.isArray(ed.pages)) return;
+        if (!silent && !this._guardPrintEditionEditable(ed)) return;
+        if (!silent && !skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '⚡ Auto-Maquetar Noticias',
+                'Se sobrescribirán las noticias de esta edición con las últimas crónicas y teletipos. ¿Deseas continuar?',
+                () => this.autoLayoutPrintEdition(false, true),
+                'Sí, Auto-Maquetar',
+                true
+            );
+        }
 
         const savedNews = Array.isArray(state.data.news) ? state.data.news : [];
         const wireNews = Array.isArray(this._snapiWireArticles) && this._snapiWireArticles.length > 0
@@ -753,13 +772,21 @@ Object.assign(ui, {
             ed.pages[3].slots[1].mediaSource = `${p.companyName} (DOC_15)`;
         }
 
-        // Págs. 6, penúltima y contraportada: Noticias reales o de secciones Historia/Inventos
+        // Págs. 5, 6, penúltima y contraportada: Noticias reales o de secciones Historia/Inventos
         const penultPage = ed.pages[ed.pages.length - 2];
         const backPage = ed.pages[ed.pages.length - 1];
-        if (invNews[0] && ed.pages[5]?.slots?.[0]) fillSlotFromNews(ed.pages[5].slots[0], invNews[0], 32);
-        else if (wireNews[2] && ed.pages[5]?.slots?.[0]) fillSlotFromWire(ed.pages[5].slots[0], wireNews[2], 32);
-        if (wireNews[3] && penultPage?.slots?.[0]) fillSlotFromWire(penultPage.slots[0], wireNews[3], 32);
-        if (wireNews[4] && backPage?.slots?.[0]) fillSlotFromWire(backPage.slots[0], wireNews[4], 32);
+        if (ed.pages[4]?.slots?.[0]) {
+            const p5Art = histNews[1] || invNews[0] || wireNews[2] || actNews[2];
+            if (p5Art) {
+                if (p5Art.news_site || p5Art.summaryEs || p5Art.image_url) fillSlotFromWire(ed.pages[4].slots[0], p5Art, 32);
+                else fillSlotFromNews(ed.pages[4].slots[0], p5Art, 32);
+            }
+        }
+        if (invNews[1] && ed.pages[5]?.slots?.[0]) fillSlotFromNews(ed.pages[5].slots[0], invNews[1], 32);
+        else if (invNews[0] && ed.pages[5]?.slots?.[0] && histNews[1]) fillSlotFromNews(ed.pages[5].slots[0], invNews[0], 32);
+        else if (wireNews[3] && ed.pages[5]?.slots?.[0]) fillSlotFromWire(ed.pages[5].slots[0], wireNews[3], 32);
+        if ((wireNews[4] || wireNews[2]) && penultPage?.slots?.[0]) fillSlotFromWire(penultPage.slots[0], wireNews[4] || wireNews[2], 32);
+        if ((wireNews[5] || wireNews[3]) && backPage?.slots?.[0]) fillSlotFromWire(backPage.slots[0], wireNews[5] || wireNews[3], 32);
 
         ed.updatedAt = Date.now();
         if (!silent) {
@@ -803,6 +830,7 @@ Object.assign(ui, {
     modalEditPrintEditionMeta() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const html = `
             <div class="space-y-3 text-xs font-sans">
                 <div>
@@ -825,6 +853,7 @@ Object.assign(ui, {
     async savePrintEditionMeta() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         ed.issueLabel = (document.getElementById('edit-print-issue-label')?.value || '').trim() || ed.issueLabel;
         ed.dateLabel = (document.getElementById('edit-print-date-label')?.value || '').trim() || ed.dateLabel;
         ed.updatedAt = Date.now();
@@ -859,6 +888,7 @@ Object.assign(ui, {
     modalEditPrintPageSection(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         const presets = this.getPrintSectionPresets();
@@ -903,6 +933,7 @@ Object.assign(ui, {
     savePrintPageSection(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         const lbl = (document.getElementById('print-sec-label')?.value || '').trim();
@@ -919,6 +950,7 @@ Object.assign(ui, {
     modalEditPrintSlot(pageIdx, slotIdx, opts = {}) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         const slot = page?.slots?.[slotIdx];
         if (!slot) return;
@@ -1436,6 +1468,7 @@ Object.assign(ui, {
 
     async savePrintSlot(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
+        if (!this._guardPrintEditionEditable()) return;
         if (this.acquireActionLock && !this.acquireActionLock(`save-print-slot-${pageIdx}-${slotIdx}`, 2000)) return;
         if (typeof this.waitForMediaUpload === 'function') {
             await this.waitForMediaUpload('print-slot-img', 'print-slot-img2');
@@ -1551,6 +1584,7 @@ Object.assign(ui, {
     modalConfigurePrintAd(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         if (!page.adSlot) {
@@ -1773,7 +1807,7 @@ Object.assign(ui, {
     async saveActivePrintEditionDraft() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
-        if (!ed) return;
+        if (!ed || !this._guardPrintEditionEditable(ed)) return;
         const updatedAds = [];
         (ed.pages || []).forEach(pg => {
             if (pg?.adSlot && (pg.adSlot.companyName || pg.adSlot.imageUrl || pg.adSlot.slogan)) {
@@ -1832,6 +1866,7 @@ Object.assign(ui, {
     async clearPrintAdSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const ad = ed?.pages?.[pageIdx]?.adSlot;
         if (!ad) return;
         ad.coId = '';
@@ -1854,6 +1889,7 @@ Object.assign(ui, {
     async addPrintAdSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         page.adSlot = {
@@ -1883,6 +1919,7 @@ Object.assign(ui, {
     async removePrintAdSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         page.adSlot = null;
@@ -1897,6 +1934,7 @@ Object.assign(ui, {
 
     handlePrintAdDragStart(e, pageIdx) {
         if (!this.isNewsCoordinator()) return;
+        if (!this._guardPrintEditionEditable()) { if (e?.preventDefault) e.preventDefault(); return; }
         this._draggingPrintAdPageIdx = Number(pageIdx);
         if (e && e.dataTransfer) {
             e.dataTransfer.effectAllowed = 'move';
@@ -1939,6 +1977,7 @@ Object.assign(ui, {
 
     handlePrintAdDrop(e, targetPageIdx) {
         e.preventDefault();
+        if (!this._guardPrintEditionEditable()) return;
         const el = e?.currentTarget;
         if (el) {
             el.style.outline = '';
@@ -1973,6 +2012,7 @@ Object.assign(ui, {
 
     async savePrintAdSlot(pageIdx, approveDoc12 = false) {
         if (!this.isNewsCoordinator()) return;
+        if (!this._guardPrintEditionEditable()) return;
         if (typeof this.waitForMediaUpload === 'function') {
             await this.waitForMediaUpload('print-ad-img-data');
         }
@@ -2024,6 +2064,7 @@ Object.assign(ui, {
     togglePrintPageMode(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         const totalPages = (ed.pages || []).length || 8;
@@ -2082,6 +2123,7 @@ Object.assign(ui, {
     modalConfigureWhoIsWho(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         const cfg = page.whoIsWhoConfig || { realIds: ['real-spacex', 'real-pld', 'real-blue', 'real-rocketlab'], startups: [] };
@@ -2176,6 +2218,7 @@ Object.assign(ui, {
     saveWhoIsWhoConfig(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
 
@@ -2235,6 +2278,7 @@ Object.assign(ui, {
     async syncLaunchLibrary2ForPrint(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
 
@@ -2266,6 +2310,7 @@ Object.assign(ui, {
     modalEditBeyondRocketDirectory(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         const cfg = page.beyondRocketConfig || {
@@ -2296,6 +2341,7 @@ Object.assign(ui, {
     saveBeyondRocketDirectory(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         const subtitle = (document.getElementById('br-subtitle')?.value || '').trim();
@@ -2476,6 +2522,7 @@ Object.assign(ui, {
     togglePrintSlotImageLayout(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const slot = ed?.pages?.[pageIdx]?.slots?.[slotIdx];
         if (!slot) return;
         const cur = slot.imgLayout || 'full';
@@ -2488,6 +2535,7 @@ Object.assign(ui, {
     cyclePrintSlotImagePos(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const slot = ed?.pages?.[pageIdx]?.slots?.[slotIdx];
         if (!slot) return;
         const cur = slot.imgPos || 'top';
@@ -2500,6 +2548,7 @@ Object.assign(ui, {
     cyclePrintSlotImage2Pos(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const slot = ed?.pages?.[pageIdx]?.slots?.[slotIdx];
         if (!slot) return;
         const cur = slot.imgPos2 || 'bottom';
@@ -2569,6 +2618,7 @@ Object.assign(ui, {
     movePrintSlot(pageIdx, slotIdx, delta) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const slots = ed?.pages?.[pageIdx]?.slots;
         if (!Array.isArray(slots)) return;
         const targetIdx = slotIdx + delta;
@@ -2583,6 +2633,7 @@ Object.assign(ui, {
     modalPickPrintSlotNews(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         const slot = page?.slots?.[slotIdx];
         if (!slot) return;
@@ -2671,6 +2722,7 @@ Object.assign(ui, {
 
     async applyPickedNewsToPrintSlot(pageIdx, slotIdx, kind, idx) {
         if (!this.isNewsCoordinator()) return;
+        if (!this._guardPrintEditionEditable()) return;
         if (this.acquireActionLock && !this.acquireActionLock(`apply-picked-news-${pageIdx}-${slotIdx}`, 2000)) return;
         const ed = this.getActivePrintEdition();
         const page = ed?.pages?.[pageIdx];
@@ -2777,6 +2829,7 @@ Object.assign(ui, {
     addPrintSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         page.slots = Array.isArray(page.slots) ? page.slots : [];
@@ -2801,6 +2854,7 @@ Object.assign(ui, {
     removePrintSlot(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         if (!page || !Array.isArray(page.slots)) return;
         if (page.pageNumber === 1 && page.slots.length <= 1) {
@@ -2825,6 +2879,7 @@ Object.assign(ui, {
     adjustPrintSlotImageHeight(pageIdx, slotIdx, deltaMm) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const page = ed?.pages?.[pageIdx];
         const slot = page?.slots?.[slotIdx];
         if (!slot) return;
@@ -2840,6 +2895,7 @@ Object.assign(ui, {
     adjustPrintAdHeight(pageIdx, deltaMm) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
         const ad = ed?.pages?.[pageIdx]?.adSlot;
         if (!ad) return;
         const cur = Number(ad.adHeightMm || 18);
@@ -2880,6 +2936,9 @@ Object.assign(ui, {
             const badge = document.getElementById(`print-fit-badge-${pIdx}`);
             const inner = box.querySelector('[data-print-page-inner]');
             if (!badge || !inner) return;
+            const emptyAds = Array.from(box.querySelectorAll('[data-print-empty-ad="1"]'));
+            const prevDisplays = emptyAds.map(el => el.style.display);
+            emptyAds.forEach(el => { el.style.display = 'none'; });
             let colOverflows = false;
             box.querySelectorAll('.orbita-print-cols-2').forEach(colBox => {
                 if (colBox.scrollWidth > (colBox.clientWidth + 4) || colBox.scrollHeight > (colBox.clientHeight + 4)) {
@@ -2888,6 +2947,8 @@ Object.assign(ui, {
             });
             const innerOverflows = (inner.scrollHeight > (inner.clientHeight + 2)) || (inner.scrollWidth > (inner.clientWidth + 2));
             const overflows = innerOverflows || (box.scrollHeight > (box.clientHeight + 4)) || (box.scrollWidth > (box.clientWidth + 4)) || colOverflows;
+            emptyAds.forEach((el, i) => { el.style.display = prevDisplays[i]; });
+            box.dataset.printOverflow = overflows ? '1' : '0';
             if (overflows) {
                 badge.className = 'text-[10px] font-mono px-2 py-0.5 bg-red-700 text-white font-bold uppercase shrink-0';
                 badge.innerText = 'Excede A3 (recorta)';
@@ -3190,13 +3251,13 @@ Object.assign(ui, {
 
                 const buildFigureHtml = (extraFigStyle) => `
                     <figure style="${extraFigStyle}break-inside:avoid;page-break-inside:avoid;">
-                        <img src="${this.escapeAttr(imgSrc)}" alt="" style="width:100%;height:${imgHeightMm}mm;object-fit:${imgFitVal};${imgBgStyle}display:block;border:1px solid #d6d3d1;">
+                        <img src="${this.escapeAttr(imgSrc)}" alt=""${!forPrint ? ' onload="if(ui.checkPrintPagesOverflow) ui.checkPrintPagesOverflow();"' : ''} style="width:100%;height:${imgHeightMm}mm;object-fit:${imgFitVal};${imgBgStyle}display:block;border:1px solid #d6d3d1;">
                         <figcaption style="font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;font-style:italic;margin-top:0.6mm;">Fuente: ${this.escapeHTML(slot.mediaSource || 'Órbita.')}</figcaption>
                     </figure>`;
                 const caption2 = String(slot.imgCaption2 || '').trim() || ('Fuente: ' + (slot.mediaSource || 'Órbita.'));
                 const buildFigure2Html = (extraFigStyle) => `
                     <figure style="${extraFigStyle}break-inside:avoid;page-break-inside:avoid;">
-                        <img src="${this.escapeAttr(imgSrc2)}" alt="" style="width:100%;height:${imgHeightMm2}mm;object-fit:${imgFitVal2};${imgBgStyle2}display:block;border:1px solid #d6d3d1;">
+                        <img src="${this.escapeAttr(imgSrc2)}" alt=""${!forPrint ? ' onload="if(ui.checkPrintPagesOverflow) ui.checkPrintPagesOverflow();"' : ''} style="width:100%;height:${imgHeightMm2}mm;object-fit:${imgFitVal2};${imgBgStyle2}display:block;border:1px solid #d6d3d1;">
                         <figcaption style="font-family:${monoFont};font-size:7.5pt;line-height:1.2;color:#57534e;font-style:italic;margin-top:0.6mm;">${this.escapeHTML(caption2)}</figcaption>
                     </figure>`;
                 const formattedBodyHtml = this.formatPrintEditorialText(slot.body || '');
@@ -3344,19 +3405,19 @@ Object.assign(ui, {
             if (isActiveAd && ad.adLayout === 'banner' && adImgSrc) {
                 const bannerImgStyle = adFit === 'cover'
                     ? `width:100%;height:${adHeightMm}mm;object-fit:cover;background:#ffffff;border:1px solid #d6d3d1;display:block;`
-                    : `width:100%;height:auto;max-height:${adHeightMm}mm;object-fit:contain;margin:0 auto;background:#ffffff;border:1px solid #d6d3d1;display:block;`;
+                    : `width:100%;height:${adHeightMm}mm;max-height:${adHeightMm}mm;object-fit:contain;margin:0 auto;background:#ffffff;border:1px solid #d6d3d1;display:block;`;
                 adHtml = `
                 <div ${dragAttrs} style="position:relative;flex-shrink:0;margin-top:2mm;border:2px solid #111111;background:#EFECE4;padding:1.5mm;display:flex;flex-direction:column;gap:1mm;${!forPrint ? 'cursor:grab;' : ''}">
                     ${adBtn}
                     <span style="font-family:${monoFont};font-size:7pt;line-height:1.2;text-transform:uppercase;letter-spacing:0.08em;color:#8B0000;font-weight:700;">PUBLICIDAD · ${this.escapeHTML(ad.companyName || 'Órbita.')}${adSizeTag}</span>
-                    <img src="${this.escapeAttr(adImgSrc)}" alt="" style="${bannerImgStyle}">
+                    <img src="${this.escapeAttr(adImgSrc)}" alt=""${!forPrint ? ' onload="if(ui.checkPrintPagesOverflow) ui.checkPrintPagesOverflow();"' : ''} style="${bannerImgStyle}">
                 </div>`;
             } else if (isActiveAd) {
                 const cardImgMm = Math.min(adHeightMm, 90);
                 adHtml = `
                 <div ${dragAttrs} style="position:relative;flex-shrink:0;margin-top:2mm;min-height:${adHeightMm}mm;border:2px solid #111111;background:#EFECE4;padding:2mm;display:flex;align-items:center;gap:2.5mm;${!forPrint ? 'cursor:grab;' : ''}">
                     ${adBtn}
-                    ${adImgSrc ? `<img src="${this.escapeAttr(adImgSrc)}" alt="" style="width:${cardImgMm}mm;height:${cardImgMm}mm;object-fit:${adFit};background:#ffffff;border:1px solid #d6d3d1;flex-shrink:0;display:block;">` : ''}
+                    ${adImgSrc ? `<img src="${this.escapeAttr(adImgSrc)}" alt=""${!forPrint ? ' onload="if(ui.checkPrintPagesOverflow) ui.checkPrintPagesOverflow();"' : ''} style="width:${cardImgMm}mm;height:${cardImgMm}mm;object-fit:${adFit};background:#ffffff;border:1px solid #d6d3d1;flex-shrink:0;display:block;">` : ''}
                     <div style="min-width:0;flex:1;">
                         <span style="display:block;font-family:${monoFont};font-size:7pt;line-height:1.2;text-transform:uppercase;letter-spacing:0.08em;color:#8B0000;font-weight:700;">ESPACIO PUBLICITARIO · NAVARRA${adSizeTag}</span>
                         <h4 style="margin:0.4mm 0 0 0;font-family:${serifFont};font-weight:900;font-size:10pt;line-height:1.15;color:#111111;text-transform:uppercase;">${this.escapeHTML(ad.companyName || 'ESPACIO PATROCINADO')}</h4>
@@ -3366,7 +3427,7 @@ Object.assign(ui, {
                 </div>`;
             } else if (!forPrint) {
                 adHtml = `
-                <div ${dragAttrs} style="position:relative;flex-shrink:0;margin-top:2mm;min-height:9.5mm;border:1px dashed #a8a29e;background:#f5f5f4;padding:2mm;display:flex;align-items:center;">
+                <div ${dragAttrs} data-print-empty-ad="1" style="position:relative;flex-shrink:0;margin-top:2mm;min-height:9.5mm;border:1px dashed #a8a29e;background:#f5f5f4;padding:2mm;display:flex;align-items:center;">
                     ${adBtn}
                     <span style="font-family:${monoFont};font-size:8pt;line-height:1.2;color:#57534e;text-transform:uppercase;">[ ${this.escapeHTML(ad.label || 'Espacio Publicitario Startup')} ]</span>
                 </div>`;
@@ -3479,7 +3540,7 @@ Object.assign(ui, {
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="ui.closePrintEditionStudio()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase hover:bg-slate-700">⬅ Volver al Periódico Digital</button>
-                        <button type="button" onclick="ui.saveActivePrintEditionDraft()" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Cambios</button>
+                        <button type="button" onclick="ui.saveActivePrintEditionDraft()" ${ed.status === 'FINALIZED' ? 'disabled title="Edición Definitiva bloqueada"' : ''} class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">💾 Guardar Cambios</button>
                         ${ed.status === 'FINALIZED'
                             ? `<button type="button" onclick="ui.reopenPrintEditionDraft()" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">🔓 Reabrir Edición</button>`
                             : `<button type="button" onclick="ui.finalizePrintEdition()" class="min-h-[44px] px-4 py-2 bg-emerald-400 text-black font-black text-xs uppercase hover:bg-white">🔒 Guardar Edición Definitiva</button>`}
@@ -3492,11 +3553,11 @@ Object.assign(ui, {
                         <select aria-label="Seleccionar edición mensual" onchange="ui.selectPrintEdition(this.value)" class="min-h-[44px] bg-slate-900 border border-amber-400/60 px-3 py-2 text-xs text-white font-bold">
                             ${editions.map(e => `<option value="${this.escapeAttr(e.id)}" ${e.id === ed.id ? 'selected' : ''}>${e.status === 'FINALIZED' ? '🔒 ' : '📝 '}${this.escapeHTML(e.issueLabel)}</option>`).join('')}
                         </select>
-                        <button type="button" onclick="ui.modalEditPrintEditionMeta()" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold uppercase hover:border-mars-cyan">✏️ Cabecera</button>
+                        <button type="button" onclick="ui.modalEditPrintEditionMeta()" ${ed.status === 'FINALIZED' ? 'disabled' : ''} class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold uppercase hover:border-mars-cyan disabled:opacity-40 disabled:cursor-not-allowed">✏️ Cabecera</button>
                         <button type="button" onclick="ui.createNewPrintEditionModal()" class="min-h-[44px] px-3 py-2 bg-amber-400 text-black text-xs font-black uppercase hover:bg-white">+ Nueva Edición</button>
-                        <button type="button" onclick="ui.autoLayoutPrintEdition(false)" class="min-h-[44px] px-3 py-2 bg-mars-cyan text-black text-xs font-black uppercase hover:bg-white">⚡ Auto-Maquetar Noticias</button>
-                        <button type="button" onclick="ui.addPrintEditionSheet()" class="min-h-[44px] px-3 py-2 bg-emerald-700 text-white text-xs font-black uppercase hover:bg-emerald-500">+ 4 Págs. (+1 Pliego A3)</button>
-                        ${totalPages > 8 ? `<button type="button" onclick="ui.removePrintEditionSheet()" class="min-h-[44px] px-3 py-2 bg-red-950 border border-red-500/70 text-red-200 text-xs font-bold uppercase hover:bg-red-700 hover:text-white">- 4 Págs.</button>` : ''}
+                        <button type="button" onclick="ui.autoLayoutPrintEdition(false)" ${ed.status === 'FINALIZED' ? 'disabled' : ''} class="min-h-[44px] px-3 py-2 bg-mars-cyan text-black text-xs font-black uppercase hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">⚡ Auto-Maquetar Noticias</button>
+                        <button type="button" onclick="ui.addPrintEditionSheet()" ${ed.status === 'FINALIZED' ? 'disabled' : ''} class="min-h-[44px] px-3 py-2 bg-emerald-700 text-white text-xs font-black uppercase hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed">+ 4 Págs. (+1 Pliego A3)</button>
+                        ${totalPages > 8 ? `<button type="button" onclick="ui.removePrintEditionSheet()" ${ed.status === 'FINALIZED' ? 'disabled' : ''} class="min-h-[44px] px-3 py-2 bg-red-950 border border-red-500/70 text-red-200 text-xs font-bold uppercase hover:bg-red-700 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed">- 4 Págs.</button>` : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center border border-slate-700 bg-black p-0.5" title="Zoom de vista previa WYSIWYG">
@@ -3535,9 +3596,34 @@ Object.assign(ui, {
         requestAnimationFrame(() => this.checkPrintPagesOverflow());
     },
 
-    printA3NewspaperPDF() {
+    printA3NewspaperPDF(skipOverflowConfirm = false) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
+        if (typeof this.checkPrintPagesOverflow === 'function') this.checkPrintPagesOverflow();
+        const overflowPages = [];
+        const domBoxes = typeof document !== 'undefined' ? document.querySelectorAll('[data-print-page-box]') : [];
+        if (domBoxes && domBoxes.length > 0) {
+            domBoxes.forEach(box => {
+                if (box.dataset.printOverflow === '1') {
+                    const pIdx = Number(box.getAttribute('data-print-page-box'));
+                    if (Number.isFinite(pIdx)) overflowPages.push(pIdx + 1);
+                }
+            });
+        } else if (typeof this.measurePrintPageFit === 'function' && Array.isArray(ed?.pages)) {
+            ed.pages.forEach((_, idx) => {
+                const fit = this.measurePrintPageFit(ed, idx, 0);
+                if (fit && fit.fits === false) overflowPages.push(idx + 1);
+            });
+        }
+        if (overflowPages.length > 0 && !skipOverflowConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '⚠️ Páginas que exceden A3',
+                `Las siguientes páginas superan el límite imprimible A3: Pág. ${overflowPages.join(', ')}. ¿Deseas generar el PDF A3 de todos modos o volver para recortar?`,
+                () => this.printA3NewspaperPDF(true),
+                '🖨️ Imprimir de todos modos',
+                true
+            );
+        }
         const imposedPairs = this.getPrintImposedPairs((ed.pages || []).length);
 
         const sheetsHtml = imposedPairs.map(sp => {

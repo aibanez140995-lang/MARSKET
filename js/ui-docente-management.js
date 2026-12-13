@@ -662,7 +662,7 @@ Object.assign(ui, {
                                         : '';
 
                                     const delivsCount = Object.values(c.deliverables || {}).filter(item => item && (item.status === 'DELIVERED_TO_TEACHER' || (typeof item === 'string' && item.length > 0))).length;
-                                    const totalDefsCount = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF.length : 22;
+                                    const totalDefsCount = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF.length : 24;
                                     const delivsBadge = `<span class="bg-slate-800 text-slate-200 border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">📄 ${delivsCount}/${totalDefsCount}</span>`;
 
                                     const critBadge = Number(c.balance) < 300

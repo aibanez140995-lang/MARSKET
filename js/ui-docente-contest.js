@@ -253,9 +253,8 @@ Object.assign(ui, {
         return changed;
     },
 
-    async setContestFinalist(cls, cid) {
+    async setContestFinalist(cls, cid, skipConfirm = false) {
         if (!this.checkCoordinatorAccess()) return false;
-        if (this.acquireActionLock && !this.acquireActionLock('contest-finalist-' + cls, 1500)) return false;
         const allowedClasses = this.getContestClasses();
         const targetCls = String(cls || '').toUpperCase();
         if (!allowedClasses.includes(targetCls)) {
@@ -277,7 +276,29 @@ Object.assign(ui, {
         }
 
         const fc = this.getContestState();
-        this._captureStep3SelectionsFromDOM(fc);
+        const prevCid = fc.finalists?.[targetCls] || null;
+        const hasImpact = Boolean(
+            fc.published ||
+            (prevCid && prevCid !== cleanCid && (
+                fc.launches?.[prevCid] ||
+                fc.podium?.first === prevCid ||
+                fc.podium?.second === prevCid ||
+                fc.podium?.third === prevCid ||
+                Object.values(fc.roleAwards || {}).includes(prevCid)
+            ))
+        );
+        if (!skipConfirm && hasImpact && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                `⚠️ Cambiar Finalista de Clase ${targetCls}`,
+                'Cambiar la finalista puede afectar a lanzamientos, podio o resultados publicados de la Gala. ¿Confirmar cambio?',
+                () => this.setContestFinalist(cls, cid, true),
+                'Sí, Cambiar Finalista',
+                true
+            );
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('contest-finalist-' + cls, 1500)) return false;
+
+        this._captureStep2And3FromDOM(fc);
         fc.finalists[targetCls] = cleanCid;
         const persistRes = await this.persistContestState(fc);
         if (!persistRes || !persistRes.ok) {
@@ -368,8 +389,15 @@ Object.assign(ui, {
             const parsed = this._readLaunchInputsForCompany(f.cid, companies);
             if (!parsed.empty && !parsed.error && parsed.launch) {
                 fc.launches = fc.launches || {};
-                fc.launches[f.cid] = parsed.launch;
-                changed = true;
+                const prev = fc.launches[f.cid];
+                const isDiff = !prev ||
+                    Number(prev.heightMm) !== Number(parsed.launch.heightMm) ||
+                    Number(prev.costEurV) !== Number(parsed.launch.costEurV) ||
+                    String(prev.videoUrl || '') !== String(parsed.launch.videoUrl || '');
+                if (isDiff) {
+                    fc.launches[f.cid] = parsed.launch;
+                    changed = true;
+                }
             }
         });
         if (this._captureStep3SelectionsFromDOM(fc)) {
@@ -533,15 +561,23 @@ Object.assign(ui, {
         });
 
         const rankedWithE = this.getContestRankedLaunches(fc).filter(
-            item => item.launch && item.launch.efficiency !== null && item.launch.efficiency !== undefined
+            item => item.launch && Number(item.launch.heightMm) > 0 && Number(item.launch.efficiency) > 0
         );
         if (rankedWithE.length === 0) {
             this.notify(
-                incompleteWarnings[0] || "Registra primero al menos un lanzamiento oficial con Altura y Coste para sugerir el podio por E.",
+                incompleteWarnings[0] || "Registra primero al menos un lanzamiento válido (Altura > 0 mm y Coste > 0) para sugerir el podio por E.",
                 "warning"
             );
             return false;
         }
+        let hasExactTie = false;
+        for (let i = 0; i < Math.min(3, rankedWithE.length - 1); i++) {
+            if (Number(rankedWithE[i].launch.efficiency) === Number(rankedWithE[i + 1].launch.efficiency)) {
+                hasExactTie = true;
+                break;
+            }
+        }
+        const tieNote = hasExactTie ? ' ⚖️ Empate en E detectado (desempatado por altura, menor coste y Acta).' : '';
 
         const awardsDef = this.getContestAwardsDef();
         awardsDef.ROLE_AWARDS.forEach(a => {
@@ -560,9 +596,9 @@ Object.assign(ui, {
             return false;
         }
         if (incompleteWarnings.length > 0) {
-            this.notify(`⚡ Podio ordenado con los vuelos válidos (${autoSavedCount > 0 ? autoSavedCount + ' auto-guardado(s); ' : ''}nota: ${incompleteWarnings[0]}).`, "warning");
+            this.notify(`⚡ Podio ordenado con los vuelos válidos (${autoSavedCount > 0 ? autoSavedCount + ' auto-guardado(s); ' : ''}nota: ${incompleteWarnings[0]}).${tieNote}`, "warning");
         } else {
-            this.notify(`⚡ ${autoSavedCount > 0 ? autoSavedCount + ' vuelo(s) auto-guardado(s) y p' : 'P'}odio ordenado según la mayor eficiencia E en directo.`, "success");
+            this.notify(`⚡ ${autoSavedCount > 0 ? autoSavedCount + ' vuelo(s) auto-guardado(s) y p' : 'P'}odio ordenado según la mayor eficiencia E en directo.${tieNote}`, "success");
         }
         this.render();
         return true;
@@ -703,8 +739,8 @@ Object.assign(ui, {
 
         const draftWarning = !fc.published
             ? `<div class="bg-amber-400/15 border border-amber-400 px-3 py-1.5 text-[11px] text-amber-300 font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
-                    <span>🔒 Borrador privado (oculto al alumnado hasta publicar)</span>
-                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen();}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">🖥️ Pantalla Completa</button>
+                    <span class="projector-private-only">🔒 Borrador privado (oculto al alumnado hasta publicar)</span>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen();}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm ml-auto">🖥️ Pantalla Completa</button>
                </div>`
             : `<div class="bg-mars-green/15 border border-mars-green px-3 py-1.5 text-xs text-mars-green font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
                     <span>🟢 VEREDICTO OFICIAL PROCLAMADO AL CENTRO (19/05/2027)</span>
@@ -751,7 +787,7 @@ Object.assign(ui, {
 
             const revealControls = `
             <div class="flex flex-wrap items-center gap-2 bg-slate-900/90 border border-slate-700 p-2.5 rounded">
-                <span class="text-[11px] font-mono text-slate-300 uppercase mr-1">🎬 Suspense Gala:</span>
+                <span class="projector-private-only text-[11px] font-mono text-slate-300 uppercase mr-1">🎬 Suspense Gala:</span>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 1)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=1?'bg-amber-700 text-white':'bg-slate-800 text-amber-300 border border-amber-500/40'}">🥉 Revelar 3º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 2)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=2?'bg-slate-300 text-black':'bg-slate-800 text-slate-200 border border-slate-600'}">🥈 Revelar 2º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 3)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=3?'bg-amber-400 text-black':'bg-slate-800 text-amber-400 border border-amber-400/60'}">🏆 Revelar 1º Gold</button>
@@ -825,6 +861,7 @@ Object.assign(ui, {
         }
 
         const html = `
+            <style>#modal-overlay:fullscreen .projector-private-only, #modal-overlay:-webkit-full-screen .projector-private-only { display: none !important; }</style>
             <div class="space-y-4">
                 ${draftWarning}
                 <div class="flex flex-wrap gap-2">
@@ -834,8 +871,17 @@ Object.assign(ui, {
                 </div>
                 ${bodyContent}
             </div>`;
-        const actions = `<button type="button" onclick="ui.closeModal();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar Proyector</button>`;
+        const actions = `<button type="button" onclick="ui.closeContestProjector();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar Proyector</button>`;
         this.showModal('🖥️ MODO PROYECTOR DE GALA // FASE V (19/05/2027)', html, actions, 'max-w-5xl');
+    },
+
+    closeContestProjector() {
+        if (typeof document !== 'undefined' && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().catch(() => {});
+        }
+        if (typeof this.closeModal === 'function') {
+            this.closeModal();
+        }
     },
 
     openPrintContestWindow() {
@@ -1069,24 +1115,24 @@ Object.assign(ui, {
         });
 
         const pagesHtml = pages.map((p, idx) => `
-            <div style="page-break-after:${idx < pages.length - 1 ? 'always' : 'auto'}; border:4px double #0f172a; padding:26mm 20mm; text-align:center; min-height:170mm; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">
+            <div style="break-after:${idx < pages.length - 1 ? 'page' : 'auto'}; page-break-after:${idx < pages.length - 1 ? 'always' : 'auto'}; border:4px double #0f172a; padding:16mm 18mm; text-align:center; height:185mm; max-height:185mm; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">
                 <div>
                     <p style="font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#475569; margin:0 0 8px;">Colegio Miravalles-El Redín · Proyecto MARS-KET 2.0</p>
                     <span style="display:inline-block; padding:4px 12px; border:1px solid ${p.color}; color:${p.color}; font-size:11px; font-weight:800; text-transform:uppercase;">${this.escapeHTML(p.badge)}</span>
-                    <h1 style="font-size:28px; font-weight:900; margin:18px 0 6px; color:#0f172a; text-transform:uppercase;">${this.escapeHTML(p.title)}</h1>
+                    <h1 style="font-size:26px; font-weight:900; margin:14px 0 6px; color:#0f172a; text-transform:uppercase;">${this.escapeHTML(p.title)}</h1>
                     <p style="font-size:13px; color:#475569; margin:0;">${this.escapeHTML(p.subtitle)}</p>
                 </div>
-                <div style="margin:24px 0; padding:18px; border-top:2px solid #cbd5e1; border-bottom:2px solid #cbd5e1;">
+                <div style="margin:16px 0; padding:14px; border-top:2px solid #cbd5e1; border-bottom:2px solid #cbd5e1;">
                     <p style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#64748b; margin:0 0 8px;">Se otorga a la startup:</p>
-                    <p style="font-size:30px; font-weight:900; color:${p.color}; margin:0; text-transform:uppercase;">${this.escapeHTML(p.winner)}</p>
+                    <p style="font-size:28px; font-weight:900; color:${p.color}; margin:0; text-transform:uppercase;">${this.escapeHTML(p.winner)}</p>
                 </div>
-                <div style="display:flex; justify-content:space-between; font-size:11px; color:#334155; padding-top:10px;">
+                <div style="display:flex; justify-content:space-between; font-size:11px; color:#334155; padding-top:8px;">
                     <span>Pamplona, 19 de mayo de 2027</span>
                     <span style="border-top:1px solid #334155; padding-top:4px; min-width:55mm;">Coordinación General MARS-KET</span>
                 </div>
             </div>`).join('');
 
-        const docHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Diplomas Fase V — MARS-KET 2.0</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Arial,sans-serif;background:#fff;color:#0f172a;margin:0;}</style></head><body>${pagesHtml}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script></body></html>`;
+        const docHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Diplomas Fase V — MARS-KET 2.0</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Arial,sans-serif;background:#fff;color:#0f172a;margin:0;}@media print{.no-print{display:none !important;}}</style></head><body><div class="no-print" style="padding:10px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span>Diplomas Oficiales Fase V (A4 Apaisado · 1 hoja por diploma)</span><button type="button" onclick="window.print()" style="padding:8px 14px;background:#22c55e;color:#000;font-weight:800;border:none;cursor:pointer;">🖨️ Imprimir Diplomas</button></div>${pagesHtml}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script></body></html>`;
         this._lastContestDocHtml = docHtml;
         const win = window.open('', '_blank');
         if (win) { win.document.open(); win.document.write(docHtml); win.document.close(); }

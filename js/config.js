@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.13) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.14) ---
 
-const APP_VERSION = "2.1.13";
+const APP_VERSION = "2.1.14";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.14",
+      date: "2026-12-13",
+      title: "Estudio Impreso A3 Blindado y Gala Final Fase V Pulida",
+      highlights: [
+        { type: "ESTUDIO A3", text: "Bloqueo real de ediciones marcadas como Definitivas hasta pulsar Reabrir Edición; confirmación antes de auto-maquetar (incluyendo ya la Página 5); medición exacta de páginas y faldones sin falsos avisos; y aviso antes de imprimir si alguna página excede el A3." },
+        { type: "GALA FASE V", text: "Confirmación antes de cambiar finalistas con datos publicados; conservación de lanzamientos sin guardar; apertura directa de Acta y Diplomas sin bloqueos del navegador; exclusión de cohetes fallidos (0 mm) del podio sugerido con aviso de empates; Proyector limpio en pantalla completa; y Diplomas PDF ajustados a 1 hoja por galardón." }
+      ]
+    },
     {
       version: "2.1.13",
       date: "2026-12-13",

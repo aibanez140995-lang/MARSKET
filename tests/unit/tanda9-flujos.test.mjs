@@ -815,3 +815,151 @@ test('T9-04d [C1-20, C1-22]: Llavero confirmAction + cero PIN en toast, openDate
     const tel = ui.getTelemetryPercentileColor(80, 100);
     assert.equal(tel.tierLabel.includes('del máx.'), true);
 });
+
+test('T9-04e [C1-19]: Estudio A3 FINALIZED bloquea mutaciones hasta reopenPrintEditionDraft, autoLayout pide confirmAction y rellena Pág. 5', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    let lastMsg = '';
+    ui.notify = (m) => { lastMsg = String(m || ''); };
+    ui.render = () => {};
+    ui._persistPrintStudio = async () => ({ ok: true });
+
+    state.user = { role: 'COORD_FYQ', admin: true };
+    state.data.news = [
+        { id: 'N1', section: 'nasa', status: 'PUBLISHED', title: 'Noticia 1', body: 'Texto 1' },
+        { id: 'N2', section: 'historia', status: 'PUBLISHED', title: 'Historia 1', body: 'Texto H1' },
+        { id: 'N3', section: 'historia', status: 'PUBLISHED', title: 'Historia 2 Pág 5', body: 'Texto H2' }
+    ];
+    state.data.printEditions = [{
+        id: 'ED-1',
+        issueLabel: 'Edición 1',
+        status: 'FINALIZED',
+        pages: ui.getPrintEditionDefaultPages()
+    }];
+    ui.printStudioEditionId = 'ED-1';
+
+    const ed = ui.getActivePrintEdition();
+    const initialSlotsP2 = ed.pages[1].slots.length;
+    ui.addPrintSlot(1);
+    assert.equal(ed.pages[1].slots.length, initialSlotsP2);
+    assert.equal(lastMsg.includes('Definitiva'), true);
+
+    await ui.addPrintEditionSheet();
+    assert.equal(ed.pages.length, 8);
+
+    await ui.reopenPrintEditionDraft();
+    assert.equal(ed.status, 'DRAFT');
+
+    let confirmCalls = 0;
+    ui.confirmAction = () => { confirmCalls++; };
+    await ui.autoLayoutPrintEdition(false);
+    assert.equal(confirmCalls, 1);
+
+    await ui.autoLayoutPrintEdition(false, true);
+    assert.equal(ed.pages[4].slots[0].title, 'Historia 2 Pág 5');
+});
+
+test('T9-04f [C1-24]: Estudio A3 marca data-print-empty-ad, banner contain con height fijo, checkPrintPagesOverflow ignora placeholder y printA3NewspaperPDF avisa si excede', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'COORD_FYQ', admin: true };
+
+    const pages = ui.getPrintEditionDefaultPages();
+    pages[1].adSlot = { id: 'ad-1', companyName: 'AERO', adLayout: 'banner', adFit: 'contain', adHeightMm: 35, imageUrl: 'https://example.com/ad.png' };
+    const ed = { id: 'ED-1', issueLabel: 'Ed. 1', pages };
+
+    const emptyAdHtml = ui.renderPrintStudioPageHtml(ed, pages[2], 2, false);
+    assert.equal(emptyAdHtml.includes('data-print-empty-ad="1"'), true);
+
+    const bannerHtml = ui.renderPrintStudioPageHtml(ed, pages[1], 1, false);
+    assert.equal(bannerHtml.includes('height:35mm;max-height:35mm;object-fit:contain'), true);
+
+    const printSrc = read('js/ui-print-newspaper.js');
+    assert.equal(printSrc.includes("querySelectorAll('[data-print-empty-ad=\"1\"]')"), true);
+    assert.equal(printSrc.includes('overflowPages.length > 0 && !skipOverflowConfirm'), true);
+
+    // Simular DOM con 1 página excedida para printA3NewspaperPDF
+    ctx.document.querySelectorAll = (sel) => {
+        if (sel === '[data-print-page-box]') {
+            return [{
+                getAttribute: () => '2',
+                dataset: { printOverflow: '1' },
+                querySelector: () => null,
+                querySelectorAll: () => []
+            }];
+        }
+        return [];
+    };
+    ui.checkPrintPagesOverflow = () => {};
+    let overflowWarned = false;
+    ui.confirmAction = (t) => { if (String(t).includes('exceden A3')) overflowWarned = true; };
+    state.data.config = { ...state.data.config, printStudio: { activeEditionId: 'ED-1', editions: [ed] } };
+    ui.printA3NewspaperPDF();
+    assert.equal(overflowWarned, true);
+});
+
+test('T9-04g [C1-23]: Gala Fase V confirma cambio de finalista, detecta cambios reales en _captureStep2And3FromDOM, excluye 0 mm y avisa empates, cierra fullscreen y 1 hoja por diploma', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    let lastMsg = '';
+    ui.notify = (m) => { lastMsg = String(m || ''); };
+    ui.render = () => {};
+    ui.persistContestState = async () => ({ ok: true });
+
+    state.user = { role: 'COORD_FYQ', admin: true };
+    state.data.companies = {
+        'CO-A': { id: 'CO-A', name: 'AERO', classGroup: 'A' },
+        'CO-A2': { id: 'CO-A2', name: 'AERO 2', classGroup: 'A' },
+        'CO-B': { id: 'CO-B', name: 'BETA', classGroup: 'B' },
+        'CO-C': { id: 'CO-C', name: 'GAMMA', classGroup: 'C' }
+    };
+    state.data.finalContest = {
+        published: true,
+        finalists: { A: 'CO-A', B: 'CO-B', C: 'CO-C' },
+        launches: {
+            'CO-A': { heightMm: 0, costEurV: 100, efficiency: 0 },
+            'CO-B': { heightMm: 5000, costEurV: 100, efficiency: 50 },
+            'CO-C': { heightMm: 5000, costEurV: 100, efficiency: 50 }
+        },
+        podium: {},
+        roleAwards: {}
+    };
+
+    let finalistConfirmed = false;
+    ui.confirmAction = () => { finalistConfirmed = true; };
+    await ui.setContestFinalist('A', 'CO-A2');
+    assert.equal(finalistConfirmed, true);
+
+    // _captureStep2And3FromDOM no debe marcar changed=true si los valores coinciden
+    ctx.document.getElementById = (id) => {
+        if (id === 'contest-height-CO-B') return { value: '5000' };
+        if (id === 'contest-cost-CO-B') return { value: '100' };
+        if (id === 'contest-video-CO-B') return { value: '' };
+        return null;
+    };
+    const fc = ui.getContestState();
+    assert.equal(ui._captureStep2And3FromDOM(fc), false);
+
+    // suggestContestPodiumFromE excluye CO-A (0 mm) y avisa del empate B vs C
+    ctx.document.getElementById = () => null;
+    await ui.suggestContestPodiumFromE();
+    assert.equal(fc.podium.third, null);
+    assert.equal(lastMsg.includes('Empate en E'), true);
+
+    // closeContestProjector sale de pantalla completa
+    let exitedFs = false;
+    ctx.document.fullscreenElement = { id: 'modal-overlay' };
+    ctx.document.exitFullscreen = async () => { exitedFs = true; };
+    ui.closeModal = () => {};
+    ui.closeContestProjector();
+    assert.equal(exitedFs, true);
+
+    // exportContestDiplomasPDF incluye .no-print y altura fija de 185mm
+    let diplomaHtml = '';
+    ctx.window.open = () => ({
+        document: { open() {}, write(h) { diplomaHtml = String(h || ''); }, close() {} }
+    });
+    await ui.exportContestDiplomasPDF();
+    assert.equal(diplomaHtml.includes('.no-print'), true);
+    assert.equal(diplomaHtml.includes('height:185mm; max-height:185mm;'), true);
+});
