@@ -701,6 +701,11 @@ Object.assign(ui, {
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
+        const offerPrice = Number(offer.price) || 0;
+        const freeBal = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        if (Number(co.balance || 0) < offerPrice || freeBal < offerPrice) {
+            return this.notify(`Saldo libre insuficiente (${freeBal.toFixed(2)} €v libres) para solicitar esta compra B2B de ${offerPrice.toFixed(2)} €v.`, "error");
+        }
 
         // Comprobar si ya hay una solicitud pendiente de Finanzas para esta misma oferta
         co.orders = co.orders || [];
@@ -710,8 +715,30 @@ Object.assign(ui, {
             return this.notify("Ya has solicitado la compra de esta pieza a tu Departamento Financiero. Está pendiente de trámite.", "warning");
         }
 
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('REQUEST_B2B_PURCHASE', {
+                offerId: String(offer.id),
+                driveUrl
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo enviar la solicitud B2B al servidor.'}`, "error");
+            }
+            const createdOrderId = res.data?.orderId || 'B2B';
+            this.closeModal();
+            this.render();
+            this.notify(`✅ Orden #${createdOrderId} enviada a Finanzas con DOC_9. La pieza sigue en el mercado hasta que Finanzas la autorice.`, "success");
+            return;
+        }
+
         const now = Date.now();
-        const orderNum = ui.getNextOrderNumber ? ui.getNextOrderNumber(co) : String(now).slice(-3);
+        let maxB2b = 0;
+        (co.orders || []).forEach(o => {
+            const m = String(o?.id || '').match(/^B2B-(\d+)$/);
+            if (m) maxB2b = Math.max(maxB2b, parseInt(m[1], 10));
+        });
+        const orderNum = `B2B-${String(maxB2b + 1).padStart(3, '0')}`;
+        const offerQty = Math.max(1, Number(offer.qty) || 1);
         const newOrder = {
             id: orderNum,
             type: 'B2B_BUY_REQUEST',
@@ -722,11 +749,12 @@ Object.assign(ui, {
             driveUrl: driveUrl,
             items: [{
                 name: `[B2B] ${offer.itemName}`,
-                qty: Number(offer.qty) || 1,
-                price: Math.round((((Number(offer.price) || 0) / (Number(offer.qty) || 1)) + Number.EPSILON) * 100) / 100,
+                qty: offerQty,
+                price: Math.round(((offerPrice / offerQty) + Number.EPSILON) * 1e6) / 1e6,
+                lineTotal: offerPrice,
                 category: offer.category || 'Componente'
             }],
-            total: Number(offer.price) || 0,
+            total: offerPrice,
             status: 'PENDIENTE_FINANZAS',
             date: new Date().toLocaleDateString(),
             timestamp: now

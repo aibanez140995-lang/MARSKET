@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.01) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.03) ---
 
-const APP_VERSION = "2.1.01";
+const APP_VERSION = "2.1.03";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -843,7 +843,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         phase: 'IV',
         company: 'Apple Enterprise',
         title: 'Campaña Publicitaria de Calidad Máxima',
-        requirements: 'Alcanzar una media ponderada superior a 8,5 en todas las campañas de Marketing y contenido audiovisual entregado.',
+        requirements: 'Alcanzar una media superior a 8,5 en todas las campañas de Marketing y contenido audiovisual entregado.',
         reward: 240,
         penalty: 80,
         verification: 'Puntuación de Marketing auditada por el Coordinador.',
@@ -1572,6 +1572,27 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.03",
+      date: "2026-12-13",
+      title: "Bloque 8.3 — Evaluación Docente, Visor de Rúbrica sin Evaluar, Subsanaciones y Permisos del Claustro",
+      highlights: [
+        { type: "RÚBRICA & SANCIONES", text: "Descuento autoritativo de sanciones académicas en servidor (SAVE_GRADE) incluso al reabrir rúbricas ya corregidas, poda automática de desgloses sobrescritos, protección de borradores al abrir Drive y soporte para dejar filas o criterios «Sin evaluar» con confirmación." },
+        { type: "SUBSANACIONES BLINDADAS", text: "Entregas y devoluciones de entregables/Notas de Prensa DOC_15 en modo server-first con rollback ante error, preservación de wasTeacherReturned al devolver el CEO al departamento y limpieza selectiva de [🔄 Subsanado] solo en criterios calificados." },
+        { type: "AISLAMIENTO & PRIVACIDAD", text: "Permisos horizontales estrictos entre los 6 docentes (AESA solo FyQ/Coord., Bitácora IA solo LYE/Coord., MKT solo LEN/LYE/Coord.), redacción de costes reales (€) fuera de Coordinación, y validación trigonométrica sin vídeo (sin contar en Liga)." }
+      ]
+    },
+    {
+      version: "2.1.02",
+      date: "2026-12-13",
+      title: "Bloque 8.2 — Motor Económico B2B/B2C, Suelos BOM, Contratos y Permisos del Claustro",
+      highlights: [
+        { type: "B2B/B2C & BOM EXACTO", text: "Aislamiento por empresa vendedora en Aduana B2B, solicitudes B2B atómicas con prefijo B2B- sin colisiones, precisión al céntimo en lotes del BOM (lineTotal), y ciclo completo de devolución/reajuste tras rechazo financiero." },
+        { type: "VUELOS & CARTAS", text: "Suelo BOM congelado tras verificación oficial (costVerifiedEurV) en IGE, Medallas, VIP, Docente y Órbita., cálculo del nivel público de Carta sobre barras exactas y desglose de Marca sincronizado con el servidor." },
+        { type: "CONTRATOS & TASAS", text: "Paridad 1:1 en plazos dinámicos de contratos automáticos, validación de saldo libre comprometido en tasas DOC_1/DOC_14, bloqueo de reenvío en AESA aprobada y rectificación completa al anular penalizaciones de contrato." },
+        { type: "CLAUSTRO & STARTUPS", text: "Acta General (100%) visible en solo lectura para los 6 docentes evaluadores, liquidación manual de contratos exclusiva de Coordinación, verificación de vuelos restringida a FyQ/MAT/Coord. y rollback/liberación B2B al crear o eliminar startups." }
+      ]
+    },
     {
       version: "2.1.01",
       date: "2026-12-13",

@@ -956,7 +956,8 @@ const state = {
                 if (!it) return;
                 const isReceived = (o.status === 'EJECUTADO' || it.executed === true);
                 if (isReceived && !blockedB2B.has(it.b2bStatus) && bomKeysSet.has(`${o.id}-${idx}`)) {
-                    total += (Number(it.price) || 0) * (Number(it.qty) || 1);
+                    const hasLineTotal = it.lineTotal !== undefined && it.lineTotal !== null && it.lineTotal !== '' && Number.isFinite(Number(it.lineTotal));
+                    total += hasLineTotal ? Number(it.lineTotal) : ((Number(it.price) || 0) * (Number(it.qty) || 1));
                 }
             });
         });
@@ -2744,7 +2745,9 @@ const state = {
                                     });
                                     mergedHist = Array.from(histMap.values()).sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
                                 }
-                                if (sDocTime >= lDocTime) {
+                                if (sDoc.returnByTeacher && !lDoc.resubmittedAfterTeacherReturn && !lDoc.wasTeacherReturned) {
+                                    merged.companies[k].deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
+                                } else if (sDocTime >= lDocTime) {
                                     merged.companies[k].deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
                                 }
                                 if (mergedHist && typeof merged.companies[k].deliverables[dKey] === 'object' && merged.companies[k].deliverables[dKey]) {
@@ -2881,7 +2884,9 @@ const state = {
                                         });
                                         mergedHist = Array.from(histMap.values()).sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
                                     }
-                                    if (lDocTime > sDocTime) {
+                                    if (sDoc.returnByTeacher && !lDoc.resubmittedAfterTeacherReturn && !lDoc.wasTeacherReturned) {
+                                        sCo.deliverables[dKey] = JSON.parse(JSON.stringify(sDoc));
+                                    } else if (lDocTime > sDocTime) {
                                         sCo.deliverables[dKey] = JSON.parse(JSON.stringify(lDoc));
                                     }
                                     if (mergedHist && typeof sCo.deliverables[dKey] === 'object' && sCo.deliverables[dKey]) {
@@ -4385,6 +4390,10 @@ const state = {
         const isCEO = Boolean(this.user.admin) || (effectiveRole === 'CEO' && def && def.role === 'CEO');
         const targetStatus = isCEO ? 'DELIVERED_TO_TEACHER' : 'SUBMITTED_TO_CEO';
 
+        const prevDocSnapshot = Object.prototype.hasOwnProperty.call(co.deliverables, docType)
+            ? JSON.parse(JSON.stringify(co.deliverables[docType]))
+            : undefined;
+        const prevUpdatedAt = co.updatedAt;
         const prevDoc = co.deliverables[docType];
         const prevTeacherReturned = Boolean(prevDoc && typeof prevDoc === 'object' && (prevDoc.returnByTeacher || prevDoc.wasTeacherReturned));
         const prevTeacherRole = (prevDoc && typeof prevDoc === 'object' && prevDoc.returnByTeacherRole) ? String(prevDoc.returnByTeacherRole) : null;
@@ -4406,13 +4415,42 @@ const state = {
         };
         co.deliverables[docType] = sanitizedItem;
 
+        let actionRes = null;
+        try {
+            actionRes = await this.executeAction('SUBMIT_DELIVERABLE', {
+                key: docType,
+                driveUrl: sanitizedItem.driveUrl,
+                status: targetStatus,
+                ...(sanitizedItem.wasTeacherReturned ? { wasTeacherReturned: true } : {}),
+                ...(sanitizedItem.returnByTeacherRole ? { returnByTeacherRole: sanitizedItem.returnByTeacherRole } : {}),
+                ...(sanitizedItem.resubmittedAfterTeacherReturn ? { resubmittedAfterTeacherReturn: true, resubmittedAt: sanitizedItem.resubmittedAt } : {})
+            });
+        } catch(e) {
+            console.warn("[ACTION] Error sincronizando entrega:", e);
+            actionRes = { ok: false, success: false, error: e?.message || 'Error de conexión' };
+        }
+
+        if (!actionRes || (!actionRes.ok && !actionRes.success)) {
+            if (prevDocSnapshot === undefined) {
+                delete co.deliverables[docType];
+            } else {
+                co.deliverables[docType] = prevDocSnapshot;
+            }
+            if (prevUpdatedAt === undefined) delete co.updatedAt;
+            else co.updatedAt = prevUpdatedAt;
+            this.saveLocalOnly();
+            if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
+            if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                ui.notify(`⚠️ No se pudo registrar la entrega en el servidor: ${actionRes?.error || 'Error de conexión'}`, "error");
+            }
+            return false;
+        }
+
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("ENTREGABLE", `Enlace Google Drive subido: ${docType} (Estado: ${targetStatus})`);
         }
 
         if (!isCEO && typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
-            const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-            const def = defs.find(d => d.key === docType);
             const docName = def ? (def.shortName || def.name) : docType;
             const senderLabel = (effectiveRole !== this.user.role) ? `${this.user.role} (${effectiveRole})` : this.user.role;
             ui.pushNotification(coId, 'CEO', `${senderLabel} ha subido el entregable "${docName}". Requiere tu supervisión y visado.`, 'warning', {
@@ -4431,19 +4469,7 @@ const state = {
                 ui.notify("📤 Enlace registrado y remitido a supervisión del CEO.", "info");
             }
         }
-
-        try {
-            await this.executeAction('SUBMIT_DELIVERABLE', {
-                key: docType,
-                driveUrl: sanitizedItem.driveUrl,
-                status: targetStatus,
-                ...(sanitizedItem.wasTeacherReturned ? { wasTeacherReturned: true } : {}),
-                ...(sanitizedItem.returnByTeacherRole ? { returnByTeacherRole: sanitizedItem.returnByTeacherRole } : {}),
-                ...(sanitizedItem.resubmittedAfterTeacherReturn ? { resubmittedAfterTeacherReturn: true, resubmittedAt: sanitizedItem.resubmittedAt } : {})
-            });
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando entrega:", e);
-        }
+        return true;
     },
 
     getCommittedB2CBalance(co) {
@@ -5005,26 +5031,61 @@ const state = {
     },
 
     async returnDeliverableByTeacher(coId, docType, reasonId, returnDriveUrl = null) {
-        if (!this.user || !this.user.admin) return;
+        if (!this.user || !this.user.admin) return false;
         const co = this.data.companies?.[coId];
-        if (!co || !co.deliverables || !co.deliverables[docType]) return;
+        if (!co || !co.deliverables || !co.deliverables[docType]) return false;
 
         const reasonList = typeof CEO_RETURN_REASONS !== 'undefined' ? CEO_RETURN_REASONS : [];
         const reasonObj = reasonList.find(r => r.id === reasonId);
         const reasonText = reasonObj ? reasonObj.label : (reasonId || 'Revisión y subsanación requerida por el profesorado');
 
         const teacherRoleLabel = this.user.role || 'DOCENTE';
-        co.deliverables[docType].status = 'CEO_REVISION';
-        co.deliverables[docType].returnReasonId = reasonId;
-        co.deliverables[docType].returnReason = reasonText;
-        co.deliverables[docType].returnDriveUrl = returnDriveUrl || null;
-        co.deliverables[docType].returnByTeacher = true;
-        co.deliverables[docType].returnByTeacherRole = teacherRoleLabel;
-        co.deliverables[docType].resubmittedAfterTeacherReturn = false;
-        co.deliverables[docType].resubmittedAt = null;
-        co.deliverables[docType].wasTeacherReturned = false;
-        const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(co.deliverables[docType].updatedAt) : (Date.parse(co.deliverables[docType].updatedAt) || 0);
-        co.deliverables[docType].updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
+        const prevDocSnapshot = JSON.parse(JSON.stringify(co.deliverables[docType]));
+        const prevUpdatedAt = co.updatedAt;
+
+        let revRes = null;
+        try {
+            revRes = await this.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
+                coId: coId,
+                key: docType,
+                action: 'RETURN',
+                reasonId: reasonId,
+                reasonText: reasonText,
+                returnDriveUrl: returnDriveUrl || null,
+                returnByTeacherRole: teacherRoleLabel
+            });
+        } catch(e) {
+            console.warn("[ACTION] Error sincronizando devolución docente:", e);
+            revRes = { ok: false, success: false, error: e?.message || 'Error de conexión' };
+        }
+
+        const revActionOk = Boolean(revRes && (revRes.ok || revRes.success));
+        if (!revActionOk) {
+            co.deliverables[docType] = prevDocSnapshot;
+            if (prevUpdatedAt === undefined) delete co.updatedAt;
+            else co.updatedAt = prevUpdatedAt;
+            this.saveLocalOnly();
+            if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
+            if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                ui.notify(`⚠️ No se pudo devolver el entregable en el servidor: ${revRes?.error || 'Error de conexión'}`, "error");
+            }
+            return false;
+        }
+
+        const liveCo = this.data.companies?.[coId] || co;
+        if (liveCo.deliverables?.[docType] && typeof liveCo.deliverables[docType] === 'object') {
+            liveCo.deliverables[docType].status = 'CEO_REVISION';
+            liveCo.deliverables[docType].returnReasonId = reasonId;
+            liveCo.deliverables[docType].returnReason = reasonText;
+            liveCo.deliverables[docType].returnDriveUrl = returnDriveUrl || null;
+            liveCo.deliverables[docType].returnByTeacher = true;
+            liveCo.deliverables[docType].returnByTeacherRole = teacherRoleLabel;
+            liveCo.deliverables[docType].resubmittedAfterTeacherReturn = false;
+            liveCo.deliverables[docType].resubmittedAt = null;
+            liveCo.deliverables[docType].wasTeacherReturned = false;
+            const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(liveCo.deliverables[docType].updatedAt) : (Date.parse(liveCo.deliverables[docType].updatedAt) || 0);
+            liveCo.deliverables[docType].updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
+        }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("DOCENTE_DEVOLUCION", `Entregable devuelto a startup por docente: ${coId} / ${docType} (${reasonId})`);
@@ -5059,23 +5120,7 @@ const state = {
             }
             ui.notify("↩️ Entregable devuelto a la startup para subsanación.", "warning");
         }
-
-        let revActionOk = false;
-        try {
-            const revRes = await this.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
-                coId: coId,
-                key: docType,
-                action: 'RETURN',
-                reasonId: reasonId,
-                reasonText: reasonText,
-                returnDriveUrl: returnDriveUrl || null,
-                returnByTeacherRole: teacherRoleLabel
-            });
-            revActionOk = Boolean(revRes && (revRes.ok || revRes.success));
-        } catch(e) {
-            console.warn("[ACTION] Error sincronizando devolución docente:", e);
-        }
-        if (!revActionOk && typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        return true;
     },
 
     async decideMktAction(campId, actId, approved, feedback = '', returnDriveUrl = '') {
@@ -5449,7 +5494,8 @@ const state = {
                 const graderEl = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
                 const isGraderOpen = graderEl && !graderEl.classList.contains('hidden');
                 const isReadingOrbita = ui.current === 'news' && Boolean(ui.activeFullArticleReader);
-                if (!isEditingInput && !isModalOpen && !isGraderOpen && !isReadingOrbita) {
+                const hasUnsavedEvalDraft = Boolean(typeof ui.hasUnsavedEvalDraft === 'function' && ui.hasUnsavedEvalDraft());
+                if (!isEditingInput && !isModalOpen && !isGraderOpen && !isReadingOrbita && !hasUnsavedEvalDraft) {
                     const savedScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
                     ui.render();
                     if (typeof window !== 'undefined') {
@@ -5562,7 +5608,8 @@ const state = {
             }
         }
 
-        // Erradicar bóvedas, accessCode y secretos de startups
+        // Erradicar bóvedas, accessCode y secretos de startups (y realCosts/realEur fuera de Coordinación)
+        const isCoordViewer = Boolean(this.user?.isCoordinator || String(this.user?.role || '').toUpperCase().startsWith('COORD'));
         if (clean.companies) {
             for (const cid in clean.companies) {
                 const co = clean.companies[cid];
@@ -5570,6 +5617,18 @@ const state = {
                     delete co.authVault;
                     delete co.accessCode;
                     delete co.inactivityReports;
+                    if (!isCoordViewer) {
+                        delete co.realCosts;
+                        if (Array.isArray(co.orders)) {
+                            co.orders.forEach(ord => {
+                                if (ord && Array.isArray(ord.items)) {
+                                    ord.items.forEach(it => {
+                                        if (it && typeof it === 'object') delete it.realEur;
+                                    });
+                                }
+                            });
+                        }
+                    }
                     if (co.roles) {
                         for (const r in co.roles) {
                             if (typeof co.roles[r] === 'string' && /^\d{4,6}$/.test(co.roles[r])) {

@@ -118,7 +118,7 @@ Object.assign(ui, {
                 const prs = co.pressReleases || {};
                 const prItems = ['I', 'II', 'III', 'IV'].map(ph => {
                     const entry = prs[ph];
-                    if (!entry || !entry.driveUrl || entry.status === 'RETURNED') return null;
+                    if (!entry || !entry.driveUrl || entry.status === 'RETURNED' || entry.status === 'RETURNED_BY_TEACHER') return null;
                     const rawUrl = String(entry.driveUrl).trim();
                     const safeUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rawUrl) : rawUrl;
                     const pdfUrl = this.getGooglePdfExportUrl ? this.getGooglePdfExportUrl(rawUrl) : '';
@@ -149,7 +149,7 @@ Object.assign(ui, {
             const st = !rawDoc ? 'PENDING' : (isObj ? (rawDoc.status || 'DELIVERED_TO_TEACHER') : 'DELIVERED_TO_TEACHER');
             const statusText = statusLabels[st] || (rawDoc ? 'Entregado' : 'Pendiente');
             const rawTs = isObj ? (rawDoc.updatedAt || rawDoc.date || 0) : 0;
-            const parsedTs = typeof rawTs === 'number' ? rawTs : (rawTs ? Date.parse(rawTs) : 0);
+            const parsedTs = typeof state._parseSafeTs === 'function' ? state._parseSafeTs(rawTs) : (typeof rawTs === 'number' ? rawTs : (rawTs ? Date.parse(rawTs) : 0));
             const docTs = isNaN(parsedTs) ? 0 : parsedTs;
             const dateText = docTs ? new Date(docTs).toLocaleString('es-ES') : (isObj && rawDoc.date ? String(rawDoc.date) : '--');
             const hasActiveDelivery = Boolean(rawDoc && st !== 'DRAFT_TECNICO');
@@ -403,7 +403,7 @@ Object.assign(ui, {
             const isResubmitted = Boolean(!isLegacyStr && typeof docItem === 'object' && docItem.resubmittedAfterTeacherReturn);
             if (isResubmitted) resubmittedCount++;
             const hasScore = scores[critId] !== undefined && scores[critId] !== null && scores[critId] !== '';
-            const docTs = (typeof docItem === 'object' && docItem.updatedAt) ? Date.parse(docItem.updatedAt) : 0;
+            const docTs = (typeof docItem === 'object' && docItem.updatedAt) ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(docItem.updatedAt) : (Date.parse(docItem.updatedAt) || 0)) : 0;
             if (isResubmitted || !hasScore || (docTs && gradeTs && docTs > gradeTs)) {
                 pendingCount++;
             }
@@ -415,7 +415,7 @@ Object.assign(ui, {
                 const { cId, dKey } = phaseCritMap[ph];
                 const deliv = (docs[dKey] && typeof docs[dKey] === 'object') ? docs[dKey] : null;
                 const pr = co.pressReleases?.[ph] || null;
-                const isRet = Boolean(deliv?.returnByTeacher || pr?.status === 'RETURNED');
+                const isRet = Boolean(deliv?.returnByTeacher || pr?.status === 'RETURNED' || pr?.status === 'RETURNED_BY_TEACHER');
                 if (isRet) {
                     awaitingSubsanacionCount++;
                     return;
@@ -429,7 +429,7 @@ Object.assign(ui, {
                 const isResub = Boolean(deliv?.resubmittedAfterTeacherReturn || pr?.resubmittedAfterTeacherReturn);
                 if (isResub) resubmittedCount++;
                 const hasPrScore = scores[cId] !== undefined && scores[cId] !== null && scores[cId] !== '';
-                const delivTs = deliv?.updatedAt ? (Date.parse(deliv.updatedAt) || 0) : 0;
+                const delivTs = deliv?.updatedAt ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(deliv.updatedAt) : (Date.parse(deliv.updatedAt) || 0)) : 0;
                 const prTs = pr ? Math.max(Number(pr.updatedAt || 0), Number(pr.publishedAt || 0)) : 0;
                 const docTs = Math.max(delivTs, prTs);
                 if (isResub || !hasPrScore || (docTs && gradeTs && docTs > gradeTs)) {
@@ -489,13 +489,14 @@ Object.assign(ui, {
                 <div class="flex border border-slate-700 bg-black p-0.5 rounded">
                     <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
                     <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='ACTA'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'ACTA' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📊 Acta General (100%)</button>
                 </div>
                 <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>
             </div>`;
         }
         adminHtml += `</div>`;
 
-        if(isCoord && this.coordEvalView === 'ACTA') {
+        if ((isCoord && this.coordEvalView === 'ACTA') || (!isCoord && (this.teacherEvalSubView || 'CARDS') === 'ACTA')) {
             const actaCids = Object.keys(state.data.companies || {})
                 .filter(cid => {
                     const coItem = state.data.companies[cid];
@@ -533,7 +534,7 @@ Object.assign(ui, {
                 <div class="mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-mars-border pb-2.5 gap-2">
                     <div>
                         <h4 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Matriz Oficial de Calificaciones Ponderadas · <span class="text-emerald-300">${completeCount}/${actaRowsData.length} al 100%</span></h4>
-                        <p class="text-xs text-slate-300 mt-0.5">${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `${Math.round((weights[s]||0)*100)}% ${s}`).join(' + ')} · Pulsa cualquier celda para calificar esa materia.</p>
+                        <p class="text-xs text-slate-300 mt-0.5">${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `${Math.round((weights[s]||0)*100)}% ${s}`).join(' + ')} · ${isCoord ? 'Pulsa cualquier celda para calificar esa materia.' : `Consulta transversal de solo lectura · Pulsa tu materia (${this.escapeHTML(activeSubject)}) para calificar.`}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <button type="button" onclick="ui.exportClassProgressReportsPDF()" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border bg-emerald-950/70 text-emerald-200 border-emerald-500/60 hover:bg-emerald-400 hover:text-black transition-colors" title="Descargar boletines de notas A4 de toda la clase">
@@ -560,13 +561,22 @@ Object.assign(ui, {
                                 const cellsHtml = subOrder.map(s => {
                                     const hasGrade = g[s] && g[s].final !== null && g[s].final !== undefined;
                                     const val = hasGrade ? Number(g[s].final) : null;
-                                    return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2 py-0.5 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
+                                    if (isCoord) {
+                                        return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2 py-0.5 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
+                                    }
+                                    if (s === activeSubject) {
+                                        return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2 py-0.5 rounded hover:bg-slate-800 border border-mars-cyan/40 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-300'}" title="Calificar ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
+                                    }
+                                    return `<td class="py-1.5 font-mono pr-2"><span class="inline-flex items-center min-h-[40px] lg:min-h-[32px] px-2 py-0.5 ${val!==null?'text-slate-200 font-bold':'text-slate-500'}" title="${s}: solo lectura">${val!==null ? val.toFixed(2) : '--'}</span></td>`;
                                 }).join('');
                                 const finalDisplay = evaluatedWeight > 0 ? weightedTotal.toFixed(2) : '-';
                                 const partialAvg = (evaluatedWeight > 0 && evaluatedWeight < 0.999) ? ` <span class="text-[10px] text-slate-400 font-normal">(${(weightedTotal / evaluatedWeight).toFixed(2)} media)</span>` : '';
+                                const startupClickJs = isCoord
+                                    ? `ui.coordEvalView='FYQ'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')`
+                                    : `ui.teacherEvalSubView='CARDS'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')`;
                                 return `
                                 <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">
-                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="ui.coordEvalView='FYQ'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[260px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
+                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="${startupClickJs}" class="min-h-[40px] lg:min-h-[32px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[260px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
                                     <td class="py-2 font-mono pr-3 text-xs">
                                         <div class="flex items-center gap-2">
                                             <div class="w-12 bg-black h-1.5 rounded-sm overflow-hidden border border-slate-700 shrink-0">
@@ -628,7 +638,7 @@ Object.assign(ui, {
                 const co = state.data.companies[cid];
                 const d = co?.deliverables || {};
                 const prs = co?.pressReleases || {};
-                const hasAnyPr = ['I','II','III','IV'].some(ph => Boolean(prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED'));
+                const hasAnyPr = ['I','II','III','IV'].some(ph => Boolean(prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED' && prs[ph]?.status !== 'RETURNED_BY_TEACHER'));
                 const isDocDone = doc => Boolean(doc && (typeof doc === 'string' || (doc.status || 'DELIVERED_TO_TEACHER') === 'DELIVERED_TO_TEACHER'));
                 totalDelivered += docCols.filter(col => col.isPress ? hasAnyPr : isDocDone(d[col.key])).length;
             });
@@ -668,7 +678,7 @@ Object.assign(ui, {
                                     const co = state.data.companies[cid];
                                     const d = co?.deliverables || {};
                                     const prs = co?.pressReleases || {};
-                                    const hasAnyPr = ['I','II','III','IV'].some(ph => Boolean(prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED'));
+                                    const hasAnyPr = ['I','II','III','IV'].some(ph => Boolean(prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED' && prs[ph]?.status !== 'RETURNED_BY_TEACHER'));
                                     const isDocDone = doc => Boolean(doc && (typeof doc === 'string' || (doc.status || 'DELIVERED_TO_TEACHER') === 'DELIVERED_TO_TEACHER'));
                                     const deliveredTotal = docCols.filter(col => col.isPress ? hasAnyPr : isDocDone(d[col.key])).length;
                                     return deliveredTotal < docCols.length;
@@ -677,14 +687,14 @@ Object.assign(ui, {
                                 const co = state.data.companies[cid];
                                 const d = co.deliverables || {}; 
                                 const prs = co.pressReleases || {};
-                                const hasAnyPr = ['I','II','III','IV'].some(ph => Boolean(prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED'));
+                                const hasAnyPr = ['I','II','III','IV'].some(ph => Boolean(prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED' && prs[ph]?.status !== 'RETURNED_BY_TEACHER'));
                                 const aiCount = (co.aiPrompts||[]).filter(p=>p.status==='APROBADO').length;
                                 const isDocDone = doc => Boolean(doc && (typeof doc === 'string' || (doc.status || 'DELIVERED_TO_TEACHER') === 'DELIVERED_TO_TEACHER'));
                                 const deliveredTotal = docCols.filter(col => col.isPress ? hasAnyPr : isDocDone(d[col.key])).length;
                                 
                                 const dLink = (doc, colKey, colObj) => {
                                     if (colObj?.isPress) {
-                                        const prPublished = ['I','II','III','IV'].filter(ph => prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED');
+                                        const prPublished = ['I','II','III','IV'].filter(ph => prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED' && prs[ph]?.status !== 'RETURNED_BY_TEACHER');
                                         if (prPublished.length > 0) {
                                             const prLinks = prPublished.map(ph => {
                                                 const prUrlRaw = prs[ph].driveUrl;
@@ -824,6 +834,10 @@ Object.assign(ui, {
             } else {
                 const co = state.data.companies[this.evalSelectedCo];
                 const pastGrade = (co.grades && co.grades[activeSubject]) ? co.grades[activeSubject] : { scores: {}, feedback: '' };
+                const evalDraftKey = `${this.evalSelectedCo}:${activeSubject}`;
+                const activeEvalDraft = this._evalDrafts?.[evalDraftKey] || null;
+                const displayScores = activeEvalDraft ? activeEvalDraft.scores : (pastGrade.scores || {});
+                const displayFeedback = activeEvalDraft ? activeEvalDraft.feedback : (pastGrade.feedback || '');
                 const docs = co.deliverables || {};
                 
                 let evidenceHtml = `<h4 class="font-orbitron text-mars-cyan text-xs uppercase mb-4 tracking-widest border-b border-mars-border pb-2">Evidencias Adjuntas (${this.escapeHTML(activeSubject)})</h4>`;
@@ -996,7 +1010,7 @@ Object.assign(ui, {
                                             </div>
                                             ${renderInlineDocActions(c.id)}
                                         </div>
-                                        <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${pastGrade.scores && pastGrade.scores[c.id] !== undefined ? pastGrade.scores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" onkeydown="ui.handleGradeInputKeydown(event, '${activeSubject}', '${c.id}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
+                                        <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${displayScores && displayScores[c.id] !== undefined ? displayScores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" onkeydown="ui.handleGradeInputKeydown(event, '${activeSubject}', '${c.id}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
                                     </div>`;
                                 };
                                 const curPhaseCriteria = config.criteria.filter(c => {
@@ -1020,12 +1034,12 @@ Object.assign(ui, {
                             })()}
                             
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-                                <textarea id="eval-feedback" aria-label="Observaciones cualitativas y feedback" class="w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white h-full min-h-[100px] outline-none focus:border-mars-cyan leading-relaxed" placeholder="Observaciones cualitativas y feedback para la startup...">${this.escapeHTML(pastGrade.feedback||'')}</textarea>
+                                <textarea id="eval-feedback" aria-label="Observaciones cualitativas y feedback" oninput="ui.captureEvalDraft('${activeSubject}')" class="w-full bg-slate-900 border border-mars-border p-3 text-base sm:text-xs text-white h-full min-h-[100px] outline-none focus:border-mars-cyan leading-relaxed" placeholder="Observaciones cualitativas y feedback para la startup...">${this.escapeHTML(displayFeedback)}</textarea>
                                 <div class="flex flex-col">
                                     <div class="terminal-border border-dashed p-4 text-center mb-3 flex-grow bg-black flex flex-col justify-center">
                                         <p class="text-xs text-slate-300 uppercase font-bold mb-1 tracking-widest">Nota Materia (${this.escapeHTML(activeSubject)})</p>
                                         <p id="realtime-grade" class="text-5xl font-orbitron text-mars-green tracking-tighter">${pastGrade.final !== undefined && pastGrade.final !== null ? Number(pastGrade.final).toFixed(2) : '0.00'}</p>
-                                        <p id="realtime-grade-pct" class="text-[11px] text-slate-400 font-mono mt-1">${pastGrade.final !== undefined && pastGrade.final !== null ? '(Nota Registrada)' : '(0% Evaluado)'}</p>
+                                        <p id="realtime-grade-pct" class="text-[11px] text-slate-400 font-mono mt-1">${activeEvalDraft ? '✏️ Cambios sin guardar' : (pastGrade.final !== undefined && pastGrade.final !== null ? '(Nota Registrada)' : '(0% Evaluado)')}</p>
                                     </div>
                                     <div class="flex flex-col gap-2">
                                         <p class="text-[10px] text-slate-400 font-sans leading-snug">Solo guardas tu asignatura. Dejar fases futuras vacías no penaliza; al guardar se avisa al equipo.</p>
@@ -1068,13 +1082,13 @@ Object.assign(ui, {
         const targetCid = cid || this.evalSelectedCo || '';
         const prs = co.pressReleases || {};
         const phases = ['I', 'II', 'III', 'IV'];
-        const publishedCount = phases.filter(ph => prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED').length;
+        const publishedCount = phases.filter(ph => prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED' && prs[ph]?.status !== 'RETURNED_BY_TEACHER').length;
 
         const rowsHtml = phases.map(ph => {
             const item = prs[ph];
             const hasDoc = item && item.driveUrl;
             if (hasDoc) {
-                const isReturned = item.status === 'RETURNED';
+                const isReturned = item.status === 'RETURNED' || item.status === 'RETURNED_BY_TEACHER';
                 const isPendingReview = item.status === 'PENDING_REVIEW';
                 const safeUrl = encodeURI(item.driveUrl).replace(/"/g, '&quot;');
                 const badgeHtml = isReturned
@@ -1503,6 +1517,57 @@ Object.assign(ui, {
         }, 60);
     },
 
+    _evalDrafts: {},
+
+    captureEvalDraft(subject) {
+        if (!this.evalSelectedCo || !subject) return;
+        const co = state.data?.companies?.[this.evalSelectedCo];
+        const cfg = typeof RUBRIC_CONFIG !== 'undefined' ? RUBRIC_CONFIG[subject] : null;
+        if (!co || !cfg) return;
+        const scores = {};
+        cfg.criteria.forEach(c => {
+            const el = document.getElementById(`grade-${c.id}`);
+            if (el && el.value !== '') {
+                const val = parseFloat(String(el.value).replace(',', '.'));
+                if (!isNaN(val) && val >= 0 && val <= 10) scores[c.id] = val;
+            }
+        });
+        const fbEl = document.getElementById('eval-feedback');
+        const feedback = fbEl ? String(fbEl.value || '') : '';
+        const saved = co.grades?.[subject] || {};
+        const savedScores = saved.scores || {};
+        const savedFb = String(saved.feedback || '');
+        const allKeys = new Set([...Object.keys(scores), ...Object.keys(savedScores)]);
+        let dirty = feedback !== savedFb;
+        if (!dirty) {
+            for (const k of allKeys) {
+                const a = scores[k] !== undefined ? Number(scores[k]) : null;
+                const b = (savedScores[k] !== undefined && savedScores[k] !== null && savedScores[k] !== '') ? Number(savedScores[k]) : null;
+                if (a !== b) { dirty = true; break; }
+            }
+        }
+        const key = `${this.evalSelectedCo}:${subject}`;
+        if (dirty) {
+            this._evalDrafts[key] = { scores, feedback };
+        } else {
+            delete this._evalDrafts[key];
+        }
+    },
+
+    hasUnsavedEvalDraft() {
+        if (!this.evalSelectedCo) return false;
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const activeSubject = isCoord ? (this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE' ? null : this.coordEvalView) : state.user?.role;
+        if (!activeSubject) return false;
+        return Boolean(this._evalDrafts && this._evalDrafts[`${this.evalSelectedCo}:${activeSubject}`]);
+    },
+
+    clearEvalDraft(cid, subject) {
+        if (this._evalDrafts && cid && subject) {
+            delete this._evalDrafts[`${cid}:${subject}`];
+        }
+    },
+
     calcRealtimeGrade(subject) {
         const config = RUBRIC_CONFIG[subject];
         if (!config) return;
@@ -1525,6 +1590,7 @@ Object.assign(ui, {
                 el.classList.remove('border-red-500', 'ring-2', 'ring-red-500/60');
             }
         });
+        if (!hasInvalid) this.captureEvalDraft(subject);
         const display = document.getElementById('realtime-grade');
         if (display) display.innerText = hasInvalid ? 'ERR' : total.toFixed(2);
         const pctDisplay = document.getElementById('realtime-grade-pct');
@@ -1801,11 +1867,21 @@ Object.assign(ui, {
 
             let maxDocTs = 0;
             const clearDocKeys = [];
+            const docToCritEval = {
+                FYQ: { preliminaryReport: 'c1', hoja_taller_fyq: 'c_ws', technicalReport: 'c2', flightDiary_f2: 'c4', flightDiary_f3: 'c5' },
+                ECO: { budgetInitial: 'c2', budgetPostProto: 'c4', balanceSheet: 'c3', incomeStatement: 'c5' },
+                LYE: { brandIdentity_dec: 'c1', brandIdentity_apr: 'c2', businessModelDoc: 'c3', businessModelCanvas: 'c4', decisionDiary_dec: 'c5', decisionDiary_apr: 'c6' },
+                LEN: { investorDossier: 'c2', lenPressRelease: 'c3', lenAd: 'c4', lenReportage: 'c5', lenNews: 'c6' },
+                MAT: { goniometerEvidence: 'c1', mathReportDist: 'c2', mathReportTwoPoints: 'c3', mathReportFinal: 'c4' }
+            };
+            const subjDocCrit = docToCritEval[subject] || {};
             const subjDefs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => d.subject === subject);
             subjDefs.forEach(d => {
                 const docItem = liveCo.deliverables?.[d.key];
+                const mappedCrit = subjDocCrit[d.key];
+                const hasCritScore = !mappedCrit || scores[mappedCrit] !== undefined;
                 if (docItem && typeof docItem === 'object') {
-                    if (docItem.status === 'DELIVERED_TO_TEACHER' && (docItem.resubmittedAfterTeacherReturn || docItem.wasTeacherReturned)) {
+                    if (hasCritScore && docItem.status === 'DELIVERED_TO_TEACHER' && (docItem.resubmittedAfterTeacherReturn || docItem.wasTeacherReturned)) {
                         delete docItem.resubmittedAfterTeacherReturn;
                         delete docItem.wasTeacherReturned;
                         clearDocKeys.push(d.key);
@@ -1819,13 +1895,21 @@ Object.assign(ui, {
                     }
                 }
             });
+            const clearPressReleasePhases = [];
             if (subject === 'LEN' && liveCo.pressReleases) {
-                Object.values(liveCo.pressReleases).forEach(pr => {
-                    if (pr && pr.resubmittedAfterTeacherReturn) {
-                        pr.resubmittedAfterTeacherReturn = false;
-                    }
-                    if (pr && pr.wasTeacherReturned) {
-                        pr.wasTeacherReturned = false;
+                const lenPhToCrit = { I: 'c3', II: 'c4', III: 'c5', IV: 'c6' };
+                Object.entries(liveCo.pressReleases).forEach(([phKey, pr]) => {
+                    const prCrit = lenPhToCrit[phKey];
+                    const hasPrCritScore = prCrit && scores[prCrit] !== undefined;
+                    if (pr && hasPrCritScore) {
+                        if (pr.resubmittedAfterTeacherReturn) {
+                            pr.resubmittedAfterTeacherReturn = false;
+                            clearPressReleasePhases.push(phKey);
+                        }
+                        if (pr.wasTeacherReturned) {
+                            pr.wasTeacherReturned = false;
+                            if (!clearPressReleasePhases.includes(phKey)) clearPressReleasePhases.push(phKey);
+                        }
                     }
                     const ts = pr ? Math.max(Number(pr.updatedAt) || 0, Number(pr.publishedAt) || 0) : 0;
                     if (ts > maxDocTs) maxDocTs = ts;
@@ -1834,6 +1918,14 @@ Object.assign(ui, {
             liveCo.grades = liveCo.grades || {};
             const prevGradeTs = Number(liveCo.grades[subject]?.updatedAt) || 0;
             const prevBreakdowns = liveCo.grades[subject]?.rubricBreakdowns;
+            const syncedBreakdowns = {};
+            if (prevBreakdowns && typeof prevBreakdowns === 'object') {
+                Object.entries(prevBreakdowns).forEach(([bCrit, bVal]) => {
+                    if (scores[bCrit] === undefined || !bVal || typeof bVal !== 'object') return;
+                    if (bVal.totalScore !== undefined && Math.abs(Number(bVal.totalScore) - Number(scores[bCrit])) > 0.005) return;
+                    syncedBreakdowns[bCrit] = bVal;
+                });
+            }
             const monoGradeTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
             liveCo.grades[subject] = { 
                 scores, 
@@ -1841,7 +1933,7 @@ Object.assign(ui, {
                 final: finalGradeVal,
                 updatedAt: monoGradeTs,
                 gradedBy: state.user?.role || 'DOCENTE',
-                ...(prevBreakdowns && typeof prevBreakdowns === 'object' ? { rubricBreakdowns: prevBreakdowns } : {})
+                ...(Object.keys(syncedBreakdowns).length > 0 ? { rubricBreakdowns: syncedBreakdowns } : {})
             };
             liveCo.updatedAt = monoGradeTs;
             
@@ -1871,6 +1963,7 @@ Object.assign(ui, {
                     subject,
                     grade: liveCo.grades[subject],
                     clearDocKeys,
+                    ...(subject === 'LEN' ? { clearPressReleasePhases } : {}),
                     notifyMsg: notifMsg
                 });
                 cloudOk = Boolean(actRes && (actRes.success || actRes.ok));
@@ -1887,20 +1980,28 @@ Object.assign(ui, {
                 return;
             }
             state.isCloudOnline = true;
+            this.clearEvalDraft(targetCid, subject);
+            const serverGradeObj = state.data?.companies?.[targetCid]?.grades?.[subject];
+            const effectiveFinal = (serverGradeObj && serverGradeObj.final !== undefined) ? serverGradeObj.final : finalGradeVal;
             if (typeof this.updateHUD === 'function') this.updateHUD();
 
             const evalPct = Math.round(evaluatedWeight * 100);
             this.notify(
-                finalGradeVal !== null
+                effectiveFinal !== null
                     ? (!allFilled
-                        ? `✅ Calificación parcial guardada en servidor (${evalPct}% evaluado: ${total.toFixed(2)} / 10).`
-                        : `✅ Calificación de ${subject} guardada en servidor para ${liveCo.name}: ${finalGradeVal.toFixed(2)}`)
+                        ? `✅ Calificación parcial guardada en servidor (${evalPct}% evaluado: ${Number(effectiveFinal).toFixed(2)} / 10).`
+                        : `✅ Calificación de ${subject} guardada en servidor para ${liveCo.name}: ${Number(effectiveFinal).toFixed(2)}`)
                     : `✅ Observación de ${subject} guardada en servidor (sin computar 0.00 en Acta).`,
                 "success"
             );
             if (goNext) {
                 const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
-                const nextPendingCid = Object.keys(state.data.companies || {}).find(cid => {
+                const sortedCids = Object.keys(state.data.companies || {}).sort((a, b) => {
+                    const ca = state.data.companies[a], cb = state.data.companies[b];
+                    const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                    return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+                });
+                const nextPendingCid = sortedCids.find(cid => {
                     if (cid === targetCid) return false;
                     const candidate = state.data.companies[cid];
                     if (!candidate) return false;
@@ -2012,11 +2113,12 @@ Object.assign(ui, {
         this.showModal("Devolver Nota de Prensa (DOC_15)", bodyHtml, actions);
     },
 
-    confirmTeacherReturnPressRelease(coId, phaseKey) {
-        if (!state.user || !state.user.admin) return;
+    async confirmTeacherReturnPressRelease(coId, phaseKey) {
+        if (!state.user || !state.user.admin) return false;
         const co = state.data.companies[coId];
         const pr = co?.pressReleases?.[phaseKey];
-        if (!pr) return;
+        if (!pr) return false;
+        if (this.acquireActionLock && !this.acquireActionLock(`return-pr-${coId}-${phaseKey}`, 1200)) return false;
 
         const reasonEl = document.getElementById('teacher-return-pr-reason');
         const reason = reasonEl ? reasonEl.value : 'Subsanación requerida por el docente.';
@@ -2028,39 +2130,64 @@ Object.assign(ui, {
             const urlCheck = this.validateStudentDriveUrl
                 ? this.validateStudentDriveUrl(rawUrl, driveInputEl, { required: false, label: 'las correcciones docentes' })
                 : { valid: true, url: rawUrl };
-            if (!urlCheck || !urlCheck.valid) return;
+            if (!urlCheck || !urlCheck.valid) return false;
             validatedUrl = urlCheck.url || '';
         }
 
-        const prevPrTs = Math.max(Number(pr.updatedAt) || 0, Number(pr.publishedAt) || 0, Number(pr.returnedAt) || 0);
-        const nowTs = Math.max(Date.now(), prevPrTs + 1);
-        const teacherName = state.user?.role || 'DOCENTE';
-        pr.status = 'RETURNED';
-        pr.resubmittedAfterTeacherReturn = false;
-        pr.returnReason = reason;
-        pr.returnDriveUrl = validatedUrl || null;
-        pr.returnedByTeacher = teacherName;
-        pr.returnedAt = nowTs;
-        pr.updatedAt = nowTs;
-
         const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
         const dKey = lenPrMap[phaseKey];
-        if (dKey) {
-            co.deliverables = co.deliverables || {};
-            const prevD = (co.deliverables[dKey] && typeof co.deliverables[dKey] === 'object') ? co.deliverables[dKey] : {};
-            co.deliverables[dKey] = {
-                ...prevD,
-                driveUrl: pr.driveUrl || prevD.driveUrl || '',
-                status: 'CEO_REVISION',
-                returnReason: reason,
-                returnDriveUrl: validatedUrl || null,
-                returnByTeacher: true,
-                returnByTeacherRole: teacherName,
-                resubmittedAfterTeacherReturn: false,
-                returnCount: (Number(prevD.returnCount) || 0) + 1,
-                updatedAt: new Date(nowTs).toISOString()
-            };
+        if (!dKey || typeof state.executeAction !== 'function') {
+            this.notify('⚠️ No se encontró la clave de entregable de prensa para sincronizar.', 'error');
+            return false;
         }
+
+        const teacherName = state.user?.role || 'DOCENTE';
+        const prevPrSnap = JSON.parse(JSON.stringify(pr));
+        const prevDelivSnap = (co.deliverables && Object.prototype.hasOwnProperty.call(co.deliverables, dKey))
+            ? JSON.parse(JSON.stringify(co.deliverables[dKey]))
+            : undefined;
+        const prevUpdatedAt = co.updatedAt;
+
+        let res = null;
+        try {
+            res = await state.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
+                coId,
+                key: dKey,
+                action: 'RETURN',
+                reasonText: reason,
+                returnDriveUrl: validatedUrl,
+                returnByTeacherRole: teacherName
+            });
+        } catch (_) {
+            res = { ok: false, success: false, error: 'Error de conexión' };
+        }
+
+        if (!res || (!res.ok && !res.success)) {
+            co.pressReleases[phaseKey] = prevPrSnap;
+            if (prevDelivSnap === undefined) {
+                if (co.deliverables) delete co.deliverables[dKey];
+            } else {
+                co.deliverables = co.deliverables || {};
+                co.deliverables[dKey] = prevDelivSnap;
+            }
+            if (prevUpdatedAt === undefined) delete co.updatedAt;
+            else co.updatedAt = prevUpdatedAt;
+            state.saveLocalOnly();
+            this.notify(`⚠️ No se pudo devolver la Nota de Prensa en el servidor: ${res?.error || 'Error de conexión'}`, 'error');
+            return false;
+        }
+
+        const liveCo = state.data.companies?.[coId] || co;
+        const livePr = liveCo.pressReleases?.[phaseKey] || pr;
+        const prevPrTs = Math.max(Number(livePr.updatedAt) || 0, Number(livePr.publishedAt) || 0, Number(livePr.returnedAt) || 0);
+        const nowTs = Math.max(Date.now(), prevPrTs + 1);
+        livePr.status = 'RETURNED';
+        livePr.resubmittedAfterTeacherReturn = false;
+        livePr.returnReason = reason;
+        livePr.returnDriveUrl = validatedUrl || null;
+        livePr.returnedByTeacher = teacherName;
+        livePr.returnedAt = nowTs;
+        livePr.updatedAt = nowTs;
 
         if (Array.isArray(state.data.pressReleases)) {
             const globalPr = state.data.pressReleases.find(p => p.coId === coId && p.phase === phaseKey);
@@ -2072,35 +2199,17 @@ Object.assign(ui, {
                 globalPr.updatedAt = nowTs;
             }
         }
-        co.updatedAt = nowTs;
+        liveCo.updatedAt = nowTs;
 
         const notifMsg = `El docente (${teacherName}) requiere subsanar la Nota de Prensa de Fase ${phaseKey} (DOC_15). Motivo: ${reason}`;
         this.pushNotification(coId, 'CEO', notifMsg, 'warning', { view: 'dashboard', subTab: 'press' });
         this.pushNotification(coId, 'MARKETING', notifMsg, 'warning', { view: 'dashboard', subTab: 'press' });
 
         state.save(coId);
-        let revOk = false;
-        if (dKey && typeof state.executeAction === 'function') {
-            state.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
-                coId,
-                key: dKey,
-                reasonText: reason,
-                returnDriveUrl: validatedUrl,
-                returnByTeacherRole: teacherName
-            }).then(res => {
-                if (!res || (!res.success && !res.ok)) {
-                    if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-                }
-            }).catch(() => {
-                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-            });
-            revOk = true;
-        }
-        if (!revOk && typeof state.pushToCloud === 'function') state.pushToCloud(false);
-
         this.closeModal();
-        this.notify(`Nota de Prensa Fase ${phaseKey} devuelta a ${co.name || coId} para subsanación.`, "info");
+        this.notify(`Nota de Prensa Fase ${phaseKey} devuelta a ${liveCo.name || coId} para subsanación.`, "info");
         this.render();
+        return true;
     },
 
     renderAdminContracts() {
@@ -2362,26 +2471,30 @@ Object.assign(ui, {
                                             })()}
                                         </td>
                                         <td class="p-3 text-right align-top">
-                                            ${isSigned ? (
-                                                c.status === 'EN_CURSO' ? `
-                                                    <div class="flex items-center justify-end gap-2">
-                                                        <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', true)" class="min-h-[44px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-black font-black uppercase text-xs transition-all shadow-sm">
-                                                            ✅ Cumplido (+${c.reward} €v)
-                                                        </button>
-                                                        <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', false)" class="min-h-[44px] px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-black uppercase text-xs transition-all shadow-sm">
-                                                            ❌ No Cumplido (-${c.penalty} €v)
-                                                        </button>
-                                                    </div>
-                                                ` : `
-                                                    <div class="flex items-center justify-end gap-2 text-xs">
-                                                        <span class="text-[10px] text-slate-400 font-mono">Liquidado (${this.escapeHTML(c.settledDate || '')})</span>
-                                                        <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', ${c.status !== 'CUMPLIDO'})" class="min-h-[44px] px-2.5 py-1 bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs uppercase" title="Modificar dictamen">
-                                                            ✏️ Rectificar
-                                                        </button>
-                                                    </div>
-                                                `
-                                            ) : (() => {
+                                            ${(() => {
                                                 const isCoordCtr = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+                                                if (isSigned) {
+                                                    if (!isCoordCtr) {
+                                                        return `<span class="inline-block px-2 py-1 bg-slate-900/80 border border-slate-700 text-slate-400 font-mono text-[11px] rounded-sm">${c.status === 'EN_CURSO' ? 'Solo lectura · Liq. Coord.' : `Liquidado (${this.escapeHTML(c.settledDate || '')})`}</span>`;
+                                                    }
+                                                    return c.status === 'EN_CURSO' ? `
+                                                        <div class="flex items-center justify-end gap-2">
+                                                            <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', true)" class="min-h-[44px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-black font-black uppercase text-xs transition-all shadow-sm">
+                                                                ✅ Cumplido (+${c.reward} €v)
+                                                            </button>
+                                                            <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', false)" class="min-h-[44px] px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-black uppercase text-xs transition-all shadow-sm">
+                                                                ❌ No Cumplido (-${c.penalty} €v)
+                                                            </button>
+                                                        </div>
+                                                    ` : `
+                                                        <div class="flex items-center justify-end gap-2 text-xs">
+                                                            <span class="text-[10px] text-slate-400 font-mono">Liquidado (${this.escapeHTML(c.settledDate || '')})</span>
+                                                            <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', ${c.status !== 'CUMPLIDO'})" class="min-h-[44px] px-2.5 py-1 bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs uppercase" title="Modificar dictamen">
+                                                                ✏️ Rectificar
+                                                            </button>
+                                                        </div>
+                                                    `;
+                                                }
                                                 if (!isCoordCtr) return `<span class="text-slate-600 text-xs">--</span>`;
                                                 const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : {};
                                                 const ov = cwo[ph];
@@ -2696,7 +2809,7 @@ Object.assign(ui, {
                     isDelivered = Boolean(
                         (typeof rawDoc === 'string' && rawDoc.trim().length > 0) ||
                         (rawDoc && typeof rawDoc === 'object' && (rawDoc.status || 'DELIVERED_TO_TEACHER') === 'DELIVERED_TO_TEACHER' && (rawDoc.driveUrl || rawDoc.url || rawDoc.dataUrl)) ||
-                        (prPh && co.pressReleases?.[prPh]?.driveUrl && co.pressReleases?.[prPh]?.status !== 'RETURNED')
+                        (prPh && co.pressReleases?.[prPh]?.driveUrl && co.pressReleases?.[prPh]?.status !== 'RETURNED' && co.pressReleases?.[prPh]?.status !== 'RETURNED_BY_TEACHER')
                     );
                     if (isDelivered) deliveredDocsInScope++;
                     const defObj = defs.find(d => d.key === docKey) || null;
@@ -3186,6 +3299,11 @@ Object.assign(ui, {
         if (!state.user || !state.user.admin) {
             return this.notify("Acceso restringido al Claustro Docente.", "error");
         }
+        const roleVf = String(state.user?.role || '').toUpperCase();
+        const isCoordVf = Boolean(state.user?.isCoordinator || roleVf.startsWith('COORD'));
+        if (!isCoordVf && !['FYQ', 'MAT'].includes(roleVf)) {
+            return this.notify("Solo FyQ, Matemáticas o Coordinación pueden verificar lanzamientos.", "error");
+        }
         if (!cid || !flightId) return;
         if (this.acquireActionLock && !this.acquireActionLock('verify-flight-' + flightId, 1200)) return;
         const payload = { coId: cid, flightId, verified: Boolean(verify) };
@@ -3200,13 +3318,16 @@ Object.assign(ui, {
             }
         }
         const res = await state.executeAction('VERIFY_FLIGHT', payload);
-        if (res && res.success) {
+        if (res && (res.ok || res.success)) {
             const unlocked = res.data?.unlockedAchievements || [];
             const stolen = res.data?.stolenAchievements || [];
             let extra = '';
             if (unlocked.length > 0) extra += ` · 🏅 Medallas: ${unlocked.join(', ')}`;
             if (stolen.length > 0) extra += ` · 👑 ¡Nuevo récord absoluto!`;
-            this.notify((verify ? '✅ Eficiencia E verificada oficialmente.' : '↩ Verificación revocada.') + extra, verify ? 'success' : 'info');
+            const statusMsg = trigValidated !== null && !verify
+                ? (trigValidated ? '📐 Trigonometría validada (sin contar en Liga hasta subir vídeo).' : '↩ Validación trigonométrica revocada.')
+                : (verify ? '✅ Eficiencia E verificada oficialmente.' : '↩ Verificación revocada.');
+            this.notify(statusMsg + extra, verify || trigValidated ? 'success' : 'info');
             this.render();
             if (document.getElementById('modal-overlay') && !document.getElementById('modal-overlay').classList.contains('hidden')) {
                 this.modalInspectContractEvidences(cid, phaseCtx || undefined);
@@ -3240,7 +3361,8 @@ Object.assign(ui, {
                 const hRaw = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 0);
                 const hShow = (f.verified && f.heightVerifiedMm != null) ? Number(f.heightVerifiedMm) : hRaw;
                 const cDecl = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
-                const cEff = f.verified ? Math.max(cDecl, bomCost, Number(f.costVerifiedEurV || 0)) : Math.max(cDecl, bomCost);
+                const verCost = Number(f.costVerifiedEurV) || 0;
+                const cEff = f.verified ? (verCost > 0 ? verCost : Math.max(cDecl, bomCost)) : Math.max(cDecl, bomCost);
                 const eShow = cEff > 0 ? (hShow / cEff) : (Number(f.efficiency) || 0);
                 const inpId = `fyq-ver-h-${cid}-${idx}`;
                 const stBadge = (f.stoichDevPct !== undefined && f.stoichDevPct !== null)
@@ -3270,7 +3392,7 @@ Object.assign(ui, {
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 ${safeVideoHref ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-blue-950/50 border border-blue-500/40 text-blue-300 hover:bg-blue-900/60 rounded text-[11px] font-mono font-bold">🎥 Vídeo ↗</a>` : '<span class="text-[10px] text-slate-500 italic">Sin vídeo</span>'}
                                 ${safeVideoHref ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${f.verified ? 'false' : 'true'}, null, null, '${this.escapeJsArg(inpId)}')" class="min-h-[44px] px-2.5 py-1 text-[11px] font-black uppercase rounded border ${f.verified ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${f.verified ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>` : ''}
-                                ${hasTrig && f.verified ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', true, ${f.trigValidated ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-900 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/60'}">${f.trigValidated ? '📐 Trig. Validada' : '📐 Validar Trig.'}</button>` : ''}
+                                ${hasTrig ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${f.verified ? 'true' : 'false'}, ${f.trigValidated ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-900 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/60'}">${f.trigValidated ? '📐 Trig. Validada' : '📐 Validar Trig.'}</button>` : ''}
                             </div>
                         </td>
                     </tr>`);
@@ -3327,7 +3449,8 @@ Object.assign(ui, {
             const rawH = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : (Number(f.height) || 0));
             const hVal = (f.verified && f.heightVerifiedMm != null && !isNaN(Number(f.heightVerifiedMm))) ? Number(f.heightVerifiedMm) : rawH;
             const cDecl = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : (Number(f.cost) || 0);
-            const cVal = f.verified ? Math.max(cDecl, bomCostEv, Number(f.costVerifiedEurV || 0)) : Math.max(cDecl, bomCostEv);
+            const verCost = Number(f.costVerifiedEurV) || 0;
+            const cVal = f.verified ? (verCost > 0 ? verCost : Math.max(cDecl, bomCostEv)) : Math.max(cDecl, bomCostEv);
             const eVal = cVal > 0 ? (hVal / cVal) : (!isNaN(Number(f.efficiency)) ? Number(f.efficiency) : 0);
             return { raw: f, idx, rawH, hVal, cDecl, cVal, eVal };
         });
@@ -3348,11 +3471,14 @@ Object.assign(ui, {
             const trigInfo = hasTrig
                 ? `<span class="block text-[10px] ${(f.trigDevPct != null && Number(f.trigDevPct) < 5) ? 'text-indigo-300' : 'text-slate-400'}">📐 h1=${Math.round(f.trigH1Mm)} / h2=${Math.round(f.trigH2Mm)} (${f.trigDevPct != null ? Number(f.trigDevPct).toFixed(1) + '%' : '--'})</span>`
                 : '';
+            const canVerifyEv = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || ['FYQ', 'MAT'].includes(String(state.user?.role || '').toUpperCase()));
             const verifyActionHtml = hasVideo
-                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'false' : 'true'}, null, '${this.escapeJsArg(targetPhase)}', '${this.escapeJsArg(hInpId)}')" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
+                ? (canVerifyEv
+                    ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'false' : 'true'}, null, '${this.escapeJsArg(targetPhase)}', '${this.escapeJsArg(hInpId)}')" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
+                    : `<span class="px-2 py-1 text-[10px] font-mono rounded border ${isVer ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">${isVer ? '✓ Oficial' : 'Pendiente FyQ/MAT'}</span>`)
                 : `<span class="text-slate-500 text-[10px]">Requiere vídeo</span>`;
-            const trigActionHtml = (hasTrig && isVer)
-                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', true, ${f.trigValidated ? 'false' : 'true'}, '${this.escapeJsArg(targetPhase)}')" class="min-h-[44px] px-2 py-1 text-[10px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-900 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/60'}">${f.trigValidated ? '📐 Trig. OK' : '📐 Validar Trig.'}</button>`
+            const trigActionHtml = (hasTrig && canVerifyEv)
+                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'true' : 'false'}, ${f.trigValidated ? 'false' : 'true'}, '${this.escapeJsArg(targetPhase)}')" class="min-h-[44px] px-2 py-1 text-[10px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-900 border-indigo-500/50 text-indigo-300 hover:bg-indigo-950/60'}">${f.trigValidated ? '📐 Trig. OK' : '📐 Validar Trig.'}</button>`
                 : '';
             return `
             <tr class="border-b border-slate-800/80">
@@ -3370,6 +3496,7 @@ Object.assign(ui, {
         }).join('') || `<tr><td colspan="5" class="py-3 text-center text-slate-400 italic text-xs">Sin lanzamientos registrados en el Banco de Pruebas.</td></tr>`;
 
         const aiPromptsList = Array.isArray(co.aiPrompts) ? co.aiPrompts : [];
+        const canInvalidateAiEv = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE');
         const aiPromptsRowsHtml = aiPromptsList.map(p => {
             if (!p) return '';
             const rawUrl = p.bitacoraUrl || p.prompt || '';
@@ -3386,7 +3513,7 @@ Object.assign(ui, {
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${safeAiHref ? `<a href="${safeAiHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 text-cyan-300 rounded font-mono text-[11px]">Drive ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(rawUrl, true) : ''}` : ''}
-                    ${!isVoid ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(p.id || ''))}', '${this.escapeJsArg(targetPhase)}')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase text-[10px] rounded">🚫 Anular</button>` : ''}
+                    ${(!isVoid && canInvalidateAiEv) ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(p.id || ''))}', '${this.escapeJsArg(targetPhase)}')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase text-[10px] rounded">🚫 Anular</button>` : ''}
                 </div>
             </div>`;
         }).join('') || `<p class="text-xs text-slate-400 italic py-2">Sin registros de Bitácora IA.</p>`;
@@ -3408,6 +3535,7 @@ Object.assign(ui, {
             let stBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[10px]">Pendiente</span>`;
             if (status === 'SUBMITTED_TO_CEO') stBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-amber-300 font-mono text-[10px]">En CEO</span>`;
             else if (status === 'CEO_REVISION') stBadge = `<span class="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-300 font-mono text-[10px]">Subsanación</span>`;
+            else if (['DRAFT_TECNICO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO'].includes(status)) stBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-mono text-[10px]">En taller (borrador)</span>`;
             else if (rawDoc) stBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-mono text-[10px]">Entregado</span>`;
 
             return `
@@ -3525,6 +3653,7 @@ Object.assign(ui, {
     },
 
     modalSettleContract(coId, phase, isCompleted) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const co = state.data.companies?.[coId];
         if (!co) return;
         const c = co.contracts?.[phase];
@@ -3633,6 +3762,7 @@ Object.assign(ui, {
     },
 
     async confirmSettleContract(coId, phase, isCompleted) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         if (this.acquireActionLock && !this.acquireActionLock(`settle-contract-${coId}-${phase}`, 1500)) return;
         const selectEl = document.getElementById('settle-contract-reason');
         const reason = selectEl ? selectEl.value : '';
@@ -3829,12 +3959,14 @@ Object.assign(ui, {
 
     computeStructuredRubricGrade(rubricDef, selectionsMap) {
         if (!rubricDef || !Array.isArray(rubricDef.items) || rubricDef.items.length === 0) {
-            return { baseScore: 0, bonusScore: 0, totalScore: 0, hasAnyScore: false };
+            return { baseScore: 0, bonusScore: 0, totalScore: 0, hasAnyScore: false, totalBaseCount: 0, scoredBaseCount: 0, ungradedBaseCount: 0 };
         }
         let baseWeightedSum = 0;
         let baseWeightTotal = 0;
         let bonusTotal = 0;
         let hasAnyScore = false;
+        let totalBaseCount = 0;
+        let scoredBaseCount = 0;
         const sel = selectionsMap || {};
 
         rubricDef.items.forEach(item => {
@@ -3849,8 +3981,10 @@ Object.assign(ui, {
             } else {
                 const w = Number(item.weightPct || 0);
                 baseWeightTotal += w;
+                totalBaseCount++;
                 if (Number.isFinite(raw) && raw >= 0) {
                     hasAnyScore = true;
+                    scoredBaseCount++;
                     const clamped = Math.min(10, Math.max(0, raw));
                     baseWeightedSum += clamped * (w / 100);
                 }
@@ -3863,7 +3997,10 @@ Object.assign(ui, {
             baseScore: Math.round((baseNormalized + Number.EPSILON) * 100) / 100,
             bonusScore: Math.round((bonusTotal + Number.EPSILON) * 100) / 100,
             totalScore: total,
-            hasAnyScore
+            hasAnyScore,
+            totalBaseCount,
+            scoredBaseCount,
+            ungradedBaseCount: Math.max(0, totalBaseCount - scoredBaseCount)
         };
     },
 
@@ -4033,6 +4170,13 @@ Object.assign(ui, {
         const item = rubric?.items?.find(i => i.id === itemId);
         if (!item) return;
 
+        const cur = st.draftItems[itemId];
+        if (cur && cur.level === levelKey && cur.score !== '' && cur.score !== null && cur.score !== undefined) {
+            st.draftItems[itemId] = { level: null, score: '' };
+            this.renderRubricGraderOverlay();
+            return;
+        }
+
         let suggestedScore = 0;
         if (item.isBonus) {
             const maxB = Number(item.bonusMaxPts || 1);
@@ -4046,6 +4190,13 @@ Object.assign(ui, {
         this.renderRubricGraderOverlay();
     },
 
+    clearRubricItemScore(itemId) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        st.draftItems[itemId] = { level: null, score: '' };
+        this.renderRubricGraderOverlay();
+    },
+
     onRubricScoreInput(itemId, rawVal) {
         const st = this._rubricGraderState;
         if (!st) return;
@@ -4053,7 +4204,7 @@ Object.assign(ui, {
         const item = rubric?.items?.find(i => i.id === itemId);
         if (!item) return;
 
-        const trimmed = String(rawVal ?? '').trim();
+        const trimmed = String(rawVal ?? '').trim().replace(',', '.');
         if (trimmed === '') {
             st.draftItems[itemId] = { level: null, score: '' };
         } else {
@@ -4156,7 +4307,7 @@ Object.assign(ui, {
         this.openRubricGrader(nextCid, st.subject, st.critId);
     },
 
-    async saveRubricGraderScore(goNext = false) {
+    async saveRubricGraderScore(goNext = false, skipEmptyConfirm = false) {
         const st = this._rubricGraderState;
         if (!st) return;
         const co = state.data?.companies?.[st.cid];
@@ -4166,54 +4317,83 @@ Object.assign(ui, {
         const rubric = this.getStructuredRubric(st.subject, st.critId);
         let critScore = null;
         let breakdownSnap = null;
+        let isClearedUngraded = false;
 
         if (rubric) {
             const calc = this.computeStructuredRubricGrade(rubric, st.draftItems);
             if (!calc.hasAnyScore) {
-                return this.notify('Puntúa al menos un criterio de la rúbrica antes de guardar.', 'warning');
-            }
-            critScore = calc.totalScore;
-            const cleanItems = {};
-            rubric.items.forEach(it => {
-                const d = st.draftItems[it.id];
-                if (d && d.score !== '' && d.score !== null && d.score !== undefined) {
-                    cleanItems[it.id] = { level: d.level || null, score: Number(d.score) };
+                if (!skipEmptyConfirm && typeof this.confirmAction === 'function') {
+                    this.confirmAction(
+                        '⚪ Guardar como «Sin evaluar»',
+                        'No hay ninguna puntuación marcada (o has borrado la nota). ¿Deseas dejar este criterio sin evaluar?',
+                        () => this.saveRubricGraderScore(goNext, true),
+                        'Sí, dejar sin evaluar'
+                    );
+                    return;
                 }
-            });
-            breakdownSnap = {
-                rubricVersion: Number(rubric.version || 1),
-                updatedAt: Date.now(),
-                updatedBy: state.user?.role || 'DOCENTE',
-                totalScore: critScore,
-                items: cleanItems
-            };
-        } else {
-            const num = parseFloat(st.directScore);
-            if (!Number.isFinite(num) || num < 0 || num > 10) {
-                return this.notify('Introduce una nota válida entre 0 y 10.', 'warning');
+                isClearedUngraded = true;
+            } else {
+                if (calc.ungradedBaseCount > 0 && !skipEmptyConfirm && typeof this.confirmAction === 'function') {
+                    this.confirmAction(
+                        '⚠️ Subcriterios sin evaluar',
+                        `Quedan ${calc.ungradedBaseCount} de ${calc.totalBaseCount} subcriterios sin puntuar (aportan 0 pt sobre el 100 % → nota actual: ${calc.totalScore.toFixed(2).replace('.', ',')} / 10). ¿Quieres guardarlo así?`,
+                        () => this.saveRubricGraderScore(goNext, true),
+                        'Sí, guardar así'
+                    );
+                    return;
+                }
+                critScore = calc.totalScore;
+                const cleanItems = {};
+                rubric.items.forEach(it => {
+                    const d = st.draftItems[it.id];
+                    if (d && d.score !== '' && d.score !== null && d.score !== undefined) {
+                        cleanItems[it.id] = { level: d.level || null, score: Number(d.score) };
+                    }
+                });
+                breakdownSnap = {
+                    rubricVersion: Number(rubric.version || 1),
+                    updatedAt: Date.now(),
+                    updatedBy: state.user?.role || 'DOCENTE',
+                    totalScore: critScore,
+                    items: cleanItems
+                };
             }
-            critScore = Math.round((num + Number.EPSILON) * 100) / 100;
+        } else {
+            const rawDirect = String(st.directScore ?? '').trim().replace(',', '.');
+            if (rawDirect === '') {
+                if (!skipEmptyConfirm && typeof this.confirmAction === 'function') {
+                    this.confirmAction(
+                        '⚪ Guardar como «Sin evaluar»',
+                        'Has dejado la nota en blanco. ¿Deseas guardar este criterio como «Sin evaluar»?',
+                        () => this.saveRubricGraderScore(goNext, true),
+                        'Sí, dejar sin evaluar'
+                    );
+                    return;
+                }
+                isClearedUngraded = true;
+            } else {
+                const num = parseFloat(rawDirect);
+                if (!Number.isFinite(num) || num < 0 || num > 10) {
+                    return this.notify('Introduce una nota válida entre 0 y 10.', 'warning');
+                }
+                critScore = Math.round((num + Number.EPSILON) * 100) / 100;
+            }
         }
 
-        const critSanctions = (co.sanctions || []).filter(s => s && !s.revoked && s.subject === st.subject && s.critId === st.critId);
-        const pendingSanctions = critSanctions.filter(s => !s.gradePenaltyApplied && Number(s.gradePenalty) < 0);
-        const pendingPenaltyPts = pendingSanctions.reduce((acc, s) => acc + Number(s.gradePenalty), 0);
-        if (pendingPenaltyPts < 0) {
-            const prePenScore = critScore;
-            critScore = Math.max(0, Math.round((critScore + pendingPenaltyPts + Number.EPSILON) * 100) / 100);
-            if (breakdownSnap) {
-                breakdownSnap.prePenaltyScore = prePenScore;
-                breakdownSnap.penaltyPts = pendingPenaltyPts;
-                breakdownSnap.totalScore = critScore;
-            }
-        }
+        if (this.acquireActionLock && !this.acquireActionLock(`save-rubric-${st.subject}-${st.cid}-${st.critId}`, 1200)) return;
 
         co.grades = co.grades || {};
         const prevSubjGrade = co.grades[st.subject] || {};
-        const nextScores = { ...(prevSubjGrade.scores || {}), [st.critId]: critScore };
+        const nextScores = { ...(prevSubjGrade.scores || {}) };
         const nextBreakdowns = { ...(prevSubjGrade.rubricBreakdowns || {}) };
-        if (breakdownSnap) {
-            nextBreakdowns[st.critId] = breakdownSnap;
+        if (isClearedUngraded) {
+            delete nextScores[st.critId];
+            delete nextBreakdowns[st.critId];
+        } else {
+            nextScores[st.critId] = critScore;
+            if (breakdownSnap) {
+                nextBreakdowns[st.critId] = breakdownSnap;
+            }
         }
 
         // Recalcular nota final de la asignatura usando el mismo criterio ponderado que calcRealtimeGrade
@@ -4228,11 +4408,11 @@ Object.assign(ui, {
         });
         const finalGradeVal = evalWeight > 0 ? Math.round((weightedSum + Number.EPSILON) * 100) / 100 : null;
 
-        // Limpiar flags de subsanación si el criterio corresponde a un entregable
+        // Limpiar flags de subsanación solo si el criterio queda realmente evaluado
         let maxDocTs = 0;
         const clearDocKeys = [];
         const { docKey, isPressRelease, prPhase } = this._getCriterionDriveUrl(co, st.subject, st.critId);
-        if (docKey) {
+        if (docKey && !isClearedUngraded) {
             if (isPressRelease && prPhase && co.pressReleases?.[prPhase]) {
                 co.pressReleases[prPhase].resubmittedAfterTeacherReturn = false;
                 co.pressReleases[prPhase].wasTeacherReturned = false;
@@ -4247,15 +4427,6 @@ Object.assign(ui, {
 
         const prevGradeTs = Number(prevSubjGrade.updatedAt) || 0;
         const monoTs = Math.max(Date.now(), maxDocTs + 1, prevGradeTs + 1);
-        const appliedSanctionIds = [];
-        if (pendingPenaltyPts < 0) {
-            pendingSanctions.forEach(s => {
-                s.gradePenaltyApplied = true;
-                s.updatedAt = monoTs;
-                if (s.id) appliedSanctionIds.push(String(s.id));
-            });
-        }
-
         const cleanFeedback = this.cleanInput ? this.cleanInput(st.feedback ?? prevSubjGrade.feedback ?? '') : String(st.feedback ?? prevSubjGrade.feedback ?? '').trim();
         co.grades[st.subject] = {
             scores: nextScores,
@@ -4269,19 +4440,14 @@ Object.assign(ui, {
 
         // Sincronizar el input de la vista clásica si existe en el DOM
         const classicInput = document.getElementById(`grade-${st.critId}`);
-        if (classicInput) classicInput.value = critScore;
+        if (classicInput) classicInput.value = isClearedUngraded ? '' : critScore;
         const classicFb = document.getElementById('eval-feedback');
         if (classicFb) classicFb.value = cleanFeedback;
 
-        const subjectRoleMap = { FYQ: 'TECNICO', LYE: 'MARKETING', ECO: 'FINANZAS', MAT: 'TECNICO', LEN: 'MARKETING', ING: 'MARKETING' };
-        const targetRole = subjectRoleMap[st.subject] || 'CEO';
         const critObj = cfg.criteria.find(c => c.id === st.critId);
-        const msg = `Calificación en ${st.subject} (${critObj?.name || st.critId}): ${critScore.toFixed(2)} / 10`;
-        const meta = { view: 'dossier', subTab: 'eval' };
-        if (typeof this._pushNotificationToCompany === 'function') {
-            this._pushNotificationToCompany(co, 'CEO', msg, 'success', meta);
-            if (targetRole !== 'CEO') this._pushNotificationToCompany(co, targetRole, msg, 'success', meta);
-        }
+        const msg = isClearedUngraded
+            ? ''
+            : `Calificación en ${st.subject} (${critObj?.name || st.critId}): ${critScore.toFixed(2)} / 10`;
 
         state.saveLocalOnly();
         let cloudOk = false;
@@ -4292,8 +4458,7 @@ Object.assign(ui, {
                 subject: st.subject,
                 grade: co.grades[st.subject],
                 clearDocKeys,
-                clearPressReleasePhases: (isPressRelease && prPhase) ? [prPhase] : [],
-                appliedSanctionIds,
+                clearPressReleasePhases: (!isClearedUngraded && isPressRelease && prPhase) ? [prPhase] : [],
                 notifyMsg: msg
             });
             cloudOk = Boolean(actRes && (actRes.success || actRes.ok));
@@ -4311,8 +4476,16 @@ Object.assign(ui, {
         }
 
         state.isCloudOnline = true;
+        this.clearEvalDraft(st.cid, st.subject);
+        const srvScore = state.data?.companies?.[st.cid]?.grades?.[st.subject]?.scores?.[st.critId];
+        const effectiveCritScore = (!isClearedUngraded && srvScore !== undefined && srvScore !== null) ? Number(srvScore) : critScore;
+        if (classicInput) classicInput.value = isClearedUngraded ? '' : effectiveCritScore;
         if (typeof this.updateHUD === 'function') this.updateHUD();
-        this.notify(`✅ Nota guardada en servidor (${critScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
+        if (isClearedUngraded) {
+            this.notify(`⚪ Criterio guardado como «Sin evaluar» para ${co.name}.`, 'info');
+        } else {
+            this.notify(`✅ Nota guardada en servidor (${effectiveCritScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
+        }
         if (goNext) {
             this.navigateRubricGrader(1, true);
         } else {
@@ -4358,7 +4531,7 @@ Object.assign(ui, {
 
         const critSanctions = (co.sanctions || []).filter(s => s && !s.revoked && s.subject === st.subject && s.critId === st.critId);
         const pendingPenaltyPts = critSanctions
-            .filter(s => !s.gradePenaltyApplied && Number(s.gradePenalty) < 0)
+            .filter(s => (rubric ? true : !s.gradePenaltyApplied) && Number(s.gradePenalty) < 0)
             .reduce((acc, s) => acc + Number(s.gradePenalty), 0);
 
         const calc = rubric ? this.computeStructuredRubricGrade(rubric, st.draftItems) : null;
@@ -4471,6 +4644,7 @@ Object.assign(ui, {
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         ${pillsHtml}
+                        ${hasItemScore ? `<button type="button" onclick="ui.clearRubricItemScore('${this.escapeJsArg(item.id)}')" class="min-h-[40px] px-2 py-1 border border-slate-700 bg-black text-slate-300 hover:border-rose-400 hover:text-rose-300 rounded text-xs font-mono font-bold" title="Dejar este subcriterio sin evaluar">✕</button>` : ''}
                         <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[40px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
                     </div>
                     ${activeDrawerHtml}
@@ -4490,7 +4664,7 @@ Object.assign(ui, {
 
         const coGrader = state.data?.companies?.[st.cid];
         const canReturnGrader = docKey && (isPressRelease
-            ? Boolean(coGrader?.pressReleases?.[prPhase]?.driveUrl)
+            ? Boolean(coGrader?.pressReleases?.[prPhase]?.driveUrl && coGrader.pressReleases[prPhase].status !== 'RETURNED' && coGrader.pressReleases[prPhase].status !== 'RETURNED_BY_TEACHER')
             : Boolean(coGrader?.deliverables?.[docKey] && (typeof coGrader.deliverables[docKey] === 'string' || coGrader.deliverables[docKey].status === 'DELIVERED_TO_TEACHER')));
         const returnActionHtml = canReturnGrader
             ? (isPressRelease

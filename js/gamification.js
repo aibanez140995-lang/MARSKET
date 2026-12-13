@@ -375,31 +375,34 @@ const gamification = {
     _isValidDriveUrl(url) {
         const s = String(url || '').trim();
         if (!s || /\s/.test(s) || /\/copy(?:[/?#]|$)/i.test(s)) return false;
-        return /^https:\/\/(?:docs\.google\.com|drive\.google\.com|slides\.google\.com|sheets\.google\.com)\/\S+$/i.test(s);
+        if (typeof GOOGLE_DRIVE_REGEX !== 'undefined') return GOOGLE_DRIVE_REGEX.test(s);
+        return /^https:\/\/(docs|drive)\.google\.com\/((document|spreadsheets|presentation|file)\/(u\/\d+\/)?(d\/)?[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_.-]*)*|drive\/(u\/\d+\/)?folders\/[a-zA-Z0-9_-]+|open\?id=[a-zA-Z0-9_-]+)(\?[^"'\s<>]*)?(#[^"'\s<>]*)?$/.test(s);
     },
 
     _normalizeDriveUrl(url) {
-        const s = String(url || '').trim();
-        if (!s) return '';
-        const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
-        if (m) return `https://drive.google.com/file/d/${m[1]}`;
-        try {
-            const u = new URL(s);
-            return `${u.origin}${u.pathname}`.replace(/\/+$/, '').toLowerCase();
-        } catch (e) {
-            return s.toLowerCase();
-        }
+        return this.normalizeDriveUrl(url);
     },
 
     _getContractDeadlineMs(delivKey, config = {}) {
         const defaults = {
             brandIdentity_dec: '2026-12-15T23:59',
-            budgetPostProto: '2027-01-09T23:59',
+            budgetPostProto: '2027-02-15T23:59',
             businessModelCanvas: '2027-04-23T23:59',
             phase3Close: '2027-03-31T23:59'
         };
         const sched = (config && config.deliverableSchedule && config.deliverableSchedule[delivKey]) || {};
-        let raw = String(sched.dueDate || sched.date || defaults[delivKey] || '').trim();
+        const deadlinesMap = (config && config.deadlines && typeof config.deadlines === 'object') ? config.deadlines : {};
+        const p3Cfg = (delivKey === 'phase3Close' && config && config.phaseDeadlines && config.phaseDeadlines.III)
+            ? (config.phaseDeadlines.III.closeDate || config.phaseDeadlines.III.deadline || '')
+            : '';
+        let raw = [
+            sched.deadline,
+            sched.dueDate,
+            sched.date,
+            deadlinesMap[delivKey],
+            p3Cfg,
+            defaults[delivKey]
+        ].map(v => String(v || '').trim()).find(Boolean) || '';
         if (!raw) return 0;
         if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) raw += 'T23:59:59';
         else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) raw += ':59';
@@ -635,7 +638,7 @@ const gamification = {
                     const pkg = String(mc.packageId || '').trim().toUpperCase();
                     if (!reqMap[pkg]) return;
                     const stM = String(mc.status || '').trim().toUpperCase();
-                    if (['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA'].includes(stM)) return;
+                    if (['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA', 'DENEGADO'].includes(stM)) return;
                     const req = reqMap[pkg];
                     let doneInTime = 0;
                     (Array.isArray(mc.executedActions) ? mc.executedActions : []).forEach(act => {
@@ -695,7 +698,7 @@ const gamification = {
             case 'F4-C04': {
                 const sub = this._getDeliverableSubInfo(deliverables.businessModelCanvas);
                 const deadlineMs = this._getContractDeadlineMs('businessModelCanvas', cfg);
-                const onTime = Boolean(sub.delivered && (deadlineMs <= 0 || sub.tsMs <= 0 || sub.tsMs <= deadlineMs));
+                const onTime = Boolean(sub.delivered && sub.tsMs > 0 && (deadlineMs <= 0 || sub.tsMs <= deadlineMs));
                 const raw = grades.LYE && grades.LYE.scores ? grades.LYE.scores.c4 : null;
                 const has = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
                 const val = has ? Number(raw) : 0;
@@ -713,15 +716,17 @@ const gamification = {
                 (Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : []).forEach(mc => {
                     if (!mc) return;
                     const stM = String(mc.status || '').trim().toUpperCase();
-                    if (['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA'].includes(stM)) return;
+                    if (['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA', 'DENEGADO'].includes(stM)) return;
                     const pkg = String(mc.packageId || '').trim().toUpperCase();
                     const req = reqMap[pkg] || 3;
                     let appCnt = 0;
                     (Array.isArray(mc.executedActions) ? mc.executedActions : []).forEach(act => {
                         if (!act) return;
-                        if (String(act.status || '').trim().toUpperCase() === 'APROBADO_DOCENTE') appCnt++;
-                        if (act.teacherScore !== undefined && act.teacherScore !== null && Number.isFinite(Number(act.teacherScore))) {
-                            scores.push(Number(act.teacherScore));
+                        if (String(act.status || '').trim().toUpperCase() === 'APROBADO_DOCENTE') {
+                            appCnt++;
+                            if (act.teacherScore !== undefined && act.teacherScore !== null && act.teacherScore !== '' && Number.isFinite(Number(act.teacherScore))) {
+                                scores.push(Number(act.teacherScore));
+                            }
                         }
                     });
                     if (appCnt >= req) hasComplete = true;

@@ -2926,10 +2926,16 @@ Object.assign(ui, {
                </div>`
             : '';
 
-        const curBalAesa = Number(co.balance || 0);
+        const curLicStatusModal = String(co.launchLicense?.status || '').toUpperCase();
+        if (['APROBADA', 'APROBADO', 'APROBADA_DOCENTE'].includes(curLicStatusModal)) {
+            return this.notify("La Licencia de Lanzamiento AESA ya está aprobada y no requiere volver a tramitarse.", "info");
+        }
+        const rawBalAesa = Number(co.balance || 0);
+        const curBalAesa = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : rawBalAesa;
+        const committedAesa = Math.max(0, Math.round((rawBalAesa - curBalAesa) * 100) / 100);
         const balAfterAesa = curBalAesa - feeToPay;
         const lowBalAesaBanner = curBalAesa < feeToPay
-            ? `<div class="p-3 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo insuficiente:</strong> Tienes <strong>${curBalAesa.toFixed(2)} €v</strong> y la tasa cuesta <strong>${feeToPay.toFixed(2)} €v</strong> (faltan ${(feeToPay - curBalAesa).toFixed(2)} €v). Consigue ingresos en Contratos, Patrocinios o B2B antes de tramitar.</div>`
+            ? `<div class="p-3 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo libre insuficiente:</strong> Tienes <strong>${curBalAesa.toFixed(2)} €v libres</strong>${committedAesa > 0 ? ` (${rawBalAesa.toFixed(2)} €v en caja − ${committedAesa.toFixed(2)} €v comprometidos en pedidos B2C)` : ''} y la tasa cuesta <strong>${feeToPay.toFixed(2)} €v</strong> (faltan ${(feeToPay - curBalAesa).toFixed(2)} €v). Consigue ingresos en Contratos, Patrocinios o B2B antes de tramitar.</div>`
             : '';
 
         const html = `
@@ -2974,7 +2980,7 @@ Object.assign(ui, {
                         <span class="text-mars-yellow font-bold font-orbitron">-${feeToPay.toFixed(2)} €v</span>
                     </div>
                     <div class="flex justify-between items-center border-t border-slate-800 pt-1 font-mono">
-                        <span class="text-slate-400">Saldo actual (${curBalAesa.toFixed(2)} €v) ➔ Tras pagar:</span>
+                        <span class="text-slate-400">Saldo libre (${curBalAesa.toFixed(2)} €v) ➔ Tras pagar:</span>
                         <span class="${balAfterAesa <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green font-bold'}">${balAfterAesa.toFixed(2)} €v</span>
                     </div>
                 </div>
@@ -3003,6 +3009,9 @@ Object.assign(ui, {
         if (co.launchLicense && co.launchLicense.status === 'PENDIENTE_DOCENTE') {
             return this.notify("La Licencia AESA ya se encuentra enviada y pendiente de resolución docente.", "info");
         }
+        if (co.launchLicense && ['APROBADA', 'APROBADO', 'APROBADA_DOCENTE'].includes(String(co.launchLicense.status || '').toUpperCase())) {
+            return this.notify("La Licencia de Lanzamiento AESA ya está aprobada y no requiere volver a abonarse.", "info");
+        }
         if (this.acquireActionLock && !this.acquireActionLock('submit-aesa-' + coId, 2000)) return;
 
         if (!this.isLaunchLicenseUnlocked(co)) {
@@ -3017,8 +3026,9 @@ Object.assign(ui, {
         if (feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
-        if (feeToPay > 0 && Number(co.balance || 0) < feeToPay) {
-            return this.notify(`Saldo insuficiente: se requieren ${feeToPay} €v de tesorería para la ${isResubmission ? 'tasa de subsanación' : 'tasa administrativa'} de la licencia AESA.`, "error");
+        const freeBalAesa = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        if (feeToPay > 0 && (Number(co.balance || 0) < feeToPay || freeBalAesa < feeToPay)) {
+            return this.notify(`Saldo libre insuficiente (${freeBalAesa.toFixed(2)} €v libres): se requieren ${feeToPay} €v de tesorería para la ${isResubmission ? 'tasa de subsanación' : 'tasa administrativa'} de la licencia AESA.`, "error");
         }
 
         const res = await state.executeAction('REQUEST_LAUNCH_LICENSE', {
@@ -4008,10 +4018,10 @@ Object.assign(ui, {
                     const ige = Number(cm.igePublic ?? cm.ige ?? 0);
                     const bestE = Number(cm.bestE || 0);
                     const maxH = Number(cm.maxHeightMm || 0);
-                    const tier = Number(cm.tier || 1);
+                    const tier = Number(cm.tierPublic ?? cm.tier ?? 1);
                     const mCount = Number(cm.medalsCount ?? item.medalsCount ?? 0);
                     const mTotal = Number(cm.activeMedalsTotal || 32);
-                    return { cid, item, ige, bestE, maxH, tier, mCount, mTotal };
+                    return { cid, item, ige, bestE, maxH, tier, mCount, mTotal, igePrivate: cm.ige };
                 })
                 .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.item.name || a.cid).localeCompare(String(b.item.name || b.cid)));
 
@@ -4036,7 +4046,7 @@ Object.assign(ui, {
                                 <th class="p-2 md:p-3">Startup</th>
                                 <th class="hidden md:table-cell p-3">Clase</th>
                                 <th class="hidden md:table-cell p-3 text-center">Nivel</th>
-                                <th class="p-2 md:p-3 text-right whitespace-nowrap">IGE</th>
+                                <th class="p-2 md:p-3 text-right whitespace-nowrap" title="IGE Público de la clasificación">IGE Púb.</th>
                                 <th class="hidden md:table-cell p-3 text-right">Mejor E</th>
                                 <th class="hidden md:table-cell p-3 text-right">Altura</th>
                                 <th class="p-2 md:p-3 text-right whitespace-nowrap">Medallas</th>
@@ -4061,7 +4071,7 @@ Object.assign(ui, {
                                     </td>
                                     <td class="hidden md:table-cell p-3 font-mono text-slate-300">${this.escapeHTML(row.item.classGroup || 'A')}</td>
                                     <td class="hidden md:table-cell p-3 text-center"><span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase border rounded ${tierMeta.badgeClass}">${this.escapeHTML(tierMeta.label)}</span></td>
-                                    <td class="p-2 md:p-3 text-right font-orbitron font-black text-white whitespace-nowrap">${row.ige.toFixed(1)}</td>
+                                    <td class="p-2 md:p-3 text-right font-orbitron font-black text-white whitespace-nowrap">${row.ige.toFixed(1)}${(isOwn && row.igePrivate !== undefined && Number(row.igePrivate).toFixed(1) !== row.ige.toFixed(1)) ? `<span class="block text-[10px] font-mono font-normal text-mars-cyan">Carta: ${Number(row.igePrivate).toFixed(1)}</span>` : ''}</td>
                                     <td class="hidden md:table-cell p-3 text-right font-mono text-mars-cyan">${row.bestE > 0 ? row.bestE.toFixed(2) : '--'}</td>
                                     <td class="hidden md:table-cell p-3 text-right font-mono text-amber-300">${hLabel}</td>
                                     <td class="p-2 md:p-3 text-right font-mono text-amber-300 whitespace-nowrap">🏅 ${row.mCount}/${row.mTotal}</td>
@@ -4321,7 +4331,7 @@ Object.assign(ui, {
                     const catItemSigned = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).find(x => x && x.id === signedForTab.contractId);
                     const signedDeptLabel = catItemSigned?.dept || signedForTab.dept || '';
                     const liveProg = (!isSuccess && !isFailed && typeof gamification !== 'undefined' && typeof gamification.evaluateContractProgress === 'function')
-                        ? gamification.evaluateContractProgress(co, state.user?.coId, currentPhaseTab, state.data)
+                        ? gamification.evaluateContractProgress(co, co.id || state.user?.coId, currentPhaseTab, state.data)
                         : null;
                     return `
                     <div style="${boxStyle}" class="terminal-border p-5 rounded">

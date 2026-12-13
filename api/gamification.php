@@ -516,7 +516,11 @@ function calculateBomCostServer(array $co): float {
             $b2bSt = (string)($it['b2bStatus'] ?? '');
             $itemKey = $oId . '-' . $idx;
             if ($isRec && !isset($blockedB2B[$b2bSt]) && isset($bomSet[$itemKey])) {
-                $total += ((float)($it['price'] ?? 0)) * ((float)($it['qty'] ?? 1));
+                if (isset($it['lineTotal']) && is_numeric($it['lineTotal'])) {
+                    $total += (float)$it['lineTotal'];
+                } else {
+                    $total += ((float)($it['price'] ?? 0)) * ((float)($it['qty'] ?? 1));
+                }
             }
         }
     }
@@ -950,8 +954,8 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
         if (!empty($ft['verified']) && $hasVid) {
             $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ((float)($ft['heightM'] ?? 0) * 1000.0));
-            $declaredC = (float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0);
-            $c = max($declaredC, $bomFloor);
+            $verC = (float)($ft['costVerifiedEurV'] ?? 0);
+            $c = ($verC > 0.0) ? $verC : max((float)($ft['costEurV'] ?? 0), $bomFloor);
             $e = $c > 0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
             if ($ftPh === 'II') {
                 $verifiedF2WithVideo[] = $ft;
@@ -1554,7 +1558,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             if ($vUrl === '' || !isValidDriveUrlServer($vUrl)) continue;
             $verifiedVideoCount++;
             $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ($ft['height'] ?? 0));
-            $c = max((float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0), $bomFloor);
+            $verC = (float)($ft['costVerifiedEurV'] ?? 0);
+            $c = ($verC > 0.0) ? $verC : max((float)($ft['costEurV'] ?? 0), $bomFloor);
             $eVal = $c > 0.0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
             if ($h > $maxH) $maxH = $h;
             if ($eVal > $bestE) $bestE = $eVal;
@@ -1651,6 +1656,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $approvedSpendEurV = (float)($b2bBuyerSpendByCo[$cidStr] ?? 0.0);
         foreach (($co['orders'] ?? []) as $ordCheck) {
             if (!is_array($ordCheck)) continue;
+            if (strtoupper(trim((string)($ordCheck['type'] ?? ''))) === 'B2B_BUY_REQUEST') continue;
             $oSt = strtoupper((string)($ordCheck['status'] ?? ''));
             if (in_array($oSt, ['APROBADO_FINANZAS', 'EJECUTADO', 'ENTREGADO', 'APROBADO', 'COMPLETADO'], true)) {
                 $approvedPurchasesCount++;
@@ -1854,6 +1860,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
         $barsPrivate = [];
         $barsPublic = [];
+        $barsPubRaw = [];
         foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $rk) {
             $opM = $opMerits[$rk];
             $acM = $acadPairByRole[$rk];
@@ -1863,11 +1870,12 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
             $combPub = ($canShowAcadPublic && $acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
             $valPubRaw = min(99, max(30, round(30.0 + (69.0 * $combPub) + (3.0 * $roleMedals[$rk]))));
+            $barsPubRaw[$rk] = (int)$valPubRaw;
             $barsPublic[$rk] = (int)min(99, max(30, round($valPubRaw / 5.0) * 5));
         }
 
         $tierPriv = computeTierFromIgeAndBarsServer($igePrivate, $barsPrivate);
-        $tierPub = computeTierFromIgeAndBarsServer($igePublic, $barsPublic);
+        $tierPub = computeTierFromIgeAndBarsServer($igePublic, $barsPubRaw);
 
         $clsGroup = strtoupper(trim((string)($co['classGroup'] ?? 'A')));
         $out[$cidStr] = [
@@ -1885,6 +1893,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 'igePublic' => $igePublic,
                 'bars' => $barsPrivate,
                 'tier' => $tierPriv['tier'],
+                'tierPublic' => $tierPub['tier'],
                 'tierKey' => $tierPriv['tierKey'],
                 'tierLabel' => $tierPriv['tierLabel'],
                 'blockedByDept' => $tierPriv['blockedByDept'],

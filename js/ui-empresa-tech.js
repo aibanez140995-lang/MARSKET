@@ -1165,8 +1165,8 @@ Object.assign(ui, {
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         const item = ord?.items?.[itemIdx];
         if (!item) return;
-        if (['EN_VENTA', 'EN_ADUANA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(item.b2bStatus)) {
-            return this.notify("No puedes dividir este lote porque ya está en trámite o vendido en B2B.", "error");
+        if (['EN_VENTA', 'EN_ADUANA', 'VENDIDO', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(item.b2bStatus)) {
+            return this.notify("No puedes dividir este lote porque tiene una operación B2B activa o devuelta. Devuélvelo a stock o reajusta la propuesta primero.", "error");
         }
         const totalQty = Number(item.qty) || 1;
         const elQty = document.getElementById('split-item-qty');
@@ -1194,6 +1194,13 @@ Object.assign(ui, {
 
         item.qty = totalQty - splitQty;
         const cloned = { ...item, qty: splitQty };
+        if (item.lineTotal !== undefined && item.lineTotal !== null && Number.isFinite(Number(item.lineTotal)) && Number(item.lineTotal) > 0) {
+            const origLt = Math.round(Number(item.lineTotal) * 100) / 100;
+            const splitLt = Math.round(origLt * (splitQty / totalQty) * 100) / 100;
+            const remLt = Math.round((origLt - splitLt) * 100) / 100;
+            item.lineTotal = remLt;
+            cloned.lineTotal = splitLt;
+        }
         delete cloned.b2bStatus;
         delete cloned.b2bProposedPrice;
         delete cloned.b2bSuggestedPrice;
@@ -1328,6 +1335,10 @@ Object.assign(ui, {
         if (isNaN(sellQty) || sellQty < 1 || sellQty > totalQty) {
             return this.notify(`Cantidad a vender inválida (1–${totalQty}).`, "warning");
         }
+        const minLotPrice = Math.max(0.10, Math.round(0.01 * sellQty * 100) / 100);
+        if (price < minLotPrice) {
+            return this.notify(`El precio mínimo del lote es de ${minLotPrice.toFixed(2)} €v (al menos 0.01 €v por unidad).`, "warning");
+        }
 
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('b2b-sell-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
@@ -1363,9 +1374,14 @@ Object.assign(ui, {
         const prevCoUpdatedAt = co.updatedAt;
 
         state.data.b2bMarket = state.data.b2bMarket || [];
+        const wasRejectedFin = origItem.b2bStatus === 'RECHAZADO_FINANZAS';
+        const origItemKey = `${orderId}-${Number(itemIdx)}`;
         const predictedTargetIdx = sellQty < totalQty ? ord.items.length : Number(itemIdx);
         const predictedItemKey = `${orderId}-${predictedTargetIdx}`;
-        const existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === predictedItemKey && o.sellerCoId === state.user.coId);
+        let existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === predictedItemKey && o.sellerCoId === state.user.coId);
+        if (!existingOffer && wasRejectedFin && sellQty < totalQty) {
+            existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === origItemKey && o.sellerCoId === state.user.coId && o.status === 'RECHAZADO_FINANZAS');
+        }
         const prevOfferSnap = existingOffer ? { ...existingOffer } : null;
         const createdNewOfferId = !existingOffer ? ('LST-' + Date.now()) : null;
 
@@ -1379,6 +1395,21 @@ Object.assign(ui, {
                 ...origItem,
                 qty: sellQty
             };
+            if (origItem.lineTotal !== undefined && origItem.lineTotal !== null && Number.isFinite(Number(origItem.lineTotal)) && Number(origItem.lineTotal) > 0) {
+                const origLt = Math.round(Number(origItem.lineTotal) * 100) / 100;
+                const splitLt = Math.round(origLt * (sellQty / totalQty) * 100) / 100;
+                const remLt = Math.round((origLt - splitLt) * 100) / 100;
+                origItem.lineTotal = remLt;
+                splitItem.lineTotal = splitLt;
+            }
+            if (wasRejectedFin) {
+                delete origItem.b2bStatus;
+                delete origItem.b2bProposedPrice;
+                delete origItem.b2bSuggestedPrice;
+                delete origItem.b2bRejectReason;
+                delete origItem.b2bBuyerCoId;
+                delete origItem.b2bBuyerName;
+            }
             delete splitItem.b2bStatus;
             delete splitItem.b2bProposedPrice;
             delete splitItem.b2bSuggestedPrice;
@@ -1421,6 +1452,7 @@ Object.assign(ui, {
             };
             state.data.b2bMarket.unshift(offer);
         } else {
+            offer.sourceOrderKey = itemKey;
             offer.qty = sellQty;
             offer.price = price;
             offer.driveUrl = driveUrl;
@@ -1474,6 +1506,20 @@ Object.assign(ui, {
         const item = ord?.items?.[itemIdx];
         if (!ord || !item || item.b2bStatus !== 'RECHAZADO_FINANZAS') return;
         if (this.acquireActionLock && !this.acquireActionLock(`cancel-rej-b2b-${orderId}-${itemIdx}`, 1000)) return;
+
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('CANCEL_REJECTED_B2B_OFFER', {
+                orderId: String(orderId),
+                itemIdx: Number(itemIdx)
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo devolver la pieza a stock en el servidor.'}`, "error");
+            }
+            this.notify(`↩ "${item.name}" devuelto a stock. Ya puedes usarlo en el BOM o separarlo.`, "success");
+            this.render();
+            return;
+        }
 
         const prevSnap = {
             b2bStatus: item.b2bStatus,

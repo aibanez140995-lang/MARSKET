@@ -142,14 +142,53 @@ test('T3-03: _getContractDeadlineMs cierra a 23:59:59.999 Europe/Madrid tanto en
     assert.equal(summerMs, Date.UTC(2027, 3, 23, 21, 59, 59, 999));
 
     const phpContracts = read('api/contracts.php');
-    const srvDlBlock = extractBlock(phpContracts, 'function getContractDeliverableDeadlineMsServer(', 1100);
+    const srvDlBlock = extractBlock(phpContracts, 'function getContractDeliverableDeadlineMsServer(', 1800);
     assert.equal(srvDlBlock.includes("new \\DateTimeZone('Europe/Madrid')"), true);
     assert.equal(srvDlBlock.includes("T23:59:59"), true);
     assert.equal(srvDlBlock.includes('* 1000 + 999'), true);
 });
 
 test.todo('T3-03b [S2-MED-06]: ui.getDeliverableDeadlineTs, ui.getDeadlineStatus e isContractSelectionWindowOpen interpretan YYYY-MM-DD al cierre 23:59:59 Europe/Madrid sin caer en 00:00 UTC');
-test.todo('T3-03c [S1-ALTO-09 / S2-MED-03]: _getContractDeadlineMs y getContractDeliverableDeadlineMsServer leen deliverableSchedule[dk].deadline y config.deadlines[dk] además de cierre Fase III en F3-C05');
+test('T3-03c [S1-ALTO-09 / S2-MED-03]: _getContractDeadlineMs y getContractDeliverableDeadlineMsServer leen deliverableSchedule[dk].deadline y config.deadlines[dk] además de cierre Fase III en F3-C05 y F4-C05 sin ponderada', () => {
+    const ctx = createMarsketContext();
+    const { gamification, CONTRACTS_CATALOG_DEF } = ctx;
+
+    const msSched = gamification._getContractDeadlineMs('budgetPostProto', {
+        deliverableSchedule: { budgetPostProto: { deadline: '2027-02-20' } }
+    });
+    assert.equal(msSched, Date.UTC(2027, 1, 20, 22, 59, 59, 999));
+
+    const msDeadlines = gamification._getContractDeadlineMs('brandIdentity_dec', {
+        deadlines: { brandIdentity_dec: '2026-12-18' }
+    });
+    assert.equal(msDeadlines, Date.UTC(2026, 11, 18, 22, 59, 59, 999));
+
+    const msPhase3 = gamification._getContractDeadlineMs('phase3Close', {
+        phaseDeadlines: { III: { closeDate: '2027-04-02T23:59' } }
+    });
+    assert.equal(msPhase3, Date.UTC(2027, 3, 2, 21, 59, 59, 999));
+
+    // F4-C05 filtra solo acciones APROBADO_DOCENTE y retira "ponderada" del texto
+    const f4c05 = CONTRACTS_CATALOG_DEF.find(c => c.id === 'F4-C05');
+    assert.equal(f4c05.requirements.toLowerCase().includes('ponderada'), false);
+
+    const coF4 = {
+        id: 'CO-F4C05',
+        contracts: { IV: { contractId: 'F4-C05', status: 'EN_CURSO' } },
+        marketingCampaigns: [{
+            packageId: 'MK-SAT',
+            status: 'APROBADO',
+            executedActions: [
+                { status: 'APROBADO_DOCENTE', teacherScore: 9 },
+                { status: 'APROBADO_DOCENTE', teacherScore: 9 },
+                { status: 'APROBADO_DOCENTE', teacherScore: 9 },
+                { status: 'RECHAZADO_DOCENTE', teacherScore: 2 }
+            ]
+        }]
+    };
+    const resF4 = gamification.evaluateContractProgress(coF4, 'CO-F4C05', 'IV', { config: {} });
+    assert.equal(resF4.met, true);
+});
 
 // ---------------------------------------------------------------------------
 // T3-04: Medalla SEC_02 (>= 8 vuelos verificados F2+F3) rechazando URLs repetidas
@@ -187,7 +226,22 @@ test('T3-04: SEC_02 exige >= 8 vuelos verificados F2+F3 con vídeo Drive único 
     assert.equal(phpGamif.includes("count(\$uniqueVerifiedVideosF23) >= 8"), true);
 });
 
-test.todo('T3-04b [S2-MED-03]: gamification.evaluateContractProgress (F1-C04 y F2-C03) reutiliza normalizeDriveUrl para no colapsar enlaces open?id= distintos a 1');
+test('T3-04b [S2-MED-03]: gamification.evaluateContractProgress (F1-C04 y F2-C03) reutiliza normalizeDriveUrl para no colapsar enlaces open?id= distintos a 1', () => {
+    const ctx = createMarsketContext();
+    const { gamification } = ctx;
+    const co = {
+        id: 'CO-T304B',
+        contracts: { II: { contractId: 'F2-C03', status: 'EN_CURSO' } },
+        flightTests: [
+            { verified: true, phase: 'II', videoUrl: 'https://drive.google.com/open?id=1VideoAlpha000001' },
+            { verified: true, phase: 'II', videoUrl: 'https://drive.google.com/open?id=1VideoBeta0000002' }
+        ]
+    };
+    const res = gamification.evaluateContractProgress(co, 'CO-T304B', 'II', { config: {} });
+    assert.equal(res.met, true);
+    assert.equal(res.progressText.includes('2/2'), true);
+    assert.equal(gamification._isValidDriveUrl('https://slides.google.com/presentation/d/abc/edit'), false);
+});
 
 // ---------------------------------------------------------------------------
 // T3-05: Suelo de coste max(costEurV, bomCost) y congelación tras VERIFY_FLIGHT
@@ -274,7 +328,31 @@ test('T3-05: Banco de Pruebas exige costEurV >= bomCost y congela vuelo verifica
     assert.equal(techHtml.includes('150.00'), true);
 });
 
-test.todo('T3-05b [S2-ALTO-02]: computeAllCardMetricsServer, evaluateAchievementsServer, vipStartups, ui-docente-eval y ui-orbita respetan costVerifiedEurV congelado sin sobreescribirlo con ampliaciones posteriores del BOM');
+test('T3-05b [S2-ALTO-02]: computeAllCardMetricsServer, evaluateAchievementsServer, vipStartups, ui-docente-eval y ui-orbita respetan costVerifiedEurV congelado sin sobreescribirlo con ampliaciones posteriores del BOM', () => {
+    const phpGamif = read('api/gamification.php');
+    const achBlock = extractBlock(phpGamif, '$bomFloor = calculateBomCostServer($co);', 1200);
+    assert.equal(achBlock.includes('$c = ($verC > 0.0) ? $verC : max((float)($ft[\'costEurV\'] ?? 0), $bomFloor);'), true);
+
+    const cardBlock = extractBlock(phpGamif, '$bomFloor = calculateBomCostServer($co);', 900);
+    assert.equal(cardBlock.includes('costVerifiedEurV'), true);
+    const secondCardIdx = phpGamif.indexOf('$flightStatsByCo = [];');
+    assert.notEqual(secondCardIdx, -1);
+    const cardSlice = phpGamif.slice(secondCardIdx, secondCardIdx + 1200);
+    assert.equal(cardSlice.includes('$c = ($verC > 0.0) ? $verC : max((float)($ft[\'costEurV\'] ?? 0), $bomFloor);'), true);
+
+    const phpIndex = read('api/index.php');
+    const vipBlock = extractBlock(phpIndex, '$bomFloorVip = calculateBomCostServer($vCo);', 900);
+    assert.equal(vipBlock.includes('$c = ($verC > 0.0) ? $verC : max((float)($ft[\'costEurV\'] ?? 0), $bomFloorVip);'), true);
+    const vfPreserve = extractBlock(phpIndex, 'if ($wasAlreadyVerified && $verifyFlag', 500);
+    assert.equal(vfPreserve.includes('!$hasExplicitHVer'), false);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    assert.equal(evalJs.includes('const cEff = f.verified ? (verCost > 0 ? verCost : Math.max(cDecl, bomCost))'), true);
+    assert.equal(evalJs.includes('const cVal = f.verified ? (verCost > 0 ? verCost : Math.max(cDecl, bomCostEv))'), true);
+
+    const orbJs = read('js/ui-orbita.js');
+    assert.equal(orbJs.includes('const c = verC > 0 ? verC : Math.max('), true);
+});
 
 // ---------------------------------------------------------------------------
 // T3-06: Privacidad Opción A en Cartas Oficiales (propia vs rival vs VIP-0000)
@@ -344,7 +422,19 @@ test('T3-06: Privacidad Opción A en Cartas muestra reverso y exacto a la propia
     assert.equal(openCalled, 0);
 });
 
-test.todo('T3-06b [S2-MED-02]: computeAllCardMetricsServer calcula $tierPub sobre barras sin redondear ($valPubRaw) para no degradar barra 72 a ORO ni promover 43-44 a CIAN');
+test('T3-06b [S2-MED-02]: computeAllCardMetricsServer calcula $tierPub sobre barras sin redondear ($valPubRaw) para no degradar barra 72 a ORO ni promover 43-44 a CIAN', () => {
+    const phpGamif = read('api/gamification.php');
+    const tierBlock = extractBlock(phpGamif, '$barsPubRaw = [];', 1100);
+    assert.equal(tierBlock.includes('$barsPubRaw[$rk] = (int)$valPubRaw;'), true);
+    assert.equal(tierBlock.includes('$tierPub = computeTierFromIgeAndBarsServer($igePublic, $barsPubRaw);'), true);
+
+    const coreJs = read('js/ui-empresa-core.js');
+    assert.equal(coreJs.includes('cm.tierPublic ?? cm.tier ?? 1'), true);
+    assert.equal(coreJs.includes('IGE Púb.'), true);
+
+    const mgmtJs = read('js/ui-docente-management.js');
+    assert.equal(mgmtJs.includes('const ige = Number(cm.ige ?? cm.igePublic ?? 0);'), true);
+});
 
 // ---------------------------------------------------------------------------
 // T3-07: Futuro auto-escalado (plan §11)
@@ -379,11 +469,55 @@ test('REG-S2-01 [S2-CRIT-01]: escape seguro de literales JS en onclick (o data-*
     assert.equal(studentBlock.includes('isValidEntityIdServer('), true);
 });
 test.todo('REG-S2-02 [S2-ALTO-01]: ui.viewDossier renderiza sin TypeError para docentes cuando companies[0] es sandbox_master (TEST) o al cambiar #dossier-class-select');
-test.todo('REG-S2-03 [S2-ALTO-03]: excedentes RECHAZADO_FINANZAS permiten re-edición (total o parcial sin atrapar unidades sobrantes) y devolución a stock, y B2B_BUY_REQUEST admite partición de lotes con await/rollback');
+test('REG-S2-03 [S2-ALTO-03]: excedentes RECHAZADO_FINANZAS permiten re-edición (total o parcial sin atrapar unidades sobrantes) y devolución a stock, y B2B_BUY_REQUEST admite partición de lotes con await/rollback', () => {
+    const php = read('api/index.php');
+    const splitBlock = extractBlock(php, "} elseif (\$action === 'SPLIT_ORDER_ITEM') {", 3500);
+    assert.equal(splitBlock.includes("'ITEM_NOT_IN_WORKSHOP'"), true);
+    assert.equal(splitBlock.includes("'RECHAZADO_FINANZAS'"), true);
+
+    const propBlock = extractBlock(php, "} elseif (\$action === 'PROPOSE_B2B_OFFER') {", 8000);
+    assert.equal(propBlock.includes('$wasRejectedFin'), true);
+    assert.equal(propBlock.includes("unset(\$origItem['b2bStatus']"), true);
+
+    const cancelBlock = extractBlock(php, "} elseif (\$action === 'CANCEL_REJECTED_B2B_OFFER') {", 6000);
+    assert.equal(cancelBlock.includes("'ITEM_NOT_REJECTED'"), true);
+    assert.equal(cancelBlock.includes("\$mOffCan['status'] = 'RETIRADO';"), true);
+
+    const techJs = read('js/ui-empresa-tech.js');
+    assert.equal(techJs.includes("state.executeB2BAction('CANCEL_REJECTED_B2B_OFFER'"), true);
+});
 test.todo('REG-S2-04 [S2-ALTO-04]: submitFlightTest, saveEditedFlightTest, deleteFlightTest, saveFlightVideo y voteMotion esperan confirmación del servidor y hacen rollback ante fallo o 409');
-test.todo('REG-S2-05 [S2-ALTO-05]: confirmBuyB2B usa prefijo/acción atómica que impide colisión de id secuencial con CREATE_B2C_ORDER');
-test.todo('REG-S2-06 [S2-MED-01]: viewBrand muestra srvBs.totalPts sin desajuste de 0,1 pt por suma de redondeados y su fallback local incluye state.data.news publicados y .trim()');
+test('REG-S2-05 [S2-ALTO-05]: confirmBuyB2B usa prefijo/acción atómica que impide colisión de id secuencial con CREATE_B2C_ORDER', () => {
+    const php = read('api/index.php');
+    const reqB2bBlock = extractBlock(php, "} elseif (\$action === 'REQUEST_B2B_PURCHASE') {", 8000);
+    assert.equal(reqB2bBlock.includes("'B2B-' . str_pad"), true);
+    assert.equal(reqB2bBlock.includes('computeCommittedB2CServer($buyerCo)'), true);
+
+    const stateBlock = extractBlock(php, "if (\$sOrdMatch && (\$sOrdMatch['type'] ?? '') === 'B2C_ORDER') {", 400);
+    assert.equal(stateBlock.includes("\$iOrd['type'] = 'B2C_ORDER';"), true);
+
+    const mktJs = read('js/ui-empresa-market.js');
+    assert.equal(mktJs.includes("state.executeB2BAction('REQUEST_B2B_PURCHASE'"), true);
+    assert.equal(mktJs.includes('getFreeVirtualBalance'), true);
+});
+test('REG-S2-06 [S2-MED-01]: viewBrand muestra srvBs.totalPts sin desajuste de 0,1 pt por suma de redondeados y su fallback local incluye state.data.news publicados y .trim()', () => {
+    const govJs = read('js/ui-empresa-gov-brand.js');
+    assert.equal(govJs.includes('srvBs.totalPts !== undefined && srvBs.totalPts !== null'), true);
+    assert.equal(govJs.includes('Number(srvBs.totalPts)'), true);
+    assert.equal(govJs.includes('String(co.slogan || \'\').trim()'), true);
+    assert.equal(govJs.includes('state.data?.news'), true);
+});
 test.todo('REG-S2-07 [S2-MED-04]: renderDocBadge, inspectDeliverableDrawer y renderCronogramaSection distinguen DRAFT_TECNICO, EN_TALLER_OPERARIO y DEVUELTO_A_TECNICO sin marcarlos como entregados al docente');
-test.todo('REG-S2-08 [S2-MED-08]: modalLaunchLicense/submitLaunchLicense (DOC_14) y modalStatutoryNameChange/executeStatutoryNameChange (DOC_1) validan state.getFreeVirtualBalance(co) y liquidityRatio no duplica compras B2B recepcionadas');
+test('REG-S2-08 [S2-MED-08]: modalLaunchLicense/submitLaunchLicense (DOC_14) y modalStatutoryNameChange/executeStatutoryNameChange (DOC_1) validan state.getFreeVirtualBalance(co) y liquidityRatio no duplica compras B2B recepcionadas', () => {
+    const phpGamif = read('api/gamification.php');
+    const liqBlock = extractBlock(phpGamif, '$approvedPurchasesCount = (int)($b2bBuyerCountByCo[$cidStr] ?? 0);', 900);
+    assert.equal(liqBlock.includes("strtoupper(trim((string)(\$ordCheck['type'] ?? ''))) === 'B2B_BUY_REQUEST'"), true);
+
+    const coreJs = read('js/ui-empresa-core.js');
+    assert.equal(coreJs.includes('const freeBalAesa = typeof state.getFreeVirtualBalance === \'function\' ? state.getFreeVirtualBalance(co)'), true);
+
+    const govJs = read('js/ui-empresa-gov-brand.js');
+    assert.equal(govJs.includes('const freeBalStat = typeof state.getFreeVirtualBalance === \'function\' ? state.getFreeVirtualBalance(co)'), true);
+});
 test.todo('REG-S2-09 [S2-MED-14]: ui.resolveNotificationTarget lee notif.target || notif.action para dirigir avisos de recepción parcial de Finanzas a finance');
 test.todo('REG-S2-10 [S2-MED-15]: la guardia controllerchange del Service Worker en index.html comprueba los IDs reales de login (login-company-code, login-role, teacher-master-code-input) y state.pin.length');

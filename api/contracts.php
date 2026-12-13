@@ -10,14 +10,34 @@ declare(strict_types=1);
 function getContractDeliverableDeadlineMsServer(string $delivKey, array $config): int {
     $defaults = [
         'brandIdentity_dec' => '2026-12-15T23:59',
-        'budgetPostProto' => '2027-01-09T23:59',
+        'budgetPostProto' => '2027-02-15T23:59',
         'businessModelCanvas' => '2027-04-23T23:59',
         'phase3Close' => '2027-03-31T23:59'
     ];
     $sched = (isset($config['deliverableSchedule'][$delivKey]) && is_array($config['deliverableSchedule'][$delivKey]))
         ? $config['deliverableSchedule'][$delivKey]
         : [];
-    $rawDate = trim((string)($sched['dueDate'] ?? $sched['date'] ?? ($defaults[$delivKey] ?? '')));
+    $deadlinesMap = (isset($config['deadlines']) && is_array($config['deadlines'])) ? $config['deadlines'] : [];
+    $phase3CloseCfg = '';
+    if ($delivKey === 'phase3Close' && isset($config['phaseDeadlines']['III']) && is_array($config['phaseDeadlines']['III'])) {
+        $phase3CloseCfg = trim((string)($config['phaseDeadlines']['III']['closeDate'] ?? $config['phaseDeadlines']['III']['deadline'] ?? ''));
+    }
+    $candidates = [
+        $sched['deadline'] ?? '',
+        $sched['dueDate'] ?? '',
+        $sched['date'] ?? '',
+        $deadlinesMap[$delivKey] ?? '',
+        $phase3CloseCfg,
+        $defaults[$delivKey] ?? ''
+    ];
+    $rawDate = '';
+    foreach ($candidates as $cand) {
+        $s = trim((string)$cand);
+        if ($s !== '') {
+            $rawDate = $s;
+            break;
+        }
+    }
     if ($rawDate === '') return 0;
     try {
         $tz = new \DateTimeZone('Europe/Madrid');
@@ -60,7 +80,14 @@ function getContractDeliverableSubmissionInfoServer($deliv): array {
     $status = strtoupper(trim((string)($deliv['status'] ?? '')));
     $deliveredStatuses = ['DELIVERED_TO_TEACHER', 'EVALUATED', 'GRADED', 'APPROVED'];
     $isDelivered = ($url !== '' && isValidDriveUrlServer($url)) && ($status === '' || in_array($status, $deliveredStatuses, true));
-    $tsMs = parseMsTimestamp($deliv['firstDeliveredAt'] ?? $deliv['deliveredAt'] ?? $deliv['updatedAt'] ?? 0);
+    $tsRaw = '';
+    foreach (['firstDeliveredAt', 'deliveredAt', 'updatedAt'] as $tsField) {
+        if (!empty($deliv[$tsField]) && trim((string)$deliv[$tsField]) !== '') {
+            $tsRaw = $deliv[$tsField];
+            break;
+        }
+    }
+    $tsMs = parseMsTimestamp($tsRaw);
     return [
         'delivered' => $isDelivered,
         'tsMs' => $tsMs,
@@ -280,7 +307,7 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
                 $pkg = strtoupper(trim((string)($mc['packageId'] ?? '')));
                 if (!isset($reqMap[$pkg])) continue;
                 $stM = strtoupper(trim((string)($mc['status'] ?? '')));
-                if (in_array($stM, ['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA'], true)) continue;
+                if (in_array($stM, ['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA', 'DENEGADO'], true)) continue;
                 $req = $reqMap[$pkg];
                 $doneInTime = 0;
                 foreach (($mc['executedActions'] ?? []) as $act) {
@@ -352,7 +379,7 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
         case 'F4-C04': {
             $sub = getContractDeliverableSubmissionInfoServer($deliverables['businessModelCanvas'] ?? null);
             $deadlineMs = getContractDeliverableDeadlineMsServer('businessModelCanvas', $config);
-            $onTime = ($sub['delivered'] && ($deadlineMs <= 0 || $sub['tsMs'] <= 0 || $sub['tsMs'] <= $deadlineMs));
+            $onTime = ($sub['delivered'] && $sub['tsMs'] > 0 && ($deadlineMs <= 0 || $sub['tsMs'] <= $deadlineMs));
             $raw = $grades['LYE']['scores']['c4'] ?? null;
             $has = is_numeric($raw);
             $val = $has ? (float)$raw : 0.0;
@@ -373,7 +400,7 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
             foreach ($camps as $mc) {
                 if (!is_array($mc)) continue;
                 $stM = strtoupper(trim((string)($mc['status'] ?? '')));
-                if (in_array($stM, ['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA'], true)) continue;
+                if (in_array($stM, ['PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS', 'RECHAZADA', 'DENEGADO'], true)) continue;
                 $pkg = strtoupper(trim((string)($mc['packageId'] ?? '')));
                 $req = $reqMap[$pkg] ?? 3;
                 $approvedCount = 0;
@@ -381,9 +408,9 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
                     if (!is_array($act)) continue;
                     if (strtoupper(trim((string)($act['status'] ?? ''))) === 'APROBADO_DOCENTE') {
                         $approvedCount++;
-                    }
-                    if (isset($act['teacherScore']) && is_numeric($act['teacherScore'])) {
-                        $scores[] = (float)$act['teacherScore'];
+                        if (isset($act['teacherScore']) && $act['teacherScore'] !== '' && is_numeric($act['teacherScore'])) {
+                            $scores[] = (float)$act['teacherScore'];
+                        }
                     }
                 }
                 if ($approvedCount >= $req) $hasCompleteCampaign = true;

@@ -830,7 +830,7 @@ Object.assign(ui, {
                                 }
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
-                                    ${state.user?.admin ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(state.user.coId)}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(state.user.coId)}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -1091,8 +1091,10 @@ Object.assign(ui, {
     },
 
     async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null, skipConfirm = false) {
-        if (!state.user || !state.user.admin) {
-            return this.notify("Acceso restringido al Claustro Docente.", "error");
+        const roleAi = String(state.user?.role || '').toUpperCase();
+        const canInvalidateAi = Boolean(state.user?.admin && (state.user?.isCoordinator || roleAi.startsWith('COORD') || roleAi === 'LYE'));
+        if (!canInvalidateAi) {
+            return this.notify("Solo LYE o Coordinación pueden anular fichas de Bitácora IA.", "error");
         }
         if (!cid || !promptId) return;
         if (!skipConfirm && typeof this.confirmAction === 'function') {

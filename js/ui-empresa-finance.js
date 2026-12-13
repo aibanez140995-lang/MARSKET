@@ -520,20 +520,22 @@ Object.assign(ui, {
                                     </div>
                                 ` : ''}
                             </div>
-                            ${(st === 'EJECUTADO') ? `
+                            ${(st === 'EJECUTADO') ? (() => {
+                                const isCoordOnlyFin = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+                                return `
                             <div class="mt-2.5 pt-2 border-t border-slate-800 bg-black/40 p-2.5 rounded text-xs space-y-1.5">
                                 <div class="flex justify-between items-center text-[11px] font-bold text-mars-green uppercase">
                                     <span>📦 Ejecución y Ensamble en Taller:</span>
-                                    <span class="font-mono ${state.user.admin ? 'text-white' : 'text-mars-green'}">${state.user.admin ? `Coste Real Total: ${(order.items || []).reduce((s, it) => s + (Number(it.realEur) || 0), 0).toFixed(2)} €` : 'COMPRA FÍSICA EJECUTADA'}</span>
+                                    <span class="font-mono ${isCoordOnlyFin ? 'text-white' : 'text-mars-green'}">${isCoordOnlyFin ? `Coste Real Total: ${(order.items || []).reduce((s, it) => s + (Number(it.realEur) || 0), 0).toFixed(2)} €` : 'COMPRA FÍSICA EJECUTADA'}</span>
                                 </div>
                                 <div class="space-y-1">
                                     ${(order.items || []).map(it => `
                                         <div class="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-300 gap-1 border-b border-slate-900 pb-1 last:border-0 font-mono">
                                             <span class="text-white">${this.escapeHTML(it.name)} (x${Number(it.qty) || 1})</span>
                                             <div class="flex items-center gap-2">
-                                                ${state.user.admin ? `<span>Real: <strong class="text-mars-yellow">${it.realEur !== undefined ? Number(it.realEur).toFixed(2) : '--'} €</strong></span>` : ''}
+                                                ${isCoordOnlyFin ? `<span>Real: <strong class="text-mars-yellow">${it.realEur !== undefined ? Number(it.realEur).toFixed(2) : '--'} €</strong></span>` : ''}
                                                 <span>Comercio: <strong class="text-slate-200">${this.escapeHTML(it.realShop || 'Comercio')}</strong></span>
-                                                ${(state.user.admin && it.ticketUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(it.ticketUrl))
+                                                ${(isCoordOnlyFin && it.ticketUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(it.ticketUrl))
                                                     ? `<a href="${encodeURI(it.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-mars-cyan hover:underline font-bold">[Ticket Drive ↗]</a>`
                                                     : ''
                                                 }
@@ -541,7 +543,8 @@ Object.assign(ui, {
                                         </div>
                                     `).join('')}
                                 </div>
-                            </div>` : ''}
+                            </div>`;
+                            })() : ''}
                             <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeJsArg(co.id || state.user.coId)}', '${this.escapeJsArg(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 text-center hover:bg-mars-cyan hover:text-black transition-all">🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas)</button>
                             ${isApproved ? `<p class="text-xs text-blue-400 font-mono mt-2 pt-2 border-t border-slate-800">${order.partialExecuted ? '🟡 Recepción Parcial: las partidas marcadas con ✓ ya están compradas y en Taller de I+D; las restantes (⏳) esperan compra física sin requerir nueva aprobación.' : '📦 Orden en Logística de Taller: El Operario ejecuta la compra física real y el ensamble.'}</p>` : ''}
                             ${(isApproved && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES')) ? `<button type="button" onclick="ui.navigate('cart')" class="mt-2 w-full min-h-[44px] bg-mars-green text-black font-black uppercase text-xs py-2.5 px-4 hover:bg-white transition-all">[ 📦 Recepcionar Compra Física en Taller ➔ ]</button>` : ''}
@@ -1241,6 +1244,10 @@ Object.assign(ui, {
         if (offer.status !== 'PENDIENTE_FINANZAS') {
             return this.notify("Esta propuesta B2B ya ha sido tramitada.", "warning");
         }
+        const minCounter = Math.max(0.10, Math.round(0.01 * Math.max(1, Number(offer.qty) || 1) * 100) / 100);
+        if (counterPrice < minCounter) {
+            return this.notify(`El precio sugerido mínimo es de ${minCounter.toFixed(2)} €v.`, "warning");
+        }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-b2bsell-' + offerId, 1500)) return;
 
         if (typeof state.executeB2BAction === 'function') {
@@ -1358,6 +1365,10 @@ Object.assign(ui, {
         if (offer.status !== 'PENDIENTE_FINANZAS') {
             return this.notify("Esta propuesta B2B ya ha sido tramitada.", "warning");
         }
+        const minCounter = Math.max(0.10, Math.round(0.01 * Math.max(1, Number(offer.qty) || 1) * 100) / 100);
+        if (counterPrice < minCounter) {
+            return this.notify(`El precio sugerido mínimo es de ${minCounter.toFixed(2)} €v.`, "warning");
+        }
         if (this.acquireActionLock && !this.acquireActionLock('fin-reject-b2bsell-' + offerId, 1500)) return;
 
         if (typeof state.executeB2BAction === 'function') {
@@ -1451,7 +1462,7 @@ Object.assign(ui, {
 
         const b2bContracts = state.data.b2bContracts || [];
         const inCustoms = b2bContracts.find(c => 
-            (c.offerId === offerId || (c.sourceOrderKey && offer.sourceOrderKey && c.sourceOrderKey === offer.sourceOrderKey)) && 
+            (c.offerId === offerId || (c.sellerCoId === offer.sellerCoId && c.sourceOrderKey && offer.sourceOrderKey && c.sourceOrderKey === offer.sourceOrderKey)) && 
             (c.status === 'PENDIENTE_ADUANA' || c.status === 'APROBADO')
         );
         if (inCustoms) {

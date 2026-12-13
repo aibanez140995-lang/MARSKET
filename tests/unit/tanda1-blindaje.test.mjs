@@ -611,7 +611,7 @@ test('T1-08 Bloque Marca del IGE: 7 + 3,5 + 2,5 + 2 = 15 con los mismos divisore
     assert.match(js, /actPts = Math\.round\(7\.0 \*/, 'JS: acciones sobre 7');
     assert.match(js, /pressPts = Math\.round\(3\.5 \* Math\.min\(1, prCnt \/ 2\)/, 'JS: prensa sobre 3,5 con tope en 2');
     assert.match(js, /readsPts = Math\.round\(2\.5 \* Math\.min\(1, rdCnt \/ 10\)/, 'JS: lecturas sobre 2,5 con tope en 10');
-    assert.match(js, /idPts = \(\(co\.slogan \? 1 : 0\) \+ \(co\.logo \? 1 : 0\)\)/, 'JS: identidad 1 + 1');
+    assert.match(js, /idPts = \(\(String\(co\.slogan \|\| ''\)\.trim\(\) \? 1 : 0\) \+ \(String\(co\.logo \|\| ''\)\.trim\(\) \? 1 : 0\)\)/, 'JS: identidad 1 + 1 (.trim)');
 });
 
 test('T1-08 Bloque Marca del IGE: el panel de Marketing pinta los puntos del servidor y el cálculo local coincide con la fórmula PHP', () => {

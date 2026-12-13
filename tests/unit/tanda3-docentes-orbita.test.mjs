@@ -266,16 +266,165 @@ test('REG-S3-01 [S3-CRIT-01]: ui-orbita usa safeHref en sourceUrl y stripDangero
     const mktBlock = php.slice(idxMkt, idxMkt + 10000);
     assert.equal(mktBlock.includes("\$incomingItem['url'] = \$actDriveIn;"), true);
 });
-test.todo('REG-S3-02 [S3-CRIT-02]: saveGrade aplica sanciones gradePenalty < 0 en paridad con SAVE_GRADE servidor, invalida rubricBreakdowns sobrescritos y limpia [🔄 Subsanado] solo en criterios calificados');
-test.todo('REG-S3-03 [S3-ALTO-01]: SETTLE_CONTRACT y VERIFY_FLIGHT en evidencias quedan restringidos a permisos válidos y los 6 docentes pueden consultar Acta General (100%) en solo lectura');
+test('REG-S3-02 [S3-CRIT-02]: SAVE_GRADE servidor aplica sanciones gradePenalty < 0, poda rubricBreakdowns sobrescritos y limpia [🔄 Subsanado] solo en criterios calificados', async () => {
+    const php = read('api/index.php');
+    const sgIdx = php.indexOf("case 'SAVE_GRADE':");
+    assert.notEqual(sgIdx, -1);
+    const saveGradeBlock = php.slice(sgIdx, sgIdx + 9500);
+    assert.equal(saveGradeBlock.includes("isset(\$co['sanctions'])"), true);
+    assert.equal(saveGradeBlock.includes("\$sRef['gradePenaltyApplied'] = true;"), true);
+    assert.equal(saveGradeBlock.includes('$isRecomputedRubric'), true);
+    assert.equal(saveGradeBlock.includes('recalculateSubjectFinalGradeServer($co, $subj);'), true);
+    assert.equal(saveGradeBlock.includes('$docToCritServer'), true);
+    assert.equal(saveGradeBlock.includes('$lenPhaseToCrit'), true);
+    assert.equal(saveGradeBlock.includes("if (abs((float)\$bVal['totalScore'] - (float)\$cleanScores[\$bCrit]) > 0.005)"), true);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    assert.equal(evalJs.includes('const syncedBreakdowns = {};'), true);
+    assert.equal(evalJs.includes('clearPressReleasePhases'), true);
+    const saveRubricIdx = evalJs.indexOf('async saveRubricGraderScore(');
+    assert.notEqual(saveRubricIdx, -1);
+    const saveRubricBlock = evalJs.slice(saveRubricIdx, saveRubricIdx + 4500);
+    assert.equal(saveRubricBlock.includes('pendingPenaltyPts'), false);
+});
+test('REG-S3-03 [S3-ALTO-01]: SETTLE_CONTRACT y VERIFY_FLIGHT en evidencias quedan restringidos a permisos válidos y los 6 docentes pueden consultar Acta General (100%) en solo lectura', () => {
+    const php = read('api/index.php');
+    const settleIdx = php.indexOf("case 'SETTLE_CONTRACT':");
+    assert.notEqual(settleIdx, -1);
+    assert.equal(php.slice(settleIdx, settleIdx + 400).includes('!$isCoord'), true);
+
+    const vfIdx = php.indexOf("case 'VERIFY_FLIGHT':");
+    assert.notEqual(vfIdx, -1);
+    assert.equal(php.slice(vfIdx, vfIdx + 500).includes("['FYQ', 'MAT']"), true);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    assert.equal(evalJs.includes("ui.teacherEvalSubView='ACTA'"), true);
+    assert.equal(evalJs.includes('Consulta transversal de solo lectura'), true);
+    assert.equal(evalJs.includes('Solo lectura · Liq. Coord.'), true);
+    assert.equal(evalJs.includes('const canVerifyEv ='), true);
+});
 test.todo('REG-S3-04 [S3-ALTO-02]: resolveAuxRoleRequest y promptRegenerateAllStartupsPins comprueban retorno booleano de state.updatePin/updateCompanyPins con lock y rollback ante error');
-test.todo('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si falla pushToCloud/credentials, y deleteStartup libera ofertas EN_ADUANA cuando la empresa borrada era buyerCoId');
+test('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si falla pushToCloud/credentials, y deleteStartup libera ofertas EN_ADUANA cuando la empresa borrada era buyerCoId', () => {
+    const php = read('api/index.php');
+    const credIdx = php.indexOf("if (\$endpoint === 'admin/credentials')");
+    assert.notEqual(credIdx, -1);
+    const credBlock = php.slice(credIdx, credIdx + 14000);
+    assert.equal(credBlock.includes("'COMPANY_NOT_FOUND'"), true);
+    assert.equal(credBlock.includes('http_response_code(404)'), true);
+
+    const delIdx = php.indexOf('if (!empty($allDeletedCompanyIds)) {');
+    assert.notEqual(delIdx, -1);
+    const delBlock = php.slice(delIdx, delIdx + 3600);
+    assert.equal(delBlock.includes("\$bmRe['status'] = 'EN_VENTA';"), true);
+
+    const mgmtJs = read('js/ui-docente-management.js');
+    assert.equal(mgmtJs.includes('!Number.isFinite(cap) || cap <= 0'), true);
+    assert.equal(mgmtJs.includes("mktOff.status = 'EN_VENTA';"), true);
+    assert.equal(mgmtJs.includes('const okDel ='), true);
+});
 test.todo('REG-S3-06 [S3-ALTO-04]: persistContestState en Fase V espera confirmación del servidor con lock/rollback y /api/contest/save valida concurrencia por updatedAt');
-test.todo('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_REVIEW_DELIVERABLE con rollback y syncCompanyLenDeliverablesServer no revierte pressReleases devueltas');
+test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_REVIEW_DELIVERABLE con rollback y syncCompanyLenDeliverablesServer no revierte pressReleases devueltas', () => {
+    const php = read('api/index.php');
+    const drIdx = php.indexOf("case 'DOCENTE_REVIEW_DELIVERABLE':");
+    assert.notEqual(drIdx, -1);
+    const docRevBlock = php.slice(drIdx, drIdx + 6500);
+    assert.equal(docRevBlock.includes('$lenDocToPhase'), true);
+    assert.equal(docRevBlock.includes("\$co['pressReleases'][\$lenPh] = array_merge("), true);
+
+    const slIdx = php.indexOf('function syncCompanyLenDeliverablesServer(');
+    assert.notEqual(slIdx, -1);
+    const syncLenBlock = php.slice(slIdx, slIdx + 4800);
+    assert.equal(syncLenBlock.includes("\$deliv && (\$delivUrl !== '' || !empty(\$deliv['returnByTeacher']))"), true);
+    assert.equal(syncLenBlock.includes("if (\$deliv && !empty(\$deliv['returnByTeacher']) && !\$isRet && \$prMs <= \$delivMs)"), true);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    const retPrIdx = evalJs.indexOf('async confirmTeacherReturnPressRelease(coId, phaseKey)');
+    assert.notEqual(retPrIdx, -1);
+    const retPrBlock = evalJs.slice(retPrIdx, retPrIdx + 3600);
+    assert.equal(retPrBlock.includes("await state.executeAction('DOCENTE_REVIEW_DELIVERABLE'"), true);
+    assert.equal(retPrBlock.includes('co.pressReleases[phaseKey] = prevPrSnap;'), true);
+});
 test.todo('REG-S3-08 [S3-ALTO-06]: _persistPrintStudio encola ediciones por id sin sobrescribir cambios en < 350 ms y pospone notificaciones ✅ hasta confirmar /api/orbita/save');
 test.todo('REG-S3-09 [S3-ALTO-07]: teacherValidate añade recreatedAt en CUST-${pid}, verifica pushToCloud(false) en catálogo/I+D y saveCatalogPrice no compite con updateCatalogPrice');
-test.todo('REG-S3-10 [S3-ALTO-08]: approveMktActionByCoordinator elimina mutación optimista de respaldo y notifica error si falla GRADE_MKT_ACTION');
+test('REG-S3-10 [S3-ALTO-08]: approveMktActionByCoordinator elimina mutación optimista de respaldo y notifica error si falla GRADE_MKT_ACTION', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    const notifications = [];
+    ui.notify = (msg, type) => notifications.push({ msg, type });
+    ui.render = () => {};
+    ui.checkCoordinatorAccess = () => true;
+    state.user = { role: 'COORD_ALEX', admin: true, isCoordinator: true };
+    state.data = {
+        companies: {
+            'CO-A': {
+                id: 'CO-A',
+                name: 'AERO',
+                marketingCampaigns: [{
+                    id: 'CMP-1',
+                    executedActions: [{ id: 'ACT-1', title: 'Video', status: 'VALIDADO_CEO' }]
+                }]
+            }
+        }
+    };
+    state.executeAction = async () => ({ success: false, error: 'HTTP 409' });
+    await ui.approveMktActionByCoordinator('CO-A', 'CMP-1', 'ACT-1');
+    assert.equal(state.data.companies['CO-A'].marketingCampaigns[0].executedActions[0].status, 'VALIDADO_CEO');
+    assert.equal(notifications.some(n => n.type === 'error'), true);
+    assert.equal(notifications.some(n => n.type === 'success'), false);
+});
 test.todo('REG-S3-11 [S3-MED-01]: state.normalizeNewsItem conserva doc15Phase para que /api/orbita/save marque co.pressReleases[phase].status = PUBLISHED');
-test.todo('REG-S3-12 [S3-MED-05]: fetchFromCloud conserva borradores de notas/feedback en #eval-company-panel al perder foco al abrir Drive');
+test('REG-S3-12 [S3-MED-05]: fetchFromCloud conserva borradores de notas/feedback en #eval-company-panel al perder foco al abrir Drive', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'FYQ', admin: true };
+    ui.evalSelectedCo = 'CO-A';
+    state.data = {
+        companies: {
+            'CO-A': {
+                id: 'CO-A',
+                name: 'AERO',
+                grades: { FYQ: { scores: { c1: 7 }, feedback: 'Bien' } }
+            }
+        }
+    };
+    ui._evalDrafts['CO-A:FYQ'] = { scores: { c1: 8.5 }, feedback: 'Revisado Drive' };
+    assert.equal(ui.hasUnsavedEvalDraft(), true);
+    ui.clearEvalDraft('CO-A', 'FYQ');
+    assert.equal(ui.hasUnsavedEvalDraft(), false);
+
+    const stateJs = read('js/state.js');
+    assert.equal(stateJs.includes('hasUnsavedEvalDraft'), true);
+});
+test('REG-S3-15 [S3-DUDA-02 + S3-DUDA-03 + S3-MED-08]: IA solo LYE/COORD, Visor de Rúbrica Opción B con sin evaluar y trigonometría sin vídeo', () => {
+    const opsJs = read('js/ui-empresa-ops.js');
+    assert.equal(opsJs.includes("roleAi === 'LYE'"), true);
+
+    const ctx = createMarsketContext();
+    const { ui } = ctx;
+    const rubric = {
+        items: [
+            { id: 'i1', weightPct: 50, isBonus: false },
+            { id: 'i2', weightPct: 50, isBonus: false }
+        ]
+    };
+    const partialCalc = ui.computeStructuredRubricGrade(rubric, { i1: { level: 'l3', score: 8 }, i2: { level: null, score: '' } });
+    assert.equal(partialCalc.hasAnyScore, true);
+    assert.equal(partialCalc.ungradedBaseCount, 1);
+    assert.equal(partialCalc.totalScore, 4);
+
+    const emptyCalc = ui.computeStructuredRubricGrade(rubric, { i1: { level: null, score: '' }, i2: { level: null, score: '' } });
+    assert.equal(emptyCalc.hasAnyScore, false);
+    assert.equal(emptyCalc.ungradedBaseCount, 2);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    assert.equal(evalJs.includes('Guardar como «Sin evaluar»'), true);
+    assert.equal(evalJs.includes('Subcriterios sin evaluar'), true);
+    assert.equal(evalJs.includes("item.status === 'RETURNED_BY_TEACHER'"), true);
+    assert.equal(evalJs.includes('En taller (borrador)'), true);
+
+    const coreJs = read('js/ui-docente-core.js');
+    assert.equal(coreJs.includes('🚀 AESA y Recepción FyQ'), true);
+    assert.equal(coreJs.includes('if (hasTr && !hasVid && !fl.trigValidated) return cnt + 1;'), true);
+});
 test.todo('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Europe/Madrid y saveDeliverableSchedule rechaza openDate > deadline');
 test.todo('REG-S3-14 [S3-MED-13]: exportCredentialsCSV, exportOfficialCatalogCSV y exportSubjectGradesCSV usan escapeCSVCell, BOM UTF-8 y fallback classGroup || A');

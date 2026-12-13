@@ -41,10 +41,12 @@ Object.assign(ui, {
 
             const hasValidDriveRegex = typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX : null;
             const coPendingFlights = (co.flightTests || []).reduce((cnt, fl) => {
-                if (!fl || fl.verified) return cnt;
+                if (!fl) return cnt;
                 const hasVid = Boolean(fl.videoUrl && hasValidDriveRegex && hasValidDriveRegex.test(fl.videoUrl));
                 const hasTr = Number(fl.trigH1Mm) > 0 && Number(fl.trigH2Mm) > 0;
-                return (hasVid || hasTr) ? cnt + 1 : cnt;
+                if (!fl.verified && hasVid) return cnt + 1;
+                if (hasTr && !hasVid && !fl.trigValidated) return cnt + 1;
+                return cnt;
             }, 0);
 
             targetClasses.forEach(cKey => {
@@ -74,6 +76,7 @@ Object.assign(ui, {
                 }
                 if (co.auxRoleRequest && co.auxRoleRequest.status === 'PENDIENTE') {
                     s.pendingAux++;
+                    s.totalPending++;
                 }
                 const hrPend = (co.inactivityReports || []).filter(r => r && r.status === 'PENDIENTE').length;
                 if (hrPend > 0) {
@@ -155,9 +158,11 @@ Object.assign(ui, {
             const isTestReq = Boolean(co.isTestCompany || cls === 'TEST');
             if (!isTestReq) {
                 stats['ALL'].pendingCustom++;
+                stats['ALL'].totalPending++;
             }
             if (cls && stats[cls]) {
                 stats[cls].pendingCustom++;
+                stats[cls].totalPending++;
             }
         });
 
@@ -380,8 +385,16 @@ Object.assign(ui, {
                 return sum + (this.getPendingEvalDocsForSubject(coItem, state.user.role).pendingCount || 0);
             }, 0);
         }
+        let fyqDeliverablesPendDash = 0;
+        if (isCoord && typeof this.getPendingEvalDocsForSubject === 'function') {
+            const coordClsFilter = this.currentClassFilter || 'ALL';
+            Object.values(state.data.companies || {}).forEach(coF => {
+                if (!this.matchesClassFilter(coF, coordClsFilter)) return;
+                fyqDeliverablesPendDash += (this.getPendingEvalDocsForSubject(coF, 'FYQ').pendingCount || 0);
+            });
+        }
         let customsPendingCount = isCoord
-            ? (activeStats?.totalPending ?? 0)
+            ? ((activeStats?.totalPending ?? 0) + fyqDeliverablesPendDash)
             : (isFyqTeacher
                 ? (Number(activeStats?.pendingAesa || 0) + Number(activeStats?.pendingFlights || 0))
                 : (isMatTeacher
@@ -418,7 +431,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${isFyqTeacher ? '🚀 AESA, I+D y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos y Trig.' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
+                    <span>${isFyqTeacher ? '🚀 AESA y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos y Trig.' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
                     ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
@@ -984,21 +997,7 @@ Object.assign(ui, {
             this.render();
             return;
         }
-        const nowTs = Math.max(Date.now(), (Number(act.updatedAt) || 0) + 1);
-        act.status = 'APROBADO_DOCENTE';
-        act.teacherScore = act.teacherScore ?? 6;
-        act.approvedByCoordAt = nowTs;
-        act.updatedAt = nowTs;
-        camp.updatedAt = nowTs;
-        co.updatedAt = nowTs;
-
-        this.pushNotification(coId, 'MARKETING', `📰 Coordinación ha APROBADO la acción "${act.title}" (nota base 6/10 pt).`, 'success', { view: 'campaigns' });
-        this.pushNotification(coId, 'CEO', `📰 Coordinación ha APROBADO la acción "${act.title}".`, 'success', { view: 'campaigns' });
-
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
-        this.notify(`✅ Acción aprobada para ${co.name} (guardado local).`, "success");
-        this.render();
+        this.notify(`⚠️ ${res?.error || 'No se pudo aprobar la acción en el servidor.'}`, "error");
     },
 
     async gradeMktActionScore(coId, campId, actId, score) {

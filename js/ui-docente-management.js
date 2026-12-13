@@ -1614,7 +1614,8 @@ Object.assign(ui, {
         const filtered = this._getGamifFilteredCompanies();
         const rows = filtered.map(([cid, co]) => {
             const cm = co.cardMetrics || {};
-            const ige = Number(cm.igePublic ?? cm.ige ?? 0);
+            const ige = Number(cm.ige ?? cm.igePublic ?? 0);
+            const igePublicVal = cm.igePublic !== undefined ? Number(cm.igePublic) : null;
             const tierNum = Number(cm.tier || 1);
             const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(tierNum) : { badgeLabel: `N${tierNum}/4`, badgeClass: 'bg-slate-800 border-slate-600 text-slate-200' };
             const bestE = Number(cm.bestE ?? 0);
@@ -1627,6 +1628,7 @@ Object.assign(ui, {
                 name: co.name || cid,
                 cls: String(co.classGroup || 'A').toUpperCase(),
                 ige,
+                igePublicVal,
                 tierMeta,
                 bestE,
                 medalsCount,
@@ -1676,7 +1678,7 @@ Object.assign(ui, {
                             </td>
                             <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
                             <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${r.tierMeta.badgeClass}">${this.escapeHTML(r.tierMeta.badgeLabel)}</span></td>
-                            <td class="p-2.5 text-right font-mono font-black text-white whitespace-nowrap">${r.hasMetrics ? r.ige.toFixed(1) : '--'}</td>
+                            <td class="p-2.5 text-right font-mono font-black text-white whitespace-nowrap">${r.hasMetrics ? `${r.ige.toFixed(1)}${(r.igePublicVal !== null && r.igePublicVal.toFixed(1) !== r.ige.toFixed(1)) ? `<span class="block text-[10px] font-normal text-slate-400">Púb: ${r.igePublicVal.toFixed(1)}</span>` : ''}` : '--'}</td>
                             <td class="p-2.5 text-right font-mono text-emerald-300 whitespace-nowrap">${r.bestE.toFixed(2)}</td>
                             <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">🏅 ${r.medalsCount}${r.activeTotal > 0 ? ` / ${r.activeTotal}` : ''}</td>
                             <td class="p-2.5 text-right whitespace-nowrap">
@@ -4352,6 +4354,7 @@ Object.assign(ui, {
     },
 
     async createStartup() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const elName = document.getElementById('new-co-name');
         const elCap = document.getElementById('new-co-cap');
         const elClass = document.getElementById('new-co-class');
@@ -4361,8 +4364,11 @@ Object.assign(ui, {
         const cap = parseFloat(elCap.value);
         const classGroup = elClass.value || 'A';
         
-        if(!name || isNaN(cap)) return this.notify("Datos inválidos.", "warning");
-        if(ui.hasForbiddenWords(name, 'Creación Startup', elName)) return;
+        if (!name || !Number.isFinite(cap) || cap <= 0) {
+            return this.notify("Introduce un nombre válido y un capital inicial mayor que 0 €v.", "warning");
+        }
+        if (ui.hasForbiddenWords(name, 'Creación Startup', elName)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('create-startup', 2000)) return;
 
         const cid = 'co_' + Date.now();
         const generatedCode = state.generateCompanyCode(name);
@@ -4384,8 +4390,15 @@ Object.assign(ui, {
         state.data.companies[cid] = newCo;
         state.saveLocalOnly();
         state.pausePolling = true;
+        let credOk = false;
         try {
-            await state.pushToCloud(false).catch(() => {});
+            const pushOk = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (pushOk === false) {
+                delete state.data.companies[cid];
+                state.saveLocalOnly();
+                this.render();
+                return this.notify("❌ No se pudo guardar la startup en el servidor. Inténtalo de nuevo.", "error");
+            }
             const token = state.getAuthToken(state.user, state.data);
             const res = await fetch('/api/admin/credentials', {
                 method: 'PATCH',
@@ -4400,14 +4413,26 @@ Object.assign(ui, {
                     roles: initialPins
                 })
             });
-            if (res.ok) {
-                const resJson = await res.json().catch(() => null);
-                if (resJson && resJson.newVersion && typeof state.applyPartialServerVersion === 'function') {
-                    state.applyPartialServerVersion(resJson.newVersion, resJson.sharedUpdatedAt || 0);
-                }
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => null);
+                delete state.data.companies[cid];
+                state.saveLocalOnly();
+                this.render();
+                return this.notify(`❌ ${errJson?.message || 'Error al registrar credenciales iniciales de la startup.'}`, "error");
             }
+            const resJson = await res.json().catch(() => null);
+            if (resJson && resJson.newVersion && typeof state.applyPartialServerVersion === 'function') {
+                state.applyPartialServerVersion(resJson.newVersion, resJson.sharedUpdatedAt || 0);
+            }
+            credOk = true;
         } catch (e) {
             console.warn("[STARTUP] Error persistiendo credenciales iniciales en /api/admin/credentials:", e);
+            if (!credOk) {
+                delete state.data.companies[cid];
+                state.saveLocalOnly();
+                this.render();
+                return this.notify("❌ Error de red al crear la startup en el servidor.", "error");
+            }
         } finally {
             state.pausePolling = false;
         }
@@ -4416,7 +4441,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    deleteStartup(cid) { 
+    async deleteStartup(cid) { 
         if (!state.user || !state.user.role || !state.user.role.startsWith('COORD')) {
             return this.notify("Solo Coordinación puede eliminar startups.", "error");
         }
@@ -4426,30 +4451,93 @@ Object.assign(ui, {
         if (cid === 'sandbox_master' || cid === 'sandbox_student' || co.isTestCompany || co.classGroup === 'TEST') {
             return this.resetTestCompany(cid);
         }
+        if (this.acquireActionLock && !this.acquireActionLock('delete-startup-' + cid, 2000)) return;
+
+        const prevSnapDel = {
+            co: JSON.parse(JSON.stringify(co)),
+            b2bContracts: Array.isArray(state.data.b2bContracts) ? JSON.parse(JSON.stringify(state.data.b2bContracts)) : [],
+            b2bMarket: Array.isArray(state.data.b2bMarket) ? JSON.parse(JSON.stringify(state.data.b2bMarket)) : [],
+            pendingCustom: Array.isArray(state.data.pendingCustom) ? JSON.parse(JSON.stringify(state.data.pendingCustom)) : [],
+            deletedPendingCustomIds: Array.isArray(state.data.deletedPendingCustomIds) ? [...state.data.deletedPendingCustomIds] : [],
+            pressReleases: Array.isArray(state.data.pressReleases) ? JSON.parse(JSON.stringify(state.data.pressReleases)) : [],
+            suggestionsToAlex: Array.isArray(state.data.suggestionsToAlex) ? JSON.parse(JSON.stringify(state.data.suggestionsToAlex)) : [],
+            deletedCompanyIds: Array.isArray(state.data.deletedCompanyIds) ? [...state.data.deletedCompanyIds] : [],
+            finalContest: state.data.finalContest ? JSON.parse(JSON.stringify(state.data.finalContest)) : null,
+            evalSelectedCo: this.evalSelectedCo,
+            touchedCompanies: {}
+        };
+        const snapTouched = (otherCid) => {
+            if (otherCid && otherCid !== cid && !prevSnapDel.touchedCompanies[otherCid] && state.data.companies?.[otherCid]) {
+                prevSnapDel.touchedCompanies[otherCid] = JSON.parse(JSON.stringify(state.data.companies[otherCid]));
+            }
+        };
 
         const coName = co.name || cid;
         const now = Date.now();
 
-        // 1. Reembolso automático en Mercado Secundario B2B si vendía algo con fondos retenidos en Aduana
+        // 1. Reembolso o liberación automática en Mercado Secundario B2B (vendedora o compradora en Aduana)
         if (Array.isArray(state.data.b2bContracts)) {
             state.data.b2bContracts.forEach(c => {
-                if (c && c.sellerCoId === cid && c.status === 'PENDIENTE_ADUANA') {
+                if (!c || c.status !== 'PENDIENTE_ADUANA') return;
+                if (c.sellerCoId === cid) {
                     c.status = 'CANCELADO_BAJA';
                     c.updatedAt = now;
                     const price = parseFloat(c.price) || 0;
                     const buyerCo = state.data.companies[c.buyerCoId];
-                    if (buyerCo && price > 0) {
-                        state.addToLedger(c.buyerCoId, `[REEMBOLSO B2B] Cancelación por baja de empresa vendedora (${coName}): ${c.itemName}`, 'ADUANA_B2B', price);
+                    if (buyerCo) {
+                        snapTouched(c.buyerCoId);
+                        if (price > 0) {
+                            state.addToLedger(c.buyerCoId, `[REEMBOLSO B2B] Cancelación por baja de empresa vendedora (${coName}): ${c.itemName}`, 'ADUANA_B2B', price);
+                        }
                         const buyerOrd = (buyerCo.orders || []).find(o => (o.b2bContractId && o.b2bContractId === c.id) || (o.offerId && o.offerId === c.offerId));
                         if (buyerOrd) buyerOrd.status = 'CANCELADO_DOCENTE';
                         ui.pushNotification(c.buyerCoId, 'FINANZAS', `La compra B2B de "${c.itemName}" ha sido cancelada por baja de la startup vendedora. Fondos reembolsados (+${price.toFixed(2)} €v).`, 'warning', { view: 'finance' });
+                    }
+                } else if (c.buyerCoId === cid && c.sellerCoId && c.sellerCoId !== cid) {
+                    c.status = 'CANCELADO_BAJA';
+                    c.updatedAt = now;
+                    const hasOther = state.data.b2bContracts.some(oc =>
+                        oc && oc !== c && oc.status === 'PENDIENTE_ADUANA' && oc.buyerCoId !== cid &&
+                        ((c.offerId && oc.offerId === c.offerId) || (c.sourceOrderKey && oc.sourceOrderKey === c.sourceOrderKey && oc.sellerCoId === c.sellerCoId))
+                    );
+                    if (!hasOther) {
+                        const mktOff = (state.data.b2bMarket || []).find(m =>
+                            m && ((c.offerId && m.id === c.offerId) || (c.sourceOrderKey && m.sourceOrderKey === c.sourceOrderKey && m.sellerCoId === c.sellerCoId))
+                        );
+                        if (mktOff && mktOff.status === 'EN_ADUANA') {
+                            mktOff.status = 'EN_VENTA';
+                            delete mktOff.buyerCoId;
+                            delete mktOff.buyerName;
+                            mktOff.updatedAt = now;
+                        }
+                        const sellerCo = state.data.companies[c.sellerCoId];
+                        if (sellerCo && c.sourceOrderKey && Array.isArray(sellerCo.orders)) {
+                            snapTouched(c.sellerCoId);
+                            const lastDash = String(c.sourceOrderKey).lastIndexOf('-');
+                            const sOrdId = lastDash >= 0 ? String(c.sourceOrderKey).slice(0, lastDash) : String(c.sourceOrderKey);
+                            const sIdx = lastDash >= 0 ? parseInt(String(c.sourceOrderKey).slice(lastDash + 1), 10) : -1;
+                            const sOrd = sellerCo.orders.find(o => String(o?.id || '') === sOrdId);
+                            if (sOrd && sOrd.items?.[sIdx]) {
+                                sOrd.items[sIdx].b2bStatus = 'EN_VENTA';
+                                sOrd.updatedAt = now;
+                            }
+                            ui.pushNotification(c.sellerCoId, 'TECNICO', `La compra B2B de "${c.itemName}" fue cancelada por baja de la compradora (${coName}). Tu lote vuelve a estar EN VENTA.`, 'info', { view: 'market' });
+                        }
                     }
                 }
             });
         }
 
-        // 2. Limpieza de Mercado Secundario B2B
+        // 2. Limpieza de Mercado Secundario B2B (y liberación de ofertas huérfanas EN_ADUANA de la compradora borrada)
         if (Array.isArray(state.data.b2bMarket)) {
+            state.data.b2bMarket.forEach(item => {
+                if (item && item.sellerCoId !== cid && item.buyerCoId === cid && item.status === 'EN_ADUANA') {
+                    item.status = 'EN_VENTA';
+                    delete item.buyerCoId;
+                    delete item.buyerName;
+                    item.updatedAt = now;
+                }
+            });
             state.data.b2bMarket = state.data.b2bMarket.filter(item => item && item.sellerCoId !== cid);
         }
 
@@ -4502,8 +4590,27 @@ Object.assign(ui, {
             this.evalSelectedCo = '';
         }
 
+        state.saveLocalOnly();
+        const okDel = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (okDel === false) {
+            state.data.companies[cid] = prevSnapDel.co;
+            Object.entries(prevSnapDel.touchedCompanies).forEach(([tCid, tCo]) => {
+                state.data.companies[tCid] = tCo;
+            });
+            state.data.b2bContracts = prevSnapDel.b2bContracts;
+            state.data.b2bMarket = prevSnapDel.b2bMarket;
+            state.data.pendingCustom = prevSnapDel.pendingCustom;
+            state.data.deletedPendingCustomIds = prevSnapDel.deletedPendingCustomIds;
+            state.data.pressReleases = prevSnapDel.pressReleases;
+            state.data.suggestionsToAlex = prevSnapDel.suggestionsToAlex;
+            state.data.deletedCompanyIds = prevSnapDel.deletedCompanyIds;
+            if (prevSnapDel.finalContest !== null) state.data.finalContest = prevSnapDel.finalContest;
+            this.evalSelectedCo = prevSnapDel.evalSelectedCo;
+            state.saveLocalOnly();
+            this.render();
+            return this.notify(`❌ No se pudo eliminar "${coName}" en el servidor. Cambios revertidos.`, "error");
+        }
         state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.notify(`Startup "${coName}" eliminada completamente del sistema.`, "success");
         this.render(); 
     },
@@ -5573,9 +5680,15 @@ Object.assign(ui, {
         const tx = (co?.ledger || []).find(l => l && String(l.id || l.tx_id) === String(txId));
         if (!co || !tx || Number(tx.delta) >= 0) return;
         const refundAmt = Math.abs(Number(tx.delta));
+        const linkedContract = Object.values(co.contracts || {}).find(c =>
+            c && (String(c.ledgerTxId || '') === String(txId) || (String(c.status || '').toUpperCase() === 'NO_CUMPLIDO' && ((c.title && String(tx.concept || '').includes(c.title)) || (c.company && String(tx.concept || '').includes(c.company)))))
+        );
+        const rewardNote = linkedContract && Number(linkedContract.reward || 0) > 0
+            ? ` El contrato pasará a CUMPLIDO y se abonará también su recompensa (+${Number(linkedContract.reward).toFixed(2)} €v).`
+            : '';
         this.confirmAction(
             '↩️ Anular Penalización de Contrato',
-            `¿Devolver +${refundAmt.toFixed(2)} €v a ${co.name} por "${tx.concept}"?`,
+            `¿Devolver +${refundAmt.toFixed(2)} €v a ${co.name} por "${tx.concept}"?${rewardNote}`,
             async () => {
                 if (this.acquireActionLock && !this.acquireActionLock('revoke-tx-' + txId, 1500)) return;
                 const res = await state.executeAction('REVOKE_CONTRACT_PENALTY', {

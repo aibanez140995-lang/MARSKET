@@ -697,9 +697,11 @@ Object.assign(ui, {
         ];
         const reasonsOptions = reasons.map(r => `<option value="${this.escapeHTML(r.label)}">${this.escapeHTML(r.label)}</option>`).join('');
 
-        const curBalStat = Number(co.balance || 0);
+        const rawBalStat = Number(co.balance || 0);
+        const curBalStat = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : rawBalStat;
+        const committedStat = Math.max(0, Math.round((rawBalStat - curBalStat) * 100) / 100);
         const lowBalStatBanner = curBalStat < 50
-            ? `<div class="p-2.5 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo insuficiente:</strong> Tienes <strong>${curBalStat.toFixed(2)} €v</strong> y la tasa mercantil es de <strong>50.00 €v</strong>.</div>`
+            ? `<div class="p-2.5 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo libre insuficiente:</strong> Tienes <strong>${curBalStat.toFixed(2)} €v libres</strong>${committedStat > 0 ? ` (${rawBalStat.toFixed(2)} €v en caja − ${committedStat.toFixed(2)} €v comprometidos en pedidos B2C)` : ''} y la tasa mercantil es de <strong>50.00 €v</strong>.</div>`
             : '';
         const html = `
             <div class="space-y-4 font-mono text-xs">
@@ -772,8 +774,9 @@ Object.assign(ui, {
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
-        if (Number(co.balance || 0) < 50) {
-            return this.notify("Saldo insuficiente: se requieren 50 €v de tesorería para abonar la tasa mercantil de modificación estatutaria.", "error");
+        const freeBalStat = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        if (Number(co.balance || 0) < 50 || freeBalStat < 50) {
+            return this.notify(`Saldo libre insuficiente (${freeBalStat.toFixed(2)} €v libres): se requieren 50 €v de tesorería para abonar la tasa mercantil de modificación estatutaria.`, "error");
         }
 
         const res = await state.executeAction('REQUEST_NAME_CHANGE', {
@@ -1705,12 +1708,15 @@ Object.assign(ui, {
 
                     ${(() => {
                         const srvBs = co.cardMetrics?.brandSummary;
-                        let actPts = 0, pressPts = 0, readsPts = 0, idPts = 0;
+                        let actPts = 0, pressPts = 0, readsPts = 0, idPts = 0, totBrandPts = 0;
                         if (srvBs) {
                             actPts = Number(srvBs.actionsPts || 0);
                             pressPts = Number(srvBs.pressPts || 0);
                             readsPts = Number(srvBs.readsPts || 0);
                             idPts = Number(srvBs.identityPts || 0);
+                            totBrandPts = (srvBs.totalPts !== undefined && srvBs.totalPts !== null)
+                                ? Number(srvBs.totalPts)
+                                : Math.round((actPts + pressPts + readsPts + idPts) * 10) / 10;
                         } else {
                             let sSum = 0, sCnt = 0;
                             (co.marketingCampaigns || []).forEach(mc => {
@@ -1721,14 +1727,21 @@ Object.assign(ui, {
                                     }
                                 });
                             });
-                            actPts = Math.round(7.0 * (sCnt > 0 ? (sSum / sCnt) / 10 : 0) * 10) / 10;
-                            const prCnt = Object.values(co.pressReleases || {}).filter(p => p && p.status === 'PUBLISHED').length;
-                            pressPts = Math.round(3.5 * Math.min(1, prCnt / 2) * 10) / 10;
+                            const rawAct = 7.0 * (sCnt > 0 ? (sSum / sCnt) / 10 : 0);
+                            const cidCur = co.id || state.user?.coId;
+                            let prCnt = (state.data?.news || []).filter(n => n && String(n.status || 'PUBLISHED').toUpperCase() === 'PUBLISHED' && String(n.companyId || n.coId || '').trim() === String(cidCur || '')).length;
+                            if (prCnt === 0) {
+                                prCnt = Object.values(co.pressReleases || {}).filter(p => p && p.status === 'PUBLISHED').length;
+                            }
+                            const rawPress = 3.5 * Math.min(1, prCnt / 2);
                             const rdCnt = Number(co.cardMetrics?.orbitaReads || 0);
+                            const rawReads = 2.5 * Math.min(1, rdCnt / 10);
+                            idPts = ((String(co.slogan || '').trim() ? 1 : 0) + (String(co.logo || '').trim() ? 1 : 0));
+                            actPts = Math.round(7.0 * (sCnt > 0 ? (sSum / sCnt) / 10 : 0) * 10) / 10;
+                            pressPts = Math.round(3.5 * Math.min(1, prCnt / 2) * 10) / 10;
                             readsPts = Math.round(2.5 * Math.min(1, rdCnt / 10) * 10) / 10;
-                            idPts = ((co.slogan ? 1 : 0) + (co.logo ? 1 : 0));
+                            totBrandPts = Math.round((rawAct + rawPress + rawReads + idPts) * 10) / 10;
                         }
-                        const totBrandPts = Math.round((actPts + pressPts + readsPts + idPts) * 10) / 10;
                         return `
                         <div class="bg-slate-950/90 border border-mars-cyan/35 p-3 mb-3 rounded space-y-2 text-xs">
                             <div class="flex flex-wrap items-center justify-between gap-2">

@@ -2515,7 +2515,8 @@ Object.assign(ui, {
                     const bomFloorOrb = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
                     flights.forEach(ft => {
                         const h = Number(ft.heightVerifiedMm ?? ft.heightMm ?? ft.height ?? ft.apogee) || 0;
-                        const c = Math.max(Number(ft.costVerifiedEurV ?? ft.costEurV ?? ft.cost ?? ft.flightCost) || 0, bomFloorOrb);
+                        const verC = Number(ft.costVerifiedEurV) || 0;
+                        const c = verC > 0 ? verC : Math.max(Number(ft.costEurV ?? ft.cost ?? ft.flightCost) || 0, bomFloorOrb);
                         const eVal = c > 0 ? h / c : (ft.efficiency !== undefined ? Number(ft.efficiency) : 0);
                         if (h > maxH) maxH = h;
                         if (eVal > bestE) bestE = eVal;
