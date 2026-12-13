@@ -606,8 +606,9 @@ test('T9-03d [Carta y Contratos]: startFlipped, Volver a la Vitrina, barra Acero
     assert.equal(cardModalHtml.includes('60.0 / 72 IGE'), true);
     assert.equal(cardModalHtml.includes('12.0 pts'), true);
     assert.equal(cardModalHtml.includes('≥ 58'), true);
-    assert.equal(ctx.APP_CHANGELOG[0].version, '2.1.12');
-    assert.equal(ctx.APP_CHANGELOG[0].highlights.every(h => typeof h.type === 'string' && h.type.length > 0), true);
+    const ch2112 = ctx.APP_CHANGELOG.find(c => c.version === '2.1.12');
+    assert.ok(ch2112);
+    assert.equal(ch2112.highlights.every(h => typeof h.type === 'string' && h.type.length > 0), true);
 
     const coreSrc = read('js/ui-core.js');
     assert.equal(coreSrc.includes('← Volver a la Vitrina'), true);
@@ -617,4 +618,200 @@ test('T9-03d [Carta y Contratos]: startFlipped, Volver a la Vitrina, barra Acero
     ui.viewContracts(ctrHost);
     assert.equal(ctrHost.innerHTML.includes('👁️ Valoración del jurado'), true);
     assert.equal(ctrHost.innerHTML.includes('⭐ Tu departamento lidera este reto'), true);
+});
+
+test('T9-04a [C1-06, C1-09, C1-13, C2-01]: AESA markDocOpened y APROBADA_DOCENTE, LEN borrador en Órbita sin ED. 0, HR AUXILIAR y 24 Entregables', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    ui.notify = () => {};
+    ui.render = () => {};
+    ui.confirmAction = (_t, _m, onOk) => onOk();
+
+    state.user = { role: 'COORD_FYQ', admin: true };
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            classGroup: 'A',
+            launchLicense: { status: 'PENDIENTE_DOCENTE', driveUrl: 'https://docs.google.com/document/d/1AesaDoc123456/edit', appliedDate: '2026-12-01' }
+        }
+    };
+    const licPanel = ui.renderAdminLaunchLicensePanel();
+    assert.equal(licPanel.includes('ui.markDocOpened'), true);
+
+    state.data.companies['CO-A'].launchLicense.status = 'APROBADA_DOCENTE';
+    const licHtml = ui.buildAesaLicenseHtml('CO-A');
+    assert.equal(licHtml.includes('AERO'), true);
+
+    state.user = { role: 'LEN', admin: true };
+    state.data.news = [{ id: 'N-DRAFT', section: 'marsket', status: 'DRAFT', titleEs: 'Borrador LEN', subtitleEs: 'Sub', bodyEs: 'Cuerpo' }];
+    ui.activeFullArticleReader = { kind: 'official', id: 'N-DRAFT' };
+    const readerHtml = ui.renderFullArticleReaderHtml('ES');
+    assert.equal(readerHtml.includes('Corregir Artículo'), true);
+    assert.equal(readerHtml.includes('Retirar'), false);
+
+    const secHtml = ui.renderOrbitaSectionGridHtml ? ui.renderOrbitaSectionGridHtml('marsket', 'ES') : '';
+    if (secHtml) assert.equal(secHtml.includes('ED. N.º 0'), false);
+    assert.equal(read('js/ui-orbita.js').includes('ED. N.º ${art.editionNumber || 0}'), false);
+
+    let hrPayload = null;
+    state.executeAction = async (act, payload) => {
+        if (act === 'WARN_HR_REPORT') hrPayload = payload;
+        return { ok: true };
+    };
+    state.data.companies['CO-A'].inactivityReports = [{ id: 'HR-1', targetDept: 'AUXILIAR', status: 'PENDIENTE' }];
+    let toastMsg = '';
+    ui.notify = (m) => { toastMsg = String(m || ''); };
+    await ui.sendHrWarningToDept('CO-A', 'AUXILIAR', 'HR-1', true);
+    assert.equal(hrPayload?.reportId, 'HR-1');
+    assert.equal(toastMsg.includes('AUXILIAR'), true);
+
+    assert.equal(read('js/ui-core.js').includes('24 entregables oficiales'), true);
+    assert.equal(read('js/ui-docente-core.js').includes('24 Entregables'), true);
+});
+
+test('T9-04b [C1-07, C1-15, C1-18]: FYQ suelo BOM en ficha, LYE acceso directo IA + colores no-verdes + motivo PHP, FeatureFlags en Settings y confirmación cierre contratos', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    ui.notify = () => {};
+
+    state.user = { role: 'LYE', admin: true };
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            classGroup: 'A',
+            aiPrompts: [
+                { id: 'AI-1', status: 'RECHAZADO', role: 'TEC', tool: 'ChatGPT', bitacoraUrl: 'https://docs.google.com/document/d/1Ai1234/edit' },
+                { id: 'AI-2', status: 'ARCHIVADO_SUBSANADO', role: 'MKT', tool: 'Gemini', bitacoraUrl: 'https://docs.google.com/document/d/1Ai5678/edit' }
+            ]
+        }
+    };
+    let modalBody = '';
+    ui.showModal = (_t, html) => { modalBody = String(html || ''); };
+    ui.modalInspectContractEvidences('CO-A');
+    assert.equal(modalBody.includes('bg-rose-950/60 border-rose-500/50 text-rose-300'), true);
+    assert.equal(modalBody.includes('bg-slate-900 border-slate-700 text-slate-400'), true);
+
+    const phpInv = extractBlock(read('api/index.php'), "case 'INVALIDATE_AI_PROMPT':", 2000);
+    assert.equal(phpInv.includes("invalidatedReason"), true);
+    assert.equal(phpInv.includes("pushCompanyNotificationServer($co, 'OPERACIONES_IA'"), true);
+
+    state.user = { role: 'COORD_FYQ', admin: true };
+    state.data.config = state.data.config || {};
+    ui.adminSettingsSubTab = 'flags';
+    const settingsHtml = ui.renderAdminSettings();
+    assert.equal(settingsHtml.includes('🎛️ Módulos Activos'), true);
+    const inboxHtml = ui.renderAdminInbox();
+    assert.equal(inboxHtml.includes('renderFeatureFlagsPanel'), false);
+
+    let confirmCalled = false;
+    ui.confirmAction = () => { confirmCalled = true; };
+    ui.quickSetContractWindow('I', 'close', 'ctr', false);
+    assert.equal(confirmCalled, true);
+
+    assert.equal(read('js/ui-docente-eval.js').includes('Auditar / Anular Fichas IA'), true);
+    assert.equal(read('js/ui-docente-eval.js').includes('const bomCostFyq'), true);
+});
+
+test('T9-04c [C1-21, 3.6a]: goToCompanyEval resetea CARDS, navigateRubricGrader mantiene no-entregadas + subsanaciones, pushLayer visor, BIO solo Acta y Consulta Rápida', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    ui.notify = () => {};
+    ui.render = () => {};
+
+    state.user = { role: 'FYQ', admin: true };
+    state.data.companies = {
+        'CO-1': {
+            id: 'CO-1',
+            name: 'ALPHA',
+            classGroup: 'A',
+            grades: { FYQ: { scores: { c1: 8 } } },
+            deliverables: { preliminaryReport: { status: 'DELIVERED_TO_TEACHER', resubmittedAfterTeacherReturn: true } }
+        },
+        'CO-2': {
+            id: 'CO-2',
+            name: 'BETA',
+            classGroup: 'A',
+            grades: {},
+            deliverables: {}
+        }
+    };
+    ui.teacherEvalSubView = 'TABLE';
+    ui.goToCompanyEval('CO-1');
+    assert.equal(ui.teacherEvalSubView, 'CARDS');
+
+    let pushedLayer = null;
+    ui.pushLayer = (t) => { pushedLayer = t; };
+    ui.evalClassFilter = 'A';
+    ui.openRubricGrader('CO-1', 'FYQ', 'c1');
+    assert.equal(pushedLayer, 'rubric_grader');
+
+    // Siguiente Pendiente desde CO-1 debe ir a CO-2 (no entregada y sin nota) y desde CO-2 volver a CO-1 (subsanada con nota previa)
+    ui.navigateRubricGrader(1, true);
+    assert.equal(ui._rubricGraderState.cid, 'CO-2');
+    ui.navigateRubricGrader(1, true);
+    assert.equal(ui._rubricGraderState.cid, 'CO-1');
+
+    state.user = { role: 'BIO', admin: true };
+    ui.teacherEvalSubView = 'CARDS';
+    const bioHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
+    ui.renderAdminEval ? ui.renderAdminEval(bioHost) : null;
+    assert.equal(read('js/ui-docente-eval.js').includes("const isBioOnly = (activeSubject === 'BIO')"), true);
+
+    let lookupHtml = '';
+    ui.showModal = (_t, html) => { lookupHtml = String(html || ''); };
+    ui.modalQuickCompanyLookup();
+    assert.equal(lookupHtml.includes('id="teacher-quick-lookup-input"'), true);
+    assert.equal(lookupHtml.includes('ALPHA'), true);
+
+    state.user = { role: 'CEO', coId: 'CO-1', admin: false };
+    lookupHtml = '';
+    ui.modalQuickCompanyLookup();
+    assert.equal(lookupHtml, '');
+});
+
+test('T9-04d [C1-20, C1-22]: Llavero confirmAction + cero PIN en toast, openDate<=deadline, Catálogo B2C sin filtro oculto y Telemetría % máx', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    let lastToast = '';
+    ui.notify = (m) => { lastToast = String(m || ''); };
+    ui.render = () => {};
+
+    state.user = { role: 'COORD_FYQ', admin: true };
+    state.data.companies = {
+        'CO-A': { id: 'CO-A', name: 'AERO', classGroup: 'A', rolePins: { CEO: '4321' } },
+        'CO-B': { id: 'CO-B', name: 'BETA', classGroup: 'B' }
+    };
+    state.data.pendingCustom = [{ id: 'PC-1', company: 'CO-B', name: 'Tobera B', date: '2026-12-10' }];
+
+    let confirms = 0;
+    ui.confirmAction = () => { confirms++; };
+    await ui.regenerateCompanyCode('CO-A');
+    await ui.regenerateRolePin('CO-A', 'CEO');
+    await ui.regenerateCompanyPins('CO-A');
+    await ui.batchSetPhaseState('I', true);
+    assert.equal(confirms, 4);
+
+    state.updatePin = async () => true;
+    state.generateRandomPin = () => '8976';
+    await ui.regenerateRolePin('CO-A', 'CEO', true);
+    assert.equal(lastToast.includes('8976'), false);
+    await ui.updatePIN('CO-A', 'CEO', '5647');
+    assert.equal(lastToast.includes('5647'), false);
+
+    ctx.document.getElementById = (id) => {
+        if (id === 'sched-open-preliminaryReport') return { value: '2026-12-20', focus() {} };
+        if (id === 'sched-dead-preliminaryReport') return { value: '2026-12-10' };
+        return null;
+    };
+    await ui.saveAllDeliverableSchedules();
+    assert.equal(lastToast.includes('posterior a su fecha límite'), true);
+
+    ui.currentClassFilter = 'A';
+    const catHtml = ui.renderAdminCatalog();
+    assert.equal(catHtml.includes('Tobera B'), true);
+
+    const tel = ui.getTelemetryPercentileColor(80, 100);
+    assert.equal(tel.tierLabel.includes('del máx.'), true);
 });

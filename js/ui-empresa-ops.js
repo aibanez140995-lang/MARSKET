@@ -1089,26 +1089,40 @@ Object.assign(ui, {
         this.notify(`⚠️ ${res?.error || 'No se pudo registrar el uso de IA en el servidor.'}`, "error");
     },
 
-    async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null, skipConfirm = false) {
+    async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null, skipConfirm = false, reason = '') {
         const roleAi = String(state.user?.role || '').toUpperCase();
         const canInvalidateAi = Boolean(state.user?.admin && (state.user?.isCoordinator || roleAi.startsWith('COORD') || roleAi === 'LYE'));
         if (!canInvalidateAi) {
             return this.notify("Solo LYE o Coordinación pueden anular fichas de Bitácora IA.", "error");
         }
         if (!cid || !promptId) return;
-        if (!skipConfirm && typeof this.confirmAction === 'function') {
-            return this.confirmAction(
-                '🚫 Anular Ficha de IA',
-                '¿Confirmas anular este registro de Bitácora IA? Quedará visible como anulado y dejará de contar en contratos y medallas.',
-                () => this.invalidateAIPromptTeacher(cid, promptId, phaseCtx, true),
-                'Sí, Anular Registro',
-                true
-            );
+        if (!skipConfirm && typeof this.showModal === 'function') {
+            const reasons = [
+                'Enlace inaccesible o sin permisos Drive',
+                'No corresponde a la plantilla oficial DOC_4',
+                'Contenido insuficiente o repetido',
+                'Incumplimiento de normas de uso ético de IA'
+            ];
+            const body = `
+            <div class="space-y-3 text-xs">
+                <p class="text-slate-200 leading-relaxed">Al anular esta ficha dejará de computar en contratos y medallas, y se enviará aviso con el motivo a <strong>Operaciones</strong> y <strong>CEO</strong>.</p>
+                <div>
+                    <label for="inv-ai-reason-select" class="text-[11px] font-bold uppercase text-rose-300 block mb-1">Motivo tipificado de anulación:</label>
+                    <select id="inv-ai-reason-select" class="min-h-[44px] w-full bg-black border border-rose-500/50 text-white text-xs p-2.5 rounded outline-none">
+                        ${reasons.map(r => `<option value="${this.escapeAttr(r)}">${this.escapeHTML(r)}</option>`).join('')}
+                    </select>
+                </div>
+            </div>`;
+            const actions = `
+                <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-slate-200 text-xs font-bold uppercase rounded">Cancelar</button>
+                <button type="button" onclick="ui.confirmInvalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(promptId)}', ${phaseCtx ? `'${this.escapeJsArg(phaseCtx)}'` : 'null'})" class="min-h-[44px] px-4 py-2 bg-rose-600 text-white hover:bg-rose-500 text-xs font-black uppercase rounded">🚫 Sí, Anular Ficha</button>
+            `;
+            return this.showModal('🚫 Anular Ficha de Bitácora IA', body, actions);
         }
         if (this.acquireActionLock && !this.acquireActionLock('inv-ai-' + promptId, 1000)) return;
-        const res = await state.executeAction('INVALIDATE_AI_PROMPT', { coId: cid, promptId });
-        if (res && res.success) {
-            this.notify("🚫 Registro de IA anulado por el profesorado.", "info");
+        const res = await state.executeAction('INVALIDATE_AI_PROMPT', { coId: cid, promptId, reason });
+        if (res && (res.ok || res.success)) {
+            this.notify("🚫 Registro de IA anulado y equipo notificado.", "info");
             this.render();
             if (document.getElementById('modal-overlay') && !document.getElementById('modal-overlay').classList.contains('hidden')) {
                 this.modalInspectContractEvidences(cid, phaseCtx || undefined);
@@ -1116,6 +1130,13 @@ Object.assign(ui, {
         } else {
             this.notify(`⚠️ ${res?.error || 'No se pudo anular el registro.'}`, "error");
         }
+    },
+
+    confirmInvalidateAIPromptTeacher(cid, promptId, phaseCtx = null) {
+        const sel = document.getElementById('inv-ai-reason-select');
+        const reason = sel ? String(sel.value || '').trim() : '';
+        if (typeof this.closeModal === 'function') this.closeModal();
+        return this.invalidateAIPromptTeacher(cid, promptId, phaseCtx, true, reason);
     },
 
     toggleAllOrderReceiptItems(orderId, checked) {

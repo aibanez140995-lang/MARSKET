@@ -849,7 +849,7 @@ Object.assign(ui, {
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <span class="text-xs font-mono text-slate-300 uppercase">Mostrando: <strong class="text-mars-yellow">${this.escapeHTML(keychainScopeLabel)}</strong></span>
-                <input type="search" id="admin-keychain-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-keychain-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
+                <input type="search" id="admin-keychain-search" oninput="ui.filterKeychainRows(this.value)" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
             </div>
             <div class="overflow-x-auto w-full max-h-[580px] overflow-y-auto border border-mars-border/40">
                 <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
@@ -937,6 +937,19 @@ Object.assign(ui, {
                 ${isCoord ? `<p class="text-xs text-slate-300 mt-4 uppercase">* El alumno debe introducir primero el <strong>Código de Empresa</strong> y después el <strong>PIN de 4 dígitos</strong> de su rol. Todas las claves se almacenan cifradas en el navegador.</p>` : `<p class="text-xs text-mars-magenta mt-4 uppercase">Solo Coordinación puede visualizar/modificar el Llavero Maestro o eliminar startups.</p>`}
             </div>
         ${coordSettingsHtml}`;
+    },
+
+    filterKeychainRows(query) {
+        const q = String(query || '').toLowerCase().trim();
+        document.querySelectorAll('#admin-keychain-tbody tr').forEach(tr => {
+            if (!q) { tr.style.display = ''; return; }
+            const txt = String(tr.textContent || '').toLowerCase();
+            let inputMatch = false;
+            tr.querySelectorAll('input[type="text"]').forEach(inp => {
+                if (String(inp.value || '').toLowerCase().includes(q)) inputMatch = true;
+            });
+            tr.style.display = (txt.includes(q) || inputMatch) ? '' : 'none';
+        });
     },
 
     filterKeychainClass(cls) {
@@ -1204,10 +1217,22 @@ Object.assign(ui, {
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         if (this.acquireActionLock && !this.acquireActionLock('save-all-sched', 2000)) return;
 
-        // Validar URLs antes de aplicar cambios masivos
+        // Validar URLs y coherencia temporal (openDate <= deadline) antes de aplicar cambios masivos
         for (const d of defs) {
             const canEdit = isCoord || (d.subject === teacherRole) || teacherRole === 'DOCENTE';
             if (!canEdit) continue;
+            const elOpen = document.getElementById(`sched-open-${d.key}`);
+            const elDead = document.getElementById(`sched-dead-${d.key}`);
+            const openVal = elOpen ? elOpen.value.trim() : '';
+            const deadVal = elDead ? elDead.value.trim() : '';
+            if (openVal && deadVal) {
+                const openMs = typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(openVal, false) : Date.parse(openVal);
+                const deadMs = typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(deadVal, true) : Date.parse(deadVal);
+                if (Number.isFinite(openMs) && Number.isFinite(deadMs) && openMs > deadMs) {
+                    if (elOpen) elOpen.focus();
+                    return this.notify(`La apertura de «${d.shortName || d.key}» no puede ser posterior a su fecha límite.`, "error");
+                }
+            }
             const elGuide = document.getElementById(`sched-guide-${d.key}`);
             const guideDocUrl = elGuide ? elGuide.value.trim() : '';
             if (guideDocUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(guideDocUrl)) {
@@ -1500,12 +1525,23 @@ Object.assign(ui, {
         }
     },
 
-    async batchSetPhaseState(phaseNum, isOpen) {
+    async batchSetPhaseState(phaseNum, isOpen, skipConfirm = false) {
         if (!state.user || !state.user.role.startsWith('COORD')) {
             return this.notify("Acceso restringido a Coordinación Docente.", "error");
         }
         const defs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === phaseNum);
         if (defs.length === 0) return this.notify("No se encontraron entregables para la Fase " + phaseNum, "warning");
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                isOpen ? `🔓 Abrir Fase ${phaseNum}` : `🔒 Bloquear Fase ${phaseNum}`,
+                isOpen
+                    ? `¿Abrir de golpe los ${defs.length} entregables de la Fase ${phaseNum} para todo el alumnado?`
+                    : `¿Bloquear de golpe los ${defs.length} entregables de la Fase ${phaseNum}? El alumnado no podrá entregar hasta volver a abrirla.`,
+                () => this.batchSetPhaseState(phaseNum, isOpen, true),
+                isOpen ? 'Sí, Abrir Fase' : 'Sí, Bloquear Fase',
+                !isOpen
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('batch-phase-' + phaseNum, 2000)) return;
 
         const now = Date.now();
@@ -2422,13 +2458,13 @@ Object.assign(ui, {
 
     renderAdminSettings() {
         const isCoord = state.user && state.user.role && state.user.role.startsWith('COORD');
-        const subTab = (isCoord && ['schedule', 'windows', 'announcement'].includes(this.adminSettingsSubTab)) ? this.adminSettingsSubTab : 'schedule';
+        const subTab = (isCoord && ['schedule', 'windows', 'announcement', 'flags'].includes(this.adminSettingsSubTab)) ? this.adminSettingsSubTab : 'schedule';
         const settingsSubNavHtml = isCoord ? `
         <div class="flex flex-wrap gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Fases y Plazos">
             <button type="button" role="tab" aria-selected="${subTab === 'schedule'}"
                 onclick="ui.adminSettingsSubTab = 'schedule'; ui.render();"
                 class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                📅 Cronograma Maestro (22 Entregables)
+                📅 Cronograma Maestro (24 Entregables)
             </button>
             <button type="button" role="tab" aria-selected="${subTab === 'windows'}"
                 onclick="ui.adminSettingsSubTab = 'windows'; ui.render();"
@@ -2440,6 +2476,11 @@ Object.assign(ui, {
                 class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
                 📢 Comunicado de Fase
             </button>
+            <button type="button" role="tab" aria-selected="${subTab === 'flags'}"
+                onclick="ui.adminSettingsSubTab = 'flags'; ui.render();"
+                class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'flags' ? 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                🎛️ Módulos Activos
+            </button>
         </div>` : '';
 
         if (isCoord && subTab === 'windows') {
@@ -2448,6 +2489,10 @@ Object.assign(ui, {
         }
         if (isCoord && subTab === 'announcement') {
             return `<div class="space-y-5">${settingsSubNavHtml}${this.renderAdminGamifAnnouncementSubTab()}</div>`;
+        }
+        if (isCoord && subTab === 'flags') {
+            const flagsHtml = typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : '';
+            return `<div class="space-y-5">${settingsSubNavHtml}${flagsHtml}</div>`;
         }
 
         const dl = state.data.config.deadlines || {};
@@ -2664,16 +2709,6 @@ Object.assign(ui, {
 
         return `
         <div class="space-y-6">
-            ${isCoord && typeof this.renderFeatureFlagsPanel === 'function' ? `
-            <details class="terminal-border bg-mars-card border border-slate-800 rounded">
-                <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-orbitron font-bold uppercase text-emerald-300 hover:text-white select-none">
-                    <span>🎛️ Módulos Activos del Proyecto (Feature Flags y Vigencia de Medallas)</span>
-                    <span class="font-mono text-emerald-300 shrink-0">▼ Configurar</span>
-                </summary>
-                <div class="p-4 pt-2 border-t border-slate-800/80">
-                    ${this.renderFeatureFlagsPanel()}
-                </div>
-            </details>` : ''}
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                 <div>
@@ -2760,10 +2795,19 @@ Object.assign(ui, {
         }
     },
 
-    async regenerateCompanyCode(cid) {
+    async regenerateCompanyCode(cid, skipConfirm = false) {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🔄 Regenerar Código de Empresa',
+                `¿Generar un nuevo código de acceso para "${co.name}"? El código anterior dejará de funcionar de inmediato.`,
+                () => this.regenerateCompanyCode(cid, true),
+                'Sí, Regenerar Código',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('co-code-regen-' + cid, 1500)) return;
         const newCode = state.generateCompanyCode(co.name);
         const btnEl = document.getElementById(`co-code-regen-${cid}`);
@@ -2782,10 +2826,19 @@ Object.assign(ui, {
     },
 
 
-    async regenerateRolePin(cid, role) {
+    async regenerateRolePin(cid, role, skipConfirm = false) {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🎲 Regenerar PIN de Rol',
+                `¿Asignar un nuevo PIN aleatorio de 4 dígitos al rol ${role} de "${co.name}"?`,
+                () => this.regenerateRolePin(cid, role, true),
+                'Sí, Regenerar PIN',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('role-pin-regen-' + cid + '-' + role, 1500)) return;
 
         const allRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
@@ -2807,7 +2860,7 @@ Object.assign(ui, {
                         inputEl.classList.remove('border-amber-400', 'shadow-[0_0_10px_rgba(251,191,36,0.6)]');
                     }, 2000);
                 }
-                this.notify(`✅ Nuevo PIN para ${role} (${co.name}): ${newPin} sincronizado en el servidor.`, "success", 7000);
+                this.notify(`✅ Nuevo PIN aleatorio para ${role} (${co.name}) sincronizado en el servidor. Pulsa 👁️ en la fila para verlo.`, "success", 7000);
             } else {
                 this.notify(`❌ No se pudo sincronizar el nuevo PIN de ${role} (${co.name}). Cambio revertido.`, "error", 7000);
             }
@@ -2817,10 +2870,19 @@ Object.assign(ui, {
         }
     },
 
-    async regenerateCompanyPins(cid) {
+    async regenerateCompanyPins(cid, skipConfirm = false) {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🎲 Regenerar PINs de Flota',
+                `¿Regenerar TODOS los PINs de acceso de "${co.name}"? Los alumnos necesitarán las nuevas claves.`,
+                () => this.regenerateCompanyPins(cid, true),
+                'Sí, Regenerar Todos',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('co-pins-regen-' + cid, 1500)) return;
 
         const newPins = state.generateCompanyPins(co);
@@ -2992,16 +3054,16 @@ Object.assign(ui, {
             percentile = Math.round((leqCount / allPositiveSorted.length) * 100);
         }
         let cls = 'text-orange-400 bg-orange-950/40';
-        let tierLabel = 'P1–P24 (Bajo)';
+        let tierLabel = '< 25% del máx. (Bajo)';
         if (pctOfMax >= 75) {
             cls = 'text-mars-green bg-emerald-950/40';
-            tierLabel = 'P75–P100 (Alto)';
+            tierLabel = '≥ 75% del máx. (Alto)';
         } else if (pctOfMax >= 50) {
             cls = 'text-mars-cyan bg-cyan-950/35';
-            tierLabel = 'P50–P74 (Medio-alto)';
+            tierLabel = '50–74% del máx. (Medio-alto)';
         } else if (pctOfMax >= 25) {
             cls = 'text-mars-yellow bg-amber-950/35';
-            tierLabel = 'P25–P49 (Medio-bajo)';
+            tierLabel = '25–49% del máx. (Medio-bajo)';
         }
         return { cls, pctOfMax, percentile, tierLabel };
     },
@@ -3747,7 +3809,7 @@ Object.assign(ui, {
         if (!co) return;
         const cleanDept = (dept || '').trim().split(/\s+/)[0].toUpperCase();
         const normalizedDept = cleanDept === 'OPERACIONES' ? 'OPERACIONES_IA' : cleanDept;
-        const validDepts = ['CEO', 'FINANZAS', 'TECNICO', 'OPERACIONES_IA', 'MARKETING'];
+        const validDepts = ['CEO', 'FINANZAS', 'TECNICO', 'OPERACIONES_IA', 'MARKETING', 'AUXILIAR'];
         const targetRole = validDepts.includes(normalizedDept) ? normalizedDept : 'CEO';
 
         if (!confirmed && typeof this.confirmAction === 'function') {
@@ -3806,12 +3868,7 @@ Object.assign(ui, {
 
     renderAdminCatalog() {
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
-        const activeCatalogFilter = this.currentClassFilter || 'ALL';
-        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(p => {
-            if (!p) return false;
-            const reqCo = state.data.companies?.[p.company || p.coId];
-            return this.matchesClassFilter(reqCo, activeCatalogFilter);
-        });
+        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(Boolean);
         const pendingCustomItemsHtml = pendingCustomList.map(p => {
                 const coP = state.data.companies?.[p.company || p.coId];
                 return `
@@ -3849,7 +3906,7 @@ Object.assign(ui, {
             <div class="space-y-3">
                 ${pendingCustomItemsHtml}
             </div>
-            ${this._renderSpecialItemsHistoryDetails(activeCatalogFilter)}
+            ${this._renderSpecialItemsHistoryDetails('ALL')}
         </div>` : `
         <details class="terminal-border bg-mars-card/80 border border-slate-800 mb-6 rounded">
             <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-blue-400 select-none">
@@ -3858,7 +3915,7 @@ Object.assign(ui, {
             </summary>
             <div class="p-4 pt-1 border-t border-slate-800/80">
                 <p class="text-slate-300 text-xs italic">Nada pendiente.</p>
-                ${this._renderSpecialItemsHistoryDetails(activeCatalogFilter)}
+                ${this._renderSpecialItemsHistoryDetails('ALL')}
             </div>
         </details>`;
 
@@ -4850,7 +4907,7 @@ Object.assign(ui, {
             try {
                 const ok = await state.updatePin(coId, role, clean);
                 if (ok) {
-                    this.notify(`✅ PIN de ${role} (${co.name}) actualizado a ${clean} y sincronizado en el servidor.`, "success");
+                    this.notify(`✅ PIN de ${role} (${co.name}) actualizado y sincronizado en el servidor.`, "success");
                 } else {
                     this.notify(`❌ No se pudo guardar el PIN de ${role} (${co.name}) en el servidor. Cambio revertido.`, "error");
                 }

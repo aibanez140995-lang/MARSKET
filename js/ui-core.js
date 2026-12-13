@@ -1971,14 +1971,17 @@ const ui = {
                 const modalOverlay = document.getElementById('modal-overlay');
                 const onboardingOverlay = document.getElementById('onboarding-overlay');
                 const drawerOverlay = document.getElementById('hud-drawer-overlay');
+                const rubricOverlay = document.getElementById('rubric-grader-overlay');
                 const isModalOpen = modalOverlay && !modalOverlay.classList.contains('hidden');
                 const isOnboardingOpen = onboardingOverlay && !onboardingOverlay.classList.contains('hidden');
                 const isDrawerOpen = drawerOverlay && !drawerOverlay.classList.contains('hidden');
+                const isRubricOpen = rubricOverlay && !rubricOverlay.classList.contains('hidden');
 
                 if (e.key === 'Escape') {
                     if (isDrawerOpen) { e.preventDefault(); this.closeDrawer(); return; }
                     if (isModalOpen) { e.preventDefault(); this.closeModal(); return; }
                     if (isOnboardingOpen) { e.preventDefault(); this.closeOnboarding(); return; }
+                    if (isRubricOpen && typeof this.closeRubricGrader === 'function') { e.preventDefault(); this.closeRubricGrader(); return; }
                 }
 
                 if (e.key === 'Tab' && (isModalOpen || isOnboardingOpen || isDrawerOpen)) {
@@ -2441,7 +2444,7 @@ const ui = {
                         <span class="text-[10px] bg-black text-mars-green border border-mars-green/40 px-2 py-0.5 font-bold uppercase">v${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '2.0.02'} OFICIAL</span>
                     </div>
                     <p class="text-white text-xs font-semibold leading-relaxed mb-3">
-                        Supervisar el aprendizaje competencial de las 6 materias LOMLOE, evaluar los <strong>22 entregables oficiales</strong> en Google Drive mediante rúbricas ponderadas (0-10), arbitrar trámites aduaneros y coordinar las startups del consorcio.
+                        Supervisar el aprendizaje competencial de las 6 materias LOMLOE, evaluar los <strong>24 entregables oficiales</strong> en Google Drive mediante rúbricas ponderadas (0-10), arbitrar trámites aduaneros y coordinar las startups del consorcio.
                     </p>
 
                     <!-- Bloque Checklist de Aula en 3 Minutos -->
@@ -2466,11 +2469,11 @@ const ui = {
                     </div>
                 </div>
 
-                <!-- 2. Matriz Oficial de Evaluación por Asignaturas (22 Entregables y 100% Ponderado) -->
+                <!-- 2. Matriz Oficial de Evaluación por Asignaturas (24 Entregables y 100% Ponderado) -->
                 <div class="bg-slate-950 border border-slate-800 p-3.5">
                     <div class="flex justify-between items-center mb-2 flex-wrap gap-1">
                         <p class="text-mars-cyan font-bold uppercase text-xs flex items-center gap-1.5">
-                            <span>📁 Matriz Oficial de Evaluación por Asignatura (22 Entregables):</span>
+                            <span>📁 Matriz Oficial de Evaluación por Asignatura (24 Entregables):</span>
                         </p>
                         <span class="text-[10px] text-slate-400 font-mono">100% ACTA GENERAL LOMLOE</span>
                     </div>
@@ -2595,7 +2598,7 @@ const ui = {
                             <strong class="text-amber-400 uppercase block mb-1">4. Funciones de Coordinación y TIC (Modo TIC):</strong>
                             <ul class="space-y-1 text-slate-300 pl-2">
                                 <li>• <strong>Llavero Maestro:</strong> Genera PINs de acceso para los alumnos e imprime tarjetas en PDF A4.</li>
-                                <li>• <strong>Cronograma Maestro:</strong> Abre o bloquea fechas límite para los 22 entregables y responde sugerencias del alumnado.</li>
+                                <li>• <strong>Cronograma Maestro:</strong> Abre o bloquea fechas límite para los 24 entregables y responde sugerencias del alumnado.</li>
                                 <li>• <strong>Catálogo Oficial Imprimible:</strong> Descarga el catálogo limpio en PDF A4 o CSV sin piezas especiales de I+D.</li>
                                 <li>• <strong>Crónicas Nano Banana 3:</strong> Publica noticias con texto enriquecido y portadas de IA.</li>
                                 <li>• <strong>Copias Cloud CDMON:</strong> Descarga snapshots JSON de seguridad o fuerza sincronización en la nube.</li>

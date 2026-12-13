@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.12) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.13) ---
 
-const APP_VERSION = "2.1.12";
+const APP_VERSION = "2.1.13";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1163,7 +1163,7 @@ const PROJECT_PHASES_DEF = Object.freeze({
     }
 });
 
-// Definición Maestra Oficial de los 22 Entregables Curriculares en Google Drive
+// Definición Maestra Oficial de los 24 Entregables Curriculares en Google Drive
 const DELIVERABLES_DEF = [
     // Física y Química (3)
     {
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.13",
+      date: "2026-12-13",
+      title: "Visor Docente Mejorado, Búsqueda Rápida de Startups y Llavero Seguro",
+      highlights: [
+        { type: "VISOR Y EVALUACIÓN", text: "El visor split-screen incluye subsanaciones reenviadas (manteniendo visibles las empresas sin entregar para calificar tras el cierre), cierra con Escape, actualiza al instante el contador y el PDF de nota, y muestra el suelo real de materiales en FyQ." },
+        { type: "CLAUSTRO Y ÓRBITA.", text: "Consulta rápida con lupa para saltar en 1 clic a cualquier startup; LYE accede directo a la Bitácora IA y puede anular fichas con motivo y aviso; LEN puede abrir y editar sus borradores en Órbita.; AESA reconoce el enlace abierto automáticamente; y BIO consulta el Acta sin botones muertos." },
+        { type: "COORDINACIÓN Y LLAVERO", text: "Confirmación antes de regenerar códigos, PINs, cerrar contratos o abrir/bloquear fases de golpe; los avisos ya no muestran PINs en pantalla; buscador del Llavero compatible con códigos; interruptores de módulos movidos a Configuración; y validación de fechas en el Cronograma." }
+      ]
+    },
     {
       version: "2.1.12",
       date: "2026-12-13",

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.12
+// Versión: v2.1.13
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -12007,12 +12007,15 @@ try {
                     exit;
                 }
                 $pId = trim((string)($inner['promptId'] ?? $inner['id'] ?? ''));
+                $invReason = mb_substr(trim((string)($inner['reason'] ?? '')), 0, 200);
+                if ($invReason === '') $invReason = 'Anulada por el profesorado tras auditoría.';
                 $co['aiPrompts'] = is_array($co['aiPrompts'] ?? null) ? $co['aiPrompts'] : [];
                 $foundPrompt = false;
                 foreach ($co['aiPrompts'] as &$pRef) {
                     if (is_array($pRef) && (string)($pRef['id'] ?? '') === $pId) {
                         $pRef['status'] = 'ANULADO_DOCENTE';
                         $pRef['invalidatedBy'] = (string)($auth['role'] ?? 'DOCENTE');
+                        $pRef['invalidatedReason'] = $invReason;
                         $pRef['invalidatedAt'] = $now;
                         $pRef['updatedAt'] = $now;
                         $foundPrompt = true;
@@ -12026,6 +12029,9 @@ try {
                     echo json_encode(['error' => 'AI_PROMPT_NOT_FOUND']);
                     exit;
                 }
+                $aiNotifMsg = "🚫 Ficha de Bitácora IA anulada por el profesorado (" . $invReason . "). No computa en contratos ni medallas.";
+                pushCompanyNotificationServer($co, 'OPERACIONES_IA', $aiNotifMsg, 'warning', $now, ['view' => 'ai_log']);
+                pushCompanyNotificationServer($co, 'CEO', $aiNotifMsg, 'warning', $now, ['view' => 'ai_log']);
                 break;
 
             case 'ISSUE_SANCTION':

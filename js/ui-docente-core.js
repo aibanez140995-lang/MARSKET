@@ -306,8 +306,71 @@ Object.assign(ui, {
         this.telemetryClassFilter = coClass;
         this.adminGamifClassFilter = (coClass === 'ALL' ? 'PROMO' : coClass);
         this._snapshotSelectedClass = coClass;
+        this.teacherEvalSubView = 'CARDS';
         this.evalSelectedCo = cid;
         this.render();
+    },
+
+    modalQuickCompanyLookup() {
+        if (!state.user || !state.user.admin) return;
+        const companies = state.data?.companies || {};
+        const showTestByDefault = (this.currentClassFilter === 'TEST');
+        const entries = Object.entries(companies)
+            .filter(([, co]) => Boolean(co))
+            .sort((a, b) => {
+                const ca = a[1], cb = b[1];
+                const cmp = String(ca.classGroup || 'A').localeCompare(String(cb.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca.name || a[0]).localeCompare(String(cb.name || b[0]));
+            });
+
+        const rowsHtml = entries.map(([cid, co]) => {
+            const isTest = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST');
+            const coCode = (typeof state.getCompanyCode === 'function' ? state.getCompanyCode(co) : '') || cid;
+            const bal = Number(co.balance ?? 0);
+            const hay = `${co.name || ''} ${co.classGroup || 'A'} ${coCode} ${cid}`.toLowerCase();
+            return `
+            <div data-quick-co="${this.escapeAttr(hay)}" data-is-test="${isTest ? '1' : '0'}" class="${isTest && !showTestByDefault ? 'hidden ' : ''}p-3 bg-slate-900/90 border border-slate-800 hover:border-mars-cyan/60 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-orbitron font-bold text-xs text-white uppercase">${this.escapeHTML(co.name || cid)}</span>
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-mars-cyan rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                        <span class="text-[10px] font-mono text-slate-400">${this.escapeHTML(coCode)}</span>
+                    </div>
+                    <span class="text-[11px] font-mono ${bal <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">📝 Evaluar</button>
+                    <button type="button" onclick="ui.closeModal(); ui.modalInspectContractEvidences('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-[11px] rounded">🔎 Evidencias / IA</button>
+                    <button type="button" onclick="ui.closeModal(); ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true);" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-[11px] rounded">🃏 Carta</button>
+                </div>
+            </div>`;
+        }).join('') || '<p class="text-xs text-slate-400 italic py-4 text-center">No hay startups registradas.</p>';
+
+        const bodyHtml = `
+        <div class="space-y-3">
+            <p class="text-xs text-slate-300 font-sans">Salta directamente a la evaluación, evidencias IA o carta de cualquier startup sin perder tiempo buscando en tablas.</p>
+            <input type="search" id="teacher-quick-lookup-input" oninput="ui.filterQuickCompanyLookup(this.value)" placeholder="🔍 Nombre, clase (A-F) o código..." class="min-h-[44px] w-full bg-black border border-mars-cyan/60 px-3 py-2 text-sm text-white font-mono outline-none focus:border-mars-cyan rounded">
+            <div id="teacher-quick-lookup-list" class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+                ${rowsHtml}
+            </div>
+        </div>`;
+
+        this.showModal('🔍 Consulta Rápida de Startup', bodyHtml, `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase rounded">Cerrar</button>`);
+        setTimeout(() => {
+            const inp = document.getElementById('teacher-quick-lookup-input');
+            if (inp) inp.focus();
+        }, 40);
+    },
+
+    filterQuickCompanyLookup(query) {
+        const needle = String(query || '').trim().toLowerCase();
+        const showTest = needle.includes('test') || this.currentClassFilter === 'TEST';
+        document.querySelectorAll('#teacher-quick-lookup-list [data-quick-co]').forEach(row => {
+            const hay = (row.getAttribute('data-quick-co') || '').toLowerCase();
+            const isTest = row.getAttribute('data-is-test') === '1';
+            const match = (!needle || hay.includes(needle)) && (!isTest || showTest);
+            row.classList.toggle('hidden', !match);
+        });
     },
 
     viewAdmin(el) {
@@ -453,6 +516,9 @@ Object.assign(ui, {
                     <span>🕊️ Avisos de Participación</span>
                     ${pendingHrAll > 0 ? `<span class="${currentTab === 'hr' ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-magenta text-white'} px-2 py-0.5 text-xs font-black rounded-full shrink-0">${pendingHrAll}</span>` : ''}
                 </button>
+                <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] lg:min-h-[38px] px-3 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center justify-center gap-1.5 ml-auto">
+                    <span>🔍 Buscar Startup</span>
+                </button>
             </div>
             `;
         } else {
@@ -494,7 +560,7 @@ Object.assign(ui, {
                     tabs: [
                         { id: 'settings', label: '⏳ Fases, Plazos y Contratos', activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]', badge: '' },
                         { id: 'catalog', label: '🛒 Catálogo B2C y Brent', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingCustomCount > 0 ? `<span class="${currentTab === 'catalog' ? 'bg-black text-blue-300 border border-black/40' : 'bg-blue-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : '' },
-                        { id: 'inbox', label: '🎛️ Módulos y Buzón', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="${currentTab === 'inbox' ? 'bg-black text-amber-300' : 'bg-mars-yellow text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
+                        { id: 'inbox', label: '💡 Buzón de Consultas', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="${currentTab === 'inbox' ? 'bg-black text-amber-300' : 'bg-mars-yellow text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
                         { id: 'backups', label: '💾 Copias de Seguridad', activeCls: 'bg-blue-500 text-white border-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.3)]', badge: '' }
                     ]
                 }
@@ -540,6 +606,9 @@ Object.assign(ui, {
                         ${t.badge || ''}
                     </button>`;
                 }).join('')}
+                <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] px-3 sm:px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center gap-1.5 ml-auto">
+                    <span>🔍 Buscar Startup</span>
+                </button>
             </div>`;
         }
 
@@ -1075,14 +1144,14 @@ Object.assign(ui, {
         <details class="terminal-border bg-mars-card border-t-4 border-t-red-600 mt-6 shadow-[0_0_20px_rgba(255,0,0,0.15)]">
             <summary class="cursor-pointer p-4 sm:p-5 flex justify-between items-center flex-wrap gap-2 hover:bg-red-950/30 transition-colors select-none">
                 <div>
-                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">⚠️ ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 22 Entregables)</h3>
+                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">⚠️ ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 24 Entregables)</h3>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Inicialización limpia de toda la simulación para un nuevo arranque oficial del curso.</p>
                 </div>
                 <span class="bg-red-950/80 border border-red-500 text-red-400 px-3 py-1 text-xs font-black uppercase">ACCIÓN DESTRUCTIVA PROTEGIDA</span>
             </summary>
             <div class="p-6 pt-2 border-t border-red-900/50">
                 <p class="text-xs text-slate-200 mb-4 leading-relaxed">
-                    Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 22 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
+                    Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 24 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
                 </p>
                 <div class="bg-red-950/40 border border-red-600/40 p-4 mb-4 text-xs font-mono text-red-300 space-y-1">
                     <p>⚠️ Requiere clave de autorización docente maestra y confirmación doble.</p>
@@ -1409,7 +1478,7 @@ Object.assign(ui, {
                                 ${(() => {
                                     const safeLicHref = (lic.driveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(lic.driveUrl) : '';
                                     return safeLicHref ? `
-                                        <a href="${safeLicHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                        <a href="${safeLicHref}" target="_blank" rel="noopener noreferrer" onclick="if (ui.markDocOpened) ui.markDocOpened('${this.escapeJsArg(lic.driveUrl)}');" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
                                             <span>📄 Abrir Solicitud Oficial DOC_14 en Google Docs ↗</span>
                                         </a>
                                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}
@@ -1451,7 +1520,7 @@ Object.assign(ui, {
 
     buildAesaLicenseHtml(coId) {
         const co = state.data?.companies?.[coId];
-        if (!co || !co.launchLicense || co.launchLicense.status !== 'APROBADA') return '';
+        if (!co || !co.launchLicense || !['APROBADA', 'APROBADA_DOCENTE'].includes(String(co.launchLicense.status || '').toUpperCase())) return '';
         const lic = co.launchLicense;
         const clsClean = String(co.classGroup || 'A').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'A';
         const idSuffix = String(coId || '001').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase().padStart(3, '0');

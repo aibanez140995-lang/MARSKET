@@ -482,16 +482,23 @@ Object.assign(ui, {
             </div>`;
         } else {
             const wPct = Math.round((weights[activeSubject] || 0) * 100);
-            const subView = this.teacherEvalSubView || 'CARDS';
+            const isBioOnly = (activeSubject === 'BIO');
+            if (isBioOnly && (this.teacherEvalSubView || 'CARDS') !== 'ACTA') {
+                this.teacherEvalSubView = 'ACTA';
+            }
+            const subView = isBioOnly ? 'ACTA' : (this.teacherEvalSubView || 'CARDS');
             adminHtml += `
-            <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> <span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span></h3>
+            <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> ${isBioOnly ? '<span class="text-slate-400 text-xs ml-1.5">(Consulta Acta · Sin materia evaluadora)</span>' : `<span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span>`}</h3>
             <div class="flex flex-wrap gap-2 items-center">
+                ${isBioOnly ? `
+                <button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>
+                ` : `
                 <div class="flex border border-slate-700 bg-black p-0.5 rounded">
                     <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
                     <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
                     <button type="button" onclick="ui.teacherEvalSubView='ACTA'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'ACTA' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📊 Acta General (100%)</button>
                 </div>
-                <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>
+                <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>`}
             </div>`;
         }
         adminHtml += `</div>`;
@@ -600,8 +607,8 @@ Object.assign(ui, {
         } else if(isCoord && this.coordEvalView === 'ARCHIVE') {
             const docCols = [
                 { key: 'preliminaryReport', label: 'FYQ 1: Prelim' },
-                { key: 'technicalReport', label: 'FYQ 2: Inf. Técnico' },
-                { key: 'hoja_taller_fyq', label: 'FYQ 3: Hoja Taller' },
+                { key: 'hoja_taller_fyq', label: 'FYQ 2: Hoja Taller' },
+                { key: 'technicalReport', label: 'FYQ 3: Inf. Técnico' },
                 { key: 'flightDiary_f2', label: 'FYQ 5A: Diario F2' },
                 { key: 'flightDiary_f3', label: 'FYQ 5B: Diario F3' },
                 { key: 'brandIdentity_dec', label: 'LYE 1A: Marca Dic' },
@@ -665,7 +672,7 @@ Object.assign(ui, {
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
                         <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
                             <tr>
-                                <th class="py-3 px-2 sticky left-0 bg-slate-900 z-10 border-r border-mars-border">Empresa</th>
+                                <th class="py-3 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Empresa</th>
                                 <th class="py-3 px-2 text-center">Progreso</th>
                                 ${docCols.map(col => `<th class="py-3 px-2 text-center"><div class="flex flex-col items-center gap-1"><span>${col.label}</span><button type="button" onclick="ui.exportClassDeliverableSnapshotPDF('${this.escapeJsArg(col.key)}')" title="Sacar Foto PDF de ${this.escapeAttr(col.label)}" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 py-0.5 text-[10px] bg-slate-950 border border-mars-cyan/40 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-mono font-bold">📸 Foto</button></div></th>`).join('')}
                                 <th class="py-3 px-2 text-center">IA Prompts</th>
@@ -723,7 +730,7 @@ Object.assign(ui, {
                                             badgeTxt = '⚡ Plazo';
                                         } else if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
                                             badgeCls = 'bg-red-950/60 text-red-300 border border-red-500/60 hover:bg-red-500 hover:text-white';
-                                            badgeTxt = '↩ Subsanar';
+                                            badgeTxt = '↩️ En subsanación';
                                         } else if (st === 'EN_TALLER_OPERARIO') {
                                             badgeCls = 'bg-blue-950/60 text-blue-300 border border-blue-500/60 hover:bg-blue-400 hover:text-black';
                                             badgeTxt = '⚙️ Taller';
@@ -863,8 +870,15 @@ Object.assign(ui, {
                         const verifiedF2 = co.flightTests.filter(x => x && x.verified && String(x.phase || 'II').toUpperCase() === 'II').length;
                         const verifiedF3 = co.flightTests.filter(x => x && x.verified && String(x.phase || 'II').toUpperCase() === 'III').length;
                         evidenceHtml += `<div class="mt-4 bg-black p-3 border border-slate-800"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><span class="text-mars-yellow text-xs font-bold uppercase">Ensayos en Banco de Pruebas:</span><span class="text-[11px] font-mono text-slate-300">Verificados: <strong class="text-mars-cyan">F2 ${verifiedF2}/10</strong> · <strong class="text-indigo-300">F3 ${verifiedF3}/6</strong></span></div><div class="text-xs space-y-2 max-h-64 overflow-y-auto">`;
+                        const bomCostFyq = (typeof state !== 'undefined' && typeof state.calculateBomCost === 'function')
+                            ? state.calculateBomCost(co)
+                            : 0;
                         co.flightTests.forEach(f => {
                             const h_mm = (f.verified && f.heightVerifiedMm != null) ? Number(f.heightVerifiedMm) : (f.heightMm !== undefined ? f.heightMm : (f.heightM * 1000));
+                            const cDecl = !isNaN(Number(f.costEurV)) ? Number(f.costEurV) : 0;
+                            const verCost = Number(f.costVerifiedEurV) || 0;
+                            const cEff = f.verified ? (verCost > 0 ? verCost : Math.max(cDecl, bomCostFyq)) : Math.max(cDecl, bomCostFyq);
+                            const eShow = cEff > 0 ? (h_mm / cEff) : (Number(f.efficiency) || 0);
                             const vUrl = typeof f.videoUrl === 'string' ? f.videoUrl.trim() : '';
                             const hasValidVideo = vUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(vUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(vUrl)) && !/\/copy(\?|#|$)/i.test(vUrl);
                             const isVer = Boolean(f.verified);
@@ -879,7 +893,7 @@ Object.assign(ui, {
                             const trigBtnHtml = (isVer && hasValidVideo && trigOk && !f.trigValidated)
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', true, true)" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-indigo-400/60 bg-indigo-950/60 text-indigo-200 hover:bg-indigo-400 hover:text-black shrink-0">📐 Validar Trig.</button>`
                                 : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-indigo-950/60 border border-indigo-400/50 text-indigo-300 rounded">📐 Trig. OK</span>` : '');
-                            evidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${f.costEurV}€v | E: <strong class="text-mars-yellow">${Number(f.efficiency).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-indigo-950/60 border-indigo-400/40 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
+                            evidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${cEff.toFixed(2)}€v${cDecl < bomCostFyq ? ` <span class="text-[10px] text-amber-300">(Decl: ${cDecl.toFixed(2)})</span>` : ''} | E: <strong class="text-mars-yellow">${Number(eShow).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-indigo-950/60 border-indigo-400/40 text-indigo-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
                         });
                         evidenceHtml += `</div></div>`;
                     }
@@ -896,6 +910,18 @@ Object.assign(ui, {
                     evidenceHtml += this.renderDocBadge('4A. Diario Decisiones e IA (Diciembre)', docs.decisionDiary_dec, false, this.evalSelectedCo, 'decisionDiary_dec');
                     evidenceHtml += this.renderDocBadge('4B. Diario Decisiones e IA (Abril)', docs.decisionDiary_apr, false, this.evalSelectedCo, 'decisionDiary_apr');
                     evidenceHtml += `<div class="mt-4"><span class="text-mars-yellow text-xs font-bold uppercase">Manifiesto / Propuesta de Valor:</span><p class="text-xs text-slate-200 italic mt-1 bg-black p-3 border border-slate-800 leading-relaxed max-h-28 overflow-y-auto break-words">"${this.escapeHTML(co.valueProposition || 'No redactada todavía.')}"</p></div>`;
+                    const lyeAiPrompts = Array.isArray(co.aiPrompts) ? co.aiPrompts : [];
+                    const lyeAiOk = lyeAiPrompts.filter(p => p && (p.status || 'APROBADO') === 'APROBADO').length;
+                    evidenceHtml += `
+                    <div class="mt-4 bg-slate-950 border border-cyan-500/40 p-3 rounded space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-mars-cyan uppercase">🤖 Bitácora IA (DOC_4)</span>
+                            <span class="text-[11px] font-mono text-slate-300">${lyeAiOk} válidas / ${lyeAiPrompts.length} reg.</span>
+                        </div>
+                        <button type="button" onclick="ui.modalInspectContractEvidences('${this.escapeJsArg(this.evalSelectedCo)}')" class="min-h-[44px] w-full px-3 py-2 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded transition-colors">
+                            🔎 Auditar / Anular Fichas IA (${lyeAiPrompts.length})
+                        </button>
+                    </div>`;
                 } else if (activeSubject === 'LEN') {
                     evidenceHtml += this.renderDocBadge('1. Dossier para Inversores (Argumentativo) (40% LEN)', docs.investorDossier, false, this.evalSelectedCo, 'investorDossier');
                     evidenceHtml += this.renderPressReleasesBadge(co, this.evalSelectedCo);
@@ -969,7 +995,11 @@ Object.assign(ui, {
                                             ${!isPrReturned ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(this.evalSelectedCo)}', '${ph}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-600 hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
                                         </div>`;
                                     }
-                                    const dObj = docs[mapKey];
+                                    const lenPrFallbackPh = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' }[mapKey];
+                                    const dObjRaw = docs[mapKey];
+                                    const dUrlRaw = typeof dObjRaw === 'string' ? dObjRaw : (dObjRaw?.driveUrl || dObjRaw?.url || '');
+                                    const prFb = (!dUrlRaw && lenPrFallbackPh) ? co.pressReleases?.[lenPrFallbackPh] : null;
+                                    const dObj = dUrlRaw ? dObjRaw : (prFb && prFb.driveUrl ? { driveUrl: prFb.driveUrl, status: (prFb.status === 'RETURNED' || prFb.status === 'RETURNED_BY_TEACHER') ? 'DELIVERED_TO_TEACHER' : 'DELIVERED_TO_TEACHER', returnByTeacher: (prFb.status === 'RETURNED' || prFb.status === 'RETURNED_BY_TEACHER'), resubmittedAfterTeacherReturn: Boolean(prFb.resubmittedAfterTeacherReturn), wasTeacherReturned: Boolean(prFb.wasTeacherReturned) } : dObjRaw);
                                     const dUrl = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
                                     const validUrl = dUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(dUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(dUrl));
                                     if (!validUrl) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ Sin entrega en Drive</span>${critRubricBtn}</div>`;
@@ -1050,7 +1080,17 @@ Object.assign(ui, {
                                 <div class="flex flex-col">
                                     <div class="terminal-border border-dashed p-4 text-center mb-3 flex-grow bg-black flex flex-col justify-center">
                                         <p class="text-xs text-slate-300 uppercase font-bold mb-1 tracking-widest">Nota Materia (${this.escapeHTML(activeSubject)})</p>
-                                        <p id="realtime-grade" class="text-5xl font-orbitron text-mars-green tracking-tighter">${pastGrade.final !== undefined && pastGrade.final !== null ? Number(pastGrade.final).toFixed(2) : '0.00'}</p>
+                                        <p id="realtime-grade" class="text-5xl font-orbitron text-mars-green tracking-tighter">${(() => {
+                                            if (activeEvalDraft && activeEvalDraft.scores) {
+                                                const crits = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[activeSubject]?.criteria) || [];
+                                                const sum = crits.reduce((acc, cr) => {
+                                                    const v = activeEvalDraft.scores[cr.id];
+                                                    return (v !== undefined && v !== null && !isNaN(Number(v))) ? acc + Number(v) * Number(cr.weight || 0) : acc;
+                                                }, 0);
+                                                return sum.toFixed(2);
+                                            }
+                                            return (pastGrade.final !== undefined && pastGrade.final !== null) ? Number(pastGrade.final).toFixed(2) : '0.00';
+                                        })()}</p>
                                         <p id="realtime-grade-pct" class="text-[11px] text-slate-400 font-mono mt-1">${activeEvalDraft ? '✏️ Cambios sin guardar' : (pastGrade.final !== undefined && pastGrade.final !== null ? '(Nota Registrada)' : '(0% Evaluado)')}</p>
                                     </div>
                                     <div class="flex flex-col gap-2">
@@ -1142,7 +1182,7 @@ Object.assign(ui, {
                 <div class="bg-black/40 border border-slate-800/80 border-dashed p-2 rounded flex flex-wrap justify-between items-center gap-1.5 text-xs text-slate-400">
                     <span class="flex items-center gap-1.5 min-w-0">
                         <span class="text-[10px] font-mono bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded shrink-0">FASE ${ph}</span>
-                        <span class="truncate">Nota de Prensa (DOC_15)</span>
+                        <span class="truncate">${({ I: 'Nota de prensa', II: 'Anuncio publicitario', III: 'Reportaje', IV: 'Noticia' }[ph] || 'Nota de Prensa')}</span>
                     </span>
                     <span class="text-[10px] text-amber-400/80 font-mono shrink-0">[PENDIENTE CIERRE FASE ${ph}]</span>
                 </div>`;
@@ -1735,10 +1775,23 @@ Object.assign(ui, {
                 let returned = false;
                 let ceoPending = false;
                 let autoEscalated = false;
-                if (col.key.startsWith('PR:')) {
-                    const pr = co.pressReleases?.[col.key.slice(3)];
-                    rawUrl = pr?.driveUrl || '';
-                    returned = (pr?.status === 'RETURNED' || pr?.status === 'RETURNED_BY_TEACHER');
+                if (col.key.startsWith('PR:') || ['lenPressRelease', 'lenAd', 'lenReportage', 'lenNews'].includes(col.key)) {
+                    const prPh = col.key.startsWith('PR:')
+                        ? col.key.slice(3)
+                        : ({ lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' }[col.key]);
+                    const d = co.deliverables?.[col.key];
+                    const dUrl = typeof d === 'string' ? d : (d?.driveUrl || d?.url || '');
+                    const pr = co.pressReleases?.[prPh];
+                    if (dUrl) {
+                        rawUrl = dUrl;
+                        returned = Boolean(typeof d === 'object' && d?.returnByTeacher);
+                        const st = typeof d === 'object' ? (d?.status || '') : '';
+                        ceoPending = st === 'SUBMITTED_TO_CEO' || st === 'PENDIENTE_CEO' || st === 'EN_TALLER_OPERARIO' || st === 'PENDIENTE_REVISION_CEO' || st === 'DEVUELTO_A_TECNICO';
+                        autoEscalated = Boolean(typeof d === 'object' && d?.autoEscalatedByDeadline && st === 'DELIVERED_TO_TEACHER');
+                    } else {
+                        rawUrl = pr?.driveUrl || '';
+                        returned = (pr?.status === 'RETURNED' || pr?.status === 'RETURNED_BY_TEACHER');
+                    }
                 } else {
                     const d = co.deliverables?.[col.key];
                     rawUrl = typeof d === 'string' ? d : (d?.driveUrl || d?.url || '');
@@ -2338,7 +2391,7 @@ Object.assign(ui, {
                         🤝 Retos y Contratos Comerciales de Fase
                     </h3>
                     <p class="text-xs text-slate-300 mt-0.5">
-                        Retos voluntarios que firman los equipos para ganar o perder saldo (€v). <strong>Solo marca Cumplido / No cumplido si el reto corresponde a tu asignatura o Coordinación.</strong> Pulsa el nombre de un equipo para revisar sus pruebas.
+                        Retos voluntarios que firman los equipos para ganar o perder saldo (€v). <strong>Solo Coordinación puede resolver (Cumplido / No cumplido); el resto del claustro puede consultar pruebas y evidencias.</strong> Pulsa el nombre de un equipo para revisar sus pruebas.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
@@ -2671,8 +2724,17 @@ Object.assign(ui, {
         }
     },
 
-    async quickSetContractWindow(ph, mode, prefix = 'ctr') {
+    async quickSetContractWindow(ph, mode, prefix = 'ctr', skipConfirm = false) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (mode === 'close' && !skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🔒 Cerrar Ventana de Contratos',
+                `¿Cerrar ahora la ventana global de Contratos de la Fase ${ph} para todos los CEOs?`,
+                () => this.quickSetContractWindow(ph, 'close', prefix, true),
+                'Sí, Cerrar Ahora',
+                true
+            );
+        }
         const now = Date.now();
         let openDate = '';
         let closeDate = '';
@@ -3519,17 +3581,26 @@ Object.assign(ui, {
             const safeAiHref = (this.sanitizeDriveUrl && rawUrl)
                 ? this.sanitizeDriveUrl(rawUrl)
                 : ((rawUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(rawUrl)) ? encodeURI(rawUrl).replace(/"/g, '&quot;') : '');
-            const isVoid = p.status === 'ANULADO_DOCENTE';
+            const stUpper = String(p.status || 'APROBADO').toUpperCase();
+            const isLockedStatus = ['ANULADO_DOCENTE', 'RECHAZADO', 'ARCHIVADO_SUBSANADO'].includes(stUpper);
+            const aiBadgeCls = stUpper === 'APROBADO'
+                ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                : (stUpper === 'PENDIENTE'
+                    ? 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                    : (stUpper === 'ARCHIVADO_SUBSANADO'
+                        ? 'bg-slate-900 border-slate-700 text-slate-400'
+                        : 'bg-rose-950/60 border-rose-500/50 text-rose-300'));
             return `
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-slate-800/80 last:border-0 text-xs">
                 <div class="min-w-0">
-                    <span class="px-1.5 py-0.5 text-[10px] font-mono rounded border ${isVoid ? 'bg-rose-950/60 border-rose-500/50 text-rose-300' : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'}">${this.escapeHTML(p.status || 'APROBADO')}</span>
+                    <span class="px-1.5 py-0.5 text-[10px] font-mono rounded border ${aiBadgeCls}">${this.escapeHTML(stUpper)}</span>
                     <strong class="text-white ml-1">${this.escapeHTML(p.role || 'TEAM')}</strong>
                     <span class="text-slate-400 font-mono ml-1">· ${this.escapeHTML(p.tool || 'IA')} (F${this.escapeHTML(String(p.phase || 'II'))}) · ${this.escapeHTML(p.date || '')}</span>
+                    ${p.invalidatedReason ? `<span class="block text-[11px] text-rose-300 font-sans mt-0.5">Motivo: ${this.escapeHTML(p.invalidatedReason)}</span>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${safeAiHref ? `<a href="${safeAiHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 text-cyan-300 rounded font-mono text-[11px]">Drive ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(rawUrl, true) : ''}` : ''}
-                    ${(!isVoid && canInvalidateAiEv) ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(p.id || ''))}', '${this.escapeJsArg(targetPhase)}')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase text-[10px] rounded">🚫 Anular</button>` : ''}
+                    ${(!isLockedStatus && canInvalidateAiEv) ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(p.id || ''))}', '${this.escapeJsArg(targetPhase)}')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase text-[10px] rounded">🚫 Anular</button>` : ''}
                 </div>
             </div>`;
         }).join('') || `<p class="text-xs text-slate-400 italic py-2">Sin registros de Bitácora IA.</p>`;
@@ -4064,6 +4135,7 @@ Object.assign(ui, {
             });
         }
 
+        const wasAlreadyOpen = Boolean(this._rubricGraderState);
         const firstItemId = rubric?.items?.[0]?.id || null;
         this._rubricGraderState = {
             cid,
@@ -4078,6 +4150,9 @@ Object.assign(ui, {
         };
 
         state.pausePolling = true;
+        if (!wasAlreadyOpen && typeof this.pushLayer === 'function') {
+            this.pushLayer('rubric_grader', (skipHist) => this.closeRubricGrader(skipHist));
+        }
         this.renderRubricGraderOverlay();
 
         // Si la ventana acoplada ya estaba abierta, actualizarla automáticamente al cambiar de empresa
@@ -4092,7 +4167,7 @@ Object.assign(ui, {
         }
     },
 
-    closeRubricGrader() {
+    closeRubricGrader(skipHistory = false) {
         const overlay = document.getElementById('rubric-grader-overlay');
         if (overlay) {
             overlay.classList.add('hidden');
@@ -4101,6 +4176,9 @@ Object.assign(ui, {
         }
         this._rubricGraderState = null;
         state.pausePolling = false;
+        if (typeof this.closeLayer === 'function') {
+            this.closeLayer('rubric_grader', skipHistory);
+        }
         if (!state.isCloudOnline && typeof state.fetchFromCloud === 'function') {
             state.fetchFromCloud(true).catch(() => {});
         }
@@ -4318,8 +4396,22 @@ Object.assign(ui, {
 
         if (onlyPending) {
             const pendingCids = cids.filter(cid => {
-                const val = companies[cid]?.grades?.[st.subject]?.scores?.[st.critId];
-                return val === undefined || val === null || val === '';
+                const c = companies[cid];
+                const val = c?.grades?.[st.subject]?.scores?.[st.critId];
+                const hasScore = !(val === undefined || val === null || val === '');
+                if (!hasScore) return true;
+                // Incluir también subsanaciones reenviadas aunque ya tuvieran nota previa
+                if (typeof this._getCriterionDriveUrl === 'function') {
+                    const { docKey, isPressRelease, prPhase } = this._getCriterionDriveUrl(c, st.subject, st.critId);
+                    if (isPressRelease && prPhase) {
+                        const pr = c?.pressReleases?.[prPhase];
+                        if (pr && (pr.resubmittedAfterTeacherReturn || pr.wasTeacherReturned) && pr.status === 'PENDING_REVIEW') return true;
+                    } else if (docKey) {
+                        const d = c?.deliverables?.[docKey];
+                        if (d && typeof d === 'object' && !d.returnByTeacher && (d.resubmittedAfterTeacherReturn || d.wasTeacherReturned) && d.status === 'DELIVERED_TO_TEACHER') return true;
+                    }
+                }
+                return false;
             });
             if (pendingCids.length > 0) {
                 const curIdx = pendingCids.indexOf(st.cid);
@@ -4733,7 +4825,10 @@ Object.assign(ui, {
         const splitCls = showLeftPane ? (st.wideDoc ? 'mars-grader-split wide-doc' : 'mars-grader-split') : 'mars-grader-split single-pane';
         const rubricInnerWrapCls = showLeftPane ? '' : 'max-w-4xl mx-auto w-full';
         const hasSavedGraderScore = Boolean((co.grades?.[st.subject]?.scores?.[st.critId] !== undefined && co.grades?.[st.subject]?.scores?.[st.critId] !== '') || co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId]);
-        const docSig = `${st.cid}|${st.subject}|${st.critId}|${showLeftPane ? '1' : '0'}|${embedInfo.embedUrl || ''}|${embedInfo.openUrl || ''}`;
+        const isDocReturned = Boolean(docKey && (isPressRelease
+            ? (coGrader?.pressReleases?.[prPhase]?.status === 'RETURNED' || coGrader?.pressReleases?.[prPhase]?.status === 'RETURNED_BY_TEACHER')
+            : (typeof coGrader?.deliverables?.[docKey] === 'object' && coGrader.deliverables[docKey]?.returnByTeacher)));
+        const docSig = `${st.cid}|${st.subject}|${st.critId}|${showLeftPane ? '1' : '0'}|${isDocReturned ? '1' : '0'}|${embedInfo.embedUrl || ''}|${embedInfo.openUrl || ''}`;
         const rightBodyContentHtml = `
                         ${!hasDriveDoc && docKey ? `<div class="p-2.5 bg-slate-900 border border-slate-700 text-xs font-mono text-slate-400 rounded">⚪ Esta empresa no ha adjuntado documento Drive para este entregable.</div>` : ''}
                         <div class="px-2.5 py-1.5 bg-slate-900/80 border border-slate-800 rounded text-[11px] font-sans text-slate-300">
@@ -4756,6 +4851,14 @@ Object.assign(ui, {
                 if (liveSubEl) liveSubEl.textContent = subStr;
                 const liveTotalEl = document.getElementById('rubric-grader-live-total');
                 if (liveTotalEl) liveTotalEl.textContent = totalStr;
+                const doneCountEl = document.getElementById('rubric-grader-done-count');
+                if (doneCountEl) doneCountEl.textContent = `${evalDoneCount} / ${classCompanies.length} evaluadas`;
+                const pdfWrapEl = document.getElementById('rubric-grader-pdf-wrap');
+                if (pdfWrapEl) {
+                    pdfWrapEl.innerHTML = hasSavedGraderScore
+                        ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>`
+                        : '';
+                }
                 rightScroll.scrollTop = prevScroll;
                 return;
             }
@@ -4769,14 +4872,14 @@ Object.assign(ui, {
                         <span id="rubric-grader-title" class="font-orbitron font-black text-xs sm:text-sm text-white uppercase truncate max-w-full">🚀 ${this.escapeHTML(co.name)}</span>
                         <span class="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 bg-slate-800 text-mars-cyan border border-slate-700 rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
                         <span class="text-[10px] sm:text-[11px] font-mono text-amber-300 font-bold uppercase truncate max-w-full">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
-                        <span class="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 rounded">${evalDoneCount} / ${classCompanies.length} evaluadas</span>
+                        <span id="rubric-grader-done-count" class="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 rounded">${evalDoneCount} / ${classCompanies.length} evaluadas</span>
                     </div>
                     <button type="button" onclick="ui.closeRubricGrader()" class="shrink-0 min-h-[40px] px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-100 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 w-full">
                     <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
                     <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
-                    ${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}
+                    <span id="rubric-grader-pdf-wrap" class="inline-flex">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
                     <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
                     <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}' })" class="min-h-[36px] px-2.5 py-1 bg-rose-950/80 border border-rose-500/70 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
                 </div>

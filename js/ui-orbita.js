@@ -2129,6 +2129,7 @@ Object.assign(ui, {
         const reader = this.activeFullArticleReader;
         if (!reader) return '';
         const isCoord = this.isNewsCoordinator();
+        const isLenTeacher = String(state.user?.role || '').toUpperCase() === 'LEN';
         let title = '';
         let subtitle = '';
         let body = '';
@@ -2143,6 +2144,7 @@ Object.assign(ui, {
         let origin = 'REAL';
         let isDraft = false;
         let officialId = '';
+        let officialSection = '';
 
         if (reader.kind === 'official') {
             const art = (state.data.news || []).find(n => String(n.id) === String(reader.id));
@@ -2150,11 +2152,13 @@ Object.assign(ui, {
                 this.activeFullArticleReader = null;
                 return '';
             }
-            if (art.status === 'DRAFT' && !isCoord) {
+            const canEditDraft = isCoord || (isLenTeacher && art.section === 'marsket');
+            if (art.status === 'DRAFT' && !canEditDraft) {
                 this.activeFullArticleReader = null;
                 return '';
             }
             officialId = String(art.id);
+            officialSection = String(art.section || '');
             isDraft = art.status === 'DRAFT';
             origin = art.origin === 'SIMULATION' ? 'SIMULATION' : 'REAL';
             category = this.getLocalizedNewsField(art, 'category') || 'ÓRBITA.';
@@ -2269,10 +2273,11 @@ Object.assign(ui, {
                             </a>
                         ` : '';
                         })()}
-                        ${(isCoord && officialId) ? `
+                        ${((isCoord || (isLenTeacher && officialSection === 'marsket')) && officialId) ? `
                             <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(officialId)}')" class="min-h-[44px] px-4 py-2 border border-stone-500 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase">
                                 Corregir Artículo
-                            </button>
+                            </button>` : ''}
+                        ${(isCoord && officialId) ? `
                             <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(officialId)}')" class="min-h-[44px] px-4 py-2 border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase">
                                 Retirar
                             </button>
@@ -2758,7 +2763,7 @@ Object.assign(ui, {
                                 </div>
                                 <div class="flex items-center gap-1.5 mb-2 flex-wrap">
                                     ${originBadge}
-                                    ${isDraft ? `<span class="px-1.5 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[9px] font-mono font-bold uppercase">BORRADOR · ED. N.º ${art.editionNumber || 0}</span>` : ''}
+                                    ${isDraft ? `<span class="px-1.5 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[9px] font-mono font-bold uppercase">${art.editionNumber ? `BORRADOR · ED. N.º ${art.editionNumber}` : 'BORRADOR'}</span>` : ''}
                                 </div>
                                 <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
                                     ${this.escapeHTML(title)}
