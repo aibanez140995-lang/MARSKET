@@ -645,10 +645,9 @@ Object.assign(ui, {
                                     <span class="block text-xs text-slate-300 font-mono">${this.escapeHTML(offer.date || '--')}</span>
                                 </div>
                             </div>
-                            ${(offer.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(offer.driveUrl))
-                                ? `<div class="mb-2"><a href="${encodeURI(offer.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Informe Técnico de Excedentes en Docs ↗</span></a></div>`
-                                : ''
-                            }
+                            ${(() => { const safeOfferUrl = (offer.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(offer.driveUrl)) ? this.sanitizeDriveUrl(offer.driveUrl) : ''; return safeOfferUrl
+                                ? `<div class="mb-2"><a href="${safeOfferUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Informe Técnico de Excedentes en Docs ↗</span></a></div>`
+                                : ''; })()}
                             ${reasonBlock}
                             ${finB2BActions}
                         </div>`
@@ -697,10 +696,9 @@ Object.assign(ui, {
                             <p class="text-slate-200 italic mb-1 break-words"><strong class="text-mars-cyan">Campaña:</strong> "${this.escapeHTML(campTitle)}"</p>
                             ${(cst === 'DENEGADO' || cst === 'RECHAZADO') && camp.rejectReason ? `<p class="text-rose-300 font-sans text-xs bg-rose-950/30 border border-rose-500/40 p-2 rounded my-1.5"><strong>Motivo Finanzas:</strong> ${this.escapeHTML(camp.rejectReason)}</p>` : ''}
                             <div class="hidden sm:block mb-2">
-                                ${(camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl))
-                                    ? `<a href="${encodeURI(camp.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                                    : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
-                                }
+                                ${(() => { const safeCampUrl = (camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl)) ? this.sanitizeDriveUrl(camp.driveUrl) : ''; return safeCampUrl
+                                    ? `<a href="${safeCampUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
+                                    : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`; })()}
                             </div>
                             <button type="button" onclick="ui.inspectMktCampDrawer('${this.escapeJsArg(camp.id)}')" class="sm:hidden w-full min-h-[44px] mb-2 bg-slate-950 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3">[ 🔍 VER JUSTIFICACIÓN ROI ]</button>
                             ${(isFinanzas && cst === 'PENDIENTE_FINANZAS') ? `
@@ -751,14 +749,13 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                                 ${act.desc ? `<p class="text-slate-300 mb-2 leading-relaxed break-words">${this.escapeHTML(act.desc)}</p>` : ''}
-                                ${(act.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(act.driveUrl))
-                                    ? `<div class="mb-3"><a href="${encodeURI(act.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(act.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>📄 Ver Creatividad / Memoria en Docs ↗</span></a></div>`
-                                    : ''
-                                }
+                                ${(() => { const safeActUrl = (act.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(act.driveUrl)) ? this.sanitizeDriveUrl(act.driveUrl) : ''; return safeActUrl
+                                    ? `<div class="mb-3"><a href="${safeActUrl}" data-doc-url="${this.escapeAttr(act.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>📄 Ver Creatividad / Memoria en Docs ↗</span></a></div>`
+                                    : ''; })()}
                                 ${(ast === 'RECHAZADO_CEO') ? `
                                      <div class="bg-red-950/40 border border-red-500/40 p-2.5 text-xs text-red-300 mb-2 rounded space-y-1.5">
                                          <div><strong class="uppercase">Motivo Devolución CEO:</strong> ${this.escapeHTML(act.feedback || 'Revisión requerida por CEO')}</div>
-                                         ${act.returnDriveUrl ? `<div><a href="${encodeURI(act.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''}
+                                         ${(() => { const safeRetActUrl = this.sanitizeDriveUrl(act.returnDriveUrl); return safeRetActUrl ? `<div><a href="${safeRetActUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''; })()}
                                      </div>` : ''}
                                  ${(isMarketing && ast === 'RECHAZADO_CEO') ? `
                                  <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
@@ -810,7 +807,7 @@ Object.assign(ui, {
                                     <span class="block text-xs text-slate-300 font-mono">${this.escapeHTML(String(hoja.updatedAt || '').slice(0, 10))}</span>
                                 </div>
                             </div>
-                            ${hoja.driveUrl ? `<div class="mb-2"><a href="${encodeURI(hoja.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(hoja.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono min-h-[44px]"><span>📄 Ver Hoja de Taller en Docs ↗</span></a></div>` : ''}
+                            ${(() => { const safeHojaUrl = this.sanitizeDriveUrl(hoja.driveUrl); return safeHojaUrl ? `<div class="mb-2"><a href="${safeHojaUrl}" data-doc-url="${this.escapeAttr(hoja.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono min-h-[44px]"><span>📄 Ver Hoja de Taller en Docs ↗</span></a></div>` : ''; })()}
                             ${(isCEO && hst === 'SUBMITTED_TO_CEO') ? `
                             <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
                                 <button type="button" onclick="ui.approveDeliverableByCEO('hoja_taller_fyq')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1">[ ✓ VISAR HOJA TALLER ]</button>
@@ -1766,8 +1763,8 @@ Object.assign(ui, {
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${ordTotal.toFixed(2)} €v</span>
                                     <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterOrd <= 0 ? 'bg-rose-950/60 border-rose-500/60 text-rose-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterOrd.toFixed(2)} €v</span>
-                                    ${order.driveUrl ? `<a href="${encodeURI(order.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''}
-                                    ${(isB2BBuy && order.sellerDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.sellerDriveUrl)) ? `<a href="${encodeURI(order.sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-amber-300 underline font-mono text-xs">[Memoria Vendedor ↗]</a>` : ''}
+                                    ${(() => { const safeOrdUrl = this.sanitizeDriveUrl(order.driveUrl); return safeOrdUrl ? `<a href="${safeOrdUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''; })()}
+                                    ${(() => { const safeSellerUrl = (isB2BBuy && order.sellerDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.sellerDriveUrl)) ? this.sanitizeDriveUrl(order.sellerDriveUrl) : ''; return safeSellerUrl ? `<a href="${safeSellerUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-amber-300 underline font-mono text-xs">[Memoria Vendedor ↗]</a>` : ''; })()}
                                 </div>
                             </div>
                             <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
@@ -1804,7 +1801,7 @@ Object.assign(ui, {
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(offer.itemName)} (x${Number(offer.qty) || 1})</h4>
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
-                                    ${offer.driveUrl ? `<a href="${encodeURI(offer.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''}
+                                    ${(() => { const safeOfferSellUrl = this.sanitizeDriveUrl(offer.driveUrl); return safeOfferSellUrl ? `<a href="${safeOfferSellUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''; })()}
                                 </div>
                             </div>
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">

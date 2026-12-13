@@ -667,10 +667,18 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
     if (isset($active['OPS_03']) && !isset($owned['OPS_03'])) {
         $byRole = [];
         $totalValid = 0;
+        $seenNearAiUrls = [];
         foreach (($co['aiPrompts'] ?? []) as $p) {
             if (!is_array($p) || ($p['status'] ?? '') !== 'APROBADO') continue;
             $pPh = strtoupper(trim((string)($p['phase'] ?? $curPhase)));
             if ($pPh !== $curPhase || getPhaseOrderServer($pPh) < $minPhaseOrd) continue;
+            $rawAiU = trim((string)($p['bitacoraUrl'] ?? $p['prompt'] ?? ''));
+            $normAiU = function_exists('normalizeDriveUrlServer') ? normalizeDriveUrlServer($rawAiU) : $rawAiU;
+            if ($normAiU !== '') {
+                $uKey = $pPh . '|' . $normAiU;
+                if (isset($seenNearAiUrls[$uKey])) continue;
+                $seenNearAiUrls[$uKey] = true;
+            }
             $r = strtoupper(trim((string)($p['role'] ?? 'TEAM')));
             $byRole[$r] = ($byRole[$r] ?? 0) + 1;
             $totalValid++;
@@ -1078,10 +1086,18 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     if (isset($active['OPS_03']) && !isset($co['achievements']['OPS_03'])) {
         $rolePhaseCounts = [];
         $teamPhaseCounts = [];
+        $seenAiUrls = [];
         foreach (($co['aiPrompts'] ?? []) as $pr) {
             if (!is_array($pr) || ($pr['status'] ?? '') !== 'APROBADO') continue;
             $ph = strtoupper(trim((string)($pr['phase'] ?? $curPhase)));
             if (getPhaseOrderServer($ph) < $minPhaseOrd) continue;
+            $rawAiU = trim((string)($pr['bitacoraUrl'] ?? $pr['prompt'] ?? ''));
+            $normAiU = function_exists('normalizeDriveUrlServer') ? normalizeDriveUrlServer($rawAiU) : $rawAiU;
+            if ($normAiU !== '') {
+                $uKey = $ph . '|' . $normAiU;
+                if (isset($seenAiUrls[$uKey])) continue;
+                $seenAiUrls[$uKey] = true;
+            }
             $r = strtoupper(trim((string)($pr['role'] ?? 'TEAM')));
             $teamPhaseCounts[$ph] = ($teamPhaseCounts[$ph] ?? 0) + 1;
             $rolePhaseCounts[$ph . ':' . $r] = ($rolePhaseCounts[$ph . ':' . $r] ?? 0) + 1;
@@ -1732,8 +1748,16 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         $punctualityRatio = $rawPunctuality * $punctualityCoverage;
 
         $validAiCount = 0;
+        $seenIgeAiUrls = [];
         foreach (($co['aiPrompts'] ?? []) as $pr) {
-            if (is_array($pr) && ($pr['status'] ?? '') === 'APROBADO') $validAiCount++;
+            if (!is_array($pr) || ($pr['status'] ?? '') !== 'APROBADO') continue;
+            $rawAiU = trim((string)($pr['bitacoraUrl'] ?? $pr['prompt'] ?? ''));
+            $normAiU = function_exists('normalizeDriveUrlServer') ? normalizeDriveUrlServer($rawAiU) : $rawAiU;
+            if ($normAiU !== '') {
+                if (isset($seenIgeAiUrls[$normAiU])) continue;
+                $seenIgeAiUrls[$normAiU] = true;
+            }
+            $validAiCount++;
         }
         $aiRatio = min(1.0, $validAiCount / 10.0);
 

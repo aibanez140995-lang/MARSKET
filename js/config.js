@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.06) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.07) ---
 
-const APP_VERSION = "2.1.06";
+const APP_VERSION = "2.1.07";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1572,6 +1572,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.07",
+      date: "2026-12-13",
+      title: "Bloque 8.7 — Blindaje Final de Servidor, Colas Atómicas y Enlaces Seguros",
+      highlights: [
+        { type: "SEGURIDAD & SESIONES", text: "CORS restringido con Vary: Origin (sin Access-Control-Allow-Origin: *), rate-limit de login hasheado con sal rotativa diaria y purga > 24h, verifySession fail-closed para docentes/alumnos verificando empresas eliminadas, y aislamiento total de config.teachers, notificaciones y recálculo de notas/contratos para docentes no-COORD." },
+        { type: "VALIDACIONES & REGLAS", text: "Bloqueo 409 en REVIEW_AI_PROMPT para fichas archivadas/anulados y deduplicación de URLs IA en OPS_03/IGE; isoFromMsServer UTC determinista preservando firstDeliveredAt; validación estricta de cantidades (1..100), approvedIndices, EXECUTE_PHYSICAL_ORDER y PATCH /api/catalog/:id; ampliación de stripDangerousUrlsRecursive y límite en /api/news/translate." },
+        { type: "SINCRONIZACIÓN & ENLACES", text: "Colas atómicas syncCartAtomic/syncBomAtomic con promesa compartida, sellado de timestamps y aviso de red en el mismo epoch; eliminación de POST /api/state redundantes tras executeAction; y saneamiento completo con sanitizeDriveUrl en enlaces documentales de UI." }
+      ]
+    },
     {
       version: "2.1.06",
       date: "2026-12-13",

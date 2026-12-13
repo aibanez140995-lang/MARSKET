@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.06
+// Versión: v2.1.07
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -12,7 +12,27 @@ require_once __DIR__ . '/contracts.php';
 
 // 1. Configuración de Cabeceras Globales y CORS
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
+$reqOrigin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+$reqHost = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+$allowCorsOrigin = '';
+if ($reqOrigin !== '') {
+    $parsedOrig = parse_url($reqOrigin);
+    $origHost = strtolower((string)($parsedOrig['host'] ?? ''));
+    $origPort = isset($parsedOrig['port']) ? ':' . $parsedOrig['port'] : '';
+    $origHostPort = $origHost . $origPort;
+    $envAllowedOrigins = array_filter(array_map('trim', explode(',', (string)(getenv('MARSKET_ALLOWED_ORIGINS') ?: ''))));
+    if ($origHost !== '' && (
+        ($reqHost !== '' && ($origHost === $reqHost || $origHostPort === $reqHost))
+        || in_array($origHost, ['localhost', '127.0.0.1', '::1'], true)
+        || in_array($reqOrigin, $envAllowedOrigins, true)
+    )) {
+        $allowCorsOrigin = $reqOrigin;
+    }
+}
+if ($allowCorsOrigin !== '') {
+    header('Access-Control-Allow-Origin: ' . $allowCorsOrigin);
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Marsket-Auth, If-None-Match');
 header('X-Content-Type-Options: nosniff');
@@ -121,11 +141,16 @@ function parseMadridDeadlineMsServer($val): int {
     return parseMsTimestamp($trim);
 }
 
+function isoFromMsServer(int $ms): string {
+    $safeMs = max(0, $ms);
+    $sec = intdiv($safeMs, 1000);
+    $rem = $safeMs % 1000;
+    return gmdate('Y-m-d\TH:i:s', $sec) . '.' . sprintf('%03d', $rem) . 'Z';
+}
+
 function isoMsNow(int $minAfterMs = 0): string {
     $ms = max((int)round(microtime(true) * 1000), $minAfterMs);
-    $sec = intdiv($ms, 1000);
-    $rem = $ms % 1000;
-    return gmdate('Y-m-d\TH:i:s', $sec) . '.' . sprintf('%03d', $rem) . 'Z';
+    return isoFromMsServer($ms);
 }
 
 function mergeLoginStatsArr(array $a, array $b): array {
@@ -230,7 +255,7 @@ function stripDangerousUrlsRecursive(&$node): void {
     foreach ($node as $k => &$v) {
         if (is_array($v)) {
             stripDangerousUrlsRecursive($v);
-        } elseif (is_string($v) && is_string($k) && preg_match('/((url|href|link)\d*|nanoBananaImage)$/i', $k)) {
+        } elseif (is_string($v) && is_string($k) && preg_match('/((url|href|link|logo|image|src)\d*|nanoBananaImage)$/i', $k)) {
             $cleaned = preg_replace($invPattern, '', $v);
             if (!is_string($cleaned) || $cleaned === '') {
                 $v = '';
@@ -240,7 +265,7 @@ function stripDangerousUrlsRecursive(&$node): void {
                 $v = '';
                 continue;
             }
-            $isAllowedScheme = preg_match('#^(https?://|/api/media/|data:image/(png|jpe?g|webp|gif);base64,)#i', $cleaned) === 1;
+            $isAllowedScheme = preg_match('#^(https?://|/api/media/|\.?/assets/|/?logo\.[a-z0-9]+|data:image/(png|jpe?g|webp|gif);base64,)#i', $cleaned) === 1;
             $v = $isAllowedScheme ? $cleaned : '';
         }
     }
@@ -471,13 +496,21 @@ function externalizeBase64ImagesInState(array &$state, int $minBytes = 12288): b
     return $changed;
 }
 
+function hashRateLimitKey(PDO $pdo, string $key): string {
+    $secret = function_exists('getServerSigningSecret') ? getServerSigningSecret($pdo) : MARS_VAULT_KEY;
+    return hash_hmac('sha256', $key, date('Y-m-d') . '|' . $secret);
+}
+
 function checkLoginRateLimit(PDO $pdo, string $key, int $maxAttempts = 8): bool {
     try {
+        $now = time();
         $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (k TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, reset_at INTEGER NOT NULL)");
+        $pdo->prepare("DELETE FROM login_attempts WHERE reset_at < :cutoff")->execute([':cutoff' => $now - 86400]);
+        $hashedKey = hashRateLimitKey($pdo, $key);
         $stmt = $pdo->prepare("SELECT fails, reset_at FROM login_attempts WHERE k = :k");
-        $stmt->execute([':k' => $key]);
+        $stmt->execute([':k' => $hashedKey]);
         $r = $stmt->fetch();
-        if ($r && (int)$r['reset_at'] > time() && (int)$r['fails'] >= $maxAttempts) {
+        if ($r && (int)$r['reset_at'] > $now && (int)$r['fails'] >= $maxAttempts) {
             return false;
         }
     } catch (\Exception $e) {}
@@ -487,16 +520,19 @@ function checkLoginRateLimit(PDO $pdo, string $key, int $maxAttempts = 8): bool 
 function recordLoginAttempt(PDO $pdo, string $key, bool $success): void {
     try {
         $now = time();
+        $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (k TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, reset_at INTEGER NOT NULL)");
+        $pdo->prepare("DELETE FROM login_attempts WHERE reset_at < :cutoff")->execute([':cutoff' => $now - 86400]);
+        $hashedKey = hashRateLimitKey($pdo, $key);
         if ($success) {
-            $pdo->prepare("DELETE FROM login_attempts WHERE k = :k")->execute([':k' => $key]);
+            $pdo->prepare("DELETE FROM login_attempts WHERE k = :k")->execute([':k' => $hashedKey]);
             return;
         }
         $stmt = $pdo->prepare("SELECT fails, reset_at FROM login_attempts WHERE k = :k");
-        $stmt->execute([':k' => $key]);
+        $stmt->execute([':k' => $hashedKey]);
         $r = $stmt->fetch();
         $fails = ($r && (int)$r['reset_at'] > $now) ? ((int)$r['fails'] + 1) : 1;
         $resetAt = ($r && (int)$r['reset_at'] > $now) ? (int)$r['reset_at'] : ($now + 300);
-        $pdo->prepare("INSERT OR REPLACE INTO login_attempts (k, fails, reset_at) VALUES (:k, :f, :r)")->execute([':k' => $key, ':f' => $fails, ':r' => $resetAt]);
+        $pdo->prepare("INSERT OR REPLACE INTO login_attempts (k, fails, reset_at) VALUES (:k, :f, :r)")->execute([':k' => $hashedKey, ':f' => $fails, ':r' => $resetAt]);
     } catch (\Exception $e) {}
 }
 
@@ -535,7 +571,9 @@ function verifySession(?PDO $pdo = null): array {
                 if ($srvPinStamp > 0 && $tokenStamp < $srvPinStamp) {
                     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+            }
             return [
                 'authorized' => true,
                 'isCoordinator' => $isCoord,
@@ -565,10 +603,19 @@ function verifySession(?PDO $pdo = null): array {
             }
             $tokenStamp = (int)($claims['stamp'] ?? 0);
             try {
-                $stS = $pdo->prepare("SELECT json_extract(data, '$.\"companies\".\"' || :cid || '\".authUpdatedAt') AS ast, json_extract(data, '$.\"companies\".\"' || :cid || '\".authVault.roles.AUXILIAR') AS aux_v, json_extract(data, '$.\"companies\".\"' || :cid || '\".roles.AUXILIAR') AS aux_r FROM state WHERE id = 'current'");
+                $stS = $pdo->prepare("SELECT json_type(data, '$.\"companies\".\"' || :cid || '\"') AS co_type, json_extract(data, '$.\"companies\".\"' || :cid || '\".authUpdatedAt') AS ast, json_extract(data, '$.\"companies\".\"' || :cid || '\".authVault.roles.AUXILIAR') AS aux_v, json_extract(data, '$.\"companies\".\"' || :cid || '\".roles.AUXILIAR') AS aux_r, json_extract(data, '$.deletedCompanyIds') AS del_ids FROM state WHERE id = 'current'");
                 $stS->execute([':cid' => $coId]);
                 $rowS = $stS->fetch();
                 $stS->closeCursor();
+                if (!$rowS || empty($rowS['co_type'])) {
+                    return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                }
+                if (!empty($rowS['del_ids'])) {
+                    $delList = json_decode((string)$rowS['del_ids'], true);
+                    if (is_array($delList) && in_array($coId, array_map('strval', $delList), true)) {
+                        return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                    }
+                }
                 $srvAuthStamp = (int)($rowS['ast'] ?? 0);
                 if ($srvAuthStamp > 0 && $tokenStamp < $srvAuthStamp) {
                     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
@@ -579,7 +626,9 @@ function verifySession(?PDO $pdo = null): array {
                         return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
                     }
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+            }
             return [
                 'authorized' => false,
                 'isCoordinator' => false,
@@ -685,8 +734,8 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
                     'returnReason' => '',
                     'returnDriveUrl' => '',
                     'resubmittedAfterTeacherReturn' => !empty($deliv['resubmittedAfterTeacherReturn']),
-                    'resubmittedAt' => !empty($deliv['resubmittedAt']) ? parseMsTimestamp($deliv['resubmittedAt']) : (int)($pr['resubmittedAt'] ?? 0),
-                    'publishedAt' => (int)($pr['publishedAt'] ?? $tsUse),
+                    'resubmittedAt' => !empty($deliv['resubmittedAt']) ? parseMsTimestamp($deliv['resubmittedAt']) : parseMsTimestamp($pr['resubmittedAt'] ?? 0),
+                    'publishedAt' => (parseMsTimestamp($pr['publishedAt'] ?? 0) ?: $tsUse),
                     'publishedDate' => $pr['publishedDate'] ?? date('d/m/Y', (int)floor($tsUse / 1000)),
                     'updatedAt' => $tsUse
                 ]);
@@ -697,6 +746,11 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
                 continue;
             }
             $tsUse = $prMs > 0 ? $prMs : (int)round(microtime(true) * 1000);
+            $prFirstMs = parseMsTimestamp($pr['publishedAt'] ?? 0) ?: $tsUse;
+            $delivFirstMs = $deliv ? parseMsTimestamp($deliv['firstDeliveredAt'] ?? 0) : 0;
+            $effFirstAt = ($delivFirstMs > 0 && $delivFirstMs <= $prFirstMs)
+                ? (is_string($deliv['firstDeliveredAt']) ? $deliv['firstDeliveredAt'] : isoFromMsServer($delivFirstMs))
+                : isoFromMsServer($prFirstMs);
             $mergedD = array_merge($deliv ?? [], [
                 'driveUrl' => $prUrl,
                 'url' => $prUrl,
@@ -707,11 +761,14 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
                 'returnDriveUrl' => $isRet ? ($pr['returnDriveUrl'] ?? null) : null,
                 'returnByTeacherRole' => $isRet ? ($pr['returnedByTeacher'] ?? $pr['returnByTeacherRole'] ?? 'LEN') : null,
                 'resubmittedAfterTeacherReturn' => !$isRet && !empty($pr['resubmittedAfterTeacherReturn']),
-                'firstDeliveredAt' => $deliv['firstDeliveredAt'] ?? isoMsNow((int)($pr['publishedAt'] ?? $tsUse)),
-                'updatedAt' => isoMsNow($tsUse)
+                'firstDeliveredAt' => $effFirstAt,
+                'updatedAt' => isoFromMsServer($tsUse)
             ]);
             if (!$isRet && !empty($pr['resubmittedAt'])) {
-                $mergedD['resubmittedAt'] = isoMsNow((int)$pr['resubmittedAt']);
+                $resubMs = parseMsTimestamp($pr['resubmittedAt']);
+                if ($resubMs > 0) {
+                    $mergedD['resubmittedAt'] = isoFromMsServer($resubMs);
+                }
             }
             $co['deliverables'][$dKey] = $mergedD;
         }
@@ -1138,6 +1195,8 @@ function reconcileCompanyFromStateToCompanyState(
         }
         $co['ledger'] = $mergedLedger;
         $co['balance'] = recalculateCompanyBalanceServer($co);
+    } elseif (isset($sCo['initialBalance']) && is_numeric($sCo['initialBalance'])) {
+        $co['balance'] = recalculateCompanyBalanceServer($co);
     }
 
     // 3. Sanciones y alertas de crisis
@@ -1346,6 +1405,8 @@ function reconcileCompanyFromStateToCompanyState(
             $lFd = parseMsTimestamp($lDel['firstDeliveredAt'] ?? 0);
             if ($sFd > 0 && ($lFd <= 0 || $sFd < $lFd)) {
                 $winnerDel['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
+            } elseif ($lFd > 0 && ($sFd <= 0 || $lFd < $sFd)) {
+                $winnerDel['firstDeliveredAt'] = $lDel['firstDeliveredAt'];
             }
             $co['deliverables'][$dKey] = $winnerDel;
         }
@@ -1848,12 +1909,7 @@ function ensureMarketingTariffsInState(array &$state): bool {
         }
         unset($c);
         if ($ledgerChanged) {
-            $initBal = isset($co['initialBalance']) ? (float)$co['initialBalance'] : 2400.0;
-            $sumDelta = 0.0;
-            foreach ($co['ledger'] as $tx) {
-                if (is_array($tx)) $sumDelta += (float)($tx['delta'] ?? 0);
-            }
-            $co['balance'] = round($initBal + $sumDelta, 2);
+            $co['balance'] = recalculateCompanyBalanceServer($co);
             if (isset($co['ledger'][0]) && is_array($co['ledger'][0]) && strpos((string)($co['ledger'][0]['id'] ?? ''), 'MKT-ADJ-') === 0) {
                 $co['ledger'][0]['final'] = $co['balance'];
             }
@@ -6067,8 +6123,8 @@ try {
 
                 $incCfg['updatedAt'] = max($currCfgUpdated, $incCfgUpdated);
                 if (!$isCoord) {
-                    // Docentes no pueden alterar claves globales de config fuera de sus rúbricas/cronograma
-                    $teacherCfgAllowed = ['teachers', 'deliverableSchedule', 'deadlines', 'scheduleBaselineVersion', 'guidelines', 'subjectRubrics', 'subjectRubricsUpdatedAt', 'structuredRubrics', 'updatedAt'];
+                    // Docentes no pueden alterar claves globales de config fuera de sus rúbricas/cronograma (nunca teachers)
+                    $teacherCfgAllowed = ['deliverableSchedule', 'deadlines', 'scheduleBaselineVersion', 'guidelines', 'subjectRubrics', 'subjectRubricsUpdatedAt', 'structuredRubrics', 'updatedAt'];
                     $preservedCfg = $currCfg;
                     foreach ($teacherCfgAllowed as $allowedCfgKey) {
                         if (array_key_exists($allowedCfgKey, $incCfg)) {
@@ -6855,6 +6911,18 @@ try {
                             }));
                         }
                     }
+                    // En docentes no-COORD, fusionar notifications por ID (LWW) sin pisar avisos recientes del servidor
+                    if (!$isCoord) {
+                        $sNotifsDoc = is_array($sCo['notifications'] ?? null) ? $sCo['notifications'] : [];
+                        $iNotifsDoc = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                        if (!empty($sNotifsDoc) || !empty($iNotifsDoc)) {
+                            $co['notifications'] = array_slice(
+                                mergeCompanyArraysLWWServer($sNotifsDoc, $iNotifsDoc, ['timestamp', 'updatedAt'], true),
+                                0,
+                                120
+                            );
+                        }
+                    }
                     // Filtrar notificaciones descartadas (dismissedNotificationIds)
                     if (!empty($payload['dismissedNotificationIds']) && isset($co['notifications']) && is_array($co['notifications'])) {
                         $dNotifSet = array_flip(array_map('strval', $payload['dismissedNotificationIds']));
@@ -6863,6 +6931,14 @@ try {
                         }));
                     }
                     syncCompanyLenDeliverablesServer($co, (string)$cid);
+                    if (!$isCoord && in_array($teacherRoleState, ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'], true)) {
+                        recalculateSubjectFinalGradeServer($co, $teacherRoleState);
+                        if (function_exists('autoSettleEligibleContractsServer')) {
+                            $ctrCfgDoc = is_array($payload['config'] ?? null) ? $payload['config'] : (is_array($currentState['config'] ?? null) ? $currentState['config'] : []);
+                            $nowDocMs = (int)round(microtime(true) * 1000);
+                            autoSettleEligibleContractsServer($co, (string)$cid, $payload, $ctrCfgDoc, $nowDocMs, recalculateCompanyBalanceServer($co));
+                        }
+                    }
                 }
                 unset($co);
             }
@@ -8895,7 +8971,14 @@ try {
                     if (!isCustomOrIdCatalogItemServer($catDef)) {
                         $hasBrentIndexedItem = true;
                     }
-                    $qtyOrd = max(1, min(100, (int)($rIt['qty'] ?? 1)));
+                    $rawQtyOrd = $rIt['qty'] ?? 1;
+                    if (!is_numeric($rawQtyOrd) || (float)$rawQtyOrd != (int)$rawQtyOrd || (int)$rawQtyOrd < 1 || (int)$rawQtyOrd > 100) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_ITEM_QTY', 'message' => 'La cantidad de cada artículo debe ser un entero entre 1 y 100.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $qtyOrd = (int)$rawQtyOrd;
                     $unitPrice = getEffectiveCatalogPriceServer($catDef, $brentInfoCreate);
                     $itCopy = $catDef;
                     $itCopy['qty'] = $qtyOrd;
@@ -9005,6 +9088,12 @@ try {
                 $ordRef = &$co['orders'][$ordIdx];
                 $origItems = is_array($ordRef['items'] ?? null) ? $ordRef['items'] : [];
                 $approvedIndicesRaw = $inner['approvedIndices'] ?? null;
+                if (array_key_exists('approvedIndices', $inner) && (!is_array($approvedIndicesRaw) || count($approvedIndicesRaw) === 0)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'EMPTY_APPROVED_INDICES', 'message' => 'Debes seleccionar al menos una partida para aprobar o usar la acción de rechazo.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 if (is_array($approvedIndicesRaw) && count($approvedIndicesRaw) > 0) {
                     $idxSet = [];
                     foreach ($approvedIndicesRaw as $ai) {
@@ -9161,13 +9250,6 @@ try {
                 }
                 $targetExecOid = trim((string)($inner['orderId'] ?? ''));
                 if ($targetExecOid === '') {
-                    if ($isCoord && !empty($inner['realCosts']) && is_array($inner['realCosts'])) {
-                        $co['realCosts'] = is_array($co['realCosts'] ?? null) ? $co['realCosts'] : [];
-                        foreach ($inner['realCosts'] as $rc) {
-                            $co['realCosts'][] = $rc;
-                        }
-                        break;
-                    }
                     rollbackQuietly($pdo);
                     http_response_code(400);
                     echo json_encode(['error' => 'MISSING_ORDER_ID', 'message' => 'Falta el identificador de la orden.'], JSON_UNESCAPED_UNICODE);
@@ -10712,7 +10794,14 @@ try {
                             echo json_encode(['error' => 'FORBIDDEN_EXCLUSIVE_ITEM', 'message' => 'Material exclusivo de otra startup: ' . $itId], JSON_UNESCAPED_UNICODE);
                             exit;
                         }
-                        $qAdd = max(1, min(100, (int)($rIt['qty'] ?? 1)));
+                        $rawQtyCart = $rIt['qty'] ?? 1;
+                        if (!is_numeric($rawQtyCart) || (float)$rawQtyCart != (int)$rawQtyCart || (int)$rawQtyCart < 1 || (int)$rawQtyCart > 100) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_ITEM_QTY', 'message' => 'La cantidad de cada artículo en el carrito debe ser un entero entre 1 y 100.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $qAdd = (int)$rawQtyCart;
                         $qtyById[$itId] = min(100, ($qtyById[$itId] ?? 0) + $qAdd);
                     }
                     foreach ($qtyById as $itId => $qtySum) {
@@ -12167,6 +12256,12 @@ try {
                     $pTool = (string)($pRef['tool'] ?? 'IA');
                     $curSt = strtoupper((string)($pRef['status'] ?? 'APROBADO'));
                     if ($decision === 'VALIDATE') {
+                        if (in_array($curSt, ['ARCHIVADO_SUBSANADO', 'ANULADO_DOCENTE'], true)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'PROMPT_ARCHIVED_OR_INVALIDATED', 'message' => 'Las fichas archivadas por subsanación o anuladas no pueden reactivarse.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
                         if ($curSt !== 'APROBADO') {
                             $pRef['status'] = 'APROBADO';
                             $pRef['rejectReason'] = null;
@@ -13138,9 +13233,23 @@ try {
             }
 
             $changes = is_array($body['changes'] ?? null) ? $body['changes'] : [];
+            unset($changes['id']);
             if (isset($body['price']) && !isset($changes['price'])) $changes['price'] = (float)$body['price'];
             if (isset($body['name']) && !isset($changes['name'])) $changes['name'] = (string)$body['name'];
             if (isset($body['stock']) && !isset($changes['stock'])) $changes['stock'] = (int)$body['stock'];
+
+            if (array_key_exists('price', $changes) && (!is_numeric($changes['price']) || !is_finite((float)$changes['price']) || (float)$changes['price'] < 0)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_PRICE', 'message' => 'El precio del catálogo no puede ser negativo ni inválido.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (array_key_exists('stock', $changes) && (!is_numeric($changes['stock']) || (int)$changes['stock'] < 0)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_STOCK', 'message' => 'El stock del catálogo no puede ser negativo.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
 
             $nowCat = round(microtime(true) * 1000);
             $changes['updatedAt'] = $nowCat;
@@ -14738,6 +14847,11 @@ try {
             }
             $tBody = decodeJsonArray($rawInput);
             $txt = trim((string)($tBody['text'] ?? ''));
+            if (mb_strlen($txt, 'UTF-8') > 12000 || substr_count($txt, "\n") > 40) {
+                http_response_code(400);
+                echo json_encode(['error' => 'TEXT_TOO_LONG', 'message' => 'Texto demasiado largo para traducción automática (máx. 40 bloques / 12 000 caracteres).'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
             $from = trim((string)($tBody['from'] ?? 'es'));
             $to = trim((string)($tBody['to'] ?? 'en'));
             $translated = ($txt !== '') ? $translateServer($txt, $from, $to) : '';

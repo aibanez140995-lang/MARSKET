@@ -2641,13 +2641,13 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <p class="text-slate-200 italic mb-2 bg-black/50 p-2 border border-slate-800 break-words">"${this.escapeHTML(sugg.text)}"</p>
-                ${sugg.driveUrl ? `
+                ${(() => { const safeSuggUrl = this.sanitizeDriveUrl(sugg.driveUrl); return safeSuggUrl ? `
                 <div class="mb-2 flex flex-wrap items-center gap-2">
-                    <a href="${this.escapeHTML(sugg.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
+                    <a href="${safeSuggUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
                         <span>📄 Abrir Evidencia / Detalle en Google Drive ↗</span>
                     </a>
                     ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sugg.driveUrl) : ''}
-                </div>` : ''}
+                </div>` : ''; })()}
                 <span class="text-xs text-slate-300 block text-right">${this.escapeHTML(sugg.date)}</span>
             </div>`;
         };
@@ -3815,14 +3815,14 @@ Object.assign(ui, {
                             <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
                         </div>
                         <p class="text-white font-bold text-xs uppercase mb-1.5">${this.escapeHTML(p.name || 'Componente Especial I+D')}</p>
-                        ${p.driveUrl ? `
+                        ${(() => { const safePendUrl = this.sanitizeDriveUrl(p.driveUrl); return safePendUrl ? `
                             <div class="flex flex-wrap items-center gap-2">
-                                <a href="${this.escapeHTML(p.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
+                                <a href="${safePendUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
                                     <span>📄 Abrir Memoria Técnica en Google Drive ↗</span>
                                 </a>
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(p.driveUrl) : ''}
                             </div>
-                        ` : '<span class="text-slate-400 italic text-[11px]">Sin enlace de Drive adjunto</span>'}
+                        ` : '<span class="text-slate-400 italic text-[11px]">Sin enlace de Drive adjunto</span>'; })()}
                     </div>
                     <div class="flex gap-2 items-center flex-wrap sm:flex-nowrap flex-shrink-0">
                         <input type="text" id="val-name-${this.escapeHTML(p.id)}" aria-label="Nombre oficial en catálogo" class="min-h-[44px] w-40 sm:w-48 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs" placeholder="Nombre en Catálogo" value="${this.escapeAttr(p.name || 'Pieza Especial')}">
@@ -4322,13 +4322,13 @@ Object.assign(ui, {
                 <div class="p-3 bg-red-950/20 border border-red-500/40 rounded">
                     <p class="text-xs text-red-300 font-bold uppercase mb-1">Empresa: <span class="text-white">${this.escapeHTML(coName)}</span></p>
                     <p class="text-xs text-slate-300">Material solicitado: <span class="text-white font-mono">${this.escapeHTML(req.name || 'Componente Especial')}</span></p>
-                    ${req.driveUrl ? `
+                    ${(() => { const safeReqUrl = this.sanitizeDriveUrl(req.driveUrl); return safeReqUrl ? `
                     <div class="mt-2 flex flex-wrap items-center gap-2">
-                        <a href="${this.escapeHTML(req.driveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
+                        <a href="${safeReqUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
                             <span>📄 Abrir Solicitud del Alumno en Google Drive ↗</span>
                         </a>
                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}
-                    </div>` : ''}
+                    </div>` : ''; })()}
                 </div>
 
                 <div>

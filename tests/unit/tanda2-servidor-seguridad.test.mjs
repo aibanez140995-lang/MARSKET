@@ -681,7 +681,7 @@ test('REG-S1-02 [S1-ALTO-02]: SUBMIT_SUGGESTION, RETURN_BRAND_PROPOSAL, SUBMIT_H
     assert.equal(extractBlock(php, "case 'REQUEST_NAME_CHANGE':", 1800).includes('$allowedNameChangeReasonsMap'), true);
     assert.equal(extractBlock(php, "case 'REGISTER_AI_PROMPT':", 1000).includes('$allowedAiTools'), true);
     assert.equal(extractBlock(php, "case 'EXECUTE_PHYSICAL_ORDER':", 5500).includes('$allowedShopsMap'), true);
-    assert.equal(extractBlock(php, "case 'APPROVE_B2C_ORDER':", 3500).includes('$allowedPartialReasons'), true);
+    assert.equal(extractBlock(php, "case 'APPROVE_B2C_ORDER':", 4200).includes('$allowedPartialReasons'), true);
     assert.equal(extractBlock(php, "case 'REJECT_B2C_ORDER':", 2200).includes('$allowedRejectOrderReasons'), true);
     assert.equal(extractBlock(php, "case 'GENERIC_PATCH':", 2600).includes('$allowedResActions'), true);
 });
@@ -831,4 +831,91 @@ test('REG-S1-11 [S1-ALTO-14]: endpoints PHP normalizan json_decode escalar con i
     assert.equal(catchBlock.includes('error_log('), true);
     assert.equal(catchBlock.includes("'message' => \$e->getMessage()"), false);
     assert.equal(catchBlock.includes("'Error interno del servidor. Inténtalo de nuevo.'"), true);
+});
+test('REG-S1-12 [S1-MED-02 y S1-MED-03]: REVIEW_AI_PROMPT bloquea archivados/anulados, gamification deduplica URLs AI y firstDeliveredAt usa isoFromMsServer determinista', () => {
+    const php = read('api/index.php');
+    const gamPhp = read('api/gamification.php');
+    const revAi = extractBlock(php, "case 'REVIEW_AI_PROMPT':", 3500);
+    assert.equal(revAi.includes('ARCHIVADO_SUBSANADO'), true);
+    assert.equal(revAi.includes('ANULADO_DOCENTE'), true);
+    assert.equal(revAi.includes('PROMPT_ARCHIVED_OR_INVALIDATED'), true);
+    assert.equal(gamPhp.includes('normalizeDriveUrlServer'), true);
+    assert.equal(php.includes('function isoFromMsServer(int $ms): string'), true);
+    const isoFn = extractBlock(php, 'function isoFromMsServer(int $ms): string', 180);
+    assert.equal(isoFn.includes('microtime'), false);
+    assert.equal(php.includes('isoFromMsServer('), true);
+});
+test('REG-S1-13 [S1-MED-05, S1-MED-06, S1-MED-09 y S1-MED-10]: aislamiento docente en POST /api/state, verifySession fail-closed, CORS restringido y rate-limit hasheado', () => {
+    const php = read('api/index.php');
+    assert.equal(php.includes('Access-Control-Allow-Origin: *'), false);
+    assert.equal(php.includes('function hashRateLimitKey('), true);
+    assert.equal(php.includes('DELETE FROM login_attempts WHERE reset_at < :cutoff'), true);
+
+    const verifyFn = extractBlock(php, 'function verifySession(', 4200);
+    assert.equal(verifyFn.includes('deletedCompanyIds'), true);
+    assert.equal(verifyFn.includes('json_type(data,'), true);
+
+    const teacherCfgLine = extractBlock(php, "\$teacherCfgAllowed =", 250);
+    assert.equal(teacherCfgLine.includes("'teachers'"), false);
+    const notifMergeLine = extractBlock(php, "foreach (['orders', 'realCosts', 'votingMotions',", 300);
+    assert.equal(notifMergeLine.includes("'notifications'"), true);
+    const nonCoordGradeBlock = extractBlock(php, "if (!\$isCoord && in_array(\$teacherRoleState,", 800);
+    assert.equal(nonCoordGradeBlock.includes('recalculateSubjectFinalGradeServer($co, $teacherRoleState)'), true);
+    assert.equal(nonCoordGradeBlock.includes('autoSettleEligibleContractsServer('), true);
+});
+test('REG-S1-14 [S1-MED-07 y S1-MED-11]: validación de qty B2C/carrito, approvedIndices, catálogo, balance con tombstones, URLs de imagen y límite de traducción', () => {
+    const php = read('api/index.php');
+    const createOrd = extractBlock(php, "case 'CREATE_B2C_ORDER':", 6000);
+    assert.equal(createOrd.includes('INVALID_ITEM_QTY'), true);
+    const updCart = extractBlock(php, "case 'UPDATE_CART':", 4000);
+    assert.equal(updCart.includes('INVALID_ITEM_QTY'), true);
+    const apprOrd = extractBlock(php, "case 'APPROVE_B2C_ORDER':", 5000);
+    assert.equal(apprOrd.includes('EMPTY_APPROVED_INDICES'), true);
+    const execOrd = extractBlock(php, "case 'EXECUTE_PHYSICAL_ORDER':", 2500);
+    assert.equal(execOrd.includes("\$orderId === ''"), false);
+    const patchCat = extractBlock(php, "preg_match('#^catalog/", 5000);
+    assert.equal(patchCat.includes("unset(\$changes['id'])"), true);
+    assert.equal(patchCat.includes('INVALID_PRICE'), true);
+    assert.equal(patchCat.includes('INVALID_STOCK'), true);
+
+    assert.equal(php.includes('nanoBananaImage'), true);
+    const tariffFn = extractBlock(php, 'function ensureMarketingTariffsInState(', 5000);
+    assert.equal(tariffFn.includes('recalculateCompanyBalanceServer($co)'), true);
+    const translateBlock = extractBlock(php, "if (\$endpoint === 'news/translate'", 900);
+    assert.equal(translateBlock.includes('12000'), true);
+    assert.equal(translateBlock.includes('TEXT_TOO_LONG'), true);
+});
+test('REG-S1-15 [S1-MED-12 y sanitizeDriveUrl]: colas atómicas sellan timestamps, comparten activePromise y UI usa sanitizeDriveUrl', async () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    state.user = { role: 'TECNICO', coId: 'CO-A', authToken: 'TOK-A' };
+    state.data = { companies: { 'CO-A': { id: 'CO-A', cart: [{ id: 'P1', qty: 2 }], bom: [] } } };
+    let fetchCalls = 0;
+    let releaseGate;
+    const gate = new Promise((r) => { releaseGate = r; });
+    const origFetch = ctx.fetch;
+    ctx.fetch = async () => {
+        fetchCalls++;
+        await gate;
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ version: 11, updatedAt: Date.now() }) };
+    };
+    try {
+        const p1 = state.syncCartAtomic('CO-A');
+        assert.equal(Number(state.data.companies['CO-A'].cartUpdatedAt) > 0, true);
+        const p2 = state.syncCartAtomic('CO-A');
+        assert.equal(p1, p2);
+        releaseGate();
+        const ok = await p1;
+        assert.equal(ok, true);
+        assert.equal(fetchCalls, 2);
+    } finally {
+        ctx.fetch = origFetch;
+    }
+
+    const stateJs = read('js/state.js');
+    assert.equal(stateJs.includes('if (q.running && q.activePromise) return q.activePromise;'), true);
+    for (const f of ['js/ui-docente-management.js', 'js/ui-empresa-core.js', 'js/ui-empresa-finance.js', 'js/ui-empresa-gov-brand.js']) {
+        const src = read(f);
+        assert.equal(/href="\$\{encodeURI\(/.test(src), false, `Queda href encodeURI sin sanitizeDriveUrl en ${f}`);
+    }
 });

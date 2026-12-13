@@ -4191,76 +4191,88 @@ const state = {
         }
     },
 
-    async _enqueueCompanyAtomicSync(queueKey, actionName, buildPayloadFn, onSuccessFn, targetCoId = null) {
+    _enqueueCompanyAtomicSync(queueKey, actionName, buildPayloadFn, onSuccessFn, targetCoId = null) {
         const cid = targetCoId || this.user?.coId;
         if (!cid || this.user?.isVip) return false;
         const enqueuedEpoch = Number(this._sessionEpoch) || 0;
         const enqueuedToken = this.getAuthToken(this.user, this.data);
         this._atomicSyncQueues = this._atomicSyncQueues || {};
-        const q = this._atomicSyncQueues[queueKey] || (this._atomicSyncQueues[queueKey] = { running: false, pending: false, cancelled: false });
+        const q = this._atomicSyncQueues[queueKey] || (this._atomicSyncQueues[queueKey] = { running: false, pending: false, cancelled: false, activePromise: null });
         q.pending = true;
-        if (q.running) return true;
+        if (q.running && q.activePromise) return q.activePromise;
         q.running = true;
-        let lastOk = true;
-        try {
-            while (q.pending) {
-                q.pending = false;
-                if (q.cancelled || (Number(this._sessionEpoch) || 0) !== enqueuedEpoch || !this.user || (!this.user.admin && this.user.coId !== cid)) {
-                    lastOk = false;
-                    break;
-                }
-                const co = this.data?.companies?.[cid];
-                if (!co) break;
-                const payload = buildPayloadFn(co);
-                const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': enqueuedToken };
-                if (enqueuedToken) headers['Authorization'] = `Bearer ${enqueuedToken}`;
-                const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({ action: actionName, payload })
-                });
-                if (q.cancelled || (Number(this._sessionEpoch) || 0) !== enqueuedEpoch) {
-                    lastOk = false;
-                    break;
-                }
-                if (res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    this.isCloudOnline = true;
-                    this.consecutiveNetworkFailures = 0;
-                    if (this.isOfflineContained) this.setOfflineContainment(false);
-                    if (data.version) this.lastCompanyVersion = Number(data.version) || this.lastCompanyVersion;
-                    this.lastCompanyETag = res.headers.get('ETag') || data.etag || null;
-                    if (typeof onSuccessFn === 'function') onSuccessFn(co, data);
-                    this.saveLocalOnly();
-                    if (!q.pending) this._markUnsyncedDirty(false);
-                } else {
-                    lastOk = false;
-                    if ((res.status === 401 || res.status === 403) && (Number(this._sessionEpoch) || 0) === enqueuedEpoch && this.user) {
-                        this.revokeSession('Sesión expirada o revocada por el servidor. Vuelve a iniciar sesión.');
+        q.activePromise = (async () => {
+            let lastOk = true;
+            try {
+                while (q.pending) {
+                    q.pending = false;
+                    if (q.cancelled || (Number(this._sessionEpoch) || 0) !== enqueuedEpoch || !this.user || (!this.user.admin && this.user.coId !== cid)) {
+                        lastOk = false;
                         break;
                     }
-                    const errData = await res.json().catch(() => ({}));
-                    if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
-                        ui.notify(`⚠️ ${errData.message || errData.error || 'No se pudo sincronizar el cambio en servidor.'}`, 'error');
+                    const co = this.data?.companies?.[cid];
+                    if (!co) break;
+                    const payload = buildPayloadFn(co);
+                    const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': enqueuedToken };
+                    if (enqueuedToken) headers['Authorization'] = `Bearer ${enqueuedToken}`;
+                    const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({ action: actionName, payload })
+                    });
+                    if (q.cancelled || (Number(this._sessionEpoch) || 0) !== enqueuedEpoch) {
+                        lastOk = false;
+                        break;
                     }
-                    if (!q.pending && typeof this.fetchFromCloud === 'function') {
-                        await this.fetchFromCloud(true).catch(() => {});
+                    if (res.ok) {
+                        const data = await res.json().catch(() => ({}));
+                        this.isCloudOnline = true;
+                        this.consecutiveNetworkFailures = 0;
+                        if (this.isOfflineContained) this.setOfflineContainment(false);
+                        if (data.version) this.lastCompanyVersion = Number(data.version) || this.lastCompanyVersion;
+                        this.lastCompanyETag = res.headers.get('ETag') || data.etag || null;
+                        if (typeof onSuccessFn === 'function') onSuccessFn(co, data);
+                        this.saveLocalOnly();
+                        if (!q.pending) this._markUnsyncedDirty(false);
+                    } else {
+                        lastOk = false;
+                        if ((res.status === 401 || res.status === 403) && (Number(this._sessionEpoch) || 0) === enqueuedEpoch && this.user) {
+                            this.revokeSession('Sesión expirada o revocada por el servidor. Vuelve a iniciar sesión.');
+                            break;
+                        }
+                        const errData = await res.json().catch(() => ({}));
+                        if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                            ui.notify(`⚠️ ${errData.message || errData.error || 'No se pudo sincronizar el cambio en servidor.'}`, 'error');
+                        }
+                        if (!q.pending && typeof this.fetchFromCloud === 'function') {
+                            await this.fetchFromCloud(true).catch(() => {});
+                        }
                     }
                 }
+            } catch (err) {
+                lastOk = false;
+                if ((Number(this._sessionEpoch) || 0) === enqueuedEpoch) {
+                    this._markUnsyncedDirty(true);
+                    if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                        ui.notify('⚠️ Error de red al sincronizar el cambio. Comprueba tu conexión.', 'warning');
+                    }
+                }
+                console.warn(`[ACTION] Error de red en ${actionName}:`, err);
+            } finally {
+                q.running = false;
+                q.activePromise = null;
             }
-        } catch (err) {
-            lastOk = false;
-            if ((Number(this._sessionEpoch) || 0) === enqueuedEpoch) {
-                this._markUnsyncedDirty(true);
-            }
-            console.warn(`[ACTION] Error de red en ${actionName}:`, err);
-        } finally {
-            q.running = false;
-        }
-        return lastOk;
+            return lastOk;
+        })();
+        return q.activePromise;
     },
 
     syncCartAtomic(targetCoId = null) {
+        const cid = targetCoId || this.user?.coId;
+        const coLocal = cid ? this.data?.companies?.[cid] : null;
+        if (coLocal && !this.user?.isVip) {
+            coLocal.cartUpdatedAt = Math.max(Number(coLocal.cartUpdatedAt || 0), Date.now());
+        }
         return this._enqueueCompanyAtomicSync(
             'cart',
             'UPDATE_CART',
@@ -4281,6 +4293,11 @@ const state = {
     },
 
     syncBomAtomic(targetCoId = null) {
+        const cid = targetCoId || this.user?.coId;
+        const coLocal = cid ? this.data?.companies?.[cid] : null;
+        if (coLocal && !this.user?.isVip) {
+            coLocal.bomUpdatedAt = Math.max(Number(coLocal.bomUpdatedAt || 0), Date.now());
+        }
         return this._enqueueCompanyAtomicSync(
             'bom',
             'UPDATE_BOM',
@@ -4638,7 +4655,7 @@ const state = {
             });
         }
 
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             if (isCEO) {
@@ -4750,7 +4767,7 @@ const state = {
         ui.pushNotification(coId, 'OPERACIONES_IA', 'Técnico ha enviado una actualización de la Hoja de Taller (BOM) para configurar y revisar el cohete.', 'info', {
             view: 'cart'
         });
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("🚀 Hoja de Taller registrada en el Histórico y remitida al Operario de Taller.", "success");
@@ -4813,7 +4830,7 @@ const state = {
                 anchorId: 'tech-hoja-taller-panel'
             });
         }
-        this.save(this.user.coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
         return true;
     },
@@ -4877,7 +4894,7 @@ const state = {
                 docKey: 'hoja_taller_fyq'
             });
         }
-        this.save(this.user.coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
         return 'ELEVATED_TO_CEO';
     },
@@ -4940,7 +4957,7 @@ const state = {
                 anchorId: 'tech-hoja-taller-panel'
             });
         }
-        this.save(this.user.coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') ui.render();
         return true;
     },
@@ -5023,7 +5040,7 @@ const state = {
                 docKey: docType
             });
         }
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("✅ Entregable validado por el CEO y elevado a evaluación docente.", "success");
@@ -5116,7 +5133,7 @@ const state = {
                 docKey: docType
             });
         }
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("✅ Documento subsanado reenviado al docente para su revisión.", "success");
@@ -5200,7 +5217,7 @@ const state = {
                 docKey: docType
             });
         }
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("↩️ Entregable devuelto al departamento para subsanación.", "warning");
@@ -5290,7 +5307,7 @@ const state = {
             });
         }
 
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             if (typeof ui.renderRubricGraderOverlay === 'function' && ui._rubricGraderState) {
@@ -5361,7 +5378,7 @@ const state = {
                 });
             }
         }
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify(approved ? "✅ Acción publicitaria validada y elevada a Liderazgo y Coordinación." : "↩️ Acción publicitaria devuelta a Marketing para subsanación.", approved ? "success" : "warning");
@@ -5433,7 +5450,7 @@ const state = {
                 view: 'dashboard'
             });
         }
-        this.save(coId);
+        this.saveLocalOnly();
         if (typeof ui !== 'undefined' && typeof ui.render === 'function') {
             ui.render();
             ui.notify("✅ Acción publicitaria subsanada y reenviada al CEO.", "success");

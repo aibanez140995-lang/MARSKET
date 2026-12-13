@@ -208,7 +208,7 @@ Object.assign(ui, {
                             <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Dictamen: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.rejectionReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios del Registro Mercantil.')}</em></p>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            ${(co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? `<a href="${encodeURI(co.nameChangeRequest.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Dictamen ↗</span></a>` : ''}
+                            ${(() => { const safeRetNameUrl = (co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? this.sanitizeDriveUrl(co.nameChangeRequest.returnDriveUrl) : ''; return safeRetNameUrl ? `<a href="${safeRetNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Dictamen ↗</span></a>` : ''; })()}
                             <button type="button" onclick="ui.dismissNameChangeRejection()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-red-400/50 text-red-200 hover:bg-red-800 font-bold uppercase rounded">🏛️ Archivar / Enterado</button>
                         </div>
                     </div>
@@ -249,7 +249,7 @@ Object.assign(ui, {
                 <h4 class="text-white font-orbitron font-bold text-sm uppercase mb-1">Propuesta de Slogan Corporativo recibida de Marketing</h4>
                 <p class="text-xs text-slate-300 mb-2">Enfoque: <strong class="text-mars-cyan">${this.escapeHTML(co.brandApproval.concept || 'General')}</strong></p>
                 <div class="mb-3">
-                    ${co.brandApproval.driveUrl ? `<a href="${encodeURI(co.brandApproval.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>` : ''}
+                    ${(() => { const safeBrandUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandUrl ? `<a href="${safeBrandUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>` : ''; })()}
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" onclick="ui.endorseBrandProposal('${state.user.coId}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">[ ✅ 2. Avalar y Elevar a Coordinación Docente ]</button>
@@ -382,7 +382,7 @@ Object.assign(ui, {
                                     <span class="text-xs text-slate-300 block break-words">${this.escapeHTML(r.action || r.decision || r.desc || '')}</span>
                                     <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${this.escapeHTML(r.date || '')}</span>
                                 </div>
-                                ${r.driveUrl ? `<a href="${encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0"><span>📄 Abrir Comunicado Oficial en Google Drive ↗</span></a>` : ''}
+                                ${(() => { const safeResUrl = this.sanitizeDriveUrl(r.driveUrl); return safeResUrl ? `<a href="${safeResUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0"><span>📄 Abrir Comunicado Oficial en Google Drive ↗</span></a>` : ''; })()}
                             </div>
                         `).join('')}
                     </div>
@@ -558,11 +558,11 @@ Object.assign(ui, {
                                     <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(m.session || 'Acta de Comité')}</h4>
                                 </div>
                                 <div class="shrink-0">
-                                    ${m.driveUrl ? `
-                                        <a href="${encodeURI(m.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors">
+                                    ${(() => { const safeMinUrl = this.sanitizeDriveUrl(m.driveUrl); return safeMinUrl ? `
+                                        <a href="${safeMinUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors">
                                             <span>📄 Abrir Acta en Google Docs ↗</span>
                                         </a>
-                                    ` : ''}
+                                    ` : ''; })()}
                                 </div>
                             </div>
                         `).join('') : '<div class="terminal-border border-dashed p-5 text-center text-slate-400 italic text-xs uppercase">No hay actas de comités registradas. Utiliza la plantilla oficial DOC_16 para documentar las sesiones de dirección.</div>'}
@@ -622,16 +622,16 @@ Object.assign(ui, {
                         ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', 'Visado CEO', 'Solicitud DOC_14', 'Coordinación'], aesaTrackerIdx) : ''}
                         <p class="text-xs text-slate-300 font-sans mt-2 mb-3 leading-relaxed">${aesaMsg}</p>
                         <div class="flex flex-wrap items-center gap-2">
-                            ${(aesaLic?.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.driveUrl)) ? `
-                                <a href="${encodeURI(aesaLic.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                            ${(() => { const safeAesaUrl = (aesaLic?.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.driveUrl)) ? this.sanitizeDriveUrl(aesaLic.driveUrl) : ''; return safeAesaUrl ? `
+                                <a href="${safeAesaUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/70 transition-colors">
                                     <span>📄 Ver DOC_14 en Drive ↗</span>
                                 </a>
-                            ` : ''}
-                            ${(aesaSt === 'DENEGADA' && aesaLic?.rejectReportUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.rejectReportUrl)) ? `
-                                <a href="${encodeURI(aesaLic.rejectReportUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-400/60 rounded font-mono hover:bg-red-900/70 transition-colors">
+                            ` : ''; })()}
+                            ${(() => { const safeAesaRejUrl = (aesaSt === 'DENEGADA' && aesaLic?.rejectReportUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.rejectReportUrl)) ? this.sanitizeDriveUrl(aesaLic.rejectReportUrl) : ''; return safeAesaRejUrl ? `
+                                <a href="${safeAesaRejUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-400/60 rounded font-mono hover:bg-red-900/70 transition-colors">
                                     <span>📄 Informe No Admisión ↗</span>
                                 </a>
-                            ` : ''}
+                            ` : ''; })()}
                             ${(isCeoRes && isAesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA')) ? `
                                 ${(feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 bg-slate-900 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
@@ -1354,12 +1354,11 @@ Object.assign(ui, {
                         <span class="text-xs text-slate-300">${this.escapeHTML(c.date)}</span>
                     </div>
                     <div class="mb-2">
-                        ${(c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl))
-                            ? `<a href="${encodeURI(c.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                            : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
-                        }
+                        ${(() => { const safeCampUrl1 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl)) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl1
+                            ? `<a href="${safeCampUrl1}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
+                            : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`; })()}
                     </div>
-                    ${c.url ? `<a href="${this.escapeHTML(c.url)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-xs text-mars-yellow hover:underline">🔗 Ver Creatividad</a>` : ''}
+                    ${(() => { const safeCreatUrl = this.sanitizeDriveUrl(c.url); return safeCreatUrl ? `<a href="${safeCreatUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-xs text-mars-yellow hover:underline">🔗 Ver Creatividad</a>` : ''; })()}
                 </div>`;
             }
 
@@ -1380,7 +1379,7 @@ Object.assign(ui, {
                 const actStatus = act.status || 'VALIDADO_CEO';
                 const actFeedback = act.feedback || '';
                 const actUrl = act.url || act.driveUrl || '';
-                const safeUrl = actUrl ? encodeURI(actUrl).replace(/"/g, '&quot;') : '';
+                const safeUrl = this.sanitizeDriveUrl(actUrl);
 
                 let statusBadge = '';
                 if (actStatus === 'PENDIENTE_CEO') {
@@ -1431,7 +1430,7 @@ Object.assign(ui, {
                         ${act.date ? `<span class="text-[10px] text-slate-400 block font-mono">Fecha: ${this.escapeHTML(act.date)}</span>` : ''}
                         ${actStatus === 'RECHAZADO_CEO' ? `
                             <div class="text-[11px] text-mars-magenta font-mono">Motivo devolución CEO: "${this.escapeHTML(actFeedback || 'Revisión requerida por CEO')}"</div>
-                            ${act.returnDriveUrl ? `<div class="mt-1"><a href="${encodeURI(act.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold mt-1"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''}
+                            ${(() => { const safeActRetUrl = this.sanitizeDriveUrl(act.returnDriveUrl); return safeActRetUrl ? `<div class="mt-1"><a href="${safeActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold mt-1"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''; })()}
                         ` : (actFeedback ? `<div class="text-[11px] text-mars-magenta font-mono">Motivo devolución CEO: "${this.escapeHTML(actFeedback)}"</div>` : '')}
                     </div>
                         <div class="flex items-center gap-2 flex-wrap shrink-0">
@@ -1461,10 +1460,9 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="mb-3">
-                    ${(c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl))
-                        ? `<a href="${encodeURI(c.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                        : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
-                    }
+                    ${(() => { const safeCampUrl2 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl)) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl2
+                        ? `<a href="${safeCampUrl2}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
+                        : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`; })()}
                 </div>
                 ${status === 'PENDIENTE_FINANZAS' ? `
                 <details class="bg-slate-950/80 border border-slate-800 p-2.5 mt-2 rounded text-xs">
@@ -1635,7 +1633,7 @@ Object.assign(ui, {
                     <span class="text-xs bg-mars-yellow text-black font-black px-2 py-0.5 uppercase block w-fit">Paso 2: Aval del CEO Requerido</span>
                     <p class="text-xs text-white font-sans">Marketing ha presentado esta propuesta. Revisa el documento Drive y decide si avalarla ante Coordinación Docente:</p>
                     <div>
-                        ${co.brandApproval.driveUrl ? `<a href="${encodeURI(co.brandApproval.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Propuesta de Slogan en Google Drive ↗</span></a>` : ''}
+                        ${(() => { const safeBrandCeoUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandCeoUrl ? `<a href="${safeBrandCeoUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Propuesta de Slogan en Google Drive ↗</span></a>` : ''; })()}
                     </div>
                     <div class="flex flex-wrap gap-2 pt-1">
                         <button type="button" onclick="ui.endorseBrandProposal('${state.user.coId}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">[ ✅ 2. Avalar y Elevar a Coordinación ]</button>
@@ -1674,7 +1672,7 @@ Object.assign(ui, {
                 ${brandTrackerHtml}
                 <span class="${isWithdrawnByMkt ? 'text-amber-300' : 'text-mars-magenta'} font-black uppercase block">${isWithdrawnByMkt ? '✏️ Propuesta retirada por Marketing para editar' : '↩️ Devuelta por el CEO para subsanar'}</span>
                 <p class="text-slate-200 break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Revisar criterios en Google Docs antes de reenviar.')}"</p>
-                ${(co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? `<a href="${encodeURI(co.brandApproval.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a>` : ''}
+                ${(() => { const safeBrandRetCeo = (co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? this.sanitizeDriveUrl(co.brandApproval.returnDriveUrl) : ''; return safeBrandRetCeo ? `<a href="${safeBrandRetCeo}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a>` : ''; })()}
             </div>`;
         } else if (estadoActual === 'RECHAZADO') {
             unifiedBrandStatusHtml = `
@@ -1682,7 +1680,7 @@ Object.assign(ui, {
                 ${brandTrackerHtml}
                 <span class="text-mars-magenta font-black uppercase block">❌ Propuesta Rechazada por Coordinación</span>
                 <p class="text-slate-200 break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Incumplimiento de criterios oficiales.')}"</p>
-                ${(co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? `<a href="${encodeURI(co.brandApproval.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Dictamen de Coordinación en Drive ↗</span></a>` : ''}
+                ${(() => { const safeBrandRetCoord = (co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? this.sanitizeDriveUrl(co.brandApproval.returnDriveUrl) : ''; return safeBrandRetCoord ? `<a href="${safeBrandRetCoord}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Dictamen de Coordinación en Drive ↗</span></a>` : ''; })()}
             </div>`;
         } else if (!hasAnyBrandSubmission || (!co.slogan && !co.logo && !co.pendingSlogan && !co.brandApproval?.driveUrl)) {
             unifiedBrandStatusHtml = `
@@ -1829,7 +1827,7 @@ Object.assign(ui, {
                                 return `
                                 <div class="bg-black/60 border border-amber-500/40 p-3 rounded text-xs text-slate-200 space-y-2 font-sans">
                                     <p>🔒 Propuesta actualmente en trámite (<strong>${this.escapeHTML(estadoBadgeLabel)}</strong>). Para evitar sobrescrituras accidentales, el envío está bloqueado mientras se revisa.</p>
-                                    ${co.brandApproval?.driveUrl ? `<a href="${encodeURI(co.brandApproval.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 rounded font-mono"><span>📄 Ver Propuesta Enviada ↗</span></a>` : ''}
+                                    ${(() => { const safeSentBrandUrl = this.sanitizeDriveUrl(co.brandApproval?.driveUrl); return safeSentBrandUrl ? `<a href="${safeSentBrandUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 rounded font-mono"><span>📄 Ver Propuesta Enviada ↗</span></a>` : ''; })()}
                                     ${(estadoActual === 'PENDIENTE_CEO' && isMktBrand) ? `
                                         <button type="button" onclick="ui.withdrawBrandProposalByMkt()" class="min-h-[44px] w-full bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-bold uppercase transition-all">[ ✏️ Retirar del CEO para Editar ]</button>
                                     ` : ''}
@@ -2426,10 +2424,11 @@ Object.assign(ui, {
 
         const doc12Btn = ui.renderDocTemplateBtn ? ui.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Modelo Oficial de Acción Publicitaria') : '';
         const currentUrl = act.url || act.driveUrl || '';
-        const ceoCorrectionsBtn = act.returnDriveUrl ? `
+        const safeModalActRetUrl = this.sanitizeDriveUrl(act.returnDriveUrl);
+        const ceoCorrectionsBtn = safeModalActRetUrl ? `
             <div class="bg-red-950/40 border border-red-500/40 p-2.5 rounded mb-2">
                 <p class="text-[11px] text-red-200 font-bold mb-1">Anotaciones del CEO en Google Drive:</p>
-                <a href="${encodeURI(act.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-xs text-mars-cyan hover:underline font-mono"><span>📄 Abrir Correcciones del CEO en Google Drive ↗</span></a>
+                <a href="${safeModalActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-xs text-mars-cyan hover:underline font-mono"><span>📄 Abrir Correcciones del CEO en Google Drive ↗</span></a>
             </div>
         ` : '';
 

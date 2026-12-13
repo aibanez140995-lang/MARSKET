@@ -36,17 +36,17 @@ Informe detallado y contra-prueba en [sesion1_hallazgos.md](audits/sesion1_halla
 
 #### 🟡 Medios (13)
 - [x] `[S1-MED-01]` *(v2.1.03)* Exposición de `co.realCosts` e `items[*].realEur` en JSON de la propia startup a alumnos (`api/index.php:1410-1441`, `js/state.js:5547-5617`).
-- [ ] `[S1-MED-02]` `REVIEW_AI_PROMPT` (`VALIDATE`) reactiva fichas `ARCHIVADO_SUBSANADO` permitiendo *farmear* `OPS_03` e IGE con una sola URL (`api/index.php:10892-10905`, `api/gamification.php:1077-1084, 1728-1731`).
-- [ ] `[S1-MED-03]` Pérdida o sobreescritura de `firstDeliveredAt` en reconciliación y en entregables `LEN` (`api/index.php:96-101, 593, 611-615, 1215-1219`).
+- [x] `[S1-MED-02]` *(v2.1.07)* `REVIEW_AI_PROMPT` (`VALIDATE`) reactiva fichas `ARCHIVADO_SUBSANADO` permitiendo *farmear* `OPS_03` e IGE con una sola URL (`api/index.php:10892-10905`, `api/gamification.php:1077-1084, 1728-1731`).
+- [x] `[S1-MED-03]` *(v2.1.07)* Pérdida o sobreescritura de `firstDeliveredAt` en reconciliación y en entregables `LEN` (`api/index.php:96-101, 593, 611-615, 1215-1219`).
 - [x] `[S1-MED-04]` *(v2.1.05)* Desfase de zona horaria `Europe/Madrid` y segundos `:59.999` en plazos, `date()` y `contractWindows` (`api/gamification.php:1309, 1718`, `api/index.php:85, 3089, 9568+`, `js/state.js:4306-4344, 6314`).
-- [ ] `[S1-MED-05]` Docente de materia puede modificar `config.teachers` en `POST /api/state` y revocar sesión de Coordinación (`api/index.php:5672-5685, 5916`).
-- [ ] `[S1-MED-06]` `POST /api/state` de docente no-COORD sobrescribe `notifications` recientes y no recalcula `grades[*].final` ni contratos `AUTO` (`api/index.php:6019, 6290-6321`).
-- [ ] `[S1-MED-07]` Validaciones de borde en órdenes y catálogo (`orderId` vacío/duplicado, `approvedIndices: []`, `qty <= 0`, precio negativo en catálogo) (`api/index.php:7931, 7953, 8030, 8172-8179, 9616, 11826-11833`).
+- [x] `[S1-MED-05]` *(v2.1.07)* Docente de materia puede modificar `config.teachers` en `POST /api/state` y revocar sesión de Coordinación (`api/index.php:5672-5685, 5916`).
+- [x] `[S1-MED-06]` *(v2.1.07)* `POST /api/state` de docente no-COORD sobrescribe `notifications` recientes y no recalcula `grades[*].final` ni contratos `AUTO` (`api/index.php:6019, 6290-6321`).
+- [x] `[S1-MED-07]` *(v2.1.07)* Validaciones de borde en órdenes y catálogo (`orderId` vacío/duplicado, `approvedIndices: []`, `qty <= 0`, precio negativo en catálogo) (`api/index.php:7931, 7953, 8030, 8172-8179, 9616, 11826-11833`).
 - [x] `[S1-MED-08]` *(v2.1.06)* `GENERIC_PATCH` permite a `AUXILIAR(CEO)` escribir `executiveResolutions` no-array y `VOTE_MOTION` acepta sesión docente (`api/index.php:9495-9522, 9697-9706`).
-- [ ] `[S1-MED-09]` `verifySession()` acepta tokens `MKT2` de empresas eliminadas y silencia fallos SQLite (`api/index.php:435-443, 472-496`).
-- [ ] `[S1-MED-10]` IP en claro sin purga en `login_attempts`, `CORS: *` y sales/claves legadas en fuente (`api/index.php:14, 379-406, 4014-4016, 4191`, `api/db.php:7-8, 90`, `js/auth.js:5-8`).
-- [ ] `[S1-MED-11]` Recálculo sin tombstones en `ensureMarketingTariffsInState`, `initialBalance` con ledger vacío, `stripDangerousUrlsRecursive` en claves `logo`/`image` y límite en `news/translate` (`api/index.php:204, 993-1011, 1704-1714, 13353, 13395`).
-- [ ] `[S1-MED-12]` Carreras en `syncCartAtomic`/`syncBomAtomic` y `POST /api/state` redundante tras `executeAction` (`js/state.js:4005, 4034-4120, 4425, 4822, 5141`).
+- [x] `[S1-MED-09]` *(v2.1.07)* `verifySession()` acepta tokens `MKT2` de empresas eliminadas y silencia fallos SQLite (`api/index.php:435-443, 472-496`).
+- [x] `[S1-MED-10]` *(v2.1.07)* IP en claro sin purga en `login_attempts`, `CORS: *` y sales/claves legadas en fuente (`api/index.php:14, 379-406, 4014-4016, 4191`, `api/db.php:7-8, 90`, `js/auth.js:5-8`).
+- [x] `[S1-MED-11]` *(v2.1.07)* Recálculo sin tombstones en `ensureMarketingTariffsInState`, `initialBalance` con ledger vacío, `stripDangerousUrlsRecursive` en claves `logo`/`image` y límite en `news/translate` (`api/index.php:204, 993-1011, 1704-1714, 13353, 13395`).
+- [x] `[S1-MED-12]` *(v2.1.07)* Carreras en `syncCartAtomic`/`syncBomAtomic` y `POST /api/state` redundante tras `executeAction` (`js/state.js:4005, 4034-4120, 4425, 4822, 5141`).
 - [x] `[S1-MED-13]` *(v2.1.04)* Cambio de credenciales sin rollback (`ReferenceError` latente `teacherKey`), timeout 5 s en login y `resetEpoch` borrando `marsket_seen_medals_*` (`js/state.js:3351, 3413, 3541, 5343`, `js/auth.js:110-116`).
 
 #### ⚪ Bajos (6)

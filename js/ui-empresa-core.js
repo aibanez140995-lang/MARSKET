@@ -1036,11 +1036,11 @@ Object.assign(ui, {
                                     <p class="text-xs text-red-200 mt-1 font-mono">Motivo: <span class="text-amber-300 italic">"${this.escapeHTML(reasonTxt)}"</span></p>
                                     <div class="mt-2.5 flex flex-wrap items-center gap-2">
                                         ${this.renderDocTemplateBtn(d.key)}
-                                        ${doc?.driveUrl ? `
-                                            <a href="${encodeURI(doc.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(doc.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                        ${(() => { const safeDocUrl = this.sanitizeDriveUrl(doc?.driveUrl); return safeDocUrl ? `
+                                            <a href="${safeDocUrl}" data-doc-url="${this.escapeAttr(doc.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
                                                 <span>📄 Abrir Documento Actual ↗</span>
                                             </a>
-                                        ` : ''}
+                                        ` : ''; })()}
                                         ${safeRetDocHref ? `
                                             <a href="${safeRetDocHref}" data-doc-url="${this.escapeAttr(doc.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/60 text-white border border-red-400 rounded font-mono hover:bg-red-800 transition-colors">
                                                 <span>📄 Ver Correcciones Docente ↗</span>
@@ -1081,11 +1081,11 @@ Object.assign(ui, {
                                     <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(d.name)}</h4>
                                     <div class="mt-2.5 flex flex-wrap items-center gap-2">
                                         ${this.renderDocTemplateBtn(d.key)}
-                                        ${doc?.driveUrl ? `
-                                            <a href="${encodeURI(doc.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(doc.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                        ${(() => { const safeCeoDocUrl = this.sanitizeDriveUrl(doc?.driveUrl); return safeCeoDocUrl ? `
+                                            <a href="${safeCeoDocUrl}" data-doc-url="${this.escapeAttr(doc.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
                                                 <span>📄 Abrir Documento en Docs ↗</span>
                                             </a>
-                                        ` : ''}
+                                        ` : ''; })()}
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
@@ -1166,9 +1166,10 @@ Object.assign(ui, {
                                     </div>
                                     <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
                                     <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                                        <a href="${encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                        ${(() => { const safeItemUrl = this.sanitizeDriveUrl(item.driveUrl); return safeItemUrl ? `
+                                        <a href="${safeItemUrl}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
                                             <span>📄 Ver Memoria Técnica en Drive ↗</span>
-                                        </a>
+                                        </a>` : ''; })()}
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
@@ -2050,9 +2051,10 @@ Object.assign(ui, {
                                 dot = '●';
                             }
                         }
-                        if (idx === 0 && cardTplHref) {
+                        const safeCardTplHref = this.sanitizeDriveUrl(cardTplHref);
+                        if (idx === 0 && safeCardTplHref) {
                             return `
-                            <a href="${encodeURI(cardTplHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" title="Abrir Plantilla Oficial del Entregable" class="min-h-[44px] flex flex-col items-center justify-center text-center p-1 sm:p-1.5 border ${stepColor} hover:border-mars-cyan hover:bg-mars-cyan/20 rounded min-w-0 transition-all group">
+                            <a href="${safeCardTplHref}" target="_blank" rel="noopener noreferrer" title="Abrir Plantilla Oficial del Entregable" class="min-h-[44px] flex flex-col items-center justify-center text-center p-1 sm:p-1.5 border ${stepColor} hover:border-mars-cyan hover:bg-mars-cyan/20 rounded min-w-0 transition-all group">
                                 <span class="text-[10px] sm:text-xs font-mono font-black">${dot} PASO ${s.num}</span>
                                 <span class="text-[9px] sm:text-[11px] font-bold uppercase truncate w-full mt-0.5">${s.title}</span>
                                 <span class="text-[9px] font-mono font-bold text-mars-green group-hover:underline mt-0.5">✓ DISPONIBLE ↗</span>
@@ -2243,11 +2245,11 @@ Object.assign(ui, {
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         ${this.renderDocTemplateBtn(def.key) || `<span class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-[11px] bg-slate-900/70 text-slate-400 border border-slate-800 rounded font-mono">📄 Plantilla Google Docs aún no adjuntada por Coordinación</span>`}
                         ${rubricQuickBtnHtml}
-                        ${docObj?.driveUrl ? `
-                            <a href="${encodeURI(docObj.driveUrl).replace(/"/g, '&quot;')}" data-doc-url="${this.escapeAttr(docObj.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/60 transition-colors">
+                        ${(() => { const safeMyDocUrl = this.sanitizeDriveUrl(docObj?.driveUrl); return safeMyDocUrl ? `
+                            <a href="${safeMyDocUrl}" data-doc-url="${this.escapeAttr(docObj.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/60 transition-colors">
                                 <span>📄 Abrir Mi Documento en Google Docs ↗</span>
                             </a>
-                        ` : ''}
+                        ` : ''; })()}
                     </div>
 
                     ${actionControlsHtml}
@@ -2500,7 +2502,7 @@ Object.assign(ui, {
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
                 ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
                 ${modalHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(modalCritInfo.subject)}', '${this.escapeJsArg(modalCritInfo.critId)}')" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border text-xs font-mono font-bold uppercase rounded transition-colors ${modalHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${modalHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
-                ${modalRubricHref ? `<a href="${encodeURI(modalRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
+                ${(() => { const safeModalRubric = this.sanitizeDriveUrl(modalRubricHref); return safeModalRubric ? `<a href="${safeModalRubric}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''; })()}
             </div>
             ` : ''}
 
@@ -2508,7 +2510,7 @@ Object.assign(ui, {
                 <div class="bg-red-950/60 border border-red-500 p-3 text-red-300">
                     <strong class="uppercase block mb-1">⚠️ Observaciones del CEO / Claustro:</strong>
                     <p class="italic text-white">"${this.escapeHTML(docObj.returnReason || docObj.returnReasonId || 'Requiere subsanación')}"</p>
-                    ${docObj.returnDriveUrl ? `<a href="${encodeURI(docObj.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 text-xs text-red-300 underline font-bold"><span>Ver documento con anotaciones en Google Drive ↗</span></a>` : ''}
+                    ${(() => { const safeRetUrl = this.sanitizeDriveUrl(docObj.returnDriveUrl); return safeRetUrl ? `<a href="${safeRetUrl}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 text-xs text-red-300 underline font-bold"><span>Ver documento con anotaciones en Google Drive ↗</span></a>` : ''; })()}
                 </div>
             ` : ''}
 
@@ -2605,7 +2607,7 @@ Object.assign(ui, {
                     </div>
                     <p class="text-slate-200 font-sans leading-snug break-words">${this.escapeHTML(ev.summary || '')}</p>
                 </div>
-                ${safeEvUrl ? `<a href="${encodeURI(safeEvUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 border border-cyan-500/40 text-cyan-300 hover:border-cyan-300 rounded font-mono text-xs shrink-0"><span>Ver Doc ↗</span></a>` : ''}
+                ${(() => { const cleanEvUrl = this.sanitizeDriveUrl(safeEvUrl); return cleanEvUrl ? `<a href="${cleanEvUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 border border-cyan-500/40 text-cyan-300 hover:border-cyan-300 rounded font-mono text-xs shrink-0"><span>Ver Doc ↗</span></a>` : ''; })()}
             </div>`;
         }).join('');
         return `
@@ -2959,11 +2961,11 @@ Object.assign(ui, {
                        <strong class="uppercase text-red-400 block mb-0.5">❌ Motivo de Denegación Previa:</strong>
                        <span>"${this.escapeHTML(co.launchLicense.rejectReason || 'Requiere subsanación técnica.')}"</span>
                    </div>
-                   ${hasReportUrl ? `
-                       <a href="${encodeURI(co.launchLicense.rejectReportUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/50 text-red-100 border border-red-400/60 rounded font-mono hover:bg-red-800/70 transition-colors">
+                   ${(() => { const safeRejUrl = hasReportUrl ? this.sanitizeDriveUrl(co.launchLicense.rejectReportUrl) : ''; return safeRejUrl ? `
+                       <a href="${safeRejUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/50 text-red-100 border border-red-400/60 rounded font-mono hover:bg-red-800/70 transition-colors">
                            <span>📄 Ver Informe de No Admisión Docente ↗</span>
                        </a>
-                   ` : ''}
+                   ` : ''; })()}
                </div>`
             : '';
 
