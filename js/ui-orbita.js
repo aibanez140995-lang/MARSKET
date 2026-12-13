@@ -173,6 +173,14 @@ Object.assign(ui, {
         return r === 'LEN' || r.startsWith('COORD') || r === 'COORDINADOR';
     },
 
+    canEditOrbitaDraft(news) {
+        if (this.isNewsCoordinator()) return true;
+        if (!this.canModeratePressReleases() || !news) return false;
+        if (String(news.status || '').toUpperCase() !== 'DRAFT') return false;
+        const authorRole = String(news.authorRole || '').toUpperCase();
+        return authorRole === 'LEN';
+    },
+
     getNewsLang() {
         return (this.newsLang === 'EN') ? 'EN' : 'ES';
     },
@@ -720,6 +728,7 @@ Object.assign(ui, {
             || this.getOrbitaAuthToken?.()
             || '';
         if (!token) return null;
+        const reqSeq = (this._remoteImgFetchSeq = (Number(this._remoteImgFetchSeq) || 0) + 1);
         const hiddenEl = document.getElementById(targetHiddenId);
         if (hiddenEl) hiddenEl.dataset.uploading = '1';
         try {
@@ -732,8 +741,10 @@ Object.assign(ui, {
                 signal: ctrl ? ctrl.signal : undefined
             });
             if (tId) clearTimeout(tId);
+            if (reqSeq !== this._remoteImgFetchSeq || document.getElementById(targetHiddenId) !== hiddenEl) return null;
             if (resp.ok) {
                 const res = await resp.json().catch(() => null);
+                if (reqSeq !== this._remoteImgFetchSeq || document.getElementById(targetHiddenId) !== hiddenEl) return null;
                 if (res && res.success && res.url) {
                     if (hiddenEl) hiddenEl.value = res.url;
                     if (clearUrlId) {
@@ -750,7 +761,7 @@ Object.assign(ui, {
             }
         } catch (e) {}
         finally {
-            if (hiddenEl) delete hiddenEl.dataset.uploading;
+            if (hiddenEl && reqSeq === this._remoteImgFetchSeq) delete hiddenEl.dataset.uploading;
         }
         return null;
     },
@@ -1163,28 +1174,33 @@ Object.assign(ui, {
             return this.notify("La URL de la fuente original debe comenzar por https:// o http://.", "error");
         }
 
-        const isCoordOnly = this.isNewsCoordinator();
-        const section = isCoordOnly ? (getVal('offnews-section') || 'industria') : 'marsket';
-        const publishMode = isCoordOnly ? (getVal('offnews-publish-mode') === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT') : 'DRAFT';
-        const origin = getVal('offnews-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
-        const placementChoice = getVal('offnews-placement') || 'archive';
-        const subtitle = getVal('offnews-subtitle');
-        if (typeof this.waitForMediaUpload === 'function') {
-            await this.waitForMediaUpload('offnews-img-data');
+        const submitBtn = document.getElementById('offnews-submit-btn');
+        const prevBtnText = submitBtn ? submitBtn.textContent : 'Guardar Artículo en Órbita';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Guardando...';
         }
-        const imgUrl = getVal('offnews-img-url');
-        const imgData = getVal('offnews-img-data');
-        const finalImg = imgData || imgUrl || null;
+        try {
+            const isCoordOnly = this.isNewsCoordinator();
+            const section = isCoordOnly ? (getVal('offnews-section') || 'industria') : 'marsket';
+            const publishMode = isCoordOnly ? (getVal('offnews-publish-mode') === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT') : 'DRAFT';
+            const origin = getVal('offnews-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
+            const placementChoice = getVal('offnews-placement') || 'archive';
+            const subtitle = getVal('offnews-subtitle');
+            if (typeof this.waitForMediaUpload === 'function') {
+                await this.waitForMediaUpload('offnews-img-data');
+            }
+            const imgUrl = getVal('offnews-img-url');
+            const imgData = getVal('offnews-img-data');
+            const finalImg = imgData || imgUrl || null;
 
-        let titleEn = getVal('offnews-title-en');
-        let subtitleEn = getVal('offnews-subtitle-en');
-        let bodyEn = getVal('offnews-body-en');
-        if (!titleEn || !bodyEn) {
-            const btn = document.getElementById('offnews-submit-btn');
-            if (btn) { btn.disabled = true; btn.textContent = '⏳ Traduciendo y guardando...'; }
-            this.notify("Generando traducción automática al inglés...", "info");
-            this._lastTranslateFailed = false;
-            try {
+            let titleEn = getVal('offnews-title-en');
+            let subtitleEn = getVal('offnews-subtitle-en');
+            let bodyEn = getVal('offnews-body-en');
+            if (!titleEn || !bodyEn) {
+                if (submitBtn) submitBtn.textContent = '⏳ Traduciendo y guardando...';
+                this.notify("Generando traducción automática al inglés...", "info");
+                this._lastTranslateFailed = false;
                 const [tEn, sEn, bEn] = await Promise.all([
                     !titleEn ? this.autoTranslateText(title, 'es', 'en') : Promise.resolve(titleEn),
                     (!subtitleEn && subtitle) ? this.autoTranslateText(subtitle, 'es', 'en') : Promise.resolve(subtitleEn),
@@ -1196,89 +1212,92 @@ Object.assign(ui, {
                 if (this._lastTranslateFailed) {
                     this.notify("⚠️ No se pudo completar la traducción automática al inglés; se guardó el borrador con el texto base.", "warning");
                 }
-            } finally {
-                if (btn) { btn.disabled = false; btn.textContent = 'Guardar Artículo en Órbita'; }
             }
-        }
 
-        const curEd = this.getOrbitaEditionNumber();
-        const nowTs = Date.now();
-        const linkedCoId = getVal('offnews-company-id') || null;
-        const linkedCo = linkedCoId ? state.data.companies?.[linkedCoId] : null;
-        const sourceType = getVal('offnews-source-type') || null;
-        const doc15Phase = getVal('offnews-doc15-phase') || null;
-        const mktCampId = getVal('offnews-mkt-camp-id') || null;
-        const mktActId = getVal('offnews-mkt-act-id') || null;
-        const item = state.normalizeNewsItem({
-            id: 'NEWS-' + nowTs,
-            userEdited: true,
-            section,
-            origin,
-            status: publishMode,
-            editionNumber: publishMode === 'DRAFT' ? (curEd + 1) : curEd,
-            category: getVal('offnews-category') || 'ÓRBITA.',
-            categoryEn: getVal('offnews-category-en') || 'ORBITA',
-            title,
-            subtitle,
-            body,
-            titleEn,
-            subtitleEn,
-            bodyEn,
-            imageUrl: finalImg,
-            imageFit: getVal('offnews-img-fit') === 'contain' ? 'contain' : 'cover',
-            sourceName: getVal('offnews-source-name') || 'Consejo Editorial AEE',
-            sourceUrl: getVal('offnews-source-url'),
-            marsketImpact: getVal('offnews-impact'),
-            debateQuestion: getVal('offnews-debate'),
-            publishedAt: nowTs,
-            updatedAt: nowTs,
-            placementUpdatedAt: nowTs,
-            publishedDate: new Date(nowTs).toLocaleDateString('es-ES'),
-            placement: placementChoice,
-            featured: publishMode === 'PUBLISHED' && placementChoice === 'front',
-            phase: 'ALL',
-            classGroup: 'ALL',
-            coId: linkedCoId,
-            companyName: linkedCo ? (linkedCo.name || linkedCoId) : null,
-            sourceType,
-            ...(doc15Phase ? { doc15Phase } : {}),
-            mktCampId,
-            mktActId,
-            authorRole: state.user?.role || 'COORD',
-            author: state.user?.name || 'Coordinación AEE'
-        });
+            const curEd = this.getOrbitaEditionNumber();
+            const nowTs = Date.now();
+            const linkedCoId = getVal('offnews-company-id') || null;
+            const linkedCo = linkedCoId ? state.data.companies?.[linkedCoId] : null;
+            const sourceType = getVal('offnews-source-type') || null;
+            const doc15Phase = getVal('offnews-doc15-phase') || null;
+            const mktCampId = getVal('offnews-mkt-camp-id') || null;
+            const mktActId = getVal('offnews-mkt-act-id') || null;
+            const item = state.normalizeNewsItem({
+                id: 'NEWS-' + nowTs,
+                userEdited: true,
+                section,
+                origin,
+                status: publishMode,
+                editionNumber: isCoordOnly ? Math.max(1, curEd) : null,
+                category: getVal('offnews-category') || 'ÓRBITA.',
+                categoryEn: getVal('offnews-category-en') || 'ORBITA',
+                title,
+                subtitle,
+                body,
+                titleEn,
+                subtitleEn,
+                bodyEn,
+                imageUrl: finalImg,
+                imageFit: getVal('offnews-img-fit') === 'contain' ? 'contain' : 'cover',
+                sourceName: getVal('offnews-source-name') || 'Consejo Editorial AEE',
+                sourceUrl: getVal('offnews-source-url'),
+                marsketImpact: getVal('offnews-impact'),
+                debateQuestion: getVal('offnews-debate'),
+                publishedAt: nowTs,
+                updatedAt: nowTs,
+                placementUpdatedAt: nowTs,
+                publishedDate: (typeof state._formatMadridDate === 'function') ? state._formatMadridDate(nowTs) : new Date(nowTs).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' }),
+                placement: placementChoice,
+                featured: publishMode === 'PUBLISHED' && placementChoice === 'front',
+                phase: 'ALL',
+                classGroup: 'ALL',
+                coId: linkedCoId,
+                companyName: linkedCo ? (linkedCo.name || linkedCoId) : null,
+                sourceType,
+                ...(doc15Phase ? { doc15Phase } : {}),
+                mktCampId,
+                mktActId,
+                authorRole: state.user?.role || 'COORD',
+                author: state.user?.name || 'Coordinación AEE'
+            });
 
-        state.data.news = state.data.news || [];
-        let changedItems = [];
-        if (item) {
-            const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
-            state.data.news.unshift(item);
-            state.data.news = state.resolveFeaturedNews(state.data.news);
-            changedItems = this._collectModifiedOrbitaNews
-                ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [item.id])
-                : [item];
-        }
-        try { sessionStorage.removeItem('orbita_editor_autosave_offnews'); } catch (e) {}
-        this.newsSectionTab = section;
-        this.closeModal();
-        this.render();
-        const saveOpts = changedItems.length === 1
-            ? { upsertNewsItem: changedItems[0] }
-            : { upsertNewsItems: changedItems.length > 0 ? changedItems : (item ? [item] : []) };
-        const saveRes = await state.saveOrbitaToCloud('digital', saveOpts);
-        if (saveRes.ok) {
-            if (publishMode === 'DRAFT') {
-                this.notify(`Borrador guardado en redacción (oculto al alumnado y VIP-0000).`, "success");
-            } else {
-                ui.pushNotification('ALL', 'ALL', `📰 Órbita: 1 nueva noticia publicada en el periódico ("${title}").`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
-                this.notify(`Artículo publicado y confirmado en el servidor.`, "success");
-                if (linkedCoId && typeof state.fetchFromCloud === 'function') {
-                    await state.fetchFromCloud(true);
-                    this.render();
+            state.data.news = state.data.news || [];
+            let changedItems = [];
+            if (item) {
+                const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
+                state.data.news.unshift(item);
+                state.data.news = state.resolveFeaturedNews(state.data.news);
+                changedItems = this._collectModifiedOrbitaNews
+                    ? this._collectModifiedOrbitaNews(beforeSnap, state.data.news, [item.id])
+                    : [item];
+            }
+            try { sessionStorage.removeItem('orbita_editor_autosave_offnews'); } catch (e) {}
+            this.newsSectionTab = section;
+            this.closeModal();
+            this.render();
+            const saveOpts = changedItems.length === 1
+                ? { upsertNewsItem: changedItems[0] }
+                : { upsertNewsItems: changedItems.length > 0 ? changedItems : (item ? [item] : []) };
+            const saveRes = await state.saveOrbitaToCloud('digital', saveOpts);
+            if (saveRes.ok) {
+                if (publishMode === 'DRAFT') {
+                    this.notify(`Borrador guardado en redacción (oculto al alumnado y VIP-0000).`, "success");
+                } else {
+                    ui.pushNotification('ALL', 'ALL', `📰 Órbita: 1 nueva noticia publicada en el periódico ("${title}").`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
+                    this.notify(`Artículo publicado y confirmado en el servidor.`, "success");
+                    if (linkedCoId && typeof state.fetchFromCloud === 'function') {
+                        await state.fetchFromCloud(true);
+                        this.render();
+                    }
                 }
+            } else {
+                this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${saveRes.error || 'Sin red'}`, "warning");
             }
-        } else {
-            this.notify(`⚠️ Guardado en local, pero no confirmado en el servidor: ${saveRes.error || 'Sin red'}`, "warning");
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = prevBtnText;
+            }
         }
     },
 
@@ -1406,12 +1425,14 @@ Object.assign(ui, {
     },
 
     modalEditOfficialNews(newsId) {
-        if (!this.isNewsCoordinator()) return this.notify("Acceso restringido a Coordinación.", "error");
+        if (!this.canModeratePressReleases()) return this.notify("Acceso restringido a Lengua y Coordinación.", "error");
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
         if (!news) return this.notify("Artículo no encontrado.", "error");
+        if (!this.canEditOrbitaDraft(news)) return this.notify("Solo Coordinación puede editar artículos ya publicados o ajenos.", "error");
+        const isCoordOnly = this.isNewsCoordinator();
         const articleSections = this.getOrbitaSections().filter(s => s.kind === 'articles');
-        const curSec = articleSections.some(s => s.id === news.section) ? news.section : 'industria';
-        const curStatus = news.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
+        const curSec = isCoordOnly ? (articleSections.some(s => s.id === news.section) ? news.section : 'industria') : 'marsket';
+        const curStatus = (!isCoordOnly || news.status === 'DRAFT') ? 'DRAFT' : 'PUBLISHED';
         const curOrigin = news.origin === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         const curPlacement = news.placement === 'front' ? 'front' : (news.placement === 'sub' ? 'sub' : 'archive');
         const curPreviewSrc = news.imageUrl ? this.getNewsImageSrc(news.imageUrl) : '';
@@ -1424,8 +1445,8 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                         <label class="text-[11px] font-mono text-amber-300 uppercase block mb-1 font-bold">Sección</label>
-                        <select id="offnews-edit-section" onchange="ui.syncOrbitaSectionKicker(this.value, 'offnews-edit')" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
-                            ${articleSections.map(s => `<option value="${this.escapeAttr(s.id)}" ${curSec === s.id ? 'selected' : ''}>${this.escapeHTML(s.titleEs)}</option>`).join('')}
+                        <select id="offnews-edit-section" onchange="ui.syncOrbitaSectionKicker(this.value, 'offnews-edit')" ${isCoordOnly ? '' : 'disabled'} class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white disabled:opacity-70">
+                            ${articleSections.filter(s => isCoordOnly || s.id === 'marsket').map(s => `<option value="${this.escapeAttr(s.id)}" ${curSec === s.id ? 'selected' : ''}>${this.escapeHTML(s.titleEs)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
@@ -1438,8 +1459,8 @@ Object.assign(ui, {
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado</label>
-                        <select id="offnews-edit-status" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white">
-                            <option value="PUBLISHED" ${curStatus === 'PUBLISHED' ? 'selected' : ''}>PUBLICADO</option>
+                        <select id="offnews-edit-status" ${isCoordOnly ? '' : 'disabled'} class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-sm text-white disabled:opacity-70">
+                            ${isCoordOnly ? `<option value="PUBLISHED" ${curStatus === 'PUBLISHED' ? 'selected' : ''}>PUBLICADO</option>` : ''}
                             <option value="DRAFT" ${curStatus === 'DRAFT' ? 'selected' : ''}>BORRADOR (Oculto)</option>
                         </select>
                     </div>
@@ -1570,9 +1591,10 @@ Object.assign(ui, {
     },
 
     async submitEditOfficialNews(newsId) {
-        if (!this.isNewsCoordinator()) return;
+        if (!this.canModeratePressReleases()) return;
         const news = (state.data.news || []).find(n => String(n.id) === String(newsId));
-        if (!news) return;
+        if (!news || !this.canEditOrbitaDraft(news)) return;
+        const isCoordOnly = this.isNewsCoordinator();
         if (this.acquireActionLock && !this.acquireActionLock('edit-orbita-news-' + newsId, 2000)) return;
         if (typeof this.waitForMediaUpload === 'function') {
             await this.waitForMediaUpload('offnews-edit-img-data');
@@ -1588,14 +1610,15 @@ Object.assign(ui, {
 
         const prevNewsSnap = JSON.parse(JSON.stringify(state.data.news || []));
         const wasDraft = String(news.status || '').toUpperCase() === 'DRAFT';
-        const nextStatus = getVal('offnews-edit-status') === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
+        const nextStatus = isCoordOnly ? (getVal('offnews-edit-status') === 'DRAFT' ? 'DRAFT' : 'PUBLISHED') : 'DRAFT';
         const prevCoId = news.coId || null;
 
         news.userEdited = true;
-        news.section = getVal('offnews-edit-section') || news.section || 'industria';
+        news.section = isCoordOnly ? (getVal('offnews-edit-section') || news.section || 'industria') : 'marsket';
+        if (!isCoordOnly) news.authorRole = 'LEN';
         const nextPlacement = getVal('offnews-edit-placement') || 'archive';
         news.placement = nextPlacement;
-        news.featured = (nextPlacement === 'front');
+        news.featured = (nextStatus === 'PUBLISHED' && nextPlacement === 'front');
         news.placementUpdatedAt = Date.now();
         news.category = getVal('offnews-edit-category') || news.category || '';
         news.categoryEn = getVal('offnews-edit-category-en');
@@ -1656,8 +1679,9 @@ Object.assign(ui, {
     },
 
     modalOrbitaDraftsList() {
-        if (!this.isNewsCoordinator()) return;
-        const drafts = (state.data.news || []).filter(n => n && n.status === 'DRAFT');
+        if (!this.canModeratePressReleases()) return;
+        const isCoordOnly = this.isNewsCoordinator();
+        const drafts = (state.data.news || []).filter(n => n && n.status === 'DRAFT' && this.canEditOrbitaDraft(n));
         const rows = drafts.map(d => `
             <div class="bg-slate-900 border border-slate-700 p-3 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                 <div class="min-w-0 flex-1">
@@ -1666,8 +1690,10 @@ Object.assign(ui, {
                 </div>
                 <div class="flex flex-wrap gap-1.5 shrink-0">
                     <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">✏️ Editar</button>
+                    ${isCoordOnly ? `
                     <button type="button" onclick="ui.publishSingleOrbitaDraft('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded-sm">✓ Publicar</button>
                     <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950 border border-rose-600 text-rose-200 hover:bg-rose-700 text-xs font-bold uppercase rounded-sm" title="Eliminar borrador">🗑️</button>
+                    ` : ''}
                 </div>
             </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
         this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, '', 'max-w-3xl');
@@ -1675,13 +1701,15 @@ Object.assign(ui, {
 
     async publishSingleOrbitaDraft(newsId) {
         if (!this.isNewsCoordinator()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('pub-draft-' + newsId, 2000)) return;
         const n = (state.data.news || []).find(x => String(x.id) === String(newsId));
         if (!n) return;
         const nowTs = Date.now();
         n.status = 'PUBLISHED';
         n.publishedAt = nowTs;
         n.updatedAt = nowTs;
-        n.publishedDate = new Date(nowTs).toLocaleDateString('es-ES');
+        n.editionNumber = Math.max(1, this.getOrbitaEditionNumber());
+        n.publishedDate = (typeof state._formatMadridDate === 'function') ? state._formatMadridDate(nowTs) : new Date(nowTs).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
         n.publishedIsoDate = (typeof state._toMadridIsoDate === 'function') ? state._toMadridIsoDate(nowTs) : new Date(nowTs).toISOString().slice(0, 10);
         const beforeSnap = this._snapshotOrbitaNewsFlags ? this._snapshotOrbitaNewsFlags(state.data.news) : null;
         state.data.news = state.resolveFeaturedNews(state.data.news);
@@ -2528,7 +2556,14 @@ Object.assign(ui, {
             startups = Object.entries(state.data.companies || {})
                 .filter(([cid, co]) => co && !co.isTestCompany && cid !== 'sandbox_master' && cid !== 'sandbox_student' && String(co.classGroup || '').toUpperCase() !== 'TEST')
                 .map(([cid, co]) => {
-                    const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).filter(ft => ft && ft.verified);
+                    const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).filter(ft => {
+                        if (!ft || !ft.verified) return false;
+                        const vUrl = String(ft.videoUrl || '').trim();
+                        if (!vUrl) return false;
+                        return (typeof gamification !== 'undefined' && typeof gamification._isValidDriveUrl === 'function')
+                            ? gamification._isValidDriveUrl(vUrl)
+                            : (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(vUrl));
+                    });
                     let maxH = 0;
                     let bestE = 0;
                     const bomFloorOrb = typeof state.calculateBomCost === 'function' ? state.calculateBomCost(co) : 0;
@@ -2883,6 +2918,7 @@ Object.assign(ui, {
         el.innerHTML = '';
 
         const isCoord = this.isNewsCoordinator();
+        const canModPr = this.canModeratePressReleases();
         if (this.printStudioActive && isCoord && typeof this.renderPrintEditionStudio === 'function') {
             return this.renderPrintEditionStudio(el);
         }
@@ -2891,10 +2927,10 @@ Object.assign(ui, {
 
         const rawAll = Array.isArray(state.data.news) ? state.data.news : [];
         const visibleNews = rawAll
-            .filter(n => n && (isCoord || n.status !== 'DRAFT'))
+            .filter(n => n && (isCoord || n.status !== 'DRAFT' || this.canEditOrbitaDraft(n)))
             .sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
         const publishedOnly = visibleNews.filter(n => n.status !== 'DRAFT');
-        const draftsList = isCoord ? visibleNews.filter(n => n.status === 'DRAFT') : [];
+        const draftsList = canModPr ? visibleNews.filter(n => n.status === 'DRAFT' && this.canEditOrbitaDraft(n)) : [];
 
         const validTabs = this.getOrbitaSections().map(s => s.id);
         if (!this.newsSectionTab) {
@@ -2943,7 +2979,7 @@ Object.assign(ui, {
         const wrapper = document.createElement('div');
         wrapper.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-2xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-hidden';
         wrapper.innerHTML = `
-            ${isCoord && draftsList.length > 0 ? `
+            ${canModPr && draftsList.length > 0 ? `
                 <div class="bg-amber-100 border-2 border-amber-700 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                     <div class="text-xs font-mono text-amber-950">
                         <strong>BORRADOR EN PREPARACIÓN (Edición Digital):</strong> ${draftsList.length} artículo(s) ocultos para alumnado y VIP-0000.
@@ -2952,9 +2988,9 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.modalOrbitaDraftsList()" class="min-h-[44px] flex-1 sm:flex-initial px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-stone-200 text-xs font-mono font-bold uppercase transition-colors">
                             📋 Ver Borradores (${draftsList.length})
                         </button>
-                        <button type="button" onclick="ui.publishOrbitaDraftEdition()" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
+                        ${isCoord ? `<button type="button" onclick="ui.publishOrbitaDraftEdition()" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
                             Publicar Todos
-                        </button>
+                        </button>` : ''}
                     </div>
                 </div>
             ` : ''}

@@ -319,7 +319,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 ${freeBalOrders <= 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">${freeBalOrders <= 0 ? '⚠️ Saldo Libre Real' : 'Saldo Libre Real'}</span>
                 <p class="text-sm sm:text-xl font-orbitron font-black ${freeBalOrders <= 0 ? 'text-rose-400' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalOrders.toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Contable: ${Number(co.balance).toFixed(2)} €v</span>
+                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Contable: ${Number(co.balance || 0).toFixed(2)} €v</span>
             </div>
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-slate-500 text-center">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Bruto</span>
@@ -352,18 +352,18 @@ Object.assign(ui, {
                 const isB2B = order.type === 'B2B_BUY_REQUEST' || !!order.offerId;
                 let matchesTab = false;
                 if (ordersTab === 'EN_PROCESO') {
-                    matchesTab = (st === 'PENDIENTE_FINANZAS' || st === 'APROBADO_FINANZAS' || st === 'PENDIENTE_DOCENTE' || st === 'APROBADO_DOCENTE');
+                    matchesTab = (st === 'PENDIENTE_FINANZAS' || st === 'APROBADO_FINANZAS' || st === 'PENDIENTE_DOCENTE' || st === 'APROBADO_DOCENTE' || st === 'PARCIAL_EJECUTADO');
                 } else if (ordersTab === 'COMPLETADAS') {
                     matchesTab = (st === 'EJECUTADO');
                 } else if (ordersTab === 'DENEGADAS') {
-                    matchesTab = (st === 'RECHAZADO' || st === 'DENEGADO_DOCENTE' || st === 'CANCELADO_OTRA_EMPRESA');
+                    matchesTab = (st === 'RECHAZADO' || st === 'DENEGADO_DOCENTE' || st === 'CANCELADO_DOCENTE' || st === 'CANCELADO_OTRA_EMPRESA');
                 }
 
                 if (matchesTab) {
                     const isPending = st === 'PENDIENTE_FINANZAS';
-                    const isApproved = st === 'APROBADO_FINANZAS' || st === 'APROBADO_DOCENTE';
+                    const isApproved = st === 'APROBADO_FINANZAS' || st === 'APROBADO_DOCENTE' || st === 'PARCIAL_EJECUTADO';
                     const isExecuted = st === 'EJECUTADO';
-                    const isRejected = st === 'RECHAZADO' || st === 'DENEGADO_DOCENTE' || st === 'CANCELADO_OTRA_EMPRESA';
+                    const isRejected = st === 'RECHAZADO' || st === 'DENEGADO_DOCENTE' || st === 'CANCELADO_DOCENTE' || st === 'CANCELADO_OTRA_EMPRESA';
 
                     let trackerHtml = '';
                     let stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
@@ -1587,7 +1587,8 @@ Object.assign(ui, {
         co.realCosts = co.realCosts || [];
         const docs = co.deliverables || {};
 
-        const virtualSpend = co.ledger.filter(l => l.delta < 0).reduce((acc, l) => acc + Math.abs(Number(l.delta) || 0), 0);
+        const cleanLedgerFin = (typeof state.getCleanLedger === 'function') ? state.getCleanLedger(co) : co.ledger;
+        const virtualSpend = cleanLedgerFin.filter(l => Number(l?.delta) < 0).reduce((acc, l) => acc + Math.abs(Number(l.delta) || 0), 0);
         const grossCosts = state.getCompanyGrossOperatingCosts ? state.getCompanyGrossOperatingCosts(co) : 0;
         const sponsorAmt = state.getCompanySponsorAmount ? state.getCompanySponsorAmount(co) : 0;
         const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(co) : { gross: grossCosts, sponsorReduction: sponsorAmt, net: grossCosts };
@@ -1757,7 +1758,7 @@ Object.assign(ui, {
                                     ${brentLockBadgeHtml}
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">
-                                    ${isB2BBuy ? `${this.escapeHTML(order.items[0]?.name || 'Pieza B2B')} (Vendedor: ${this.escapeHTML(order.sellerName || 'Otra Empresa')})` : `${(order.items || []).length} Partidas solicitadas por I+D`}
+                                    ${isB2BBuy ? `${this.escapeHTML(order.items?.[0]?.name || 'Pieza B2B')} (Vendedor: ${this.escapeHTML(order.sellerName || 'Otra Empresa')})` : `${(order.items || []).length} Partidas solicitadas por I+D`}
                                 </h4>
                                 ${(!isB2BBuy && itemsSummary) ? `<p class="text-[11px] text-slate-300 font-sans mt-0.5 break-words">${itemsSummary}</p>` : ''}
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">

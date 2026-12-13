@@ -66,7 +66,16 @@ test('T3-01: Corte Brent 72h (L/X/V 08:00 Europe/Madrid) congela precio vigente 
     assert.equal(expiredLock.effectiveTotal, 160);
 });
 
-test.todo('T3-01b [S2-MED-06]: gamification.getNextBrentSessionLabel calcula próximo corte L/X/V 08:00 en Europe/Madrid sin desfase DST de 86400000 ms ni huso local');
+test('T3-01b [S2-MED-06]: gamification.getNextBrentSessionLabel calcula próximo corte L/X/V 08:00 en Europe/Madrid sin desfase DST de 86400000 ms ni huso local', () => {
+    const gJs = read('js/gamification.js');
+    const fnBlock = extractBlock(gJs, 'getNextBrentSessionLabel()', 900);
+    assert.equal(fnBlock.includes("timeZone: 'Europe/Madrid'"), true);
+    assert.equal(fnBlock.includes('86400000'), false);
+
+    const ctx = createMarsketContext();
+    const label = ctx.gamification.getNextBrentSessionLabel();
+    assert.match(label, /^(Lun|Mié|Vie) 08:00$/);
+});
 test('T3-01c [S2-MED-07]: ui.modalCheckout solo bloquea por límite de 2 pedidos B2C pendientes cuando Brent está activo y priceLockUntil > Date.now()', () => {
     const finJs = read('js/ui-empresa-finance.js');
     assert.equal(finJs.includes('const isBrentActiveCart = Boolean(brentInfoCart && brentInfoCart.active);'), true);
@@ -156,7 +165,22 @@ test('T3-03: _getContractDeadlineMs cierra a 23:59:59.999 Europe/Madrid tanto en
     assert.equal(srvDlBlock.includes('* 1000 + 999'), true);
 });
 
-test.todo('T3-03b [S2-MED-06]: ui.getDeliverableDeadlineTs, ui.getDeadlineStatus e isContractSelectionWindowOpen interpretan YYYY-MM-DD al cierre 23:59:59 Europe/Madrid sin caer en 00:00 UTC');
+test('T3-03b [S2-MED-06]: ui.getDeliverableDeadlineTs, ui.getDeadlineStatus e isContractSelectionWindowOpen interpretan YYYY-MM-DD al cierre 23:59:59 Europe/Madrid sin caer en 00:00 UTC', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.data = { config: { deliverableSchedule: { brandIdentity_dec: { deadline: '2026-12-15' } } } };
+    const tsWinter = ui.getDeliverableDeadlineTs({ key: 'brandIdentity_dec', defaultDate: '2026-12-15' });
+    // 2026-12-15 23:59:59.999 Europe/Madrid (UTC+1) === 22:59:59.999 UTC
+    assert.equal(tsWinter, Date.UTC(2026, 11, 15, 22, 59, 59, 999));
+
+    const tsSummer = state._parseMadridDateMs('2027-04-23', true);
+    // 2027-04-23 23:59:59.999 Europe/Madrid (UTC+2 CEST) === 21:59:59.999 UTC
+    assert.equal(tsSummer, Date.UTC(2027, 3, 23, 21, 59, 59, 999));
+
+    const coreJs = read('js/ui-core.js');
+    const dlStBlock = extractBlock(coreJs, 'getDeadlineStatus(', 800);
+    assert.equal(dlStBlock.includes('_parseMadridDateMs'), true);
+});
 test('T3-03c [S1-ALTO-09 / S2-MED-03]: _getContractDeadlineMs y getContractDeliverableDeadlineMsServer leen deliverableSchedule[dk].deadline y config.deadlines[dk] además de cierre Fase III en F3-C05 y F4-C05 sin ponderada', () => {
     const ctx = createMarsketContext();
     const { gamification, CONTRACTS_CATALOG_DEF } = ctx;
@@ -566,7 +590,27 @@ test('REG-S2-06 [S2-MED-01]: viewBrand muestra srvBs.totalPts sin desajuste de 0
     assert.equal(govJs.includes('String(co.slogan || \'\').trim()'), true);
     assert.equal(govJs.includes('state.data?.news'), true);
 });
-test.todo('REG-S2-07 [S2-MED-04]: renderDocBadge, inspectDeliverableDrawer y renderCronogramaSection distinguen DRAFT_TECNICO, EN_TALLER_OPERARIO y DEVUELTO_A_TECNICO sin marcarlos como entregados al docente');
+test('REG-S2-07 [S2-MED-04]: renderDocBadge, inspectDeliverableDrawer y renderCronogramaSection distinguen DRAFT_TECNICO, EN_TALLER_OPERARIO y DEVUELTO_A_TECNICO sin marcarlos como entregados al docente', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'FYQ', admin: true };
+    const draftHtml = ui.renderDocBadge('Hoja Taller', { status: 'DRAFT_TECNICO', driveUrl: 'https://docs.google.com/document/d/abc/edit' }, false, 'CO-1', 'hoja_taller_fyq');
+    assert.equal(draftHtml.includes('BORRADOR TÉCNICO'), true);
+    assert.equal(draftHtml.includes('ENTREGADO A DOCENTE'), false);
+    assert.equal(draftHtml.includes('modalTeacherReturnDeliverable'), false);
+
+    const opsHtml = ui.renderDocBadge('Hoja Taller', { status: 'EN_TALLER_OPERARIO', driveUrl: 'https://docs.google.com/document/d/abc/edit' }, false, 'CO-1', 'hoja_taller_fyq');
+    assert.equal(opsHtml.includes('EN TALLER OPERACIONES'), true);
+    assert.equal(opsHtml.includes('ENTREGADO A DOCENTE'), false);
+
+    const devHtml = ui.renderDocBadge('Hoja Taller', { status: 'DEVUELTO_A_TECNICO', driveUrl: 'https://docs.google.com/document/d/abc/edit' }, false, 'CO-1', 'hoja_taller_fyq');
+    assert.equal(devHtml.includes('DEVUELTO EN TALLER'), true);
+    assert.equal(devHtml.includes('ENTREGADO A DOCENTE'), false);
+
+    const coreJs = read('js/ui-core.js');
+    const cronBlock = extractBlock(coreJs, 'isDeliveredToTeacher =', 900);
+    assert.equal(cronBlock.includes('isWorkshopWork'), true);
+});
 test('REG-S2-08 [S2-MED-08]: modalLaunchLicense/submitLaunchLicense (DOC_14) y modalStatutoryNameChange/executeStatutoryNameChange (DOC_1) validan state.getFreeVirtualBalance(co) y liquidityRatio no duplica compras B2B recepcionadas', () => {
     const phpGamif = read('api/gamification.php');
     const liqBlock = extractBlock(phpGamif, '$approvedPurchasesCount = (int)($b2bBuyerCountByCo[$cidStr] ?? 0);', 900);
@@ -578,7 +622,22 @@ test('REG-S2-08 [S2-MED-08]: modalLaunchLicense/submitLaunchLicense (DOC_14) y m
     const govJs = read('js/ui-empresa-gov-brand.js');
     assert.equal(govJs.includes('const freeBalStat = typeof state.getFreeVirtualBalance === \'function\' ? state.getFreeVirtualBalance(co)'), true);
 });
-test.todo('REG-S2-09 [S2-MED-14]: ui.resolveNotificationTarget lee notif.target || notif.action para dirigir avisos de recepción parcial de Finanzas a finance');
+test('REG-S2-09 [S2-MED-14]: ui.resolveNotificationTarget lee notif.target || notif.action para dirigir avisos de recepción parcial de Finanzas a finance', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'FINANZAS', coId: 'CO-1', admin: false };
+    state.data = { companies: { 'CO-1': { id: 'CO-1', name: 'AERO' } } };
+    const tAction = ui.resolveNotificationTarget({
+        role: 'FINANZAS',
+        message: 'Recepción parcial completada',
+        action: { view: 'finance' }
+    });
+    assert.equal(tAction.view, 'finance');
+
+    const php = read('api/index.php');
+    const b2cBlock = extractBlock(php, "case 'EXECUTE_PHYSICAL_ORDER':", 5000);
+    assert.equal(b2cBlock.includes("'action' => ['view' =>"), false);
+});
 test('REG-S2-10 [S2-MED-15 y S2-MED-16]: guardia controllerchange del Service Worker usa IDs reales de login y seedInitialState en api/db.php alinea los 24 entregables', () => {
     const html = read('index.html');
     assert.equal(html.includes("'login-company-code', 'login-role', 'teacher-master-code-input'"), true);

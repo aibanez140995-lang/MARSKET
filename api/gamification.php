@@ -1310,7 +1310,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
                 }
                 $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? '');
                 if ($dlStr !== '' && !empty($dv['firstDeliveredAt'])) {
-                    $dlMs = parseMsTimestamp($dlStr);
+                    $dlMs = function_exists('parseMadridDeadlineMsServer') ? parseMadridDeadlineMsServer($dlStr) : parseMsTimestamp($dlStr);
                     $fdMs = parseMsTimestamp($dv['firstDeliveredAt']);
                     if ($dlMs > 0 && $fdMs > $dlMs) {
                         $allOnTime = false;
@@ -1721,7 +1721,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 if ($dlStr === '' || empty($dv['firstDeliveredAt'])) {
                     $onTimeCount++;
                 } else {
-                    $dlMs = parseMsTimestamp($dlStr);
+                    $dlMs = function_exists('parseMadridDeadlineMsServer') ? parseMadridDeadlineMsServer($dlStr) : parseMsTimestamp($dlStr);
                     $fdMs = parseMsTimestamp($dv['firstDeliveredAt']);
                     if ($dlMs <= 0 || $fdMs <= $dlMs) $onTimeCount++;
                 }

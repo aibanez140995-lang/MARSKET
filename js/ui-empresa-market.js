@@ -614,12 +614,12 @@ Object.assign(ui, {
 
     modalBuyB2B(offerId) {
         if (!state.user || this.getEffectiveRole() !== 'TECNICO') return;
-        const offer = state.data.b2bMarket.find(o => o.id === offerId);
+        const offer = (state.data.b2bMarket || []).find(o => o && String(o.id) === String(offerId));
         if(!offer || (offer.status && offer.status !== 'EN_VENTA')) return;
 
         const co = state.data.companies[state.user.coId];
         const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co?.balance || 0);
-        if (co.balance < offer.price) return this.notify("Fondos insuficientes para esta operación.", "error");
+        if (Number(co?.balance || 0) < Number(offer.price || 0)) return this.notify("Fondos insuficientes para esta operación.", "error");
         const lowFreeWarnHtml = (freeBal < Number(offer.price || 0))
             ? `<div class="p-2.5 bg-amber-950/50 border border-amber-500 text-amber-200 text-xs font-sans mb-3 rounded">⚠️ Aviso: Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Si Finanzas aprueba esta compra podríais entrar en Números Rojos.</div>`
             : '';

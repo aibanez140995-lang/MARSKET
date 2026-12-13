@@ -614,7 +614,7 @@ Object.assign(ui, {
         co.bom = co.bom || [];
         co.orders = co.orders || [];
         
-        const canEditWorkshop = this.getEffectiveRole(co) === 'TECNICO' || Boolean(state.user?.admin);
+        const canEditWorkshop = this.getEffectiveRole(co) === 'TECNICO' || Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
         const wrapper = document.createElement('div');
 
         let executedItems = [];
@@ -883,15 +883,18 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 font-sans">Operaciones ha validado el montaje físico definitivo. La Hoja de Taller está pendiente del visado final del CEO hacia el profesor de FyQ.</p>
                 ${(hojaUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(hojaUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : encodeURI(hojaUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono"><span>Ver Documento Drive ↗</span></a>` : ''}
             </div>`;
-        } else if (hojaStatus === 'CEO_REVISION') {
+        } else if (hojaStatus === 'CEO_REVISION' || hojaStatus === 'RETURNED_BY_TEACHER') {
+            const isTeacherHojaRet = Boolean(hojaFyq.returnByTeacher || hojaStatus === 'RETURNED_BY_TEACHER');
+            const retHojaDriveHref = (hojaFyq.returnDriveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(hojaFyq.returnDriveUrl) : '';
             hojaInnerHtml = `
             <div class="bg-slate-900 border border-mars-magenta p-4 space-y-3 rounded">
                 <div class="flex justify-between items-center flex-wrap gap-2">
-                    <span class="text-xs font-bold uppercase text-mars-magenta">[REVISIÓN REQUERIDA POR CEO]</span>
-                    <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2 py-0.5 rounded">⚠️ DEVUELTO POR CEO</span>
+                    <span class="text-xs font-bold uppercase text-mars-magenta">[${isTeacherHojaRet ? 'SUBSANACIÓN DOCENTE (FYQ)' : 'REVISIÓN REQUERIDA POR CEO'}]</span>
+                    <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2 py-0.5 rounded">⚠️ ${isTeacherHojaRet ? 'DEVUELTO POR DOCENTE FYQ' : 'DEVUELTO POR CEO'}</span>
                 </div>
                 <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-1 text-xs text-red-300 font-mono">
-                    <strong>Motivo de Devolución CEO:</strong> ${this.escapeHTML(hojaFyq.returnReason || hojaFyq.returnReasonId || 'Requiere subsanación técnica')}
+                    <strong>Motivo de Devolución (${isTeacherHojaRet ? 'Claustro FyQ' : 'CEO'}):</strong> ${this.escapeHTML(hojaFyq.returnReason || hojaFyq.returnReasonId || 'Requiere subsanación técnica')}
+                    ${retHojaDriveHref ? `<div class="mt-2"><a href="${retHojaDriveHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded text-[11px] hover:bg-cyan-900/60">📎 Ver Documento con Correcciones ↗</a></div>` : ''}
                 </div>
                 <p class="text-xs text-slate-300 font-sans">Corrige las observaciones en el documento de Drive y reenvíalo primero a Operaciones (Taller) para verificar el montaje antes de volver al CEO.</p>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Actualizar Enlace Drive Hoja de Taller</label>
@@ -1094,8 +1097,8 @@ Object.assign(ui, {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
-        if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede modificar el desglose BOM.", "warning");
+        if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user?.isCoordinator && !String(state.user?.role || '').toUpperCase().startsWith('COORD')) {
+            return this.notify("Solo el Departamento Técnico (I+D) o Coordinación pueden modificar el desglose BOM.", "warning");
         }
         const winY = (typeof window !== 'undefined') ? window.scrollY : 0;
         const listEl = (typeof document !== 'undefined') ? document.getElementById('tech-bom-scroll-list') : null;

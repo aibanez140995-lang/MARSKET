@@ -697,7 +697,18 @@ test('REG-S1-03 [S1-ALTO-03]: /api/news/image y isAllowedRemoteMediaUrl bloquean
     assert.equal(orbitaJs.includes("headers['X-Marsket-Auth'] = authToken;"), true);
     assert.equal(orbitaJs.includes("'X-Marsket-Auth': wireToken"), true);
 });
-test.todo('REG-S1-04 [S1-ALTO-04]: POST /api/orbita/save ejecuta reconcileCompanyFromStateToCompanyState antes de mutar company_state');
+test('REG-S1-04 [S1-ALTO-04]: POST /api/orbita/save ejecuta reconcileCompanyFromStateToCompanyState antes de mutar company_state', () => {
+    const php = read('api/index.php');
+    const orbIdx = php.indexOf("if (\$endpoint === 'orbita/save') {");
+    assert.notEqual(orbIdx, -1);
+    const nextEpIdx = php.indexOf("if (\$endpoint === '", orbIdx + 40);
+    const orbBlock = php.slice(orbIdx, nextEpIdx !== -1 ? nextEpIdx : orbIdx + 35000);
+    assert.equal(orbBlock.includes('$ensureOrbitaCompanyReconciled'), true);
+    assert.equal(orbBlock.includes('reconcileCompanyFromStateToCompanyState('), true);
+    const prCallPos = orbBlock.indexOf('$ensureOrbitaCompanyReconciled($nCid);');
+    const evalPos = orbBlock.indexOf('evaluateAchievementsServer(');
+    assert.ok(prCallPos !== -1 && (evalPos === -1 || prCallPos < evalPos), 'Reconciliación debe ejecutarse antes de mutar company_state / evaluar medallas');
+});
 test('REG-S1-05 [S1-ALTO-05]: REQUEST_LAUNCH_LICENSE devuelve 409 si launchLicense.status ya es APROBADA', () => {
     const php = read('api/index.php');
     const licBlock = extractBlock(php, "case 'REQUEST_LAUNCH_LICENSE':", 1800);

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.04) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.05) ---
 
-const APP_VERSION = "2.1.04";
+const APP_VERSION = "2.1.05";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1572,6 +1572,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.05",
+      date: "2026-12-13",
+      title: "Bloque 8.5 — Fase V, Estudio A3, Órbita., Zonas Horarias Europe/Madrid y Hoja de Taller",
+      highlights: [
+        { type: "FASE V & ESTUDIO A3", text: "Control de concurrencia 409 en /api/contest/save y rollback seguro (preservando conflictos refrescados) en persistContestState; cola multi-edición en _persistPrintStudio con flush al cambiar edición y confirmaciones ✅ solo tras respuesta del servidor; captura del Paso 3 en PDFs y precarga prefillContestCost con vuelo verificado y suelo BOM." },
+        { type: "ÓRBITA. & EUROPE/MADRID", text: "Reconciliación previa en POST /api/orbita/save antes de mutar company_state, conservación de doc15Phase, permiso de edición de borradores propios DRAFT para Lengua (LEN), filtro de vídeo Drive en Quién es quién y unificación total de plazos/cortes Brent en Europe/Madrid (sin desfase UTC ni DST) con validación openDate <= deadline." },
+        { type: "HOJA TALLER & PARIDAD UI", text: "Estados intermedios de taller (DRAFT_TECNICO, EN_TALLER_OPERARIO, DEVUELTO_A_TECNICO) diferenciados en badges/cronograma sin marcarse como entregados al docente; flujo completo de Hoja de Taller en Técnico/Operaciones; guías de Liga/Carta actualizadas; modo supervisión docente y voto AUXILIAR en brújula; y unificación target en notificaciones." }
+      ]
+    },
     {
       version: "2.1.04",
       date: "2026-12-13",

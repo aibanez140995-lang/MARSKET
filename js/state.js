@@ -823,6 +823,87 @@ const state = {
         return list;
     },
 
+    _formatMadridDate(ts, opts = {}) {
+        const d = ts instanceof Date ? ts : new Date(Number(ts) || ts || Date.now());
+        if (isNaN(d.getTime())) return '';
+        try {
+            return d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', ...opts });
+        } catch (e) {
+            return d.toLocaleDateString('es-ES');
+        }
+    },
+
+    _toMadridDateTimeInput(ts = Date.now()) {
+        const d = ts instanceof Date ? ts : new Date(Number(ts) || ts || Date.now());
+        if (isNaN(d.getTime())) return '';
+        try {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Europe/Madrid',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).formatToParts(d);
+            const get = (t) => (parts.find(p => p.type === t) || {}).value || '';
+            const hr = get('hour') === '24' ? '00' : get('hour');
+            return `${get('year')}-${get('month')}-${get('day')}T${hr}:${get('minute')}`;
+        } catch (e) {
+            return d.toISOString().slice(0, 16);
+        }
+    },
+
+    _parseMadridDateMs(val, endOfDay = false) {
+        if (val === null || val === undefined) return NaN;
+        if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+        let raw = String(val).trim();
+        if (!raw) return NaN;
+        const dmy = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/);
+        if (dmy) {
+            const yyyy = dmy[3];
+            const mm = String(dmy[2]).padStart(2, '0');
+            const dd = String(dmy[1]).padStart(2, '0');
+            if (dmy[4] !== undefined) {
+                raw = `${yyyy}-${mm}-${dd}T${String(dmy[4]).padStart(2, '0')}:${dmy[5]}`;
+            } else {
+                raw = `${yyyy}-${mm}-${dd}`;
+            }
+        }
+        let secSuffix = endOfDay ? 59 : 0;
+        let msSuffix = endOfDay ? 999 : 0;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            raw += endOfDay ? 'T23:59:59' : 'T00:00:00';
+        } else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/.test(raw)) {
+            raw = raw.replace(' ', 'T') + (endOfDay ? ':59' : ':00');
+        } else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(raw)) {
+            raw = raw.replace(' ', 'T');
+        }
+        const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/);
+        if (!m) {
+            const p = Date.parse(raw);
+            return Number.isFinite(p) ? p : NaN;
+        }
+        const [, yr, mo, da, hr, mi, sc, msRaw] = m;
+        const ms = msRaw !== undefined ? Number(msRaw.padEnd(3, '0')) : msSuffix;
+        const utcGuess = Date.UTC(Number(yr), Number(mo) - 1, Number(da), Number(hr), Number(mi), Number(sc) || secSuffix, ms);
+        try {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Europe/Madrid',
+                timeZoneName: 'shortOffset'
+            }).formatToParts(new Date(utcGuess));
+            const tzPart = (parts.find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
+            const offMatch = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
+            const sign = offMatch && offMatch[1] === '-' ? -1 : 1;
+            const offH = offMatch ? Number(offMatch[2]) : 1;
+            const offM = offMatch && offMatch[3] ? Number(offMatch[3]) : 0;
+            const offsetMs = sign * (offH * 60 + offM) * 60000;
+            return utcGuess - offsetMs;
+        } catch (e) {
+            return utcGuess - 3600000;
+        }
+    },
+
     _toMadridIsoDate(ts, fallbackStr = '') {
         const raw = String(fallbackStr || '').trim();
         if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
@@ -902,6 +983,7 @@ const state = {
             coId: item.coId || null,
             companyName: item.companyName || null,
             sourceType: item.sourceType || null,
+            doc15Phase: ['I', 'II', 'III', 'IV'].includes(String(item.doc15Phase || '').toUpperCase()) ? String(item.doc15Phase).toUpperCase() : null,
             mktCampId: item.mktCampId || null,
             mktActId: item.mktActId || null,
             ...(item.authorRole ? { authorRole: String(item.authorRole) } : {}),
@@ -6283,7 +6365,7 @@ const state = {
             try {
                 const atomicKeys = [
                     'upsertNewsItem', 'upsertNewsItems', 'deleteNewsId',
-                    'upsertPrintEdition', 'deletePrintEditionId',
+                    'upsertPrintEdition', 'upsertPrintEditions', 'deletePrintEditionId',
                     'upsertPrintAd', 'upsertPrintAds', 'deletePrintAdId',
                     'setRealCompanyLogo'
                 ];
@@ -6466,7 +6548,7 @@ const state = {
         }
     },
 
-    async saveFinalContest(finalContest) {
+    async saveFinalContest(finalContest, expectedUpdatedAt = null) {
         if (this.syncTimer) {
             clearTimeout(this.syncTimer);
             this.syncTimer = null;
@@ -6484,10 +6566,14 @@ const state = {
         try {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const reqBody = { finalContest };
+            if (expectedUpdatedAt !== null && expectedUpdatedAt !== undefined && Number.isFinite(Number(expectedUpdatedAt))) {
+                reqBody.expectedUpdatedAt = Number(expectedUpdatedAt);
+            }
             const res = await fetch('/api/contest/save', {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ finalContest })
+                body: JSON.stringify(reqBody)
             });
             const json = await res.json().catch(() => null);
             if (res.ok && json && (json.ok || json.success)) {
@@ -6500,7 +6586,10 @@ const state = {
                 this.saveLocalOnly();
                 return { ok: true, data: json };
             }
-            return { ok: false, status: res.status, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
+            if (res.status === 409 && typeof this.fetchFromCloud === 'function') {
+                await this.fetchFromCloud(true).catch(() => {});
+            }
+            return { ok: false, status: res.status, conflict: res.status === 409, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
         } catch (err) {
             return { ok: false, error: err?.message || 'NETWORK_ERROR' };
         } finally {

@@ -1,9 +1,10 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.04
+// Versión: v2.1.05
 
 declare(strict_types=1);
+date_default_timezone_set('Europe/Madrid');
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/gamification.php';
@@ -101,6 +102,23 @@ function parseMsTimestamp($val): int {
         return ($sec * 1000) + $msPart;
     }
     return 0;
+}
+
+function parseMadridDeadlineMsServer($val): int {
+    if (!is_string($val)) return parseMsTimestamp($val);
+    $trim = trim($val);
+    if ($trim === '') return 0;
+    $tz = new \DateTimeZone('Europe/Madrid');
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trim)) {
+        $dt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $trim . ' 23:59:59', $tz);
+        return $dt ? (($dt->getTimestamp() * 1000) + 999) : 0;
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/', $trim)) {
+        $norm = str_replace('T', ' ', $trim) . ':59';
+        $dt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $norm, $tz);
+        return $dt ? (($dt->getTimestamp() * 1000) + 999) : 0;
+    }
+    return parseMsTimestamp($trim);
 }
 
 function isoMsNow(int $minAfterMs = 0): string {
@@ -2307,6 +2325,7 @@ try {
             || isset($body['upsertNewsItems'])
             || isset($body['deleteNewsId'])
             || isset($body['upsertPrintEdition'])
+            || isset($body['upsertPrintEditions'])
             || isset($body['deletePrintEditionId'])
             || isset($body['upsertPrintAd'])
             || isset($body['upsertPrintAds'])
@@ -2472,6 +2491,11 @@ try {
             if (isset($body['upsertPrintEdition']) && is_array($body['upsertPrintEdition'])) {
                 $incEditions[] = $body['upsertPrintEdition'];
             }
+            if (isset($body['upsertPrintEditions']) && is_array($body['upsertPrintEditions'])) {
+                foreach ($body['upsertPrintEditions'] as $pe) {
+                    if (is_array($pe)) $incEditions[] = $pe;
+                }
+            }
             if (isset($body['printEditions']) && is_array($body['printEditions'])) {
                 foreach ($body['printEditions'] as $pe) {
                     if (is_array($pe)) $incEditions[] = $pe;
@@ -2568,10 +2592,29 @@ try {
         $orbitaLinkedCids = [];
         $orbitaMutatedCids = [];
         if (!$isLenOrbDraftOnly && isset($currentState['news']) && is_array($currentState['news'])) {
+            $reconciledOrbitaCids = [];
+            $csLoadOrbStmt = $pdo->prepare("SELECT data FROM company_state WHERE company_id = :cid");
+            $ensureOrbitaCompanyReconciled = function (string $targetCid) use ($csLoadOrbStmt, &$currentState, &$reconciledOrbitaCids): void {
+                if ($targetCid === '' || isset($reconciledOrbitaCids[$targetCid])) return;
+                $reconciledOrbitaCids[$targetCid] = true;
+                $csLoadOrbStmt->execute([':cid' => $targetCid]);
+                $csRowOrb = $csLoadOrbStmt->fetch();
+                $csLoadOrbStmt->closeCursor();
+                if ($csRowOrb && !empty($csRowOrb['data'])) {
+                    $csDecOrb = json_decode((string)$csRowOrb['data'], true);
+                    if (is_array($csDecOrb)) {
+                        $baseStateCo = (isset($currentState['companies'][$targetCid]) && is_array($currentState['companies'][$targetCid]))
+                            ? $currentState['companies'][$targetCid]
+                            : [];
+                        $currentState['companies'][$targetCid] = reconcileCompanyFromStateToCompanyState($csDecOrb, $baseStateCo);
+                    }
+                }
+            };
             foreach ($currentState['news'] as $nItem) {
                 if (!is_array($nItem) || strtoupper((string)($nItem['status'] ?? '')) !== 'PUBLISHED') continue;
                 $nCid = trim((string)($nItem['coId'] ?? ''));
                 if ($nCid !== '' && isset($currentState['companies'][$nCid]) && is_array($currentState['companies'][$nCid])) {
+                    $ensureOrbitaCompanyReconciled($nCid);
                     $mCampId = trim((string)($nItem['mktCampId'] ?? ''));
                     $mActId = trim((string)($nItem['mktActId'] ?? ''));
                     $artIdStr = (string)($nItem['id'] ?? '');
@@ -3530,12 +3573,23 @@ try {
         if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
 
         $nowMs = (int)round(microtime(true) * 1000);
+        $prevFcUpd = (int)($currentState['finalContest']['updatedAt'] ?? 0);
+        $expectedFcUpd = isset($body['expectedUpdatedAt']) && is_numeric($body['expectedUpdatedAt']) ? (int)$body['expectedUpdatedAt'] : null;
+        if ($expectedFcUpd !== null && $prevFcUpd > 0 && $expectedFcUpd < $prevFcUpd) {
+            rollbackQuietly($pdo);
+            http_response_code(409);
+            echo json_encode([
+                'error' => 'CONTEST_CONFLICT',
+                'serverUpdatedAt' => $prevFcUpd,
+                'message' => 'Otro coordinador actualizó el Concurso Final antes. Sincronizando cambios recientes...'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         $fc = $body['finalContest'];
         stripDangerousUrlsRecursive($fc);
         foreach ((is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : []) as $delCid) {
             purgeCompanyFromFinalContest($fc, (string)$delCid);
         }
-        $prevFcUpd = (int)($currentState['finalContest']['updatedAt'] ?? 0);
         $fc['updatedAt'] = max($nowMs, $prevFcUpd + 1);
 
         $currentState['finalContest'] = $fc;
@@ -8909,7 +8963,7 @@ try {
                     'type' => 'warning',
                     'date' => date('H:i'),
                     'read' => false,
-                    'action' => ['view' => 'orders', 'filter' => 'EN_PROCESO', 'dept' => 'TECNICO']
+                    'target' => ['view' => 'orders', 'filter' => 'EN_PROCESO', 'dept' => 'TECNICO']
                 ]);
                 break;
 
@@ -9084,7 +9138,7 @@ try {
                     'type' => 'success',
                     'date' => date('H:i'),
                     'read' => false,
-                    'action' => ['view' => 'orders', 'filter' => 'EN_PROCESO', 'dept' => 'TECNICO']
+                    'target' => ['view' => 'orders', 'filter' => 'EN_PROCESO', 'dept' => 'TECNICO']
                 ]);
                 array_unshift($co['notifications'], [
                     'id' => 'N-' . $now . '-O' . mt_rand(10, 99),
@@ -9093,7 +9147,7 @@ try {
                     'type' => 'info',
                     'date' => date('H:i'),
                     'read' => false,
-                    'action' => ['view' => 'cart', 'anchorId' => 'ops-orders-tracking-panel']
+                    'target' => ['view' => 'cart', 'anchorId' => 'ops-orders-tracking-panel']
                 ]);
                 break;
 
@@ -9286,7 +9340,7 @@ try {
                         'timestamp' => $now,
                         'updatedAt' => $now,
                         'read' => false,
-                        'action' => ['view' => 'orders', 'filter' => 'COMPLETADAS', 'dept' => 'TECNICO']
+                        'target' => ['view' => 'orders', 'filter' => 'COMPLETADAS', 'dept' => 'TECNICO']
                     ]);
                     if (!$isB2BOrd) {
                         array_unshift($co['notifications'], [
@@ -9298,7 +9352,7 @@ try {
                             'timestamp' => $now,
                             'updatedAt' => $now,
                             'read' => false,
-                            'action' => ['view' => 'finance']
+                            'target' => ['view' => 'finance']
                         ]);
                     }
                 } else {
@@ -9311,7 +9365,7 @@ try {
                         'timestamp' => $now,
                         'updatedAt' => $now,
                         'read' => false,
-                        'action' => ['view' => 'tech_workshop']
+                        'target' => ['view' => 'tech_workshop']
                     ]);
                     if (!$isB2BOrd) {
                         array_unshift($co['notifications'], [
@@ -9323,7 +9377,7 @@ try {
                             'timestamp' => $now,
                             'updatedAt' => $now,
                             'read' => false,
-                            'action' => ['view' => 'finance']
+                            'target' => ['view' => 'finance']
                         ]);
                     }
                 }
@@ -14073,7 +14127,7 @@ try {
                 'type' => 'success',
                 'date' => date('H:i'),
                 'read' => false,
-                'action' => ['view' => 'contracts']
+                'target' => ['view' => 'contracts']
             ]);
             // Conceder FIN_02 (repetible por fase II) si Medallas y Liga están activas y está en Top 3 General
             if ((int)$aw['rank'] <= 3 && isFeatureEnabledServer('medals', $currentState, $coRef, $aCid) && isFeatureEnabledServer('league', $currentState, $coRef, $aCid)) {

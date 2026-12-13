@@ -1021,6 +1021,13 @@ Object.assign(ui, {
 
         const openDate = elOpen.value.trim() || null;
         const deadline = elDead.value.trim() || null;
+        if (openDate && deadline) {
+            const openMs = typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(openDate, false) : Date.parse(openDate);
+            const deadMs = typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(deadline, true) : Date.parse(deadline);
+            if (Number.isFinite(openMs) && Number.isFinite(deadMs) && openMs > deadMs) {
+                return this.notify("La fecha de apertura no puede ser posterior al límite de entrega.", "error");
+            }
+        }
         const guideDocUrl = elGuide.value.trim();
         const rubricUrl = elRubric ? elRubric.value.trim() : '';
 
@@ -1376,7 +1383,10 @@ Object.assign(ui, {
             color: colorMap[pid] || 'border-mars-cyan'
         }));
 
-        const nowIso = new Date().toISOString().slice(0, 16);
+        const nowIso = typeof state._toMadridDateTimeInput === 'function'
+            ? state._toMadridDateTimeInput(Date.now())
+            : new Date().toISOString().slice(0, 16);
+        const nowMs = Date.now();
 
         const phasesHtml = phases.map(p => {
             const pDefs = defs.filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === p.id);
@@ -1384,7 +1394,8 @@ Object.assign(ui, {
             pDefs.forEach(d => {
                 const s = sched[d.key] || {};
                 const openD = s.openDate || d.defaultOpenDate;
-                if (!openD || openD <= nowIso) openCount++;
+                const openMs = openD && typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(openD, false) : NaN;
+                if (!openD || (Number.isFinite(openMs) ? openMs <= nowMs : openD <= nowIso)) openCount++;
             });
 
             return `
@@ -1407,7 +1418,8 @@ Object.assign(ui, {
                     ${pDefs.map(d => {
                         const s = sched[d.key] || {};
                         const openD = s.openDate || d.defaultOpenDate;
-                        const isOpen = !openD || openD <= nowIso;
+                        const openMs = openD && typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(openD, false) : NaN;
+                        const isOpen = !openD || (Number.isFinite(openMs) ? openMs <= nowMs : openD <= nowIso);
                         const subjUpper = String(d.subject || '').trim();
                         const weightClean = subjUpper
                             ? String(d.weight || '').replace(new RegExp('\\b' + subjUpper.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), '').trim()
@@ -1493,16 +1505,22 @@ Object.assign(ui, {
 
         const now = Date.now();
         const openIso = isOpen 
-            ? new Date(Date.now() - 3600000).toISOString().slice(0, 16) 
+            ? (typeof state._toMadridDateTimeInput === 'function' ? state._toMadridDateTimeInput(now - 3600000) : new Date(now - 3600000).toISOString().slice(0, 16))
             : '2099-12-31T23:59';
+        const openMsVal = typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(openIso, false) : Date.parse(openIso);
 
         const nextSchedPatch = {};
         const nextDeadlinesPatch = {};
         defs.forEach(d => {
             const currentSched = state.data?.config?.deliverableSchedule?.[d.key] || {};
             let currentDeadline = currentSched.deadline || state.data?.config?.deadlines?.[d.key] || d.defaultDate;
-            if (isOpen && (!currentDeadline || currentDeadline < openIso)) {
-                currentDeadline = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16);
+            const curDeadMs = currentDeadline && typeof state._parseMadridDateMs === 'function'
+                ? state._parseMadridDateMs(currentDeadline, true)
+                : Date.parse(currentDeadline);
+            if (isOpen && (!currentDeadline || (Number.isFinite(curDeadMs) && Number.isFinite(openMsVal) ? curDeadMs < openMsVal : currentDeadline < openIso))) {
+                currentDeadline = typeof state._toMadridDateTimeInput === 'function'
+                    ? state._toMadridDateTimeInput(now + 30 * 86400000)
+                    : new Date(now + 30 * 86400000).toISOString().slice(0, 16);
             }
             nextSchedPatch[d.key] = {
                 ...currentSched,

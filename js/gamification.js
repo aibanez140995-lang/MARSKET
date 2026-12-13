@@ -235,11 +235,27 @@ const gamification = {
     getNextBrentSessionLabel() {
         const now = new Date();
         const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+        const dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+        let hourNow = 0;
+        let dowNow = 0;
+        try {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Europe/Madrid',
+                weekday: 'short',
+                hour: '2-digit',
+                hour12: false
+            }).formatToParts(now);
+            const get = (t) => (parts.find(p => p.type === t) || {}).value || '';
+            hourNow = Number(get('hour')) % 24;
+            dowNow = dowMap[get('weekday')] ?? now.getDay();
+        } catch (e) {
+            hourNow = now.getHours();
+            dowNow = now.getDay();
+        }
         for (let add = 0; add <= 7; add++) {
-            const d = new Date(now.getTime() + add * 86400000);
-            const dow = d.getDay();
+            const dow = (dowNow + add) % 7;
             if (dow === 1 || dow === 3 || dow === 5) {
-                if (add === 0 && d.getHours() >= 8) continue;
+                if (add === 0 && hourNow >= 8) continue;
                 return `${names[dow]} 08:00`;
             }
         }
@@ -404,6 +420,10 @@ const gamification = {
             defaults[delivKey]
         ].map(v => String(v || '').trim()).find(Boolean) || '';
         if (!raw) return 0;
+        if (typeof state !== 'undefined' && typeof state._parseMadridDateMs === 'function') {
+            const parsed = state._parseMadridDateMs(raw, true);
+            if (Number.isFinite(parsed)) return parsed;
+        }
         if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) raw += 'T23:59:59';
         else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) raw += ':59';
         const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/);

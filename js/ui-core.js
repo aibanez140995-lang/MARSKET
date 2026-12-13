@@ -1404,7 +1404,9 @@ const ui = {
         if (!def) return 9999999999999;
         const sched = (state.data?.config?.deliverableSchedule && state.data.config.deliverableSchedule[def.key]) || {};
         const dlStr = sched.deadline || (state.data?.config?.deadlines && state.data.config.deadlines[def.key]) || def.defaultDate || '2099-12-31';
-        const ts = new Date(dlStr).getTime();
+        const ts = typeof state._parseMadridDateMs === 'function'
+            ? state._parseMadridDateMs(dlStr, true)
+            : new Date(dlStr).getTime();
         return isNaN(ts) ? 9999999999999 : ts;
     },
 
@@ -1415,18 +1417,27 @@ const ui = {
         const phaseInfo = this.getCurrentPhaseInfo ? this.getCurrentPhaseInfo() : { key: 'I', name: 'Fase I: Preparación, Identidad y Presupuesto Inicial', deadline: '15/12/2026 23:59' };
         const pDefsSource = typeof PROJECT_PHASES_DEF !== 'undefined' ? PROJECT_PHASES_DEF : {};
         const phaseConfig = pDefsSource[phaseInfo.key] || {};
-        const phaseStartDate = phaseConfig.startDate ? new Date(phaseConfig.startDate + 'T00:00:00').getTime() : new Date('2026-11-02T00:00:00').getTime();
+        const phaseStartDate = phaseConfig.startDate
+            ? (typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs(phaseConfig.startDate, false) : new Date(phaseConfig.startDate + 'T00:00:00').getTime())
+            : (typeof state._parseMadridDateMs === 'function' ? state._parseMadridDateMs('2026-11-02', false) : new Date('2026-11-02T00:00:00').getTime());
 
         let phaseEndDate = 0;
         if (phaseInfo.deadline) {
-            const parts = String(phaseInfo.deadline).split(' ');
-            const dParts = parts[0]?.split('/');
-            if (dParts && dParts.length === 3) {
-                phaseEndDate = new Date(`${dParts[2]}-${dParts[1]}-${dParts[0]}T${parts[1] || '23:59'}:00`).getTime();
+            phaseEndDate = typeof state._parseMadridDateMs === 'function'
+                ? state._parseMadridDateMs(phaseInfo.deadline, true)
+                : NaN;
+            if (isNaN(phaseEndDate)) {
+                const parts = String(phaseInfo.deadline).split(' ');
+                const dParts = parts[0]?.split('/');
+                if (dParts && dParts.length === 3) {
+                    phaseEndDate = new Date(`${dParts[2]}-${dParts[1]}-${dParts[0]}T${parts[1] || '23:59'}:00`).getTime();
+                }
             }
         }
         if (!phaseEndDate || isNaN(phaseEndDate)) {
-            phaseEndDate = new Date('2026-12-15T23:59:59').getTime();
+            phaseEndDate = typeof state._parseMadridDateMs === 'function'
+                ? state._parseMadridDateMs('2026-12-15', true)
+                : new Date('2026-12-15T23:59:59').getTime();
         }
 
         const nowTs = Date.now();
@@ -1565,9 +1576,12 @@ const ui = {
             };
         }
         if(!dateString) return { text: "NO DEFINIDO", class: "bg-slate-800 text-slate-300", status: 'UNDEFINED' };
-        const now = new Date();
-        const dl = new Date(dateString);
-        const diffHours = (dl - now) / (1000 * 60 * 60);
+        const nowTs = Date.now();
+        const dlTs = typeof state._parseMadridDateMs === 'function'
+            ? state._parseMadridDateMs(dateString, true)
+            : new Date(dateString).getTime();
+        if (isNaN(dlTs)) return { text: "NO DEFINIDO", class: "bg-slate-800 text-slate-300", status: 'UNDEFINED' };
+        const diffHours = (dlTs - nowTs) / (1000 * 60 * 60);
         if (diffHours < 0) {
             return {
                 text: "⚠️ PLAZO EXPIRADO",
@@ -2052,8 +2066,11 @@ const ui = {
         if (role === 'OPERACIONES') role = 'OPERACIONES_IA';
         if (role === 'AUXILIAR' && co?.auxRoleDept) role = this.getEffectiveRole(co);
 
-        if (notif.target && typeof notif.target === 'object' && notif.target.view) {
-            const explicit = { ...notif.target };
+        const rawExplicit = (notif.target && typeof notif.target === 'object' && notif.target.view)
+            ? notif.target
+            : ((notif.action && typeof notif.action === 'object' && notif.action.view) ? notif.action : null);
+        if (rawExplicit) {
+            const explicit = { ...rawExplicit };
             if (explicit.view === 'medal_detail' && explicit.code) {
                 return { view: 'medal_detail', code: String(explicit.code) };
             }
@@ -3937,7 +3954,7 @@ const ui = {
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
                 directActionView = 'role_deliverables';
                 directActionLabel = `⚡ Entregar ➔`;
-            } else if ((co?.votingMotions || []).some(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['CEO']))) {
+            } else if ((co?.votingMotions || []).some(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user?.role || 'CEO']))) {
                 dlBadge = null;
                 missionLabel = 'Asamblea de Socios';
                 missionValue = '🗳️ Tienes una moción abierta pendiente de tu voto en Trámites';
@@ -5208,16 +5225,19 @@ const ui = {
             : filteredDefs.map(d => {
             const dateStr = deadlinesData[d.key] || d.defaultDate;
             const item = co?.deliverables?.[d.key];
-            const isDeliveredToTeacher = item && (item.status === 'DELIVERED_TO_TEACHER' || item.status === 'DOCENTE_REVIEW_DELIVERABLE');
+            const isDeliveredToTeacher = item && (item.status === 'DELIVERED_TO_TEACHER' || item.status === 'DOCENTE_REVIEW_DELIVERABLE' || item.status === 'REVIEWED' || item.status === 'ACCEPTED');
             const isPendingCeo = item && item.status === 'SUBMITTED_TO_CEO';
-            const isReturned = item && (item.status === 'CEO_REVISION' || item.status === 'DEVUELTO_A_TECNICO');
-            const isDelivered = isDeliveredToTeacher || (!!item && !!item.driveUrl);
+            const isWorkshopWork = item && (item.status === 'DRAFT_TECNICO' || item.status === 'EN_TALLER_OPERARIO');
+            const isReturned = item && (item.status === 'CEO_REVISION' || item.status === 'DEVUELTO_A_TECNICO' || item.status === 'RETURNED_BY_CEO' || item.status === 'RETURNED_BY_TEACHER');
+            const isDelivered = isDeliveredToTeacher;
 
             let st;
             if (isDeliveredToTeacher) {
                 st = { text: "✅ ENTREGADO AL DOCENTE", class: "bg-mars-green/20 text-mars-green border border-mars-green/60 font-black shadow-[0_0_8px_rgba(0,255,102,0.2)]" };
             } else if (isPendingCeo) {
                 st = { text: "🟡 EN REVISIÓN DEL CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" };
+            } else if (isWorkshopWork) {
+                st = { text: "⚙️ EN TALLER (SIN ENTREGAR)", class: "bg-blue-950/60 text-blue-300 border border-blue-500/60 font-bold" };
             } else if (isReturned) {
                 st = { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" };
             } else {
@@ -5341,8 +5361,14 @@ const ui = {
         const isResubmitted = status === 'DELIVERED_TO_TEACHER' && Boolean(item.resubmittedAfterTeacherReturn);
         if (status === 'SUBMITTED_TO_CEO') {
             statusBadgeHtml = `<span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[PENDIENTE SUPERVISIÓN CEO]</span>`;
-        } else if (status === 'CEO_REVISION') {
-            const isTeacher = !!item.returnByTeacher;
+        } else if (status === 'DRAFT_TECNICO') {
+            statusBadgeHtml = `<span class="bg-slate-900 text-slate-300 border border-slate-600 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[📝 BORRADOR TÉCNICO]</span>`;
+        } else if (status === 'EN_TALLER_OPERARIO') {
+            statusBadgeHtml = `<span class="bg-blue-950/60 text-blue-300 border border-blue-500 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚙️ EN TALLER OPERACIONES]</span>`;
+        } else if (status === 'DEVUELTO_A_TECNICO') {
+            statusBadgeHtml = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[↩️ DEVUELTO EN TALLER]</span>`;
+        } else if (status === 'CEO_REVISION' || status === 'RETURNED_BY_CEO' || status === 'RETURNED_BY_TEACHER') {
+            const isTeacher = !!item.returnByTeacher || status === 'RETURNED_BY_TEACHER';
             statusBadgeHtml = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA CEO'}]</span>`;
         } else if (isResubmitted) {
             statusBadgeHtml = `<span class="bg-mars-cyan/25 text-mars-cyan border border-mars-cyan px-2 py-0.5 text-xs font-black uppercase shrink-0">[🔄 SUBSANADO POR CEO · REVISAR]</span>`;
@@ -5350,15 +5376,18 @@ const ui = {
             statusBadgeHtml = `<span class="bg-mars-green/20 text-mars-green border border-mars-green px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[✓ ENTREGADO A DOCENTE]</span>`;
         }
 
+        const isDeliveredToTeacherStatus = (status === 'DELIVERED_TO_TEACHER' || status === 'DOCENTE_REVIEW_DELIVERABLE' || status === 'REVIEWED' || status === 'ACCEPTED');
         let teacherSubsanarBtn = '';
         if (state.user && state.user.admin && coId && docKey) {
-            if (status === 'CEO_REVISION') {
+            if (status === 'CEO_REVISION' || status === 'RETURNED_BY_TEACHER') {
                 teacherSubsanarBtn = `<span class="inline-flex items-center px-2.5 py-1 text-[10px] bg-slate-900 border border-red-500/40 text-red-300 rounded font-mono uppercase">↩ Esperando subsanación</span>`;
-            } else {
+            } else if (isDeliveredToTeacherStatus) {
                 teacherSubsanarBtn = `
                 <button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeJsArg(coId)}', '${this.escapeJsArg(docKey)}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación a la startup">
                     <span>↩ Subsanar</span>
                 </button>`;
+            } else {
+                teacherSubsanarBtn = `<span class="inline-flex items-center px-2.5 py-1 text-[10px] bg-slate-900 border border-slate-700 text-slate-400 rounded font-mono uppercase">⏳ En flujo interno</span>`;
             }
         }
 
@@ -5835,16 +5864,19 @@ const ui = {
         const openDate = sched.openDate || def.defaultOpenDate;
         const isLocked = this.isDeliverableLocked(docKey, co);
         const dlDate = sched.deadline || ((state.data.config?.deadlines && state.data.config.deadlines[def.key]) ? state.data.config.deadlines[def.key] : def.defaultDate);
-        const isDeliveredToTeacher = doc && (doc.status === 'DELIVERED_TO_TEACHER' || doc.status === 'DOCENTE_REVIEW_DELIVERABLE');
+        const isDeliveredToTeacher = doc && (doc.status === 'DELIVERED_TO_TEACHER' || doc.status === 'DOCENTE_REVIEW_DELIVERABLE' || doc.status === 'REVIEWED' || doc.status === 'ACCEPTED');
         const isPendingCeo = doc && doc.status === 'SUBMITTED_TO_CEO';
-        const isReturned = doc && (doc.status === 'CEO_REVISION' || doc.status === 'DEVUELTO_A_TECNICO');
+        const isWorkshopWork = doc && (doc.status === 'DRAFT_TECNICO' || doc.status === 'EN_TALLER_OPERARIO');
+        const isReturned = doc && (doc.status === 'CEO_REVISION' || doc.status === 'DEVUELTO_A_TECNICO' || doc.status === 'RETURNED_BY_CEO' || doc.status === 'RETURNED_BY_TEACHER');
         const dlBadge = isDeliveredToTeacher
             ? { text: "✅ ENTREGADO AL DOCENTE", class: "bg-mars-green/20 text-mars-green border border-mars-green/60 font-black shadow-[0_0_8px_rgba(0,255,102,0.2)]" }
             : (isPendingCeo
                 ? { text: "🟡 EN REVISIÓN CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" }
-                : (isReturned
-                    ? { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" }
-                    : this.getDeadlineStatus(dlDate, !!(doc && doc.driveUrl))));
+                : (isWorkshopWork
+                    ? { text: "⚙️ EN TALLER (SIN ENTREGAR)", class: "bg-blue-950/60 text-blue-300 border border-blue-500/60 font-bold" }
+                    : (isReturned
+                        ? { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" }
+                        : this.getDeadlineStatus(dlDate, isDeliveredToTeacher))));
         const lockBadge = this.getDeliverableLockBadgeHtml(docKey, co, doc);
         const templateBtn = this.renderDocTemplateBtn(docKey, '📄 Ver Plantilla Docente');
         const rubric = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[def.subject]) ? RUBRIC_CONFIG[def.subject] : null;

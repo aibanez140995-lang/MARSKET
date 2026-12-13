@@ -364,7 +364,43 @@ test('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si fal
     assert.equal(mgmtJs.includes("mktOff.status = 'EN_VENTA';"), true);
     assert.equal(mgmtJs.includes('const okDel ='), true);
 });
-test.todo('REG-S3-06 [S3-ALTO-04]: persistContestState en Fase V espera confirmación del servidor con lock/rollback y /api/contest/save valida concurrencia por updatedAt');
+test('REG-S3-06 [S3-ALTO-04]: persistContestState en Fase V espera confirmación del servidor con lock/rollback y /api/contest/save valida concurrencia por updatedAt', async () => {
+    const php = read('api/index.php');
+    const cIdx = php.indexOf("if (\$endpoint === 'contest/save') {");
+    assert.notEqual(cIdx, -1);
+    const cBlock = php.slice(cIdx, cIdx + 2500);
+    assert.equal(cBlock.includes("'CONTEST_CONFLICT'"), true);
+    assert.equal(cBlock.includes('http_response_code(409)'), true);
+
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'COORD', isCoordinator: true, admin: true };
+    state.data = {
+        companies: { 'CO-1': { id: 'CO-1', name: 'AERO', classGroup: 'A' } },
+        finalContest: { finalists: { A: null }, launches: {}, podium: {}, roleAwards: {}, published: false, updatedAt: 100 }
+    };
+    state.saveLocalOnly = () => {};
+    let sentExpected = null;
+    state.saveFinalContest = async (_fc, expectedUpd) => {
+        sentExpected = expectedUpd;
+        return { ok: false, error: 'HTTP 409' };
+    };
+    const res = await ui.persistContestState({ finalists: { A: 'CO-1' }, launches: {}, podium: {}, roleAwards: {}, published: false });
+    assert.equal(sentExpected, 100);
+    assert.equal(res.ok, false);
+    assert.equal(state.data.finalContest.finalists.A, null);
+
+    // En 409 conflict: saveFinalContest ya refrescó state.data.finalContest desde el servidor y NO debe sobrescribirse con prevFc
+    state.saveFinalContest = async () => {
+        state.data.finalContest = { finalists: { A: 'CO-2' }, launches: {}, podium: {}, roleAwards: {}, published: false, updatedAt: 250 };
+        return { ok: false, status: 409, conflict: true, error: 'Conflicto 409' };
+    };
+    const resConflict = await ui.persistContestState({ finalists: { A: 'CO-1' }, launches: {}, podium: {}, roleAwards: {}, published: false });
+    assert.equal(resConflict.ok, false);
+    assert.equal(resConflict.conflict, true);
+    assert.equal(state.data.finalContest.finalists.A, 'CO-2');
+    assert.equal(state.data.finalContest.updatedAt, 250);
+});
 test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_REVIEW_DELIVERABLE con rollback y syncCompanyLenDeliverablesServer no revierte pressReleases devueltas', () => {
     const php = read('api/index.php');
     const drIdx = php.indexOf("case 'DOCENTE_REVIEW_DELIVERABLE':");
@@ -386,7 +422,32 @@ test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_RE
     assert.equal(retPrBlock.includes("await state.executeAction('DOCENTE_REVIEW_DELIVERABLE'"), true);
     assert.equal(retPrBlock.includes('co.pressReleases[phaseKey] = prevPrSnap;'), true);
 });
-test.todo('REG-S3-08 [S3-ALTO-06]: _persistPrintStudio encola ediciones por id sin sobrescribir cambios en < 350 ms y pospone notificaciones ✅ hasta confirmar /api/orbita/save');
+test('REG-S3-08 [S3-ALTO-06]: _persistPrintStudio encola ediciones por id sin sobrescribir cambios en < 350 ms y pospone notificaciones ✅ hasta confirmar /api/orbita/save', async () => {
+    const printJs = read('js/ui-print-newspaper.js');
+    assert.equal(printJs.includes('editionsById'), true);
+    assert.equal(printJs.includes('flushPrintStudioPending'), true);
+    assert.equal(printJs.includes('payload.upsertPrintEditions = edList'), true);
+
+    const php = read('api/index.php');
+    const orbIdx = php.indexOf("if (\$endpoint === 'orbita/save') {");
+    assert.notEqual(orbIdx, -1);
+    const orbBlock = php.slice(orbIdx, orbIdx + 9500);
+    assert.equal(orbBlock.includes('upsertPrintEditions'), true);
+
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    const sentPayloads = [];
+    state.saveOrbitaToCloud = async (_mode, payload) => {
+        sentPayloads.push(payload);
+        return { ok: true };
+    };
+    ui._persistPrintStudio({ edition: { id: 'ED-1', issueLabel: 'Ed 1' } });
+    const res = await ui._persistPrintStudio({ immediate: true, edition: { id: 'ED-2', issueLabel: 'Ed 2' } });
+    assert.equal(res.ok, true);
+    assert.equal(sentPayloads.length, 1);
+    assert.equal(Array.isArray(sentPayloads[0].upsertPrintEditions), true);
+    assert.equal(sentPayloads[0].upsertPrintEditions.length, 2);
+});
 test('REG-S3-09 [S3-ALTO-07 y S3-MED-14]: teacherValidate añade recreatedAt en CUST-${pid}, verifica pushToCloud(false) en catálogo/I+D, saveCatalogPrice no compite con onchange y COORDINATOR_DECIDE_BRAND exige PENDIENTE', () => {
     const mgmtJs = read('js/ui-docente-management.js');
     assert.equal(mgmtJs.includes('recreatedAt: nowVal'), true);
@@ -433,7 +494,24 @@ test('REG-S3-10 [S3-ALTO-08]: approveMktActionByCoordinator elimina mutación op
     assert.equal(notifications.some(n => n.type === 'error'), true);
     assert.equal(notifications.some(n => n.type === 'success'), false);
 });
-test.todo('REG-S3-11 [S3-MED-01]: state.normalizeNewsItem conserva doc15Phase para que /api/orbita/save marque co.pressReleases[phase].status = PUBLISHED');
+test('REG-S3-11 [S3-MED-01]: state.normalizeNewsItem conserva doc15Phase para que /api/orbita/save marque co.pressReleases[phase].status = PUBLISHED', () => {
+    const ctx = createMarsketContext();
+    const item = ctx.state.normalizeNewsItem({
+        id: 'NEWS-15',
+        title: 'Nota de prensa',
+        body: 'Contenido',
+        doc15Phase: 'iii'
+    });
+    assert.equal(item.doc15Phase, 'III');
+
+    const badItem = ctx.state.normalizeNewsItem({
+        id: 'NEWS-16',
+        title: 'Noticia normal',
+        body: 'Contenido',
+        doc15Phase: 'INVALID'
+    });
+    assert.equal(badItem.doc15Phase, null);
+});
 test('REG-S3-12 [S3-MED-05]: fetchFromCloud conserva borradores de notas/feedback en #eval-company-panel al perder foco al abrir Drive', () => {
     const ctx = createMarsketContext();
     const { state, ui } = ctx;
@@ -487,5 +565,32 @@ test('REG-S3-15 [S3-DUDA-02 + S3-DUDA-03 + S3-MED-08]: IA solo LYE/COORD, Visor 
     assert.equal(coreJs.includes('🚀 AESA y Recepción FyQ'), true);
     assert.equal(coreJs.includes('if (hasTr && !hasVid && !fl.trigValidated) return cnt + 1;'), true);
 });
-test.todo('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Europe/Madrid y saveDeliverableSchedule rechaza openDate > deadline');
+test('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Europe/Madrid y saveDeliverableSchedule rechaza openDate > deadline', async () => {
+    const mgmtJs = read('js/ui-docente-management.js');
+    const mIdx = mgmtJs.indexOf('modalManagePhases()');
+    const modalBlk = mgmtJs.slice(mIdx, mIdx + 2000);
+    assert.equal(modalBlk.includes('_toMadridDateTimeInput'), true);
+    const bIdx = mgmtJs.indexOf('async batchSetPhaseState(');
+    const batchBlk = mgmtJs.slice(bIdx, bIdx + 2000);
+    assert.equal(batchBlk.includes('_toMadridDateTimeInput'), true);
+    const sIdx = mgmtJs.indexOf('async saveDeliverableSchedule(');
+    const schedBlk = mgmtJs.slice(sIdx, sIdx + 3000);
+    assert.equal(schedBlk.includes('openMs > deadMs'), true);
+
+    const ctx = createMarsketContext();
+    const { state, ui, document } = ctx;
+    state.user = { role: 'COORD', isCoordinator: true, admin: true };
+    const notes = [];
+    ui.notify = (msg, type) => notes.push({ msg, type });
+    const mockEls = {
+        'sched-open-brandIdentity_dec': { value: '2026-12-20' },
+        'sched-dead-brandIdentity_dec': { value: '2026-12-15' },
+        'sched-guide-brandIdentity_dec': { value: '' },
+        'sched-rubric-brandIdentity_dec': { value: '' }
+    };
+    const origGetById = document.getElementById;
+    document.getElementById = (id) => mockEls[id] || (typeof origGetById === 'function' ? origGetById.call(document, id) : null);
+    await ui.saveDeliverableSchedule('brandIdentity_dec');
+    assert.equal(notes.some(n => n.type === 'error' && n.msg.includes('posterior')), true);
+});
 test.todo('REG-S3-14 [S3-MED-13]: exportCredentialsCSV, exportOfficialCatalogCSV y exportSubjectGradesCSV usan escapeCSVCell, BOM UTF-8 y fallback classGroup || A');

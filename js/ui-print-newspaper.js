@@ -20,14 +20,46 @@ Object.assign(ui, {
         return resolved;
     },
 
+    async flushPrintStudioPending() {
+        if (this._printPersistTimer) {
+            clearTimeout(this._printPersistTimer);
+            this._printPersistTimer = null;
+        }
+        const pending = this._pendingPrintPersistOpts;
+        this._pendingPrintPersistOpts = null;
+        if (!pending) return { ok: true };
+        return await this._persistPrintStudio({ ...pending, immediate: true });
+    },
+
+    async selectPrintEdition(edId) {
+        if (this._pendingPrintPersistOpts || this._printPersistTimer) {
+            await this.flushPrintStudioPending();
+        }
+        this.printStudioEditionId = edId;
+        this.render();
+    },
+
     async _persistPrintStudio(opts = {}) {
         const buildAtomicOpts = (o = {}) => {
             const payload = {};
             if (o.deleteEditionId) {
                 payload.deletePrintEditionId = String(o.deleteEditionId);
-            } else {
+            }
+            const edList = [];
+            if (o.editionsById && typeof o.editionsById === 'object') {
+                Object.values(o.editionsById).forEach(edItem => {
+                    if (edItem && edItem.id && String(edItem.id) !== String(o.deleteEditionId || '')) {
+                        edList.push(edItem);
+                    }
+                });
+            } else if (!o.deleteEditionId) {
                 const ed = o.edition || (typeof this.getActivePrintEdition === 'function' ? this.getActivePrintEdition() : null);
-                if (ed) payload.upsertPrintEdition = ed;
+                if (ed) edList.push(ed);
+            }
+            if (edList.length > 1) {
+                payload.upsertPrintEditions = edList;
+            } else if (edList.length === 1) {
+                payload.upsertPrintEdition = edList[0];
             }
             if (Array.isArray(o.upsertAds) && o.upsertAds.length > 0) {
                 payload.upsertPrintAds = o.upsertAds;
@@ -53,6 +85,13 @@ Object.assign(ui, {
 
         const mergePersistOpts = (baseOpts = {}, nextOpts = {}) => {
             const out = { ...baseOpts, ...nextOpts };
+            const mergedEds = { ...(baseOpts.editionsById || {}), ...(nextOpts.editionsById || {}) };
+            if (baseOpts.edition && baseOpts.edition.id) mergedEds[String(baseOpts.edition.id)] = baseOpts.edition;
+            if (nextOpts.edition && nextOpts.edition.id) mergedEds[String(nextOpts.edition.id)] = nextOpts.edition;
+            if (out.deleteEditionId) delete mergedEds[String(out.deleteEditionId)];
+            out.editionsById = mergedEds;
+            delete out.edition;
+
             if (!Array.isArray(nextOpts.upsertAds) || nextOpts.upsertAds.length === 0) {
                 if (Array.isArray(baseOpts.upsertAds) && baseOpts.upsertAds.length > 0) {
                     out.upsertAds = baseOpts.upsertAds;
@@ -71,8 +110,11 @@ Object.assign(ui, {
         const capturedEdition = (opts && opts.edition)
             || (!opts?.deleteEditionId && typeof this.getActivePrintEdition === 'function' ? this.getActivePrintEdition() : null);
         const normalizedOpts = { ...(opts || {}) };
-        if (capturedEdition && !normalizedOpts.deleteEditionId) {
-            normalizedOpts.edition = capturedEdition;
+        if (capturedEdition && capturedEdition.id && !normalizedOpts.deleteEditionId) {
+            normalizedOpts.editionsById = {
+                ...(normalizedOpts.editionsById || {}),
+                [String(capturedEdition.id)]: capturedEdition
+            };
         }
 
         if (opts && opts.immediate) {
@@ -428,6 +470,8 @@ Object.assign(ui, {
         delete clonedSlot.simulateContinuation;
         if (simCont && pageIdx < ed.pages.length - 1) {
             clonedSlot.continuesToSlotId = fakeContId;
+        } else if (!simCont && !slotOverride?.continuesToSlotId) {
+            clonedSlot.continuesToSlotId = null;
         }
         const clonedSlots = origSlots.map((s, i) => (i === slotIdx ? clonedSlot : s));
         const clonedPage = { ...origPage, slots: clonedSlots };
@@ -518,7 +562,7 @@ Object.assign(ui, {
         });
     },
 
-    addPrintEditionSheet() {
+    async addPrintEditionSheet() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         if (!ed) return;
@@ -536,9 +580,11 @@ Object.assign(ui, {
         ed.pages.splice(insertAt, 0, ...newPages);
         this.normalizePrintEditionPages(ed);
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
         this.render();
-        this.notify(`✅ Añadido +1 pliego A3 (+4 páginas). Ahora la edición tiene ${ed.pages.length} páginas (${ed.pages.length / 2} caras A3).`, "success");
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
+        if (res && res.ok) {
+            this.notify(`✅ Añadido +1 pliego A3 (+4 páginas). Ahora la edición tiene ${ed.pages.length} páginas (${ed.pages.length / 2} caras A3).`, "success");
+        }
     },
 
     removePrintEditionSheet() {
@@ -552,15 +598,17 @@ Object.assign(ui, {
         const startIdx = ed.pages.length - 6;
         this.confirmModal(
             "🗑️ Quitar 1 Pliego A3 (-4 Páginas)",
-            `Se eliminarán las páginas interiores <strong>Págs. ${startIdx + 1} a ${startIdx + 4}</strong> (conservando la Portada, Quién es quién y Contraportada). La edición pasará a tener <strong>${ed.pages.length - 4} páginas</strong> (${(ed.pages.length - 4) / 2} caras A3).`,
-            () => {
+            `Se eliminarán las páginas interiores Págs. ${startIdx + 1} a ${startIdx + 4} (conservando la Portada, Quién es quién y Contraportada). La edición pasará a tener ${ed.pages.length - 4} páginas (${(ed.pages.length - 4) / 2} caras A3).`,
+            async () => {
                 ed.pages.splice(startIdx, 4);
                 this.normalizePrintEditionPages(ed);
                 ed.updatedAt = Date.now();
-                this._persistPrintStudio();
+                const res = await this._persistPrintStudio({ immediate: true, edition: ed });
                 this.closeModal();
                 this.render();
-                this.notify(`🗑️ Pliego retirado. Ahora la edición tiene ${ed.pages.length} páginas (${ed.pages.length / 2} caras A3).`, "info");
+                if (res && res.ok) {
+                    this.notify(`🗑️ Pliego retirado. Ahora la edición tiene ${ed.pages.length} páginas (${ed.pages.length / 2} caras A3).`, "info");
+                }
             }
         );
     },
@@ -586,8 +634,12 @@ Object.assign(ui, {
         this.showModal("📰 Nueva Edición Impresa A3", html, actions);
     },
 
-    confirmCreateNewPrintEdition() {
+    async confirmCreateNewPrintEdition() {
         if (!this.isNewsCoordinator()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('create-print-edition', 2000)) return;
+        if (this._pendingPrintPersistOpts || this._printPersistTimer) {
+            await this.flushPrintStudioPending();
+        }
         const label = (document.getElementById('new-print-issue-label')?.value || '').trim() || 'Edición Mensual';
         const now = Date.now();
         const nextNum = (state.data.printEditions || []).length + 1;
@@ -595,7 +647,7 @@ Object.assign(ui, {
             id: 'PRINT-ED-' + now,
             issueNumber: nextNum,
             issueLabel: label,
-            dateLabel: new Date().toLocaleDateString('es-ES', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }),
+            dateLabel: new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }),
             phase: typeof this.getCurrentPhaseKey === 'function' ? this.getCurrentPhaseKey() : 'I',
             updatedAt: now,
             pages: this.getPrintEditionDefaultPages()
@@ -603,14 +655,16 @@ Object.assign(ui, {
         state.data.printEditions = Array.isArray(state.data.printEditions) ? state.data.printEditions : [];
         state.data.printEditions.unshift(ed);
         this.printStudioEditionId = ed.id;
-        this.autoLayoutPrintEdition(true);
-        this._persistPrintStudio();
+        await this.autoLayoutPrintEdition(true);
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.closeModal();
         this.render();
-        this.notify(`✅ Creada "${label}"`, "success");
+        if (res && res.ok) {
+            this.notify(`✅ Creada "${label}"`, "success");
+        }
     },
 
-    autoLayoutPrintEdition(silent = false) {
+    async autoLayoutPrintEdition(silent = false) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         if (!ed || !Array.isArray(ed.pages)) return;
@@ -705,9 +759,11 @@ Object.assign(ui, {
 
         ed.updatedAt = Date.now();
         if (!silent) {
-            this._persistPrintStudio();
+            const res = await this._persistPrintStudio({ immediate: true, edition: ed });
             this.render();
-            this.notify(`⚡ Edición de ${ed.pages.length} páginas autocompletada con las noticias actuales.`, "success");
+            if (res && res.ok) {
+                this.notify(`⚡ Edición de ${ed.pages.length} páginas autocompletada con las noticias actuales.`, "success");
+            }
         }
     },
 
@@ -762,15 +818,18 @@ Object.assign(ui, {
         this.showModal("✏️ Cabecera de Edición Mensual", html, actions);
     },
 
-    savePrintEditionMeta() {
+    async savePrintEditionMeta() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         ed.issueLabel = (document.getElementById('edit-print-issue-label')?.value || '').trim() || ed.issueLabel;
         ed.dateLabel = (document.getElementById('edit-print-date-label')?.value || '').trim() || ed.dateLabel;
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.closeModal();
         this.render();
+        if (res && res.ok) {
+            this.notify('✅ Cabecera de edición actualizada.', 'success');
+        }
     },
 
     getPrintSectionPresets() {
@@ -1373,6 +1432,7 @@ Object.assign(ui, {
 
     async savePrintSlot(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
+        if (this.acquireActionLock && !this.acquireActionLock(`save-print-slot-${pageIdx}-${slotIdx}`, 2000)) return;
         if (typeof this.waitForMediaUpload === 'function') {
             await this.waitForMediaUpload('print-slot-img', 'print-slot-img2');
         }
@@ -1476,9 +1536,12 @@ Object.assign(ui, {
         }
 
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.closeModal();
         this.render();
+        if (res && res.ok) {
+            this.notify(`✅ Bloque guardado en Página ${page.pageNumber}.`, "success");
+        }
     },
 
     modalConfigurePrintAd(pageIdx) {
@@ -1608,7 +1671,14 @@ Object.assign(ui, {
         const sloganEl = document.getElementById('print-ad-slogan');
         const textEl = document.getElementById('print-ad-text');
         const imgEl = document.getElementById('print-ad-img-data');
+        const imgUrlEl = document.getElementById('print-ad-img-url');
+        const imgPreviewEl = document.getElementById('print-ad-img-preview');
         const doc12Box = document.getElementById('print-ad-doc12-box');
+        if (imgUrlEl) imgUrlEl.value = '';
+        if (imgPreviewEl) {
+            imgPreviewEl.innerHTML = '';
+            imgPreviewEl.classList.add('hidden');
+        }
         if (!co) {
             if (sloganEl) sloganEl.value = '';
             if (textEl) textEl.value = '';
@@ -1618,8 +1688,8 @@ Object.assign(ui, {
         }
         if (sloganEl) sloganEl.value = co.slogan || `${co.name} — Innovación Aeroespacial`;
         if (textEl) textEl.value = `Startup oficial de Clase ${co.classGroup || 'A'} • Programa MARS-KET 2.0.`;
-        if (imgEl && !imgEl.value && co.logo) {
-            imgEl.value = this.resolvePrintImageUrl(co.logo, false);
+        if (imgEl) {
+            imgEl.value = co.logo ? this.resolvePrintImageUrl(co.logo, false) : '';
         }
         const req = this.getPendingPrintAdRequests().find(r => r.coId === cid);
         if (doc12Box) {
@@ -1742,18 +1812,20 @@ Object.assign(ui, {
         );
     },
 
-    reopenPrintEditionDraft() {
+    async reopenPrintEditionDraft() {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         if (!ed) return;
         ed.status = 'DRAFT';
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.render();
-        this.notify("🔓 Edición reabierta como borrador para ajustes.", "info");
+        if (res && res.ok) {
+            this.notify("🔓 Edición reabierta como borrador para ajustes.", "info");
+        }
     },
 
-    clearPrintAdSlot(pageIdx) {
+    async clearPrintAdSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         const ad = ed?.pages?.[pageIdx]?.adSlot;
@@ -1767,13 +1839,15 @@ Object.assign(ui, {
         ad.campId = '';
         ad.actId = '';
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.closeModal();
         this.render();
-        this.notify("🗑️ Anuncio vaciado de la página.", "info");
+        if (res && res.ok) {
+            this.notify("🗑️ Anuncio vaciado de la página.", "info");
+        }
     },
 
-    addPrintAdSlot(pageIdx) {
+    async addPrintAdSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         const page = ed?.pages?.[pageIdx];
@@ -1794,23 +1868,27 @@ Object.assign(ui, {
             adFit: 'contain'
         };
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.render();
-        this.notify(`📢 Espacio publicitario añadido a la Página ${page.pageNumber}.`, "success");
+        if (res && res.ok) {
+            this.notify(`📢 Espacio publicitario añadido a la Página ${page.pageNumber}.`, "success");
+        }
         this.modalConfigurePrintAd(pageIdx);
     },
 
-    removePrintAdSlot(pageIdx) {
+    async removePrintAdSlot(pageIdx) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
         const page = ed?.pages?.[pageIdx];
         if (!page) return;
         page.adSlot = null;
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.closeModal();
         this.render();
-        this.notify(`🚫 Espacio publicitario eliminado de la Página ${page.pageNumber} (más espacio libre para noticias).`, "info");
+        if (res && res.ok) {
+            this.notify(`🚫 Espacio publicitario eliminado de la Página ${page.pageNumber} (más espacio libre para noticias).`, "info");
+        }
     },
 
     handlePrintAdDragStart(e, pageIdx) {
@@ -2589,6 +2667,7 @@ Object.assign(ui, {
 
     async applyPickedNewsToPrintSlot(pageIdx, slotIdx, kind, idx) {
         if (!this.isNewsCoordinator()) return;
+        if (this.acquireActionLock && !this.acquireActionLock(`apply-picked-news-${pageIdx}-${slotIdx}`, 2000)) return;
         const ed = this.getActivePrintEdition();
         const page = ed?.pages?.[pageIdx];
         const slot = page?.slots?.[slotIdx];
@@ -2646,10 +2725,12 @@ Object.assign(ui, {
         }
 
         ed.updatedAt = Date.now();
-        this._persistPrintStudio();
+        const res = await this._persistPrintStudio({ immediate: true, edition: ed });
         this.closeModal();
         this.render();
-        this.notify(`✅ Noticia aplicada a Página ${page.pageNumber}.`, "success");
+        if (res && res.ok) {
+            this.notify(`✅ Noticia aplicada a Página ${page.pageNumber}.`, "success");
+        }
     },
 
     formatPrintEditorialText(rawText) {
@@ -3406,7 +3487,7 @@ Object.assign(ui, {
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <select aria-label="Seleccionar edición mensual" onchange="ui.printStudioEditionId=this.value; ui.render();" class="min-h-[44px] bg-slate-900 border border-amber-400/60 px-3 py-2 text-xs text-white font-bold">
+                        <select aria-label="Seleccionar edición mensual" onchange="ui.selectPrintEdition(this.value)" class="min-h-[44px] bg-slate-900 border border-amber-400/60 px-3 py-2 text-xs text-white font-bold">
                             ${editions.map(e => `<option value="${this.escapeAttr(e.id)}" ${e.id === ed.id ? 'selected' : ''}>${e.status === 'FINALIZED' ? '🔒 ' : '📝 '}${this.escapeHTML(e.issueLabel)}</option>`).join('')}
                         </select>
                         <button type="button" onclick="ui.modalEditPrintEditionMeta()" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold uppercase hover:border-mars-cyan">✏️ Cabecera</button>

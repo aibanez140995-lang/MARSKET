@@ -1783,6 +1783,8 @@ Object.assign(ui, {
             myRolePhaseDefs = phaseDefs.filter(d => d.role === 'CEO' || (docs[d.key] && (docs[d.key].status === 'SUBMITTED_TO_CEO' || ((docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && Boolean(docs[d.key].returnByTeacher)))));
         } else if (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES') {
             myRolePhaseDefs = phaseDefs.filter(d => d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES');
+        } else if (effectiveRole === 'TECNICO') {
+            myRolePhaseDefs = phaseDefs.filter(d => d.role === 'TECNICO' || d.key === 'hoja_taller_fyq');
         } else {
             myRolePhaseDefs = phaseDefs.filter(d => d.role === effectiveRole);
         }
@@ -2466,11 +2468,14 @@ Object.assign(ui, {
         if (!state.user.admin && !isDeptMatch) {
             return this.notify(`Solo el departamento responsable (${(def.role || '').replace('_', ' ')}) puede elaborar y subir este entregable. El CEO solo puede visarlo tras recibirlo.`, "warning");
         }
-        if (!state.user.admin && this.isDeliverableLocked(docKey, co)) {
+        if (!state.user.admin && docKey !== 'hoja_taller_fyq' && this.isDeliverableLocked(docKey, co)) {
             return this.notify("Este entregable se encuentra bloqueado hasta su fecha de apertura oficial.", "warning");
         }
 
         const docObj = co.deliverables?.[docKey];
+        if (!state.user.admin && docKey === 'hoja_taller_fyq' && docObj?.status === 'SUBMITTED_TO_CEO') {
+            return this.notify("La Hoja de Taller está pendiente de visado por el CEO.", "warning");
+        }
         const existingUrl = docObj?.driveUrl || '';
         const isReturned = (docObj?.status === 'CEO_REVISION' || docObj?.status === 'DEVUELTO_A_TECNICO');
 
@@ -2646,8 +2651,12 @@ Object.assign(ui, {
         if (!state.user.admin && !isDeptMatch) {
             return this.notify(`Solo el departamento responsable (${(def.role || '').replace('_', ' ')}) puede subir este entregable. El CEO debe esperar a recibirlo para visarlo.`, "warning");
         }
-        if (!state.user.admin && this.isDeliverableLocked(docKey, co)) {
+        if (!state.user.admin && docKey !== 'hoja_taller_fyq' && this.isDeliverableLocked(docKey, co)) {
             return this.notify("Este entregable se encuentra bloqueado hasta su fecha de apertura oficial.", "warning");
+        }
+        const curDocCheck = co.deliverables?.[docKey];
+        if (!state.user.admin && docKey === 'hoja_taller_fyq' && curDocCheck?.status === 'SUBMITTED_TO_CEO') {
+            return this.notify("La Hoja de Taller está en revisión del CEO y no puede modificarse ahora.", "warning");
         }
         const submitBtn = document.getElementById('btn-submit-role-deliverable');
         if (submitBtn && submitBtn.disabled) return;
@@ -2852,7 +2861,6 @@ Object.assign(ui, {
             return this.notify("❌ No se pudo sincronizar la aprobación con el servidor.", "error");
         }
 
-        ui.pushNotification('ADMIN', 'ALL', `🔬 [${co.name}] Nueva solicitud de material I+D aprobada por el CEO y elevada a Coordinación.`, 'info', { view: 'coordination' });
         ui.pushNotification(coId, 'TECNICO', `✓ Tu solicitud de material I+D ha sido visada por el CEO y elevada a Coordinación Docente.`, 'success', { view: 'tech' });
 
         this.notify("✅ Solicitud de material I+D visada y elevada a Coordinación Docente con notificación de aviso.", "success");
@@ -3270,7 +3278,6 @@ Object.assign(ui, {
         state.data.pressReleases.unshift(item);
 
         ui.pushNotification(coId, 'ALL', `📰 El CEO ha remitido el comunicado de Fase ${phaseKey} a Lengua y Coordinación para su revisión y publicación.`, 'info', { view: 'news' });
-        ui.pushNotification('ADMIN', 'ALL', `📰 [${coFreshPr.name}] Comunicado de Fase ${phaseKey} pendiente de aprobación editorial (LEN / COORD).`, 'info', { view: 'news' });
         state.save(coId);
 
         this.closeModal();
@@ -3583,6 +3590,7 @@ Object.assign(ui, {
             if (targetRole === 'OPERACIONES' || targetRole === 'OPERACIONES_IA') {
                 return d.role === 'OPERACIONES' || d.role === 'OPERACIONES_IA';
             }
+            if (targetRole === 'TECNICO' && d.key === 'hoja_taller_fyq') return true;
             return d.role === targetRole;
         });
 
@@ -3609,6 +3617,10 @@ Object.assign(ui, {
                 statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">⏳ Turno de: ${this.escapeHTML((d.role || '').replace('_', ' '))}</span>`;
             } else if ((targetRole === 'OPERACIONES_IA' || targetRole === 'OPERACIONES') && d.key === 'hoja_taller_fyq' && (rawStatus === 'DRAFT_TECNICO' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'PENDING')) {
                 statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">⏳ Turno de: I+D (TÉCNICO)</span>`;
+            } else if (d.key === 'hoja_taller_fyq' && rawStatus === 'EN_TALLER_OPERARIO' && targetRole === 'TECNICO') {
+                statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-950/60 text-blue-300 border border-blue-500/50">⚙️ EN TALLER · Turno Operaciones</span>`;
+            } else if (d.key === 'hoja_taller_fyq' && rawStatus === 'EN_TALLER_OPERARIO') {
+                statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-950/60 text-blue-300 border border-blue-500/50">⚙️ EN TALLER · Tu turno</span>`;
             }
             let borderStyle = 'border: 1px solid rgba(245, 158, 11, 0.4);';
             
@@ -3626,9 +3638,11 @@ Object.assign(ui, {
                 borderStyle = 'border: 1px solid #00ff66;';
             }
 
-            const deadlineLabel = d.defaultDate ? d.defaultDate.replace('T', ' ') : 'Fin de Fase';
+            const schedDl = state.data?.config?.deliverableSchedule?.[d.key]?.deadline || state.data?.config?.deadlines?.[d.key] || d.defaultDate;
+            const deadlineLabel = schedDl ? String(schedDl).replace('T', ' ') : 'Fin de Fase';
             const isOpsWaitingTechHoja = (targetRole === 'OPERACIONES_IA' || targetRole === 'OPERACIONES') && d.key === 'hoja_taller_fyq' && (rawStatus === 'DRAFT_TECNICO' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'PENDING');
-            const canDirectSubmit = (targetRole !== 'CEO') && !isOpsWaitingTechHoja && (rawStatus === 'PENDING' || rawStatus === 'CEO_REVISION' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'RETURNED_BY_CEO' || rawStatus === 'RETURNED_BY_TEACHER');
+            const isTechWaitingOpsHoja = (targetRole === 'TECNICO') && d.key === 'hoja_taller_fyq' && rawStatus === 'EN_TALLER_OPERARIO';
+            const canDirectSubmit = (targetRole !== 'CEO') && !isOpsWaitingTechHoja && !isTechWaitingOpsHoja && (rawStatus === 'PENDING' || rawStatus === 'DRAFT_TECNICO' || rawStatus === 'CEO_REVISION' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'RETURNED_BY_CEO' || rawStatus === 'RETURNED_BY_TEACHER');
 
             return `
             <div style="${borderStyle}" class="bg-black/60 p-3 rounded flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5">
@@ -4115,8 +4129,8 @@ Object.assign(ui, {
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 font-sans space-y-1.5 leading-relaxed">
-                        <p>• El <strong>IGE (0–100)</strong> combina 5 bloques: <strong>Académico (40%)</strong>, <strong>Técnico/Vuelos (25%)</strong>, <strong>Marca y Órbita. (15%)</strong>, <strong>Económico (10%)</strong> y <strong>Gobernanza (10%)</strong>, menos posibles sanciones.</p>
-                        <p>• Tu <strong>Carta</strong> sube a <strong>Bronce (≥ 45)</strong>, <strong>Plata (≥ 58)</strong> y <strong>Oro (≥ 72)</strong> según tu IGE y el <em>eslabón más débil</em> de las 5 barras (CEO, TEC, FIN, OPS, MKT): ¡las medallas ocultas suman +3 pts a la barra de su rol!</p>
+                        <p>• El <strong>IGE (0–100)</strong> combina 5 bloques: <strong>Técnico/Vuelos (25%)</strong>, <strong>Económico (20%)</strong>, <strong>Académico (20%)</strong>, <strong>Gobernanza y Cultura (20%)</strong> y <strong>Marca y Órbita. (15%)</strong>, menos posibles sanciones.</p>
+                        <p>• Tu <strong>Carta</strong> evoluciona por 4 niveles —<strong>Acero</strong>, <strong>Cian (≥ 45)</strong>, <strong>Oro (≥ 58)</strong> y <strong>Élite (≥ 72)</strong>— según tu IGE y el <em>eslabón más débil</em> de las 5 barras (CEO, TEC, FIN, OPS, MKT): ¡las medallas ocultas suman +3 pts a la barra de su rol!</p>
                     </div>
                 </details>
             </div>`;

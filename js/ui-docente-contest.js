@@ -53,8 +53,10 @@ Object.assign(ui, {
         };
     },
 
-    persistContestState(fc) {
+    async persistContestState(fc) {
         const now = Date.now();
+        const prevFc = state.data?.finalContest ? JSON.parse(JSON.stringify(state.data.finalContest)) : null;
+        const prevUpdatedAt = Number(prevFc?.updatedAt || 0);
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const deleted = state.data?.deletedCompanyIds || [];
         const normalized = typeof state.normalizeFinalContest === 'function'
@@ -67,15 +69,25 @@ Object.assign(ui, {
         if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
         else state.save();
         if (typeof state.saveFinalContest === 'function') {
-            state.saveFinalContest(normalized).then(res => {
+            try {
+                const res = await state.saveFinalContest(normalized, prevUpdatedAt);
                 if (!res || !res.ok) {
+                    if (!res?.conflict && prevFc) state.data.finalContest = prevFc;
+                    if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
                     this.notify(`⚠️ ${res?.error || 'No se pudo confirmar el Concurso Final en el servidor.'}`, "warning");
+                    return { ok: false, conflict: Boolean(res?.conflict), error: res?.error || 'Error al guardar', data: (res?.conflict ? state.data.finalContest : prevFc) || normalized };
                 }
-            }).catch(() => {});
+                return { ok: true, data: state.data.finalContest || normalized };
+            } catch (e) {
+                if (prevFc) state.data.finalContest = prevFc;
+                if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+                this.notify("⚠️ Error de red al confirmar el Concurso Final en el servidor.", "warning");
+                return { ok: false, error: e?.message || 'Error de red', data: prevFc || normalized };
+            }
         } else if (typeof state.pushToCloud === 'function') {
             state.pushToCloud(false);
         }
-        return normalized;
+        return { ok: true, data: normalized };
     },
 
     getCompanyActaSummary(co) {
@@ -208,26 +220,42 @@ Object.assign(ui, {
     },
 
     _captureStep3SelectionsFromDOM(fc) {
-        if (!fc) return;
+        if (!fc) return false;
+        let changed = false;
         const pFirst = document.getElementById('contest-podium-first');
         const pSecond = document.getElementById('contest-podium-second');
         const pThird = document.getElementById('contest-podium-third');
         if (pFirst || pSecond || pThird) {
-            fc.podium = {
+            const nextPodium = {
                 first: pFirst ? (pFirst.value || null) : (fc.podium?.first || null),
                 second: pSecond ? (pSecond.value || null) : (fc.podium?.second || null),
                 third: pThird ? (pThird.value || null) : (fc.podium?.third || null)
             };
+            if ((fc.podium?.first || null) !== nextPodium.first
+                || (fc.podium?.second || null) !== nextPodium.second
+                || (fc.podium?.third || null) !== nextPodium.third) {
+                changed = true;
+            }
+            fc.podium = nextPodium;
         }
         const awardsDef = this.getContestAwardsDef();
+        fc.roleAwards = fc.roleAwards || {};
         awardsDef.ROLE_AWARDS.forEach(a => {
             const sel = document.getElementById(`contest-award-${a.id}`);
-            if (sel) fc.roleAwards[a.id] = sel.value || null;
+            if (sel) {
+                const nextVal = sel.value || null;
+                if ((fc.roleAwards[a.id] || null) !== nextVal) {
+                    changed = true;
+                }
+                fc.roleAwards[a.id] = nextVal;
+            }
         });
+        return changed;
     },
 
-    setContestFinalist(cls, cid) {
+    async setContestFinalist(cls, cid) {
         if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-finalist-' + cls, 1500)) return false;
         const allowedClasses = this.getContestClasses();
         const targetCls = String(cls || '').toUpperCase();
         if (!allowedClasses.includes(targetCls)) {
@@ -251,7 +279,11 @@ Object.assign(ui, {
         const fc = this.getContestState();
         this._captureStep3SelectionsFromDOM(fc);
         fc.finalists[targetCls] = cleanCid;
-        this.persistContestState(fc);
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log('FASE5_FINALISTA', `Clase ${targetCls}: ${cleanCid ? (companies[cleanCid]?.name || cleanCid) : 'Sin asignar'}`);
         }
@@ -340,7 +372,9 @@ Object.assign(ui, {
                 changed = true;
             }
         });
-        this._captureStep3SelectionsFromDOM(fc);
+        if (this._captureStep3SelectionsFromDOM(fc)) {
+            changed = true;
+        }
         return changed;
     },
 
@@ -348,15 +382,22 @@ Object.assign(ui, {
         const co = state.data?.companies?.[cid];
         if (!co) return;
         const flights = Array.isArray(co.flightTests) ? co.flightTests : [];
+        const bomC = typeof state.calculateBomCost === 'function' ? Number(state.calculateBomCost(co) || 0) : 0;
         let cost = null;
         if (flights.length > 0) {
-            const lastF = flights[flights.length - 1];
-            const cVal = Number(lastF.costEurV ?? lastF.cost);
-            if (!isNaN(cVal) && cVal > 0) cost = cVal;
+            const verifiedFlights = flights.filter(f => f && f.verified);
+            const targetFlight = verifiedFlights.length > 0
+                ? verifiedFlights[verifiedFlights.length - 1]
+                : flights[flights.length - 1];
+            const verC = Number(targetFlight?.costVerifiedEurV);
+            const baseC = Number(targetFlight?.costEurV ?? targetFlight?.cost);
+            const picked = (!isNaN(verC) && verC > 0) ? verC : ((!isNaN(baseC) && baseC > 0) ? baseC : 0);
+            if (picked > 0) {
+                cost = bomC > 0 ? Math.max(picked, bomC) : picked;
+            }
         }
-        if (cost === null && typeof state.calculateBomCost === 'function') {
-            const bomC = Number(state.calculateBomCost(co));
-            if (!isNaN(bomC) && bomC > 0) cost = bomC;
+        if (cost === null && !isNaN(bomC) && bomC > 0) {
+            cost = bomC;
         }
         if (cost === null) {
             return this.notify("Esta startup no tiene coste de vuelo ni BOM registrado todavía.", "info");
@@ -369,8 +410,9 @@ Object.assign(ui, {
         }
     },
 
-    saveContestLaunch(cid) {
+    async saveContestLaunch(cid) {
         if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-launch-' + cid, 1500)) return false;
         const fc = this.getContestState();
         const activeIds = new Set(Object.values(fc.finalists || {}).filter(Boolean));
         if (!activeIds.has(cid)) {
@@ -390,7 +432,11 @@ Object.assign(ui, {
 
         this._captureStep2And3FromDOM(fc);
         fc.launches[cid] = parsed.launch;
-        this.persistContestState(fc);
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log('FASE5_VUELO', `${companies[cid]?.name || cid}: H=${parsed.launch.heightMm}mm, C=${parsed.launch.costEurV}€v, E=${parsed.launch.efficiency}`);
         }
@@ -399,8 +445,9 @@ Object.assign(ui, {
         return true;
     },
 
-    saveAllContestLaunches() {
+    async saveAllContestLaunches() {
         if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-all-launches', 2000)) return false;
         const fc = this.getContestState();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
@@ -429,7 +476,11 @@ Object.assign(ui, {
 
         this._captureStep3SelectionsFromDOM(fc);
         Object.assign(fc.launches, updates);
-        this.persistContestState(fc);
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
         this.notify(`🚀 ${count} lanzamiento(s) oficiales guardados y calculados.`, "success");
         this.render();
         return true;
@@ -441,11 +492,14 @@ Object.assign(ui, {
         this.confirmAction(
             "Borrar Lanzamiento de Fase V",
             `¿Deseas eliminar los datos de vuelo en directo registrados para ${co ? co.name : cid}?`,
-            () => {
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('contest-clear-' + cid, 1500)) return;
                 const fc = this.getContestState();
                 delete fc.launches[cid];
-                this.persistContestState(fc);
-                this.notify("Registro de lanzamiento eliminado del marcador.", "info");
+                const persistRes = await this.persistContestState(fc);
+                if (persistRes && persistRes.ok) {
+                    this.notify("Registro de lanzamiento eliminado del marcador.", "info");
+                }
                 this.render();
             },
             "Borrar Vuelo",
@@ -453,8 +507,9 @@ Object.assign(ui, {
         );
     },
 
-    suggestContestPodiumFromE() {
+    async suggestContestPodiumFromE() {
         if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-suggest-podium', 1500)) return false;
         const fc = this.getContestState();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
@@ -499,7 +554,11 @@ Object.assign(ui, {
             second: rankedWithE[1]?.cid || null,
             third: rankedWithE[2]?.cid || null
         };
-        this.persistContestState(fc);
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
         if (incompleteWarnings.length > 0) {
             this.notify(`⚡ Podio ordenado con los vuelos válidos (${autoSavedCount > 0 ? autoSavedCount + ' auto-guardado(s); ' : ''}nota: ${incompleteWarnings[0]}).`, "warning");
         } else {
@@ -509,8 +568,9 @@ Object.assign(ui, {
         return true;
     },
 
-    _collectAndPersistPodiumAndAwards(silentSuccess = false) {
+    async _collectAndPersistPodiumAndAwards(silentSuccess = false) {
         if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-podium-awards', 1500)) return false;
         const fc = this.getContestState();
         const activeIds = new Set(Object.values(fc.finalists || {}).filter(Boolean));
         const awardsDef = this.getContestAwardsDef();
@@ -549,7 +609,11 @@ Object.assign(ui, {
 
         fc.podium = nextPodium;
         fc.roleAwards = nextAwards;
-        this.persistContestState(fc);
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log('FASE5_PREMIOS', `Podio y 6 galardones guardados (Publicado: ${fc.published ? 'Sí' : 'Borrador'})`);
         }
@@ -560,12 +624,13 @@ Object.assign(ui, {
         return true;
     },
 
-    saveContestPodiumAndAwards() {
-        return this._collectAndPersistPodiumAndAwards(false);
+    async saveContestPodiumAndAwards() {
+        return await this._collectAndPersistPodiumAndAwards(false);
     },
 
-    setContestPublished(targetState) {
+    async setContestPublished(targetState) {
         if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-publish', 1500)) return false;
         const fc = this.getContestState();
         const nextPub = Boolean(targetState);
         if (nextPub && !fc.podium?.first) {
@@ -574,7 +639,11 @@ Object.assign(ui, {
         }
         fc.published = nextPub;
         fc.publishedAt = nextPub ? Date.now() : 0;
-        this.persistContestState(fc);
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log('FASE5_PUBLICACION', nextPub ? 'Resultados Fase V PUBLICADOS oficialmente' : 'Fase V devuelta a Modo Borrador Privado');
         }
@@ -588,11 +657,11 @@ Object.assign(ui, {
         return true;
     },
 
-    confirmToggleContestPublished(targetState) {
+    async confirmToggleContestPublished(targetState) {
         if (!this.checkCoordinatorAccess()) return;
         const nextPub = Boolean(targetState);
         if (nextPub) {
-            if (!this._collectAndPersistPodiumAndAwards(true)) return;
+            if (!(await this._collectAndPersistPodiumAndAwards(true))) return;
             const fc = this.getContestState();
             if (!fc.podium?.first) {
                 this.notify("⚠️ Selecciona y guarda al menos el Campeón Absoluto (Trofeo «MarsKet Gold») antes de publicar los resultados.", "warning");
@@ -779,11 +848,11 @@ Object.assign(ui, {
         }
     },
 
-    exportContestAwardsPDF() {
+    async exportContestAwardsPDF() {
         if (!this.checkCoordinatorAccess()) return;
         const fc = this.getContestState();
         if (this._captureStep2And3FromDOM(fc)) {
-            this.persistContestState(fc);
+            await this.persistContestState(fc);
         }
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const awardsDef = this.getContestAwardsDef();
@@ -971,11 +1040,11 @@ Object.assign(ui, {
         }
     },
 
-    exportContestDiplomasPDF() {
+    async exportContestDiplomasPDF() {
         if (!this.checkCoordinatorAccess()) return;
         const fc = this.getContestState();
         if (this._captureStep2And3FromDOM(fc)) {
-            this.persistContestState(fc);
+            await this.persistContestState(fc);
         }
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const awardsDef = this.getContestAwardsDef();

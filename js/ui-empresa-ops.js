@@ -661,7 +661,7 @@ Object.assign(ui, {
             <div class="bg-red-950/40 border border-mars-magenta/70 p-4 rounded mb-6 text-xs space-y-2.5">
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <span class="text-mars-magenta font-bold uppercase font-mono">❌ Fichas de Prompt IA Devueltas para Subsanar (${rejectedPrompts.length})</span>
-                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Registrar Enlace Corregido ]</button>
+                    ${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Registrar Enlace Corregido ]</button>` : ''}
                 </div>
                 <div class="space-y-2">
                     ${rejectedPrompts.map(p => {
@@ -830,7 +830,7 @@ Object.assign(ui, {
                                 }
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
-                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(state.user.coId)}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(co.id || state.user.coId || '')}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -1200,7 +1200,7 @@ Object.assign(ui, {
         if (this.getEffectiveRole(co) !== 'OPERACIONES_IA' && !state.user.admin) {
             return this.notify("Solo el Departamento de Operaciones e IA puede validar o devolver reportes de IA.", "warning");
         }
-        const p = co.aiPrompts.find(x => x.id === pid);
+        const p = co.aiPrompts.find(x => String(x.id) === String(pid));
         if (!p) return;
 
         if (ok) {
@@ -1227,7 +1227,7 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co || !co.aiPrompts) return;
         if (this.getEffectiveRole(co) !== 'OPERACIONES_IA' && !state.user.admin) return;
-        const p = co.aiPrompts.find(x => x.id === pid);
+        const p = co.aiPrompts.find(x => String(x.id) === String(pid));
         if (!p) return;
         const reasons = [
             "Falta incluir el prompt exacto o la verificación humana en el Google Doc",
@@ -1254,7 +1254,7 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co || !co.aiPrompts) return;
         if (this.getEffectiveRole(co) !== 'OPERACIONES_IA' && !state.user.admin) return;
-        const p = co.aiPrompts.find(x => x.id === pid);
+        const p = co.aiPrompts.find(x => String(x.id) === String(pid));
         if (!p || p.status === 'RECHAZADO') return;
         if (this.acquireActionLock && !this.acquireActionLock('reject-ai-' + pid, 1500)) return;
         const sel = document.getElementById('reject-ai-reason');
