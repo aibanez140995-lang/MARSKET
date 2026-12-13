@@ -783,7 +783,11 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 transition-all">
                                 [ 🔍 INSPECCIONAR ]
                             </button>
-                            ${docObj ? `<a href="${this.escapeHTML(docObj.driveUrl || docObj.url || docObj.dataUrl || '#')}" data-doc-url="${this.escapeAttr(docObj.driveUrl || docObj.url || docObj.dataUrl || '')}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all flex items-center justify-center">🔗 ABRIR</a>` : ''}
+                            ${(() => {
+                                const rawDocUrl = docObj ? (docObj.driveUrl || docObj.url || docObj.dataUrl || '') : '';
+                                const safeDocHref = rawDocUrl && this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rawDocUrl) : '';
+                                return safeDocHref ? `<a href="${safeDocHref}" data-doc-url="${this.escapeAttr(rawDocUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all flex items-center justify-center">🔗 ABRIR</a>` : '';
+                            })()}
                         </div>
                     </div>`;
                 }).join('');
@@ -4314,7 +4318,7 @@ Object.assign(ui, {
                             <p class="text-xs text-slate-300 mt-0.5">
                                 ${isBlockedByMissingBudget
                                     ? 'Coordinación reabrió el plazo, pero en Fase I sigue siendo obligatorio entregar primero el Presupuesto Inicial de Economía.'
-                                    : `${win?.windowLabel || 'Configurado por Coordinación'}. Cada startup puede suscribir un único contrato por fase. Tras la ventana, el compromiso queda congelado.`}
+                                    : `${this.escapeHTML(win?.windowLabel || 'Configurado por Coordinación')}. Cada startup puede suscribir un único contrato por fase. Tras la ventana, el compromiso queda congelado.`}
                             </p>
                         </div>
                         ${co.unlockAllContracts ? `

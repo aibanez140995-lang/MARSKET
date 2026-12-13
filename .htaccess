@@ -1,7 +1,7 @@
 # ==============================================================================
 # MARS-KET OS - Configuración Apache (.htaccess) para Hosting CDMON
 # Servidor: Apache 2.4+ / PHP 8.x
-# Versión: v2.1.05
+# Versión: v2.1.06
 # ==============================================================================
 
 # EXENCIÓN LOADER.IO PARA VALIDACIÓN DE ESTRÉS
@@ -23,7 +23,9 @@
     RewriteEngine On
     RewriteBase /
 
-    # Bloqueo estricto incondicional de base de datos y archivos sensibles (HTTP 403)
+    # Bloqueo estricto incondicional de base de datos, archivos sensibles, rutas ocultas y scripts PHP auxiliares (HTTP 403)
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+    RewriteRule ^api/(?!index\.php$).+\.php$ - [F,L]
     RewriteRule ^data(/.*)?$ - [F,L]
     RewriteRule \.(sqlite|sqlite3|db|env|sql|bak|log)$ - [F,L]
 

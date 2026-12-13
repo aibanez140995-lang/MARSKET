@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.05
+// Versión: v2.1.06
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -230,7 +230,7 @@ function stripDangerousUrlsRecursive(&$node): void {
     foreach ($node as $k => &$v) {
         if (is_array($v)) {
             stripDangerousUrlsRecursive($v);
-        } elseif (is_string($v) && is_string($k) && preg_match('/(url|href|link)$/i', $k)) {
+        } elseif (is_string($v) && is_string($k) && preg_match('/((url|href|link)\d*|nanoBananaImage)$/i', $k)) {
             $cleaned = preg_replace($invPattern, '', $v);
             if (!is_string($cleaned) || $cleaned === '') {
                 $v = '';
@@ -10591,7 +10591,7 @@ try {
                     echo json_encode(['error' => 'INVALID_VOTE_VALUE', 'allowed' => $validVotes]);
                     exit;
                 }
-                if ($rawRole === '') {
+                if (!$isStudentOfCompany || $isTeacher || $rawRole === '') {
                     rollbackQuietly($pdo);
                     http_response_code(403);
                     echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Rol no autorizado para votar.'], JSON_UNESCAPED_UNICODE);

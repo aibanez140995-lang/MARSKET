@@ -2517,7 +2517,7 @@ Object.assign(ui, {
                     </button>
                     ${guideTestHref ? `
                     <div class="flex items-center gap-2">
-                        <a href="${encodeURI(guideTestHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-cyan-950/50 hover:bg-cyan-900/60 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(guideTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-cyan-950/50 hover:bg-cyan-900/60 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
                             <span>🔗 Probar Plantilla ↗</span>
                         </a>
                         ${canEdit ? `
@@ -2529,7 +2529,7 @@ Object.assign(ui, {
                     ` : ''}
                     ${rubricTestHref ? `
                     <div class="flex items-center gap-2">
-                        <a href="${encodeURI(rubricTestHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-indigo-950/50 hover:bg-indigo-900/60 border border-indigo-400/60 text-indigo-200 font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rubricTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-indigo-950/50 hover:bg-indigo-900/60 border border-indigo-400/60 text-indigo-200 font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
                             <span>📋 Ver Rúbrica ↗</span>
                         </a>
                         ${canEdit ? `
@@ -2874,7 +2874,7 @@ Object.assign(ui, {
         if (typeof state.fetchAdminCredentials === 'function') {
             await state.fetchAdminCredentials().catch(() => {});
         }
-        let csv = "Empresa,Clase,Codigo_Empresa,PIN_CEO,PIN_TECNICO,PIN_FINANZAS,PIN_MARKETING,PIN_OPERACIONES_IA,PIN_AUXILIAR,DPTO_AUXILIAR\n";
+        let csv = '\uFEFF' + ['Empresa', 'Clase', 'Codigo_Empresa', 'PIN_CEO', 'PIN_TECNICO', 'PIN_FINANZAS', 'PIN_MARKETING', 'PIN_OPERACIONES_IA', 'PIN_AUXILIAR', 'DPTO_AUXILIAR'].map(h => this.escapeCSVCell(h)).join(',') + '\n';
         const cos = Object.values(state.data.companies).filter(co => this.matchesClassFilter(co, cls));
         if (cos.length === 0) return this.notify(`No hay startups registradas en la Clase ${cls}.`, "warning");
 
@@ -2887,7 +2887,7 @@ Object.assign(ui, {
             const pOps = state.getRolePin(co, 'OPERACIONES_IA') || '';
             const pAux = state.getRolePin(co, 'AUXILIAR') || 'INACTIVO';
             const dAux = co.auxRoleDept || 'N/A';
-            csv += `"${(co.name || '').replace(/"/g, '""')}","${co.classGroup || 'A'}","${code}","${pCeo}","${pTec}","${pFin}","${pMkt}","${pOps}","${pAux}","${dAux}"\n`;
+            csv += [co.name || '', co.classGroup || 'A', code, pCeo, pTec, pFin, pMkt, pOps, pAux, dAux].map(v => this.escapeCSVCell(v)).join(',') + '\n';
         });
         const filename = cls === 'ALL'
             ? 'marsket_llavero_credenciales_empresas.csv'
@@ -3363,6 +3363,8 @@ Object.assign(ui, {
                 const box = document.getElementById('telemetry-vip-container');
                 if (box) box.innerHTML = this.renderAdminVipTelemetryContent();
                 if (forceToast) this.notify('📰 Accesos VIP-0000 actualizados.', 'success');
+            } else if (forceToast) {
+                this.notify(`⚠️ Error al cargar accesos VIP-0000 (HTTP ${resp.status}).`, 'warning');
             }
         } catch (e) {
             if (forceToast) this.notify('No se pudieron cargar los accesos de VIP-0000.', 'warning');
@@ -3438,6 +3440,8 @@ Object.assign(ui, {
                 const box = document.getElementById('telemetry-news-reads-container');
                 if (box) box.innerHTML = this.renderAdminNewsTelemetryContent();
                 if (forceToast) this.notify('📰 Lecturas de Órbita actualizadas.', 'success');
+            } else if (forceToast) {
+                this.notify(`⚠️ Error al cargar lecturas de Órbita (HTTP ${resp.status}).`, 'warning');
             }
         } catch (e) {
             if (forceToast) this.notify('No se pudieron cargar las lecturas del servidor.', 'warning');
@@ -3571,7 +3575,7 @@ Object.assign(ui, {
     },
 
     renderAdminTelemetry() {
-        if (!state.user || !state.user.role.startsWith('COORD_')) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
             return '<div class="terminal-border bg-mars-card p-8 text-center text-amber-400 font-mono text-xs uppercase font-bold border-l-4 border-l-amber-400">⚠️ Acceso Restringido: La telemetría global está reservada a roles de Coordinación (COORD_*).</div>';
         }
 
@@ -3696,9 +3700,9 @@ Object.assign(ui, {
                         </details>
                     </div>
                     <p class="text-slate-200 italic bg-black p-3 border border-slate-800 mb-3 leading-relaxed break-words">"${this.escapeHTML(r.reason)}"</p>
-                    ${r.driveUrl ? `
+                    ${(r.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(r.driveUrl))) ? `
                     <div class="mb-3 flex flex-wrap items-center gap-2">
-                        <a href="${encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente HR en Google Drive ↗</span></a>
+                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(r.driveUrl) : encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente HR en Google Drive ↗</span></a>
                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(r.driveUrl) : ''}
                     </div>` : ''}
                     <div class="flex justify-between items-center mt-2 border-t border-slate-800 pt-3 flex-wrap gap-2">
@@ -5136,7 +5140,7 @@ Object.assign(ui, {
                 <td class="py-2 text-right font-mono text-mars-magenta font-bold text-xs pr-3">${Number(rc.eur || 0).toFixed(2)} €</td>
                 <td class="py-2 text-right text-xs">
                     ${(rc.ticketUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(rc.ticketUrl))
-                        ? `<div class="inline-flex items-center justify-end gap-1.5"><a href="${encodeURI(rc.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-mars-cyan hover:underline font-bold font-mono"><span>Comprobante ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(rc.ticketUrl, true) : ''}</div>`
+                        ? `<div class="inline-flex items-center justify-end gap-1.5">${this.sanitizeDriveUrl && !this.sanitizeDriveUrl(rc.ticketUrl) ? '' : `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rc.ticketUrl) : encodeURI(rc.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-mars-cyan hover:underline font-bold font-mono"><span>Comprobante ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(rc.ticketUrl, true) : ''}`}</div>`
                         : `<span class="text-slate-500 italic">Sin ticket</span>`
                     }
                 </td>
@@ -6608,7 +6612,7 @@ Object.assign(ui, {
             console.warn("Aviso: usando credenciales locales para PDF:", e);
         }
 
-        const teacherKeys = Object.keys(teachers);
+        const teacherKeys = Object.keys(teachers).filter(tk => String(tk).toUpperCase() !== 'BIO');
         if (teacherKeys.length === 0) {
             return this.notify("No hay profesores registrados en el sistema.", "warning");
         }
@@ -6675,15 +6679,10 @@ Object.assign(ui, {
         if (officialItems.length === 0) return this.notify("No hay artículos oficiales para exportar.", "warning");
 
         let csv = '\uFEFF';
-        csv += '"ID","Componente","Categoría","Unidad","Origen","Precio (€v)"\n';
+        csv += ['ID', 'Componente', 'Categoría', 'Unidad', 'Origen', 'Precio (€v)'].map(h => this.escapeCSVCell(h)).join(',') + '\n';
         officialItems.forEach(it => {
-            const id = (it.id || '').replace(/"/g, '""');
-            const name = (it.name || '').replace(/"/g, '""');
-            const cat = (it.category || '').replace(/"/g, '""');
-            const unit = (it.unit || 'Unidad').replace(/"/g, '""');
-            const origin = (it.origin || 'España').replace(/"/g, '""');
             const price = Number(it.price || 0).toFixed(2);
-            csv += `"${id}","${name}","${cat}","${unit}","${origin}",${price}\n`;
+            csv += [it.id || '', it.name || '', it.category || '', it.unit || 'Unidad', it.origin || 'España'].map(v => this.escapeCSVCell(v)).join(',') + `,${price}\n`;
         });
 
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

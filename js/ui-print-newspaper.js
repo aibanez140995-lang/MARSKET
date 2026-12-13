@@ -12,8 +12,12 @@ Object.assign(ui, {
     resolvePrintImageUrl(rawUrl, forPrint = false) {
         const u = String(rawUrl || '').trim();
         if (!u) return '';
-        if (u.startsWith('data:image/')) return u;
-        const resolved = (typeof this.getNewsImageSrc === 'function') ? this.getNewsImageSrc(u) : u;
+        if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(u)) return u;
+        if (/^(data:|javascript:|vbscript:|file:|blob:)/i.test(u)) return '';
+        const resolved = (typeof this.getNewsImageSrc === 'function')
+            ? this.getNewsImageSrc(u)
+            : ((/^https?:\/\//i.test(u) || u.startsWith('/api/media/') || u.startsWith('./') || u.startsWith('/logo')) ? u : '');
+        if (!resolved) return '';
         if (forPrint && resolved.startsWith('/')) {
             return window.location.origin + resolved;
         }
@@ -1586,7 +1590,7 @@ Object.assign(ui, {
 
                 <div id="print-ad-doc12-box" class="${curReq ? '' : 'hidden'} p-2.5 bg-emerald-950/40 border border-emerald-500/50 rounded space-y-1.5">
                     <span class="text-emerald-300 font-bold uppercase block text-[11px]">🌟 Solicitud DOC_12 Vinculada (${this.escapeHTML(curReq?.packageName || '')})</span>
-                    ${curReq?.driveUrl ? `<a href="${encodeURI(curReq.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline font-mono text-[11px] block">📄 Abrir Creatividad DOC_12 en Google Drive ↗</a>` : ''}
+                    ${(curReq?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(curReq.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(curReq.driveUrl) : encodeURI(curReq.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline font-mono text-[11px] block">📄 Abrir Creatividad DOC_12 en Google Drive ↗</a>` : ''}
                     <input type="hidden" id="print-ad-camp-id" value="${this.escapeAttr(curReq?.campId || ad.campId || '')}">
                     <input type="hidden" id="print-ad-act-id" value="${this.escapeAttr(curReq?.actId || ad.actId || '')}">
                 </div>

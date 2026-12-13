@@ -1053,7 +1053,7 @@ Object.assign(ui, {
                 if (!bomKeys.has(itemKey)) return;
                 const qty = Math.max(1, Number(it.qty) || 1);
                 const price = Number(it.price) || 0;
-                const safeName = String(it.name || 'Pieza').replace(/[\t\r\n]+/g, ' ').trim();
+                const safeName = this.escapeTSVCell ? this.escapeTSVCell(it.name || 'Pieza') : String(it.name || 'Pieza').replace(/[\t\r\n]+/g, ' ').trim();
                 rows.push(`${safeName}\t${qty}\t${price.toFixed(2).replace('.', ',')}\t\t`);
             });
         });

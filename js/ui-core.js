@@ -300,10 +300,18 @@ const ui = {
 
     escapeCSVCell(val) {
         let s = String(val === null || val === undefined ? '' : val).replace(/[\r\n]+/g, ' ').trim();
-        if (/^[=+\-@\t]/.test(s)) {
+        if (/^[=+\-@\t\r]/.test(s)) {
             s = `'${s}`;
         }
         return `"${s.replace(/"/g, '""')}"`;
+    },
+
+    escapeTSVCell(val) {
+        let s = String(val === null || val === undefined ? '' : val).replace(/[\t\r\n]+/g, ' ').trim();
+        if (/^[=+\-@]/.test(s)) {
+            s = `'${s}`;
+        }
+        return s;
     },
 
     cleanInput(str) {
@@ -2562,7 +2570,7 @@ const ui = {
                             <strong class="text-amber-400 uppercase block mb-1">4. Funciones de Coordinación y TIC (Modo TIC):</strong>
                             <ul class="space-y-1 text-slate-300 pl-2">
                                 <li>• <strong>Llavero Maestro:</strong> Genera PINs de acceso para los alumnos e imprime tarjetas en PDF A4.</li>
-                                <li>• <strong>Cronograma Maestro:</strong> Abre o bloquea fechas límite para los 18 hitos y responde sugerencias del alumnado.</li>
+                                <li>• <strong>Cronograma Maestro:</strong> Abre o bloquea fechas límite para los 22 entregables y responde sugerencias del alumnado.</li>
                                 <li>• <strong>Catálogo Oficial Imprimible:</strong> Descarga el catálogo limpio en PDF A4 o CSV sin piezas especiales de I+D.</li>
                                 <li>• <strong>Crónicas Nano Banana 3:</strong> Publica noticias con texto enriquecido y portadas de IA.</li>
                                 <li>• <strong>Copias Cloud CDMON:</strong> Descarga snapshots JSON de seguridad o fuerza sincronización en la nube.</li>
@@ -6300,6 +6308,10 @@ const ui = {
         const activeDefs = (typeof gamification !== 'undefined' && gamification.getActiveAchievementsDef)
             ? gamification.getActiveAchievementsDef(state.data?.config, co, co.id)
             : [];
+        const medalsEnabled = (typeof gamification !== 'undefined' && gamification.isFeatureEnabled)
+            ? gamification.isFeatureEnabled('medals', state.data?.config, co, co.id)
+            : activeDefs.length > 0;
+        const showSoonVitrina = !medalsEnabled || activeDefs.length === 0;
         const totalShow = activeDefs.length || 32;
         const gridCols = totalShow <= 12 ? 4 : (totalShow <= 25 ? 5 : 7);
         const unlockedMap = (co.achievements && typeof co.achievements === 'object') ? co.achievements : {};
@@ -6338,12 +6350,20 @@ const ui = {
                     <span style="font-family:Orbitron,sans-serif;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
                     <span style="font-family:monospace;font-size:clamp(6px,2.4cqw,9.5px);color:#94a3b8;">🔒 Privado</span>
                 </div>
+                ${showSoonVitrina ? `
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8%;background:rgba(15,23,42,0.72);border:1px dashed rgba(0,240,255,0.45);border-radius:10px;gap:6px;">
+                    <span style="font-size:clamp(18px,6cqw,28px);">🏅</span>
+                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(9px,3.2cqw,13px);font-weight:900;color:#00f0ff;text-transform:uppercase;letter-spacing:0.08em;">Próximamente</span>
+                    <span style="font-family:sans-serif;font-size:clamp(7.5px,2.4cqw,10.5px);color:#cbd5e1;line-height:1.35;">La Vitrina de Medallas se desbloqueará muy pronto desde Coordinación.</span>
+                </div>
+                ` : `
                 <div style="flex:1;display:grid;grid-template-columns:repeat(${gridCols}, minmax(0, 1fr));gap:1cqw;align-content:start;overflow:hidden;">
                     ${gridHtml}
                 </div>
+                `}
             </div>
             <div style="position:absolute;top:81.8%;left:16.5%;right:16.5%;height:6.6%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">🏅 ${mCount}/${mTotal}</span>
+                <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:${showSoonVitrina ? '#00f0ff' : '#fbbf24'};">${showSoonVitrina ? '🏅 Próximamente' : `🏅 ${mCount}/${mTotal}`}</span>
                 <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
                 <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
             </div>

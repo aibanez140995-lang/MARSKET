@@ -642,7 +642,7 @@ Object.assign(ui, {
             </div>
             ${offer.driveUrl ? `
             <div class="mb-3">
-                <a href="${encodeURI(offer.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">
+                <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(offer.driveUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">
                     <span>📄 Ver Ficha Técnica / Excedentes del Vendedor en Docs ↗</span>
                 </a>
             </div>` : ''}

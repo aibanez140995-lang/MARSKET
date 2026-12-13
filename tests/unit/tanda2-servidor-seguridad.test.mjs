@@ -523,7 +523,18 @@ test('T2-09b [S1-ALTO-13]: mergeData conserva íntegro sItem en flightTests veri
     assert.equal(b2bMerged.b2bMarket.length, 1);
     assert.equal(b2bMerged.b2bMarket[0].id, 'OFF-SRV');
 });
-test.todo('T2-09c [S1-MED-08]: GENERIC_PATCH restringe executiveResolutions a $rawRole === CEO con validación de array tipificado');
+test('T2-09c [S1-MED-08]: GENERIC_PATCH restringe executiveResolutions a $rawRole === CEO con validación de array tipificado y VOTE_MOTION rechaza docentes', () => {
+    const php = read('api/index.php');
+    const gpBlock = extractBlock(php, "case 'GENERIC_PATCH':", 3500);
+    assert.equal(gpBlock.includes("!$isCoord && $rawRole !== 'CEO'"), true);
+    assert.equal(gpBlock.includes("'CEO_TITULAR_ONLY'"), true);
+    assert.equal(gpBlock.includes('!is_array($inner[\'executiveResolutions\'])'), true);
+    assert.equal(gpBlock.includes('$allowedResActions = ['), true);
+    assert.equal(gpBlock.includes('isValidDriveUrlServer($resDrive)'), true);
+
+    const vmBlock = extractBlock(php, "case 'VOTE_MOTION':", 1000);
+    assert.equal(vmBlock.includes('!$isStudentOfCompany || $isTeacher || $rawRole === \'\''), true);
+});
 
 // ---------------------------------------------------------------------------
 // T2-10: Reset atómico de TEST-0000 y TEST-1111 (JSON + SQLite)

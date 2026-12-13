@@ -752,6 +752,14 @@ Object.assign(ui, {
 
         } else if(activeSubject) {
             const config = RUBRIC_CONFIG[activeSubject];
+            if (!config) {
+                adminHtml += `
+                <div class="terminal-border bg-mars-card p-6 border-l-4 border-l-mars-cyan text-xs space-y-2">
+                    <h4 class="font-orbitron font-bold text-mars-cyan uppercase">Perfil docente sin rúbrica curricular asignada (${this.escapeHTML(activeSubject)})</h4>
+                    <p class="text-slate-300 font-sans">Las materias evaluadoras del Acta General (100%) son FYQ, LYE, LEN, ECO, MAT e ING.</p>
+                </div>`;
+                return adminHtml;
+            }
             const subWeightPct = Math.round((weights[activeSubject] || 0) * 100);
             const curPhase = (typeof this.getCurrentPhaseKey === 'function' ? this.getCurrentPhaseKey() : 'I');
 
@@ -1779,18 +1787,16 @@ Object.assign(ui, {
         const config = RUBRIC_CONFIG[subject];
         if (!config) return;
         const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
-        const esc = (v) => {
-            const s = String(v ?? '').replace(/"/g, '""');
-            return `"${s}"`;
-        };
+        const esc = (v) => this.escapeCSVCell ? this.escapeCSVCell(v) : `"${String(v ?? '').replace(/"/g, '""')}"`;
         const headers = ['Empresa', 'Clase', ...config.criteria.map(c => `${c.name} (${Math.round(c.weight * 100)}%)`), '% Evaluado', `Nota ${subject}`, 'Media Parcial', 'Observaciones'];
         let csv = '\uFEFF' + headers.map(esc).join(';') + '\n';
         const cids = Object.keys(state.data.companies || {})
             .filter(cid => {
                 const co = state.data.companies[cid];
                 if (!co) return false;
-                if (classFilter === 'ALL') return !(co.isTestCompany || co.classGroup === 'TEST');
-                return co.classGroup === classFilter;
+                const cls = co.classGroup || 'A';
+                if (classFilter === 'ALL') return !(co.isTestCompany || cls === 'TEST');
+                return cls === classFilter;
             })
             .sort((a, b) => {
                 const ca = state.data.companies[a], cb = state.data.companies[b];
@@ -4240,25 +4246,35 @@ Object.assign(ui, {
             }
         }
         const calc = this.computeStructuredRubricGrade(rubric, st.draftItems);
+        const penPts = Number(st.pendingPenaltyPts || 0);
         const totalEl = document.getElementById('rubric-grader-live-total');
         if (totalEl) {
-            totalEl.textContent = calc.hasAnyScore ? `${calc.totalScore.toFixed(2).replace('.', ',')} / 10` : '-- / 10';
+            const effScore = calc.hasAnyScore ? Math.max(0, Math.round((calc.totalScore + penPts + Number.EPSILON) * 100) / 100) : null;
+            totalEl.textContent = effScore !== null ? `${effScore.toFixed(2).replace('.', ',')} / 10` : '-- / 10';
         }
         const subEl = document.getElementById('rubric-grader-live-sub');
         if (subEl) {
-            subEl.textContent = calc.bonusScore > 0
+            const penNote = penPts < 0 ? ` · Sanción ${penPts.toFixed(2).replace('.', ',')} pt` : '';
+            subEl.textContent = (calc.bonusScore > 0
                 ? `Base ${calc.baseScore.toFixed(2).replace('.', ',')} + Extra ${calc.bonusScore.toFixed(2).replace('.', ',')} (tope 10)`
-                : `Base ${calc.baseScore.toFixed(2).replace('.', ',')}`;
+                : `Base ${calc.baseScore.toFixed(2).replace('.', ',')}`) + penNote;
         }
     },
 
     onRubricDirectScoreInput(rawVal) {
         if (!this._rubricGraderState) return;
-        this._rubricGraderState.directScore = String(rawVal ?? '').trim();
-        const num = parseFloat(this._rubricGraderState.directScore);
+        const normalized = String(rawVal ?? '').replace(',', '.').trim();
+        this._rubricGraderState.directScore = normalized;
+        const num = parseFloat(normalized);
+        const penPts = Number(this._rubricGraderState.pendingPenaltyPts || 0);
         const totalEl = document.getElementById('rubric-grader-live-total');
         if (totalEl) {
-            totalEl.textContent = Number.isFinite(num) ? `${Math.min(10, Math.max(0, num)).toFixed(2).replace('.', ',')} / 10` : '-- / 10';
+            if (Number.isFinite(num)) {
+                const eff = Math.max(0, Math.round((Math.min(10, Math.max(0, num)) + penPts + Number.EPSILON) * 100) / 100);
+                totalEl.textContent = `${eff.toFixed(2).replace('.', ',')} / 10`;
+            } else {
+                totalEl.textContent = '-- / 10';
+            }
         }
     },
 
@@ -4543,9 +4559,10 @@ Object.assign(ui, {
         const pendingPenaltyPts = critSanctions
             .filter(s => (rubric ? true : !s.gradePenaltyApplied) && Number(s.gradePenalty) < 0)
             .reduce((acc, s) => acc + Number(s.gradePenalty), 0);
+        st.pendingPenaltyPts = pendingPenaltyPts;
 
         const calc = rubric ? this.computeStructuredRubricGrade(rubric, st.draftItems) : null;
-        const directNum = parseFloat(st.directScore);
+        const directNum = parseFloat(String(st.directScore ?? '').replace(',', '.'));
         const rawTotalNum = rubric
             ? (calc.hasAnyScore ? calc.totalScore : null)
             : (Number.isFinite(directNum) ? Math.min(10, Math.max(0, directNum)) : null);

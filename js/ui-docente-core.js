@@ -697,7 +697,7 @@ Object.assign(ui, {
                 if (isDelivered) {
                     const driveUrl = typeof item === 'object' ? item.driveUrl : item;
                     const updatedAt = (typeof item === 'object' && item.updatedAt) ? String(item.updatedAt).slice(0, 10) : '--';
-                    const safeHref = encodeURI(driveUrl).replace(/"/g, '&quot;');
+                    const safeHref = (driveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(driveUrl) : '';
                     rows += `
                         <tr class="border-b border-slate-800 text-xs">
                             <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(coName)}</td>
@@ -708,8 +708,8 @@ Object.assign(ui, {
                             </td>
                             <td class="p-2.5">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50">Abrir Drive ↗</a>
-                                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(driveUrl) : ''}
+                                    ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50">Abrir Drive ↗</a>` : '<span class="text-slate-500 font-mono text-[11px]">Sin enlace válido</span>'}
+                                    ${safeHref && this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(driveUrl) : ''}
                                 </div>
                             </td>
                         </tr>
@@ -1521,12 +1521,15 @@ Object.assign(ui, {
                             </div>
                             <p class="text-xs text-slate-300 font-mono">Firmado por: <strong>${this.escapeHTML(lic.signedBy || 'CEO')}</strong> • Fecha: ${this.escapeHTML(lic.appliedDate || '--')}</p>
                             <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                                ${lic.driveUrl ? `
-                                    <a href="${encodeURI(lic.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                        <span>📄 Abrir Solicitud Oficial DOC_14 en Google Docs ↗</span>
-                                    </a>
-                                    ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}
-                                ` : ''}
+                                ${(() => {
+                                    const safeLicHref = (lic.driveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(lic.driveUrl) : '';
+                                    return safeLicHref ? `
+                                        <a href="${safeLicHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
+                                            <span>📄 Abrir Solicitud Oficial DOC_14 en Google Docs ↗</span>
+                                        </a>
+                                        ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}
+                                    ` : '';
+                                })()}
                             </div>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
@@ -1739,7 +1742,7 @@ Object.assign(ui, {
         const targetCid = coId || state.user?.coId;
         if (!targetCid) return;
         const co = state.data?.companies?.[targetCid];
-        if (!co || !co.launchLicense || co.launchLicense.status !== 'APROBADA') {
+        if (!co || !co.launchLicense || (co.launchLicense.status !== 'APROBADA' && co.launchLicense.status !== 'APROBADA_DOCENTE')) {
             return this.notify("La licencia AESA aún no está aprobada para esta startup.", "warning");
         }
         if (!state.user?.admin && String(state.user?.coId || '') !== String(targetCid)) {

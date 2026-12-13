@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.05) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.06) ---
 
-const APP_VERSION = "2.1.05";
+const APP_VERSION = "2.1.06";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1572,6 +1572,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.06",
+      date: "2026-12-13",
+      title: "Bloque 8.6 — Exportaciones CSV, Enlaces Seguros, Carta «Próximamente», Offline sw.js y .htaccess",
+      highlights: [
+        { type: "CSV & CARTA", text: "Blindaje anti-fórmulas (ui.escapeCSVCell y ui.escapeTSVCell) en Llavero, Catálogo Oficial, Calificaciones, BOM y Listas de Compra; BOM UTF-8 en Llavero y fallback classGroup || 'A'; y aviso «Próximamente» en la Vitrina del reverso de la Carta cuando medals='off'." },
+        { type: "SEGURIDAD & .HTACCESS", text: "VOTE_MOTION restringido exclusivamente a alumnos de la startup (bloquea sesiones docentes), ampliación de stripDangerousUrlsRecursive a imageUrl2/nanoBananaImage, bloqueo de data:image/svg+xml en Órbita/A3, escapeHTML(windowLabel), sanitizeDriveUrl en enlaces documentales y bloqueo HTTP 403 de rutas ocultas y scripts api/*.php auxiliares." },
+        { type: "OFFLINE & PANELES", text: "Service Worker sw.js precachea orbitron.woff2 y restringe el fallback index.html únicamente a navegación (mode === 'navigate'); guardas informativas para perfil BIO, coma decimal y pendingPenaltyPts en el visor de rúbrica, avisos !resp.ok en Telemetría y soporte APROBADA_DOCENTE en AESA PDF." }
+      ]
+    },
     {
       version: "2.1.05",
       date: "2026-12-13",

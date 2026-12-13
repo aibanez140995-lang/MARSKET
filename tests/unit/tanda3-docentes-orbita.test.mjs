@@ -593,4 +593,34 @@ test('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Eu
     await ui.saveDeliverableSchedule('brandIdentity_dec');
     assert.equal(notes.some(n => n.type === 'error' && n.msg.includes('posterior')), true);
 });
-test.todo('REG-S3-14 [S3-MED-13]: exportCredentialsCSV, exportOfficialCatalogCSV y exportSubjectGradesCSV usan escapeCSVCell, BOM UTF-8 y fallback classGroup || A');
+test('REG-S3-14 [S3-MED-13 + S2-DUDA-02]: exportCredentialsCSV, exportOfficialCatalogCSV y exportSubjectGradesCSV usan escapeCSVCell, BOM UTF-8 y fallback classGroup || A; Carta VITRINA muestra Próximamente si medals=off', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    assert.equal(ui.escapeCSVCell('=CMD()'), `"'=CMD()"`);
+    assert.equal(ui.escapeTSVCell('@SUM(A1)'), `'@SUM(A1)`);
+
+    const mgmtJs = read('js/ui-docente-management.js');
+    const credIdx = mgmtJs.indexOf('async exportCredentialsCSV(');
+    const credBlk = mgmtJs.slice(credIdx, credIdx + 1200);
+    assert.equal(credBlk.includes("'\\uFEFF'"), true);
+    assert.equal(credBlk.includes('this.escapeCSVCell'), true);
+
+    const catIdx = mgmtJs.indexOf('exportOfficialCatalogCSV() {');
+    const catBlk = mgmtJs.slice(catIdx, catIdx + 1200);
+    assert.equal(catBlk.includes('this.escapeCSVCell'), true);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    const grIdx = evalJs.indexOf('exportSubjectGradesCSV(subject) {');
+    const grBlk = evalJs.slice(grIdx, grIdx + 1200);
+    assert.equal(grBlk.includes('this.escapeCSVCell'), true);
+    assert.equal(grBlk.includes("co.classGroup || 'A'"), true);
+
+    // [S2-DUDA-02] Carta con cards=all y medals=off muestra Próximamente en VITRINA
+    state.data = {
+        config: { featureFlags: { cards: 'all', medals: 'off' } },
+        companies: { 'CO-1': { id: 'CO-1', name: 'AERO', classGroup: 'A', cardMetrics: { ige: 60, tier: 'ORO', bars: [60, 60, 60, 60, 60] } } }
+    };
+    const backHtml = ui._buildCompanyCardFaceHtml(state.data.companies['CO-1'], true, '', true);
+    assert.equal(backHtml.includes('Próximamente'), true);
+    assert.equal(backHtml.includes('0/32'), false);
+});

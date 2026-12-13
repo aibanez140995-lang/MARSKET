@@ -203,7 +203,8 @@ Object.assign(ui, {
     getNewsImageSrc(rawUrl) {
         const raw = String(rawUrl || '').trim();
         if (!raw) return '';
-        if (raw.startsWith('data:image/')) return raw;
+        if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(raw)) return raw;
+        if (/^(data:|javascript:|vbscript:|file:|blob:)/i.test(raw)) return '';
         const driveMatch = raw.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i)
             || raw.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/i);
         if (driveMatch && driveMatch[1]) {
@@ -212,7 +213,10 @@ Object.assign(ui, {
         if (/^https?:\/\//i.test(raw)) {
             return `/api/news/image?url=${encodeURIComponent(raw)}`;
         }
-        return raw;
+        if (raw.startsWith('/api/media/') || raw.startsWith('./') || raw.startsWith('/logo')) {
+            return raw;
+        }
+        return '';
     },
 
     scrollToOrbitaColophon() {

@@ -212,11 +212,13 @@ Object.assign(ui, {
         const fmtNum = (n) => Number(n || 0).toFixed(2).replace('.', ',');
         const lines = ['Código\tMaterial / Concepto\tUnidad\tCantidad\tPrecio Unit. (€v)\tSubtotal (€v)\tJustificación Técnica'];
         ctx.items.forEach((it) => {
-            const safeName = String(it.name).replace(/[\t\r\n]+/g, ' ');
-            const safeUnit = String(it.unit).replace(/[\t\r\n]+/g, ' ');
-            lines.push(`${it.id}\t${safeName}\t${safeUnit}\t${it.qty}\t${fmtNum(it.price)}\t\t`);
+            const escTsv = (v) => this.escapeTSVCell ? this.escapeTSVCell(v) : String(v ?? '').replace(/[\t\r\n]+/g, ' ');
+            const safeId = escTsv(it.id);
+            const safeName = escTsv(it.name);
+            const safeUnit = escTsv(it.unit);
+            lines.push(`${safeId}\t${safeName}\t${safeUnit}\t${it.qty}\t${fmtNum(it.price)}\t\t`);
         });
-        lines.push(`TOTAL\t${ctx.co.name || ''}\t\t\t\t\t`);
+        lines.push(`TOTAL\t${this.escapeTSVCell ? this.escapeTSVCell(ctx.co.name || '') : (ctx.co.name || '')}\t\t\t\t\t`);
         const tsv = lines.join('\n');
 
         let copied = false;
@@ -250,7 +252,7 @@ Object.assign(ui, {
         if (!ctx || ctx.items.length === 0) {
             return this.notify("No hay materiales en esta lista para descargar CSV.", "warning");
         }
-        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const esc = (v) => this.escapeCSVCell ? this.escapeCSVCell(v) : `"${String(v ?? '').replace(/"/g, '""')}"`;
         const rows = [['Startup', 'Lista', 'Código', 'Material', 'Unidad', 'Cantidad', 'Precio Unit. (€v)', 'Subtotal (€v)', 'Justificación Técnica'].map(esc).join(';')];
         ctx.items.forEach(it => {
             rows.push([
@@ -475,16 +477,16 @@ Object.assign(ui, {
                                     ? `<span class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-base sm:text-xs bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-mono">⚠️ Aprobación parcial: ${this.escapeHTML(order.partialReason)}</span>`
                                     : ''
                                 }
-                                ${(order.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.driveUrl))
-                                    ? `<a href="${encodeURI(order.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>📄 Orden Adquisición DOC_9 en Docs ↗</span></a>`
+                                ${(order.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(order.driveUrl)))
+                                    ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(order.driveUrl) : encodeURI(order.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>📄 Orden Adquisición DOC_9 en Docs ↗</span></a>`
                                     : ''
                                 }
-                                ${(order.sellerDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.sellerDriveUrl))
-                                    ? `<a href="${encodeURI(order.sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded hover:bg-amber-900/50 transition-colors font-mono"><span>📄 Memoria Vendedor en Docs ↗</span></a>`
+                                ${(order.sellerDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(order.sellerDriveUrl)))
+                                    ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(order.sellerDriveUrl) : encodeURI(order.sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded hover:bg-amber-900/50 transition-colors font-mono"><span>📄 Memoria Vendedor en Docs ↗</span></a>`
                                     : ''
                                 }
-                                ${(order.responseDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.responseDriveUrl))
-                                    ? `<a href="${encodeURI(order.responseDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded hover:bg-amber-900/50 transition-colors font-mono font-bold"><span>📄 Justificación Financiera en Docs ↗</span></a>`
+                                ${(order.responseDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(order.responseDriveUrl)))
+                                    ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(order.responseDriveUrl) : encodeURI(order.responseDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded hover:bg-amber-900/50 transition-colors font-mono font-bold"><span>📄 Justificación Financiera en Docs ↗</span></a>`
                                     : ''
                                 }
                             </div>
@@ -535,8 +537,8 @@ Object.assign(ui, {
                                             <div class="flex items-center gap-2">
                                                 ${isCoordOnlyFin ? `<span>Real: <strong class="text-mars-yellow">${it.realEur !== undefined ? Number(it.realEur).toFixed(2) : '--'} €</strong></span>` : ''}
                                                 <span>Comercio: <strong class="text-slate-200">${this.escapeHTML(it.realShop || 'Comercio')}</strong></span>
-                                                ${(isCoordOnlyFin && it.ticketUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(it.ticketUrl))
-                                                    ? `<a href="${encodeURI(it.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-mars-cyan hover:underline font-bold">[Ticket Drive ↗]</a>`
+                                                ${(isCoordOnlyFin && it.ticketUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(it.ticketUrl)))
+                                                    ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(it.ticketUrl) : encodeURI(it.ticketUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-mars-cyan hover:underline font-bold">[Ticket Drive ↗]</a>`
                                                     : ''
                                                 }
                                             </div>
@@ -1668,7 +1670,7 @@ Object.assign(ui, {
             <div class="mb-4 p-3.5 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-amber-300 uppercase block">⏳ ${this.escapeHTML(waitingCeoEcoDeliverable.shortName || waitingCeoEcoDeliverable.name)} enviado · Turno del CEO</span>
-                    <span class="text-xs text-slate-300 font-sans">${waitingCeoEcoDeliverable.key === 'budget_init' ? 'El CEO debe visarlo para desbloquear los Contratos de Fase I. ' : 'El CEO debe visarlo para entregarlo al docente de Economía. '}Si hay bloqueo prolongado, puedes reportarlo confidencialmente al Claustro.</span>
+                    <span class="text-xs text-slate-300 font-sans">${waitingCeoEcoDeliverable.key === 'budgetInitial' ? 'El CEO debe visarlo para desbloquear los Contratos de Fase I. ' : 'El CEO debe visarlo para entregarlo al docente de Economía. '}Si hay bloqueo prolongado, puedes reportarlo confidencialmente al Claustro.</span>
                     ${ballLineHtml}
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
