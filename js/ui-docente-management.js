@@ -621,7 +621,7 @@ Object.assign(ui, {
                                     c.ledger = c.ledger || []; 
                                     
                                     const r = this.getCompanyPhysicalSpendEur(c);
-                                    const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(c) : { gross: c.ledger.filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta)||0), 0), sponsorReduction: 0, net: c.ledger.filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta)||0), 0) };
+                                    const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(c) : { gross: (state.getCleanLedger ? state.getCleanLedger(c) : c.ledger).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta)||0), 0), sponsorReduction: 0, net: (state.getCleanLedger ? state.getCleanLedger(c) : c.ledger).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta)||0), 0) };
                                     
                                     const tierStyles = {
                                         'ORO': 'style="color: #FFD700 !important; border: 1.5px solid #FFD700 !important; background-color: rgba(255, 215, 0, 0.15) !important;"',
@@ -1017,6 +1017,7 @@ Object.assign(ui, {
         const elGuide = document.getElementById(`sched-guide-${docKey}`);
         const elRubric = document.getElementById(`sched-rubric-${docKey}`);
         if (!elOpen || !elDead || !elGuide) return;
+        if (this.acquireActionLock && !this.acquireActionLock('save-sched-' + docKey, 1500)) return;
 
         const openDate = elOpen.value.trim() || null;
         const deadline = elDead.value.trim() || null;
@@ -1189,6 +1190,7 @@ Object.assign(ui, {
         const isCoord = state.user.role && (state.user.role === 'COORD' || state.user.role.startsWith('COORD'));
         const teacherRole = state.user.role;
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        if (this.acquireActionLock && !this.acquireActionLock('save-all-sched', 2000)) return;
 
         // Validar URLs antes de aplicar cambios masivos
         for (const d of defs) {
@@ -1487,6 +1489,7 @@ Object.assign(ui, {
         }
         const defs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === phaseNum);
         if (defs.length === 0) return this.notify("No se encontraron entregables para la Fase " + phaseNum, "warning");
+        if (this.acquireActionLock && !this.acquireActionLock('batch-phase-' + phaseNum, 2000)) return;
 
         const now = Date.now();
         const openIso = isOpen 
@@ -2007,8 +2010,11 @@ Object.assign(ui, {
         const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
-        const nextFlags = { ...current, [key]: mode };
         state.data.config = state.data.config || {};
+        const prevFlags = JSON.parse(JSON.stringify(state.data.config.featureFlags || current));
+        const prevFfUpd = state.data.config.featureFlagsUpdatedAt;
+        const prevCfgUpd = state.data.config.updatedAt;
+        const nextFlags = { ...current, [key]: mode };
         state.data.config.featureFlags = nextFlags;
         state.data.config.featureFlagsUpdatedAt = Date.now();
         state.data.config.updatedAt = Date.now();
@@ -2021,8 +2027,12 @@ Object.assign(ui, {
             this.notify(`🎛️ Módulo "${key}" actualizado a: ${labelMap[mode] || mode}.${extraMsg}`, "success");
             this.render();
         } else {
-            state.save();
-            this.notify(`⚠️ Guardado localmente; pendiente de confirmar en servidor (${res?.error || 'sin red'}).`, "warning");
+            state.data.config.featureFlags = prevFlags;
+            state.data.config.featureFlagsUpdatedAt = prevFfUpd;
+            state.data.config.updatedAt = prevCfgUpd;
+            state.saveLocalOnly();
+            this.render();
+            this.notify(`❌ No se pudo actualizar el módulo en el servidor (${res?.error || 'sin red'}). Cambio revertido.`, "error");
         }
     },
 
@@ -2035,6 +2045,8 @@ Object.assign(ui, {
             ? gamification.getFeatureFlags(state.data.config)
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
         state.data.config = state.data.config || {};
+        const prevMinPhase = state.data.config.medalsMinPhase;
+        const prevCfgUpd = state.data.config.updatedAt;
         state.data.config.medalsMinPhase = ph;
         state.data.config.updatedAt = Date.now();
         this.render();
@@ -2047,30 +2059,39 @@ Object.assign(ui, {
             this.notify(`📅 Vigencia de medallas fijada desde Fase ${ph}.${extraMsg}`, "success");
             this.render();
         } else {
+            state.data.config.medalsMinPhase = prevMinPhase;
+            state.data.config.updatedAt = prevCfgUpd;
+            state.saveLocalOnly();
+            this.render();
             this.notify(`❌ ${res?.error || 'No se pudo guardar la vigencia de medallas.'}`, "error");
         }
     },
 
     async recalculateMedalsNow() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
-        if (this.acquireActionLock && !this.acquireActionLock('recalc-medals', 1500)) return;
+        if (this._recalcMedalsBusy) return;
         const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
         if (current.medals === 'off') {
             return this.notify("Enciende primero el interruptor «40 Medallas Ocultas» en Solo TEST o Activo (A–F).", "warning");
         }
-        const ph = String(state.data?.config?.medalsMinPhase || 'II').toUpperCase();
-        const res = typeof state.saveFeatureFlags === 'function'
-            ? await state.saveFeatureFlags(current, { medalsMinPhase: ph, recalculate: true })
-            : { ok: false };
-        if (res && res.ok) {
-            const cnt = Number(res.data?.unlockedTotal || 0);
-            const cos = Number(res.data?.recalculatedCompanies || 0);
-            this.notify(`🔄 Medallero recalculado en ${cos} startup${cos !== 1 ? 's' : ''}: ${cnt} medalla${cnt !== 1 ? 's' : ''} nueva${cnt !== 1 ? 's' : ''}.`, "success");
-            this.render();
-        } else {
-            this.notify(`❌ ${res?.error || 'Error al recalcular medallas.'}`, "error");
+        this._recalcMedalsBusy = true;
+        try {
+            const ph = String(state.data?.config?.medalsMinPhase || 'II').toUpperCase();
+            const res = typeof state.saveFeatureFlags === 'function'
+                ? await state.saveFeatureFlags(current, { medalsMinPhase: ph, recalculate: true })
+                : { ok: false };
+            if (res && res.ok) {
+                const cnt = Number(res.data?.unlockedTotal || 0);
+                const cos = Number(res.data?.recalculatedCompanies || 0);
+                this.notify(`🔄 Medallero recalculado en ${cos} startup${cos !== 1 ? 's' : ''}: ${cnt} medalla${cnt !== 1 ? 's' : ''} nueva${cnt !== 1 ? 's' : ''}.`, "success");
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'Error al recalcular medallas.'}`, "error");
+            }
+        } finally {
+            this._recalcMedalsBusy = false;
         }
     },
 
@@ -2351,6 +2372,9 @@ Object.assign(ui, {
 
     async executePhase2Dividends(scaleOverride = null) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('exec-dividends', 3000)) return;
+        const btnDiv = document.getElementById('btn-execute-dividends');
+        if (btnDiv) btnDiv.disabled = true;
         const scale = Array.isArray(scaleOverride) && scaleOverride.length === 7
             ? scaleOverride
             : (Array.isArray(this._lastDividendPreviewScale) && this._lastDividendPreviewScale.length === 7
@@ -2366,6 +2390,8 @@ Object.assign(ui, {
             this.notify(`✅ Dividendos Fase II repartidos a ${(data.awards || []).length} startups.`, "success");
         } catch (e) {
             this.notify("❌ Error de red al ejecutar reparto de dividendos.", "error");
+        } finally {
+            if (btnDiv) btnDiv.disabled = false;
         }
     },
 
@@ -2679,7 +2705,7 @@ Object.assign(ui, {
                 if (ok) {
                     this.notify(`✅ PIN actualizado y sincronizado en el servidor para ${tk}.`, "success");
                 } else {
-                    this.notify(`⚠️ PIN de ${tk} guardado localmente; pendiente de sincronización con la nube.`, "warning");
+                    this.notify(`❌ No se pudo guardar el PIN de ${tk} en el servidor. Cambio revertido.`, "error");
                 }
             } finally {
                 if (inputEl) inputEl.disabled = false;
@@ -2702,7 +2728,7 @@ Object.assign(ui, {
             if (ok) {
                 this.notify(`✅ Código de empresa actualizado a ${clean} y sincronizado en el servidor.`, "success");
             } else {
-                this.notify(`⚠️ Código ${clean} guardado localmente; pendiente de sincronización con la nube.`, "warning");
+                this.notify(`❌ No se pudo guardar el código ${clean} en el servidor. Cambio revertido.`, "error");
             }
         } finally {
             if (inputEl) inputEl.disabled = false;
@@ -2723,7 +2749,7 @@ Object.assign(ui, {
             if (ok) {
                 this.notify(`✅ Nuevo código ${newCode} generado y sincronizado en el servidor.`, "success");
             } else {
-                this.notify(`⚠️ Código ${newCode} generado localmente; pendiente de sincronización.`, "warning");
+                this.notify(`❌ No se pudo guardar el código ${newCode} en el servidor. Cambio revertido.`, "error");
             }
         } finally {
             if (btnEl) btnEl.disabled = false;
@@ -2748,17 +2774,17 @@ Object.assign(ui, {
 
         try {
             const ok = await state.updatePin(cid, role, newPin);
-            if (inputEl) {
-                inputEl.value = newPin;
-                inputEl.classList.add('border-amber-400', 'shadow-[0_0_10px_rgba(251,191,36,0.6)]');
-                setTimeout(() => {
-                    inputEl.classList.remove('border-amber-400', 'shadow-[0_0_10px_rgba(251,191,36,0.6)]');
-                }, 2000);
-            }
             if (ok) {
+                if (inputEl) {
+                    inputEl.value = newPin;
+                    inputEl.classList.add('border-amber-400', 'shadow-[0_0_10px_rgba(251,191,36,0.6)]');
+                    setTimeout(() => {
+                        inputEl.classList.remove('border-amber-400', 'shadow-[0_0_10px_rgba(251,191,36,0.6)]');
+                    }, 2000);
+                }
                 this.notify(`✅ Nuevo PIN para ${role} (${co.name}): ${newPin} sincronizado en el servidor.`, "success", 7000);
             } else {
-                this.notify(`⚠️ Nuevo PIN para ${role} (${co.name}): ${newPin} guardado localmente.`, "warning", 7000);
+                this.notify(`❌ No se pudo sincronizar el nuevo PIN de ${role} (${co.name}). Cambio revertido.`, "error", 7000);
             }
         } finally {
             if (btnEl) btnEl.disabled = false;
@@ -2782,7 +2808,7 @@ Object.assign(ui, {
             if (ok) {
                 this.notify(`✅ Nuevos PINs de flota generados y sincronizados para ${co.name}.`, "success");
             } else {
-                this.notify(`⚠️ Nuevos PINs generados localmente para ${co.name}; pendiente de sincronización.`, "warning");
+                this.notify(`❌ No se pudieron sincronizar los nuevos PINs de ${co.name}. Cambio revertido.`, "error");
             }
         } finally {
             if (btnEl) btnEl.disabled = false;
@@ -2803,6 +2829,7 @@ Object.assign(ui, {
             `Regenerar PINs ${cls === 'ALL' ? 'de TODAS las Startups' : 'de la Clase ' + cls}`,
             msg,
             async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('regen-all-pins-' + cls, 3000)) return;
                 let successCount = 0;
                 for (const cid of cosInClass) {
                     const co = state.data.companies[cid];
@@ -2811,7 +2838,13 @@ Object.assign(ui, {
                     if (ok) successCount++;
                 }
                 this.render();
-                this.notify(`✅ Asignados nuevos PINs aleatorios a ${successCount}/${cosInClass.length} startups de la Clase ${cls}.`, "success");
+                if (successCount === 0) {
+                    this.notify(`❌ No se pudo sincronizar ningún PIN con el servidor (0/${cosInClass.length}). Comprueba tu conexión.`, "error");
+                } else if (successCount < cosInClass.length) {
+                    this.notify(`⚠️ PINs actualizados solo en ${successCount}/${cosInClass.length} startups de la Clase ${cls}. Revisa las pendientes.`, "warning");
+                } else {
+                    this.notify(`✅ Asignados nuevos PINs aleatorios a ${successCount}/${cosInClass.length} startups de la Clase ${cls}.`, "success");
+                }
             },
             `Regenerar PINs (Clase ${cls})`
         );
@@ -2849,8 +2882,12 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return this.notify("Solo Coordinación puede autorizar el Rol Auxiliar.", "error");
         const co = state.data.companies[cid];
         if (!co || !co.auxRoleRequest) return;
+        if (this.acquireActionLock && !this.acquireActionLock('resolve-aux-' + cid, 1500)) return;
 
         const now = Date.now();
+        const prevAuxDept = co.auxRoleDept;
+        const prevAuxReq = JSON.parse(JSON.stringify(co.auxRoleRequest));
+        const prevCoUpd = co.updatedAt;
         if (isApproved) {
             const pinInput = document.getElementById(`approve-aux-pin-${cid}`);
             const finalPin = pinInput ? this.cleanInput(pinInput.value) : co.auxRoleRequest.pin;
@@ -2864,13 +2901,27 @@ Object.assign(ui, {
                 co.auxRoleRequest.updatedAt = now;
                 co.updatedAt = now;
 
+                const pinOk = await state.updatePin(cid, 'AUXILIAR', finalPin, { auxRoleDept: co.auxRoleDept, auxRoleRequest: co.auxRoleRequest, skipAuthStamp: true });
+                if (!pinOk) {
+                    const coFresh = state.data.companies?.[cid] || co;
+                    coFresh.auxRoleDept = prevAuxDept;
+                    coFresh.auxRoleRequest = prevAuxReq;
+                    coFresh.updatedAt = prevCoUpd;
+                    state.saveLocalOnly();
+                    this.render();
+                    return this.notify("❌ No se pudo activar el PIN del Rol Auxiliar en el servidor. Inténtalo de nuevo.", "error");
+                }
                 ui.pushNotification(cid, 'CEO', `Coordinación ha APROBADO el Rol Auxiliar vinculado a ${co.auxRoleDept}. PIN de acceso activado: ${finalPin}`, 'success', { view: 'resolutions' });
-                await state.updatePin(cid, 'AUXILIAR', finalPin, { auxRoleDept: co.auxRoleDept, auxRoleRequest: co.auxRoleRequest, skipAuthStamp: true });
                 state.save(cid);
                 clearTimeout(state.syncTimer);
-                if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+                if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
                 this.notify(`✅ Rol Auxiliar activado en ${co.name} con PIN ${finalPin}.`, "success");
             } catch (err) {
+                const coFresh = state.data.companies?.[cid] || co;
+                coFresh.auxRoleDept = prevAuxDept;
+                coFresh.auxRoleRequest = prevAuxReq;
+                coFresh.updatedAt = prevCoUpd;
+                state.saveLocalOnly();
                 this.notify("❌ Error al activar el PIN del Rol Auxiliar. Inténtalo de nuevo.", "error");
             } finally {
                 if (pinInput) pinInput.disabled = false;
@@ -2879,11 +2930,20 @@ Object.assign(ui, {
             co.auxRoleRequest.status = 'RECHAZADO';
             co.auxRoleRequest.updatedAt = now;
             co.updatedAt = now;
+            const pinOk = await state.updatePin(cid, 'AUXILIAR', '', { auxRoleDept: co.auxRoleDept || '', auxRoleRequest: co.auxRoleRequest, skipAuthStamp: true });
+            if (!pinOk) {
+                const coFresh = state.data.companies?.[cid] || co;
+                coFresh.auxRoleDept = prevAuxDept;
+                coFresh.auxRoleRequest = prevAuxReq;
+                coFresh.updatedAt = prevCoUpd;
+                state.saveLocalOnly();
+                this.render();
+                return this.notify("❌ No se pudo registrar la denegación del Rol Auxiliar en el servidor.", "error");
+            }
             ui.pushNotification(cid, 'CEO', `Tu solicitud de alta para el Rol Auxiliar ha sido DENEGADA por Coordinación.`, 'error', { view: 'resolutions' });
-            await state.updatePin(cid, 'AUXILIAR', '', { auxRoleDept: co.auxRoleDept || '', auxRoleRequest: co.auxRoleRequest, skipAuthStamp: true });
             state.save(cid);
             clearTimeout(state.syncTimer);
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
             this.notify(`Solicitud de Rol Auxiliar denegada para ${co.name}.`, "warning");
         }
         this.render();
@@ -3881,7 +3941,7 @@ Object.assign(ui, {
                                 <td class="py-2 text-mars-cyan uppercase pr-4">${this.escapeHTML(item.category)}</td>
                                 <td class="py-2 text-slate-300 pr-4">${this.escapeHTML(item.unit || 'Ud')} (${this.escapeHTML(item.origin || '--')})</td>
                                 <td class="py-2 pr-4">
-                                    <input type="number" id="price-${this.escapeHTML(item.id)}" data-cat-idx="${idx}" aria-label="Precio de ${this.escapeHTML(item.name)}" value="${item.price}" step="0.5" min="0" onchange="ui.updateCatalogPrice(${idx}, this.value)" class="min-h-[44px] w-24 bg-black border border-mars-border text-center text-mars-green font-mono font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow">
+                                    <input type="number" id="price-${this.escapeHTML(item.id)}" data-cat-idx="${idx}" aria-label="Precio de ${this.escapeHTML(item.name)}" value="${item.price}" step="0.5" min="0" class="min-h-[44px] w-24 bg-black border border-mars-border text-center text-mars-green font-mono font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow">
                                 </td>
                                 <td class="py-2">
                                     <div class="flex items-center gap-2">
@@ -3899,6 +3959,7 @@ Object.assign(ui, {
     },
 
     async saveCatalogPrice(itemId, idx) {
+        if (this.acquireActionLock && !this.acquireActionLock('save-cat-price-' + itemId, 1500)) return;
         let p = NaN;
         const el = document.getElementById(`price-${itemId}`) || (idx !== undefined ? document.querySelector(`input[data-cat-idx="${idx}"]`) : null);
         if (el) {
@@ -3907,6 +3968,10 @@ Object.assign(ui, {
         if (isNaN(p) || p < 0) return this.notify("Precio inválido. Debe ser un número mayor o igual a 0.", "error");
 
         const normalizedPrice = Math.round((p + Number.EPSILON) * 100) / 100;
+        const catItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
+        if (!catItem) return this.notify("Artículo de catálogo no localizado.", "error");
+        const prevPrice = catItem.price;
+        const prevUpdatedAt = catItem.updatedAt;
 
         // 1. Bloquear el ciclo de polling durante la operación para evitar rehidrataciones desactualizadas
         state.pausePolling = true;
@@ -3960,16 +4025,24 @@ Object.assign(ui, {
                 }
             } catch(e) {}
 
-            if (state.data.catalog && state.data.catalog[idx]) {
-                state.data.catalog[idx].price = normalizedPrice;
-                state.data.catalog[idx].updatedAt = Date.now();
+            const freshItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
+            if (freshItem) {
+                freshItem.price = normalizedPrice;
+                freshItem.updatedAt = Date.now();
             }
             state.saveLocalOnly();
 
             if (!serverOk) {
                 const pushed = await state.pushToCloud(false);
                 if (!pushed) {
-                    this.notify("Precio actualizado localmente (pendiente de persistir en el servidor).", "warning");
+                    const rollbackItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
+                    if (rollbackItem) {
+                        rollbackItem.price = prevPrice;
+                        rollbackItem.updatedAt = prevUpdatedAt;
+                    }
+                    if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+                    state.saveLocalOnly();
+                    this.notify("❌ No se pudo guardar el precio en el servidor. Cambio revertido.", "error");
                     this.render();
                     return;
                 }
@@ -3984,14 +4057,8 @@ Object.assign(ui, {
     },
 
     updateCatalogPrice(idx, val) {
-        const p = parseFloat(val);
-        if (isNaN(p) || p < 0) return;
-        const normalized = Math.round((p + Number.EPSILON) * 100) / 100;
-        if (state.data.catalog && state.data.catalog[idx]) {
-            state.data.catalog[idx].price = normalized;
-            state.data.catalog[idx].updatedAt = Date.now();
-            state.save();
-        }
+        // Desactivado el guardado automático en onchange para evitar carreras con saveCatalogPrice (S3-ALTO-07)
+        return;
     },
 
     async deleteCatalogItem(target, skipConfirm = false) {
@@ -4102,7 +4169,7 @@ Object.assign(ui, {
         }
     },
 
-    addCatalogItem() {
+    async addCatalogItem() {
         const elId = document.getElementById('new-cat-id');
         const elName = document.getElementById('new-cat-name');
         const elPrice = document.getElementById('new-cat-price');
@@ -4119,9 +4186,15 @@ Object.assign(ui, {
         const category = elCat.value;
         const origin = this.cleanInput(elOrigin.value);
 
-        if(!id || !name || isNaN(price) || !unit || !origin) return this.notify("Rellene todos los campos correctamente.", "warning");
+        if(!id || !name || isNaN(price) || price < 0 || !unit || !origin) return this.notify("Rellene todos los campos correctamente.", "warning");
         if(state.data.catalog.find(i => i.id === id)) return this.notify("El ID ya existe en el catálogo.", "error");
+        if (this.acquireActionLock && !this.acquireActionLock('add-cat-item', 1500)) return;
+        if (typeof this.waitForMediaUpload === 'function') {
+            await this.waitForMediaUpload('new-cat-img-data');
+        }
 
+        const prevCatSnap = JSON.parse(JSON.stringify(state.data.catalog || []));
+        const prevDelCatSnap = Array.isArray(state.data.deletedCatalogIds) ? [...state.data.deletedCatalogIds] : [];
         const wasPreviouslyDeleted = typeof state.getDeletedCatalogItems === 'function' && state.getDeletedCatalogItems().includes(String(id));
         if (typeof state.unrecordDeletedCatalogItem === 'function') {
             state.unrecordDeletedCatalogItem(id);
@@ -4132,8 +4205,16 @@ Object.assign(ui, {
         const elImgUrl = document.getElementById('new-cat-img-url');
         const imageUrl = (elImgData && elImgData.value) ? elImgData.value : (elImgUrl ? elImgUrl.value.trim() : '');
         state.data.catalog.push({ id, name, price, unit, category, origin, ...(imageUrl ? { imageUrl } : {}), updatedAt: Date.now(), ...(wasPreviouslyDeleted ? { recreatedAt: Date.now() } : {}) });
-        state.save();
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        state.saveLocalOnly();
+        const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (pushed === false) {
+            state.data.catalog = prevCatSnap;
+            state.data.deletedCatalogIds = prevDelCatSnap;
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            this.render();
+            return this.notify("❌ No se pudo añadir el artículo al catálogo en el servidor.", "error");
+        }
         this.notify("Artículo añadido al catálogo global.", "success");
         this.render();
     },
@@ -4178,6 +4259,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess()) return;
         const item = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
         if (!item) return;
+        if (this.acquireActionLock && !this.acquireActionLock('save-cat-img-' + itemId, 1500)) return;
         const elData = document.getElementById('edit-cat-img-data');
         const elUrl = document.getElementById('edit-cat-img-url');
         if (elData && elData.dataset.uploading === '1') {
@@ -4186,11 +4268,23 @@ Object.assign(ui, {
                 await new Promise(r => setTimeout(r, 200));
             }
         }
+        const prevImg = item.imageUrl;
+        const prevUpd = item.updatedAt;
         const nextImg = (elData && elData.value) ? elData.value : (elUrl ? elUrl.value.trim() : '');
         item.imageUrl = nextImg || null;
         item.updatedAt = Date.now();
-        state.save();
-        if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
+        state.saveLocalOnly();
+        const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (pushed === false) {
+            const freshItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
+            if (freshItem) {
+                freshItem.imageUrl = prevImg;
+                freshItem.updatedAt = prevUpd;
+            }
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            return this.notify("❌ No se pudo guardar la imagen en el servidor.", "error");
+        }
         this.closeModal();
         this.render();
         this.notify(nextImg ? "✅ Imagen del componente guardada y sincronizada." : "🗑️ Imagen retirada del componente.", "success");
@@ -4244,9 +4338,15 @@ Object.assign(ui, {
         if (!responseUrl || (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(responseUrl))) {
             return this.notify("Debes proporcionar una URL válida de Google Drive / Docs con la justificación técnica de la denegación.", "warning");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('deny-special-' + pid, 1500)) return;
 
         const req = state.data.pendingCustom[reqIdx];
-        const coId = req.company;
+        const coId = req.company || req.coId;
+        const prevPendingSnap = JSON.parse(JSON.stringify(state.data.pendingCustom || []));
+        const prevDelPendingSnap = Array.isArray(state.data.deletedPendingCustomIds) ? [...state.data.deletedPendingCustomIds] : [];
+        const prevCoSpecSnap = state.data.companies?.[coId]?.specialItemRequests ? JSON.parse(JSON.stringify(state.data.companies[coId].specialItemRequests)) : null;
+        const prevCoNotifSnap = state.data.companies?.[coId]?.notifications ? JSON.parse(JSON.stringify(state.data.companies[coId].notifications)) : null;
+        const prevCoUpd = state.data.companies?.[coId]?.updatedAt;
 
         if (state.data.companies && state.data.companies[coId]) {
             state.data.companies[coId].specialItemRequests = state.data.companies[coId].specialItemRequests || [];
@@ -4274,14 +4374,27 @@ Object.assign(ui, {
             state.data.deletedPendingCustomIds.push(String(req.id));
         }
         state.data.pendingCustom.splice(reqIdx, 1);
+        state.saveLocalOnly();
+        const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (pushed === false) {
+            state.data.pendingCustom = prevPendingSnap;
+            state.data.deletedPendingCustomIds = prevDelPendingSnap;
+            if (state.data.companies && state.data.companies[coId]) {
+                if (prevCoSpecSnap !== null) state.data.companies[coId].specialItemRequests = prevCoSpecSnap;
+                if (prevCoNotifSnap !== null) state.data.companies[coId].notifications = prevCoNotifSnap;
+                state.data.companies[coId].updatedAt = prevCoUpd;
+            }
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            this.render();
+            return this.notify("❌ No se pudo registrar la denegación de I+D en el servidor.", "error");
+        }
         this.closeModal();
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') await state.pushToCloud(false);
         this.notify("Solicitud de I+D denegada y dictamen adjuntado.", "info");
         this.render();
     },
 
-    teacherValidate(pid, ok) {
+    async teacherValidate(pid, ok) {
         if (!ok) {
             return this.modalDenySpecialItem(pid);
         }
@@ -4289,16 +4402,25 @@ Object.assign(ui, {
         if (reqIdx === -1) return;
         
         const req = state.data.pendingCustom[reqIdx];
-        const coId = req.company;
+        const coId = req.company || req.coId;
         
         const elPrice = document.getElementById(`val-price-${pid}`);
         const elName = document.getElementById(`val-name-${pid}`);
         if (!elPrice) return;
         const price = parseFloat(elPrice.value);
         if(isNaN(price) || price <= 0) return this.notify("Introduce un precio €v válido mayor que cero.", "warning");
+        if (this.acquireActionLock && !this.acquireActionLock('val-special-' + pid, 1500)) return;
         
         const rawOfficialName = elName && elName.value.trim() ? elName.value.trim() : (req.name || 'Componente Especial I+D');
         const cleanOfficialName = this.cleanInput(rawOfficialName);
+        const nowVal = Date.now();
+        const prevCatSnap = JSON.parse(JSON.stringify(state.data.catalog || []));
+        const prevDelCatSnap = Array.isArray(state.data.deletedCatalogIds) ? [...state.data.deletedCatalogIds] : [];
+        const prevPendingSnap = JSON.parse(JSON.stringify(state.data.pendingCustom || []));
+        const prevDelPendingSnap = Array.isArray(state.data.deletedPendingCustomIds) ? [...state.data.deletedPendingCustomIds] : [];
+        const prevCoSpecSnap = state.data.companies?.[coId]?.specialItemRequests ? JSON.parse(JSON.stringify(state.data.companies[coId].specialItemRequests)) : null;
+        const prevCoNotifSnap = state.data.companies?.[coId]?.notifications ? JSON.parse(JSON.stringify(state.data.companies[coId].notifications)) : null;
+        const prevCoUpd = state.data.companies?.[coId]?.updatedAt;
         
         const custId = 'CUST-' + pid;
         if (typeof state.unrecordDeletedCatalogItem === 'function') {
@@ -4315,7 +4437,8 @@ Object.assign(ui, {
             origin: 'I+D Local',
             exclusiveFor: coId,
             driveUrl: req.driveUrl || '',
-            updatedAt: Date.now()
+            recreatedAt: nowVal,
+            updatedAt: nowVal
         });
 
         if (state.data.companies && state.data.companies[coId]) {
@@ -4330,26 +4453,42 @@ Object.assign(ui, {
                 status: 'APROBADA',
                 price: price,
                 responseDriveUrl: '',
-                resolvedAt: Date.now(),
-                updatedAt: Date.now()
+                resolvedAt: nowVal,
+                updatedAt: nowVal
             };
             if (existingIdx >= 0) specList[existingIdx] = Object.assign({}, specList[existingIdx], updatedReq);
             else specList.unshift(updatedReq);
-            state.data.companies[coId].updatedAt = Date.now();
+            state.data.companies[coId].updatedAt = nowVal;
         }
         
         ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${cleanOfficialName}" ha sido APROBADA e integrada al catálogo por ${price} €v.`, 'success', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
         
         if (state.data.companies && state.data.companies[coId]) {
-            state.data.companies[coId].updatedAt = Date.now();
+            state.data.companies[coId].updatedAt = nowVal;
         }
         state.data.deletedPendingCustomIds = Array.isArray(state.data.deletedPendingCustomIds) ? state.data.deletedPendingCustomIds : [];
         if (req.id !== undefined && req.id !== null && !state.data.deletedPendingCustomIds.includes(String(req.id))) {
             state.data.deletedPendingCustomIds.push(String(req.id));
         }
         state.data.pendingCustom.splice(reqIdx, 1); 
-        state.save(coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        state.saveLocalOnly();
+        const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (pushed === false) {
+            state.data.catalog = prevCatSnap;
+            state.data.deletedCatalogIds = prevDelCatSnap;
+            state.data.pendingCustom = prevPendingSnap;
+            state.data.deletedPendingCustomIds = prevDelPendingSnap;
+            if (state.data.companies && state.data.companies[coId]) {
+                if (prevCoSpecSnap !== null) state.data.companies[coId].specialItemRequests = prevCoSpecSnap;
+                if (prevCoNotifSnap !== null) state.data.companies[coId].notifications = prevCoNotifSnap;
+                state.data.companies[coId].updatedAt = prevCoUpd;
+            }
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            this.render();
+            return this.notify("❌ No se pudo aprobar e integrar el componente I+D en el servidor.", "error");
+        }
+        this.notify(`✅ Material I+D "${cleanOfficialName}" aprobado e integrado en catálogo (${price} €v).`, "success");
         this.render();
     },
 
@@ -4684,7 +4823,7 @@ Object.assign(ui, {
                 if (ok) {
                     this.notify(`✅ PIN de ${role} (${co.name}) actualizado a ${clean} y sincronizado en el servidor.`, "success");
                 } else {
-                    this.notify(`⚠️ PIN de ${role} (${co.name}) guardado localmente; pendiente de sincronización.`, "warning");
+                    this.notify(`❌ No se pudo guardar el PIN de ${role} (${co.name}) en el servidor. Cambio revertido.`, "error");
                 }
             } finally {
                 if (inputEl) inputEl.disabled = false;
@@ -4726,14 +4865,26 @@ Object.assign(ui, {
         this.showModal(`Auditoría Conexiones: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
-    resolveSecurityIncident(id) {
+    async resolveSecurityIncident(id) {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
+        if (this.acquireActionLock && !this.acquireActionLock('res-sec-' + id, 1500)) return;
         const inc = (state.data.securityIncidents || []).find(i => i.id === id);
         if (inc) {
+            const prevResolved = inc.resolved;
+            const prevUpd = inc.updatedAt;
             inc.resolved = true;
             inc.updatedAt = Date.now();
-            state.save();
-            if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+            state.saveLocalOnly();
+            const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (pushed === false) {
+                inc.resolved = prevResolved;
+                inc.updatedAt = prevUpd;
+                if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+                state.saveLocalOnly();
+                this.render();
+                return this.notify("❌ No se pudo resolver la incidencia de seguridad en el servidor.", "error");
+            }
+            this.notify("✅ Incidencia de seguridad marcada como resuelta.", "success");
             this.render();
         }
     },
@@ -4788,6 +4939,7 @@ Object.assign(ui, {
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('brand-decide-' + cid, 2000)) return;
 
         const res = await state.executeAction('COORDINATOR_DECIDE_BRAND', {
             coId: cid,
@@ -4816,6 +4968,7 @@ Object.assign(ui, {
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('brand-decide-' + cid, 2000)) return;
 
         const res = await state.executeAction('COORDINATOR_DECIDE_BRAND', {
             coId: cid,

@@ -1667,7 +1667,7 @@ Object.assign(ui, {
         this.showModal("Editar Ensayo de Vuelo", html, actions);
     },
 
-    saveEditedFlightTest(flightId) {
+    async saveEditedFlightTest(flightId) {
         if (!state.user) return;
         const co = state.data.companies?.[state.user.coId];
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) return;
@@ -1717,6 +1717,8 @@ Object.assign(ui, {
         const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
             ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
             : null;
+        const prevFlights = JSON.parse(JSON.stringify(co.flightTests || []));
+        const prevUpdatedAt = co.updatedAt;
         const updated = state.updateFlightTest(state.user.coId, flightId, {
             bottle: this.cleanInput(elBottle.value),
             naHCO3: na,
@@ -1728,8 +1730,21 @@ Object.assign(ui, {
             trigH1Mm,
             trigH2Mm,
             trigDevPct
-        });
+        }, { skipPush: true });
         if (!updated) return this.notify("No se pudo actualizar el ensayo.", "error");
+        const coId = state.user.coId;
+        const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (synced === false) {
+            const coFresh = state.data.companies?.[coId];
+            if (coFresh) {
+                coFresh.flightTests = prevFlights;
+                coFresh.updatedAt = prevUpdatedAt;
+            }
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            this.render();
+            return this.notify("❌ No se pudo guardar el ensayo editado en el servidor. Comprueba tu conexión.", "error");
+        }
         telemetry.log("EDICION VUELO", `Ensayo ${flightId} actualizado: H=${hMm}mm, E=${updated.efficiency.toFixed(2)}`);
         this.closeModal();
         this.notify("✅ Ensayo actualizado y eficiencia E recalculada.", "success");
@@ -1738,16 +1753,35 @@ Object.assign(ui, {
 
     deleteFlightTest(flightId) {
         if (!state.user) return;
-        const co = state.data.companies?.[state.user.coId];
+        const coId = state.user.coId;
+        const co = state.data.companies?.[coId];
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) return;
         const f = (co.flightTests || []).find(x => String(x.id) === String(flightId));
         if (!f) return;
         if (f.verified && !state.user?.admin) {
             return this.notify("🔒 No puedes eliminar un ensayo ya verificado por el profesorado.", "warning");
         }
-        const doDelete = () => {
+        const doDelete = async () => {
             if (this.acquireActionLock && !this.acquireActionLock('del-ft-' + flightId, 1000)) return;
-            if (state.deleteFlightTest(state.user.coId, flightId)) {
+            const coCur = state.data.companies?.[coId];
+            if (!coCur) return;
+            const prevFlights = JSON.parse(JSON.stringify(coCur.flightTests || []));
+            const prevDelIds = Array.isArray(coCur.deletedFlightTestIds) ? [...coCur.deletedFlightTestIds] : [];
+            const prevUpdatedAt = coCur.updatedAt;
+            if (state.deleteFlightTest(coId, flightId, { skipPush: true })) {
+                const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+                if (synced === false) {
+                    const coFresh = state.data.companies?.[coId];
+                    if (coFresh) {
+                        coFresh.flightTests = prevFlights;
+                        coFresh.deletedFlightTestIds = prevDelIds;
+                        coFresh.updatedAt = prevUpdatedAt;
+                    }
+                    if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+                    state.saveLocalOnly();
+                    this.render();
+                    return this.notify("❌ No se pudo eliminar el ensayo en el servidor. Comprueba tu conexión.", "error");
+                }
                 telemetry.log("BAJA VUELO", `Eliminado ensayo ${f.bottle || ''} (${flightId})`);
                 this.notify("🗑️ Ensayo eliminado del banco de pruebas.", "info");
                 this.render();
@@ -1760,7 +1794,7 @@ Object.assign(ui, {
         }
     },
 
-    submitFlightTest() {
+    async submitFlightTest() {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
@@ -1865,6 +1899,9 @@ Object.assign(ui, {
             ? String(curPhaseKey).toUpperCase()
             : 'II';
         
+        const coId = state.user.coId;
+        const prevFlights = JSON.parse(JSON.stringify(co.flightTests || []));
+        const prevUpdatedAt = co.updatedAt;
         co.flightTests = co.flightTests || [];
         co.flightTests.unshift({
             id: 'FLT-' + nowTs + '-' + Math.random().toString(36).slice(2, 6),
@@ -1886,10 +1923,21 @@ Object.assign(ui, {
             videoUrl: rawVideoUrl || ''
         });
         co.updatedAt = nowTs;
-        
+        state.saveLocalOnly();
+        const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (synced === false) {
+            const coFresh = state.data.companies?.[coId];
+            if (coFresh) {
+                coFresh.flightTests = prevFlights;
+                coFresh.updatedAt = prevUpdatedAt;
+            }
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            this.render();
+            return this.notify("❌ No se pudo registrar el ensayo de vuelo en el servidor. Comprueba tu conexión.", "error");
+        }
+
         telemetry.log("PRUEBA VUELO", `Registrado H=${heightMm}mm, E=${efficiency.toFixed(2)}${rawVideoUrl ? ' (+Vídeo E)' : ''}`);
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
         this.notify("✅ Ensayo de vuelo registrado en el banco de pruebas.", "success");
         this.render();
     },
@@ -1938,7 +1986,7 @@ Object.assign(ui, {
         this.showModal("Vídeo Demostrativo del Cálculo de E", html, actions);
     },
 
-    saveFlightVideo(flightId) {
+    async saveFlightVideo(flightId) {
         if (!state.user) return;
         const co = state.data.companies?.[state.user.coId];
         if (!co || !Array.isArray(co.flightTests)) return;
@@ -1959,12 +2007,29 @@ Object.assign(ui, {
         const videoUrl = urlCheck.url;
         if (videoUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('attach-flight-video-perm-check')) return;
 
+        const coId = state.user.coId;
+        const prevVideo = f.videoUrl;
+        const prevFUpd = f.updatedAt;
+        const prevCoUpd = co.updatedAt;
         const nowTs = Date.now();
         f.videoUrl = videoUrl;
         f.updatedAt = nowTs;
         co.updatedAt = nowTs;
-        state.save(state.user.coId);
-        if (typeof state.pushToCloud === 'function') state.pushToCloud(false);
+        state.saveLocalOnly();
+        const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+        if (synced === false) {
+            const coFresh = state.data.companies?.[coId];
+            const fFresh = coFresh?.flightTests?.find(x => String(x.id) === String(flightId));
+            if (fFresh) {
+                fFresh.videoUrl = prevVideo;
+                fFresh.updatedAt = prevFUpd;
+            }
+            if (coFresh) coFresh.updatedAt = prevCoUpd;
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+            state.saveLocalOnly();
+            this.render();
+            return this.notify("❌ No se pudo guardar el vídeo en el servidor. Comprueba tu conexión.", "error");
+        }
         this.closeModal();
         this.notify(videoUrl ? "✅ Enlace al vídeo de cálculo de E adjuntado al ensayo." : "🗑️ Enlace de vídeo retirado del ensayo.", "success");
         this.render();

@@ -3067,6 +3067,7 @@ Object.assign(ui, {
         if (!contract) {
             return this.notify("Selecciona un contrato válido.", "warning");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('assign-contract-' + cid + '-' + ph, 2000)) return;
 
         const now = Date.now();
         co.contracts = co.contracts || {};
@@ -3163,6 +3164,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const co = state.data.companies?.[cid];
         if (!co) return;
+        if (this.acquireActionLock && !this.acquireActionLock('reopen-contract-win-' + cid + '-' + ph, 2000)) return;
         const now = Date.now();
         let untilTs = now + 48 * 3600 * 1000;
         if (presetHours) {
@@ -3857,6 +3859,7 @@ Object.assign(ui, {
         if (Math.abs(sum - 100) > 0.01) {
             return this.notify(`La suma actual es ${Math.round(sum * 10) / 10}%. Debe sumar exactamente 100%.`, "error");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('save-global-weights', 2000)) return;
 
         try {
             const res = await state.saveConfigPatch({
@@ -3889,6 +3892,7 @@ Object.assign(ui, {
             if (inputEl) inputEl.focus();
             return this.notify("La URL de la rúbrica debe ser un enlace válido de Google Drive / Docs.", "error");
         }
+        if (this.acquireActionLock && !this.acquireActionLock('save-subj-rubric-' + subject, 2000)) return;
 
         state.pausePolling = true;
         const nowSr = Date.now();
@@ -4450,6 +4454,9 @@ Object.assign(ui, {
             : `Calificación en ${st.subject} (${critObj?.name || st.critId}): ${critScore.toFixed(2)} / 10`;
 
         state.saveLocalOnly();
+        if (this._savingRubricGrader) return;
+        this._savingRubricGrader = true;
+        try {
         let cloudOk = false;
         let actErr = '';
         if (typeof state.executeAction === 'function') {
@@ -4490,6 +4497,9 @@ Object.assign(ui, {
             this.navigateRubricGrader(1, true);
         } else {
             this.renderRubricGraderOverlay();
+        }
+        } finally {
+            this._savingRubricGrader = false;
         }
     },
 
@@ -5311,6 +5321,7 @@ Object.assign(ui, {
         if (Math.abs(baseSum - 100) > 0.01) {
             return this.notify(`Los criterios base suman ${Math.round(baseSum * 10) / 10}%. Deben sumar exactamente 100%.`, 'error');
         }
+        if (this.acquireActionLock && !this.acquireActionLock('save-rubric-editor', 2000)) return;
 
         const rKey = `${ed.subject}:${ed.critId}`;
         const prev = state.data?.config?.structuredRubrics?.[rKey];

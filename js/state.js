@@ -975,9 +975,26 @@ const state = {
         return 0;
     },
 
+    getCleanLedger(co) {
+        if (!co || !Array.isArray(co.ledger)) return [];
+        const delTxSet = new Set(Array.isArray(co.deletedLedgerTxIds) ? co.deletedLedgerTxIds.map(String) : []);
+        const seenTx = new Set();
+        const clean = [];
+        for (const tx of co.ledger) {
+            if (!tx || typeof tx !== 'object') continue;
+            const id = String(tx.id || tx.tx_id || '');
+            if (id) {
+                if (seenTx.has(id) || delTxSet.has(id)) continue;
+                seenTx.add(id);
+            }
+            clean.push(tx);
+        }
+        return clean;
+    },
+
     getCompanyGrossOperatingCosts(co) {
         if (!co) return 0;
-        const ledger = Array.isArray(co.ledger) ? co.ledger : [];
+        const ledger = typeof this.getCleanLedger === 'function' ? this.getCleanLedger(co) : (Array.isArray(co.ledger) ? co.ledger : []);
         const isCostAdjustment = (l) => {
             if (!l || !(Number(l.delta) > 0)) return false;
             const lid = String(l.id || l.tx_id || '');
@@ -1146,14 +1163,16 @@ const state = {
 
     getAuthToken(userObj, dataRoot = this.data) {
         if (userObj?.authToken) return userObj.authToken;
-        if (typeof sessionStorage !== 'undefined') {
-            const token = sessionStorage.getItem('marsket_token');
-            if (token) return token;
-        }
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                const token = sessionStorage.getItem('marsket_token');
+                if (token) return token;
+            }
+        } catch (e) {}
         return '';
     },
 
-    migrate(d) {
+    migrate(d, opts = {}) {
         d = d || {};
         d.version = Number(d.version) || 1; 
         d.lastUpdated = d.lastUpdated || Date.now();
@@ -1270,7 +1289,8 @@ const state = {
         d.news = Array.from(byNewsId.values());
         d.news = this.applyEditorialSeeds(d.news, newsTombSet);
         const roleUpperMigrate = String(this.user?.role || '').toUpperCase();
-        const isCoordOrLenMigrate = Boolean(this.user && this.user.admin && (roleUpperMigrate.startsWith('COORD') || roleUpperMigrate === 'LEN'));
+        const isCoordOrLenMigrate = Boolean(opts && opts.preserveDrafts)
+            || Boolean(this.user && this.user.admin && (roleUpperMigrate.startsWith('COORD') || roleUpperMigrate === 'LEN'));
         if (!isCoordOrLenMigrate) {
             d.news = d.news.filter(n => n && n.status !== 'DRAFT');
         }
@@ -2212,6 +2232,10 @@ const state = {
                     }
                 }
 
+                if (arrName === 'flightTests' && Boolean(sItem.verified)) {
+                    return { ...sItem };
+                }
+
                 return {
                     ...older,
                     ...newer,
@@ -2220,16 +2244,7 @@ const state = {
                     ...(mergedVotes ? { votes: mergedVotes } : {}),
                     ...(mergedItems !== undefined ? { items: mergedItems } : {}),
                     status: status || newer.status || older.status,
-                    ...(executedActions ? { executedActions } : {}),
-                    ...(arrName === 'flightTests' && (sTs >= lTs || Boolean(sItem.verified) !== Boolean(lItem.verified)) ? {
-                        verified: Boolean(sItem.verified),
-                        verifiedAt: sItem.verifiedAt || null,
-                        verifiedBy: sItem.verifiedBy || null,
-                        heightVerifiedMm: sItem.heightVerifiedMm ?? null,
-                        costVerifiedEurV: sItem.costVerifiedEurV ?? null,
-                        bomCostAtVerifyEurV: sItem.bomCostAtVerifyEurV ?? null,
-                        trigValidated: Boolean(sItem.trigValidated)
-                    } : {})
+                    ...(executedActions ? { executedActions } : {})
                 };
             };
 
@@ -2521,9 +2536,8 @@ const state = {
             const sR = Number(sCoObj?.resetAt) || 0;
             const lR = Number(lCoObj?.resetAt) || 0;
             if (sR === lR) return false;
-            const winR = Math.max(sR, lR);
-            const loseT = (sR >= lR) ? lGlobalTime : sGlobalTime;
-            return winR >= loseT;
+            if (sR > lR) return true;
+            return lR >= sGlobalTime;
         };
 
         const mergeLoginStats = (sStatsIn, lStatsIn) => {
@@ -2952,7 +2966,8 @@ const state = {
             }
         }
         
-        const mergeArraysGlobal = (arrS, arrL) => {
+        const mergeArraysGlobal = (arrS, arrL, opts = {}) => {
+            const allowLocalOnly = opts.allowLocalOnly !== false;
             if(!Array.isArray(arrS)) arrS = [];
             if(!Array.isArray(arrL)) arrL = [];
             const getGlobalTs = (it) => Math.max(
@@ -3007,7 +3022,7 @@ const state = {
                 return { ...lItem, ...sItem, resolved: isResolved, status: status || sItem.status || lItem.status };
             });
             const ids = new Set(arrS.map(i => String(i?.id || i?.sessionId)));
-            const missing = arrL.filter(i => i && (i.id || i.sessionId) && !ids.has(String(i.id || i.sessionId)));
+            const missing = allowLocalOnly ? arrL.filter(i => i && (i.id || i.sessionId) && !ids.has(String(i.id || i.sessionId))) : [];
             return [...missing, ...mergedGlobal];
         };
 
@@ -3095,8 +3110,10 @@ const state = {
             .map(n => this.normalizeNewsItem(n))
             .filter(Boolean);
         merged.news = this.applyEditorialSeeds(merged.news, allDeletedNewsIds);
-        const isCoordMerge = Boolean(this.user && this.user.admin && String(this.user.role || '').startsWith('COORD'));
-        if (!isCoordMerge) {
+        const mergeRoleUpper = String(this.user?.role || '').toUpperCase();
+        const isCoordMerge = Boolean(this.user && this.user.admin && mergeRoleUpper.startsWith('COORD'));
+        const canKeepOrbitaDrafts = Boolean(this.user && this.user.admin && (mergeRoleUpper.startsWith('COORD') || mergeRoleUpper === 'LEN'));
+        if (!canKeepOrbitaDrafts) {
             merged.news = merged.news.filter(n => n && n.status !== 'DRAFT');
         }
         merged.news = this.resolveFeaturedNews(merged.news);
@@ -3156,7 +3173,7 @@ const state = {
             .filter(s => s && s.id && !allDeletedSuggestionIds.has(String(s.id)) && !allDeletedCompanyIds.has(String(s.coId)) && !isStaleTestArtifact(s.coId, s));
         merged.pendingCustom = mergeArraysGlobal(merged.pendingCustom, localData.pendingCustom)
             .filter(p => p && !allDeletedPendingCustomIds.has(String(p.id)) && !allDeletedCompanyIds.has(String(p.company || p.coId || '')) && !isStaleTestArtifact(p.company || p.coId, p));
-        merged.b2bMarket = mergeArraysGlobal(merged.b2bMarket, localData.b2bMarket)
+        merged.b2bMarket = mergeArraysGlobal(merged.b2bMarket, localData.b2bMarket, { allowLocalOnly: false })
             .filter(i => i && !allDeletedCompanyIds.has(String(i.sellerCoId)) && !isStaleTestArtifact(i.sellerCoId, i));
         merged.b2bContracts = mergeArraysGlobal(merged.b2bContracts, localData.b2bContracts)
             .filter(c => c && !allDeletedCompanyIds.has(String(c.sellerCoId)) && !allDeletedCompanyIds.has(String(c.buyerCoId)) && (!isStaleTestArtifact(c.sellerCoId, c) || c.status === 'EJECUTADO'));
@@ -3257,8 +3274,32 @@ const state = {
         return true;
     },
 
-    revokeSession(reason) {
+    cancelPendingSyncQueues() {
+        this._sessionEpoch = (Number(this._sessionEpoch) || 0) + 1;
         clearTimeout(this.syncTimer);
+        this.syncTimer = null;
+        if (this._offlineConfirmTimer) {
+            clearTimeout(this._offlineConfirmTimer);
+            this._offlineConfirmTimer = null;
+        }
+        this._pushDirty = false;
+        this._hasUnsyncedChanges = false;
+        this._pushGen = 0;
+        if (this._atomicSyncQueues && typeof this._atomicSyncQueues === 'object') {
+            Object.values(this._atomicSyncQueues).forEach(q => {
+                if (q && typeof q === 'object') {
+                    q.pending = false;
+                    q.cancelled = true;
+                }
+            });
+        }
+        this._atomicSyncQueues = {};
+        this._activePushPromise = null;
+        try { localStorage.removeItem('marsket_unsynced_dirty'); } catch (e) {}
+    },
+
+    revokeSession(reason) {
+        this.cancelPendingSyncQueues();
         this.user = null;
         this.currentUser = null;
         this.pin = '';
@@ -3306,6 +3347,9 @@ const state = {
         if (!co) return false;
         clearTimeout(this.syncTimer);
         this.pausePolling = true;
+        const prevCoSnap = JSON.parse(JSON.stringify(co));
+        const prevUserSnap = this.user;
+        const prevLastUpdated = this.data.lastUpdated;
         const clean = String(newPin || '').trim();
         const now = Date.now();
         this.setRolePin(co, role, clean, !extra.skipAuthStamp);
@@ -3353,14 +3397,6 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
-                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
-                    const nextStamp = Number(resJson.pinStamp) || now;
-                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
-                    this.user = Object.freeze(renewedUser);
-                    this.currentUser = this.user;
-                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
-                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
-                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
@@ -3378,6 +3414,18 @@ const state = {
         } finally {
             this.pausePolling = false;
         }
+        if (!ok) {
+            this.data.companies[coId] = prevCoSnap;
+            this.data.lastUpdated = prevLastUpdated;
+            this.user = prevUserSnap;
+            this.currentUser = prevUserSnap;
+            try {
+                if (prevUserSnap && typeof sessionStorage !== 'undefined') {
+                    sessionStorage.setItem(this.sessionKey, JSON.stringify(prevUserSnap));
+                }
+            } catch (e) {}
+            this.saveLocalOnly();
+        }
         return ok;
     },
     async updateCompanyPins(coId, newPins) {
@@ -3385,6 +3433,8 @@ const state = {
         if (!co || !newPins || typeof newPins !== 'object') return false;
         clearTimeout(this.syncTimer);
         this.pausePolling = true;
+        const prevCoSnap = JSON.parse(JSON.stringify(co));
+        const prevLastUpdated = this.data.lastUpdated;
 
         const cleanMap = {};
         for (const role in newPins) {
@@ -3415,14 +3465,6 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
-                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
-                    const nextStamp = Number(resJson.pinStamp) || now;
-                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
-                    this.user = Object.freeze(renewedUser);
-                    this.currentUser = this.user;
-                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
-                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
-                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
@@ -3440,6 +3482,11 @@ const state = {
         } finally {
             this.pausePolling = false;
         }
+        if (!ok) {
+            this.data.companies[coId] = prevCoSnap;
+            this.data.lastUpdated = prevLastUpdated;
+            this.saveLocalOnly();
+        }
         return ok;
     },
 
@@ -3448,6 +3495,10 @@ const state = {
         if (!t) return false;
         clearTimeout(this.syncTimer);
         this.pausePolling = true;
+        const prevTeacherSnap = JSON.parse(JSON.stringify(t));
+        const prevCfgUpd = this.data.config.updatedAt;
+        const prevLastUpdated = this.data.lastUpdated;
+        const prevUserSnap = this.user;
         const now = Date.now();
         const clean = String(newPin || '').trim();
         t.pin = clean;
@@ -3504,6 +3555,19 @@ const state = {
         } finally {
             this.pausePolling = false;
         }
+        if (!ok) {
+            this.data.config.teachers[teacherKey] = prevTeacherSnap;
+            this.data.config.updatedAt = prevCfgUpd;
+            this.data.lastUpdated = prevLastUpdated;
+            this.user = prevUserSnap;
+            this.currentUser = prevUserSnap;
+            try {
+                if (prevUserSnap && typeof sessionStorage !== 'undefined') {
+                    sessionStorage.setItem(this.sessionKey, JSON.stringify(prevUserSnap));
+                }
+            } catch (e) {}
+            this.saveLocalOnly();
+        }
         return ok;
     },
 
@@ -3512,6 +3576,9 @@ const state = {
         if (!co) return false;
         clearTimeout(this.syncTimer);
         this.pausePolling = true;
+        const prevCoSnap = JSON.parse(JSON.stringify(co));
+        const prevUserSnap = this.user;
+        const prevLastUpdated = this.data.lastUpdated;
         const clean = String(newCode || '').trim().toUpperCase();
         this.setCompanyCode(co, clean, true);
         this.data.lastUpdated = Date.now();
@@ -3543,14 +3610,6 @@ const state = {
             });
             if (res.ok) {
                 const resJson = await res.json().catch(() => null);
-                if (resJson && resJson.token && this.user && this.user.admin && this.user.role === teacherKey) {
-                    const nextStamp = Number(resJson.pinStamp) || now;
-                    const renewedUser = { ...this.user, pinStamp: nextStamp, authToken: resJson.token };
-                    this.user = Object.freeze(renewedUser);
-                    this.currentUser = this.user;
-                    try { sessionStorage.setItem(this.sessionKey, JSON.stringify(renewedUser)); } catch(e) {}
-                    try { sessionStorage.setItem('marsket_token', resJson.token); } catch(e) {}
-                }
                 if (resJson && resJson.newVersion) {
                     if (Number(resJson.newVersion) === prevVer + 1) {
                         this.data.version = resJson.newVersion;
@@ -3567,6 +3626,18 @@ const state = {
             console.error("Error al actualizar código de empresa en /api/admin/credentials:", e);
         } finally {
             this.pausePolling = false;
+        }
+        if (!ok) {
+            this.data.companies[coId] = prevCoSnap;
+            this.data.lastUpdated = prevLastUpdated;
+            this.user = prevUserSnap;
+            this.currentUser = prevUserSnap;
+            try {
+                if (prevUserSnap && typeof sessionStorage !== 'undefined') {
+                    sessionStorage.setItem(this.sessionKey, JSON.stringify(prevUserSnap));
+                }
+            } catch (e) {}
+            this.saveLocalOnly();
         }
         return ok;
     },
@@ -3644,18 +3715,24 @@ const state = {
 
     async init() {
         let isVipSessionHint = false;
+        let canPreserveOrbitaDraftsHint = false;
+        let savedSession = null;
         try {
-            const preSession = sessionStorage.getItem(this.sessionKey);
-            if (preSession) {
-                const parsedPre = JSON.parse(preSession);
+            savedSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(this.sessionKey) : null;
+            if (savedSession) {
+                const parsedPre = JSON.parse(savedSession);
                 if (parsedPre && parsedPre.isVip) isVipSessionHint = true;
+                const preRole = String(parsedPre?.role || '').toUpperCase();
+                if (parsedPre && parsedPre.admin && parsedPre.exp >= Date.now() && parsedPre.authProof && (preRole.startsWith('COORD') || preRole === 'LEN')) {
+                    canPreserveOrbitaDraftsHint = true;
+                }
             }
         } catch (e) {}
 
         try {
             const saved = isVipSessionHint ? null : localStorage.getItem(this.storageKey);
             const raw = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_STATE));
-            this.data = this.migrate(raw);
+            this.data = this.migrate(raw, { preserveDrafts: canPreserveOrbitaDraftsHint });
             if (!isVipSessionHint) this.saveLocalOnly();
         } catch (err) {
             console.error("Error migrando datos locales:", err);
@@ -3667,7 +3744,6 @@ const state = {
         // Se limpia cualquier sesión residual en localStorage para impedir suplantación offline persistente.
         try { localStorage.removeItem(this.sessionKey); } catch (e) {}
 
-        const savedSession = sessionStorage.getItem(this.sessionKey);
         if (savedSession) {
             try {
                 const sessionUser = JSON.parse(savedSession);
@@ -3716,6 +3792,9 @@ const state = {
                 // Sesión no válida o corrupta al arrancar
                 this.user = null;
                 this.currentUser = null;
+                if (this.data && Array.isArray(this.data.news)) {
+                    this.data.news = this.data.news.filter(n => n && n.status !== 'DRAFT');
+                }
                 try { sessionStorage.removeItem(this.sessionKey); } catch(err) {}
             }
         }
@@ -4033,8 +4112,10 @@ const state = {
     async _enqueueCompanyAtomicSync(queueKey, actionName, buildPayloadFn, onSuccessFn, targetCoId = null) {
         const cid = targetCoId || this.user?.coId;
         if (!cid || this.user?.isVip) return false;
+        const enqueuedEpoch = Number(this._sessionEpoch) || 0;
+        const enqueuedToken = this.getAuthToken(this.user, this.data);
         this._atomicSyncQueues = this._atomicSyncQueues || {};
-        const q = this._atomicSyncQueues[queueKey] || (this._atomicSyncQueues[queueKey] = { running: false, pending: false });
+        const q = this._atomicSyncQueues[queueKey] || (this._atomicSyncQueues[queueKey] = { running: false, pending: false, cancelled: false });
         q.pending = true;
         if (q.running) return true;
         q.running = true;
@@ -4042,20 +4123,24 @@ const state = {
         try {
             while (q.pending) {
                 q.pending = false;
+                if (q.cancelled || (Number(this._sessionEpoch) || 0) !== enqueuedEpoch || !this.user || (!this.user.admin && this.user.coId !== cid)) {
+                    lastOk = false;
+                    break;
+                }
                 const co = this.data?.companies?.[cid];
                 if (!co) break;
                 const payload = buildPayloadFn(co);
-                const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
-                const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
-                if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
-                    const tok = auth.getSessionToken();
-                    if (tok) headers['Authorization'] = `Bearer ${tok}`;
-                }
+                const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': enqueuedToken };
+                if (enqueuedToken) headers['Authorization'] = `Bearer ${enqueuedToken}`;
                 const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({ action: actionName, payload })
                 });
+                if (q.cancelled || (Number(this._sessionEpoch) || 0) !== enqueuedEpoch) {
+                    lastOk = false;
+                    break;
+                }
                 if (res.ok) {
                     const data = await res.json().catch(() => ({}));
                     this.isCloudOnline = true;
@@ -4068,6 +4153,10 @@ const state = {
                     if (!q.pending) this._markUnsyncedDirty(false);
                 } else {
                     lastOk = false;
+                    if ((res.status === 401 || res.status === 403) && (Number(this._sessionEpoch) || 0) === enqueuedEpoch && this.user) {
+                        this.revokeSession('Sesión expirada o revocada por el servidor. Vuelve a iniciar sesión.');
+                        break;
+                    }
                     const errData = await res.json().catch(() => ({}));
                     if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
                         ui.notify(`⚠️ ${errData.message || errData.error || 'No se pudo sincronizar el cambio en servidor.'}`, 'error');
@@ -4079,7 +4168,9 @@ const state = {
             }
         } catch (err) {
             lastOk = false;
-            this._markUnsyncedDirty(true);
+            if ((Number(this._sessionEpoch) || 0) === enqueuedEpoch) {
+                this._markUnsyncedDirty(true);
+            }
             console.warn(`[ACTION] Error de red en ${actionName}:`, err);
         } finally {
             q.running = false;
@@ -4131,7 +4222,12 @@ const state = {
             .filter(it => it && it.code)
             .map(it => ({ code: String(it.code).toUpperCase(), count: Math.max(1, Number(it.ach?.count || it.count || 1)) }));
         if (cleanItems.length === 0) return false;
-        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        let token = this.user?.authToken || '';
+        if (!token) {
+            try {
+                if (typeof sessionStorage !== 'undefined') token = sessionStorage.getItem('marsket_token') || '';
+            } catch (e) {}
+        }
         const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
         if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
             const tok = auth.getSessionToken();
@@ -5340,10 +5436,17 @@ const state = {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timeoutId = controller ? setTimeout(() => controller.abort(), 20000) : null;
 
+        const fetchEpoch = Number(this._sessionEpoch) || 0;
         try {
+            let tokenHdr = this.user?.authToken || '';
+            if (!tokenHdr) {
+                try {
+                    if (typeof sessionStorage !== 'undefined') tokenHdr = sessionStorage.getItem('marsket_token') || '';
+                } catch (e) {}
+            }
             const reqHeaders = { 
                 'Cache-Control': 'no-cache',
-                'X-Marsket-Auth': this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || ''
+                'X-Marsket-Auth': tokenHdr
             };
             if (this.lastETag && !force) {
                 reqHeaders['If-None-Match'] = this.lastETag;
@@ -5373,26 +5476,46 @@ const state = {
                 this.consecutiveNetworkFailures = 0;
                 if(json && json.status !== 'empty') {
                     // Purgado Incondicional por resetEpoch (v1.1.02)
-                    const localEpoch = parseInt(localStorage.getItem('marsket_reset_epoch') || '0', 10);
+                    let localEpoch = 0;
+                    try { localEpoch = parseInt(localStorage.getItem('marsket_reset_epoch') || '0', 10); } catch (e) {}
                     const serverEpoch = json.resetEpoch || 0;
 
                     if (serverEpoch > localEpoch) {
                         console.warn('[SECURITY] Reset Epoch superior detectado. Destruyendo caché huérfana local.');
                         
-                        const savedSession = localStorage.getItem('marsket_session');
-                        const savedRole = localStorage.getItem('marsket_user_role');
-                        const savedV1Session = this.sessionKey ? localStorage.getItem(this.sessionKey) : null;
-                        const savedFocusMode = localStorage.getItem('marsket_focus_mode');
-                        const savedTextZoom = localStorage.getItem('marsket_text_zoom');
-                        
-                        localStorage.clear(); // Purga masiva
-                        
-                        if (savedSession) localStorage.setItem('marsket_session', savedSession);
-                        if (savedRole) localStorage.setItem('marsket_user_role', savedRole);
-                        if (savedV1Session && this.sessionKey) localStorage.setItem(this.sessionKey, savedV1Session);
-                        if (savedFocusMode !== null) localStorage.setItem('marsket_focus_mode', savedFocusMode);
-                        if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
-                        localStorage.setItem('marsket_reset_epoch', serverEpoch.toString());
+                        try {
+                            const savedSession = localStorage.getItem('marsket_session');
+                            const savedRole = localStorage.getItem('marsket_user_role');
+                            const savedV1Session = this.sessionKey ? localStorage.getItem(this.sessionKey) : null;
+                            const savedFocusMode = localStorage.getItem('marsket_focus_mode');
+                            const savedTextZoom = localStorage.getItem('marsket_text_zoom');
+                            const savedPhaseAnns = {};
+                            const savedSeenMedals = {};
+                            for (let i = 0; i < localStorage.length; i++) {
+                                const lk = localStorage.key(i);
+                                if (!lk) continue;
+                                if (lk.startsWith('marsket_seen_phase_ann_')) {
+                                    savedPhaseAnns[lk] = localStorage.getItem(lk);
+                                } else if (lk.startsWith('marsket_seen_medals_')) {
+                                    savedSeenMedals[lk] = localStorage.getItem(lk);
+                                }
+                            }
+                            
+                            localStorage.clear(); // Purga masiva
+                            
+                            if (savedSession) localStorage.setItem('marsket_session', savedSession);
+                            if (savedRole) localStorage.setItem('marsket_user_role', savedRole);
+                            if (savedV1Session && this.sessionKey) localStorage.setItem(this.sessionKey, savedV1Session);
+                            if (savedFocusMode !== null) localStorage.setItem('marsket_focus_mode', savedFocusMode);
+                            if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
+                            Object.keys(savedPhaseAnns).forEach(lk => {
+                                if (savedPhaseAnns[lk] !== null) localStorage.setItem(lk, savedPhaseAnns[lk]);
+                            });
+                            Object.keys(savedSeenMedals).forEach(lk => {
+                                if (savedSeenMedals[lk] !== null) localStorage.setItem(lk, savedSeenMedals[lk]);
+                            });
+                            localStorage.setItem('marsket_reset_epoch', serverEpoch.toString());
+                        } catch (e) {}
                         
                         // Reemplazo destructivo directo tras resetEpoch, preservando migración de sandbox y estructuras
                         this.data = this.migrate(JSON.parse(JSON.stringify(json)));
@@ -5452,6 +5575,10 @@ const state = {
             } else {
                 this.isCloudOnline = false;
                 this.consecutiveNetworkFailures = 0;
+                if ((res.status === 401 || res.status === 403) && this.user && (Number(this._sessionEpoch) || 0) === fetchEpoch) {
+                    this.revokeSession('Sesión expirada o revocada por el servidor. Vuelve a iniciar sesión.');
+                    return false;
+                }
                 console.error(`Error HTTP inesperado en fetchFromCloud (${res.status}):`, res.statusText);
                 if (this.user && typeof navigator !== 'undefined' && navigator.onLine === false) {
                     this.setOfflineContainment(true);
@@ -5807,9 +5934,17 @@ const state = {
         return fullPayload;
     },
 
-    async pushWithBackoff(payload, attempt = 0) {
+    async pushWithBackoff(payload, attempt = 0, expectedEpoch = null, sealedToken = null) {
         const MAX_RETRIES = 3;
-        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        if (expectedEpoch !== null && (Number(this._sessionEpoch) || 0) !== expectedEpoch) {
+            return { ok: false, status: 499, json: async () => ({ error: 'SESSION_CHANGED' }), headers: { get: () => null } };
+        }
+        let token = sealedToken !== null ? sealedToken : (this.user?.authToken || '');
+        if (!token && sealedToken === null) {
+            try {
+                if (typeof sessionStorage !== 'undefined') token = sessionStorage.getItem('marsket_token') || '';
+            } catch (e) {}
+        }
         const headers = {
             'Content-Type': 'application/json',
             'X-Marsket-Auth': token
@@ -5827,20 +5962,31 @@ const state = {
         } finally {
             if (timeoutId) clearTimeout(timeoutId);
         }
+        if (expectedEpoch !== null && (Number(this._sessionEpoch) || 0) !== expectedEpoch) {
+            return { ok: false, status: 499, json: async () => ({ error: 'SESSION_CHANGED' }), headers: { get: () => null } };
+        }
 
         if (res.status === 409 && attempt < MAX_RETRIES) {
             // Backoff exponencial con jitter: t = min(1500, 75 * 2^attempt) + random(0, 150) ms
             const delay = Math.min(1500, 75 * Math.pow(2, attempt)) + Math.floor(Math.random() * 150);
             await new Promise(r => setTimeout(r, delay));
-            
+            if (expectedEpoch !== null && (Number(this._sessionEpoch) || 0) !== expectedEpoch) {
+                return { ok: false, status: 499, json: async () => ({ error: 'SESSION_CHANGED' }), headers: { get: () => null } };
+            }
             // Forzar descarga real sin ETag para reconciliar versión y datos más recientes antes de reintentar
             await this.fetchFromCloud(true);
-            return this.pushWithBackoff(this._buildPushPayload(), attempt + 1);
+            if (expectedEpoch !== null && (Number(this._sessionEpoch) || 0) !== expectedEpoch) {
+                return { ok: false, status: 499, json: async () => ({ error: 'SESSION_CHANGED' }), headers: { get: () => null } };
+            }
+            return this.pushWithBackoff(this._buildPushPayload(), attempt + 1, expectedEpoch, token);
         }
         if ([408, 429, 500, 502, 503, 504].includes(res.status) && attempt < MAX_RETRIES) {
             const delay = Math.min(2000, 150 * Math.pow(2, attempt)) + Math.floor(Math.random() * 200);
             await new Promise(r => setTimeout(r, delay));
-            return this.pushWithBackoff(this._buildPushPayload(), attempt + 1);
+            if (expectedEpoch !== null && (Number(this._sessionEpoch) || 0) !== expectedEpoch) {
+                return { ok: false, status: 499, json: async () => ({ error: 'SESSION_CHANGED' }), headers: { get: () => null } };
+            }
+            return this.pushWithBackoff(this._buildPushPayload(), attempt + 1, expectedEpoch, token);
         }
         return res;
     },
@@ -5970,15 +6116,25 @@ const state = {
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
 
             try {
+                const pushSessionEpoch = Number(this._sessionEpoch) || 0;
+                const sealedPushToken = this.getAuthToken(this.user, this.data);
                 let keepLooping = true;
                 while (keepLooping) {
                     keepLooping = false;
+                    if ((Number(this._sessionEpoch) || 0) !== pushSessionEpoch) {
+                        finalSuccess = false;
+                        break;
+                    }
                     const cycleGen = Number(this._pushGen) || 0;
                     if (this.user && this.user.admin && !this.user.isVip && typeof this.offloadHeavyDataUrlsToMedia === 'function') {
                         await this.offloadHeavyDataUrlsToMedia();
                     }
                     const payload = this._buildPushPayload();
-                    const res = await this.pushWithBackoff(payload);
+                    const res = await this.pushWithBackoff(payload, 0, pushSessionEpoch, sealedPushToken);
+                    if ((Number(this._sessionEpoch) || 0) !== pushSessionEpoch) {
+                        finalSuccess = false;
+                        break;
+                    }
 
                     if (res.ok) {
                         const json = await res.json().catch(() => null);
@@ -6092,7 +6248,9 @@ const state = {
                 finalSuccess = false;
             } finally {
                 this.isSyncing = false;
-                this._activePushPromise = null;
+                if (this._activePushPromise === runPromise) {
+                    this._activePushPromise = null;
+                }
                 try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
             }
 
@@ -6102,8 +6260,9 @@ const state = {
             return finalSuccess;
         };
 
-        this._activePushPromise = runPushCycle();
-        return await this._activePushPromise;
+        const runPromise = runPushCycle();
+        this._activePushPromise = runPromise;
+        return await runPromise;
     },
 
     async saveOrbitaToCloud(scope = 'digital', options = null, isRetry = false) {
@@ -6778,7 +6937,7 @@ const state = {
         return tx;
     },
 
-    updateFlightTest(coId, flightId, patch) {
+    updateFlightTest(coId, flightId, patch, opts = {}) {
         const co = this.data?.companies?.[coId];
         if (!co || !Array.isArray(co.flightTests)) return null;
         const f = co.flightTests.find(x => String(x?.id) === String(flightId));
@@ -6798,12 +6957,16 @@ const state = {
         if ('trigDevPct' in patch) f.trigDevPct = patch.trigDevPct;
         f.updatedAt = now;
         co.updatedAt = now;
-        this.save(coId);
-        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        if (opts && opts.skipPush) {
+            this.saveLocalOnly();
+        } else {
+            this.save(coId);
+            if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        }
         return f;
     },
 
-    deleteFlightTest(coId, flightId) {
+    deleteFlightTest(coId, flightId, opts = {}) {
         const co = this.data?.companies?.[coId];
         if (!co || !Array.isArray(co.flightTests)) return false;
         const idx = co.flightTests.findIndex(x => String(x?.id) === String(flightId));
@@ -6815,8 +6978,12 @@ const state = {
         const fid = String(flightId);
         if (fid && !co.deletedFlightTestIds.includes(fid)) co.deletedFlightTestIds.push(fid);
         co.updatedAt = now;
-        this.save(coId);
-        if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        if (opts && opts.skipPush) {
+            this.saveLocalOnly();
+        } else {
+            this.save(coId);
+            if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
+        }
         return true;
     }
 };

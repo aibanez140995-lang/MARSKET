@@ -85,6 +85,7 @@ Object.assign(ui, {
         
         if (!/^\d{4}$/.test(pin)) return this.notify("El PIN propuesto debe tener exactamente 4 dígitos numéricos.", "warning");
         if (!dept) return this.notify("Debes seleccionar un departamento vinculado.", "warning");
+        if (this.acquireActionLock && !this.acquireActionLock('submit-aux-role-' + (state.user.coId || ''), 1500)) return;
         
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -1139,9 +1140,10 @@ Object.assign(ui, {
         this.render();
     },
 
-    voteMotion(id, vote) {
+    async voteMotion(id, vote) {
         if (!state.user) return;
-        const co = state.data.companies[state.user.coId];
+        const coId = state.user.coId;
+        const co = state.data.companies[coId];
         if (!co) return auth.logout();
         co.votingMotions = co.votingMotions || [];
         
@@ -1151,6 +1153,10 @@ Object.assign(ui, {
         const m = co.votingMotions.find(x => x.id === id);
         if(m) {
             if (m.status === 'CERRADA') return this.notify("Esta votación ya está cerrada.", "warning");
+            if (this.acquireActionLock && !this.acquireActionLock('vote-motion-' + id, 1200)) return;
+            const prevVotes = { ...(m.votes || {}) };
+            const prevUpd = m.updatedAt;
+            const prevCoUpd = co.updatedAt;
             const nowTs = Date.now();
             m.votes = m.votes || {};
             m.votes[state.user.role] = vote;
@@ -1158,11 +1164,29 @@ Object.assign(ui, {
             co.updatedAt = nowTs;
             state.saveLocalOnly();
             this.render();
+            let res = { success: true };
             try {
-                state.executeAction('VOTE_MOTION', { id, vote }).then(res => {
-                    if (!res || !res.success) state.pushToCloud(true);
-                }).catch(() => state.pushToCloud(true));
-            } catch(e) { state.save(); }
+                if (typeof state.executeAction === 'function') {
+                    res = await state.executeAction('VOTE_MOTION', { id, vote });
+                }
+            } catch (e) {
+                res = { success: false, error: e?.message || 'Error de red' };
+            }
+            if (!res || !(res.success || res.ok)) {
+                const coFresh = state.data.companies?.[coId];
+                const mFresh = coFresh?.votingMotions?.find(x => x.id === id);
+                if (mFresh && mFresh.status !== 'CERRADA') {
+                    mFresh.votes = prevVotes;
+                    mFresh.updatedAt = prevUpd;
+                    if (coFresh) coFresh.updatedAt = prevCoUpd;
+                }
+                state.saveLocalOnly();
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo registrar el voto en el servidor.'}`, "error");
+            }
+            state.saveLocalOnly();
+            this.render();
+            this.notify("✅ Voto registrado.", "success");
         }
     },
 
@@ -2318,7 +2342,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    decideMktAction(campId, actId, approved, skipReadCheck = false) {
+    async decideMktAction(campId, actId, approved, skipReadCheck = false) {
         if (approved) {
             const co = state.user?.coId ? state.data?.companies?.[state.user.coId] : null;
             const camp = (co?.marketingCampaigns || []).find(c => String(c.id) === String(campId));
@@ -2327,7 +2351,8 @@ Object.assign(ui, {
             if (!skipReadCheck && typeof this.confirmDocOpenedBeforeAction === 'function') {
                 return this.confirmDocOpenedBeforeAction(docUrl, () => this.decideMktAction(campId, actId, true, true), 'Sí, Aprobar Acción');
             }
-            state.decideMktAction(campId, actId, true);
+            if (this.acquireActionLock && !this.acquireActionLock('decide-mkt-' + campId + '-' + actId, 1500)) return;
+            await state.decideMktAction(campId, actId, true);
         } else {
             this.modalRejectMktAction(campId, actId);
         }
@@ -2382,6 +2407,7 @@ Object.assign(ui, {
             ? this.validateStudentDriveUrl(elUrl ? elUrl.value : '', elUrl, { required: true, label: 'observaciones en Docs' })
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
+        if (this.acquireActionLock && !this.acquireActionLock('reject-mkt-' + campId + '-' + actId, 1500)) return;
         const ok = await state.decideMktAction(campId, actId, false, reason, urlCheck.url);
         if (ok) this.closeModal();
     },

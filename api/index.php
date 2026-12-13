@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.03
+// Versión: v2.1.04
 
 declare(strict_types=1);
 
@@ -743,6 +743,37 @@ function parseMadridDateMsServer(string $isoStr): int {
         return ((int)$dt->getTimestamp()) * 1000;
     } catch (\Throwable $e) {
         return 0;
+    }
+}
+
+function rebuildBitacoraIaUrlsTableServer(PDO $pdo, array $stateData): void {
+    try {
+        $pdo->exec("DELETE FROM bitacora_ia_urls");
+    } catch (\Throwable $e) {
+        return;
+    }
+    $companies = (isset($stateData['companies']) && is_array($stateData['companies'])) ? $stateData['companies'] : [];
+    if (empty($companies)) return;
+    $ins = $pdo->prepare("INSERT OR IGNORE INTO bitacora_ia_urls (company_id, normalized_url, prompt_id, created_at) VALUES (:cid, :u, :pid, :ts)");
+    $fallbackTs = (int)round(microtime(true) * 1000);
+    foreach ($companies as $cid => $co) {
+        if (!is_array($co) || empty($co['aiPrompts']) || !is_array($co['aiPrompts'])) continue;
+        foreach ($co['aiPrompts'] as $p) {
+            if (!is_array($p)) continue;
+            $st = strtoupper(trim((string)($p['status'] ?? 'APROBADO')));
+            if (in_array($st, ['RECHAZADO', 'ARCHIVADO_SUBSANADO'], true)) continue;
+            $rawUrl = (string)($p['bitacoraUrl'] ?? '');
+            $norm = function_exists('normalizeDriveUrlServer') ? normalizeDriveUrlServer($rawUrl) : trim($rawUrl);
+            if ($norm === '') continue;
+            $ts = (int)($p['timestamp'] ?? $p['updatedAt'] ?? $fallbackTs);
+            $pid = (string)($p['id'] ?? ('AI-' . $ts));
+            $ins->execute([
+                ':cid' => (string)$cid,
+                ':u' => $norm,
+                ':pid' => $pid,
+                ':ts' => $ts > 0 ? $ts : $fallbackTs
+            ]);
+        }
     }
 }
 
@@ -4674,6 +4705,39 @@ try {
                     exit;
                 }
                 $nowMs = round(microtime(true) * 1000);
+                // Preservar credenciales maestras vigentes (PINs docentes y authVault de empresas) al restaurar backup nativo
+                if (!empty($currData['config']['teachers']) && is_array($currData['config']['teachers'])) {
+                    if (!isset($bkData['config']) || !is_array($bkData['config'])) $bkData['config'] = [];
+                    if (!isset($bkData['config']['teachers']) || !is_array($bkData['config']['teachers'])) $bkData['config']['teachers'] = [];
+                    foreach ($currData['config']['teachers'] as $tk => $tCurr) {
+                        if (!is_array($tCurr)) continue;
+                        if (isset($bkData['config']['teachers'][$tk]) && is_array($bkData['config']['teachers'][$tk])) {
+                            if (isset($tCurr['pin']) && (string)$tCurr['pin'] !== '') {
+                                $bkData['config']['teachers'][$tk]['pin'] = $tCurr['pin'];
+                            }
+                            if (isset($tCurr['pinUpdatedAt'])) {
+                                $bkData['config']['teachers'][$tk]['pinUpdatedAt'] = max((int)($bkData['config']['teachers'][$tk]['pinUpdatedAt'] ?? 0), (int)$tCurr['pinUpdatedAt']);
+                            }
+                        } else {
+                            $bkData['config']['teachers'][$tk] = $tCurr;
+                        }
+                    }
+                }
+                if (!empty($currData['companies']) && is_array($currData['companies']) && !empty($bkData['companies']) && is_array($bkData['companies'])) {
+                    foreach ($bkData['companies'] as $bCid => &$bCo) {
+                        if (!is_array($bCo)) continue;
+                        $currCoBk = $currData['companies'][$bCid] ?? null;
+                        if (is_array($currCoBk)) {
+                            if (!empty($currCoBk['authVault']) && is_array($currCoBk['authVault'])) {
+                                $bCo['authVault'] = $currCoBk['authVault'];
+                            }
+                            if (isset($currCoBk['authUpdatedAt'])) {
+                                $bCo['authUpdatedAt'] = max((int)($bCo['authUpdatedAt'] ?? 0), (int)$currCoBk['authUpdatedAt']);
+                            }
+                        }
+                    }
+                    unset($bCo);
+                }
                 $newVersion = max((int)($currData['version'] ?? 1), (int)($bkData['version'] ?? 1)) + 1;
                 $newEpoch = max((int)($currData['resetEpoch'] ?? 0), (int)($bkData['resetEpoch'] ?? 0)) + 1;
                 $bkData['version'] = $newVersion;
@@ -4696,6 +4760,7 @@ try {
                         ]);
                     }
                 }
+                rebuildBitacoraIaUrlsTableServer($pdo, $bkData);
                 commitTx($pdo);
                 echo json_encode([
                     'success' => true,
@@ -4767,9 +4832,24 @@ try {
             $isRestoreBackup = $isCoord && (($payload['action'] ?? '') === 'restore_backup');
             if ($isRestoreBackup) {
                 unset($payload['action']);
-                // Preservar credenciales maestras si el backup estaba sanitizado
-                if (!empty($currentState['config']['teachers']) && (empty($payload['config']['teachers']))) {
-                    $payload['config']['teachers'] = $currentState['config']['teachers'];
+                // Preservar credenciales maestras si el backup estaba sanitizado o traía PINs desactualizados
+                if (!empty($currentState['config']['teachers']) && is_array($currentState['config']['teachers'])) {
+                    if (!isset($payload['config']) || !is_array($payload['config'])) $payload['config'] = [];
+                    if (empty($payload['config']['teachers']) || !is_array($payload['config']['teachers'])) {
+                        $payload['config']['teachers'] = $currentState['config']['teachers'];
+                    } else {
+                        foreach ($currentState['config']['teachers'] as $tk => $tCurr) {
+                            if (!is_array($tCurr)) continue;
+                            $incPin = (string)($payload['config']['teachers'][$tk]['pin'] ?? '');
+                            if (!isset($payload['config']['teachers'][$tk]) || !is_array($payload['config']['teachers'][$tk])) {
+                                $payload['config']['teachers'][$tk] = $tCurr;
+                            } elseif ($incPin === '' || $incPin === 'PROTECTED') {
+                                if (isset($tCurr['pin']) && (string)$tCurr['pin'] !== '') {
+                                    $payload['config']['teachers'][$tk]['pin'] = $tCurr['pin'];
+                                }
+                            }
+                        }
+                    }
                 }
                 if (!empty($currentState['companies']) && is_array($currentState['companies']) && !empty($payload['companies']) && is_array($payload['companies'])) {
                     foreach ($payload['companies'] as $bCid => &$bCo) {
@@ -6915,6 +6995,9 @@ try {
                         ':updated_at' => (int)($compData['updatedAt'] ?? $payload['lastUpdated'] ?? $nowMs)
                     ]);
                 }
+            }
+            if ($isRestoreBackup) {
+                rebuildBitacoraIaUrlsTableServer($pdo, $payload);
             }
             commitTx($pdo);
 
@@ -10149,6 +10232,13 @@ try {
                     rollbackQuietly($pdo);
                     http_response_code(403);
                     echo json_encode(['error' => 'UNAUTHORIZED_ROLE', 'message' => 'Solo Coordinación puede validar marcas.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $currBrandSt = strtoupper(trim((string)($co['brandApproval']['status'] ?? '')));
+                if ($currBrandSt !== 'PENDIENTE') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'BRAND_ALREADY_DECIDED', 'message' => 'Esta propuesta de marca ya fue resuelta anteriormente.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $approved = !empty($inner['approved']);
@@ -13566,12 +13656,11 @@ try {
 
             $pdo->exec("DELETE FROM company_state");
             $pdo->exec("DELETE FROM news_views");
-            try {
-                $pdo->exec("DELETE FROM orbita_reads");
-                $pdo->exec("DELETE FROM bitacora_ia_urls");
-                $pdo->exec("DELETE FROM vip_access_log");
-                $pdo->exec("DELETE FROM moderation_alerts");
-            } catch (\Throwable $e) {}
+            foreach (['orbita_reads', 'bitacora_ia_urls', 'vip_access_log', 'moderation_alerts'] as $optTbl) {
+                try {
+                    $pdo->exec("DELETE FROM {$optTbl}");
+                } catch (\Throwable $e) {}
+            }
             commitTx($pdo);
 
             echo json_encode([
@@ -14225,6 +14314,40 @@ try {
                 }
             }
             unset($c);
+            // Purgar también contratos B2B ya cerrados donde TEST fue comprador o vendedor para no dejar rastro en medallas/IGE
+            $currentState['b2bContracts'] = array_values(array_filter($currentState['b2bContracts'], function ($c) use ($targetCid) {
+                if (!is_array($c)) return false;
+                return (string)($c['sellerCoId'] ?? '') !== $targetCid && (string)($c['buyerCoId'] ?? '') !== $targetCid;
+            }));
+        }
+
+        // Purgar noticias propias de TEST en state['news'], tombstones y news_views
+        if (!empty($currentState['news']) && is_array($currentState['news'])) {
+            $removedTestNewsIds = [];
+            $keptTestNews = [];
+            foreach ($currentState['news'] as $nItem) {
+                if (!is_array($nItem)) continue;
+                if ((string)($nItem['coId'] ?? '') === $targetCid) {
+                    $nid = (string)($nItem['id'] ?? '');
+                    if ($nid !== '') $removedTestNewsIds[] = $nid;
+                    continue;
+                }
+                $keptTestNews[] = $nItem;
+            }
+            if (!empty($removedTestNewsIds)) {
+                $currentState['news'] = $keptTestNews;
+                $currentState['deletedNewsIds'] = array_values(array_unique(array_merge(
+                    is_array($currentState['deletedNewsIds'] ?? null) ? array_map('strval', $currentState['deletedNewsIds']) : [],
+                    $removedTestNewsIds
+                )));
+                $currentState['deletedOfficialNewsIds'] = $currentState['deletedNewsIds'];
+                try {
+                    $delNvStmt = $pdo->prepare("DELETE FROM news_views WHERE article_id = :aid");
+                    foreach ($removedTestNewsIds as $aid) {
+                        $delNvStmt->execute([':aid' => $aid]);
+                    }
+                } catch (\Throwable $e) {}
+            }
         }
 
         // 2. Limpiar ofertas B2B, pendingCustom, pressReleases raíz, telemetría y recordHistory de TEST
@@ -14345,6 +14468,7 @@ try {
         $coT['achievementsRadar'] = [];
         unset($coT['cardMetrics'], $coT['launchLicense'], $coT['nameChangeRequest'], $coT['nameChangeStatus']);
         $coT['loginStats'] = ['totalLogins' => 0, 'roles' => new \stdClass()];
+        $coT['authUpdatedAt'] = $now;
         $coT['resetAt'] = $now;
         $coT['updatedAt'] = $now;
         $currentState['companies'][$targetCid] = $coT;

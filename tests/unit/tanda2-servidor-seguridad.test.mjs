@@ -464,7 +464,65 @@ test('T2-09: GENERIC_PATCH restringe cart/bom a COORD y excluye vuelos/notas/led
     assert.equal(merged.companies['CO-T209'].flightTests[0].heightVerifiedMm, 15000);
 });
 
-test.todo('T2-09b [S1-ALTO-13]: mergeData conserva íntegro sItem en flightTests verificados aunque lItem.updatedAt sea mayor');
+test('T2-09b [S1-ALTO-13]: mergeData conserva íntegro sItem en flightTests verificados aunque lItem.updatedAt sea mayor', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    const merged = state.mergeData(
+        {
+            companies: {
+                'CO-T209B': {
+                    id: 'CO-T209B',
+                    flightTests: [{
+                        id: 'FLT-V1',
+                        verified: true,
+                        verifiedAt: 5000,
+                        verifiedBy: 'FYQ',
+                        heightMm: 12000,
+                        heightVerifiedMm: 12000,
+                        costEurV: 80,
+                        costVerifiedEurV: 80,
+                        efficiency: 150,
+                        naHCO3: 10,
+                        vinegar: 100,
+                        videoUrl: 'https://drive.google.com/file/d/srv/view',
+                        updatedAt: 5000
+                    }]
+                }
+            }
+        },
+        {
+            companies: {
+                'CO-T209B': {
+                    id: 'CO-T209B',
+                    flightTests: [{
+                        id: 'FLT-V1',
+                        verified: false,
+                        heightMm: 99999,
+                        costEurV: 10,
+                        efficiency: 9999.9,
+                        naHCO3: 99,
+                        vinegar: 1,
+                        videoUrl: '',
+                        updatedAt: 9999999999
+                    }]
+                }
+            }
+        }
+    );
+    const flt = merged.companies['CO-T209B'].flightTests[0];
+    assert.equal(flt.verified, true);
+    assert.equal(flt.heightMm, 12000);
+    assert.equal(flt.costEurV, 80);
+    assert.equal(flt.efficiency, 150);
+    assert.equal(flt.videoUrl, 'https://drive.google.com/file/d/srv/view');
+
+    const b2bMerged = state.mergeData(
+        { b2bMarket: [{ id: 'OFF-SRV', sellerCoId: 'CO-A', status: 'EN_VENTA', updatedAt: 1000 }] },
+        { b2bMarket: [{ id: 'OFF-SRV', sellerCoId: 'CO-A', status: 'EN_VENTA', updatedAt: 1000 }, { id: 'OFF-GHOST', sellerCoId: 'CO-A', status: 'EN_VENTA', updatedAt: 9999 }] }
+    );
+    assert.equal(b2bMerged.b2bMarket.length, 1);
+    assert.equal(b2bMerged.b2bMarket[0].id, 'OFF-SRV');
+});
 test.todo('T2-09c [S1-MED-08]: GENERIC_PATCH restringe executiveResolutions a $rawRole === CEO con validación de array tipificado');
 
 // ---------------------------------------------------------------------------
@@ -514,9 +572,53 @@ test('T2-10: SQLite purga company_state/bitacora_ia_urls/orbita_reads/moderation
     }
 });
 
-test.todo('T2-10b [S1-ALTO-11]: admin/reset-test-company purga news propias en state/news_views, limpia b2bContracts cerrados y rota authUpdatedAt');
-test.todo('T2-10c [S1-ALTO-11]: admin/reset aísla cada DELETE opcional en try/catch propio para no omitir moderation_alerts');
-test.todo('T2-10d [S1-ALTO-11]: state.isTestCompanyReset prioriza sCo.resetAt mayor sin quedar anulado por lGlobalTime');
+test('T2-10b [S1-ALTO-11]: admin/reset-test-company purga news propias en state/news_views, limpia b2bContracts cerrados y rota authUpdatedAt', () => {
+    const php = read('api/index.php');
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 26000);
+    assert.equal(resetBlock.includes("\$currentState['b2bContracts'] = array_values(array_filter(\$currentState['b2bContracts']"), true);
+    assert.equal(resetBlock.includes("DELETE FROM news_views WHERE article_id = :aid"), true);
+    assert.equal(resetBlock.includes("\$currentState['deletedNewsIds']"), true);
+    assert.equal(resetBlock.includes("\$coT['authUpdatedAt'] = \$now;"), true);
+});
+test('T2-10c [S1-ALTO-11]: admin/reset aísla cada DELETE opcional en try/catch propio para no omitir moderation_alerts', () => {
+    const php = read('api/index.php');
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset')", 16000);
+    assert.equal(resetBlock.includes("foreach (['orbita_reads', 'bitacora_ia_urls', 'vip_access_log', 'moderation_alerts'] as \$optTbl)"), true);
+});
+test('T2-10d [S1-ALTO-11]: state.isTestCompanyReset prioriza sCo.resetAt mayor sin quedar anulado por lGlobalTime', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    const merged = state.mergeData(
+        {
+            lastUpdated: 1000,
+            companies: {
+                sandbox_student: {
+                    id: 'sandbox_student',
+                    isTestCompany: true,
+                    resetAt: 5000,
+                    updatedAt: 5000,
+                    balance: 2400,
+                    flightTests: []
+                }
+            }
+        },
+        {
+            lastUpdated: 9999999,
+            companies: {
+                sandbox_student: {
+                    id: 'sandbox_student',
+                    isTestCompany: true,
+                    resetAt: 1000,
+                    updatedAt: 9999999,
+                    balance: 100,
+                    flightTests: [{ id: 'OLD-FLT', heightMm: 5000 }]
+                }
+            }
+        }
+    );
+    assert.equal(merged.companies.sandbox_student.flightTests.length, 0);
+    assert.equal(merged.companies.sandbox_student.resetAt, 5000);
+});
 
 // ---------------------------------------------------------------------------
 // Regresiones pendientes detectadas en Sesión 1 (se activan en Tanda 8A)
@@ -633,9 +735,73 @@ test('REG-S1-07 [S1-ALTO-09]: getContractDeliverableDeadlineMsServer lee deliver
     assert.equal(revPenBlock.includes("\$cTargetRev['status'] = 'CUMPLIDO';"), true);
     assert.equal(revPenBlock.includes("'REW-TX-' . \$txId"), true);
 });
-test.todo('REG-S1-08 [S1-ALTO-10]: restore_server_backup y restore_backup reconstruyen bitacora_ia_urls y preservan PINs docentes y authVault');
-test.todo('REG-S1-09 [S1-ALTO-12]: auth.logout y revokeSession cancelan colas/timers atómicos pendientes y fetchFromCloud revoca sesión ante 401/403');
-test.todo('REG-S1-10 [S1-ALTO-13]: state.mergeData conserva artículos DRAFT de Órbita. para el rol docente LEN');
+test('REG-S1-08 [S1-ALTO-10]: restore_server_backup y restore_backup reconstruyen bitacora_ia_urls y preservan PINs docentes y authVault', () => {
+    const php = read('api/index.php');
+    assert.equal(php.includes('function rebuildBitacoraIaUrlsTableServer(PDO $pdo, array $stateData): void'), true);
+    const srvBk = extractBlock(php, "if (\$action === 'restore_server_backup')", 6500);
+    assert.equal(srvBk.includes('rebuildBitacoraIaUrlsTableServer($pdo, $bkData);'), true);
+    assert.equal(srvBk.includes("\$currData['config']['teachers']"), true);
+    assert.equal(srvBk.includes("\$currCoBk['authVault']"), true);
+    const stateBk = extractBlock(php, 'if ($isRestoreBackup) {', 3000);
+    assert.equal(stateBk.includes("\$incPin === '' || \$incPin === 'PROTECTED'"), true);
+    const commitBk = extractBlock(php, 'if ($isRestoreBackup) {\n                rebuildBitacoraIaUrlsTableServer', 400);
+    assert.equal(commitBk.includes('rebuildBitacoraIaUrlsTableServer($pdo, $payload);'), true);
+});
+test('REG-S1-09 [S1-ALTO-12 y S1-MED-13]: auth.logout y revokeSession cancelan colas/timers atómicos pendientes, fetchFromCloud revoca sesión ante 401/403 y credenciales hacen rollback', async () => {
+    const ctx = createMarsketContext();
+    const { state, auth } = ctx;
+    state.user = { role: 'CEO', coId: 'CO-A', authToken: 'TOK-A' };
+    state._atomicSyncQueues = { cart: { running: true, pending: true } };
+    const prevEpoch = Number(state._sessionEpoch) || 0;
+    auth.logout();
+    assert.equal(Number(state._sessionEpoch) > prevEpoch, true);
+    assert.equal(Object.keys(state._atomicSyncQueues).length, 0);
+
+    state.data = {
+        version: 10,
+        lastUpdated: 100,
+        config: { updatedAt: 100, teachers: { FYQ: { name: 'FyQ', pin: '0101', admin: true } } },
+        companies: { 'CO-A': { id: 'CO-A', name: 'A', authVault: { roles: { CEO: '1234' }, code: 'A-101' }, roles: { CEO: 'PROTECTED' } } }
+    };
+    state.user = { role: 'COORD_ALEX', admin: true, authToken: 'TOK-COORD' };
+    const origFetch = ctx.fetch;
+    ctx.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });
+    try {
+        const okPin = await state.updateTeacherPin('FYQ', '9999');
+        assert.equal(okPin, false);
+        assert.equal(state.data.config.teachers.FYQ.pin, '0101');
+        const okCoPin = await state.updatePin('CO-A', 'CEO', '8888');
+        assert.equal(okCoPin, false);
+        assert.equal(state.getRolePin(state.data.companies['CO-A'], 'CEO'), '1234');
+    } finally {
+        ctx.fetch = origFetch;
+    }
+
+    const stateJs = read('js/state.js');
+    assert.equal(stateJs.includes("this.revokeSession('Sesión expirada o revocada por el servidor"), true);
+    const updPinBlock = extractBlock(stateJs, 'async updatePin(coId, role, newPin', 4500);
+    assert.equal(updPinBlock.includes('teacherKey'), false);
+    const updCoCodeBlock = extractBlock(stateJs, 'async updateCompanyCode(coId, newCode)', 3500);
+    assert.equal(updCoCodeBlock.includes('teacherKey'), false);
+    assert.equal(stateJs.includes("lk.startsWith('marsket_seen_medals_')"), true);
+});
+test('REG-S1-10 [S1-ALTO-13]: state.mergeData conserva artículos DRAFT de Órbita. para el rol docente LEN', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    state.user = { role: 'LEN', admin: true };
+    const merged = state.mergeData(
+        { news: [{ id: 'N-PUB', title: 'Pub', body: 'B', status: 'PUBLISHED', updatedAt: 1000 }] },
+        { news: [{ id: 'N-DRAFT', title: 'Draft', body: 'B', status: 'DRAFT', updatedAt: 2000 }] }
+    );
+    assert.equal(merged.news.some(n => n.id === 'N-DRAFT' && n.status === 'DRAFT'), true);
+
+    state.user = { role: 'FYQ', admin: true };
+    const mergedFyq = state.mergeData(
+        { news: [{ id: 'N-PUB', title: 'Pub', body: 'B', status: 'PUBLISHED', updatedAt: 1000 }] },
+        { news: [{ id: 'N-DRAFT', title: 'Draft', body: 'B', status: 'DRAFT', updatedAt: 2000 }] }
+    );
+    assert.equal(mergedFyq.news.some(n => n.id === 'N-DRAFT'), false);
+});
 test('REG-S1-11 [S1-ALTO-14]: endpoints PHP normalizan json_decode escalar con is_array y el catch global no filtra $e->getMessage()', () => {
     const php = read('api/index.php');
     assert.equal(php.includes('function decodeJsonArray($raw): array'), true);

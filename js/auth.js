@@ -107,12 +107,15 @@ const auth = (function() {
             }
         } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {
             if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = true;
-            state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+            const prevLocalCo = state.data?.companies?.[userObj.coId];
+            if (!prevLocalCo) {
+                state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+            }
             state.lastETag = null;
             state.lastCompanyETag = null;
             await Promise.race([
                 state.fetchFromCloud(true).catch(() => {}),
-                new Promise(r => setTimeout(r, 5000))
+                new Promise(r => setTimeout(r, 15000))
             ]);
         }
 
@@ -695,11 +698,15 @@ const auth = (function() {
             _verifiedCoId = null;
             _serverCompanyMeta = null;
             if (typeof state !== 'undefined') {
-                clearTimeout(state.syncTimer);
+                if (typeof state.cancelPendingSyncQueues === 'function') {
+                    state.cancelPendingSyncQueues();
+                } else {
+                    clearTimeout(state.syncTimer);
+                    state._pushDirty = false;
+                }
                 state.lastETag = null;
                 state.lastCompanyETag = null;
                 state.lastCompanyVersion = 0;
-                state._pushDirty = false;
                 state._adminCredentialsFetched = false;
                 if (typeof state.setOfflineContainment === 'function') {
                     state.setOfflineContainment(false);

@@ -66,7 +66,7 @@ Object.assign(ui, {
                     🛒 Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)
                 </button>` : ''}
             </div>
-            <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > freeBalMkt && freeBalMkt > 0) ? '' : 'hidden '}w-full text-[11px] font-sans text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">
+            <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > 0 && cartTotalEurV > freeBalMkt) ? '' : 'hidden '}w-full text-[11px] font-sans text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">
                 ⚠️ Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.
             </div>
         </div>` : '';
@@ -433,7 +433,7 @@ Object.assign(ui, {
         const overBar = document.getElementById('market-cart-over-budget');
         if (overBar && state.getFreeVirtualBalance) {
             const fb = state.getFreeVirtualBalance(co);
-            const showOver = fb > 0 && cartTotal > fb;
+            const showOver = cartTotal > 0 && cartTotal > fb;
             overBar.classList.toggle('hidden', !showOver);
             if (showOver) overBar.textContent = `⚠️ Tu carrito (${cartTotal.toFixed(2)} €v) supera el Saldo Libre Real (${fb.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.`;
         }
@@ -501,7 +501,7 @@ Object.assign(ui, {
         const overBar = document.getElementById('market-cart-over-budget');
         if (overBar && state.getFreeVirtualBalance) {
             const fb = state.getFreeVirtualBalance(co);
-            const showOver = fb > 0 && newTotal > fb;
+            const showOver = newTotal > 0 && newTotal > fb;
             overBar.classList.toggle('hidden', !showOver);
             if (showOver) overBar.textContent = `⚠️ Tu carrito (${newTotal.toFixed(2)} €v) supera el Saldo Libre Real (${fb.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.`;
         }
@@ -577,7 +577,7 @@ Object.assign(ui, {
             const overBar = document.getElementById('market-cart-over-budget');
             if (overBar && state.getFreeVirtualBalance) {
                 const fb = state.getFreeVirtualBalance(co);
-                const showOver = fb > 0 && newTotal > fb;
+                const showOver = newTotal > 0 && newTotal > fb;
                 overBar.classList.toggle('hidden', !showOver);
                 if (showOver) overBar.textContent = `⚠️ Tu carrito (${newTotal.toFixed(2)} €v) supera el Saldo Libre Real (${fb.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.`;
             }

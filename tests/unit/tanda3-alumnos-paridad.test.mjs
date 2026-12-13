@@ -67,7 +67,15 @@ test('T3-01: Corte Brent 72h (L/X/V 08:00 Europe/Madrid) congela precio vigente 
 });
 
 test.todo('T3-01b [S2-MED-06]: gamification.getNextBrentSessionLabel calcula próximo corte L/X/V 08:00 en Europe/Madrid sin desfase DST de 86400000 ms ni huso local');
-test.todo('T3-01c [S2-MED-07]: ui.modalCheckout solo bloquea por límite de 2 pedidos B2C pendientes cuando Brent está activo y priceLockUntil > Date.now()');
+test('T3-01c [S2-MED-07]: ui.modalCheckout solo bloquea por límite de 2 pedidos B2C pendientes cuando Brent está activo y priceLockUntil > Date.now()', () => {
+    const finJs = read('js/ui-empresa-finance.js');
+    assert.equal(finJs.includes('const isBrentActiveCart = Boolean(brentInfoCart && brentInfoCart.active);'), true);
+    assert.equal(finJs.includes('Number(o.priceLockUntil || 0) > nowCartMs'), true);
+    const mktJs = read('js/ui-empresa-market.js');
+    assert.equal(mktJs.includes('fb > 0 &&'), false);
+    assert.equal(mktJs.includes('freeBalMkt > 0'), false);
+    assert.equal(finJs.includes("state.executeB2BAction('CLAIM_B2B_OFFER'"), true);
+});
 
 // ---------------------------------------------------------------------------
 // T3-02: Ventanas de contratos (config.contractWindows) y prórroga individual atómica
@@ -468,7 +476,23 @@ test('REG-S2-01 [S2-CRIT-01]: escape seguro de literales JS en onclick (o data-*
     const studentBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 32000);
     assert.equal(studentBlock.includes('isValidEntityIdServer('), true);
 });
-test.todo('REG-S2-02 [S2-ALTO-01]: ui.viewDossier renderiza sin TypeError para docentes cuando companies[0] es sandbox_master (TEST) o al cambiar #dossier-class-select');
+test('REG-S2-02 [S2-ALTO-01]: ui.viewDossier renderiza sin TypeError para docentes cuando companies[0] es sandbox_master (TEST) o al cambiar #dossier-class-select', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'FYQ', admin: true };
+    state.data = {
+        ...state.data,
+        companies: {
+            sandbox_master: { id: 'sandbox_master', name: 'TEST-0000', classGroup: 'TEST', isTestCompany: true, grades: {}, deliverables: {}, contracts: {}, orders: [], ledger: [], flightTests: [] },
+            co_a: { id: 'co_a', name: 'Astra', classGroup: 'A', grades: {}, deliverables: {}, contracts: {}, orders: [], ledger: [], flightTests: [] }
+        }
+    };
+    ui.dossierSelectedCo = '';
+    ui.currentClassFilter = 'ALL';
+    const el = { innerHTML: '', appendChild() {} };
+    assert.doesNotThrow(() => ui.viewDossier(el));
+    assert.equal(ui.dossierSelectedCo, 'co_a');
+});
 test('REG-S2-03 [S2-ALTO-03]: excedentes RECHAZADO_FINANZAS permiten re-edición (total o parcial sin atrapar unidades sobrantes) y devolución a stock, y B2B_BUY_REQUEST admite partición de lotes con await/rollback', () => {
     const php = read('api/index.php');
     const splitBlock = extractBlock(php, "} elseif (\$action === 'SPLIT_ORDER_ITEM') {", 3500);
@@ -486,7 +510,42 @@ test('REG-S2-03 [S2-ALTO-03]: excedentes RECHAZADO_FINANZAS permiten re-edición
     const techJs = read('js/ui-empresa-tech.js');
     assert.equal(techJs.includes("state.executeB2BAction('CANCEL_REJECTED_B2B_OFFER'"), true);
 });
-test.todo('REG-S2-04 [S2-ALTO-04]: submitFlightTest, saveEditedFlightTest, deleteFlightTest, saveFlightVideo y voteMotion esperan confirmación del servidor y hacen rollback ante fallo o 409');
+test('REG-S2-04 [S2-ALTO-04 y S2-MED-09]: submitFlightTest, saveEditedFlightTest, deleteFlightTest, saveFlightVideo y voteMotion esperan confirmación del servidor y hacen rollback ante fallo o 409', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    const notifications = [];
+    ui.notify = (msg, type) => notifications.push({ msg, type });
+    ui.render = () => {};
+    state.user = { role: 'TECNICO', coId: 'CO-FT' };
+    state.data = {
+        companies: {
+            'CO-FT': {
+                id: 'CO-FT',
+                flightTests: [{ id: 'F-1', bottle: 'V1', naHCO3: 5, vinegar: 50, costEurV: 10, heightMm: 5000, efficiency: 500, videoUrl: '' }],
+                votingMotions: [{ id: 'M-1', status: 'ABIERTA', votes: { CEO: 'A_FAVOR' } }],
+                orders: []
+            }
+        }
+    };
+    state.pushToCloud = async () => false;
+    state.executeAction = async () => ({ success: false, status: 409, error: 'MOTION_CLOSED' });
+
+    await ui.saveFlightVideo('F-1');
+    const techJs = read('js/ui-empresa-tech.js');
+    assert.equal(techJs.includes('async submitFlightTest()'), true);
+    assert.equal(techJs.includes('async saveEditedFlightTest(flightId)'), true);
+    assert.equal(techJs.includes('async saveFlightVideo(flightId)'), true);
+    assert.equal(techJs.includes('const doDelete = async () =>'), true);
+
+    await ui.voteMotion('M-1', 'EN_CONTRA');
+    assert.equal(state.data.companies['CO-FT'].votingMotions[0].votes.TECNICO, undefined);
+    assert.equal(notifications.some(n => n.type === 'error'), true);
+
+    const empCoreJs = read('js/ui-empresa-core.js');
+    assert.equal(empCoreJs.includes('finally {\n            if (submitBtn)'), true);
+    const uiCoreJs = read('js/ui-core.js');
+    assert.equal(uiCoreJs.includes("ui.closeDrawer(); ui.approveDeliverableByCEO("), true);
+});
 test('REG-S2-05 [S2-ALTO-05]: confirmBuyB2B usa prefijo/acción atómica que impide colisión de id secuencial con CREATE_B2C_ORDER', () => {
     const php = read('api/index.php');
     const reqB2bBlock = extractBlock(php, "} elseif (\$action === 'REQUEST_B2B_PURCHASE') {", 8000);
@@ -520,4 +579,15 @@ test('REG-S2-08 [S2-MED-08]: modalLaunchLicense/submitLaunchLicense (DOC_14) y m
     assert.equal(govJs.includes('const freeBalStat = typeof state.getFreeVirtualBalance === \'function\' ? state.getFreeVirtualBalance(co)'), true);
 });
 test.todo('REG-S2-09 [S2-MED-14]: ui.resolveNotificationTarget lee notif.target || notif.action para dirigir avisos de recepción parcial de Finanzas a finance');
-test.todo('REG-S2-10 [S2-MED-15]: la guardia controllerchange del Service Worker en index.html comprueba los IDs reales de login (login-company-code, login-role, teacher-master-code-input) y state.pin.length');
+test('REG-S2-10 [S2-MED-15 y S2-MED-16]: guardia controllerchange del Service Worker usa IDs reales de login y seedInitialState en api/db.php alinea los 24 entregables', () => {
+    const html = read('index.html');
+    assert.equal(html.includes("'login-company-code', 'login-role', 'teacher-master-code-input'"), true);
+    assert.equal(html.includes('state.pin.length > 0'), true);
+
+    const dbPhp = read('api/db.php');
+    assert.equal(dbPhp.includes('oralPresentation'), false);
+    assert.equal(dbPhp.includes('writtenEssays'), false);
+    for (const k of ['hoja_taller_fyq', 'flightDiary_f2', 'flightDiary_f3', 'lenPressRelease', 'lenAd', 'lenReportage', 'lenNews']) {
+        assert.equal(dbPhp.includes(`'${k}' =>`), true, `api/db.php debe incluir ${k}`);
+    }
+});

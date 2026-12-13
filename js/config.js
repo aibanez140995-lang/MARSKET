@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.03) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.04) ---
 
-const APP_VERSION = "2.1.03";
+const APP_VERSION = "2.1.04";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1572,6 +1572,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.04",
+      date: "2026-12-13",
+      title: "Bloque 8.4 — Sesiones, Colas, Backups, Resets, Credenciales y Catálogo/I+D",
+      highlights: [
+        { type: "SESIONES & BACKUPS", text: "Aislamiento estricto de colas y reintentos pushWithBackoff por época de sesión y token sellado, cierre ante 401/403, preservación de borradores DRAFT para Lengua, reconstrucción de bitacora_ia_urls y PINs/authVault al restaurar backups, y limpieza total de TEST en resets." },
+        { type: "FLUJOS & ROLLBACKS", text: "Eliminados los falsos éxitos sin confirmación ni rollback en Banco de Pruebas de Vuelo, votaciones (voteMotion), entregas de rol/CEO, credenciales, flags de gamificación y edición de Órbita.; corregido crash de viewDossier docente y guardia anti-recarga del Service Worker." },
+        { type: "CATÁLOGO, I+D & BRENT", text: "Aprobaciones de I+D con recreatedAt para evitar borrados por tombstone, guardado de precios sin carreras onchange/onclick, bloqueo Brent 2 pedidos alineado con el servidor, plazos iniciales sincronizados con los 24 entregables y locks anti-doble clic en acciones docentes." }
+      ]
+    },
     {
       version: "2.1.03",
       date: "2026-12-13",

@@ -963,8 +963,15 @@ Object.assign(ui, {
             </div>`;
         });
         const freeBalCart = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-        const pendingB2CCount = (co.orders || []).filter(o => o && o.type === 'B2C_ORDER' && o.status === 'PENDIENTE_FINANZAS').length;
-        const maxPendingB2CReached = pendingB2CCount >= 2;
+        const brentInfoCart = (typeof gamification !== 'undefined' && gamification.getBrentInfo)
+            ? gamification.getBrentInfo(state.data?.config, co, co.id)
+            : { active: false };
+        const isBrentActiveCart = Boolean(brentInfoCart && brentInfoCart.active);
+        const nowCartMs = Date.now();
+        const pendingB2CCount = isBrentActiveCart
+            ? (co.orders || []).filter(o => o && o.type === 'B2C_ORDER' && o.status === 'PENDIENTE_FINANZAS' && Number(o.priceLockUntil || 0) > nowCartMs).length
+            : 0;
+        const maxPendingB2CReached = isBrentActiveCart && pendingB2CCount >= 2;
         html += `</div>
         <div class="bg-slate-900 p-3 mb-4 border border-mars-cyan space-y-1.5">
             <div class="flex justify-between items-center">
@@ -1289,16 +1296,24 @@ Object.assign(ui, {
 
         const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
         if (ok === false) {
-            Object.assign(offer, prevOffer);
-            if (ordItem && prevOrdItem) {
-                ordItem.b2bStatus = prevOrdItem.b2bStatus;
+            const coFresh = state.data.companies?.[state.user.coId];
+            const offerFresh = (state.data.b2bMarket || []).find(o => o.id === offerId && o.sellerCoId === state.user.coId);
+            if (offerFresh) Object.assign(offerFresh, prevOffer);
+            if (coFresh && coFresh.orders && offer.sourceOrderKey) {
                 const dashPos = String(offer.sourceOrderKey).lastIndexOf('-');
                 const ordId = dashPos >= 0 ? String(offer.sourceOrderKey).slice(0, dashPos) : String(offer.sourceOrderKey);
-                const ord = co.orders.find(o => String(o.id) === ordId);
-                if (ord) ord.updatedAt = prevOrdItem.ordUpdatedAt;
+                const itemIdx = dashPos >= 0 ? String(offer.sourceOrderKey).slice(dashPos + 1) : '';
+                const ordFresh = coFresh.orders.find(o => String(o.id) === ordId);
+                const ordItemFresh = (ordFresh && ordFresh.items && ordFresh.items[Number(itemIdx)]) ? ordFresh.items[Number(itemIdx)] : null;
+                if (ordItemFresh && prevOrdItem) {
+                    ordItemFresh.b2bStatus = prevOrdItem.b2bStatus;
+                    ordFresh.updatedAt = prevOrdItem.ordUpdatedAt;
+                }
             }
-            co.updatedAt = prevCoUpdatedAt;
+            if (coFresh) coFresh.updatedAt = prevCoUpdatedAt;
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
             state.saveLocalOnly();
+            this.render();
             return this.notify("❌ No se pudo sincronizar la operación B2B con el servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
         }
 
@@ -1429,15 +1444,26 @@ Object.assign(ui, {
 
         const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
         if (ok === false) {
-            Object.assign(offer, prevOffer);
-            if (ordItem && prevOrdItem) {
-                ordItem.b2bStatus = prevOrdItem.b2bStatus;
-                ordItem.b2bRejectReason = prevOrdItem.b2bRejectReason;
-                ordItem.b2bSuggestedPrice = prevOrdItem.b2bSuggestedPrice;
-                if (ordRef) ordRef.updatedAt = prevOrdItem.ordUpdatedAt;
+            const coFresh = state.data.companies?.[state.user.coId];
+            const offerFresh = (state.data.b2bMarket || []).find(o => o.id === offerId && o.sellerCoId === state.user.coId);
+            if (offerFresh) Object.assign(offerFresh, prevOffer);
+            if (coFresh && coFresh.orders && offer.sourceOrderKey) {
+                const dashPos = String(offer.sourceOrderKey).lastIndexOf('-');
+                const ordId = dashPos >= 0 ? String(offer.sourceOrderKey).slice(0, dashPos) : String(offer.sourceOrderKey);
+                const itemIdx = dashPos >= 0 ? String(offer.sourceOrderKey).slice(dashPos + 1) : '';
+                const ordFresh = coFresh.orders.find(o => String(o.id) === ordId);
+                const ordItemFresh = (ordFresh && ordFresh.items && ordFresh.items[Number(itemIdx)]) ? ordFresh.items[Number(itemIdx)] : null;
+                if (ordItemFresh && prevOrdItem) {
+                    ordItemFresh.b2bStatus = prevOrdItem.b2bStatus;
+                    ordItemFresh.b2bRejectReason = prevOrdItem.b2bRejectReason;
+                    ordItemFresh.b2bSuggestedPrice = prevOrdItem.b2bSuggestedPrice;
+                    ordFresh.updatedAt = prevOrdItem.ordUpdatedAt;
+                }
             }
-            co.updatedAt = prevCoUpdatedAt;
+            if (coFresh) coFresh.updatedAt = prevCoUpdatedAt;
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
             state.saveLocalOnly();
+            this.render();
             return this.notify("❌ No se pudo sincronizar la devolución B2B con el servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
         }
 
@@ -2280,11 +2306,16 @@ Object.assign(ui, {
         const offerId = order.offerId;
         const offer = (state.data.b2bMarket || []).find(o => o.id === offerId);
 
-        // Comprobación previa en cliente de que la pieza sigue en venta en el mercado
+        // Si la oferta ya no está EN_VENTA en el estado local, ejecutar CLAIM_B2B_OFFER para que el servidor cierre la orden en CANCELADO_OTRA_EMPRESA
         if (!offer || offer.status !== 'EN_VENTA') {
-            try { await state.fetchFromCloud(true); } catch (_) {}
+            if (this.acquireActionLock && !this.acquireActionLock('fin-b2bbuy-' + orderId, 1500)) return;
+            if (typeof state.executeB2BAction === 'function') {
+                await state.executeB2BAction('CLAIM_B2B_OFFER', { orderId: order.id }).catch(() => {});
+            } else {
+                try { await state.fetchFromCloud(true); } catch (_) {}
+            }
             this.render();
-            return this.notify("⚠️ Demasiado tarde: Otra empresa ha autorizado la compra antes y la pieza ya no está disponible.", "error");
+            return this.notify("⚠️ Demasiado tarde: Otra empresa ha autorizado la compra antes y la pieza ya no está disponible. Solicitud cerrada automáticamente.", "error");
         }
 
         const price = Number(offer.price) || 0;

@@ -303,7 +303,49 @@ test('REG-S3-03 [S3-ALTO-01]: SETTLE_CONTRACT y VERIFY_FLIGHT en evidencias qued
     assert.equal(evalJs.includes('Solo lectura · Liq. Coord.'), true);
     assert.equal(evalJs.includes('const canVerifyEv ='), true);
 });
-test.todo('REG-S3-04 [S3-ALTO-02]: resolveAuxRoleRequest y promptRegenerateAllStartupsPins comprueban retorno booleano de state.updatePin/updateCompanyPins con lock y rollback ante error');
+test('REG-S3-04 [S3-ALTO-02, S3-MED-04 y S3-MED-07]: resolveAuxRoleRequest, credenciales, featureFlags y getCompanyGrossOperatingCosts con rollback y tombstones', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    const notifications = [];
+    ui.notify = (msg, type) => notifications.push({ msg, type });
+    ui.render = () => {};
+    state.user = { role: 'COORD_MARIO', admin: true, isCoordinator: true };
+    state.data = {
+        config: { featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off' } },
+        companies: {
+            'CO-A': {
+                id: 'CO-A',
+                name: 'Astra',
+                auxRoleDept: null,
+                auxRoleRequest: { status: 'PENDIENTE', dept: 'FINANZAS', pin: '4321' },
+                notifications: [],
+                initialBalance: 2400,
+                deletedLedgerTxIds: ['TX-DEL'],
+                ledger: [
+                    { id: 'TX-DEL', delta: -500, concept: 'Borrado' },
+                    { id: 'TX-OK', delta: -100, concept: 'Gasto real' },
+                    { id: 'TX-OK', delta: -100, concept: 'Duplicado' }
+                ]
+            }
+        }
+    };
+    assert.equal(state.getCompanyGrossOperatingCosts(state.data.companies['CO-A']), 100);
+
+    state.updatePin = async () => false;
+    await ui.resolveAuxRoleRequest('CO-A', true);
+    assert.equal(state.data.companies['CO-A'].auxRoleRequest.status, 'PENDIENTE');
+    assert.equal(state.data.companies['CO-A'].notifications.length, 0);
+    assert.equal(notifications.some(n => n.type === 'error'), true);
+
+    state.saveFeatureFlags = async () => ({ ok: false, error: 'NETWORK' });
+    await ui.setFeatureFlag('medals', 'all');
+    assert.equal(state.data.config.featureFlags.medals, 'off');
+
+    const mgmtJs = read('js/ui-docente-management.js');
+    assert.equal(mgmtJs.includes('pendiente de sincronización'), false);
+    const orbitaJs = read('js/ui-orbita.js');
+    assert.equal(orbitaJs.includes('if (wasDraft && nextStatus === \'PUBLISHED\')'), true);
+});
 test('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si falla pushToCloud/credentials, y deleteStartup libera ofertas EN_ADUANA cuando la empresa borrada era buyerCoId', () => {
     const php = read('api/index.php');
     const credIdx = php.indexOf("if (\$endpoint === 'admin/credentials')");
@@ -345,7 +387,26 @@ test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_RE
     assert.equal(retPrBlock.includes('co.pressReleases[phaseKey] = prevPrSnap;'), true);
 });
 test.todo('REG-S3-08 [S3-ALTO-06]: _persistPrintStudio encola ediciones por id sin sobrescribir cambios en < 350 ms y pospone notificaciones ✅ hasta confirmar /api/orbita/save');
-test.todo('REG-S3-09 [S3-ALTO-07]: teacherValidate añade recreatedAt en CUST-${pid}, verifica pushToCloud(false) en catálogo/I+D y saveCatalogPrice no compite con updateCatalogPrice');
+test('REG-S3-09 [S3-ALTO-07 y S3-MED-14]: teacherValidate añade recreatedAt en CUST-${pid}, verifica pushToCloud(false) en catálogo/I+D, saveCatalogPrice no compite con onchange y COORDINATOR_DECIDE_BRAND exige PENDIENTE', () => {
+    const mgmtJs = read('js/ui-docente-management.js');
+    assert.equal(mgmtJs.includes('recreatedAt: nowVal'), true);
+    assert.equal(mgmtJs.includes('const coId = req.company || req.coId;'), true);
+    assert.equal(mgmtJs.includes('onchange="ui.updateCatalogPrice'), false);
+    assert.equal(mgmtJs.includes('async addCatalogItem()'), true);
+    assert.equal(mgmtJs.includes('async teacherValidate(pid, ok)'), true);
+    assert.equal(mgmtJs.includes("acquireActionLock('exec-dividends'"), true);
+    assert.equal(mgmtJs.includes("acquireActionLock('brand-decide-'"), true);
+
+    const evalJs = read('js/ui-docente-eval.js');
+    assert.equal(evalJs.includes('_savingRubricGrader'), true);
+    assert.equal(evalJs.includes("acquireActionLock('save-rubric-editor'"), true);
+
+    const php = read('api/index.php');
+    const bIdx = php.indexOf("case 'COORDINATOR_DECIDE_BRAND':");
+    assert.notEqual(bIdx, -1);
+    const brandBlock = php.slice(bIdx, bIdx + 800);
+    assert.equal(brandBlock.includes("'BRAND_ALREADY_DECIDED'"), true);
+});
 test('REG-S3-10 [S3-ALTO-08]: approveMktActionByCoordinator elimina mutación optimista de respaldo y notifica error si falla GRADE_MKT_ACTION', async () => {
     const ctx = createMarsketContext();
     const { state, ui } = ctx;

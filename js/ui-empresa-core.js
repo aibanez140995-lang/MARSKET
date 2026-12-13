@@ -331,7 +331,7 @@ Object.assign(ui, {
             coId = this.dossierSelectedCo || Object.keys(state.data.companies)[0];
         }
         
-        const co = state.data.companies[coId];
+        let co = state.data.companies[coId];
         if (!state.user.admin && !co) return auth.logout();
         if (state.user.admin && !co) {
             el.innerHTML = `<div class="p-6 text-center text-xs text-slate-300">No hay startups registradas.</div>`;
@@ -2433,12 +2433,22 @@ Object.assign(ui, {
         }
         const btn = document.getElementById('btn-ceo-resubmit-doc');
         if (btn && btn.disabled) return;
+        const prevBtnText = btn ? btn.innerText : '';
         if (btn) {
             btn.disabled = true;
             btn.innerText = '⏳ Reenviando...';
         }
-        this.closeModal();
-        await state.resubmitDeliverableByCEO(docKey, url);
+        try {
+            const ok = await state.resubmitDeliverableByCEO(docKey, url);
+            if (ok) {
+                this.closeModal();
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = prevBtnText || 'Reenviar al Docente';
+            }
+        }
     },
 
     modalSubmitRoleDeliverable(docKey) {
@@ -2641,10 +2651,12 @@ Object.assign(ui, {
         }
         const submitBtn = document.getElementById('btn-submit-role-deliverable');
         if (submitBtn && submitBtn.disabled) return;
+        const prevSubmitText = submitBtn ? submitBtn.innerText : '';
         if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.innerText = '⏳ Enviando...';
         }
+        try {
 
         // Si es Hoja de Taller (DOC_10)
         if (docKey === 'hoja_taller_fyq') {
@@ -2773,12 +2785,18 @@ Object.assign(ui, {
         ui.closeModal();
         this.notify(isCEO ? "✅ Entregable visado y remitido al Claustro Docente." : "✅ Entregable transmitido al CEO para su visado formal.", "success");
         this.render();
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = prevSubmitText || 'Enviar';
+            }
+        }
     },
 
     async approveSpecialItemByCEO(reqId, skipReadCheck = false) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const coId = state.user.coId;
-        const co = state.data.companies[coId];
+        let co = state.data.companies[coId];
         if (!co || !co.specialItemRequests) return;
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
@@ -2821,10 +2839,16 @@ Object.assign(ui, {
         state.save(coId);
         const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
         if (synced === false) {
-            Object.assign(req, prevReqSnap);
-            if (prevCustomSnap) state.data.pendingCustom[existingIdx] = prevCustomSnap;
-            else if (existingIdx < 0) state.data.pendingCustom = state.data.pendingCustom.filter(p => p.id !== req.id);
+            const coFresh = state.data.companies?.[coId];
+            const reqFresh = coFresh?.specialItemRequests?.find(r => r.id === reqId);
+            if (reqFresh) Object.assign(reqFresh, prevReqSnap);
+            const curCustIdx = (state.data.pendingCustom || []).findIndex(p => p.id === req.id);
+            if (prevCustomSnap && curCustIdx >= 0) state.data.pendingCustom[curCustIdx] = prevCustomSnap;
+            else if (prevCustomSnap && curCustIdx < 0) state.data.pendingCustom.push(prevCustomSnap);
+            else if (!prevCustomSnap && curCustIdx >= 0) state.data.pendingCustom = state.data.pendingCustom.filter(p => p.id !== req.id);
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
             state.saveLocalOnly();
+            this.render();
             return this.notify("❌ No se pudo sincronizar la aprobación con el servidor.", "error");
         }
 
@@ -2871,11 +2895,12 @@ Object.assign(ui, {
         const reason = this.cleanInput(elReason.value).trim();
 
         const coId = state.user.coId;
-        const co = state.data.companies[coId];
+        let co = state.data.companies[coId];
         if (!co || !co.specialItemRequests) return;
 
         const req = co.specialItemRequests.find(r => r.id === reqId);
         if (!req) return;
+        if (this.acquireActionLock && !this.acquireActionLock('ceo-reject-special-' + reqId, 1500)) return;
 
         const prevSnap = { ...req };
         req.status = 'DEVUELTO_CEO';
@@ -2887,8 +2912,12 @@ Object.assign(ui, {
         state.save(coId);
         const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
         if (synced === false) {
-            Object.assign(req, prevSnap);
+            const coFresh = state.data.companies?.[coId];
+            const reqFresh = coFresh?.specialItemRequests?.find(r => r.id === reqId);
+            if (reqFresh) Object.assign(reqFresh, prevSnap);
+            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
             state.saveLocalOnly();
+            this.render();
             return this.notify("❌ No se pudo guardar la devolución en el servidor.", "error");
         }
 
@@ -3004,7 +3033,7 @@ Object.assign(ui, {
         }
 
         const coId = state.user.coId;
-        const co = state.data.companies[coId];
+        let co = state.data.companies[coId];
         if (!co) return;
         if (co.launchLicense && co.launchLicense.status === 'PENDIENTE_DOCENTE') {
             return this.notify("La Licencia AESA ya se encuentra enviada y pendiente de resolución docente.", "info");
@@ -3151,7 +3180,7 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('submit-pr-' + phaseKey, 1500)) return;
 
         const coId = state.user.coId;
-        const co = state.data.companies[coId];
+        let co = state.data.companies[coId];
         if (!co) return;
 
         if (!this.isPressReleaseUnlocked(phaseKey, co)) {
