@@ -521,7 +521,7 @@ Object.assign(ui, {
         try {
             const headers = {};
             const authToken = this.getOrbitaAuthToken();
-            if (force && authToken) {
+            if (authToken) {
                 headers['X-Marsket-Auth'] = authToken;
             }
             const resp = await fetch(`/api/news/wire?section=${encodeURIComponent(sec)}&force=${force ? '1' : '0'}`, {
@@ -608,22 +608,22 @@ Object.assign(ui, {
                 return `
                 <article class="py-3 border-b border-stone-300 bg-white">
                     <div class="flex gap-3 items-start">
-                        ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(displayTitle)}" loading="lazy" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeAttr(activeSec)}')" class="w-20 h-14 object-cover border border-stone-300 shrink-0 bg-stone-200 cursor-pointer">` : ''}
+                        ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(displayTitle)}" loading="lazy" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeJsArg(activeSec)}')" class="w-20 h-14 object-cover border border-stone-300 shrink-0 bg-stone-200 cursor-pointer">` : ''}
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-2 text-[10px] font-mono text-[#8B0000] uppercase mb-1 font-bold">
                                 <span class="truncate">${this.escapeHTML(art.news_site || 'Aerospace Wire')}</span>
                                 <span class="text-stone-500 shrink-0">${this.escapeHTML(dateStr)}</span>
                             </div>
-                            <button type="button" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeAttr(activeSec)}')" class="text-left w-full text-sm font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2 break-words transition-colors">
+                            <button type="button" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeJsArg(activeSec)}')" class="text-left w-full text-sm font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2 break-words transition-colors">
                                 ${this.escapeHTML(displayTitle)}
                             </button>
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <button type="button" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeAttr(activeSec)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-stone-400 hover:border-[#111111] hover:bg-[#111111] hover:text-white text-[#111111] text-[11px] font-mono font-bold uppercase transition-colors">
+                                <button type="button" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeJsArg(activeSec)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-stone-400 hover:border-[#111111] hover:bg-[#111111] hover:text-white text-[#111111] text-[11px] font-mono font-bold uppercase transition-colors">
                                     ${this.getOrbitaIcon('book')}
                                     <span>${lang === 'EN' ? 'Read Full' : 'Leer Completa'}</span>
                                 </button>
                                 ${isCoord ? `
-                                    <button type="button" onclick="ui.quickPublishSnapiToBoard(${idx}, '${this.escapeAttr(activeSec)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#111111] text-white hover:bg-[#8B0000] text-[11px] font-mono font-bold uppercase transition-colors">
+                                    <button type="button" onclick="ui.quickPublishSnapiToBoard(${idx}, '${this.escapeJsArg(activeSec)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#111111] text-white hover:bg-[#8B0000] text-[11px] font-mono font-bold uppercase transition-colors">
                                         ${this.getOrbitaIcon('star')}
                                         <span>Incorporar a Órbita</span>
                                     </button>
@@ -652,7 +652,10 @@ Object.assign(ui, {
         listEl.innerHTML = `<p class="text-[11px] font-mono text-mars-cyan p-2">Conectando con Spaceflight News API v4 vía servidor...</p>`;
         try {
             const url = `/api/news/wire?q=${encodeURIComponent(q || 'rocket')}`;
-            const resp = await fetch(url);
+            const wireToken = this.getOrbitaAuthToken();
+            const resp = await fetch(url, {
+                headers: wireToken ? { 'X-Marsket-Auth': wireToken } : {}
+            });
             if (!resp.ok) throw new Error('HTTP_' + resp.status);
             const data = await resp.json();
             const items = Array.isArray(data?.results) ? data.results : [];
@@ -1143,8 +1146,8 @@ Object.assign(ui, {
             if (titleEl) titleEl.value = `${co.name} lanza campaña: ${act.title}`;
             if (subEl) subEl.value = act.desc ? `Acción publicitaria (${camp.packageName || 'MKT'}): ${act.desc}` : `Acción publicitaria destacada dentro del paquete ${camp.packageName || 'Marketing'}.`;
             if (srcEl) srcEl.value = `Órbita. / MKT ${co.name}`;
-            const actUrl = act.url || act.driveUrl || '';
-            if (srcUrlEl && actUrl) srcUrlEl.value = actUrl;
+            const rawActUrl = act.driveUrl || act.url || '';
+            if (srcUrlEl && rawActUrl && this.safeHref(rawActUrl) !== '#') srcUrlEl.value = rawActUrl;
         }, 40);
     },
 
@@ -1155,6 +1158,10 @@ Object.assign(ui, {
         const title = getVal('offnews-title');
         const body = getVal('offnews-body');
         if (!title || !body) return this.notify("El titular y el cuerpo del artículo en español son obligatorios.", "error");
+        const rawSourceUrlNew = getVal('offnews-source-url');
+        if (rawSourceUrlNew && this.safeHref(rawSourceUrlNew) === '#') {
+            return this.notify("La URL de la fuente original debe comenzar por https:// o http://.", "error");
+        }
 
         const isCoordOnly = this.isNewsCoordinator();
         const section = isCoordOnly ? (getVal('offnews-section') || 'industria') : 'marsket';
@@ -1557,7 +1564,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitEditOfficialNews('${this.escapeAttr(newsId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black hover:bg-white text-xs font-black uppercase">Guardar Cambios</button>`;
+        const actions = `<button type="button" onclick="ui.submitEditOfficialNews('${this.escapeJsArg(newsId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black hover:bg-white text-xs font-black uppercase">Guardar Cambios</button>`;
         this.showModal("Corregir Artículo // Órbita.", html, actions, 'max-w-5xl');
         this.updateOrbitaEditorMetrics('offnews-edit');
     },
@@ -1573,6 +1580,10 @@ Object.assign(ui, {
         const title = getVal('offnews-edit-title');
         const body = getVal('offnews-edit-body');
         if (!title || !body) return this.notify("Titular y cuerpo obligatorios.", "error");
+        const rawEditSourceUrl = getVal('offnews-edit-source-url');
+        if (rawEditSourceUrl && this.safeHref(rawEditSourceUrl) === '#') {
+            return this.notify("La URL de la fuente original debe comenzar por https:// o http://.", "error");
+        }
 
         news.userEdited = true;
         news.section = getVal('offnews-edit-section') || news.section || 'industria';
@@ -1635,9 +1646,9 @@ Object.assign(ui, {
                     <h4 class="text-white font-bold text-xs sm:text-sm truncate">${this.escapeHTML(d.title || 'Sin titular')}</h4>
                 </div>
                 <div class="flex flex-wrap gap-1.5 shrink-0">
-                    <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">✏️ Editar</button>
-                    <button type="button" onclick="ui.publishSingleOrbitaDraft('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded-sm">✓ Publicar</button>
-                    <button type="button" onclick="ui.deleteOfficialNews('${this.escapeAttr(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950 border border-rose-600 text-rose-200 hover:bg-rose-700 text-xs font-bold uppercase rounded-sm" title="Eliminar borrador">🗑️</button>
+                    <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">✏️ Editar</button>
+                    <button type="button" onclick="ui.publishSingleOrbitaDraft('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded-sm">✓ Publicar</button>
+                    <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950 border border-rose-600 text-rose-200 hover:bg-rose-700 text-xs font-bold uppercase rounded-sm" title="Eliminar borrador">🗑️</button>
                 </div>
             </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
         this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, '', 'max-w-3xl');
@@ -1692,8 +1703,8 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.clearNewsImageOnly('${this.escapeAttr(newsId)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase">Quitar Foto</button>
-            <button type="button" onclick="ui.saveNewsImageOnly('${this.escapeAttr(newsId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black text-xs font-black uppercase">Guardar Foto</button>
+            <button type="button" onclick="ui.clearNewsImageOnly('${this.escapeJsArg(newsId)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase">Quitar Foto</button>
+            <button type="button" onclick="ui.saveNewsImageOnly('${this.escapeJsArg(newsId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black text-xs font-black uppercase">Guardar Foto</button>
         `;
         this.showModal("Cambiar Imagen // Órbita.", html, actions);
     },
@@ -1940,7 +1951,7 @@ Object.assign(ui, {
                 : '';
             const hiddenMobileCls = idx >= visibleMobileCount ? 'hidden md:flex' : 'flex';
             return `
-                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="${hiddenMobileCls} items-start gap-3 py-2.5 border-b border-stone-200 last:border-b-0 text-left w-full group min-h-[44px]">
+                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="${hiddenMobileCls} items-start gap-3 py-2.5 border-b border-stone-200 last:border-b-0 text-left w-full group min-h-[44px]">
                     <span class="font-orbita-serif font-black text-lg leading-none text-[#8B0000] w-5 shrink-0 pt-0.5">${idx + 1}</span>
                     <div class="min-w-0 flex-1">
                         <span class="block text-[10px] font-mono uppercase tracking-wider text-stone-500">${this.escapeHTML(secLabel)}${viewsBadge}</span>
@@ -2176,7 +2187,7 @@ Object.assign(ui, {
 
                 ${imageUrl ? `
                     <figure class="mb-7 border border-stone-300 bg-stone-100">
-                        <img src="${this.escapeAttr(imageUrl)}" alt="${this.escapeAttr(title)}" class="w-full max-h-[460px] ${imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} cursor-pointer" onclick="ui.modalViewNewsImage('${this.escapeAttr(imageUrl)}', '${this.escapeAttr(title)}', '${this.escapeAttr(sourceName)}')">
+                        <img src="${this.escapeAttr(imageUrl)}" alt="${this.escapeAttr(title)}" class="w-full max-h-[460px] ${imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} cursor-pointer" onclick="ui.modalViewNewsImage('${this.escapeJsArg(imageUrl)}', '${this.escapeJsArg(title)}', '${this.escapeJsArg(sourceName)}')">
                         <figcaption class="px-3 py-1.5 text-[11px] font-mono text-stone-600 border-t border-stone-200">
                             ${lang === 'EN' ? 'Source:' : 'Fuente:'} ${this.escapeHTML(sourceName)}
                         </figcaption>
@@ -2199,16 +2210,19 @@ Object.assign(ui, {
 
                 <div class="mt-8 pt-4 border-t border-stone-300 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2 flex-wrap">
-                        ${sourceUrl ? `
-                            <a href="${this.escapeAttr(sourceUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-4 py-2 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
+                        ${(() => {
+                            const safeSourceUrl = sourceUrl ? this.safeHref(sourceUrl) : '#';
+                            return safeSourceUrl !== '#' ? `
+                            <a href="${safeSourceUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-4 py-2 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 ${lang === 'EN' ? 'Original Source' : 'Fuente Original'} &nearr;
                             </a>
-                        ` : ''}
+                        ` : '';
+                        })()}
                         ${(isCoord && officialId) ? `
-                            <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(officialId)}')" class="min-h-[44px] px-4 py-2 border border-stone-500 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase">
+                            <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(officialId)}')" class="min-h-[44px] px-4 py-2 border border-stone-500 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase">
                                 Corregir Artículo
                             </button>
-                            <button type="button" onclick="ui.deleteOfficialNews('${this.escapeAttr(officialId)}')" class="min-h-[44px] px-4 py-2 border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase">
+                            <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(officialId)}')" class="min-h-[44px] px-4 py-2 border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase">
                                 Retirar
                             </button>
                         ` : ''}
@@ -2285,8 +2299,8 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.clearRealCompanyLogo('${this.escapeAttr(presetId)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase">Quitar</button>
-            <button type="button" onclick="ui.saveRealCompanyLogo('${this.escapeAttr(presetId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black text-xs font-black uppercase">Guardar</button>
+            <button type="button" onclick="ui.clearRealCompanyLogo('${this.escapeJsArg(presetId)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase">Quitar</button>
+            <button type="button" onclick="ui.saveRealCompanyLogo('${this.escapeJsArg(presetId)}')" class="min-h-[44px] px-6 py-2 bg-amber-500 text-black text-xs font-black uppercase">Guardar</button>
         `;
         this.showModal(`Logo // ${preset.name}`, html, actions);
     },
@@ -2553,7 +2567,7 @@ Object.assign(ui, {
                                 <p class="text-xs font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(descLabel)}</p>
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-200">
                                     <a href="https://${this.escapeAttr(p.domain)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-[11px] font-mono text-stone-600 hover:text-[#8B0000] underline">${this.escapeHTML(p.domain)}</a>
-                                    ${isCoord ? `<button type="button" onclick="ui.modalEditRealCompanyLogo('${this.escapeAttr(p.id)}')" class="min-h-[44px] px-2.5 py-1 border border-stone-400 text-[11px] font-mono font-bold text-[#111111] hover:bg-[#111111] hover:text-white uppercase">Logo</button>` : ''}
+                                    ${isCoord ? `<button type="button" onclick="ui.modalEditRealCompanyLogo('${this.escapeJsArg(p.id)}')" class="min-h-[44px] px-2.5 py-1 border border-stone-400 text-[11px] font-mono font-bold text-[#111111] hover:bg-[#111111] hover:text-white uppercase">Logo</button>` : ''}
                                 </div>
                             </article>`;
                         }).join('')}
@@ -2589,7 +2603,7 @@ Object.assign(ui, {
                                     <div class="flex items-center justify-between text-[11px] font-mono text-stone-600 border-t border-stone-200 pt-2">
                                         <span>${lang === 'EN' ? 'Flights' : 'Vuelos'}: <strong>${st.flightCount}</strong></span>
                                         <span>${lang === 'EN' ? 'Max E' : 'Mejor E'}: <strong>${st.bestE > 0 ? st.bestE.toFixed(2) : '--'}</strong></span>
-                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(st.id)}', ${Boolean(state.user?.admin) || String(st.id) === String(state.user?.coId || '')})" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
+                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(st.id)}', ${Boolean(state.user?.admin) || String(st.id) === String(state.user?.coId || '')})" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
                                     </div>
                                 </article>`;
                             }).join('')}
@@ -2654,7 +2668,7 @@ Object.assign(ui, {
                         return `
                         <article class="bg-white border ${isDraft ? 'border-amber-500 ring-1 ring-amber-400' : 'border-stone-300'} p-4 flex flex-col justify-between gap-3">
                             <div>
-                                ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="w-full h-40 ${art.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 mb-3 cursor-pointer">` : ''}
+                                ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="w-full h-40 ${art.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 mb-3 cursor-pointer">` : ''}
                                 <div class="flex items-center justify-between gap-2 text-[10px] font-mono mb-1.5 flex-wrap">
                                     <span class="text-[#8B0000] font-bold uppercase truncate">${this.escapeHTML(cat)}</span>
                                     <span class="text-stone-500 shrink-0">${this.escapeHTML(art.publishedDate || '--')}</span>
@@ -2663,20 +2677,20 @@ Object.assign(ui, {
                                     ${originBadge}
                                     ${isDraft ? `<span class="px-1.5 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[9px] font-mono font-bold uppercase">BORRADOR · ED. N.º ${art.editionNumber || 0}</span>` : ''}
                                 </div>
-                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
+                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
                                     ${this.escapeHTML(title)}
                                 </button>
                                 ${sub ? `<p class="text-xs font-orbita-serif text-stone-700 leading-relaxed line-clamp-3">${this.escapeHTML(sub)}</p>` : ''}
                             </div>
                             <div class="pt-3 border-t border-stone-200 flex items-center justify-between gap-2 flex-wrap">
-                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
+                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors">
                                     ${this.getOrbitaIcon('book')}
                                     <span>${lang === 'EN' ? 'Read Report' : 'Leer Completo'}</span>
                                 </button>
                                 ${isCoord ? `
                                     <div class="flex items-center gap-1">
-                                        ${!isDraft && !art.featured ? `<button type="button" onclick="ui.setNewsFeatured('${this.escapeAttr(art.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Fijar en Portada">${this.getOrbitaIcon('star')}</button>` : ''}
-                                        <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(art.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>
+                                        ${!isDraft && !art.featured ? `<button type="button" onclick="ui.setNewsFeatured('${this.escapeJsArg(art.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Fijar en Portada">${this.getOrbitaIcon('star')}</button>` : ''}
+                                        <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(art.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>
                                     </div>
                                 ` : ''}
                             </div>
@@ -2800,13 +2814,13 @@ Object.assign(ui, {
                                     <div class="text-[10px] font-mono text-[#8B0000] font-bold uppercase mb-1">
                                         ${this.escapeHTML(lang === 'EN' ? secMeta.shortLabelEn : secMeta.shortLabelEs)} &bull; ${art.origin === 'SIMULATION' ? (lang === 'EN' ? 'MARS-KET' : 'SIMULACIÓN') : (lang === 'EN' ? 'REAL' : 'ACTUALIDAD')} &bull; ${this.escapeHTML(art.publishedDate || '')}
                                     </div>
-                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
+                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
                                         ${this.escapeHTML(title)}
                                     </button>
                                 </div>
                                 <div class="flex items-center justify-end gap-1.5 shrink-0">
-                                    ${this.isNewsCoordinator() ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(art.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2.5 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar artículo">${this.getOrbitaIcon('edit')}</button>` : ''}
-                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(art.id)}')" class="min-h-[44px] px-3 py-1.5 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase shrink-0">
+                                    ${this.isNewsCoordinator() ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(art.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2.5 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar artículo">${this.getOrbitaIcon('edit')}</button>` : ''}
+                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] px-3 py-1.5 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase shrink-0">
                                         ${lang === 'EN' ? 'Read' : 'Leer'}
                                     </button>
                                 </div>
@@ -2973,7 +2987,7 @@ Object.assign(ui, {
                                 const isActive = activeTab === sec.id;
                                 const label = lang === 'EN' ? sec.shortLabelEn : sec.shortLabelEs;
                                 return `
-                                <button type="button" data-orbita-tab="${this.escapeAttr(sec.id)}" onclick="ui.setNewsSectionTab('${this.escapeAttr(sec.id)}')" class="snap-start min-h-[44px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-mono font-bold uppercase whitespace-nowrap border transition-colors ${isActive ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-300 hover:border-[#111111]'}">
+                                <button type="button" data-orbita-tab="${this.escapeAttr(sec.id)}" onclick="ui.setNewsSectionTab('${this.escapeJsArg(sec.id)}')" class="snap-start min-h-[44px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-mono font-bold uppercase whitespace-nowrap border transition-colors ${isActive ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-300 hover:border-[#111111]'}">
                                     ${this.getOrbitaIcon(sec.iconKey)}
                                     <span>${this.escapeHTML(label)}</span>
                                 </button>`;
@@ -3003,16 +3017,16 @@ Object.assign(ui, {
                                     <span class="text-[#8B0000] font-bold tracking-wider">${this.escapeHTML(cCat)}</span>
                                     ${originBadge}
                                 </div>
-                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(coverArticle.id)}')" class="text-left block w-full text-2xl sm:text-4xl font-orbita-serif font-black text-[#111111] hover:text-[#8B0000] leading-[1.08] tracking-tight">
+                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="text-left block w-full text-2xl sm:text-4xl font-orbita-serif font-black text-[#111111] hover:text-[#8B0000] leading-[1.08] tracking-tight">
                                     ${this.escapeHTML(cTitle)}
                                 </button>
                                 ${cSub ? `<p class="text-base font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(cSub)}</p>` : ''}
-                                ${cImg ? `<img src="${this.escapeAttr(cImg)}" alt="${this.escapeAttr(cTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(coverArticle.id)}')" class="w-full max-h-80 ${coverArticle.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 cursor-pointer">` : ''}
+                                ${cImg ? `<img src="${this.escapeAttr(cImg)}" alt="${this.escapeAttr(cTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="w-full max-h-80 ${coverArticle.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 cursor-pointer">` : ''}
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-200 flex-wrap">
                                     <span class="text-[11px] font-mono text-stone-500">${this.escapeHTML(coverArticle.sourceName || 'Órbita.')} &bull; ${this.escapeHTML(coverArticle.publishedDate || '')}</span>
                                     <div class="flex items-center gap-1.5">
-                                        ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(coverArticle.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3 py-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
-                                        <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(coverArticle.id)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase">
+                                        ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(coverArticle.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3 py-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
+                                        <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase">
                                             ${this.getOrbitaIcon('book')}
                                             <span>${lang === 'EN' ? 'Read Lead Story' : 'Leer Portada'}</span>
                                         </button>
@@ -3030,15 +3044,15 @@ Object.assign(ui, {
                                     return `
                                     <article class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-2">
                                         <div class="space-y-2">
-                                            ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
+                                            ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
                                             <span class="block text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(lang === 'EN' ? sSec.shortLabelEn : sSec.shortLabelEs)}</span>
-                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(sc.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
+                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(sTitle)}
                                             </button>
                                         </div>
                                         <div class="flex items-center justify-between gap-2 pt-1">
                                             <span class="text-[10px] font-mono text-stone-500">${this.escapeHTML(sc.publishedDate || '')}</span>
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(sc.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(sc.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
                                         </div>
                                     </article>`;
                                 }).join('')}
@@ -3061,16 +3075,16 @@ Object.assign(ui, {
                                             <span>${this.escapeHTML(lang === 'EN' ? sm.shortLabelEn : sm.shortLabelEs)}</span>
                                         </span>
                                         <div class="flex items-center gap-1">
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeAttr(pick.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(pick.id)}')" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 bg-stone-100 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white" title="Editar">${this.getOrbitaIcon('edit')}</button>` : ''}
                                             <button type="button" onclick="ui.setNewsSectionTab('${secKey}')" class="min-h-[44px] px-2 text-[11px] font-mono underline text-stone-600 hover:text-[#111111]">
                                                 ${lang === 'EN' ? 'See all' : 'Ver sección'}
                                             </button>
                                         </div>
                                     </div>
                                     <div class="flex items-start gap-3">
-                                        ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
+                                        ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
                                         <div class="min-w-0 flex-1 space-y-1">
-                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeAttr(pick.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
+                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(pickTitle)}
                                             </button>
                                             <p class="text-xs font-orbita-serif text-stone-600 line-clamp-2">${this.escapeHTML(this.getLocalizedNewsField(pick, 'subtitle'))}</p>

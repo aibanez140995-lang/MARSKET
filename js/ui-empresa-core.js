@@ -213,8 +213,8 @@ Object.assign(ui, {
                     <span class="text-xs text-slate-300 mt-1">${this.escapeHTML(n.date)}</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-                    <button type="button" onclick="ui.openNotificationTarget('${this.escapeHTML(n.id)}')" class="min-h-[44px] bg-black/70 border border-current text-white font-black px-3.5 py-1.5 text-xs uppercase hover:bg-white hover:text-black transition-all flex items-center gap-1.5 shadow-sm">${btnLabel}</button>
-                    <button type="button" aria-label="Descartar notificación" onclick="ui.dismissNotification('${this.escapeHTML(n.id)}')" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center font-black hover:text-white transition-colors text-xs border border-current border-opacity-40 shrink-0" title="Descartar">✕</button>
+                    <button type="button" onclick="ui.openNotificationTarget('${this.escapeJsArg(n.id)}')" class="min-h-[44px] bg-black/70 border border-current text-white font-black px-3.5 py-1.5 text-xs uppercase hover:bg-white hover:text-black transition-all flex items-center gap-1.5 shadow-sm">${btnLabel}</button>
+                    <button type="button" aria-label="Descartar notificación" onclick="ui.dismissNotification('${this.escapeJsArg(n.id)}')" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center font-black hover:text-white transition-colors text-xs border border-current border-opacity-40 shrink-0" title="Descartar">✕</button>
                 </div>
             </div>`;
         };
@@ -563,7 +563,7 @@ Object.assign(ui, {
                 const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
                 const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
                 const rBtn = hasStruct
-                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(targetCoId)}', '${this.escapeAttr(sub)}', '${this.escapeAttr(c.id)}')" class="min-h-[44px] inline-flex items-center px-3 py-1 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] inline-flex items-center px-3 py-1 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
                     : '';
                 return `
                 <div class="flex justify-between items-center text-xs uppercase w-full border-b border-slate-800/60 pb-1.5 gap-2">
@@ -590,7 +590,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <button type="button" onclick="ui.inspectRubricDrawer('${this.escapeHTML(targetCoId)}', '${sub}')" class="sm:hidden min-h-[44px] w-full bg-slate-900 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 hover:bg-mars-cyan hover:text-black transition-all">
+                    <button type="button" onclick="ui.inspectRubricDrawer('${this.escapeJsArg(targetCoId)}', '${sub}')" class="sm:hidden min-h-[44px] w-full bg-slate-900 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 hover:bg-mars-cyan hover:text-black transition-all">
                         [ 🔍 INSPECCIONAR DESGLOSE RÚBRICA ]
                     </button>
                     ${grade.feedback ? `<div class="bg-black p-3 border border-slate-700 text-xs text-slate-200 italic w-full mt-1 break-words"><span class="text-mars-yellow font-bold not-italic block mb-1 uppercase text-xs">Feedback Docente:</span>"${this.escapeHTML(grade.feedback)}"</div>` : '<div class="text-xs text-slate-400 italic uppercase mt-1">Sin observaciones registradas todavía.</div>'}
@@ -777,10 +777,10 @@ Object.assign(ui, {
                                 const hasStruct = cInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(cInfo.subject, cInfo.critId));
                                 if (!hasStruct) return '';
                                 const hasBd = Boolean(co.grades?.[cInfo.subject]?.rubricBreakdowns?.[cInfo.critId]);
-                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(targetCoId)}', '${this.escapeAttr(cInfo.subject)}', '${this.escapeAttr(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
+                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(cInfo.subject)}', '${this.escapeJsArg(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
                             })()}
                             ${ceoDirectActions}
-                            <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeHTML(targetCoId)}', '${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 transition-all">
+                            <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 transition-all">
                                 [ 🔍 INSPECCIONAR ]
                             </button>
                             ${docObj ? `<a href="${this.escapeHTML(docObj.driveUrl || docObj.url || docObj.dataUrl || '#')}" data-doc-url="${this.escapeAttr(docObj.driveUrl || docObj.url || docObj.dataUrl || '')}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all flex items-center justify-center">🔗 ABRIR</a>` : ''}
@@ -1045,7 +1045,7 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-red-900/50">
-                                    <button type="button" onclick="ui.modalCeoResubmitDeliverable('${this.escapeHTML(d.key)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🔄 REENVIAR SUBSANADO AL DOCENTE ]</button>
+                                    <button type="button" onclick="ui.modalCeoResubmitDeliverable('${this.escapeJsArg(d.key)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🔄 REENVIAR SUBSANADO AL DOCENTE ]</button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -1060,7 +1060,7 @@ Object.assign(ui, {
                                     <p class="text-xs text-red-200 mt-1 font-mono">Motivo: <span class="text-amber-300 italic">"${this.escapeHTML(p.returnReason || 'Revisar documento antes de reenviar.')}"</span></p>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR COMUNICADO ]</button>
+                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR COMUNICADO ]</button>
                                 </div>
                             </div>`).join('')}
                         ${visibleCeoDefs.map(({ def: d, isUrgent, urgentReason }) => {
@@ -1085,8 +1085,8 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.approveDeliverableByCEO('${this.escapeHTML(d.key)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VISAR Y ELEVAR AL CLAUSTRO ]</button>
-                                    <button type="button" onclick="ui.modalCeoReturnDeliverable('${this.escapeHTML(d.key)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A DEPARTAMENTO ]</button>
+                                    <button type="button" onclick="ui.approveDeliverableByCEO('${this.escapeJsArg(d.key)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VISAR Y ELEVAR AL CLAUSTRO ]</button>
+                                    <button type="button" onclick="ui.modalCeoReturnDeliverable('${this.escapeJsArg(d.key)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A DEPARTAMENTO ]</button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -1119,8 +1119,8 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.endorseBrandProposal('${this.escapeHTML(co.id)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ AVALAR Y ELEVAR A COORDINACIÓN ]</button>
-                                    <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeHTML(co.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MARKETING ]</button>
+                                    <button type="button" onclick="ui.endorseBrandProposal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ AVALAR Y ELEVAR A COORDINACIÓN ]</button>
+                                    <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeJsArg(co.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MARKETING ]</button>
                                 </div>
                             </div>
                         ` : ''}
@@ -1148,8 +1148,8 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.decideMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}', true)" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ APROBAR ACCIÓN ]</button>
-                                    <button type="button" onclick="ui.modalRejectMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MKT ]</button>
+                                    <button type="button" onclick="ui.decideMktAction('${this.escapeJsArg(camp.id)}', '${this.escapeJsArg(act.id)}', true)" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ APROBAR ACCIÓN ]</button>
+                                    <button type="button" onclick="ui.modalRejectMktAction('${this.escapeJsArg(camp.id)}', '${this.escapeJsArg(act.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A MKT ]</button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -1168,8 +1168,8 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                                    <button type="button" onclick="ui.approveSpecialItemByCEO('${this.escapeHTML(item.id)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ APROBAR Y ELEVAR A COORDINACIÓN ]</button>
-                                    <button type="button" onclick="ui.modalRejectSpecialItemByCEO('${this.escapeHTML(item.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A TÉCNICO ]</button>
+                                    <button type="button" onclick="ui.approveSpecialItemByCEO('${this.escapeJsArg(item.id)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ APROBAR Y ELEVAR A COORDINACIÓN ]</button>
+                                    <button type="button" onclick="ui.modalRejectSpecialItemByCEO('${this.escapeJsArg(item.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER A TÉCNICO ]</button>
                                 </div>
                             </div>
                         `).join('') + `</div>` : ''}
@@ -1199,7 +1199,7 @@ Object.assign(ui, {
             let aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver en Trámites ➔</button>`;
             if (aesaSt === 'APROBADA') {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/60 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
-                aesaActionBtn = `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(co.id || state.user?.coId || '')}')" class="min-h-[44px] w-full bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">📄 Descargar Licencia PDF</button>`;
+                aesaActionBtn = `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(co.id || state.user?.coId || '')}')" class="min-h-[44px] w-full bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">📄 Descargar Licencia PDF</button>`;
             } else if (aesaSt === 'PENDIENTE_DOCENTE') {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN CLAUSTRO</span>';
                 aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver Estado en Trámites ➔</button>`;
@@ -1304,14 +1304,14 @@ Object.assign(ui, {
                                 </div>
                                 <div class="shrink-0">
                                     ${published ? (published.status === 'RETURNED' ? `
-                                        <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-red-950/60 border border-red-400 text-red-200 hover:bg-red-500 hover:text-white font-bold uppercase text-xs px-3 py-1.5 rounded">🔄 Reenviar Subsanado</button>
+                                        <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(p.phase)}')" class="min-h-[44px] bg-red-950/60 border border-red-400 text-red-200 hover:bg-red-500 hover:text-white font-bold uppercase text-xs px-3 py-1.5 rounded">🔄 Reenviar Subsanado</button>
                                     ` : (() => {
                                         const safePubUrl = published.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(published.driveUrl) : encodeURI(published.driveUrl).replace(/"/g, '&quot;')) : '';
                                         return safePubUrl ? `<a href="${safePubUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs text-emerald-300 border border-emerald-500/40 bg-emerald-950/40 rounded font-mono">✓ Publicado · Ver ↗</a>` : `<span class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs text-emerald-300 border border-emerald-500/40 bg-emerald-950/40 rounded font-mono">✓ Publicado</span>`;
                                     })()) : (!isPrUnlocked ? `
                                         <span class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-slate-900 border border-slate-800 text-slate-400 font-mono text-[11px] rounded">🔒 Abre el ${this.escapeHTML(p.phaseCutoffLabel || '')}</span>
                                     ` : `
-                                        <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeHTML(p.phase)}')" class="min-h-[44px] bg-cyan-950/60 border border-cyan-400 text-cyan-300 hover:bg-cyan-400 hover:text-black font-bold uppercase text-xs px-3 py-1.5 rounded">+ Redactar y Publicar</button>
+                                        <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(p.phase)}')" class="min-h-[44px] bg-cyan-950/60 border border-cyan-400 text-cyan-300 hover:bg-cyan-400 hover:text-black font-bold uppercase text-xs px-3 py-1.5 rounded">+ Redactar y Publicar</button>
                                     `)}
                                 </div>
                             </div>`;
@@ -1513,7 +1513,7 @@ Object.assign(ui, {
                         const showUrgLine = (urg.tone === 'OVERDUE' || urg.tone === 'URGENT' || urg.tone === 'SOON' || urg.tone === 'DELIVERED_LATE') && urg.label;
 
                         return `
-                        <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeAttr(co.id || state.user.coId)}', '${this.escapeAttr(def.key)}')" class="terminal-border p-2.5 border rounded ${cardBorder} cursor-pointer transition-all hover:scale-[1.01] flex flex-col justify-between text-left w-full min-h-[44px]">
+                        <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeJsArg(co.id || state.user.coId)}', '${this.escapeJsArg(def.key)}')" class="terminal-border p-2.5 border rounded ${cardBorder} cursor-pointer transition-all hover:scale-[1.01] flex flex-col justify-between text-left w-full min-h-[44px]">
                             <div class="w-full">
                                 <div class="flex justify-between items-start gap-1 mb-1">
                                     <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase tracking-wider truncate">${this.escapeHTML(deptRole)}</span>
@@ -2067,7 +2067,7 @@ Object.assign(ui, {
                 const cardHasBd = cardCritInfo && Boolean(co.grades?.[cardCritInfo.subject]?.rubricBreakdowns?.[cardCritInfo.critId]);
                 const safeRubricHref = (cardRubricHref && /^https:\/\//i.test(String(cardRubricHref).trim())) ? encodeURI(String(cardRubricHref).trim()).replace(/"/g, '&quot;') : '';
                 const rubricQuickBtnHtml = (cardHasStruct || safeRubricHref) ? `
-                    ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(cardCritInfo.subject)}', '${this.escapeAttr(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Rúbrica'}</button>` : ''}
+                    ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(cardCritInfo.subject)}', '${this.escapeJsArg(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Rúbrica'}</button>` : ''}
                     ${(!cardHasStruct && safeRubricHref) ? `<a href="${safeRubricHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica ↗</a>` : ''}
                 ` : '';
 
@@ -2127,15 +2127,15 @@ Object.assign(ui, {
                 } else if (isCEO && isSubmittedCeo) {
                     actionControlsHtml = `
                     <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800">
-                        <button type="button" onclick="ui.approveDeliverableByCEO('${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VISAR Y ENTREGAR AL DOCENTE ]</button>
-                        <button type="button" onclick="ui.modalCeoReturnDeliverable('${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER POR CORRECCIONES ]</button>
+                        <button type="button" onclick="ui.approveDeliverableByCEO('${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VISAR Y ENTREGAR AL DOCENTE ]</button>
+                        <button type="button" onclick="ui.modalCeoReturnDeliverable('${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER POR CORRECCIONES ]</button>
                     </div>`;
                 } else if (isCEO && isReturned && isTeacherReturn) {
                     const deptLabel = this.escapeHTML((def.role || '').replace('_', ' '));
                     actionControlsHtml = `
                     <div class="space-y-2 pt-2 border-t border-red-900/50">
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <button type="button" onclick="ui.modalCeoResubmitDeliverable('${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.35)]">[ 🔄 REENVIAR DOCUMENTO SUBSANADO AL DOCENTE ]</button>
+                            <button type="button" onclick="ui.modalCeoResubmitDeliverable('${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.35)]">[ 🔄 REENVIAR DOCUMENTO SUBSANADO AL DOCENTE ]</button>
                         </div>
                         ${!canRoleEdit ? `<p class="text-[10px] font-mono text-slate-400">También puede subir un enlace nuevo el departamento responsable (<strong>${deptLabel}</strong>) para que vuelva a tu bandeja de visado.</p>` : ''}
                     </div>`;
@@ -2173,7 +2173,7 @@ Object.assign(ui, {
                     actionControlsHtml = `
                     <div class="space-y-2 pt-2 border-t border-slate-800">
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeHTML(def.key)}')" class="min-h-[44px] flex-1 ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">
+                            <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">
                                 ${isReturned ? `[ ✏️ SUBSANAR ENLACE Y REENVIAR ${submitVerb} ]` : (docObj?.driveUrl ? '[ ✏️ ACTUALIZAR ENLACE DRIVE ]' : `[ 📤 SUBIR ENLACE DRIVE Y ENVIAR ${submitVerb} ]`)}
                             </button>
                         </div>
@@ -2356,7 +2356,7 @@ Object.assign(ui, {
             <div class="bg-red-950/60 border border-red-500 p-3 text-red-200 space-y-1.5">
                 <strong class="uppercase text-red-300 block">⚠️ Revisión solicitada por Docente (${this.escapeHTML(teacherRole)}):</strong>
                 <p class="italic text-white">"${this.escapeHTML(retReason)}"</p>
-                ${safeRetDocHref ? `<a href="${safeRetDocHref}" target="_blank" rel="noopener noreferrer" onclick="ui.markDocOpened('${this.escapeAttr(docObj.returnDriveUrl || '')}')" class="mt-1 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-900/70 border border-red-400 text-white font-bold rounded hover:bg-red-800 transition-colors"><span>📄 Ver Correcciones del Docente en Docs ↗</span></a>` : ''}
+                ${safeRetDocHref ? `<a href="${safeRetDocHref}" target="_blank" rel="noopener noreferrer" onclick="ui.markDocOpened('${this.escapeJsArg(docObj.returnDriveUrl || '')}')" class="mt-1 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-900/70 border border-red-400 text-white font-bold rounded hover:bg-red-800 transition-colors"><span>📄 Ver Correcciones del Docente en Docs ↗</span></a>` : ''}
             </div>
 
             <div class="p-3 bg-amber-950/35 border-2 border-amber-400/70 rounded space-y-2 mb-2">
@@ -2385,7 +2385,7 @@ Object.assign(ui, {
         </div>`;
 
         const actionsHtml = `
-            <button type="button" id="btn-ceo-resubmit-doc" onclick="ui.confirmCeoResubmitDeliverable('${this.escapeAttr(docKey)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all shadow-sm">
+            <button type="button" id="btn-ceo-resubmit-doc" onclick="ui.confirmCeoResubmitDeliverable('${this.escapeJsArg(docKey)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all shadow-sm">
                 [ 🔄 Reenviar Documento Subsanado al Docente ]
             </button>
         `;
@@ -2480,7 +2480,7 @@ Object.assign(ui, {
             ${(tplBtnHtml || modalRubricHref || modalHasStruct) ? `
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
                 ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
-                ${modalHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(modalCritInfo.subject)}', '${this.escapeAttr(modalCritInfo.critId)}')" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border text-xs font-mono font-bold uppercase rounded transition-colors ${modalHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${modalHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
+                ${modalHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(modalCritInfo.subject)}', '${this.escapeJsArg(modalCritInfo.critId)}')" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border text-xs font-mono font-bold uppercase rounded transition-colors ${modalHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${modalHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
                 ${modalRubricHref ? `<a href="${encodeURI(modalRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''}
             </div>
             ` : ''}
@@ -2522,7 +2522,7 @@ Object.assign(ui, {
             ? '[ 🔧 ENVIAR ITERACIÓN A TALLER (OPERACIONES) ]'
             : ((effectiveRole === 'CEO' && def.role === 'CEO') ? '[ 🚀 ENTREGAR AL DOCENTE ]' : '[ 🚀 REMITIR AL CEO PARA SU VISADO ]');
         const actionsHtml = `
-            <button type="button" id="btn-submit-role-deliverable" onclick="ui.submitRoleDeliverable('${this.escapeHTML(docKey)}')" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all shadow-sm">
+            <button type="button" id="btn-submit-role-deliverable" onclick="ui.submitRoleDeliverable('${this.escapeJsArg(docKey)}')" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all shadow-sm">
                 ${submitModalBtnLabel}
             </button>
         `;
@@ -2860,7 +2860,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.rejectSpecialItemByCEO('${this.escapeHTML(reqId)}')" class="min-h-[44px] bg-red-600 text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-red-600 transition-all">[ ↩ Devolver a Técnico ]</button>`;
+        const actions = `<button type="button" onclick="ui.rejectSpecialItemByCEO('${this.escapeJsArg(reqId)}')" class="min-h-[44px] bg-red-600 text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-red-600 transition-all">[ ↩ Devolver a Técnico ]</button>`;
         this.showModal("Devolver Solicitud de Material I+D", html, actions);
     },
 
@@ -3119,7 +3119,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitPressRelease('${this.escapeHTML(phaseDef.phase)}')" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📰 Publicar en Órbita. ]</button>`;
+        const actions = `<button type="button" onclick="ui.submitPressRelease('${this.escapeJsArg(phaseDef.phase)}')" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📰 Publicar en Órbita. ]</button>`;
         this.showModal(`Publicar Nota de Prensa (${phaseDef.title})`, html, actions);
     },
 
@@ -3604,7 +3604,7 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     ${this.renderDocTemplateBtn(d.key)}
                     ${canDirectSubmit ? `
-                        <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeHTML(d.key)}')" class="shrink-0 min-h-[44px] px-3.5 py-1.5 bg-mars-cyan hover:bg-white text-black font-black uppercase text-[11px] rounded transition-all flex items-center gap-1.5 shadow-sm">
+                        <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeJsArg(d.key)}')" class="shrink-0 min-h-[44px] px-3.5 py-1.5 bg-mars-cyan hover:bg-white text-black font-black uppercase text-[11px] rounded transition-all flex items-center gap-1.5 shadow-sm">
                             <span>📤 Subir Enlace Ahora ➔</span>
                         </button>
                     ` : `
@@ -4048,7 +4048,7 @@ Object.assign(ui, {
                                 const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(row.tier) : { label: 'ACERO', badgeClass: 'bg-slate-800 border-slate-500 text-slate-200' };
                                 const hLabel = row.maxH > 0 ? (row.maxH / 1000).toFixed(2) + ' m' : '--';
                                 return `
-                                <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeAttr(row.cid)}', ${isOwn})"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
+                                <tr ${cardsOn ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(row.cid)}', ${isOwn})"` : ''} class="${cardsOn ? 'cursor-pointer hover:bg-slate-800/60' : ''} ${isOwn ? 'bg-cyan-950/30' : 'bg-black/40'} transition-colors">
                                     <td class="p-2 md:p-3 font-orbitron font-black whitespace-nowrap ${idx < 3 ? 'text-amber-400' : 'text-slate-300'}">#${idx + 1}</td>
                                     <td class="p-2 md:p-3 font-bold text-white min-w-0">
                                         <div class="flex items-center gap-2 min-w-0">
@@ -4101,7 +4101,7 @@ Object.assign(ui, {
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                        ${cardsOn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
+                        ${cardsOn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                         <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
                             ${isCEO ? '👑 Firma: CEO' : '🤝 Equipo · Firma CEO'}
                         </span>
@@ -4443,7 +4443,7 @@ Object.assign(ui, {
                                                 🔒 No Disponible
                                             </button>
                                         ` : (isCEO ? (isOpen ? `
-                                            <button type="button" onclick="ui.modalConfirmSignContract('${this.escapeHTML(c.id)}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.25)]">
+                                            <button type="button" onclick="ui.modalConfirmSignContract('${this.escapeJsArg(c.id)}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.25)]">
                                                 ✍️ Suscribir Contrato
                                             </button>
                                         ` : (() => {
@@ -4522,7 +4522,7 @@ Object.assign(ui, {
             </div>
         </div>`;
 
-        const actions = `<button type="button" onclick="ui.executeSignContract('${this.escapeHTML(contract.id)}')" class="w-full sm:w-auto min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black text-xs px-5 py-2.5 uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">✍️ Confirmar y Firmar</button>`;
+        const actions = `<button type="button" onclick="ui.executeSignContract('${this.escapeJsArg(contract.id)}')" class="w-full sm:w-auto min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black text-xs px-5 py-2.5 uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">✍️ Confirmar y Firmar</button>`;
         this.showModal(`FIRMA VINCULANTE DE CONTRATO COMERCIAL`, body, actions);
     },
 

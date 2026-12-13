@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.00) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.01) ---
 
-const APP_VERSION = "2.1.00";
+const APP_VERSION = "2.1.01";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1572,6 +1572,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.01",
+      date: "2026-12-13",
+      title: "Bloque 8.1 — Blindaje de Seguridad, Enlaces Órbita., Cierre B2B Atómico y Estabilidad de Servidor",
+      highlights: [
+        { type: "MERCADO B2B ATÓMICO", text: "Dividir lotes del taller, proponer ofertas B2B a Finanzas, aprobarlas/devolverlas y retirarlas del mercado ahora se ejecutan de forma atómica en el servidor, protegiendo las operaciones de alumnos y bloqueando retiradas si el lote ya está en Aduana." },
+        { type: "SEGURIDAD & ZERO-TEXT", text: "Blindaje integral contra caracteres especiales e invisibles en botones y enlaces de Órbita., validación estricta de las listas cerradas Zero-Text en servidor y protección reforzada del Libro Mayor y envíos de alumnos." },
+        { type: "ÓRBITA. & ESTABILIDAD", text: "Autenticación de sesión en el teletipo de Órbita., filtrado seguro de imágenes y URLs externas en servidor, y normalización de respuestas JSON para evitar errores 500 ante peticiones malformadas." }
+      ]
+    },
     {
       version: "2.1.00",
       date: "2026-12-11",

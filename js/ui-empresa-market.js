@@ -139,7 +139,7 @@ Object.assign(ui, {
                 const count = visibleItems.filter(i => i.category === cat).length;
                 const isSelected = activeCat === cat;
                 return `
-                <button type="button" onclick="ui.setCatalogCategory('${this.escapeAttr(cat)}')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isSelected ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                <button type="button" onclick="ui.setCatalogCategory('${this.escapeJsArg(cat)}')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isSelected ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                     ${this.escapeHTML(cat)} (${count})
                 </button>
                 `;
@@ -162,20 +162,20 @@ Object.assign(ui, {
             const itemsHtml = items.map(item => {
                 const isConsumable = this.isConsumableCatalogItem ? this.isConsumableCatalogItem(item) : false;
                 const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
-                const minusBtn = `<button type="button" data-catalog-minus-btn="${this.escapeHTML(item.id)}" onclick="ui.removeFromCart('${this.escapeHTML(item.id)}')" aria-label="Quitar 1 de ${this.escapeAttr(item.name)}" class="${inCartQty > 0 ? '' : 'hidden '}min-h-[44px] min-w-[44px] bg-slate-900 text-mars-magenta border border-mars-magenta/60 hover:bg-mars-magenta hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all">-1</button>`;
+                const minusBtn = `<button type="button" data-catalog-minus-btn="${this.escapeHTML(item.id)}" onclick="ui.removeFromCart('${this.escapeJsArg(item.id)}')" aria-label="Quitar 1 de ${this.escapeAttr(item.name)}" class="${inCartQty > 0 ? '' : 'hidden '}min-h-[44px] min-w-[44px] bg-slate-900 text-mars-magenta border border-mars-magenta/60 hover:bg-mars-magenta hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all">-1</button>`;
                 let actionBtn = canBuy 
                     ? (isBankrupt
                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 cursor-not-allowed font-black py-2 px-3 text-xs uppercase tracking-wider">🔒 Bloqueado Saldo ≤ 0</button>`
                         : (isConsumable
                             ? `<div class="flex gap-1.5 w-full">
                                 ${minusBtn}
-                                <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 1)" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-2 text-xs uppercase tracking-wider transition-all">🛒 +1</button>
-                                <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 5)" aria-label="Añadir 5 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-green border border-mars-green/60 hover:bg-mars-green hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+5</button>
-                                <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 hover:bg-mars-yellow hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+10</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 1)" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-2 text-xs uppercase tracking-wider transition-all">🛒 +1</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 5)" aria-label="Añadir 5 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-green border border-mars-green/60 hover:bg-mars-green hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+5</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 hover:bg-mars-yellow hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+10</button>
                                </div>`
                             : `<div class="flex gap-1.5 w-full">
                                 ${minusBtn}
-                                <button type="button" onclick="ui.addToCart('${this.escapeHTML(item.id)}')" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}')" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>
                                </div>`)) 
                     : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : '');
 
@@ -201,7 +201,7 @@ Object.assign(ui, {
                         </div>
                         ${hasCatImg ? `
                             <div class="w-full h-28 bg-white/95 p-1.5 border border-slate-700 mb-2.5 overflow-hidden flex items-center justify-center rounded-sm">
-                                <img src="${this.escapeAttr(catImgSrc)}" alt="${this.escapeAttr(item.name)}" loading="lazy" onclick="ui.modalViewNewsImage('${this.escapeAttr(catImgSrc)}', '${this.escapeAttr(item.name)}')" class="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform">
+                                <img src="${this.escapeAttr(catImgSrc)}" alt="${this.escapeAttr(item.name)}" loading="lazy" onclick="ui.modalViewNewsImage('${this.escapeJsArg(catImgSrc)}', '${this.escapeJsArg(item.name)}')" class="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform">
                             </div>
                         ` : ''}
                         <h4 class="text-white font-bold text-xs sm:text-sm uppercase mb-2 leading-snug break-words">${this.escapeHTML(item.name)}</h4>
@@ -299,7 +299,7 @@ Object.assign(ui, {
                         btn = `
                         <div class="flex flex-col gap-1.5 w-full mt-2">
                             <span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-1.5 text-xs uppercase border border-slate-700">Tu Oferta Activa</span>
-                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeHTML(item.id)}')" class="w-full min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white text-xs font-bold uppercase transition-all" title="Retirar del mercado y devolver al taller">
+                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white text-xs font-bold uppercase transition-all" title="Retirar del mercado y devolver al taller">
                                 🗑️ Retirar Oferta
                             </button>
                         </div>`;
@@ -312,14 +312,14 @@ Object.assign(ui, {
                     } else if (effRole === 'FINANZAS') {
                         btn = isBankrupt
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">🔒 Autorización Bloqueada (Saldo ≤ 0)</button>`
-                            : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeHTML(pendingBuyOrder.id)}')" class="w-full min-h-[44px] bg-mars-yellow text-black font-black py-2.5 px-3 text-xs uppercase shadow-[0_0_12px_rgba(255,204,0,0.4)] hover:bg-white transition-all">[ 🤝 Autorizar Compra B2B (${Number(item.price).toFixed(2)} €v) ]</button>`;
+                            : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(pendingBuyOrder.id)}')" class="w-full min-h-[44px] bg-mars-yellow text-black font-black py-2.5 px-3 text-xs uppercase shadow-[0_0_12px_rgba(255,204,0,0.4)] hover:bg-white transition-all">[ 🤝 Autorizar Compra B2B (${Number(item.price).toFixed(2)} €v) ]</button>`;
                     } else {
                         btn = `<span class="w-full min-h-[44px] flex items-center justify-center bg-amber-950/60 border border-amber-500/60 text-amber-300 font-bold text-xs uppercase px-2 text-center rounded">⏳ Solicitado a Finanzas</span>`;
                     }
                 } else if (canBuy) {
                     btn = isBankrupt
                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra B2B Bloqueada (Saldo ≤ 0)</button>`
-                        : `<button type="button" onclick="ui.modalBuyB2B('${this.escapeHTML(item.id)}')" class="w-full min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow hover:bg-mars-yellow hover:text-black font-black py-2.5 px-3 text-xs uppercase tracking-wider transition-all">Adquirir B2B</button>`;
+                        : `<button type="button" onclick="ui.modalBuyB2B('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow hover:bg-mars-yellow hover:text-black font-black py-2.5 px-3 text-xs uppercase tracking-wider transition-all">Adquirir B2B</button>`;
                 } else if (effRole === 'FINANZAS') {
                     btn = `<span class="block text-center text-slate-400 text-xs uppercase font-bold border border-slate-800 p-2.5 bg-black/40 min-h-[44px] flex items-center justify-center">I+D debe solicitar la compra</span>`;
                 } else {
@@ -669,7 +669,7 @@ Object.assign(ui, {
                 <p>1. <strong>Técnico Solicita:</strong> Adjunta tu informe DOC_9.<br>2. <strong>Finanzas Autoriza:</strong> Bloquea la pieza en Aduana y retiene saldo.<br>3. <strong>Docente en Aduana:</strong> Valida la compraventa.<br>4. <strong>Logística/Taller:</strong> Recibe el material físico.</p>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeHTML(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">[ 🤝 Solicitar Compra B2B a Finanzas ]</button>`;
+        const actions = `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">[ 🤝 Solicitar Compra B2B a Finanzas ]</button>`;
         this.showModal("Solicitar Compra B2B a Finanzas", html, actions);
     },
 

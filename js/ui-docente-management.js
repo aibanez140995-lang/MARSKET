@@ -153,8 +153,8 @@ Object.assign(ui, {
                             <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end flex-wrap">
                                 <label for="approve-aux-pin-${this.escapeHTML(cid)}" class="text-xs text-slate-300 uppercase font-bold">PIN:</label>
                                 <input type="text" id="approve-aux-pin-${this.escapeHTML(cid)}" maxlength="4" value="${this.escapeHTML(req.pin || '5555')}" class="min-h-[44px] w-20 bg-black border border-mars-cyan text-center text-mars-green font-mono font-bold text-base sm:text-xs p-1.5 outline-none">
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeHTML(cid)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Activar</button>
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeHTML(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
+                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Activar</button>
+                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -191,8 +191,8 @@ Object.assign(ui, {
                             <div class="flex gap-2 items-center flex-wrap sm:flex-nowrap flex-shrink-0">
                                 <input type="text" id="val-name-${this.escapeHTML(p.id)}" aria-label="Nombre oficial en catálogo" class="min-h-[44px] w-40 sm:w-48 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs" placeholder="Nombre en Catálogo" value="${this.escapeAttr(p.name || 'Pieza Especial')}">
                                 <input type="number" id="val-price-${this.escapeHTML(p.id)}" aria-label="Precio €v" class="min-h-[44px] w-20 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs" placeholder="€v" min="1" step="0.5">
-                                <button onclick="ui.teacherValidate('${this.escapeHTML(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
-                                <button onclick="ui.modalDenySpecialItem('${this.escapeHTML(p.id)}')" class="min-h-[44px] text-rose-200 font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
+                                <button onclick="ui.teacherValidate('${this.escapeJsArg(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
+                                <button onclick="ui.modalDenySpecialItem('${this.escapeJsArg(p.id)}')" class="min-h-[44px] text-rose-200 font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -230,8 +230,8 @@ Object.assign(ui, {
                                 <p class="text-slate-200 italic mt-1 break-words">Texto bloqueado: "${this.escapeHTML(inc.text)}"</p>
                             </div>
                             <div class="flex gap-2 shrink-0">
-                                ${!isName ? `<button onclick="ui.modalAEEFine('${this.escapeHTML(inc.coId)}')" class="min-h-[44px] bg-red-800 text-white px-3 py-2 font-black uppercase text-xs hover:bg-red-600 transition-colors border border-red-500 shadow-[0_0_8px_red]">Abrir Sanción AEE</button>` : ''}
-                                <button onclick="ui.resolveSecurityIncident('${this.escapeHTML(inc.id)}')" class="min-h-[44px] bg-slate-800 text-slate-200 px-3 py-2 font-black uppercase text-xs hover:bg-white hover:text-black transition-colors">Archivar</button>
+                                ${!isName ? `<button onclick="ui.modalAEEFine('${this.escapeJsArg(inc.coId)}')" class="min-h-[44px] bg-red-800 text-white px-3 py-2 font-black uppercase text-xs hover:bg-red-600 transition-colors border border-red-500 shadow-[0_0_8px_red]">Abrir Sanción AEE</button>` : ''}
+                                <button onclick="ui.resolveSecurityIncident('${this.escapeJsArg(inc.id)}')" class="min-h-[44px] bg-slate-800 text-slate-200 px-3 py-2 font-black uppercase text-xs hover:bg-white hover:text-black transition-colors">Archivar</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -295,8 +295,8 @@ Object.assign(ui, {
                             <label for="coord-new-co-name-${cid}" class="text-xs text-mars-green uppercase font-bold block mb-1">Nueva Denominación Social Oficial:</label>
                             <input type="text" id="coord-new-co-name-${cid}" placeholder="Escribe el nombre oficial aprobado..." value="${this.escapeHTML(req.proposedName !== 'Propuesta en Documento Drive' ? req.proposedName : '')}" class="w-full min-h-[44px] bg-black border border-mars-green/50 p-2 text-base sm:text-xs text-white font-orbitron uppercase outline-none focus:border-mars-green mb-3">
                             <div class="flex gap-2">
-                                <button onclick="ui.resolveNameChangeRequest('${this.escapeHTML(cid)}', true)" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Nombre</button>
-                                <button onclick="ui.modalDenyNameChange('${this.escapeHTML(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
+                                <button onclick="ui.resolveNameChangeRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Nombre</button>
+                                <button onclick="ui.modalDenyNameChange('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -401,9 +401,9 @@ Object.assign(ui, {
                                 <input type="text" id="coord-official-slogan-${cid}" placeholder="Escribe el slogan aprobado que se fijará en el HUD..." value="${this.escapeHTML(bApp.pendingSlogan || co.slogan || '')}" class="w-full min-h-[44px] bg-black border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-mars-yellow font-bold uppercase outline-none focus:border-mars-yellow">
                             </div>
                             <div class="flex flex-wrap gap-2 mt-2">
-                                <button onclick="ui.resolveBrandApproval('${this.escapeHTML(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
-                                <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Subir Logo a CDMON</button>
-                                <button onclick="ui.promptDenyBrand('${this.escapeHTML(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
+                                <button onclick="ui.resolveBrandApproval('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
+                                <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Subir Logo a CDMON</button>
+                                <button onclick="ui.promptDenyBrand('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -452,7 +452,7 @@ Object.assign(ui, {
                                             ${safeDoc11 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc11}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">📄 DOC_11 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(bApp.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
                                         </td>
                                         <td class="p-2.5 text-right">
-                                            <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase transition-colors">🖼️ Logo</button>
+                                            <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase transition-colors">🖼️ Logo</button>
                                         </td>
                                     </tr>`;
                                 }).join('')}
@@ -501,8 +501,8 @@ Object.assign(ui, {
                         <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end shrink-0 border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
                             <span class="text-mars-green font-mono font-black text-base">${Number(c.price).toFixed(2)} €v</span>
                             <div class="flex gap-2">
-                                <button onclick="ui.resolveB2BContract('${this.escapeHTML(c.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar</button>
-                                <button onclick="ui.modalDenyB2B('${this.escapeHTML(c.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar</button>
+                                <button onclick="ui.resolveB2BContract('${this.escapeJsArg(c.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar</button>
+                                <button onclick="ui.modalDenyB2B('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar</button>
                             </div>
                         </div>
                     </div>`).join('') || '<p class="text-slate-300 text-xs italic">No hay contratos B2B retenidos en la Aduana en este momento.</p>'}
@@ -634,7 +634,7 @@ Object.assign(ui, {
 
                                     let sponsorHtml = '';
                                     if(canSponsor) {
-                                        sponsorHtml = `<button onclick="ui.modalAssignSponsor('${this.escapeHTML(cid)}')" ${cl} class="min-h-[44px] px-3 py-1.5 font-bold text-xs uppercase hover:bg-white hover:text-black transition-all whitespace-nowrap rounded">${c.sponsorAwarded ? `[${this.escapeHTML(c.sponsorAwarded)}] Editar` : 'Asignar Patrocinio'}</button>`;
+                                        sponsorHtml = `<button onclick="ui.modalAssignSponsor('${this.escapeJsArg(cid)}')" ${cl} class="min-h-[44px] px-3 py-1.5 font-bold text-xs uppercase hover:bg-white hover:text-black transition-all whitespace-nowrap rounded">${c.sponsorAwarded ? `[${this.escapeHTML(c.sponsorAwarded)}] Editar` : 'Asignar Patrocinio'}</button>`;
                                     } else {
                                         if(c.sponsorAwarded) {
                                             let spName = c.sponsorData?.name ? ` - ${this.escapeHTML(c.sponsorData.name)}` : '';
@@ -646,7 +646,7 @@ Object.assign(ui, {
                                     }
 
                                     const aesaBadge = (c.launchLicense && (c.launchLicense.status === 'APROBADA' || c.launchLicense.status === 'APROBADA_DOCENTE'))
-                                        ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(cid)}')" class="min-h-[44px] bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 px-2.5 py-1 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-colors" title="Descargar Certificado PDF Licencia AESA">📄 AESA PDF</button>`
+                                        ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 px-2.5 py-1 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-colors" title="Descargar Certificado PDF Licencia AESA">📄 AESA PDF</button>`
                                         : ((c.launchLicense && c.launchLicense.status === 'PENDIENTE_DOCENTE')
                                             ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">⏳ AESA Pend.</span>`
                                             : `<span class="text-slate-400 text-[10px] font-mono whitespace-nowrap">🔒 Sin AESA</span>`);
@@ -672,18 +672,18 @@ Object.assign(ui, {
                                     return `
                                     <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
                                         <td class="py-3 font-orbitron text-white font-bold pr-2.5 sm:pr-4 flex items-center gap-1.5 sm:gap-2 sticky left-0 bg-slate-950/95 z-10">
-                                            <button onclick="ui.showCompanyLogins('${this.escapeHTML(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[130px] sm:max-w-[240px] truncate inline-flex items-center" title="${this.escapeHTML(c.name)}">${this.escapeHTML(c.name)} [${this.escapeHTML(c.classGroup||'A')}]</button>
-                                            ${isCoord ? `<button onclick="ui.promptRenameStartup('${this.escapeHTML(cid)}')" aria-label="Renombrar Denominación Social" title="Renombrar Denominación Social" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 text-xs hover:bg-mars-yellow hover:text-black transition-colors rounded-sm flex items-center justify-center shrink-0">✏️</button>` : ''}
+                                            <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[130px] sm:max-w-[240px] truncate inline-flex items-center" title="${this.escapeHTML(c.name)}">${this.escapeHTML(c.name)} [${this.escapeHTML(c.classGroup||'A')}]</button>
+                                            ${isCoord ? `<button onclick="ui.promptRenameStartup('${this.escapeJsArg(cid)}')" aria-label="Renombrar Denominación Social" title="Renombrar Denominación Social" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 text-xs hover:bg-mars-yellow hover:text-black transition-colors rounded-sm flex items-center justify-center shrink-0">✏️</button>` : ''}
                                         </td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4"><span class="text-mars-green font-bold">${Number(c.balance || 0).toFixed(0)} €v</span></td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4">
-                                            <button onclick="ui.modalVirtualSpend('${this.escapeHTML(cid)}')" class="min-h-[44px] text-left text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 inline-flex flex-col justify-center" title="Ver desglose detallado">
+                                            <button onclick="ui.modalVirtualSpend('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-left text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 inline-flex flex-col justify-center" title="Ver desglose detallado">
                                                 <span class="font-bold">${opCosts.net.toFixed(2)} €v</span>
                                                 ${opCosts.sponsorReduction > 0 ? `<span class="text-[10px] text-mars-yellow">(Bruto: ${opCosts.gross.toFixed(0)} | -${opCosts.sponsorReduction.toFixed(0)} €v)</span>` : ''}
                                             </button>
                                         </td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4">
-                                            <button onclick="ui.modalRealSpend('${this.escapeHTML(cid)}')" class="min-h-[44px] text-left text-mars-magenta hover:text-white transition-colors underline decoration-mars-magenta/50 decoration-dashed underline-offset-4 inline-flex items-center gap-1.5 font-bold" title="Auditar compras físicas y tickets">
+                                            <button onclick="ui.modalRealSpend('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-left text-mars-magenta hover:text-white transition-colors underline decoration-mars-magenta/50 decoration-dashed underline-offset-4 inline-flex items-center gap-1.5 font-bold" title="Auditar compras físicas y tickets">
                                                 <span>${r.toFixed(2)} €</span>
                                                 ${r > 25 ? `<span class="bg-amber-950/90 text-amber-300 border border-amber-500/60 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap no-underline" title="Supera el umbral de gasto real familiar (25 €)">⚠️ &gt;25€</span>` : ''}
                                                 <span class="text-[10px] text-slate-400">🔍</span>
@@ -700,12 +700,12 @@ Object.assign(ui, {
                                             </div>
                                         </td>
                                         <td class="py-3 pr-2.5 sm:pr-4">
-                                            <button onclick="ui.goToCompanyEval('${this.escapeHTML(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-mars-cyan text-black font-bold uppercase text-[11px] hover:bg-white transition-colors flex items-center gap-1 shadow-sm whitespace-nowrap" title="Ir a calificar y revisar entregables de ${this.escapeHTML(c.name)}">
+                                            <button onclick="ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-mars-cyan text-black font-bold uppercase text-[11px] hover:bg-white transition-colors flex items-center gap-1 shadow-sm whitespace-nowrap" title="Ir a calificar y revisar entregables de ${this.escapeHTML(c.name)}">
                                                 <span>📝</span> Evaluar
                                             </button>
                                         </td>
                                         <td class="py-3">
-                                            <button onclick="ui.modalAEEFine('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-red-900/30 border border-red-500 text-red-400 px-3 py-1.5 font-bold text-xs uppercase hover:bg-red-500 hover:text-white transition-all shadow-[0_0_5px_red] whitespace-nowrap">Expediente Sancionador</button>
+                                            <button onclick="ui.modalAEEFine('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-900/30 border border-red-500 text-red-400 px-3 py-1.5 font-bold text-xs uppercase hover:bg-red-500 hover:text-white transition-all shadow-[0_0_5px_red] whitespace-nowrap">Expediente Sancionador</button>
                                         </td>
                                     </tr>`;
                                 }).join('');
@@ -766,8 +766,8 @@ Object.assign(ui, {
                             <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end flex-wrap">
                                 <label for="approve-aux-pin-${this.escapeHTML(cid)}" class="text-xs text-slate-300 uppercase font-bold">PIN:</label>
                                 <input type="text" id="approve-aux-pin-${this.escapeHTML(cid)}" maxlength="4" value="${this.escapeHTML(req.pin || '5555')}" class="min-h-[44px] w-20 bg-black border border-mars-cyan text-center text-mars-green font-mono font-bold text-base sm:text-xs p-1.5 outline-none">
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeHTML(cid)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Activar</button>
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeHTML(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
+                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Activar</button>
+                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -785,7 +785,7 @@ Object.assign(ui, {
                         <span class="text-xs text-mars-cyan font-bold uppercase block">${this.escapeHTML(tk)}</span>
                         <label for="teacher-pin-${this.escapeHTML(tk)}" class="text-xs text-white font-bold uppercase">${this.escapeHTML(t.name)}</label>
                     </div>
-                    <input type="${this.pinsVisible ? 'text' : 'password'}" id="teacher-pin-${this.escapeHTML(tk)}" value="${this.escapeHTML(t.pin)}" maxlength="4" onchange="ui.updateTeacherPin('${this.escapeHTML(tk)}', this.value)" class="min-h-[44px] w-20 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base sm:text-xs p-1.5">
+                    <input type="${this.pinsVisible ? 'text' : 'password'}" id="teacher-pin-${this.escapeHTML(tk)}" value="${this.escapeHTML(t.pin)}" maxlength="4" onchange="ui.updateTeacherPin('${this.escapeJsArg(tk)}', this.value)" class="min-h-[44px] w-20 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base sm:text-xs p-1.5">
                 </div>`;
             }).join('');
 
@@ -837,9 +837,9 @@ Object.assign(ui, {
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     ${isCoord ? `<button id="toggle-pins-btn" onclick="ui.togglePinsVisibility()" class="min-h-[44px] bg-slate-800 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors shrink-0">${this.pinsVisible ? '[ 🔒 Ocultar PINs ]' : '[ 👁️ Revelar PINs ]'}</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeHTML(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a las empresas del filtro (${this.escapeHTML(keychainScopeLabel)})" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1.5 shadow-[0_0_10px_rgba(251,191,36,0.2)]">🎲 PINs Aleatorios (${this.escapeHTML(keychainScopeLabel)})</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[🪪 CREDENCIALES ${this.escapeHTML(keychainScopeLabel.toUpperCase())} (PDF)]</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeHTML(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (${this.escapeHTML(keychainScopeLabel)})]</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeJsArg(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a las empresas del filtro (${this.escapeHTML(keychainScopeLabel)})" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1.5 shadow-[0_0_10px_rgba(251,191,36,0.2)]">🎲 PINs Aleatorios (${this.escapeHTML(keychainScopeLabel)})</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[🪪 CREDENCIALES ${this.escapeHTML(keychainScopeLabel.toUpperCase())} (PDF)]</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (${this.escapeHTML(keychainScopeLabel)})]</button>` : ''}
                 </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -875,7 +875,7 @@ Object.assign(ui, {
                                 <tr data-cid="${this.escapeHTML(cid)}" class="border-b border-mars-border/30 hover:bg-slate-900/50">
                                     <td class="py-3 font-orbitron text-white font-bold pr-3 sticky left-0 bg-slate-950/95 z-10">
                                         <div class="flex flex-col items-start gap-0.5">
-                                            <button onclick="ui.showCompanyLogins('${this.escapeHTML(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[200px] truncate inline-flex items-center" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)}</button>
+                                            <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[200px] truncate inline-flex items-center" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)}</button>
                                             ${(co.isTestCompany || co.classGroup === 'TEST') ? (co.unlockAllContracts === true
                                                 ? `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/60 text-amber-300 rounded">🔓 Modo Sandbox Libre</span>`
                                                 : `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan rounded">🎓 Simulación Alumno Real</span>`) : ''}
@@ -885,8 +885,8 @@ Object.assign(ui, {
                                     <td class="py-3 pr-3">
                                         ${isCoord ? `
                                         <div class="flex items-center gap-1">
-                                            <input type="text" id="co-code-input-${this.escapeHTML(cid)}" aria-label="Código de empresa ${this.escapeHTML(co.name)}" maxlength="10" value="${this.escapeHTML(coCode)}" onchange="ui.updateCompanyCode('${this.escapeHTML(cid)}', this.value)" class="min-h-[44px] w-24 bg-black border border-mars-yellow text-center text-mars-yellow font-mono font-black text-base sm:text-xs p-1 outline-none uppercase disabled:opacity-50">
-                                            <button id="co-code-regen-${this.escapeHTML(cid)}" onclick="ui.regenerateCompanyCode('${this.escapeHTML(cid)}')" aria-label="Regenerar código aleatorio" title="Regenerar código aleatorio" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 hover:bg-mars-yellow hover:text-black transition-colors flex items-center justify-center disabled:opacity-50">🔄</button>
+                                            <input type="text" id="co-code-input-${this.escapeHTML(cid)}" aria-label="Código de empresa ${this.escapeHTML(co.name)}" maxlength="10" value="${this.escapeHTML(coCode)}" onchange="ui.updateCompanyCode('${this.escapeJsArg(cid)}', this.value)" class="min-h-[44px] w-24 bg-black border border-mars-yellow text-center text-mars-yellow font-mono font-black text-base sm:text-xs p-1 outline-none uppercase disabled:opacity-50">
+                                            <button id="co-code-regen-${this.escapeHTML(cid)}" onclick="ui.regenerateCompanyCode('${this.escapeJsArg(cid)}')" aria-label="Regenerar código aleatorio" title="Regenerar código aleatorio" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 hover:bg-mars-yellow hover:text-black transition-colors flex items-center justify-center disabled:opacity-50">🔄</button>
                                         </div>` : `<span class="text-slate-300 font-mono">***-****</span>`}
                                     </td>
                                     ${['CEO','TECNICO','FINANZAS','MARKETING','OPERACIONES_IA'].map(rol => {
@@ -896,10 +896,10 @@ Object.assign(ui, {
                                             <div class="flex flex-col items-center gap-1.5">
                                                 ${isCoord ? `
                                                 <div class="flex items-center gap-1">
-                                                    <input type="${isRowPinsVisible ? 'text' : 'password'}" id="pin-input-${this.escapeHTML(cid)}-${rol}" aria-label="PIN ${rol} de ${this.escapeHTML(co.name)}" maxlength="4" value="${this.escapeHTML(pinVal)}" onchange="ui.updatePIN('${this.escapeHTML(cid)}', '${rol}', this.value)" class="min-h-[44px] w-14 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow disabled:opacity-50">
-                                                    <button onclick="ui.regenerateRolePin('${this.escapeHTML(cid)}', '${rol}')" id="role-pin-regen-${this.escapeHTML(cid)}-${rol}" aria-label="Nuevo PIN aleatorio para ${rol}" title="Generar nuevo PIN aleatorio para ${rol}" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">🎲</button>
+                                                    <input type="${isRowPinsVisible ? 'text' : 'password'}" id="pin-input-${this.escapeHTML(cid)}-${rol}" aria-label="PIN ${rol} de ${this.escapeHTML(co.name)}" maxlength="4" value="${this.escapeHTML(pinVal)}" onchange="ui.updatePIN('${this.escapeJsArg(cid)}', '${rol}', this.value)" class="min-h-[44px] w-14 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow disabled:opacity-50">
+                                                    <button onclick="ui.regenerateRolePin('${this.escapeJsArg(cid)}', '${rol}')" id="role-pin-regen-${this.escapeHTML(cid)}-${rol}" aria-label="Nuevo PIN aleatorio para ${rol}" title="Generar nuevo PIN aleatorio para ${rol}" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">🎲</button>
                                                 </div>` : `<span class="text-slate-300">****</span>`}
-                                                ${isCoord ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeHTML(cid)}', '${rol}')" aria-label="Credencial PDF ${rol}" title="Emitir Credencial PDF ${rol}" class="min-h-[44px] w-full inline-flex items-center justify-center text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan px-2 py-1 rounded-sm transition-colors whitespace-nowrap">🪪 ${rol}</button>` : ''}
+                                                ${isCoord ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeJsArg(cid)}', '${rol}')" aria-label="Credencial PDF ${rol}" title="Emitir Credencial PDF ${rol}" class="min-h-[44px] w-full inline-flex items-center justify-center text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan px-2 py-1 rounded-sm transition-colors whitespace-nowrap">🪪 ${rol}</button>` : ''}
                                             </div>
                                         </td>`;
                                     }).join('')}
@@ -907,21 +907,21 @@ Object.assign(ui, {
                                         <div class="flex flex-col items-center gap-1.5">
                                             ${isCoord ? `
                                             <div class="flex items-center gap-1">
-                                                <input type="${isRowPinsVisible ? 'text' : 'password'}" id="pin-input-${this.escapeHTML(cid)}-AUXILIAR" aria-label="PIN AUXILIAR de ${this.escapeHTML(co.name)}" maxlength="4" placeholder="----" value="${this.escapeHTML(auxPin)}" onchange="ui.updatePIN('${this.escapeHTML(cid)}', 'AUXILIAR', this.value)" class="min-h-[44px] w-14 bg-black border ${auxPin ? 'border-mars-green text-mars-green' : 'border-slate-700 text-slate-400'} text-center font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow disabled:opacity-50">
-                                                ${auxPin ? `<button onclick="ui.regenerateRolePin('${this.escapeHTML(cid)}', 'AUXILIAR')" id="role-pin-regen-${this.escapeHTML(cid)}-AUXILIAR" aria-label="Nuevo PIN aleatorio para AUXILIAR" title="Generar nuevo PIN aleatorio para AUXILIAR" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">🎲</button>` : ''}
+                                                <input type="${isRowPinsVisible ? 'text' : 'password'}" id="pin-input-${this.escapeHTML(cid)}-AUXILIAR" aria-label="PIN AUXILIAR de ${this.escapeHTML(co.name)}" maxlength="4" placeholder="----" value="${this.escapeHTML(auxPin)}" onchange="ui.updatePIN('${this.escapeJsArg(cid)}', 'AUXILIAR', this.value)" class="min-h-[44px] w-14 bg-black border ${auxPin ? 'border-mars-green text-mars-green' : 'border-slate-700 text-slate-400'} text-center font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow disabled:opacity-50">
+                                                ${auxPin ? `<button onclick="ui.regenerateRolePin('${this.escapeJsArg(cid)}', 'AUXILIAR')" id="role-pin-regen-${this.escapeHTML(cid)}-AUXILIAR" aria-label="Nuevo PIN aleatorio para AUXILIAR" title="Generar nuevo PIN aleatorio para AUXILIAR" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">🎲</button>` : ''}
                                                 <span class="text-xs text-slate-300 uppercase">[${this.escapeHTML(auxDept)}]</span>
                                             </div>` : `<span class="text-slate-300">****</span>`}
-                                            ${isCoord && auxPin ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeHTML(cid)}', 'AUXILIAR')" aria-label="Credencial PDF AUXILIAR" title="Emitir Credencial PDF AUXILIAR" class="min-h-[44px] w-full inline-flex items-center justify-center text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-green text-slate-300 hover:text-mars-green px-2 py-1 rounded-sm transition-colors whitespace-nowrap">🪪 AUX</button>` : ''}
+                                            ${isCoord && auxPin ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeJsArg(cid)}', 'AUXILIAR')" aria-label="Credencial PDF AUXILIAR" title="Emitir Credencial PDF AUXILIAR" class="min-h-[44px] w-full inline-flex items-center justify-center text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-green text-slate-300 hover:text-mars-green px-2 py-1 rounded-sm transition-colors whitespace-nowrap">🪪 AUX</button>` : ''}
                                         </div>
                                     </td>
                                     <td class="py-3">
                                         <div class="flex items-center gap-2">
-                                            ${state.user?.admin ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(cid)}', true)" title="Ver Carta Coleccionable y Vitrina de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🃏 Carta</button>` : ''}
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeAttr(cid)}')" title="Subir o cambiar logotipo oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🖼️ Logo</button>` : ''}
-                                            ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeHTML(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
-                                            ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeHTML(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
-                                            ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeHTML(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
-                                            ${isCoord ? (co.isTestCompany || cid === 'sandbox_master' || co.classGroup === 'TEST' ? `<button onclick="ui.confirmAction('Resetear Empresa TEST', '¿Resetear la empresa de pruebas TEST a su estado limpio de fábrica (2400 €v)? Se borrarán todos los ensayos, órdenes y entregables de prueba.', () => ui.resetTestCompany('${this.escapeHTML(cid)}'), 'Resetear')" class="min-h-[44px] text-mars-yellow font-bold hover:underline px-2 flex items-center gap-1">🔄 Resetear</button>` : `<button onclick="ui.confirmAction('Eliminar Startup', '¿Borrar startup irreversiblemente? Esta acción purgará la empresa y todas sus operaciones de forma permanente.', () => ui.deleteStartup('${this.escapeHTML(cid)}'), 'Eliminar')" class="min-h-[44px] text-mars-magenta font-bold hover:underline px-2">Eliminar</button>`) : `<span class="text-slate-400">Bloqueado</span>`}
+                                            ${state.user?.admin ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true)" title="Ver Carta Coleccionable y Vitrina de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🃏 Carta</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" title="Subir o cambiar logotipo oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🖼️ Logo</button>` : ''}
+                                            ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeJsArg(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
+                                            ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeJsArg(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
+                                            ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeJsArg(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
+                                            ${isCoord ? (co.isTestCompany || cid === 'sandbox_master' || co.classGroup === 'TEST' ? `<button onclick="ui.confirmAction('Resetear Empresa TEST', '¿Resetear la empresa de pruebas TEST a su estado limpio de fábrica (2400 €v)? Se borrarán todos los ensayos, órdenes y entregables de prueba.', () => ui.resetTestCompany('${this.escapeJsArg(cid)}'), 'Resetear')" class="min-h-[44px] text-mars-yellow font-bold hover:underline px-2 flex items-center gap-1">🔄 Resetear</button>` : `<button onclick="ui.confirmAction('Eliminar Startup', '¿Borrar startup irreversiblemente? Esta acción purgará la empresa y todas sus operaciones de forma permanente.', () => ui.deleteStartup('${this.escapeJsArg(cid)}'), 'Eliminar')" class="min-h-[44px] text-mars-magenta font-bold hover:underline px-2">Eliminar</button>`) : `<span class="text-slate-400">Bloqueado</span>`}
                                         </div>
                                     </td>
                                 </tr>`;
@@ -1308,7 +1308,7 @@ Object.assign(ui, {
                     <span class="text-xs font-black uppercase text-white block">${this.escapeHTML(p.title)}</span>
                     <span class="text-[10px] font-mono ${isSelected ? 'text-mars-cyan font-bold' : 'text-slate-400'}">FASE ${p.id} ${isSelected ? '• [FASE ACTUAL]' : ''}</span>
                 </div>
-                <button type="button" onclick="ui.setDeliverablePhase('${this.escapeHTML(docKey)}', '${p.id}')" class="min-h-[44px] px-4 py-2 text-xs font-black uppercase transition-all whitespace-nowrap ${isSelected ? 'bg-mars-cyan text-black' : 'bg-slate-800 border border-slate-700 text-slate-200 hover:bg-white hover:text-black'}">
+                <button type="button" onclick="ui.setDeliverablePhase('${this.escapeJsArg(docKey)}', '${p.id}')" class="min-h-[44px] px-4 py-2 text-xs font-black uppercase transition-all whitespace-nowrap ${isSelected ? 'bg-mars-cyan text-black' : 'bg-slate-800 border border-slate-700 text-slate-200 hover:bg-white hover:text-black'}">
                     ${isSelected ? '✓ SELECCIONADA' : 'ASIGNAR FASE ' + p.id}
                 </button>
             </div>`;
@@ -1666,7 +1666,7 @@ Object.assign(ui, {
                     </thead>
                     <tbody class="divide-y divide-slate-800/80">
                         ${rows.map((r, idx) => `
-                        <tr onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
+                        <tr onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
                             <td class="p-2.5 text-center font-mono font-black ${idx === 0 ? 'text-amber-300' : (idx === 1 ? 'text-slate-200' : (idx === 2 ? 'text-amber-600' : 'text-slate-400'))}">${idx + 1}</td>
                             <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">
                                 <div class="flex items-center gap-2">
@@ -1681,11 +1681,11 @@ Object.assign(ui, {
                             <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">🏅 ${r.medalsCount}${r.activeTotal > 0 ? ` / ${r.activeTotal}` : ''}</td>
                             <td class="p-2.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5" onclick="event.stopPropagation()">
-                                    <button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeAttr(r.cid)}')" ${r.hasBreakdown ? '' : 'disabled'} title="Ver desglose detallado del IGE"
+                                    <button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(r.cid)}')" ${r.hasBreakdown ? '' : 'disabled'} title="Ver desglose detallado del IGE"
                                         class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border transition-colors ${r.hasBreakdown ? 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">
                                         🔍 IGE
                                     </button>
-                                    <button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" title="Abrir Carta Oficial"
+                                    <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" title="Abrir Carta Oficial"
                                         class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors">
                                         🃏 Carta
                                     </button>
@@ -1765,7 +1765,7 @@ Object.assign(ui, {
                             </div>
                             <div class="text-xs font-bold text-white leading-snug">${this.escapeHTML(ex.name)}</div>
                             ${holders.length > 0 ? holders.map(h => `
-                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(h.cid)}', true)"
+                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(h.cid)}', true)"
                                     class="min-h-[44px] w-full text-left px-2.5 py-1.5 rounded bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60 text-[11px] font-bold uppercase transition-colors">
                                     🏅 ${this.escapeHTML(h.name)} (${this.escapeHTML(h.cls)})
                                 </button>
@@ -1807,7 +1807,7 @@ Object.assign(ui, {
                         </thead>
                         <tbody class="divide-y divide-slate-800/80">
                             ${rows.map(r => `
-                            <tr onclick="ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
+                            <tr onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
                                 <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">
                                 <div class="flex items-center gap-2">
                                     ${this.renderCompanyAvatarHtml(r.co, 'w-7 h-7 sm:w-8 sm:h-8')}
@@ -1821,7 +1821,7 @@ Object.assign(ui, {
                                 <td class="p-2.5 text-center font-mono ${r.excCnt > 0 ? 'text-amber-300 font-bold' : 'text-slate-500'}">${r.excCnt}</td>
                                 <td class="p-2.5 text-center font-mono ${r.secCnt > 0 ? 'text-fuchsia-300 font-bold' : 'text-slate-500'}">${r.secCnt}</td>
                                 <td class="p-2.5 text-right whitespace-nowrap">
-                                    <button type="button" onclick="event.stopPropagation(); ui.openCompanyCardModal('${this.escapeAttr(r.cid)}', true)"
+                                    <button type="button" onclick="event.stopPropagation(); ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)"
                                         class="min-h-[44px] px-3 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors">
                                         🃏 Vitrina / Carta
                                     </button>
@@ -1905,7 +1905,7 @@ Object.assign(ui, {
             ${!bd.canShowAcadPublic ? `<div class="text-[11px] font-mono text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded p-2">ℹ️ En vista pública (rivales / Órbita), el bloque académico aún está oculto (&lt; 2 materias evaluadas). IGE público actual: <strong>${Number(bd.finalIgePublic || 0).toFixed(1)}</strong>.</div>` : ''}
         </div>`;
 
-        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(cid)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">🃏 Abrir Carta Oficial</button>`;
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">🃏 Abrir Carta Oficial</button>`;
         this.showModal(`🔍 Desglose IGE // ${co.name || cid}`, html, actions, 'max-w-2xl');
     },
 
@@ -2459,13 +2459,13 @@ Object.assign(ui, {
                 <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
                     <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan block">📊 Rúbrica Interactiva CSV (Prioritaria)</span>
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeAttr(d.key)}')" class="min-h-[44px] flex-1 bg-indigo-950/70 hover:bg-indigo-400 hover:text-black border border-indigo-400/60 text-indigo-200 text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
-                        <button type="button" onclick="ui.openRubricEditorModal('${this.escapeAttr(critInfo.subject)}', '${this.escapeAttr(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
+                        <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-indigo-950/70 hover:bg-indigo-400 hover:text-black border border-indigo-400/60 text-indigo-200 text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
+                        <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
                         <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors" title="Descargar Plantilla CSV">📥 Plantilla</button>
                     </div>
                 </div>` : ''}
                 <div class="pt-1.5 border-t border-slate-800 space-y-2">
-                    <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeHTML(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
+                    <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeJsArg(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
                         <span>🗂️ Fase Actual: FASE ${this.escapeHTML(currPhase)}</span>
                         ${isCoord ? `<span class="text-[10px] text-amber-400 font-mono">[ Cambiar Fase ➔ ]</span>` : ''}
                     </button>
@@ -2475,7 +2475,7 @@ Object.assign(ui, {
                             <span>🔗 Probar Plantilla ↗</span>
                         </a>
                         ${canEdit ? `
-                        <button type="button" onclick="ui.promptClearDeliverableTemplate('${this.escapeHTML(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                        <button type="button" onclick="ui.promptClearDeliverableTemplate('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
                             <span>🗑️ Quitar</span>
                         </button>
                         ` : ''}
@@ -2487,14 +2487,14 @@ Object.assign(ui, {
                             <span>📋 Ver Rúbrica ↗</span>
                         </a>
                         ${canEdit ? `
-                        <button type="button" onclick="ui.promptClearDeliverableRubric('${this.escapeHTML(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                        <button type="button" onclick="ui.promptClearDeliverableRubric('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
                             <span>🗑️ Quitar</span>
                         </button>
                         ` : ''}
                     </div>
                     ` : ''}
                     ${canEdit ? `
-                    <button type="button" onclick="ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}')" class="min-h-[44px] w-full bg-mars-green/20 hover:bg-mars-green/30 border border-mars-green text-mars-green font-bold text-xs uppercase px-2 py-1.5 flex items-center justify-center gap-1.5 transition-colors">
+                    <button type="button" onclick="ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}')" class="min-h-[44px] w-full bg-mars-green/20 hover:bg-mars-green/30 border border-mars-green text-mars-green font-bold text-xs uppercase px-2 py-1.5 flex items-center justify-center gap-1.5 transition-colors">
                         <span>💾 Guardar Plantilla y Fechas</span>
                     </button>
                     ` : ''}
@@ -2585,12 +2585,12 @@ Object.assign(ui, {
                     </div>
                     <div class="flex items-center gap-2">
                         ${isCoord ? `
-                        <select aria-label="Estado de sugerencia" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value)" class="min-h-[44px] bg-black border border-slate-700 text-white p-1.5 text-xs uppercase font-bold outline-none">
+                        <select aria-label="Estado de sugerencia" onchange="ui.updateSuggestionStatus('${this.escapeJsArg(sugg.id)}', this.value)" class="min-h-[44px] bg-black border border-slate-700 text-white p-1.5 text-xs uppercase font-bold outline-none">
                             <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
                             <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
                             <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
                         </select>
-                        <button onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'), 'Eliminar', true)" aria-label="Eliminar sugerencia" class="min-h-[44px] min-w-[44px] text-mars-magenta hover:text-white font-bold px-2 border border-mars-magenta/40">X</button>` : `
+                        <button onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', () => ui.deleteSuggestion('${this.escapeJsArg(sugg.id)}'), 'Eliminar', true)" aria-label="Eliminar sugerencia" class="min-h-[44px] min-w-[44px] text-mars-magenta hover:text-white font-bold px-2 border border-mars-magenta/40">X</button>` : `
                         <span class="text-[10px] uppercase font-bold px-2 py-1 bg-black border border-slate-700 text-slate-300">[${this.escapeHTML(status)}]</span>`}
                     </div>
                 </div>
@@ -2976,7 +2976,7 @@ Object.assign(ui, {
                     matRows += `<td class="py-3 font-mono ${meta.cls} text-center font-bold px-2" title="${count} accesos · ${meta.pctOfMax}% del máx. rol (${maxRole}) · Percentil P${meta.percentile} (${meta.tierLabel})">${count}</td>`;
                 }
             });
-            matRows += `<td class="py-2 px-2 text-center"><button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeAttr(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase" title="Exportar informe de logins en PDF de ${this.escapeAttr(co.name)}">📄 PDF</button></td>`;
+            matRows += `<td class="py-2 px-2 text-center"><button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase" title="Exportar informe de logins en PDF de ${this.escapeAttr(co.name)}">📄 PDF</button></td>`;
             matRows += `</tr>`;
         });
         return matRows;
@@ -3627,10 +3627,10 @@ Object.assign(ui, {
                             ${r.warnedAt ? `<span class="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded">✓ Aviso enviado</span>` : ''}
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="ui.showCompanyLogins('${this.escapeHTML(r.cid)}')" class="min-h-[44px] bg-slate-800 text-cyan-300 border border-cyan-500/40 px-3 py-2 font-bold uppercase hover:bg-cyan-950 transition-colors">📊 Ver accesos del equipo</button>
+                            <button type="button" onclick="ui.showCompanyLogins('${this.escapeJsArg(r.cid)}')" class="min-h-[44px] bg-slate-800 text-cyan-300 border border-cyan-500/40 px-3 py-2 font-bold uppercase hover:bg-cyan-950 transition-colors">📊 Ver accesos del equipo</button>
                             ${r.status === 'PENDIENTE' ? `
-                                <button type="button" onclick="ui.sendHrWarningToDept('${this.escapeHTML(r.cid)}', '${this.escapeHTML(r.reportedDept)}', '${this.escapeHTML(r.id)}')" class="min-h-[44px] bg-amber-950/60 text-amber-300 border border-amber-500/60 px-3 py-2 font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors">⚠️ Enviar aviso de participación</button>
-                                <button type="button" onclick="ui.resolveInactivityReport('${this.escapeHTML(r.cid)}', '${this.escapeHTML(r.id)}')" class="min-h-[44px] bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-4 py-2 font-bold uppercase hover:bg-mars-magenta hover:text-white transition-colors">✅ Cerrar aviso (Claustro)</button>
+                                <button type="button" onclick="ui.sendHrWarningToDept('${this.escapeJsArg(r.cid)}', '${this.escapeJsArg(r.reportedDept)}', '${this.escapeJsArg(r.id)}')" class="min-h-[44px] bg-amber-950/60 text-amber-300 border border-amber-500/60 px-3 py-2 font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors">⚠️ Enviar aviso de participación</button>
+                                <button type="button" onclick="ui.resolveInactivityReport('${this.escapeJsArg(r.cid)}', '${this.escapeJsArg(r.id)}')" class="min-h-[44px] bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-4 py-2 font-bold uppercase hover:bg-mars-magenta hover:text-white transition-colors">✅ Cerrar aviso (Claustro)</button>
                             ` : ''}
                         </div>
                     </div>
@@ -3743,8 +3743,8 @@ Object.assign(ui, {
                     <div class="flex gap-2 items-center flex-wrap sm:flex-nowrap flex-shrink-0">
                         <input type="text" id="val-name-${this.escapeHTML(p.id)}" aria-label="Nombre oficial en catálogo" class="min-h-[44px] w-40 sm:w-48 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs" placeholder="Nombre en Catálogo" value="${this.escapeAttr(p.name || 'Pieza Especial')}">
                         <input type="number" id="val-price-${this.escapeHTML(p.id)}" aria-label="Precio €v" class="min-h-[44px] w-20 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs" placeholder="€v" min="1" step="0.5">
-                        <button onclick="ui.teacherValidate('${this.escapeHTML(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
-                        <button onclick="ui.modalDenySpecialItem('${this.escapeHTML(p.id)}')" class="min-h-[44px] text-mars-magenta font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
+                        <button onclick="ui.teacherValidate('${this.escapeJsArg(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
+                        <button onclick="ui.modalDenySpecialItem('${this.escapeJsArg(p.id)}')" class="min-h-[44px] text-mars-magenta font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
                     </div>
                 </div>`;
         }).join('');
@@ -3883,9 +3883,9 @@ Object.assign(ui, {
                                 </td>
                                 <td class="py-2">
                                     <div class="flex items-center gap-2">
-                                        <button type="button" onclick="ui.modalCatalogItemImage('${this.escapeHTML(item.id)}')" aria-label="Imagen de ${this.escapeHTML(item.name)}" class="min-h-[44px] px-2.5 py-1.5 text-xs font-bold border ${item.imageUrl ? 'bg-cyan-950/60 border-cyan-400 text-cyan-300' : 'bg-slate-900 border-slate-700 text-slate-300'} hover:bg-mars-cyan hover:text-black transition-colors" title="Subir o cambiar foto del componente">${item.imageUrl ? '🖼️✓' : '🖼️'}</button>
-                                        <button onclick="ui.saveCatalogPrice('${this.escapeHTML(item.id)}', ${idx})" aria-label="Guardar precio de ${this.escapeHTML(item.name)}" class="min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/50 px-3 py-1.5 font-bold hover:bg-mars-yellow hover:text-black transition-colors">Guardar</button>
-                                        <button onclick="ui.deleteCatalogItem('${this.escapeHTML(item.id)}')" aria-label="Eliminar ${this.escapeHTML(item.name)}" class="min-h-[44px] min-w-[44px] text-mars-magenta font-bold px-2.5 py-1.5 border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Eliminar artículo del catálogo">✕</button>
+                                        <button type="button" onclick="ui.modalCatalogItemImage('${this.escapeJsArg(item.id)}')" aria-label="Imagen de ${this.escapeHTML(item.name)}" class="min-h-[44px] px-2.5 py-1.5 text-xs font-bold border ${item.imageUrl ? 'bg-cyan-950/60 border-cyan-400 text-cyan-300' : 'bg-slate-900 border-slate-700 text-slate-300'} hover:bg-mars-cyan hover:text-black transition-colors" title="Subir o cambiar foto del componente">${item.imageUrl ? '🖼️✓' : '🖼️'}</button>
+                                        <button onclick="ui.saveCatalogPrice('${this.escapeJsArg(item.id)}', ${idx})" aria-label="Guardar precio de ${this.escapeHTML(item.name)}" class="min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/50 px-3 py-1.5 font-bold hover:bg-mars-yellow hover:text-black transition-colors">Guardar</button>
+                                        <button onclick="ui.deleteCatalogItem('${this.escapeJsArg(item.id)}')" aria-label="Eliminar ${this.escapeHTML(item.name)}" class="min-h-[44px] min-w-[44px] text-mars-magenta font-bold px-2.5 py-1.5 border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Eliminar artículo del catálogo">✕</button>
                                     </div>
                                 </td>
                             </tr>
@@ -4167,7 +4167,7 @@ Object.assign(ui, {
         `;
         const actions = `
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
-            <button type="button" onclick="ui.saveCatalogItemImage('${this.escapeAttr(item.id)}')" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Imagen</button>
+            <button type="button" onclick="ui.saveCatalogItemImage('${this.escapeJsArg(item.id)}')" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Imagen</button>
         `;
         this.showModal(`🖼️ Imagen de Componente // ${this.escapeHTML(item.name)}`, html, actions);
     },
@@ -4226,7 +4226,7 @@ Object.assign(ui, {
 
         const actions = `
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 border border-slate-700 text-slate-400 hover:text-white uppercase font-bold text-xs transition-colors">Cancelar</button>
-            <button type="button" onclick="ui.confirmDenySpecialItem('${this.escapeHTML(pid)}')" class="min-h-[44px] px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-black uppercase text-xs transition-colors shadow-[0_0_10px_rgba(239,68,68,0.4)] border border-red-500">[ ❌ Confirmar Denegación y Notificar al Técnico ]</button>
+            <button type="button" onclick="ui.confirmDenySpecialItem('${this.escapeJsArg(pid)}')" class="min-h-[44px] px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-black uppercase text-xs transition-colors shadow-[0_0_10px_rgba(239,68,68,0.4)] border border-red-500">[ ❌ Confirmar Denegación y Notificar al Técnico ]</button>
         `;
 
         this.showModal("🔴 Denegar Solicitud de Material I+D", html, actions);
@@ -4614,7 +4614,7 @@ Object.assign(ui, {
         </div>`;
         const actions = `
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cerrar</button>
-            <button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeAttr(cid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">📄 Exportar PDF Empresa</button>
+            <button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">📄 Exportar PDF Empresa</button>
         `;
         this.showModal(`Auditoría Conexiones: ${this.escapeHTML(co.name)}`, html, actions);
     },
@@ -4660,7 +4660,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const btn = `<button onclick="ui.finalizeDenyBrand('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-magenta text-white px-6 py-2 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Confirmar Rechazo</button>`;
+        const btn = `<button onclick="ui.finalizeDenyBrand('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta text-white px-6 py-2 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Confirmar Rechazo</button>`;
         this.showModal("Rechazar Identidad Corporativa", html, btn);
     },
 
@@ -4749,7 +4749,7 @@ Object.assign(ui, {
             </div>`;
         const actions = `
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700">Cancelar</button>
-            <button type="button" onclick="ui.confirmDenyB2B('${this.escapeHTML(contractId)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500">Confirmar Rechazo y Reembolsar</button>`;
+            <button type="button" onclick="ui.confirmDenyB2B('${this.escapeJsArg(contractId)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500">Confirmar Rechazo y Reembolsar</button>`;
         this.showModal("Rechazar Traspaso B2B", html, actions);
     },
 
@@ -5141,8 +5141,8 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-rose-950/70 border border-rose-500/60 text-rose-200 px-4 py-2 text-xs font-bold uppercase hover:bg-rose-600 hover:text-white transition-all">🗑️ Retirar Patrocinio</button>` : ''}
-            <button type="button" onclick="ui.confirmAssignSponsor('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Conceder Patrocinio</button>
+            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-rose-950/70 border border-rose-500/60 text-rose-200 px-4 py-2 text-xs font-bold uppercase hover:bg-rose-600 hover:text-white transition-all">🗑️ Retirar Patrocinio</button>` : ''}
+            <button type="button" onclick="ui.confirmAssignSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Conceder Patrocinio</button>
         `;
         this.showModal(`Asignar Patrocinio: ${this.escapeHTML(co.name)}`, html, actions);
     },
@@ -5253,7 +5253,7 @@ Object.assign(ui, {
             <label for="rename-startup-input" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Nueva Denominación Social</label>
             <input type="text" id="rename-startup-input" value="${this.escapeHTML(co.name)}" class="min-h-[44px] w-full bg-black border border-mars-yellow p-3 text-base sm:text-xs text-mars-yellow font-orbitron font-bold uppercase outline-none focus:border-white">
         `;
-        const actions = `<button onclick="ui.finalizeRenameStartup('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2 text-xs font-black uppercase tracking-widest hover:bg-white transition-all">Forzar Cambio</button>`;
+        const actions = `<button onclick="ui.finalizeRenameStartup('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2 text-xs font-black uppercase tracking-widest hover:bg-white transition-all">Forzar Cambio</button>`;
         this.showModal(`Renombrar: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
@@ -5307,7 +5307,7 @@ Object.assign(ui, {
             </div>`;
         const actions = `
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700">Cancelar</button>
-            <button type="button" onclick="ui.confirmDenyNameChange('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500">Confirmar Denegación</button>`;
+            <button type="button" onclick="ui.confirmDenyNameChange('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500">Confirmar Denegación</button>`;
         this.showModal("Denegar Denominación Social", html, actions);
     },
 
@@ -5407,7 +5407,7 @@ Object.assign(ui, {
                 ${gradePenaltyHtml}
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitAEEFine('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-red-800 text-white px-6 py-2 text-xs font-black uppercase tracking-widest hover:bg-red-700 transition-all border border-red-500 shadow-[0_0_10px_red]">Tramitar Expediente</button>`;
+        const actions = `<button type="button" onclick="ui.submitAEEFine('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-800 text-white px-6 py-2 text-xs font-black uppercase tracking-widest hover:bg-red-700 transition-all border border-red-500 shadow-[0_0_10px_red]">Tramitar Expediente</button>`;
         this.showModal(`EXPEDIENTE DISCIPLINARIO: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
@@ -5470,7 +5470,7 @@ Object.assign(ui, {
                     <textarea id="sanc-withdraw-reason" class="w-full bg-slate-900 border border-amber-500/50 p-2.5 text-base sm:text-xs text-white h-24 outline-none focus:border-amber-400" placeholder="Explica por qué solicitas retirar esta sanción..."></textarea>
                 </div>
             </div>`;
-        const actions = `<button type="button" onclick="ui.confirmRequestSanctionWithdrawal('${this.escapeAttr(cid)}', '${this.escapeAttr(sanctionId)}')" class="min-h-[44px] bg-amber-400 text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">📩 Enviar Solicitud a Coordinación</button>`;
+        const actions = `<button type="button" onclick="ui.confirmRequestSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(sanctionId)}')" class="min-h-[44px] bg-amber-400 text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">📩 Enviar Solicitud a Coordinación</button>`;
         this.showModal(`Solicitar Retirada de Sanción`, html, actions);
     },
 
@@ -5665,8 +5665,8 @@ Object.assign(ui, {
                                 <div class="text-amber-200">Solicita <strong class="text-white">${this.escapeHTML(s.withdrawalRequest?.requestedBy || 'DOCENTE')}</strong>: "${this.escapeHTML(s.withdrawalRequest?.reason || '')}"</div>
                             </div>
                             <div class="flex flex-wrap gap-2 shrink-0">
-                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
-                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeAttr(cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-rose-900">❌ Mantener</button>
+                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
+                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-rose-900">❌ Mantener</button>
                             </div>
                         </div>
                     `).join('')}
@@ -5700,7 +5700,7 @@ Object.assign(ui, {
                         <td class="p-2.5 font-mono font-bold whitespace-nowrap"><span class="text-rose-400">${Number(s.amount || 0)} €v</span>${penPts < 0 ? `<div class="text-[11px] text-amber-300">${penPts.toFixed(2).replace('.', ',')} pt</div>` : ''}</td>
                         <td class="p-2.5 text-[10px] font-mono">${statusBadge}</td>
                         <td class="p-2.5 text-right whitespace-nowrap">
-                            ${!isRevoked ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeAttr(cid)}', '${this.escapeAttr(s.id)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Retirar</button>` : `<span class="text-[10px] text-slate-400">${this.escapeHTML(s.revokedBy || 'COORD')}</span>`}
+                            ${!isRevoked ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Retirar</button>` : `<span class="text-[10px] text-slate-400">${this.escapeHTML(s.revokedBy || 'COORD')}</span>`}
                         </td>
                     </tr>`;
             }
@@ -5714,7 +5714,7 @@ Object.assign(ui, {
                     <td class="p-2.5 font-mono font-bold text-rose-400 whitespace-nowrap">${Number(tx.delta || 0).toFixed(2)} €v</td>
                     <td class="p-2.5 text-[10px] font-mono">${isRevoked ? '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">ANULADA</span>' : '<span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/60">ACTIVA</span>'}</td>
                     <td class="p-2.5 text-right whitespace-nowrap">
-                        ${!isRevoked && txId ? `<button type="button" onclick="ui.confirmRevokeContractPenalty('${this.escapeAttr(cid)}', '${this.escapeAttr(txId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Anular</button>` : ''}
+                        ${!isRevoked && txId ? `<button type="button" onclick="ui.confirmRevokeContractPenalty('${this.escapeJsArg(cid)}', '${this.escapeJsArg(txId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Anular</button>` : ''}
                     </td>
                 </tr>`;
         }).join('') || `<tr><td colspan="7" class="p-6 text-center text-slate-400 italic">No hay sanciones registradas para el filtro actual.</td></tr>`;
@@ -6760,8 +6760,8 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.clearStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase hover:bg-red-800">Quitar Logo</button>
-            <button type="button" onclick="ui.saveStartupLogo('${this.escapeAttr(cid)}')" class="min-h-[44px] px-6 py-2 bg-amber-400 text-black text-xs font-black uppercase hover:bg-white">Guardar Logo</button>
+            <button type="button" onclick="ui.clearStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase hover:bg-red-800">Quitar Logo</button>
+            <button type="button" onclick="ui.saveStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-6 py-2 bg-amber-400 text-black text-xs font-black uppercase hover:bg-white">Guardar Logo</button>
         `;
         this.showModal(`🖼️ Logotipo // ${co.name || cid}`, html, actions);
     },

@@ -1,0 +1,281 @@
+// tests/unit/tanda3-docentes-orbita.test.mjs
+// Tanda T3 (Plan de Auditoría de Bugs post v2.1.00 — Sesión 3: Docentes, Coordinación, Fase V y Órbita.):
+// 6 tests activos sobre mecanismos verificados en verde (D1-D5b) + 14 test.todo de regresión (Tanda 8C).
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createMarsketContext, ROOT_DIR } from '../helpers/marsket-vm.mjs';
+
+const read = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+
+// ---------------------------------------------------------------------------
+// S3-D1: Fase V Concurso Final (clases A-F, podio único y privacidad borrador)
+// ---------------------------------------------------------------------------
+test('S3-D1: Fase V excluye TEST, evita duplicados en podio y oculta alturas/E/premios mientras published === false', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+
+    assert.deepEqual(Array.from(ui.getContestClasses()), ['A', 'B', 'C', 'D', 'E', 'F']);
+
+    const companies = {
+        coA: { id: 'coA', name: 'AlphaRocket', classGroup: 'A', slogan: 'Al cielo' },
+        coB: { id: 'coB', name: 'BetaSpace', classGroup: 'B', slogan: 'Más alto' },
+        sandbox_master: { id: 'sandbox_master', name: 'TEST-0000', classGroup: 'TEST', isTestCompany: true }
+    };
+
+    const rawDraft = {
+        finalists: { A: 'coA', B: 'coB', TEST: 'sandbox_master' },
+        launches: { coA: { heightMm: 12000, costEurV: 60, efficiency: 200, videoUrl: '' } },
+        podium: { first: '', second: 'coA', third: 'coA' },
+        roleAwards: { CEO: 'coA' },
+        published: true
+    };
+    const norm = state.normalizeFinalContest(rawDraft, companies, []);
+    // Sin podium.first no puede publicarse y no permite duplicados en podio
+    assert.equal(norm.published, false);
+    assert.equal(norm.podium.third, null);
+    assert.equal(norm.finalists.TEST, undefined);
+
+    state.data.companies = companies;
+    state.data.finalContest = norm;
+    state.user = { admin: false, coId: 'coA', role: 'CEO' };
+    const draftHtml = ui.renderContestNewsShowcase(companies.coA);
+    assert.equal(draftHtml.includes('AlphaRocket'), true);
+    assert.equal(draftHtml.includes('12000'), false);
+    assert.equal(draftHtml.includes('200.0000'), false);
+
+    // Con podium.first y published = true sí muestra podio y eficiencia
+    norm.podium.first = 'coA';
+    norm.podium.second = 'coB';
+    norm.published = true;
+    const pubHtml = ui.renderContestNewsShowcase(companies.coA);
+    assert.equal(pubHtml.includes('200.0000'), true);
+    assert.equal(pubHtml.includes('MarsKet Gold'), true);
+});
+
+// ---------------------------------------------------------------------------
+// S3-D2: Coordinación — Costes Reales (€) sin B2B y Desglose IGE (Bloque Marca)
+// ---------------------------------------------------------------------------
+test('S3-D2: getCompanyPhysicalSpendEur excluye B2B (0 €) y openIgeBreakdownModal muestra los 5 bloques con desglose de Marca', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { admin: true, isCoordinator: true, role: 'COORD_ALEX', coId: null };
+
+    const co = {
+        id: 'CO-D2',
+        name: 'OrbitLab',
+        classGroup: 'A',
+        realCosts: [
+            { eur: 14.5, shop: 'Ferretería' },
+            { eur: 50.0, shop: 'MERCADO B2B' },
+            { eur: -5, shop: 'Error' },
+            { eur: 6.25, shop: 'Supermercado' }
+        ],
+        cardMetrics: {
+            ige: 71.4,
+            igeBreakdown: {
+                rawIge: 71.4,
+                finalIge: 71.4,
+                penalties: { totalPts: 0, capPts: 15, items: [] },
+                blocks: [
+                    { key: 'tech', label: 'Técnico', pts: 18, maxPts: 25, detail: { bestE: 120, maxHeightMm: 9000, verifiedFlights: 2 } },
+                    { key: 'econ', label: 'Económico', pts: 15, maxPts: 20, detail: { balance: 1800, completedContracts: 2, contractsDenom: 4, sponsorTier: 'Ninguno' } },
+                    { key: 'acad', label: 'Académico', pts: 14, maxPts: 20, detail: { evaluatedSubjects: 3, bySubject: { FYQ: 7.5 } } },
+                    { key: 'brand', label: 'Marca', pts: 11.4, maxPts: 15, detail: { mktActionRatio: 0.5, brandReadyRatio: 1, prPubCount: 1, orbitaReads: 5 } },
+                    { key: 'culture', label: 'Cultura y Gobernanza', pts: 13, maxPts: 20, detail: { medalsCount: 4, activeTotal: 32, punctualityRatio: 0.8, validAiCount: 2, b2bOps: 1 } }
+                ]
+            }
+        }
+    };
+    state.data.companies = { 'CO-D2': co };
+
+    assert.equal(ui.getCompanyPhysicalSpendEur(co), 20.75);
+
+    let modalHtml = '';
+    ui.showModal = (_title, html) => { modalHtml = String(html || ''); };
+    ui.openIgeBreakdownModal('CO-D2');
+    assert.equal(modalHtml.includes('71.4'), true);
+    assert.equal(modalHtml.includes('Identidad (Logo/Eslogan): 100%'), true);
+    assert.equal(modalHtml.includes('Lecturas Órbita: 5'), true);
+});
+
+// ---------------------------------------------------------------------------
+// S3-D3: Catálogo Oficial sin I+D y Buzón Confidencial HR (DOC_2)
+// ---------------------------------------------------------------------------
+test('S3-D3: isCustomOrIdCatalogItem filtra I+D/Externo y renderAdminHR oculta emisor tras <details> con copia [PDF]', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { admin: true, isCoordinator: true, role: 'COORD_ALEX', coId: null };
+
+    assert.equal(ui.isCustomOrIdCatalogItem({ id: 'O03', category: 'Estructural', origin: 'B2C' }), false);
+    assert.equal(ui.isCustomOrIdCatalogItem({ id: 'CUST-1', category: 'Estructural' }), true);
+    assert.equal(ui.isCustomOrIdCatalogItem({ id: 'X1', category: 'Externo' }), true);
+    assert.equal(ui.isCustomOrIdCatalogItem({ id: 'X2', origin: 'I+D Local' }), true);
+    assert.equal(ui.isCustomOrIdCatalogItem({ id: 'X3', name: '[ESP] Tobera' }), true);
+    assert.equal(ui.isCustomOrIdCatalogItem({ id: 'X4', exclusiveFor: 'co_1' }), true);
+
+    state.data.companies = {
+        co_hr: {
+            id: 'co_hr',
+            name: 'VegaAero',
+            classGroup: 'A',
+            inactivityReports: [
+                {
+                    id: 'HR-1',
+                    status: 'PENDIENTE',
+                    date: '2026-12-10',
+                    reportedDept: 'TECNICO',
+                    reportingRole: 'FINANZAS',
+                    reason: 'Incumplimiento reiterado de plazos',
+                    driveUrl: 'https://docs.google.com/document/d/1HrDocAbCdEfGhIjKl/edit'
+                }
+            ]
+        }
+    };
+    const hrHtml = ui.renderAdminHR();
+    assert.equal(hrHtml.includes('Ver emisor confidencial'), true);
+    assert.equal(hrHtml.includes('FINANZAS'), true);
+    assert.equal(hrHtml.includes('/export?format=pdf'), true);
+});
+
+// ---------------------------------------------------------------------------
+// S3-D4: Ponderaciones LOMLOE 100%, exclusión BIO y botón [⬇️ PDF] docente
+// ---------------------------------------------------------------------------
+test('S3-D4: RUBRIC_CONFIG suma 100% en las 6 materias evaluadoras (sin BIO) y renderTeacherPdfBtnHtml solo aparece en docentes', () => {
+    const ctx = createMarsketContext();
+    const { state, ui, RUBRIC_CONFIG } = ctx;
+
+    assert.equal(RUBRIC_CONFIG.BIO, undefined);
+    for (const subj of ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING']) {
+        const sum = RUBRIC_CONFIG[subj].criteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+        assert.ok(Math.abs(sum - 1) < 1e-9, `${subj} suma ${sum}`);
+    }
+    const lenWeights = RUBRIC_CONFIG.LEN.criteria.map((c) => Number(c.weight));
+    assert.equal(lenWeights.filter((w) => Math.abs(w - 0.025) < 1e-9).length, 4);
+    assert.equal(lenWeights.includes(0.4), true);
+    assert.equal(lenWeights.includes(0.5), true);
+
+    const driveUrl = 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQr/edit';
+    state.user = { admin: true, role: 'LEN', coId: null };
+    assert.equal(ui.renderTeacherPdfBtnHtml(driveUrl).includes('/export?format=pdf'), true);
+
+    state.user = { admin: false, role: 'CEO', coId: 'co_1' };
+    assert.equal(ui.renderTeacherPdfBtnHtml(driveUrl), '');
+
+    state.user = { admin: false, isVip: true, role: 'VIP', coId: null };
+    assert.equal(ui.renderTeacherPdfBtnHtml(driveUrl), '');
+});
+
+// ---------------------------------------------------------------------------
+// S3-D5a: Órbita. Digital (XSS Markdown, secciones), sw.js y .htaccess
+// ---------------------------------------------------------------------------
+test('S3-D5a: formatOrbitaParagraphs escapa HTML, ORBITA_SECTIONS ordena marsket y sw.js/.htaccess protegen API y datos', () => {
+    const ctx = createMarsketContext();
+    const { ui, ORBITA_SECTIONS } = ctx;
+
+    const rendered = ui.formatOrbitaParagraphs('<script>alert(1)</script>\n**Hito Orbital**');
+    assert.equal(rendered.includes('<script>'), false);
+    assert.equal(rendered.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), true);
+    assert.equal(rendered.includes('<strong>Hito Orbital</strong>'), true);
+
+    const secIds = ORBITA_SECTIONS.map((s) => s.id);
+    const idxInd = secIds.indexOf('industria');
+    const idxMkt = secIds.indexOf('marsket');
+    const idxQuien = secIds.indexOf('quien');
+    assert.ok(idxInd >= 0 && idxMkt === idxInd + 1 && idxQuien === idxMkt + 1);
+    assert.equal(secIds.includes('historia'), true);
+    assert.equal(secIds.includes('juguetes'), true);
+
+    const swSrc = read('sw.js');
+    assert.equal(swSrc.includes("url.pathname.startsWith('/api/') || event.request.method !== 'GET'"), true);
+
+    const htaccessSrc = read('.htaccess');
+    assert.equal(htaccessSrc.includes('RewriteRule ^data(/.*)?$ - [F,L]'), true);
+    assert.equal(htaccessSrc.includes('Header always set X-Frame-Options "DENY"'), true);
+});
+
+// ---------------------------------------------------------------------------
+// S3-D5b: Estudio Impreso A3 (múltiplos de 4, imposición de dorsos y directorio real)
+// ---------------------------------------------------------------------------
+test('S3-D5b: Estudio A3 normaliza múltiplos de 4, impone dorsos pares y mantiene directorio español real', () => {
+    const ctx = createMarsketContext();
+    const { ui } = ctx;
+
+    const ed = {
+        id: 'ED-1',
+        pages: [
+            { pageNumber: 1, slots: [{ id: 's1', continuesToSlotId: 'huérfano' }] },
+            { pageNumber: 2, slots: [{ id: 's2', continuationOfSlotId: 'inexistente' }] }
+        ]
+    };
+    ui.normalizePrintEditionPages(ed);
+    assert.equal(ed.pages.length, 8);
+    assert.equal(ed.pages[0].slots[0].continuesToSlotId, '');
+    assert.equal(ed.pages[1].slots[0].continuationOfSlotId, '');
+
+    const pairs = ui.getPrintImposedPairs(8);
+    assert.equal(pairs.length, 4);
+    assert.deepEqual(Array.from(pairs, (p) => p.isBack), [false, true, false, true]);
+    assert.deepEqual([pairs[0].leftIdx, pairs[0].rightIdx], [7, 0]);
+    assert.deepEqual([pairs[1].leftIdx, pairs[1].rightIdx], [1, 6]);
+
+    const realNames = ui.getWhoIsWhoRealPresets().map((x) => x.name);
+    for (const expected of ['Open Cosmos', 'Arkadia Space', 'Anteral', 'EOSOL']) {
+        assert.equal(realNames.includes(expected), true);
+    }
+});
+
+// ---------------------------------------------------------------------------
+// Regresiones pendientes detectadas en Sesión 3 (se activan en Tanda 8C)
+// ---------------------------------------------------------------------------
+test('REG-S3-01 [S3-CRIT-01]: ui-orbita usa safeHref en sourceUrl y stripDangerousUrlsRecursive limpia Unicode invisibles (\\u200B-\\u200D\\uFEFF) y valida esquema en /api/orbita/save y UPDATE_MARKETING', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { admin: false, coId: 'coA', role: 'CEO' };
+    state.data.news = [
+        {
+            id: 'NEWS-XSS-1',
+            status: 'PUBLISHED',
+            origin: 'REAL',
+            title: 'Artículo Prueba',
+            body: 'Cuerpo seguro',
+            sourceUrl: 'java\u200Bscript:alert(1)'
+        }
+    ];
+    ui.activeFullArticleReader = { kind: 'official', id: 'NEWS-XSS-1' };
+    const html = ui.renderFullArticleReaderHtml('ES');
+    assert.equal(html.toLowerCase().includes('javascript:'), false);
+    assert.equal(html.includes('Fuente Original'), false);
+
+    const php = read('api/index.php');
+    const idxStrip = php.indexOf('function stripDangerousUrlsRecursive(');
+    assert.notEqual(idxStrip, -1);
+    const stripBlock = php.slice(idxStrip, idxStrip + 900);
+    assert.equal(stripBlock.includes('\\x{200B}'), true);
+    assert.equal(stripBlock.includes('isAllowedScheme'), true);
+
+    const idxOrbSave = php.indexOf("if (\$endpoint === 'orbita/save')");
+    assert.notEqual(idxOrbSave, -1);
+    const orbSaveBlock = php.slice(idxOrbSave, idxOrbSave + 5000);
+    assert.equal(orbSaveBlock.includes('INVALID_SOURCE_URL'), true);
+
+    const idxMkt = php.indexOf("case 'UPDATE_MARKETING':");
+    assert.notEqual(idxMkt, -1);
+    const mktBlock = php.slice(idxMkt, idxMkt + 10000);
+    assert.equal(mktBlock.includes("\$incomingItem['url'] = \$actDriveIn;"), true);
+});
+test.todo('REG-S3-02 [S3-CRIT-02]: saveGrade aplica sanciones gradePenalty < 0 en paridad con SAVE_GRADE servidor, invalida rubricBreakdowns sobrescritos y limpia [🔄 Subsanado] solo en criterios calificados');
+test.todo('REG-S3-03 [S3-ALTO-01]: SETTLE_CONTRACT y VERIFY_FLIGHT en evidencias quedan restringidos a permisos válidos y los 6 docentes pueden consultar Acta General (100%) en solo lectura');
+test.todo('REG-S3-04 [S3-ALTO-02]: resolveAuxRoleRequest y promptRegenerateAllStartupsPins comprueban retorno booleano de state.updatePin/updateCompanyPins con lock y rollback ante error');
+test.todo('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si falla pushToCloud/credentials, y deleteStartup libera ofertas EN_ADUANA cuando la empresa borrada era buyerCoId');
+test.todo('REG-S3-06 [S3-ALTO-04]: persistContestState en Fase V espera confirmación del servidor con lock/rollback y /api/contest/save valida concurrencia por updatedAt');
+test.todo('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_REVIEW_DELIVERABLE con rollback y syncCompanyLenDeliverablesServer no revierte pressReleases devueltas');
+test.todo('REG-S3-08 [S3-ALTO-06]: _persistPrintStudio encola ediciones por id sin sobrescribir cambios en < 350 ms y pospone notificaciones ✅ hasta confirmar /api/orbita/save');
+test.todo('REG-S3-09 [S3-ALTO-07]: teacherValidate añade recreatedAt en CUST-${pid}, verifica pushToCloud(false) en catálogo/I+D y saveCatalogPrice no compite con updateCatalogPrice');
+test.todo('REG-S3-10 [S3-ALTO-08]: approveMktActionByCoordinator elimina mutación optimista de respaldo y notifica error si falla GRADE_MKT_ACTION');
+test.todo('REG-S3-11 [S3-MED-01]: state.normalizeNewsItem conserva doc15Phase para que /api/orbita/save marque co.pressReleases[phase].status = PUBLISHED');
+test.todo('REG-S3-12 [S3-MED-05]: fetchFromCloud conserva borradores de notas/feedback en #eval-company-panel al perder foco al abrir Drive');
+test.todo('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Europe/Madrid y saveDeliverableSchedule rechaza openDate > deadline');
+test.todo('REG-S3-14 [S3-MED-13]: exportCredentialsCSV, exportOfficialCatalogCSV y exportSubjectGradesCSV usan escapeCSVCell, BOM UTF-8 y fallback classGroup || A');

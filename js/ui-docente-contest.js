@@ -1125,16 +1125,16 @@ Object.assign(ui, {
                 <td class="block md:table-cell md:p-3 md:align-top">
                     <label for="contest-height-${this.escapeAttr(item.cid)}" class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold block mb-1">Altura (mm)</label>
                     <input type="number" id="contest-height-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(hVal)}" min="0" step="1" placeholder="Ej: 18500"
-                        oninput="ui.previewContestEfficiency('${this.escapeAttr(item.cid)}')"
+                        oninput="ui.previewContestEfficiency('${this.escapeJsArg(item.cid)}')"
                         class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
                     <label for="contest-cost-${this.escapeAttr(item.cid)}" class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste (€v)</label>
                     <div class="flex flex-col gap-1">
                         <input type="number" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" min="0.01" step="0.01" placeholder="Ej: 450"
-                            oninput="ui.previewContestEfficiency('${this.escapeAttr(item.cid)}')"
+                            oninput="ui.previewContestEfficiency('${this.escapeJsArg(item.cid)}')"
                             class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
-                        <button type="button" onclick="ui.prefillContestCost('${this.escapeAttr(item.cid)}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o BOM">↩ Traer BOM/Vuelo</button>
+                        <button type="button" onclick="ui.prefillContestCost('${this.escapeJsArg(item.cid)}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o BOM">↩ Traer BOM/Vuelo</button>
                     </div>
                 </td>
                 <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0">
@@ -1157,12 +1157,12 @@ Object.assign(ui, {
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top whitespace-nowrap pt-1 md:pt-3">
                     <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="ui.saveContestLaunch('${this.escapeAttr(item.cid)}')"
+                        <button type="button" onclick="ui.saveContestLaunch('${this.escapeJsArg(item.cid)}')"
                             class="flex-1 md:flex-initial min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-all">
                             💾 Guardar
                         </button>
                         ${hasEff || vVal ? `
-                            <button type="button" onclick="ui.clearContestLaunch('${this.escapeAttr(item.cid)}')"
+                            <button type="button" onclick="ui.clearContestLaunch('${this.escapeJsArg(item.cid)}')"
                                 class="min-h-[44px] min-w-[44px] px-2.5 py-2 bg-slate-900 border border-slate-700 text-slate-300 hover:text-mars-magenta hover:border-mars-magenta text-xs font-bold uppercase" title="Borrar registro de vuelo">
                                 ✕
                             </button>` : ''}

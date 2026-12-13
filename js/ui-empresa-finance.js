@@ -419,16 +419,16 @@ Object.assign(ui, {
                             <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-3 border-t border-slate-800">
                                 ${isFinBankrupt
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
-                                    : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeHTML(order.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ 🤝 Aprobar Compra B2B y Bloquear en Aduana ]</button>`}
-                                <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Denegar Compra B2B</button>
+                                    : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ 🤝 Aprobar Compra B2B y Bloquear en Aduana ]</button>`}
+                                <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Denegar Compra B2B</button>
                             </div>`;
                         } else {
                             finActions = `
                             <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-3 border-t border-slate-800">
                                 ${isFinBankrupt
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
-                                    : `<button type="button" onclick="ui.modalReviewOrderFinanzas('${this.escapeHTML(order.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-[0_0_10px_rgba(0,255,102,0.3)]">Revisar y Autorizar Partidas</button>`}
-                                <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Denegar Orden</button>
+                                    : `<button type="button" onclick="ui.modalReviewOrderFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-[0_0_10px_rgba(0,255,102,0.3)]">Revisar y Autorizar Partidas</button>`}
+                                <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Denegar Orden</button>
                             </div>`;
                         }
                     }
@@ -542,7 +542,7 @@ Object.assign(ui, {
                                     `).join('')}
                                 </div>
                             </div>` : ''}
-                            <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeHTML(co.id || state.user.coId)}', '${this.escapeHTML(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 text-center hover:bg-mars-cyan hover:text-black transition-all">🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas)</button>
+                            <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeJsArg(co.id || state.user.coId)}', '${this.escapeJsArg(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 text-center hover:bg-mars-cyan hover:text-black transition-all">🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas)</button>
                             ${isApproved ? `<p class="text-xs text-blue-400 font-mono mt-2 pt-2 border-t border-slate-800">${order.partialExecuted ? '🟡 Recepción Parcial: las partidas marcadas con ✓ ya están compradas y en Taller de I+D; las restantes (⏳) esperan compra física sin requerir nueva aprobación.' : '📦 Orden en Logística de Taller: El Operario ejecuta la compra física real y el ensamble.'}</p>` : ''}
                             ${(isApproved && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES')) ? `<button type="button" onclick="ui.navigate('cart')" class="mt-2 w-full min-h-[44px] bg-mars-green text-black font-black uppercase text-xs py-2.5 px-4 hover:bg-white transition-all">[ 📦 Recepcionar Compra Física en Taller ➔ ]</button>` : ''}
                             ${finActions}
@@ -602,13 +602,13 @@ Object.assign(ui, {
                     if (isFinanzas && isPending) {
                         finB2BActions = `
                         <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-3 border-t border-slate-800">
-                            <button type="button" onclick="ui.approveB2BSell('${this.escapeHTML(offer.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1">Aprobar y Publicar B2B</button>
-                            <button type="button" onclick="ui.modalRejectB2BSell('${this.escapeHTML(offer.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Rechazar / Proponer Precio</button>
+                            <button type="button" onclick="ui.approveB2BSell('${this.escapeJsArg(offer.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1">Aprobar y Publicar B2B</button>
+                            <button type="button" onclick="ui.modalRejectB2BSell('${this.escapeJsArg(offer.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Rechazar / Proponer Precio</button>
                         </div>`;
                     } else if (isFinanzas && isEnVenta) {
                         finB2BActions = `
                         <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-3 border-t border-slate-800">
-                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeHTML(offer.id)}')" class="min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-4 py-2.5 text-xs font-bold uppercase transition-all flex-1">🗑️ Retirar Oferta del Mercado</button>
+                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(offer.id)}')" class="min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-4 py-2.5 text-xs font-bold uppercase transition-all flex-1">🗑️ Retirar Oferta del Mercado</button>
                         </div>`;
                     }
 
@@ -697,13 +697,13 @@ Object.assign(ui, {
                                     : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
                                 }
                             </div>
-                            <button type="button" onclick="ui.inspectMktCampDrawer('${this.escapeHTML(camp.id)}')" class="sm:hidden w-full min-h-[44px] mb-2 bg-slate-950 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3">[ 🔍 VER JUSTIFICACIÓN ROI ]</button>
+                            <button type="button" onclick="ui.inspectMktCampDrawer('${this.escapeJsArg(camp.id)}')" class="sm:hidden w-full min-h-[44px] mb-2 bg-slate-950 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3">[ 🔍 VER JUSTIFICACIÓN ROI ]</button>
                             ${(isFinanzas && cst === 'PENDIENTE_FINANZAS') ? `
                             <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
                                 ${(this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
-                                    : `<button type="button" onclick="ui.approveMktCamp('${this.escapeHTML(camp.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1">Aprobar Paquete MKT</button>`}
-                                <button type="button" onclick="ui.rejectMktCamp('${this.escapeHTML(camp.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Rechazar</button>
+                                    : `<button type="button" onclick="ui.approveMktCamp('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1">Aprobar Paquete MKT</button>`}
+                                <button type="button" onclick="ui.rejectMktCamp('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Rechazar</button>
                             </div>` : ''}
                         </div>`
                     });
@@ -757,12 +757,12 @@ Object.assign(ui, {
                                      </div>` : ''}
                                  ${(isMarketing && ast === 'RECHAZADO_CEO') ? `
                                  <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
-                                     <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-sm">[ ✏️ Subsanar Enlace y Reenviar al CEO ]</button>
+                                     <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeJsArg(camp.id)}', '${this.escapeJsArg(act.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-sm">[ ✏️ Subsanar Enlace y Reenviar al CEO ]</button>
                                  </div>` : ''}
                                 ${(isCEO && ast === 'PENDIENTE_CEO') ? `
                                 <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
-                                    <button type="button" onclick="ui.decideMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-sm">[ ✓ APROBAR ACCIÓN ]</button>
-                                    <button type="button" onclick="ui.modalRejectMktAction('${this.escapeHTML(camp.id)}', '${this.escapeHTML(act.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">[ ↩ DEVOLVER A MKT ]</button>
+                                    <button type="button" onclick="ui.decideMktAction('${this.escapeJsArg(camp.id)}', '${this.escapeJsArg(act.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-sm">[ ✓ APROBAR ACCIÓN ]</button>
+                                    <button type="button" onclick="ui.modalRejectMktAction('${this.escapeJsArg(camp.id)}', '${this.escapeJsArg(act.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">[ ↩ DEVOLVER A MKT ]</button>
                                 </div>` : ''}
                             </div>`
                         });
@@ -949,13 +949,13 @@ Object.assign(ui, {
                 </div>
                 <div class="flex flex-wrap items-center justify-between w-full sm:w-auto gap-2 shrink-0">
                     <div class="flex items-center gap-2">
-                        <button type="button" aria-label="Disminuir cantidad de ${this.escapeHTML(item.name)}" onclick="ui.removeFromCart('${this.escapeHTML(item.id)}')" class="min-h-[44px] min-w-[44px] border border-mars-magenta/50 text-mars-magenta font-black px-2 hover:bg-mars-magenta/20 flex items-center justify-center">-</button>
+                        <button type="button" aria-label="Disminuir cantidad de ${this.escapeHTML(item.name)}" onclick="ui.removeFromCart('${this.escapeJsArg(item.id)}')" class="min-h-[44px] min-w-[44px] border border-mars-magenta/50 text-mars-magenta font-black px-2 hover:bg-mars-magenta/20 flex items-center justify-center">-</button>
                         <span class="cart-item-qty text-white font-mono w-6 text-center font-bold">${Number(item.qty)}</span>
-                        <button type="button" aria-label="Aumentar 1 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 1, true)" class="min-h-[44px] min-w-[44px] border border-mars-green/50 text-mars-green font-black px-2 hover:bg-mars-green/20 flex items-center justify-center">+</button>
-                        ${isConsumable ? `<button type="button" aria-label="Aumentar 5 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeHTML(item.id)}', 5, true)" class="min-h-[44px] min-w-[44px] border border-mars-cyan/50 text-mars-cyan font-black px-2 hover:bg-mars-cyan/20 flex items-center justify-center font-mono">+5</button>` : ''}
+                        <button type="button" aria-label="Aumentar 1 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 1, true)" class="min-h-[44px] min-w-[44px] border border-mars-green/50 text-mars-green font-black px-2 hover:bg-mars-green/20 flex items-center justify-center">+</button>
+                        ${isConsumable ? `<button type="button" aria-label="Aumentar 5 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 5, true)" class="min-h-[44px] min-w-[44px] border border-mars-cyan/50 text-mars-cyan font-black px-2 hover:bg-mars-cyan/20 flex items-center justify-center font-mono">+5</button>` : ''}
                     </div>
                     <span class="cart-item-subtotal text-mars-green font-mono font-bold min-w-[4.5rem] text-right whitespace-nowrap tabular-nums">${sum.toFixed(2)} €v</span>
-                    <button type="button" aria-label="Quitar ${this.escapeHTML(item.name)} del carrito" title="Quitar línea del carrito" onclick="ui.deleteFromCart('${this.escapeHTML(item.id)}')" class="min-h-[44px] min-w-[44px] border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 font-bold px-2 flex items-center justify-center rounded">🗑️</button>
+                    <button type="button" aria-label="Quitar ${this.escapeHTML(item.name)} del carrito" title="Quitar línea del carrito" onclick="ui.deleteFromCart('${this.escapeJsArg(item.id)}')" class="min-h-[44px] min-w-[44px] border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 font-bold px-2 flex items-center justify-center rounded">🗑️</button>
                 </div>
             </div>`;
         });
@@ -1216,7 +1216,7 @@ Object.assign(ui, {
                 </select>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmRejectMktCamp('${this.escapeHTML(campId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors w-full sm:w-auto">Confirmar Denegación de Pack</button>`;
+        const actions = `<button type="button" onclick="ui.confirmRejectMktCamp('${this.escapeJsArg(campId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors w-full sm:w-auto">Confirmar Denegación de Pack</button>`;
         this.showModal("Denegar Paquete Publicitario", html, actions);
     },
 
@@ -1242,6 +1242,21 @@ Object.assign(ui, {
             return this.notify("Esta propuesta B2B ya ha sido tramitada.", "warning");
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-approve-b2bsell-' + offerId, 1500)) return;
+
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('REVIEW_B2B_OFFER', {
+                offerId: String(offerId),
+                decision: 'APPROVE'
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo aprobar la oferta B2B en el servidor.'}`, "error");
+            }
+            telemetry.log("OFERTA B2B APROBADA", `Finanzas aprobó venta B2B: ${offer.itemName} por ${offer.price}€v`);
+            this.notify(`✅ Oferta B2B de "${offer.itemName}" aprobada y publicada en el mercado.`, "success");
+            this.render();
+            return;
+        }
 
         const prevOffer = { status: offer.status, updatedAt: offer.updatedAt };
         let ordItem = null;
@@ -1317,7 +1332,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmRejectB2BSell('${this.escapeHTML(offerId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-black transition-all">Devolver Propuesta a Técnico</button>`;
+        const actions = `<button type="button" onclick="ui.confirmRejectB2BSell('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-black transition-all">Devolver Propuesta a Técnico</button>`;
         this.showModal("Devolver Propuesta B2B", html, actions);
     },
 
@@ -1344,6 +1359,24 @@ Object.assign(ui, {
             return this.notify("Esta propuesta B2B ya ha sido tramitada.", "warning");
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-reject-b2bsell-' + offerId, 1500)) return;
+
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('REVIEW_B2B_OFFER', {
+                offerId: String(offerId),
+                decision: 'REJECT',
+                reason,
+                counterPrice
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo devolver la propuesta B2B en el servidor.'}`, "error");
+            }
+            telemetry.log("PROPUESTA B2B RECHAZADA", `Finanzas devolvió venta B2B: ${offer.itemName}. Motivo: ${reason}. Sugerido: ${counterPrice}€v`);
+            this.closeModal();
+            this.notify(`↩ Propuesta devuelta a Técnico con precio sugerido de ${counterPrice.toFixed(2)} €v.`, "info");
+            this.render();
+            return;
+        }
 
         const prevOffer = {
             status: offer.status,
@@ -1434,6 +1467,20 @@ Object.assign(ui, {
             );
         }
         if (this.acquireActionLock && !this.acquireActionLock('fin-withdraw-b2b-' + offerId, 1500)) return;
+
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('WITHDRAW_B2B_OFFER', {
+                offerId: String(offerId)
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo retirar la oferta B2B en el servidor.'}`, "error");
+            }
+            telemetry.log("OFERTA B2B RETIRADA", `Finanzas retiró del mercado B2B: ${offer.itemName}`);
+            this.notify(`🗑️ Oferta de "${offer.itemName}" retirada del mercado. Pieza devuelta al taller.`, "success");
+            this.render();
+            return;
+        }
 
         const prevOffer = { status: offer.status, updatedAt: offer.updatedAt };
         let ordRef = null;
@@ -1687,18 +1734,18 @@ Object.assign(ui, {
                                 ${isB2BBuy ? `
                                     ${isFinBankrupt
                                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
-                                        : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Aprobar Compra B2B ]</button>`
+                                        : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Aprobar Compra B2B ]</button>`
                                     }
-                                    <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
+                                    <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
                                         Denegar Compra B2B
                                     </button>
                                 ` : `
                                     ${isFinBankrupt
                                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
-                                        : `<button type="button" onclick="ui.approveOrder('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Aprobar Todo ]</button>
-                                           <button type="button" onclick="ui.modalReviewOrderFinanzas('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan px-3 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all">⚙️ Revisar Partidas</button>`
+                                        : `<button type="button" onclick="ui.approveOrder('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Aprobar Todo ]</button>
+                                           <button type="button" onclick="ui.modalReviewOrderFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan px-3 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all">⚙️ Revisar Partidas</button>`
                                     }
-                                    <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
+                                    <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
                                         Denegar Orden
                                     </button>
                                 `}
@@ -1721,10 +1768,10 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
-                                <button type="button" onclick="ui.approveB2BSell('${this.escapeHTML(offer.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">
+                                <button type="button" onclick="ui.approveB2BSell('${this.escapeJsArg(offer.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">
                                     Aprobar y Publicar B2B
                                 </button>
-                                <button type="button" onclick="ui.modalRejectB2BSell('${this.escapeHTML(offer.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
+                                <button type="button" onclick="ui.modalRejectB2BSell('${this.escapeJsArg(offer.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
                                     Rechazar / Contraoferta
                                 </button>
                             </div>
@@ -1756,9 +1803,9 @@ Object.assign(ui, {
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
                                 ${isFinBankrupt
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
-                                    : `<button type="button" onclick="ui.approveMktPackage('${this.escapeHTML(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">Autorizar Pack</button>`
+                                    : `<button type="button" onclick="ui.approveMktPackage('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">Autorizar Pack</button>`
                                 }
-                                <button type="button" onclick="ui.rejectMktPackage('${this.escapeHTML(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
+                                <button type="button" onclick="ui.rejectMktPackage('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
                                     Denegar Pack
                                 </button>
                             </div>
@@ -1977,7 +2024,7 @@ Object.assign(ui, {
         `;
         const actions = `
             <div class="flex flex-col sm:flex-row gap-2 w-full justify-end">
-                <button type="button" onclick="ui.confirmReviewOrderFinanzas('${this.escapeHTML(orderId)}')" class="min-h-[44px] bg-mars-green text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Confirmar Aprobación de Partidas ]</button>
+                <button type="button" onclick="ui.confirmReviewOrderFinanzas('${this.escapeJsArg(orderId)}')" class="min-h-[44px] bg-mars-green text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Confirmar Aprobación de Partidas ]</button>
             </div>
         `;
         this.showModal(`Auditoría de Orden #${order.id}`, html, actions);
@@ -2090,7 +2137,7 @@ Object.assign(ui, {
                     warnEl.innerHTML = `
                         <p class="font-bold text-rose-300 uppercase">⚠️ Alerta de Saldo Libre Crítico</p>
                         <p class="text-slate-200 font-sans">${this.escapeHTML(msg)}</p>
-                        <button type="button" onclick="ui.confirmPendingLowBalOrder('${this.escapeAttr(orderId)}')" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 rounded hover:bg-white transition-all">[ ⚠️ Sí, autorizar dejando saldo ≤ 0 €v ]</button>
+                        <button type="button" onclick="ui.confirmPendingLowBalOrder('${this.escapeJsArg(orderId)}')" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 rounded hover:bg-white transition-all">[ ⚠️ Sí, autorizar dejando saldo ≤ 0 €v ]</button>
                     `;
                     if (warnEl.scrollIntoView) warnEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 } else {
@@ -2167,7 +2214,7 @@ Object.assign(ui, {
                 </div>` : ''}
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmRejectOrderWithDoc('${this.escapeHTML(order.id)}')" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-5 py-2.5 hover:bg-white hover:text-mars-magenta transition-all w-full sm:w-auto">Confirmar Denegación</button>`;
+        const actions = `<button type="button" onclick="ui.confirmRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-5 py-2.5 hover:bg-white hover:text-mars-magenta transition-all w-full sm:w-auto">Confirmar Denegación</button>`;
         this.showModal(`Denegar Orden #${order.id}`, html, actions);
     },
 

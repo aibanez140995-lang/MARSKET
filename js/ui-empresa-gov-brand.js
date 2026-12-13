@@ -450,18 +450,18 @@ Object.assign(ui, {
                             if(m.status === 'ABIERTA') {
                                 if(!myVote) {
                                     actions = `<div class="flex flex-wrap gap-2 mt-3">
-                                        <button type="button" onclick="ui.voteMotion('${this.escapeHTML(m.id)}', 'A_FAVOR')" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">✓ A Favor</button>
-                                        <button type="button" onclick="ui.voteMotion('${this.escapeHTML(m.id)}', 'EN_CONTRA')" class="min-h-[44px] bg-red-700 text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-red-700 transition-colors">✗ En Contra</button>
-                                        <button type="button" onclick="ui.voteMotion('${this.escapeHTML(m.id)}', 'NO_ESTOY_SEGURO')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">? No seguro</button>
+                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'A_FAVOR')" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">✓ A Favor</button>
+                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'EN_CONTRA')" class="min-h-[44px] bg-red-700 text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-red-700 transition-colors">✗ En Contra</button>
+                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'NO_ESTOY_SEGURO')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">? No seguro</button>
                                     </div>`;
                                 } else {
                                     actions = `<p class="text-xs text-mars-cyan mt-3 uppercase font-bold">Tu voto: ${this.escapeHTML(String(myVote).replace(/_/g, ' '))}</p>`;
                                 }
 
                                 if(isCEO && total >= totalRoles) {
-                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeHTML(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-white transition-colors">Cerrar Votación</button>`;
+                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-white transition-colors">Cerrar Votación</button>`;
                                 } else if (isCEO) {
-                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeHTML(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-mars-yellow hover:text-black transition-colors">Forzar Cierre de Votación</button>`;
+                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-mars-yellow hover:text-black transition-colors">Forzar Cierre de Votación</button>`;
                                 }
                             } else {
                                 actions = `<p class="text-xs font-bold mt-3 uppercase ${m.result === 'APROBADA' ? 'text-mars-green' : 'text-mars-magenta'}">RESULTADO: ${this.escapeHTML(m.result)}</p>`;
@@ -641,7 +641,7 @@ Object.assign(ui, {
                                 <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">🧪 Ir al Banco de Pruebas ➔</button>
                             ` : ''}
                             ${(aesaSt === 'APROBADA') ? `
-                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">📄 Descargar Licencia AESA (PDF)</button>
+                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">📄 Descargar Licencia AESA (PDF)</button>
                             ` : ''}
                         </div>
                     </div>`;
@@ -1226,8 +1226,8 @@ Object.assign(ui, {
         const html = `
             <p class="text-xs text-slate-200 mb-4">La votación ha resultado en empate. Como CEO titular, debes ejercer tu voto de calidad para desempatar.</p>
             <div class="flex gap-4">
-                <button type="button" onclick="ui.executeTieBreaker('${this.escapeHTML(id)}', 'APROBADA')" class="flex-1 min-h-[44px] bg-mars-green text-black font-bold py-2.5 text-xs uppercase hover:bg-white transition-colors">Aprobar</button>
-                <button type="button" onclick="ui.executeTieBreaker('${this.escapeHTML(id)}', 'RECHAZADA')" class="flex-1 min-h-[44px] bg-mars-magenta text-white font-bold py-2.5 text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">Rechazar</button>
+                <button type="button" onclick="ui.executeTieBreaker('${this.escapeJsArg(id)}', 'APROBADA')" class="flex-1 min-h-[44px] bg-mars-green text-black font-bold py-2.5 text-xs uppercase hover:bg-white transition-colors">Aprobar</button>
+                <button type="button" onclick="ui.executeTieBreaker('${this.escapeJsArg(id)}', 'RECHAZADA')" class="flex-1 min-h-[44px] bg-mars-magenta text-white font-bold py-2.5 text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">Rechazar</button>
             </div>
         `;
         this.showModal("Voto de Calidad (CEO Titular)", html, "");
@@ -1310,7 +1310,7 @@ Object.assign(ui, {
                     ${isMktUser 
                         ? (isBankrupt
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
-                            : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeHTML(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`)
+                            : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`)
                         : `<span class="min-h-[44px] inline-flex items-center justify-center bg-slate-900 text-slate-400 px-3.5 py-2 text-xs font-bold uppercase border border-slate-700 cursor-not-allowed">Solo Marketing</span>`
                     }
                 </div>
@@ -1377,14 +1377,14 @@ Object.assign(ui, {
                 if (actStatus === 'PENDIENTE_CEO' && isCEO) {
                     actionControls = `
                         <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-                            <button type="button" onclick="ui.decideMktAction('${this.escapeHTML(c.id)}', '${this.escapeHTML(actId)}', true)" class="min-h-[44px] bg-mars-green text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm">[✓ APROBAR ACCIÓN]</button>
-                            <button type="button" onclick="ui.modalRejectMktAction('${this.escapeHTML(c.id)}', '${this.escapeHTML(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-3 py-1.5 text-xs font-black uppercase hover:bg-white hover:text-black transition-all shadow-sm">[↩ DEVOLVER]</button>
+                            <button type="button" onclick="ui.decideMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}', true)" class="min-h-[44px] bg-mars-green text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm">[✓ APROBAR ACCIÓN]</button>
+                            <button type="button" onclick="ui.modalRejectMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-3 py-1.5 text-xs font-black uppercase hover:bg-white hover:text-black transition-all shadow-sm">[↩ DEVOLVER]</button>
                         </div>
                     `;
                 } else if (actStatus === 'RECHAZADO_CEO' && isMarketing) {
                     actionControls = `
                         <div class="shrink-0">
-                            <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeHTML(c.id)}', '${this.escapeHTML(actId)}')" class="min-h-[44px] bg-mars-yellow text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm">[✏️ Subsanar Enlace y Reenviar al CEO]</button>
+                            <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-yellow text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm">[✏️ Subsanar Enlace y Reenviar al CEO]</button>
                         </div>
                     `;
                 }
@@ -1454,7 +1454,7 @@ Object.assign(ui, {
                     ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
                         (this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
-                            : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeAttr(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Volver a Solicitar Pack ]</button>`
+                            : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Volver a Solicitar Pack ]</button>`
                     ) : ''}
                 </div>` : ''}
                 ${status === 'ACTIVO' ? `
@@ -1464,7 +1464,7 @@ Object.assign(ui, {
                             <span class="text-xs font-bold uppercase text-mars-yellow">Acciones Consumidas: ${usedActions} / ${totalActions}</span>
                             ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
                         </div>
-                        ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeHTML(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-mono uppercase">Solo Dpto. Marketing (${remaining} disp.)</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
+                        ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-mono uppercase">Solo Dpto. Marketing (${remaining} disp.)</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
                     </div>
                     <div class="space-y-2 mt-2">
                         ${executedListHtml || '<p class="text-xs text-slate-400 italic">Aún no has registrado acciones dentro de este paquete.</p>'}
@@ -1733,7 +1733,7 @@ Object.assign(ui, {
                         <div class="bg-slate-950/90 border border-mars-cyan/35 p-3 mb-3 rounded space-y-2 text-xs">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="font-mono font-bold text-mars-cyan uppercase">⭐ Bloque Marca del IGE: ${totBrandPts.toFixed(1)} / 15 pts</span>
-                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>
+                                <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px]">
                                 <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Acciones</span><strong class="text-mars-yellow">${actPts.toFixed(1)} / 7</strong></div>
@@ -2224,7 +2224,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmConsumeMktAction('${this.escapeHTML(camp.id)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Entregar Acción al CEO</button>`;
+        const actions = `<button type="button" onclick="ui.confirmConsumeMktAction('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Entregar Acción al CEO</button>`;
         this.showModal("Ejecutar Acción Publicitaria", html, actions);
     },
 
@@ -2356,7 +2356,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.confirmRejectMktAction('${this.escapeHTML(campId)}', '${this.escapeHTML(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2 text-xs font-black uppercase hover:bg-white hover:text-black transition-all">Confirmar Devolución</button>
+            <button type="button" onclick="ui.confirmRejectMktAction('${this.escapeJsArg(campId)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2 text-xs font-black uppercase hover:bg-white hover:text-black transition-all">Confirmar Devolución</button>
         `;
         this.showModal("Devolver Acción al Dpto. Marketing", html, actions);
     },
@@ -2419,7 +2419,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.confirmResubmitMktAction('${this.escapeHTML(campId)}', '${this.escapeHTML(actId)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Reenviar al CEO</button>
+            <button type="button" onclick="ui.confirmResubmitMktAction('${this.escapeJsArg(campId)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Reenviar al CEO</button>
         `;
         this.showModal("Subsanar y Reenviar Acción", html, actions);
     },
@@ -2631,7 +2631,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmReturnBrandProposalToMkt('${this.escapeHTML(targetCid)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Confirmar Devolución</button>`;
+        const actions = `<button type="button" onclick="ui.confirmReturnBrandProposalToMkt('${this.escapeJsArg(targetCid)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Confirmar Devolución</button>`;
         this.showModal("Supervisión CEO: Devolver Propuesta de Slogan", html, actions);
     },
 

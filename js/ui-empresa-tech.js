@@ -152,15 +152,15 @@ Object.assign(ui, {
             const mobileVideoBtn = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5 w-full">
                     <a href="${safeVideoUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase rounded">🎥 Ver Vídeo E ↗</a>
-                    ${(fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 px-2 rounded">🎥✏️</button>` : ''}
+                    ${(fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeJsArg(fid)}')" aria-label="Cambiar vídeo del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 px-2 rounded">🎥✏️</button>` : ''}
                    </div>`
-                : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">📹 + Vídeo E</button>` : '');
+                : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeJsArg(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">📹 + Vídeo E</button>` : '');
             const editDelMobile = (fid && canEditFlights)
                 ? (isLockedVerified
                     ? `<div class="pt-1"><span class="inline-flex items-center px-2.5 py-1 text-[11px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">🔒 Verificado · Inmutable</span></div>`
                     : `<div class="flex items-center gap-1.5 pt-1">
-                        <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" class="flex-1 min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs font-bold uppercase rounded px-2">✏️ Editar</button>
-                        <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" aria-label="Eliminar ensayo" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/50 text-xs font-bold rounded px-2.5">🗑️</button>
+                        <button type="button" onclick="ui.modalEditFlightTest('${this.escapeJsArg(fid)}')" class="flex-1 min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs font-bold uppercase rounded px-2">✏️ Editar</button>
+                        <button type="button" onclick="ui.deleteFlightTest('${this.escapeJsArg(fid)}')" aria-label="Eliminar ensayo" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/50 text-xs font-bold rounded px-2.5">🗑️</button>
                        </div>`)
                 : '';
             return `
@@ -235,15 +235,15 @@ Object.assign(ui, {
             const videoCellHtml = safeVideoUrl
                 ? `<div class="flex items-center gap-1.5">
                         <a href="${safeVideoUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">🎥 Ver Vídeo E ↗</a>
-                        ${(fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" aria-label="Cambiar vídeo del ensayo" title="Cambiar enlace de vídeo en Drive" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-yellow hover:text-mars-yellow px-2 rounded transition-colors">🎥✏️</button>` : ''}
+                        ${(fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeJsArg(fid)}')" aria-label="Cambiar vídeo del ensayo" title="Cambiar enlace de vídeo en Drive" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-yellow hover:text-mars-yellow px-2 rounded transition-colors">🎥✏️</button>` : ''}
                    </div>`
-                : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeHTML(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">📹 + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">${isLockedVerified ? 'Verificado' : 'Opcional'}</span>`);
+                : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeJsArg(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">📹 + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">${isLockedVerified ? 'Verificado' : 'Opcional'}</span>`);
             const actionsCellHtml = (fid && canEditFlights)
                 ? (isLockedVerified
                     ? `<span class="inline-flex items-center px-2 py-1 text-[10px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">🔒 Inmutable</span>`
                     : `<div class="flex items-center gap-1">
-                        <button type="button" onclick="ui.modalEditFlightTest('${this.escapeHTML(fid)}')" title="Editar datos del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs rounded">✏️</button>
-                        <button type="button" onclick="ui.deleteFlightTest('${this.escapeHTML(fid)}')" title="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 text-xs rounded">🗑️</button>
+                        <button type="button" onclick="ui.modalEditFlightTest('${this.escapeJsArg(fid)}')" title="Editar datos del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs rounded">✏️</button>
+                        <button type="button" onclick="ui.deleteFlightTest('${this.escapeJsArg(fid)}')" title="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 text-xs rounded">🗑️</button>
                        </div>`)
                 : `<span class="text-slate-600">--</span>`;
             return `
@@ -306,7 +306,7 @@ Object.assign(ui, {
                                             <span class="text-[10px] text-slate-400 font-mono">Protocolo de seguridad verificado</span>
                                         </div>
                                         <div class="flex flex-wrap items-center gap-2">
-                                            ${(license && license.status === 'APROBADA') ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(state.user?.coId || '')}')" class="min-h-[44px] px-3 py-1.5 bg-emerald-400 hover:bg-white text-black font-black uppercase text-[11px] rounded transition-colors">📄 Licencia AESA (PDF)</button>` : ''}
+                                            ${(license && license.status === 'APROBADA') ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] px-3 py-1.5 bg-emerald-400 hover:bg-white text-black font-black uppercase text-[11px] rounded transition-colors">📄 Licencia AESA (PDF)</button>` : ''}
                                             ${(license?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(license.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(license.driveUrl) : encodeURI(license.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-emerald-300 underline font-mono text-[11px]">Ver expediente AESA ↗</a>` : ''}
                                         </div>
                                     </div>`;
@@ -570,7 +570,7 @@ Object.assign(ui, {
                         </div>
                         ${(item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && canEditSpecial ? `
                             <div class="w-full pt-2 border-t border-slate-800">
-                                <button type="button" onclick="ui.modalResubmitSpecialItem('${this.escapeHTML(item.id)}')" class="min-h-[44px] w-full bg-mars-yellow text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ ✏️ Subsanar y Reenviar ]</button>
+                                <button type="button" onclick="ui.modalResubmitSpecialItem('${this.escapeJsArg(item.id)}')" class="min-h-[44px] w-full bg-mars-yellow text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ ✏️ Subsanar y Reenviar ]</button>
                             </div>
                         ` : ''}
                     </div>`;
@@ -728,22 +728,22 @@ Object.assign(ui, {
                     statusAction = `
                     <div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">
                         <span class="text-[10px] bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 font-bold uppercase">REVISAR PRECIO</span>
-                        ${canEditWorkshop ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>
-                        <button type="button" onclick="ui.cancelRejectedB2BSell('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors" title="Desistir de la venta y devolver la pieza a stock/BOM">[↩ VOLVER A STOCK]</button>` : ''}
+                        ${canEditWorkshop ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>
+                        <button type="button" onclick="ui.cancelRejectedB2BSell('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors" title="Desistir de la venta y devolver la pieza a stock/BOM">[↩ VOLVER A STOCK]</button>` : ''}
                     </div>`;
                 } else {
                     const splitBtn = (canEditWorkshop && itemQty > 1)
-                        ? `<button type="button" onclick="ui.modalSplitOrderItem('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1.5 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors whitespace-nowrap" title="Separar unidades para usar unas en el BOM y dejar otras en stock">[✂️ Separar]</button>`
+                        ? `<button type="button" onclick="ui.modalSplitOrderItem('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1.5 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors whitespace-nowrap" title="Separar unidades para usar unas en el BOM y dejar otras en stock">[✂️ Separar]</button>`
                         : '';
                     statusAction = canEditWorkshop
-                        ? `<div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">${splitBtn}<button type="button" onclick="ui.modalSellB2B('${this.escapeHTML(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap" title="Proponer venta B2B a Finanzas">[VENDER B2B]</button></div>`
+                        ? `<div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">${splitBtn}<button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap" title="Proponer venta B2B a Finanzas">[VENDER B2B]</button></div>`
                         : `<span class="text-[10px] font-mono text-slate-500 uppercase ml-auto">En stock I+D</span>`;
                 }
 
                 return `
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-900 p-2.5 border ${isSold ? 'border-slate-800 opacity-60' : (isListed ? 'border-mars-yellow/50' : (isPendingFin ? 'border-cyan-500/50' : 'border-mars-border'))} text-xs mb-2 gap-2.5">
                     <label class="mars-checkbox-label flex items-center gap-2.5 text-white ${(isLocked || !canEditWorkshop) ? 'cursor-not-allowed text-slate-300' : 'cursor-pointer'} ${isLocked ? 'line-through text-slate-400' : ''} min-w-0 flex-1 min-h-[44px]">
-                        <input type="checkbox" class="mars-touch-input" ${isChecked ? 'checked' : ''} ${(isLocked || !canEditWorkshop) ? 'disabled' : ''} onchange="ui.toggleBomItem('${this.escapeHTML(item.itemKey)}', this.checked)">
+                        <input type="checkbox" class="mars-touch-input" ${isChecked ? 'checked' : ''} ${(isLocked || !canEditWorkshop) ? 'disabled' : ''} onchange="ui.toggleBomItem('${this.escapeJsArg(item.itemKey)}', this.checked)">
                         <span class="mars-checkbox-visual"></span>
                         <span class="break-words min-w-0 flex-1">${this.escapeHTML(item.name)} (x${itemQty}) <span class="text-[10px] font-mono text-slate-400 font-normal ml-1">#${this.escapeHTML(String(item.orderId || '').slice(-6))}</span></span>
                     </label>
@@ -1152,11 +1152,11 @@ Object.assign(ui, {
                 <p class="text-[10px] text-slate-400 mt-1">Se conservarán <strong>${qty} − N</strong> unidades en la línea actual y se creará una nueva línea con <strong>N</strong> unidades.</p>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmSplitOrderItem('${this.escapeHTML(orderId)}', ${Number(itemIdx)})" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">✂️ Separar Unidades</button>`;
+        const actions = `<button type="button" onclick="ui.confirmSplitOrderItem('${this.escapeJsArg(orderId)}', ${Number(itemIdx)})" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">✂️ Separar Unidades</button>`;
         this.showModal("Separar Lote de Inventario", html, actions);
     },
 
-    confirmSplitOrderItem(orderId, itemIdx) {
+    async confirmSplitOrderItem(orderId, itemIdx) {
         if (!state.user || state.user.admin) return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
@@ -1165,7 +1165,7 @@ Object.assign(ui, {
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         const item = ord?.items?.[itemIdx];
         if (!item) return;
-        if (['EN_VENTA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(item.b2bStatus)) {
+        if (['EN_VENTA', 'EN_ADUANA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(item.b2bStatus)) {
             return this.notify("No puedes dividir este lote porque ya está en trámite o vendido en B2B.", "error");
         }
         const totalQty = Number(item.qty) || 1;
@@ -1175,6 +1175,22 @@ Object.assign(ui, {
             return this.notify(`Introduce una cantidad entera entre 1 y ${totalQty - 1}.`, "warning");
         }
         if (this.acquireActionLock && !this.acquireActionLock(`split-item-${orderId}-${itemIdx}`, 1000)) return;
+
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('SPLIT_ORDER_ITEM', {
+                orderId: String(orderId),
+                itemIdx: Number(itemIdx),
+                splitQty
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo dividir el lote en el servidor.'}`, "error");
+            }
+            this.closeModal();
+            this.notify(`✂️ Separadas ${splitQty} ud(s) de "${item.name}". Quedan ${totalQty - splitQty} ud(s) en la línea original.`, "success");
+            this.render();
+            return;
+        }
 
         item.qty = totalQty - splitQty;
         const cloned = { ...item, qty: splitQty };
@@ -1278,7 +1294,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" id="btn-confirm-b2b" onclick="ui.confirmSellB2B('${this.escapeHTML(orderId)}', ${Number(itemIdx)})" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Proponer Venta a Finanzas</button>`;
+        const actions = `<button type="button" id="btn-confirm-b2b" onclick="ui.confirmSellB2B('${this.escapeJsArg(orderId)}', ${Number(itemIdx)})" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Proponer Venta a Finanzas</button>`;
         this.showModal(item.b2bStatus === 'RECHAZADO_FINANZAS' ? "Reajustar Propuesta B2B" : "Proponer Venta B2B a Finanzas", html, actions);
     },
 
@@ -1320,6 +1336,25 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock(`tech-sell-b2b-${orderId}-${itemIdx}`, 1500)) return;
+
+        if (typeof state.executeB2BAction === 'function') {
+            const res = await state.executeB2BAction('PROPOSE_B2B_OFFER', {
+                orderId: String(orderId),
+                itemIdx: Number(itemIdx),
+                sellQty,
+                price,
+                driveUrl
+            });
+            if (!res || !res.ok) {
+                this.render();
+                return this.notify(`❌ ${res?.error || 'No se pudo enviar la propuesta B2B al servidor.'}`, "error");
+            }
+            telemetry.log("PROPUESTA B2B CREADA", `I+D propuso vender ${origItem.name} (x${sellQty}) por ${price}€v`);
+            this.closeModal();
+            this.notify(`✅ Propuesta de venta B2B de "${origItem.name}" (x${sellQty}) enviada a Finanzas.`, "success");
+            this.render();
+            return;
+        }
 
         const prevItems = ord.items.map(it => it ? { ...it } : it);
         const prevBom = Array.isArray(co.bom) ? [...co.bom] : [];
@@ -1582,7 +1617,7 @@ Object.assign(ui, {
                     </div>
                 </div>
             </div>`;
-        const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeHTML(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">💾 Guardar Cambios</button>`;
+        const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">💾 Guardar Cambios</button>`;
         this.showModal("Editar Ensayo de Vuelo", html, actions);
     },
 
@@ -1853,7 +1888,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.saveFlightVideo('${this.escapeHTML(String(f.id))}')" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">💾 Guardar Enlace de Vídeo</button>`;
+        const actions = `<button type="button" onclick="ui.saveFlightVideo('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">💾 Guardar Enlace de Vídeo</button>`;
         this.showModal("Vídeo Demostrativo del Cálculo de E", html, actions);
     },
 
@@ -2040,7 +2075,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.resubmitSpecialItem('${this.escapeHTML(reqId)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">[ 🔄 Reenviar al CEO para Visado ]</button>`;
+        const actions = `<button type="button" onclick="ui.resubmitSpecialItem('${this.escapeJsArg(reqId)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">[ 🔄 Reenviar al CEO para Visado ]</button>`;
         this.showModal("Subsanar Solicitud de Material I+D", html, actions);
     },
 

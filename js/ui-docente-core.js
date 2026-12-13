@@ -797,11 +797,11 @@ Object.assign(ui, {
                         </td>
                         <td class="p-2.5">
                             <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="ui.coordEvalView='LEN'; ui.goToCompanyEval('${this.escapeAttr(cid)}');" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
+                                <button type="button" onclick="ui.coordEvalView='LEN'; ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
                                     📝 Evaluar en LEN
                                 </button>
                                 ${canDraft ? `
-                                <button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeAttr(cid)}', '${this.escapeAttr(ph)}')" class="min-h-[44px] px-2.5 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase">
+                                <button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}')" class="min-h-[44px] px-2.5 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase">
                                     ✍️ Redactar en Órbita
                                 </button>` : ''}
                             </div>
@@ -895,7 +895,7 @@ Object.assign(ui, {
                                     { v: 6, lbl: '6' },
                                     { v: 8, lbl: '8' },
                                     { v: 10, lbl: '10' }
-                                ].map(s => `<button type="button" onclick="ui.gradeMktActionScore('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}', ${s.v})" class="min-h-[44px] min-w-[44px] px-2 py-1 text-[11px] font-mono font-black rounded border transition-colors ${curScore === s.v ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${s.lbl}</button>`).join('')}
+                                ].map(s => `<button type="button" onclick="ui.gradeMktActionScore('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}', ${s.v})" class="min-h-[44px] min-w-[44px] px-2 py-1 text-[11px] font-mono font-black rounded border transition-colors ${curScore === s.v ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${s.lbl}</button>`).join('')}
                             </div>` : '';
 
                         rows += `
@@ -910,13 +910,13 @@ Object.assign(ui, {
                                 <td class="p-2.5">
                                     <span class="${isApproved ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-mars-green/20 text-mars-green border-mars-green/40'} border px-2 py-0.5 text-[10px] font-black uppercase">[✓ ${isApproved ? 'APROBADA' : 'VALIDADO CEO'}]${curScore !== null ? ` · ${curScore}/10 pt` : ''}${act.publishedInOrbita ? ' · 📰 Órbita' : ''}</span>
                                     ${isCoordUser && !isApproved ? `
-                                        <button type="button" onclick="ui.approveMktActionByCoordinator('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}')" class="mt-1.5 min-h-[44px] block bg-mars-cyan text-black px-2.5 py-1 text-[10px] font-black uppercase hover:bg-white transition-colors">
+                                        <button type="button" onclick="ui.approveMktActionByCoordinator('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}')" class="mt-1.5 min-h-[44px] block bg-mars-cyan text-black px-2.5 py-1 text-[10px] font-black uppercase hover:bg-white transition-colors">
                                             ✅ Aprobar (${curScore ?? 6} pt)
                                         </button>
                                     ` : ''}
                                     ${scoreBtns}
                                     ${canDraftOrbita && !act.publishedInOrbita ? `
-                                        <button type="button" onclick="ui.openOrbitaDraftFromMktAction('${this.escapeAttr(cid)}', '${this.escapeAttr(c.id)}', '${this.escapeAttr(act.id)}')" class="mt-1.5 min-h-[44px] block bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black px-2.5 py-1 text-[10px] font-bold uppercase transition-colors">
+                                        <button type="button" onclick="ui.openOrbitaDraftFromMktAction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}')" class="mt-1.5 min-h-[44px] block bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black px-2.5 py-1 text-[10px] font-bold uppercase transition-colors">
                                             ✍️ Redactar en Órbita
                                         </button>
                                     ` : ''}
@@ -1487,7 +1487,7 @@ Object.assign(ui, {
                                     <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${stLbl}</span></td>
                                     <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(lic.appliedDate || '--')}</td>
                                     <td class="p-2.5">${safeDoc14 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc14}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">📄 DOC_14 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
-                                    <td class="p-2.5 text-right">${isApp ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeAttr(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 rounded text-[11px] font-mono font-bold">📄 AESA PDF</button>` : '<span class="text-slate-500">--</span>'}</td>
+                                    <td class="p-2.5 text-right">${isApp ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 rounded text-[11px] font-mono font-bold">📄 AESA PDF</button>` : '<span class="text-slate-500">--</span>'}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -1531,8 +1531,8 @@ Object.assign(ui, {
                             </div>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                            <button type="button" onclick="ui.approveLaunchLicense('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VALIDAR LICENCIA Y DESBLOQUEAR VUELOS ]</button>
-                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeHTML(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ❌ DENEGAR ]</button>
+                            <button type="button" onclick="ui.approveLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VALIDAR LICENCIA Y DESBLOQUEAR VUELOS ]</button>
+                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ❌ DENEGAR ]</button>
                         </div>
                     </div>`;
                 }).join('')}
@@ -1788,7 +1788,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.rejectLaunchLicense('${this.escapeHTML(coId)}')" class="min-h-[44px] bg-red-600 text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-red-600 transition-all">[ ❌ Confirmar Denegación ]</button>`;
+        const actions = `<button type="button" onclick="ui.rejectLaunchLicense('${this.escapeJsArg(coId)}')" class="min-h-[44px] bg-red-600 text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-red-600 transition-all">[ ❌ Confirmar Denegación ]</button>`;
         this.showModal("Denegar Licencia de Lanzamiento AESA", html, actions);
     },
 

@@ -4193,7 +4193,7 @@ const state = {
                 return { success: true, ok: true, data };
             } else {
                 const errData = await res.json().catch(() => ({}));
-                if (res.status === 409 && errData.error === 'OFFER_NOT_AVAILABLE') {
+                if (res.status === 409) {
                     try { await this.fetchFromCloud(true); } catch (_) {}
                 }
                 console.warn("[B2B_ACTION] Error devuelto por servidor:", errData);

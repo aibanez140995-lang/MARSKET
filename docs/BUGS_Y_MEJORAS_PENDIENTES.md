@@ -1,8 +1,158 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
-- **Fecha:** 2026-12-10
-- **Estado:** Tanda 7 completada ✅ (`v2.0.140`) — Sin bugs pendientes abiertos
+- **Fecha:** 2026-12-13
+- **Estado:** Tandas 8A, 8B y 8C registradas con 9/9 dudas resueltas ✅ (Auditoría Integral Sesiones 1–3 post `v2.1.00` completada; pendiente de aprobar hoja de ruta por micro-bloques de Tanda 8 en Dos Tiempos)
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
+
+---
+
+## Tanda 8 — Auditoría Integral post `v2.1.00` (En curso 🔍)
+
+### Sub-tanda 8A — Servidor y Estado (Sesión 1 · commit base `0ec67b0`)
+Informe detallado y contra-prueba en [sesion1_hallazgos.md](audits/sesion1_hallazgos.md).
+
+#### 🔴 Críticos (5)
+- [x] `[S1-CRIT-01]` *(v2.1.01)* Bloque docente en `POST /api/state` sobrescribe cambios validados de alumnos (`B2B_BUY_REQUEST`, `confirmSellB2B`, mociones, actas, I+D `DOC_13`, prensa `DOC_15`) y permite reventa B2B fantasma (`api/index.php:5988-6155`, `js/ui-empresa-*.js`).
+- [ ] `[S1-CRIT-02]` Colisión entre empresas por `sourceOrderKey` (`"001-0"`) en `RESOLVE_B2B_CUSTOMS` y `admin/reset-test-company` (`api/index.php:7263, 7384, 7475, 7502, 12993, 13034`).
+- [x] `[S1-CRIT-03]` *(v2.1.01)* Acción legada `ADD_LEDGER_TX` permite débitos ilimitados y texto libre a cualquier alumno o docente no-COORD (`api/index.php:7827-7860`).
+- [x] `[S1-CRIT-04]` *(v2.1.01)* Escalada de privilegios en `POST /api/state` de alumnos (auto-aprobación `b2bMarket`/`marketingCampaigns`/`pendingCustom`, `loginStats` `SEC_01`, borrado de `b2bStatus` en `EN_ADUANA` y vectores latentes en `ledger`/`launchLicense`/`deliverables`/`realCosts`) (`api/index.php:4839-5523, 6149`, `api/gamification.php:1357-1362`).
+- [ ] `[S1-CRIT-05]` Falso éxito (`✅`) sin confirmación del servidor ni rollback en `submitDeliverable` y `returnDeliverableByTeacher` (`js/state.js:4407-4446, 5017-5078`).
+
+#### 🟠 Altos (14)
+- [ ] `[S1-ALTO-01]` Escalada horizontal entre docentes de distintas asignaturas sobre `VERIFY_FLIGHT`, `RESOLVE_LAUNCH_LICENSE`, `INVALIDATE_AI_PROMPT`, `EXECUTE_PHYSICAL_ORDER`, `UPDATE_MARKETING` y `POST /api/state` (`api/index.php:6094-6467, 8165-8991, 10217, 10476, 11184`).
+- [x] `[S1-ALTO-02]` *(v2.1.01)* Validación Zero-Text incompleta en servidor en buzón (`SUBMIT_SUGGESTION`), motivos de marca/HR/nombre, herramientas IA, comercios y `GENERIC_PATCH` (`api/index.php:2695-2704, 8051, 8228, 8416, 9453, 9697-9710, 10402, 10987, 11275`).
+- [x] `[S1-ALTO-03]` *(v2.1.01)* Endpoints `/api/news/image` y `/api/news/wire` sin autenticación y bypass SSRF por IPv6 literal + fallback `@file_get_contents` (`api/index.php:242-285, 13275-13347, 13403-13448, 13602-13667`).
+- [ ] `[S1-ALTO-04]` `POST /api/orbita/save` sobrescribe `company_state` sin reconciliar previamente con `reconcileCompanyFromStateToCompanyState()` (`api/index.php:2166, 2384-2449`).
+- [ ] `[S1-ALTO-05]` `REQUEST_LAUNCH_LICENSE` (`DOC_14`) permite re-solicitar tras estado `APROBADA` con doble cobro de `50 €v` (`api/index.php:11093-11160`).
+- [ ] `[S1-ALTO-06]` `REQUEST_NAME_CHANGE` (`DOC_1`, `50 €v`) no descuenta el saldo comprometido en pedidos B2C (`computeCommittedB2CServer`) (`api/index.php:11289-11301`, `js/ui-empresa-gov-brand.js:775`).
+- [ ] `[S1-ALTO-07]` Pérdida de `wasTeacherReturned` al devolver CEO al departamento y falta de guardas de estado/reloj en entregables (`api/index.php:5272, 8923-8986, 9095-9118, 9162-9195`, `js/state.js:2747-2749, 2884-2886`).
+- [ ] `[S1-ALTO-08]` Redondeo unitario `round(price / qty, 2)` en Aduana B2B deforma el coste del `BOM` hasta `0,00 €v` (`api/index.php:7326, 7337, 7361`, `api/gamification.php:519`, `js/state.js:959`).
+- [ ] `[S1-ALTO-09]` Autoliquidación de contratos (`api/contracts.php:11-21`) ignora `deliverableSchedule[dk].deadline` y `config.deadlines`.
+- [ ] `[S1-ALTO-10]` Restauración de backups desalinea `bitacora_ia_urls` y `restore_server_backup` pisa PINs y `authVault` (`api/index.php:4473-4531, 6732-6770`).
+- [ ] `[S1-ALTO-11]` Residuos en `admin/reset` (`vip_access_log` aborta `moderation_alerts`) y `admin/reset-test-company` (`news`/`b2bContracts` cerrados, `authUpdatedAt` e `isTestCompanyReset`) (`api/index.php:12389-12394, 12886-13175`, `js/state.js:2517-2526`).
+- [ ] `[S1-ALTO-12]` Contaminación de colas entre sesiones en navegador compartido, sesión zombi ante `401` en `fetchFromCloud` y accesos a Storage sin `try/catch` (`js/auth.js:101-117, 689-788`, `js/state.js:1149, 3255-3284, 3665, 4028-4083, 5343, 5407-5414`).
+- [ ] `[S1-ALTO-13]` `state.mergeData` borra borradores `DRAFT` a `LEN`, resucita `b2bMarket` y mezcla campos locales sobre vuelos verificados (`js/state.js:2223-2231, 2950-3007, 3093-3096, 3653`).
+- [x] `[S1-ALTO-14]` *(v2.1.01)* `TypeError` (`HTTP 500`) en PHP 8+ ante JSON escalar/no-array y fuga de `$e->getMessage()` al cliente (`api/index.php:2045, 3388, 5674, 5999, 6584, 11716-13930`).
+
+#### 🟡 Medios (13)
+- [ ] `[S1-MED-01]` Exposición de `co.realCosts` e `items[*].realEur` en JSON de la propia startup a alumnos (`api/index.php:1410-1441`, `js/state.js:5547-5617`).
+- [ ] `[S1-MED-02]` `REVIEW_AI_PROMPT` (`VALIDATE`) reactiva fichas `ARCHIVADO_SUBSANADO` permitiendo *farmear* `OPS_03` e IGE con una sola URL (`api/index.php:10892-10905`, `api/gamification.php:1077-1084, 1728-1731`).
+- [ ] `[S1-MED-03]` Pérdida o sobreescritura de `firstDeliveredAt` en reconciliación y en entregables `LEN` (`api/index.php:96-101, 593, 611-615, 1215-1219`).
+- [ ] `[S1-MED-04]` Desfase de zona horaria `Europe/Madrid` y segundos `:59.999` en plazos, `date()` y `contractWindows` (`api/gamification.php:1309, 1718`, `api/index.php:85, 3089, 9568+`, `js/state.js:4306-4344, 6314`).
+- [ ] `[S1-MED-05]` Docente de materia puede modificar `config.teachers` en `POST /api/state` y revocar sesión de Coordinación (`api/index.php:5672-5685, 5916`).
+- [ ] `[S1-MED-06]` `POST /api/state` de docente no-COORD sobrescribe `notifications` recientes y no recalcula `grades[*].final` ni contratos `AUTO` (`api/index.php:6019, 6290-6321`).
+- [ ] `[S1-MED-07]` Validaciones de borde en órdenes y catálogo (`orderId` vacío/duplicado, `approvedIndices: []`, `qty <= 0`, precio negativo en catálogo) (`api/index.php:7931, 7953, 8030, 8172-8179, 9616, 11826-11833`).
+- [ ] `[S1-MED-08]` `GENERIC_PATCH` permite a `AUXILIAR(CEO)` escribir `executiveResolutions` no-array y `VOTE_MOTION` acepta sesión docente (`api/index.php:9495-9522, 9697-9706`).
+- [ ] `[S1-MED-09]` `verifySession()` acepta tokens `MKT2` de empresas eliminadas y silencia fallos SQLite (`api/index.php:435-443, 472-496`).
+- [ ] `[S1-MED-10]` IP en claro sin purga en `login_attempts`, `CORS: *` y sales/claves legadas en fuente (`api/index.php:14, 379-406, 4014-4016, 4191`, `api/db.php:7-8, 90`, `js/auth.js:5-8`).
+- [ ] `[S1-MED-11]` Recálculo sin tombstones en `ensureMarketingTariffsInState`, `initialBalance` con ledger vacío, `stripDangerousUrlsRecursive` en claves `logo`/`image` y límite en `news/translate` (`api/index.php:204, 993-1011, 1704-1714, 13353, 13395`).
+- [ ] `[S1-MED-12]` Carreras en `syncCartAtomic`/`syncBomAtomic` y `POST /api/state` redundante tras `executeAction` (`js/state.js:4005, 4034-4120, 4425, 4822, 5141`).
+- [ ] `[S1-MED-13]` Cambio de credenciales sin rollback (`ReferenceError` latente `teacherKey`), timeout 5 s en login y `resetEpoch` borrando `marsket_seen_medals_*` (`js/state.js:3351, 3413, 3541, 5343`, `js/auth.js:110-116`).
+
+#### ⚪ Bajos (6)
+- [ ] `[S1-BAJO-01]` `VERIFY_FLIGHT` descongela `costVerifiedEurV` al corregir la altura de un vuelo ya verificado (`api/index.php:10292-10298`).
+- [ ] `[S1-BAJO-02]` Doble cómputo de compras B2B ejecutadas en `purchaseActivityFactor` y `tsMs === 0` aceptado en `F4-C04` (`api/gamification.php:1588, 1652-1666`, `api/contracts.php:355`).
+- [ ] `[S1-BAJO-03]` Falta `is_array()` en `GRADE_MKT_ACTION`, validación de fechas en `deliverableSchedule` y residuo `ORBITA_CONFLICT` en rúbricas (`api/index.php:2084-2091, 2986-2998, 3054-3065, 10349-10353`).
+- [ ] `[S1-BAJO-04]` Limpieza de tablas auxiliares al borrar empresa en `POST /api/state`, `ETag` tras auto-refresh Brent, `news/view` multi-empresa y tramo `0 €v` en dividendos (`api/index.php:3650-3652, 5952-5985, 12682-12684, 13545-13560`).
+- [ ] `[S1-BAJO-05]` Cast `(int)` en `$getPrTs`, crecimiento de `readBy` sin `array_unique` y objetos vacíos `{}` en rivales tras `normalizeCompanyDictsForJson` (`api/index.php:911-915, 1226, 1441`).
+- [ ] `[S1-BAJO-06]` Símbolos muertos (`EXECUTE_PURCHASE`, `RECORD_REAL_SPEND`, `completeLogin`, `dev.handleTrigger`, `_fetchingCredentials`, `lastVersion`) y `DD/MM/YYYY` en `_parseSafeTs` (`api/index.php:7751, 8163`, `js/auth.js:595, 798`, `js/state.js:135, 1915, 4187`).
+
+#### ❓ Dudas de Negocio — Decisiones del Usuario (3)
+- [x] `[S1-DUDA-01]` **Resuelta ✅:** `REVOKE_CONTRACT_PENALTY` (`api/gamification.php:1639, 1759`, `api/index.php:10801`): Coordinación no condona deuda manteniendo `NO_CUMPLIDO`; si revoca una penalización es por error y debe pasar el contrato a `CUMPLIDO` (eliminando automáticamente su penalización en IGE/Carta). *(Añadir a Tanda 8A).*
+- [x] `[S1-DUDA-02]` **Resuelta ✅ (comportamiento esperado, sin cambio):** El `AUXILIAR` asignado oficialmente a `CEO` **SÍ puede** firmar contratos (`SIGN_CONTRACT`) y tramitar tasas de `50 €v` (`DOC_1`/`DOC_14`); solo voto de calidad, resoluciones/mociones ejecutivas y `REQUEST_AUX_ROLE` son exclusivos del CEO titular.
+- [x] `[S1-DUDA-03]` **Resuelta ✅:** Solo **Coordinación (`COORD_*`)** podrá liquidar manualmente contratos (`SETTLE_CONTRACT`, `api/index.php:9861`), `realCosts` es exclusivo de Coordinación (Regla #15), y los 6 docentes de materia **SÍ mantienen acceso de solo lectura** a las notas (`grades`) de otras asignaturas para consultar el Acta General. *(Añadir `SETTLE_CONTRACT` solo `COORD_*` a Tanda 8A).*
+
+### Sub-tanda 8B — Vistas de Alumnos, Núcleo UI y Paridad (Sesión 2 · commit base `0ec67b0`)
+Informe detallado y contra-prueba en [sesion2_hallazgos.md](audits/sesion2_hallazgos.md).
+
+#### 🔴 Críticos (1)
+- [x] `[S2-CRIT-01]` *(v2.1.01)* XSS almacenado inter-empresa y alumno ➔ docente por decodificación de `&#39;` en manejadores `onclick="ui.fn('${escapeHTML/escapeAttr(id)}')"` sin filtro de `id` en servidor ni CSP sin `'unsafe-inline'` (`.htaccess:97`, `js/ui-core.js:253-273`, `api/index.php:4828-5524`, `js/ui-empresa-*.js`, `js/ui-docente-*.js`).
+
+#### 🟠 Altos (5)
+- [ ] `[S2-ALTO-01]` Crash (`TypeError: Assignment to constant variable`) en `viewDossier` docente en el primer clic (`sandbox_master`) y al cambiar de clase (`js/ui-empresa-core.js:334, 357-361`, `api/index.php:1785-1805`).
+- [ ] `[S2-ALTO-02]` Descongelación retroactiva del suelo BOM en vuelos ya verificados (`VERIFY_FLIGHT`) en IGE/Liga, Medallas, VIP, Docente y *Órbita.* frente al Banco I+D (`js/ui-empresa-tech.js:118-121` vs `api/gamification.php:943, 953-955, 1547, 1557-1558`, `api/index.php:3679-3680`, `js/ui-docente-eval.js:3243, 3330`, `js/ui-orbita.js:2501, 2504`).
+- [ ] `[S2-ALTO-03]` Bloqueo de excedentes B2B tras `RECHAZADO_FINANZAS` (`$lockedClosed`), unidades atrapadas en re-edición parcial y pérdida de partición en `confirmSplitOrderItem` / `B2B_BUY_REQUEST` (`js/ui-empresa-tech.js:1159-1484` ⇄ `api/index.php:5153-5162, 5511-5517`).
+- [ ] `[S2-ALTO-04]` Falsos éxitos (`✅`/`🗑️`) sin `await` ni rollback en las 4 acciones del Banco de Pruebas de Vuelo y voto fantasma ante `409` en `voteMotion` (`js/ui-empresa-tech.js:1639-1890`, `js/state.js:6019-6033, 6742-6760`, `js/ui-empresa-gov-brand.js:1139-1164`).
+- [ ] `[S2-ALTO-05]` Colisión de `id` secuencial (`"003"`) entre `confirmBuyB2B` (`B2B_BUY_REQUEST`) y `CREATE_B2C_ORDER` (`B2C_ORDER`) que corrompe la orden B2C (latente tras `[S1-CRIT-01]`) (`js/ui-empresa-market.js:714-753`, `api/index.php:5083-5150, 7947-7954, 8021`).
+
+#### 🟡 Medios (16)
+- [ ] `[S2-MED-01]` Desajuste de `0,1–0,2 pt` en `⭐ Bloque Marca del IGE` (suma sub-partidas redondeadas en vez de `srvBs.totalPts` y fallback sin `state.data.news`/`.trim()`) (`js/ui-empresa-gov-brand.js:1706-1732` vs `api/gamification.php:1687-1697, 1916-1925`).
+- [ ] `[S2-MED-02]` Nivel (`tier`) público de Cartas distorsionado al calcularse sobre barras ya redondeadas de 5 en 5 y tablas de Liga mostrando `igePublic` (`api/gamification.php:1864-1870`, `js/ui-empresa-core.js:4008`).
+- [ ] `[S2-MED-03]` Divergencias del visor cliente de Contratos `AUTO` (`_getContractDeadlineMs`, `_normalizeDriveUrl` con `open?id=`, `_isValidDriveUrl`, `teacherScore: ""` en `F4-C05`, `phase3Close` en `F3-C05` y `coId === null` para `admin` en `F3-C03`) (`js/gamification.js:375-402, 512, 562, 628, 723`, `js/ui-empresa-core.js:4324`).
+- [ ] `[S2-MED-04]` `renderDocBadge`, `inspectDeliverableDrawer` y `renderCronogramaSection` pintan «ENTREGADO» en estados intermedios de Taller (`DRAFT_TECNICO`, `EN_TALLER_OPERARIO`, `DEVUELTO_A_TECNICO`) o devueltos (`js/ui-core.js:5197-5225, 5325-5345, 5853-5862`, `js/ui-docente-eval.js:833`).
+- [ ] `[S2-MED-05]` Paridad rota en `hoja_taller_fyq` (`DOC_10`) y banner `Tu Misión Fase X` (oculta en `MY_ROLE` de Técnico, bloqueada F-I/II en modal, regresión desde `SUBMITTED_TO_CEO`, `defaultDate` fijo, turno `EN_TALLER_OPERARIO`, y `tech.js` sin `returnDriveUrl`/`returnByTeacher`) (`js/ui-empresa-core.js:1781-3590`, `js/ui-empresa-tech.js:886-911`).
+- [ ] `[S2-MED-06]` Desfase UTC / `Europe/Madrid` en plazos `'YYYY-MM-DD'`, ventanas de contratos, próximo corte Brent y fecha de onboarding (`js/ui-core.js:1355-1620, 2809, 2995, 5144, 5161`, `js/state.js:4306-4317, 6347-6362`, `js/gamification.js:235-247`).
+- [ ] `[S2-MED-07]` Bloqueo de `>= 2` pedidos B2C en `modalCheckout` con Brent apagado/caducado, alerta `#market-cart-over-budget` oculta con `freeBal <= 0` y orden B2B no autolimpiada en `approveB2BBuyByFinanzas` (`js/ui-empresa-finance.js:963-1000, 2226-2230`, `js/ui-empresa-market.js:69, 436, 504, 580`).
+- [ ] `[S2-MED-08]` Modales cliente de `DOC_1` y `DOC_14` validan `co.balance` bruto en vez de `getFreeVirtualBalance`, y doble cómputo B2B en `liquidityRatio` (ampliación de `[S1-BAJO-02]`) (`js/ui-empresa-gov-brand.js:700, 745, 775`, `js/ui-empresa-core.js:2929-3020`, `api/gamification.php:1650-1667`).
+- [ ] `[S2-MED-09]` Botón `#btn-submit-role-deliverable` congelado tras error, cierre prematuro en `confirmCeoResubmitDeliverable`, orden foco Drawer/Modal, locks faltantes (`DOC_13`/MKT/Aux) y rollback B2B tras `409` (`js/ui-empresa-core.js:2440-2898`, `js/ui-core.js:5886-5887`, `js/ui-empresa-gov-brand.js:70-147, 2308-2374`, `js/ui-empresa-finance.js:1101, 1268-1485`).
+- [ ] `[S2-MED-10]` Guía desplegable de Liga y Carta en `viewContracts` muestra pesos IGE (`40/25/15/10/10`) y niveles (`Bronce/Plata/Oro`) obsoletos (`js/ui-empresa-core.js:4079-4080`).
+- [ ] `[S2-MED-11]` Modo Supervisión Docente y Socio `AUXILIAR`: botones inoperantes/con `coId` nulo, `403` en `toggleBomItem` para docentes de materia y comprobación de voto `'CEO'` en lugar de `'AUXILIAR'` en brújula (`js/ui-empresa-tech.js:617, 731-739, 1041, 1097`, `js/ui-empresa-ops.js:664, 793, 833`, `js/ui-core.js:3923-3929`).
+- [ ] `[S2-MED-12]` Órdenes `CANCELADO_DOCENTE`/`PARCIAL_EJECUTADO` ocultas en `viewOrders`, `virtualSpend` sin `getCleanLedger(co)` y punteros nulos / `===` numérico en Finanzas, Mercado, IA e I+D (`js/ui-empresa-finance.js:322-1805`, `js/ui-empresa-market.js:617, 622`, `js/ui-empresa-ops.js:1201-1255`, `js/ui-empresa-tech.js:2013, 2068`).
+- [ ] `[S2-MED-13]` Defensa en profundidad en `<a href>` sin `sanitizeDriveUrl` e interpolación de `win?.windowLabel` sin `escapeHTML` (`js/ui-empresa-ops.js:310-432`, `js/ui-empresa-market.js:645`, `js/ui-empresa-finance.js:756-1720`, `js/ui-empresa-gov-brand.js:251-2393`, `js/ui-empresa-core.js:786, 4264`).
+- [ ] `[S2-MED-14]` Desajuste `'action'` vs `'target'` en notificaciones B2C del servidor y llamadas muertas `pushNotification('ADMIN', ...)` (`api/index.php:8150-8373`, `js/ui-core.js:2004, 2038`, `js/ui-empresa-core.js:2831, 3234`).
+- [ ] `[S2-MED-15]` Guardia anti-recarga del Service Worker en `index.html` comprueba IDs de login inexistentes (`#login-code`, `#login-pin`, `#teacher-pin`) (`index.html:831-834`).
+- [ ] `[S2-MED-16]` `seedInitialState()` en `api/db.php` conserva plazos obsoletos de noviembre 2026 y omite 7 entregables frente a `DELIVERABLES_DEF` (`api/db.php:363-383`, `js/config.js:1183-1506`).
+
+#### ⚪ Bajos (7)
+- [ ] `[S2-BAJO-01]` Escape de fórmulas (`^[=+\-@\t]`) y comillas simples en exportaciones TSV/CSV de BOM/compras y catálogo (`js/ui-empresa-tech.js:1053-1054`, `js/ui-empresa-finance.js:215-253`, `js/ui-empresa-market.js:142-204`).
+- [ ] `[S2-BAJO-02]` Redondeo a 6 decimales del multiplicador Brent, bordes en `renderBrentChartSvg` y texto de `FIN_01` (`js/gamification.js:189-256`, `api/gamification.php:91, 213, 232`).
+- [ ] `[S2-BAJO-03]` Fricciones menores en `gov-brand.js` (`pendingLogo`, `c.cost`, PIN ausente en Aux, `sortedMotions`, `totalRoles`, auto-reporte `AUXILIAR`) (`js/ui-empresa-gov-brand.js:27-2561`).
+- [ ] `[S2-BAJO-04]` `#marsket-logo` duplicado en DOM, doble escape en brújula, `onclick` muertos en PDF y `PLAZO EXPIRADO` en `renderDossierContent` (`index.html:585, 595`, `js/ui-core.js:4244, 4838, 6269, 6383`, `js/ui-empresa-core.js:711-786`).
+- [ ] `[S2-BAJO-05]` Race visual 250 ms en `removeFromCart` y estado `'DENEGADO'` / `firstDeliveredAt === ""` en contratos (`js/ui-empresa-market.js:442-545`, `js/gamification.js:459-716`, `api/contracts.php:63, 283, 376`).
+- [ ] `[S2-BAJO-06]` Clave obsoleta `'budget_init'` en banner Finanzas y texto `"18 hitos"` en guía docente (`js/ui-empresa-finance.js:1586`, `js/ui-core.js:2531`).
+- [ ] `[S2-BAJO-07]` Código muerto y residuos sin llamadores en vistas de alumno, `config.js` y `ui-core.js` (`js/ui-empresa-*.js`, `js/ui-core.js`, `js/config.js`).
+
+#### ❓ Dudas de Negocio — Decisiones del Usuario (2)
+- [x] `[S2-DUDA-01]` **Resuelta ✅:** Mantener **media aritmética simple `> 8,5`** filtrando únicamente acciones en estado `APROBADO_DOCENTE` (con al menos una campaña completada) en `F4-C05` (`api/contracts.php:368-401`, `js/gamification.js:709-738`) y actualizar el texto del catálogo (`js/config.js:846` y `api/index.php:776`) para retirar «ponderada». *(Añadir a Tanda 8B).*
+- [x] `[S2-DUDA-02]` **Resuelta ✅:** Cuando `cards` esté activo y `medals` esté en `'off'` (`js/ui-core.js:6251-6255`), mostrar en la `VITRINA` del reverso un aviso claro con **«Próximamente»** (sin cuadrícula vacía ni `🏅 0/32` engañoso). *(Añadir a Tanda 8B).*
+
+### Sub-tanda 8C — Docentes, Coordinación, Fase V y *Órbita.* (Sesión 3 · commit base `0ec67b0`)
+Informe detallado y contra-prueba en [sesion3_hallazgos.md](audits/sesion3_hallazgos.md) y consolidado maestro en [AUDITORIA_BUGS_INFORME_FINAL.md](audits/AUDITORIA_BUGS_INFORME_FINAL.md).
+
+#### 🔴 Críticos (2)
+- [x] `[S3-CRIT-01]` *(v2.1.01)* XSS almacenado en enlace «Fuente Original» de *Órbita.* (`sourceUrl`) por bypass con caracteres Unicode invisibles (`\u200B-\u200D\uFEFF`) entre `stripDangerousUrlsRecursive` y `escapeAttr` (`js/ui-orbita.js:1074, 1114-1147, 2002, 2203`, `js/ui-core.js:264-282`, `api/index.php:199-212, 2193-2381, 4965-5326, 8735-8806`).
+- [ ] `[S3-CRIT-02]` Corrupción de calificaciones curriculares (`saveGrade` omite sanciones `gradePenalty < 0` sin descuento en servidor `SAVE_GRADE` y desincroniza `rubricBreakdowns`) y borrado masivo de `[🔄 Subsanado]` de todos los entregables/fases `LEN` aún sin calificar (`js/ui-docente-eval.js:1762-1895`, `api/index.php:10066-10187`).
+
+#### 🟠 Altos (8)
+- [ ] `[S3-ALTO-01]` Incumplimiento de permisos del claustro (`[S1-DUDA-03]`): `SETTLE_CONTRACT` y `VERIFY_FLIGHT` en evidencias abiertos a cualquier docente, y `Acta General (100%)` bloqueada sin alternativa a los 6 docentes (`js/ui-docente-eval.js:471-498, 2365-2382, 3351-3355, 3527-3648`, `api/index.php:9861, 10217`, `api/contracts.php:145-203`).
+- [ ] `[S3-ALTO-02]` Falsos éxitos (`✅`) y PINs inoperativos en `resolveAuxRoleRequest` (ignora `false` de `state.updatePin`) y `promptRegenerateAllStartupsPins` (`✅` con `0/N` y mutación local sin rollback) (`js/ui-docente-management.js:2790-2888`, `js/state.js:3299-3435`).
+- [ ] `[S3-ALTO-03]` `createStartup` crea empresa «esqueleto» (`0 €v`, sin clase) con falso `✅` si falla `pushToCloud`, y `deleteStartup` deja ofertas B2B de terceros bloqueadas permanentemente en `'EN_ADUANA'` cuando la eliminada era compradora (`js/ui-docente-management.js:4354-4509`, `api/index.php:5965-5974, 12098-12107`).
+- [ ] `[S3-ALTO-04]` 7 falsos éxitos (`✅`/`🚀`/`🏆`/`🎉`) sin `await`, lock ni rollback en `persistContestState` (Fase V) y sobreescritura total sin control de concurrencia en `/api/contest/save` (`js/ui-docente-contest.js:56-79, 254, 393, 432, 447, 502, 552, 577`, `api/index.php:3336-3348`).
+- [ ] `[S3-ALTO-05]` Falso éxito sin `await` en `confirmTeacherReturnPressRelease` y reversión silenciosa de `returnByTeacher` en `DOCENTE_REVIEW_DELIVERABLE` / `syncCompanyLenDeliverablesServer` (`js/ui-docente-eval.js:2015-2104`, `api/index.php:566-618, 9161-9197`).
+- [ ] `[S3-ALTO-06]` 10 falsos éxitos (`✅`) previos a red y pérdida silenciosa de cambios entre ediciones durante el debounce de 350 ms de `_persistPrintStudio` en Estudio A3 (`js/ui-print-newspaper.js:26-30, 54-99, 541-2652, 3409`).
+- [ ] `[S3-ALTO-07]` Borrado silencioso por tombstone `deletedCatalogIds` al aprobar I+D (`CUST-${pid}` sin `recreatedAt` en `teacherValidate`), 4 falsos éxitos en Catálogo/I+D sin verificar `pushToCloud(false)` y carrera `onchange`/`onclick` en precios (`js/ui-docente-management.js:3882-4352`, `js/state.js:5518-5533`, `api/index.php:4618-5617`).
+- [ ] `[S3-ALTO-08]` `approveMktActionByCoordinator` aplica mutación local de respaldo tras fallo de `GRADE_MKT_ACTION` y muestra falso éxito verde (`js/ui-docente-core.js:981-1001`).
+
+#### 🟡 Medios (17)
+- [ ] `[S3-MED-01]` `state.normalizeNewsItem` descarta `doc15Phase`, dejando atascado `pendingPressReleases` docente y `publishedPRs` en A3 (`js/state.js:860-909`, `js/ui-orbita.js:1088-1237`, `api/index.php:2410-2425`, `js/ui-docente-core.js:82, 768`, `js/ui-print-newspaper.js:629`).
+- [ ] `[S3-MED-02]` `realCosts` y `realEur` enviados y mostrados a los 6 docentes no-COORD pese a `[S1-DUDA-03]` (`api/index.php:1410, 3960-3973`, `js/ui-empresa-finance.js:527, 534`).
+- [ ] `[S3-MED-03]` `_captureStep2And3FromDOM` en `exportContestAwardsPDF` / `exportContestDiplomasPDF` imprime cambios del Paso 3 sin persistirlos cuando hay 0 vuelos en Paso 2 (`js/ui-docente-contest.js:330-345, 785, 977`).
+- [ ] `[S3-MED-04]` Mutación optimista sin rollback en `setFeatureFlag`/`setMedalsMinPhase`, avisos `"pendiente de sincronización"` sin cola offline en credenciales y cierre prematuro/metadatos viejos (`DRAFT ➔ PUBLISHED`) en `submitEditOfficialNews` (`js/ui-docente-management.js:1995-2050, 2680-2783`, `js/ui-orbita.js:1565-1626`).
+- [ ] `[S3-MED-05]` `fetchFromCloud` borra notas y feedback no guardados de la vista clásica de evaluación (y fechas de ventanas) al pulsar `Abrir Drive ↗` (`js/ui-docente-eval.js:999, 1023, 1506-1540, 2453-2457`, `js/state.js:5445-5455`).
+- [ ] `[S3-MED-06]` `prefillContestCost` en Fase V precarga el vuelo más antiguo (`flights[flights.length - 1]`) e ignora `costVerifiedEurV` y `calculateBomCost` (`js/ui-docente-contest.js:347-370`).
+- [ ] `[S3-MED-07]` `getCompanyGrossOperatingCosts` en Finanzas de Coordinación suma asientos borrados (`deletedLedgerTxIds`) y duplicados (`js/state.js:977-995`, `js/ui-docente-management.js:624`).
+- [ ] `[S3-MED-08]` Contadores y estados pendientes desalineados en Coordinación, FyQ y Evaluación Docente (`js/ui-docente-core.js:43-586`, `js/ui-docente-eval.js:121-4492`).
+- [ ] `[S3-MED-09]` Paridad rota en *Quién es quién* de *Órbita.* sobre vuelos verificados sin `videoUrl` frente a `vipStartups` e IGE (`js/ui-orbita.js:2498`, `api/index.php:3676`, `api/gamification.php:1554`).
+- [ ] `[S3-MED-10]` `publishSingleOrbitaDraft` publica con `editionNumber: curEd + 1` y carreras de bloqueo/imagen en `submitOfficialNews` y `fetchRemoteImageToMediaInput` (`js/ui-orbita.js:720-752, 1153-1195, 1646-1679`).
+- [ ] `[S3-MED-11]` Imagen residual `#print-ad-img-url` al cambiar/vaciar anunciante, `continuesToSlotId` en `measurePrintPageFit` y `<strong>` literal en `removePrintEditionSheet` (`js/ui-print-newspaper.js:427-431, 553-556, 1606-1636, 1905-1907`).
+- [ ] `[S3-MED-12]` Desfase UTC vs `Europe/Madrid` (1–2 h) en `modalManagePhases`/`batchSetPhaseState`, falta de validación `openDate <= deadline` y fechas sin `Europe/Madrid` en backups/actas/*Órbita.*/A3 (`js/ui-docente-management.js:1007-1503`, `js/ui-docente-core.js:887, 1187`, `js/ui-docente-contest.js:791`, `js/ui-orbita.js:589-1654`, `js/ui-print-newspaper.js:262-2132`, `api/index.php:4460`).
+- [ ] `[S3-MED-13]` Exportaciones CSV docentes sin `escapeCSVCell` (`exportCredentialsCSV`, `exportOfficialCatalogCSV`, `exportSubjectGradesCSV`), sin BOM `\uFEFF` en Llavero y filtro `classGroup` sin fallback `'A'` (`js/ui-docente-management.js:2818-2844, 6383-6415`, `js/ui-docente-eval.js:1712-1728`).
+- [ ] `[S3-MED-14]` Ausencia de `acquireActionLock`/`await` e idempotencia en dividendos, marca `COORDINATOR_DECIDE_BRAND`, medallas, cronogramas, rúbricas/contratos y Estudio A3 (`js/ui-docente-management.js:1007-4724`, `api/index.php:9199`, `js/ui-docente-eval.js:2501-5127`, `js/ui-print-newspaper.js:581, 1340, 1785`).
+- [ ] `[S3-MED-15]` Defensa en profundidad en `<a href>` sin `sanitizeDriveUrl`/`safeHref` (`href="undefined"`) en paneles docentes/A3 y claves `imageUrl2`/`nanoBananaImage` fuera de `stripDangerousUrlsRecursive` (`js/ui-docente-core.js:687, 886, 1526`, `js/ui-docente-management.js:2600-4861`, `js/ui-print-newspaper.js:1526`, `api/index.php:204`).
+- [ ] `[S3-MED-16]` `sw.js` devuelve `index.html` offline en peticiones `GET` no-`navigate` y omite `orbitron.woff2` en `STATIC_ASSETS` (+ fallback de monograma en `js/ui-orbita.js:2545`) (`sw.js:3-31, 88-100`).
+- [ ] `[S3-MED-17]` Guardas ante perfil `BIO` en `RUBRIC_CONFIG`, coma decimal y descuento visual de `pendingPenaltyPts` en visor de rúbrica, aviso `!resp.ok` en telemetría VIP/*Órbita.*, `checkCoordinatorAccess` en Telemetría y null-checks en paneles docentes/A3 (`js/ui-docente-eval.js:1002-4103`, `js/ui-docente-management.js:90-3494`, `js/ui-print-newspaper.js:280, 1496, 3043`).
+
+#### ⚪ Bajos (4)
+- [ ] `[S3-BAJO-01]` Esquemas abiertos / `data:image/svg+xml` en `getNewsImageSrc` y `resolvePrintImageUrl` (`js/ui-orbita.js:195-208`, `js/ui-print-newspaper.js:12-21`).
+- [ ] `[S3-BAJO-02]` Desajustes menores en botones PDF docentes (`'APROBADA_DOCENTE'` en `exportAesaLicensePDF`, `[⬇️ PDF]` en histórico B2B y `BIO` en `exportTeacherBadgesPDF`) (`js/ui-docente-core.js:1481, 1567, 1743`, `js/ui-docente-management.js:536, 6318`).
+- [ ] `[S3-BAJO-03]` Endurecimiento preventivo en `.htaccess` ante subdirectorios ocultos (`/.git/...`) e invocación HTTP directa de `api/*.php` auxiliares (`.htaccess:27-48`).
+- [ ] `[S3-BAJO-04]` Código muerto (`saveDeadlines`, segundo flujo `modalConfirmSimulationReset`, ramas `PR:`/`isPress`, `secondPhotoHtml`) y `optional chaining`/escape menor (`js/ui-docente-core.js:1099-1447`, `js/ui-docente-eval.js:1269`, `js/ui-print-newspaper.js:3119, 3207`).
+
+#### ❓ Dudas de Negocio — Decisiones del Usuario (4)
+- [x] `[S3-DUDA-01]` **Resuelta ✅ (comportamiento esperado, sin cambio de regla):** En Fase V (`js/ui-docente-contest.js:285-328, 347-370`), mantener el **coste 100 % libre** para Coordinación en el Marcador en Directo de la Gala (sin suelo automático BOM; `↩ Traer BOM/Vuelo` de `[S3-MED-06]` sigue siendo solo precarga opcional editable).
+- [x] `[S3-DUDA-02]` **Resuelta ✅:** Restringir la anulación de fichas de Bitácora IA (`INVALIDATE_AI_PROMPT`, `api/index.php:10476`, `js/ui-docente-eval.js:3389`, `js/ui-empresa-ops.js:1094`) exclusivamente a **`LYE` y Coordinación (`COORD_*`)**. *(Añadir a Tanda 8C).*
+- [x] `[S3-DUDA-03]` **Resuelta ✅:** En el Visor de Rúbrica Estructurada (`computeStructuredRubricGrade`, `js/ui-docente-eval.js:3830-3868, 4170-4189`), permitir dejar filas o el criterio **sin evaluar**, hacer que borrar un `0` (o nota) vuelva al estado **«sin evaluar»**, y al pulsar guardar con subcriterios vacíos mostrar un **mensaje de confirmación** preguntando si se desea dejar sin corregir. *(Añadir a Tanda 8C).*
+- [x] `[S3-DUDA-04]` **Resuelta ✅:** **Lengua (`LEN`) SÍ puede ver y editar sus propios borradores (`DRAFT`) en *Órbita.*** (`js/ui-orbita.js:2860-2863` + `js/state.js:3093` en `[S1-ALTO-13]`) hasta que Coordinación los publique. *(Añadir a Tanda 8C).*
 
 ---
 

@@ -272,6 +272,23 @@ const ui = {
             .replace(/>/g, '&gt;');
     },
 
+    escapeJsArg(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/[\u200B-\u200D\uFEFF]/g, '')
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, '\\x27')
+            .replace(/"/g, '\\x22')
+            .replace(/`/g, '\\x60')
+            .replace(/</g, '\\x3c')
+            .replace(/>/g, '\\x3e')
+            .replace(/&/g, '\\x26')
+            .replace(/\r/g, '\\r')
+            .replace(/\n/g, '\\n')
+            .replace(/\u2028/g, '\\u2028')
+            .replace(/\u2029/g, '\\u2029');
+    },
+
     safeHref(url) {
         if (!url) return '#';
         const clean = String(url).replace(/[\x00-\x20\u200B-\u200D\uFEFF]+/g, '').trim();
@@ -425,7 +442,7 @@ const ui = {
     },
 
     renderDriveTestBtnHtml(inputId, permCheckId = null) {
-        const btn = `<button type="button" onclick="ui.testDriveInputUrl('${this.escapeHTML(inputId)}')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold uppercase rounded shrink-0">🔗 Probar enlace ↗</button>`;
+        const btn = `<button type="button" onclick="ui.testDriveInputUrl('${this.escapeJsArg(inputId)}')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold uppercase rounded shrink-0">🔗 Probar enlace ↗</button>`;
         if (!permCheckId) return btn;
         return {
             btn,
@@ -1693,7 +1710,7 @@ const ui = {
         );
         const imgTag = `<img src="${logoSrc}" alt="Logo ${altName}" onerror="this.onerror=null;this.src='logo.png';" class="${sizeClass} rounded-lg border border-mars-cyan/40 bg-black/60 p-1.5 object-contain shrink-0">`;
         if (!canOpenCard) return imgTag;
-        return `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(coId)}', true)" title="Abrir Carta Coleccionable y Vitrina de Medallas" aria-label="Abrir Carta Coleccionable de ${altName}" class="min-h-[44px] min-w-[44px] p-0 bg-transparent border-0 rounded-lg cursor-pointer hover:ring-2 hover:ring-mars-cyan transition-all shrink-0 focus:outline-none focus:ring-2 focus:ring-mars-cyan inline-flex items-center justify-center">${imgTag}</button>`;
+        return `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(coId)}', true)" title="Abrir Carta Coleccionable y Vitrina de Medallas" aria-label="Abrir Carta Coleccionable de ${altName}" class="min-h-[44px] min-w-[44px] p-0 bg-transparent border-0 rounded-lg cursor-pointer hover:ring-2 hover:ring-mars-cyan transition-all shrink-0 focus:outline-none focus:ring-2 focus:ring-mars-cyan inline-flex items-center justify-center">${imgTag}</button>`;
     },
 
     renderCompanyAvatarHtml(co, sizeClass = 'w-7 h-7 sm:w-8 sm:h-8') {
@@ -2966,7 +2983,7 @@ const ui = {
 
                 <!-- Botón de apertura de guía bajo demanda -->
                 <div>
-                    <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('${this.escapeAttr(step.effectiveRole)}');" class="min-h-[44px] w-full bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs py-2 px-3 tracking-wider transition-all text-center">
+                    <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('${this.escapeJsArg(step.effectiveRole)}');" class="min-h-[44px] w-full bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs py-2 px-3 tracking-wider transition-all text-center">
                         [ ❓ ABRIR GUÍA OPERATIVA DE MI PUESTO ]
                     </button>
                 </div>
@@ -3688,12 +3705,12 @@ const ui = {
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[10px] uppercase font-bold px-2 py-0.5 bg-black border border-slate-700 ${statusColor}">[${this.escapeHTML(status)}]</span>
                         ${isCoord ? `
-                        <select aria-label="Cambiar estado" onchange="ui.updateSuggestionStatus('${this.escapeHTML(sugg.id)}', this.value).then(() => ui.modalCoordinatorInbox('${filterCategory}'));" class="min-h-[44px] bg-black border border-slate-700 text-white p-1 text-xs uppercase font-bold outline-none focus:border-mars-cyan">
+                        <select aria-label="Cambiar estado" onchange="ui.updateSuggestionStatus('${this.escapeJsArg(sugg.id)}', this.value).then(() => ui.modalCoordinatorInbox('${filterCategory}'));" class="min-h-[44px] bg-black border border-slate-700 text-white p-1 text-xs uppercase font-bold outline-none focus:border-mars-cyan">
                             <option value="RECIBIDO" ${status==='RECIBIDO'?'selected':''}>Recibido</option>
                             <option value="EN_REVISION" ${status==='EN_REVISION'?'selected':''}>En Revisión</option>
                             <option value="IMPLEMENTADO" ${status==='IMPLEMENTADO'?'selected':''}>Implementado</option>
                         </select>
-                        <button type="button" onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', async () => { await ui.deleteSuggestion('${this.escapeHTML(sugg.id)}'); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Eliminar', true);" aria-label="Eliminar reporte" class="min-h-[44px] px-2.5 bg-black text-mars-magenta border border-mars-magenta/40 hover:bg-mars-magenta hover:text-white font-black text-xs transition-all">✕</button>` : ''}
+                        <button type="button" onclick="ui.confirmAction('Eliminar Consulta', '¿Estás seguro de que deseas eliminar permanentemente esta consulta o sugerencia?', async () => { await ui.deleteSuggestion('${this.escapeJsArg(sugg.id)}'); ui.modalCoordinatorInbox('${filterCategory}'); }, 'Eliminar', true);" aria-label="Eliminar reporte" class="min-h-[44px] px-2.5 bg-black text-mars-magenta border border-mars-magenta/40 hover:bg-mars-magenta hover:text-white font-black text-xs transition-all">✕</button>` : ''}
                     </div>
                 </div>
                 <p class="text-slate-200 italic mb-2 bg-black/60 p-2.5 border border-slate-800 break-words font-mono">"${this.escapeHTML(sugg.text)}"</p>
@@ -4245,8 +4262,8 @@ const ui = {
                 ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
             </div>
             ${alreadyThere
-                ? `<button type="button" onclick="ui.handleCompassHereAction('${this.escapeAttr(step.directActionView)}', '${this.escapeAttr(step.anchorId || '')}')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors">↓ Ir a la tarea</button>`
-                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}'${step.marketTab ? `, { marketTab: '${this.escapeAttr(step.marketTab)}' }` : ''});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
+                ? `<button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors">↓ Ir a la tarea</button>`
+                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}'${step.marketTab ? `, { marketTab: '${this.escapeJsArg(step.marketTab)}' }` : ''});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
             }
         </div>`;
     },
@@ -5339,7 +5356,7 @@ const ui = {
                 teacherSubsanarBtn = `<span class="inline-flex items-center px-2.5 py-1 text-[10px] bg-slate-900 border border-red-500/40 text-red-300 rounded font-mono uppercase">↩ Esperando subsanación</span>`;
             } else {
                 teacherSubsanarBtn = `
-                <button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeHTML(coId)}', '${this.escapeHTML(docKey)}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación a la startup">
+                <button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeJsArg(coId)}', '${this.escapeJsArg(docKey)}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación a la startup">
                     <span>↩ Subsanar</span>
                 </button>`;
             }
@@ -5724,7 +5741,7 @@ const ui = {
         `;
         const actions = `
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700 transition-all">Cancelar</button>
-            <button type="button" onclick="ui.confirmTeacherReturnDeliverable('${this.escapeHTML(coId)}', '${this.escapeHTML(docKey)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
+            <button type="button" onclick="ui.confirmTeacherReturnDeliverable('${this.escapeJsArg(coId)}', '${this.escapeJsArg(docKey)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
         `;
         this.showModal(`Subsanación Docente: ${docName}`, html, actions);
     },
@@ -5914,7 +5931,7 @@ const ui = {
                     <div class="pt-1 flex items-center gap-2 flex-wrap">
                         ${lockBadge}
                         ${templateBtn}
-                        ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeAttr(coId)}', '${this.escapeAttr(critInfo.subject)}', '${this.escapeAttr(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${hasBreakdown ? '📊 Ver Desglose de Nota (Rúbrica)' : '📋 Ver Rúbrica Detallada del Profesorado'}</button>` : ''}
+                        ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(coId)}', '${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${hasBreakdown ? '📊 Ver Desglose de Nota (Rúbrica)' : '📋 Ver Rúbrica Detallada del Profesorado'}</button>` : ''}
                         ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
                     </div>
                     <p class="text-white font-bold uppercase text-xs sm:text-sm pt-1">${this.escapeHTML(def.name)}</p>
@@ -5995,7 +6012,7 @@ const ui = {
             const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
             const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
             const rBtn = hasStruct
-                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeAttr(safeCid)}', '${this.escapeAttr(sub)}', '${this.escapeAttr(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeJsArg(safeCid)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
                 : '';
             return `
             <div class="flex justify-between items-center text-xs uppercase border-b border-slate-800/80 pb-1.5 gap-2">
@@ -6266,7 +6283,7 @@ const ui = {
                 const starHtml = (def.repeatable && repCount > 1)
                     ? `<span style="position:absolute;bottom:-2px;right:-2px;background:#fbbf24;color:#000;font-size:7px;font-weight:900;padding:0 2px;border-radius:4px;">★${repCount}</span>`
                     : '';
-                return `<button type="button" onclick="event.stopPropagation(); ui.openMedalDetailModal('${this.escapeAttr(co.id)}', '${this.escapeAttr(def.code)}')" title="${this.escapeAttr(def.name)}" class="company-card-medal-btn" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;cursor:pointer;">
+                return `<button type="button" onclick="event.stopPropagation(); ui.openMedalDetailModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(def.code)}')" title="${this.escapeAttr(def.name)}" class="company-card-medal-btn" style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.55);border-radius:6px;aspect-ratio:1/1;cursor:pointer;">
                     <img src="${this.escapeAttr(iconSrc)}" alt="${this.escapeAttr(def.name)}" style="width:100%;height:100%;object-fit:contain;">
                     ${starHtml}
                 </button>`;
@@ -6337,8 +6354,8 @@ const ui = {
         const isCoordUser = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
         const actions = canSeeBack
             ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
-               ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
-               <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeAttr(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
+               ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
+               <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
             : '';
 
         this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-lg');
@@ -6376,7 +6393,7 @@ const ui = {
                 <p class="text-[11px] font-mono text-mars-cyan mt-3">Desbloqueada: ${this.escapeHTML(earnedStr)}${Number(ach.count || 1) > 1 ? ` · Veces: ${Number(ach.count)}` : ''}</p>
             </div>
         </div>`;
-        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeAttr(co.id)}', true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Carta</button>`;
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Carta</button>`;
         this.showModal(`🏅 Insignia Oficial`, html, actions, 'max-w-md');
     },
 

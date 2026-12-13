@@ -98,7 +98,7 @@ Object.assign(ui, {
                         ${(!isB2B && isOperario && pendingItemsCount >= 2) ? `
                             <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
                                 <label for="master-shop-${this.escapeHTML(order.id)}" class="text-xs font-mono text-mars-cyan uppercase whitespace-nowrap">Comercio común:</label>
-                                <select id="master-shop-${this.escapeHTML(order.id)}" onchange="ui.applyShopToOrder('${this.escapeAttr(order.id)}', this.value)" class="min-h-[44px] flex-1 sm:w-44 bg-black border border-mars-cyan/60 p-2 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                                <select id="master-shop-${this.escapeHTML(order.id)}" onchange="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', this.value)" class="min-h-[44px] flex-1 sm:w-44 bg-black border border-mars-cyan/60 p-2 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                                     <option value="">Aplicar a toda la orden...</option>
                                     ${(() => {
                                         const masterDraftShop = String((this._opsReceiptDrafts?.[String(order.id)]?.masterShop) || '');
@@ -136,8 +136,8 @@ Object.assign(ui, {
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-800">
                             <span class="text-[11px] font-mono text-slate-300 uppercase">Selección rápida (${pendingItemsCount} pendientes):</span>
                             <div class="flex items-center gap-2">
-                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeHTML(order.id)}', true)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded">[ ✓ Todas ]</button>
-                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeHTML(order.id)}', false)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold uppercase rounded">[ ☐ Ninguna ]</button>
+                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', true)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded">[ ✓ Todas ]</button>
+                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', false)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold uppercase rounded">[ ☐ Ninguna ]</button>
                             </div>
                         </div>` : ''}
                     <div class="space-y-3 mb-6">
@@ -160,7 +160,7 @@ Object.assign(ui, {
                             <div class="border border-slate-800 bg-slate-900/90 p-3 mb-3 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                                 <div class="flex-grow min-w-0">
                                     <label class="mars-checkbox-label flex items-center gap-2.5 text-xs text-white font-bold cursor-pointer min-h-[44px]">
-                                        <input type="checkbox" id="assembled-${this.escapeHTML(order.id)}-${idx}" data-order-receipt-cb="${this.escapeHTML(order.id)}" data-eurv="${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)}" onchange="ui.updateOpsReceiptSummary('${this.escapeHTML(order.id)}')" class="mars-touch-input" ${isItemChecked ? 'checked' : ''} ${isOperario ? '' : 'disabled'}>
+                                        <input type="checkbox" id="assembled-${this.escapeHTML(order.id)}-${idx}" data-order-receipt-cb="${this.escapeHTML(order.id)}" data-eurv="${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)}" onchange="ui.updateOpsReceiptSummary('${this.escapeJsArg(order.id)}')" class="mars-touch-input" ${isItemChecked ? 'checked' : ''} ${isOperario ? '' : 'disabled'}>
                                         <span class="mars-checkbox-visual"></span>
                                         <span class="break-words">${this.escapeHTML(item.name)} (x${Number(item.qty)||1}) - <span class="text-mars-cyan font-mono">${((Number(item.price) || 0) * (Number(item.qty) || 1)).toFixed(2)} €v</span>${(Number(item.qty) || 1) > 1 ? ` <span class="text-[11px] text-slate-400 font-mono">(${Number(item.price).toFixed(2)} c/u)</span>` : ''}</span>
                                     </label>
@@ -168,11 +168,11 @@ Object.assign(ui, {
                                 <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                                     <div class="w-full sm:w-48">
                                         <label for="real-eur-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">${isB2B ? 'Coste B2B (€)' : 'Precio en tienda (€ reales)'}</label>
-                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50'}" value="${this.escapeAttr(draftEur)}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeAttr(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
+                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50'}" value="${this.escapeAttr(draftEur)}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeJsArg(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
                                     </div>
                                     <div class="w-full sm:w-44">
                                         <label for="real-shop-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">Tienda</label>
-                                        <select id="real-shop-${this.escapeHTML(order.id)}-${idx}" aria-label="Comercio de adquisición de ${this.escapeHTML(item.name)}" ${(isOperario && !isB2B) ? '' : 'disabled'} onchange="ui.saveOpsReceiptDraft('${this.escapeAttr(order.id)}')" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-slate-700 text-white focus:border-mars-cyan'} border p-2.5 text-base sm:text-xs w-full outline-none">
+                                        <select id="real-shop-${this.escapeHTML(order.id)}-${idx}" aria-label="Comercio de adquisición de ${this.escapeHTML(item.name)}" ${(isOperario && !isB2B) ? '' : 'disabled'} onchange="ui.saveOpsReceiptDraft('${this.escapeJsArg(order.id)}')" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-slate-700 text-white focus:border-mars-cyan'} border p-2.5 text-base sm:text-xs w-full outline-none">
                                         ${isB2B
                                             ? `<option value="Mercado B2B" selected>Mercado B2B</option>`
                                             : `<option value="">-- Selecciona comercio --</option>${(typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
@@ -195,7 +195,7 @@ Object.assign(ui, {
                     ${isOperario
                         ? ((!isB2B && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-rose-500/60 text-rose-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física B2C Bloqueada (Saldo ≤ 0 €v)</button>`
-                            : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeHTML(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">[ CONFIRMAR ${selCount}/${pendingItemsCount} PARTIDAS · ${selEurV.toFixed(2)} €v ]</button>`)
+                            : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeJsArg(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">[ CONFIRMAR ${selCount}/${pendingItemsCount} PARTIDAS · ${selEurV.toFixed(2)} €v ]</button>`)
                         : `<div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 uppercase font-mono">🔒 Vista de Sólo Lectura: Registro de compra física reservado exclusivamente al Operario de Taller.</div>`
                     }`;
                     })()}
@@ -640,8 +640,8 @@ Object.assign(ui, {
                                 }
                             </div>
                             <div class="flex flex-col sm:flex-row gap-3">
-                                <button type="button" onclick="ui.validateAIPrompt('${this.escapeHTML(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">Aprobar y Registrar</button>
-                                <button type="button" onclick="ui.validateAIPrompt('${this.escapeHTML(p.id)}', false)" class="min-h-[44px] bg-mars-magenta text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Devolver</button>
+                                <button type="button" onclick="ui.validateAIPrompt('${this.escapeJsArg(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">Aprobar y Registrar</button>
+                                <button type="button" onclick="ui.validateAIPrompt('${this.escapeJsArg(p.id)}', false)" class="min-h-[44px] bg-mars-magenta text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Devolver</button>
                             </div>
                         </div>
                     `; }).join('')}
@@ -676,7 +676,7 @@ Object.assign(ui, {
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
                                 <span class="text-[11px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
-                                ${isOps ? `<button type="button" onclick="ui.archiveRejectedAIPrompt('${this.escapeHTML(p.id)}')" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/60 text-xs font-bold uppercase rounded">[ ✓ Archivar ]</button>` : ''}
+                                ${isOps ? `<button type="button" onclick="ui.archiveRejectedAIPrompt('${this.escapeJsArg(p.id)}')" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/60 text-xs font-bold uppercase rounded">[ ✓ Archivar ]</button>` : ''}
                             </div>
                         </div>`;
                     }).join('')}
@@ -751,7 +751,7 @@ Object.assign(ui, {
                             const defBit = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d.key === bitacoraDocKey) || {};
                             const rawBitOpenDate = schedBit.openDate || defBit.defaultOpenDate;
                             const bitOpenLabel = rawBitOpenDate ? new Date(rawBitOpenDate).toLocaleDateString('es-ES') : 'la próxima fase';
-                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeHTML(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">[ 🔒 Bloqueada por Cronograma (Ver fecha) ]</button>`;
+                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeJsArg(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">[ 🔒 Bloqueada por Cronograma (Ver fecha) ]</button>`;
                         })()
                         : `<button type="button" onclick="ui.modalSubmitRoleDeliverable('${bitacoraDocKey}')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)] text-center">[ 📤 Entregar / Subir Bitácora ]</button>`
                     ) : `<span class="min-h-[44px] inline-flex items-center px-3 py-2 bg-black/60 border border-slate-800 text-slate-400 text-[11px] font-mono uppercase">🔒 Subida exclusiva de Operaciones e IA</span>`}
@@ -829,8 +829,8 @@ Object.assign(ui, {
                                     : `<span class="text-xs text-mars-yellow/80 font-mono italic">Sin enlace de Google Drive adjunto</span>`
                                 }
                                 <div class="flex flex-wrap items-center gap-2">
-                                    ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeAttr(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
-                                    ${state.user?.admin ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeAttr(state.user.coId)}', '${this.escapeAttr(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                    ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
+                                    ${state.user?.admin ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(state.user.coId)}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -1243,7 +1243,7 @@ Object.assign(ui, {
                 </select>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmRejectAIPrompt('${this.escapeHTML(pid)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors w-full sm:w-auto">Confirmar Devolución</button>`;
+        const actions = `<button type="button" onclick="ui.confirmRejectAIPrompt('${this.escapeJsArg(pid)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-mars-magenta transition-colors w-full sm:w-auto">Confirmar Devolución</button>`;
         this.showModal("Devolver Ficha de Prompt IA", html, actions);
     },
 

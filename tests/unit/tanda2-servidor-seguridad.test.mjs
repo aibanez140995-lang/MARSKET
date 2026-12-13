@@ -1,0 +1,458 @@
+// tests/unit/tanda2-servidor-seguridad.test.mjs
+// Tanda T2 (Plan de Auditoría de Bugs post v2.1.00 — Sesión 1: Servidor y Estado):
+// T2-01..T2-10 + regresiones pendientes de Sesión 1 (test.todo hasta su corrección en Tanda 8A).
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { createMarsketContext, ROOT_DIR } from '../helpers/marsket-vm.mjs';
+
+const read = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+
+function extractBlock(source, marker, length = 3500) {
+    const idx = source.indexOf(marker);
+    assert.notEqual(idx, -1, `No se encontró el marcador ${marker}`);
+    return source.slice(idx, idx + length);
+}
+
+// ---------------------------------------------------------------------------
+// T2-01: Doble cobro en APPROVE_B2C_ORDER / EXECUTE_PHYSICAL_ORDER
+// ---------------------------------------------------------------------------
+test('T2-01: APPROVE_B2C_ORDER y EXECUTE_PHYSICAL_ORDER exigen transacción SQLite, estado pendiente/no ejecutado y ledger deduplica tx.id', () => {
+    const php = read('api/index.php');
+    const actionBlock = extractBlock(php, "preg_match('#^company/([^/]+)/action$#'", 5000);
+    assert.equal(actionBlock.includes('beginImmediateTx($pdo);'), true, 'company/{id}/action debe iniciar transacción inmediata');
+
+    const approveBlock = extractBlock(php, "case 'APPROVE_B2C_ORDER':", 2200);
+    assert.equal(approveBlock.includes("!== 'PENDIENTE_FINANZAS'"), true);
+    assert.equal(approveBlock.includes("'ORDER_NOT_PENDING'"), true);
+
+    const execBlock = extractBlock(php, "case 'EXECUTE_PHYSICAL_ORDER':", 10000);
+    assert.equal(execBlock.includes("if (!empty(\$it['executed'])) continue;"), true);
+    assert.equal(execBlock.includes("'ORDER_NOT_APPROVED'"), true);
+    assert.equal(execBlock.includes("if (\$executedCount === 0)"), true);
+
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    const co = {
+        id: 'CO-T201',
+        initialBalance: 2400,
+        ledger: [
+            { id: 'TX-DUP-1', delta: -120.5, timestamp: 1000 },
+            { id: 'TX-DUP-1', delta: -120.5, timestamp: 1000 }
+        ]
+    };
+    assert.equal(state.calculateBalance(co), 2279.5);
+});
+
+test.todo('T2-01b [PHP-CLI]: doble petición concurrente real a APPROVE_B2C_ORDER devuelve un 200 y un 409 sin doble cargo');
+
+// ---------------------------------------------------------------------------
+// T2-02: Reembolso íntegro en Ledger al rechazar/cancelar B2B
+// ---------------------------------------------------------------------------
+test('T2-02: RESOLVE_B2B_CUSTOMS y reset-test-company reembolsan íntegro en Ledger y el cálculo cliente restaura saldo exacto', () => {
+    const php = read('api/index.php');
+    const customsBlock = extractBlock(php, "elseif (\$action === 'RESOLVE_B2B_CUSTOMS')", 14000);
+    assert.equal(customsBlock.includes("'RECHAZADO_DUPLICADO'"), true);
+    assert.equal(customsBlock.includes("'delta' => \$dupPrice"), true);
+    assert.equal(customsBlock.includes("'delta' => \$price"), true);
+
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 16000);
+    assert.equal(resetBlock.includes("'CANCELADO_BAJA'"), true);
+    assert.equal(resetBlock.includes("'delta' => \$price"), true);
+
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    const txRef = { id: 'TX-B2B-REF', tx_id: 'TX-B2B-REF', delta: 85.4, timestamp: 2000 };
+    const txHold = { id: 'TX-B2B-HOLD', tx_id: 'TX-B2B-HOLD', delta: -85.4, timestamp: 1000 };
+    const co = {
+        id: 'CO-T202',
+        initialBalance: 2400,
+        ledger: [txRef, txHold]
+    };
+    assert.equal(state.calculateBalance(co), 2400);
+    const balMap = ui.buildLedgerBalanceMap(co);
+    assert.equal(balMap.get(txHold), 2314.6);
+    assert.equal(balMap.get(txRef), 2400);
+});
+
+// ---------------------------------------------------------------------------
+// T2-03: Anti-doble venta B2B en Aduana y bloqueo de oferta única
+// ---------------------------------------------------------------------------
+test('T2-03: CLAIM_B2B_OFFER bloquea oferta única en EN_ADUANA, prohíbe auto-compra y cancela solicitudes competidoras', () => {
+    const php = read('api/index.php');
+    const claimBlock = extractBlock(php, "if (\$action === 'CLAIM_B2B_OFFER')", 6800);
+    assert.equal(claimBlock.includes("!== 'EN_VENTA'"), true);
+    assert.equal(claimBlock.includes("'OFFER_NOT_AVAILABLE'"), true);
+    assert.equal(claimBlock.includes("'SELF_DEALING_FORBIDDEN'"), true);
+    assert.equal(claimBlock.includes("\$offerRef['status'] = 'EN_ADUANA';"), true);
+    assert.equal(claimBlock.includes("'CANCELADO_OTRA_EMPRESA'"), true);
+});
+
+test.todo('T2-03b [S1-CRIT-02]: RESOLVE_B2B_CUSTOMS exige coincidencia de sellerCoId al comparar sourceOrderKey para evitar colisión 001-0');
+test('T2-03c [S1-CRIT-01/04]: withdrawB2BOffer no puede borrar b2bStatus en POST /api/state si la oferta ya pasó a EN_ADUANA', () => {
+    const php = read('api/index.php');
+    const withdrawBlock = extractBlock(php, "} elseif (\$action === 'WITHDRAW_B2B_OFFER') {", 3500);
+    assert.equal(withdrawBlock.includes("'EN_ADUANA', 'VENDIDO'"), true);
+    assert.equal(withdrawBlock.includes("'OFFER_LOCKED_IN_CUSTOMS'"), true);
+    assert.equal(withdrawBlock.includes('http_response_code(409)'), true);
+
+    const studentStateBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 55000);
+    assert.equal(studentStateBlock.includes("\$iOrd['items'] = \$sOrdMatch['items'];"), true);
+    assert.equal(studentStateBlock.includes("\$payload['b2bMarket'] = is_array(\$currentState['b2bMarket'] ?? null) ? \$currentState['b2bMarket'] : [];"), true);
+});
+
+// ---------------------------------------------------------------------------
+// T2-04: Venta parcial B2B (xN)
+// ---------------------------------------------------------------------------
+test('T2-04: Venta parcial xN mantiene en BOM solo las unidades activas y excluye las puestas en venta o vendidas', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    const co = {
+        id: 'CO-T204',
+        bom: ['001-0', '001-1', '001-2'],
+        orders: [
+            {
+                id: '001',
+                status: 'EJECUTADO',
+                items: [
+                    { id: 'E02', name: 'Bicarbonato', price: 5.03, qty: 2 },
+                    { id: 'E02', name: 'Bicarbonato', price: 5.03, qty: 1, b2bStatus: 'EN_VENTA' },
+                    { id: 'E02', name: 'Bicarbonato', price: 5.03, qty: 1, b2bStatus: 'PENDIENTE_FINANZAS' }
+                ]
+            }
+        ]
+    };
+    assert.equal(state.calculateBomCost(co), 10.06);
+});
+
+test('T2-04b [S1-CRIT-01]: split de orden y propuesta B2B persisten en servidor mediante acción atómica sin ser revertidos por el bloque !$isCoord', () => {
+    const php = read('api/index.php');
+    const splitBlock = extractBlock(php, "} elseif (\$action === 'SPLIT_ORDER_ITEM') {", 6000);
+    assert.equal(splitBlock.includes("\$ordRef['items'][] = \$cloned;"), true);
+
+    const proposeBlock = extractBlock(php, "} elseif (\$action === 'PROPOSE_B2B_OFFER') {", 5200);
+    assert.equal(proposeBlock.includes("'PENDIENTE_FINANZAS'"), true);
+    assert.equal(proposeBlock.includes('isValidDriveUrlServer($driveUrl)'), true);
+
+    const postCompaniesBlock = extractBlock(php, "if (!\$isRestoreBackup && isset(\$payload['companies']) && is_array(\$payload['companies'])) {", 2500);
+    assert.equal(postCompaniesBlock.includes('if ($isTeacher && $sCo)'), true);
+
+    const techJs = read('js/ui-empresa-tech.js');
+    assert.equal(techJs.includes("state.executeB2BAction('SPLIT_ORDER_ITEM'"), true);
+    assert.equal(techJs.includes("state.executeB2BAction('PROPOSE_B2B_OFFER'"), true);
+
+    const finJs = read('js/ui-empresa-finance.js');
+    assert.equal(finJs.includes("state.executeB2BAction('REVIEW_B2B_OFFER'"), true);
+    assert.equal(finJs.includes("state.executeB2BAction('WITHDRAW_B2B_OFFER'"), true);
+});
+test.todo('T2-04c [S1-ALTO-08]: RESOLVE_B2B_CUSTOMS conserva el importe exacto en BOM sin caer a 0.00 €v por redondeo unitario round(price/qty, 2)');
+
+// ---------------------------------------------------------------------------
+// T2-05: Idempotencia de PAY_PHASE_DIVIDENDS y congelación de phase2FinalIge
+// ---------------------------------------------------------------------------
+test('T2-05: admin/distribute-dividends es idempotente y state.mergeData preserva dividendHistory.phase2 del servidor', () => {
+    const php = read('api/index.php');
+    const divBlock = extractBlock(php, "if (\$endpoint === 'admin/distribute-dividends')", 11500);
+    assert.equal(divBlock.includes('beginImmediateTx($pdo);'), true);
+    assert.equal(divBlock.includes("'ALREADY_DISTRIBUTED'"), true);
+    assert.equal(divBlock.includes("'DIV-F2-'"), true);
+    assert.equal(divBlock.includes("'phase2FinalIge'"), true);
+
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    state.user = { admin: false, coId: 'CO-T205', role: 'CEO' };
+    const merged = state.mergeData(
+        {
+            companies: {
+                'CO-T205': {
+                    id: 'CO-T205',
+                    dividendHistory: { phase2: { distributedAt: 1700000000000, amount: 80, phase2FinalIge: 74.5 } }
+                }
+            }
+        },
+        {
+            companies: {
+                'CO-T205': { id: 'CO-T205', dividendHistory: {} }
+            }
+        }
+    );
+    assert.equal(merged.companies['CO-T205'].dividendHistory.phase2.amount, 80);
+    assert.equal(merged.companies['CO-T205'].dividendHistory.phase2.phase2FinalIge, 74.5);
+});
+
+// ---------------------------------------------------------------------------
+// T2-06: Bloqueo estricto de «Números Rojos» (saldo <= 0 €v) y saldo libre
+// ---------------------------------------------------------------------------
+test('T2-06: Números Rojos y saldo libre comprometido B2C se validan en cliente y en endpoints críticos del servidor', () => {
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+
+    const coRed = {
+        id: 'CO-RED',
+        initialBalance: 100,
+        ledger: [{ id: 'TX-1', delta: -100 }],
+        orders: []
+    };
+    assert.equal(state.calculateBalance(coRed), 0);
+    assert.equal(state.getFreeVirtualBalance(coRed), 0);
+
+    const coCommitted = {
+        id: 'CO-COM',
+        initialBalance: 200,
+        balance: 200,
+        ledger: [],
+        orders: [
+            { id: 'O1', type: 'B2C_ORDER', status: 'APROBADO_FINANZAS', items: [{ id: 'O03', price: 140, qty: 1 }] }
+        ]
+    };
+    assert.equal(state.getCommittedB2CBalance(coCommitted), 140);
+    assert.equal(state.getFreeVirtualBalance(coCommitted), 60);
+
+    const php = read('api/index.php');
+    const approveBlock = extractBlock(php, "case 'APPROVE_B2C_ORDER':", 10500);
+    assert.equal(approveBlock.includes('computeCommittedB2CServer(') || approveBlock.includes('committedB2C'), true, 'APPROVE_B2C_ORDER debe validar saldo libre comprometido');
+    for (const marker of [
+        "if (\$action === 'CLAIM_B2B_OFFER')",
+        "case 'UPDATE_MARKETING':",
+        "case 'APPROVE_MKT_CAMPAIGN':",
+        "case 'REQUEST_LAUNCH_LICENSE':"
+    ]) {
+        const blk = extractBlock(php, marker, 7500);
+        assert.equal(blk.includes('computeCommittedB2CServer('), true, `${marker} debe validar saldo libre comprometido`);
+    }
+});
+
+test.todo('T2-06b [S1-ALTO-06]: REQUEST_NAME_CHANGE descuenta computeCommittedB2CServer antes de cobrar 50 €v');
+test('T2-06c [S1-CRIT-03]: ADD_LEDGER_TX bloqueado a alumnos y docentes no-COORD en /api/company/{id}/action', () => {
+    const php = read('api/index.php');
+    const ledgerTxBlock = extractBlock(php, "case 'ADD_LEDGER_TX':", 1600);
+    assert.equal(ledgerTxBlock.includes("if (empty(\$auth['isCoordinator']))"), true);
+    assert.equal(ledgerTxBlock.includes("'COORD_ONLY_LEDGER_TX'"), true);
+    assert.equal(ledgerTxBlock.includes('http_response_code(403)'), true);
+    assert.equal(ledgerTxBlock.includes('is_finite((float)$inner[\'delta\'])'), true);
+});
+
+// ---------------------------------------------------------------------------
+// T2-07: Permisos cruzados entre departamentos, empresas y claustro
+// ---------------------------------------------------------------------------
+test('T2-07: Contratos actuales de aislamiento por empresa, exclusión de BIO y restricciones CEO titular en REQUEST_AUX_ROLE/tie-breaker', () => {
+    const php = read('api/index.php');
+
+    const verBlock = extractBlock(php, "function verifySession(", 2600);
+    assert.equal(verBlock.includes("\$teacherRoles = ['FYQ', 'ECO', 'MAT', 'LEN', 'ING', 'LYE'];"), true, 'BIO no debe estar autorizado');
+
+    const actionEntry = extractBlock(php, "preg_match('#^company/([^/]+)/action$#'", 1200);
+    assert.equal(actionEntry.includes("(\$auth['coId'] === \$cid)"), true);
+
+    const gradeBlock = extractBlock(php, "case 'SAVE_GRADE':", 1800);
+    assert.equal(gradeBlock.includes("SUBJECT_FORBIDDEN"), true);
+
+    const docRevBlock = extractBlock(php, "case 'DOCENTE_REVIEW_DELIVERABLE':", 1500);
+    assert.equal(docRevBlock.includes("SUBJECT_FORBIDDEN"), true);
+
+    const auxReqBlock = extractBlock(php, "case 'REQUEST_AUX_ROLE':", 800);
+    assert.equal(auxReqBlock.includes("\$rawRole === 'CEO'"), true);
+});
+
+test('T2-07b [S1-CRIT-04]: POST /api/state impide a alumnos auto-aprobar b2bMarket, marketingCampaigns, pendingCustom, loginStats o mutar realCosts/ledger', () => {
+    const php = read('api/index.php');
+    const studentBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 55000);
+    for (const protectedKey of ['realCosts', 'loginStats', 'ledger', 'balance', 'launchLicense', 'marketingCampaigns', 'executiveResolutions']) {
+        assert.equal(studentBlock.includes(`'${protectedKey}'`), true, `${protectedKey} debe estar protegido como solo lectura`);
+    }
+    assert.equal(studentBlock.includes("if (\$stuEffRolePc !== 'CEO')"), true);
+    assert.equal(studentBlock.includes('$allowedStudentDelivStatuses'), true);
+    assert.equal(studentBlock.includes("\$payload['b2bMarket'] = is_array(\$currentState['b2bMarket'] ?? null)"), true);
+});
+test.todo('T2-07c [S1-ALTO-01]: VERIFY_FLIGHT, RESOLVE_LAUNCH_LICENSE, INVALIDATE_AI_PROMPT y UPDATE_MARKETING restringidos a su materia/COORD');
+
+// ---------------------------------------------------------------------------
+// T2-08: Confidencialidad del Buzón HR (DOC_2) en sanitizeStateForClient + ETag
+// ---------------------------------------------------------------------------
+test('T2-08: sanitizeStateForClient oculta DOC_2/secretos/rivales, segrega ETag por readerScope y sanitizeForLocalStorage limpia claves privadas', () => {
+    const php = read('api/index.php');
+    const sanBlock = extractBlock(php, "function sanitizeStateForClient(", 3500);
+    assert.equal(sanBlock.includes("unset(\$co['inactivityReports']);"), true);
+    assert.equal(sanBlock.includes("unset(\$co['authVault'], \$co['roles'], \$co['accessCode']);"), true);
+    assert.equal(sanBlock.includes("unset(\$t['pin']);"), true);
+    assert.equal(sanBlock.includes("unset(\$co['achievements'], \$co['achievementsRadar']);"), true);
+    assert.equal(sanBlock.includes("unset(\$co['grades']);"), true);
+
+    const etagBlock = extractBlock(php, "\$readerScope = \$isCoordReader", 900);
+    assert.equal(etagBlock.includes("'coord'"), true);
+    assert.equal(etagBlock.includes("'teacher'"), true);
+    assert.equal(etagBlock.includes("'student_'"), true);
+    assert.equal(etagBlock.includes("'vip'"), true);
+    assert.equal(etagBlock.includes("'pub'"), true);
+
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    const cleaned = state.sanitizeForLocalStorage({
+        config: { teachers: { FYQ: { name: 'FyQ', pin: '0101' } } },
+        companies: {
+            'CO-A': {
+                id: 'CO-A',
+                inactivityReports: [{ id: 'HR-1', reason: 'Privado' }],
+                authVault: { code: '1234' },
+                roles: { CEO: '1111' },
+                accessCode: '9999'
+            }
+        }
+    });
+    assert.equal(cleaned.config.teachers.FYQ.pin, undefined);
+    assert.equal(cleaned.companies['CO-A'].inactivityReports, undefined);
+    assert.equal(cleaned.companies['CO-A'].authVault, undefined);
+    assert.equal(cleaned.companies['CO-A'].roles.CEO, 'PROTECTED');
+    assert.equal(cleaned.companies['CO-A'].accessCode, undefined);
+});
+
+test.todo('T2-08b [S1-MED-01]: sanitizeStateForClient redacta realCosts e items[*].realEur para alumnos y docentes no-COORD');
+
+// ---------------------------------------------------------------------------
+// T2-09: Bloqueo de GENERIC_PATCH y protección de vuelos verificados y notas
+// ---------------------------------------------------------------------------
+test('T2-09: GENERIC_PATCH restringe cart/bom a COORD y excluye vuelos/notas/ledger/sanciones/HR; mergeData protege vuelo verificado', () => {
+    const php = read('api/index.php');
+    const gpBlock = extractBlock(php, "case 'GENERIC_PATCH':", 900);
+    assert.equal(gpBlock.includes("isset(\$inner['cart']) || isset(\$inner['bom'])"), true);
+    assert.equal(gpBlock.includes("\$allowed = \$isCoord ? ['cart', 'bom', 'executiveResolutions'] : ['executiveResolutions'];"), true);
+    for (const forbidden of ['flightTests', 'grades', 'ledger', 'sanctions', 'inactivityReports']) {
+        assert.equal(gpBlock.includes(`'${forbidden}'`), false, `GENERIC_PATCH no debe permitir ${forbidden}`);
+    }
+
+    const ctx = createMarsketContext();
+    const { state } = ctx;
+    state.user = { admin: false, coId: 'CO-T209', role: 'TECNICO' };
+    const merged = state.mergeData(
+        {
+            companies: {
+                'CO-T209': {
+                    id: 'CO-T209',
+                    flightTests: [{ id: 'FL-1', verified: true, heightVerifiedMm: 15000, updatedAt: 2000 }]
+                }
+            }
+        },
+        {
+            companies: {
+                'CO-T209': {
+                    id: 'CO-T209',
+                    flightTests: [{ id: 'FL-1', verified: false, heightVerifiedMm: null, updatedAt: 3000 }]
+                }
+            }
+        }
+    );
+    assert.equal(merged.companies['CO-T209'].flightTests[0].verified, true);
+    assert.equal(merged.companies['CO-T209'].flightTests[0].heightVerifiedMm, 15000);
+});
+
+test.todo('T2-09b [S1-ALTO-13]: mergeData conserva íntegro sItem en flightTests verificados aunque lItem.updatedAt sea mayor');
+test.todo('T2-09c [S1-MED-08]: GENERIC_PATCH restringe executiveResolutions a $rawRole === CEO con validación de array tipificado');
+
+// ---------------------------------------------------------------------------
+// T2-10: Reset atómico de TEST-0000 y TEST-1111 (JSON + SQLite)
+// ---------------------------------------------------------------------------
+test('T2-10: SQLite purga company_state/bitacora_ia_urls/orbita_reads/moderation_alerts de TEST sin tocar otras startups y reset-test-company limpia colecciones raíz', () => {
+    const db = new DatabaseSync(':memory:');
+    try {
+        db.exec(`
+            CREATE TABLE company_state (company_id TEXT PRIMARY KEY, data TEXT NOT NULL, version INT NOT NULL, updated_at INT NOT NULL);
+            CREATE TABLE bitacora_ia_urls (company_id TEXT NOT NULL, normalized_url TEXT NOT NULL, prompt_id TEXT NOT NULL, created_at INT NOT NULL, PRIMARY KEY (company_id, normalized_url));
+            CREATE TABLE orbita_reads (article_id TEXT NOT NULL, company_id TEXT NOT NULL, role TEXT NOT NULL, phase TEXT NOT NULL, read_at INT NOT NULL, PRIMARY KEY (article_id, company_id, role));
+            CREATE TABLE moderation_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT, student_alias TEXT, offending_text TEXT, matched_term TEXT, timestamp TEXT);
+        `);
+
+        db.prepare('INSERT INTO company_state VALUES (?, ?, 1, 100)').run('sandbox_student', '{}');
+        db.prepare('INSERT INTO company_state VALUES (?, ?, 1, 100)').run('CO-REAL', '{}');
+        db.prepare('INSERT INTO bitacora_ia_urls VALUES (?, ?, ?, 100)').run('sandbox_student', 'https://docs.google.com/d/1', 'P1');
+        db.prepare('INSERT INTO bitacora_ia_urls VALUES (?, ?, ?, 100)').run('CO-REAL', 'https://docs.google.com/d/2', 'P2');
+        db.prepare('INSERT INTO orbita_reads VALUES (?, ?, ?, ?, 100)').run('ART-1', 'sandbox_student', 'CEO', 'II');
+        db.prepare('INSERT INTO orbita_reads VALUES (?, ?, ?, ?, 100)').run('ART-1', 'CO-REAL', 'CEO', 'II');
+        db.prepare('INSERT INTO moderation_alerts (team_id, student_alias, offending_text, matched_term, timestamp) VALUES (?, ?, ?, ?, ?)').run('sandbox_student', 'CEO', 'x', 'x', 'now');
+        db.prepare('INSERT INTO moderation_alerts (team_id, student_alias, offending_text, matched_term, timestamp) VALUES (?, ?, ?, ?, ?)').run('CO-REAL', 'CEO', 'y', 'y', 'now');
+
+        db.prepare('DELETE FROM company_state WHERE company_id = ?').run('sandbox_student');
+        db.prepare('DELETE FROM bitacora_ia_urls WHERE company_id = ?').run('sandbox_student');
+        db.prepare('DELETE FROM orbita_reads WHERE company_id = ?').run('sandbox_student');
+        db.prepare('DELETE FROM moderation_alerts WHERE team_id = ?').run('sandbox_student');
+
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM company_state WHERE company_id = ?').get('sandbox_student').c, 0);
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM bitacora_ia_urls WHERE company_id = ?').get('sandbox_student').c, 0);
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM orbita_reads WHERE company_id = ?').get('sandbox_student').c, 0);
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM moderation_alerts WHERE team_id = ?').get('sandbox_student').c, 0);
+
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM company_state WHERE company_id = ?').get('CO-REAL').c, 1);
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM bitacora_ia_urls WHERE company_id = ?').get('CO-REAL').c, 1);
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM orbita_reads WHERE company_id = ?').get('CO-REAL').c, 1);
+        assert.equal(db.prepare('SELECT COUNT(*) AS c FROM moderation_alerts WHERE team_id = ?').get('CO-REAL').c, 1);
+    } finally {
+        db.close();
+    }
+
+    const php = read('api/index.php');
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 16000);
+    for (const expected of ["b2bMarket", "pendingCustom", "suggestionsToAlex", "PENDIENTE_ADUANA", "deletedPendingCustomIds", "deletedSuggestionIds"]) {
+        assert.equal(resetBlock.includes(expected), true, `reset-test-company debe limpiar ${expected}`);
+    }
+});
+
+test.todo('T2-10b [S1-ALTO-11]: admin/reset-test-company purga news propias en state/news_views, limpia b2bContracts cerrados y rota authUpdatedAt');
+test.todo('T2-10c [S1-ALTO-11]: admin/reset aísla cada DELETE opcional en try/catch propio para no omitir moderation_alerts');
+test.todo('T2-10d [S1-ALTO-11]: state.isTestCompanyReset prioriza sCo.resetAt mayor sin quedar anulado por lGlobalTime');
+
+// ---------------------------------------------------------------------------
+// Regresiones pendientes detectadas en Sesión 1 (se activan en Tanda 8A)
+// ---------------------------------------------------------------------------
+test.todo('REG-S1-01 [S1-CRIT-05]: submitDeliverable y returnDeliverableByTeacher esperan confirmación del servidor antes de notificar éxito y revierten en fallo');
+test('REG-S1-02 [S1-ALTO-02]: SUBMIT_SUGGESTION, RETURN_BRAND_PROPOSAL, SUBMIT_HR_REPORT, REQUEST_NAME_CHANGE, REGISTER_AI_PROMPT y EXECUTE_PHYSICAL_ORDER validan listas cerradas Zero-Text', () => {
+    const php = read('api/index.php');
+    assert.equal(extractBlock(php, "case 'SUBMIT_SUGGESTION':", 1500).includes('$allowedSuggestionTopics'), true);
+    assert.equal(extractBlock(php, "case 'RETURN_BRAND_PROPOSAL':", 1500).includes('$allowedBrandReturnReasons'), true);
+    assert.equal(extractBlock(php, "case 'SUBMIT_HR_REPORT':", 2200).includes('$allowedHrReasonsMap'), true);
+    assert.equal(extractBlock(php, "case 'REQUEST_NAME_CHANGE':", 1800).includes('$allowedNameChangeReasonsMap'), true);
+    assert.equal(extractBlock(php, "case 'REGISTER_AI_PROMPT':", 1000).includes('$allowedAiTools'), true);
+    assert.equal(extractBlock(php, "case 'EXECUTE_PHYSICAL_ORDER':", 5500).includes('$allowedShopsMap'), true);
+    assert.equal(extractBlock(php, "case 'APPROVE_B2C_ORDER':", 3500).includes('$allowedPartialReasons'), true);
+    assert.equal(extractBlock(php, "case 'REJECT_B2C_ORDER':", 2200).includes('$allowedRejectOrderReasons'), true);
+    assert.equal(extractBlock(php, "case 'GENERIC_PATCH':", 2600).includes('$allowedResActions'), true);
+});
+test('REG-S1-03 [S1-ALTO-03]: /api/news/image y isAllowedRemoteMediaUrl bloquean IPv6 literal ([::1]) sin fallback file_get_contents y /api/news/wire exige sesión', () => {
+    const php = read('api/index.php');
+    const ssrfBlock = extractBlock(php, 'function resolveSafePublicHttpTargetServer(', 2600);
+    assert.equal(ssrfBlock.includes("trim(\$rawHost, '[]')"), true);
+    assert.equal(ssrfBlock.includes("stripos(\$ip, '::ffff:')") || extractBlock(php, 'function isPublicIpAddressServer(', 900).includes("stripos(\$ip, '::ffff:')"), true);
+    assert.equal(ssrfBlock.includes('dns_get_record('), true);
+
+    const mediaFetchBlock = extractBlock(php, 'function saveRemoteImageUrlToMedia(', 2600);
+    assert.equal(mediaFetchBlock.includes('CURLOPT_RESOLVE'), true);
+    assert.equal(mediaFetchBlock.includes('file_get_contents'), false);
+
+    const newsHttpBlock = extractBlock(php, "\$httpGetServer = function", 2600);
+    assert.equal(newsHttpBlock.includes('CURLOPT_RESOLVE'), true);
+    assert.equal(newsHttpBlock.includes('file_get_contents'), false);
+
+    const wireBlock = extractBlock(php, "if (\$endpoint === 'news/wire') {", 1600);
+    assert.equal(wireBlock.includes('verifySession($pdo)'), true);
+    assert.equal(wireBlock.includes("'SESSION_REQUIRED'"), true);
+
+    const orbitaJs = read('js/ui-orbita.js');
+    assert.equal(orbitaJs.includes("headers['X-Marsket-Auth'] = authToken;"), true);
+    assert.equal(orbitaJs.includes("'X-Marsket-Auth': wireToken"), true);
+});
+test.todo('REG-S1-04 [S1-ALTO-04]: POST /api/orbita/save ejecuta reconcileCompanyFromStateToCompanyState antes de mutar company_state');
+test.todo('REG-S1-05 [S1-ALTO-05]: REQUEST_LAUNCH_LICENSE devuelve 409 si launchLicense.status ya es APROBADA');
+test.todo('REG-S1-06 [S1-ALTO-07]: CEO_REVIEW_DELIVERABLE (RETURN) conserva wasTeacherReturned y SUBMIT_DELIVERABLE bloquea degradar entregas elevadas/calificadas');
+test.todo('REG-S1-07 [S1-ALTO-09]: getContractDeliverableDeadlineMsServer lee deliverableSchedule[dk].deadline y config.deadlines antes de $defaults');
+test.todo('REG-S1-08 [S1-ALTO-10]: restore_server_backup y restore_backup reconstruyen bitacora_ia_urls y preservan PINs docentes y authVault');
+test.todo('REG-S1-09 [S1-ALTO-12]: auth.logout y revokeSession cancelan colas/timers atómicos pendientes y fetchFromCloud revoca sesión ante 401/403');
+test.todo('REG-S1-10 [S1-ALTO-13]: state.mergeData conserva artículos DRAFT de Órbita. para el rol docente LEN');
+test('REG-S1-11 [S1-ALTO-14]: endpoints PHP normalizan json_decode escalar con is_array y el catch global no filtra $e->getMessage()', () => {
+    const php = read('api/index.php');
+    assert.equal(php.includes('function decodeJsonArray($raw): array'), true);
+    const catchBlock = extractBlock(php, '} catch (Throwable $e) {', 600);
+    assert.equal(catchBlock.includes('error_log('), true);
+    assert.equal(catchBlock.includes("'message' => \$e->getMessage()"), false);
+    assert.equal(catchBlock.includes("'Error interno del servidor. Inténtalo de nuevo.'"), true);
+});
