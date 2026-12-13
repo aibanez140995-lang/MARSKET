@@ -480,7 +480,10 @@ Object.assign(ui, {
                                 <span class="text-slate-500">|</span>
                                 <span class="text-slate-300">${this.escapeHTML(c.date)}</span>
                             </div>
-                            <p class="text-white font-bold text-xs uppercase mb-1 break-words">${this.escapeHTML(c.itemName)} (x${c.qty || 1})</p>
+                            <div class="flex items-center gap-2 flex-wrap mb-1">
+                                <p class="text-white font-bold text-xs uppercase break-words">${this.escapeHTML(c.itemName)} (x${c.qty || 1})</p>
+                                ${typeof this.renderB2BFairPriceBadge === 'function' ? this.renderB2BFairPriceBadge(c.itemName, c.itemId, c.price, c.qty) : ''}
+                            </div>
                             <p class="text-slate-200 uppercase text-xs break-words">
                                 Vendedor: <strong class="text-mars-cyan">${this.escapeHTML(c.sellerName)}</strong> ➔ Comprador: <strong class="text-mars-yellow">${this.escapeHTML(c.buyerName)}</strong>
                             </p>

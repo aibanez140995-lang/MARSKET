@@ -189,7 +189,7 @@ Object.assign(ui, {
                                 <span data-catalog-cart-badge="${this.escapeHTML(item.id)}" class="${inCartQty > 0 ? '' : 'hidden '}px-1.5 py-0.5 text-[10px] font-mono font-black bg-mars-cyan/20 border border-mars-cyan text-mars-cyan rounded">En carrito: x${inCartQty}</span>
                             </div>
                             <div class="text-right shrink-0">
-                                ${priceChangedByBrent ? `<span class="text-[10px] font-mono text-slate-400 line-through block">${baseCatPrice.toFixed(2)} €v</span>` : ''}
+                                ${priceChangedByBrent ? `<span class="text-[10px] font-mono text-amber-300 block">🛢️ Brent · <span class="text-slate-400 line-through">${baseCatPrice.toFixed(2)} €v</span></span>` : ''}
                                 <span class="text-mars-green font-mono font-bold text-sm">${effCatPrice.toFixed(2)} €v</span>
                             </div>
                         </div>
@@ -324,14 +324,9 @@ Object.assign(ui, {
                 const offerQty = Math.max(1, Number(item.qty) || 1);
                 const offerPrice = Number(item.price) || 0;
                 const offerUnitPrice = offerPrice / offerQty;
-                const b2cCatMatch = (state.data?.catalog || []).find(c =>
-                    (item.itemId && String(c.id) === String(item.itemId)) ||
-                    (item.itemName && String(c.name || '').trim().toLowerCase() === String(item.itemName || '').trim().toLowerCase())
-                );
-                const b2cUnitPrice = b2cCatMatch ? Number(b2cCatMatch.price) : 0;
-                const b2cSavingsPct = (b2cUnitPrice > 0 && offerUnitPrice < b2cUnitPrice)
-                    ? Math.round(((b2cUnitPrice - offerUnitPrice) / b2cUnitPrice) * 100)
-                    : 0;
+                const fairPriceBadge = (typeof this.renderB2BFairPriceBadge === 'function')
+                    ? this.renderB2BFairPriceBadge(item.itemName, item.itemId, offerPrice, offerQty)
+                    : '';
 
                 return `
                 <div class="bg-slate-900 border border-mars-yellow/50 p-4 flex flex-col justify-between hover:border-mars-yellow transition-all">
@@ -345,7 +340,7 @@ Object.assign(ui, {
                         </div>
                         <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                             <h4 class="text-white font-bold text-xs sm:text-sm uppercase break-words">${this.escapeHTML(item.itemName)} (x${offerQty})</h4>
-                            ${b2cSavingsPct > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded">-${b2cSavingsPct}% vs B2C</span>` : ''}
+                            ${fairPriceBadge}
                         </div>
                         <p class="text-slate-300 text-xs italic mb-3 min-h-[2.5rem] break-words">"${this.escapeHTML(itemObs)}"</p>
                     </div>

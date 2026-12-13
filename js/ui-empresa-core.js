@@ -128,7 +128,7 @@ Object.assign(ui, {
                 </div>
             </div>
 
-            <label for="login-role" class="text-xs text-slate-300 uppercase font-bold block mb-1">${isTeacher ? '1. Elige tu Perfil Docente' : '1. Elige tu Puesto en el Equipo'}</label>
+            <label for="login-role" class="text-xs text-slate-300 uppercase font-bold block mb-1">${isTeacher ? '1. Elige tu Perfil Docente' : (isVipStep ? '1. Acceso de Lectura' : '1. Elige tu Puesto en el Equipo')}</label>
             <select id="login-role" onchange="auth.onRoleChange()" style="touch-action: manipulation; font-size: 16px;" class="w-full min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-xs sm:text-sm mb-3 outline-none focus:border-mars-cyan uppercase text-white font-bold transition-all"></select>
             
             <p class="text-[11px] text-slate-400 font-sans text-center mb-1.5">2. Introduce tu PIN de 4 cifras</p>
@@ -137,11 +137,12 @@ Object.assign(ui, {
             </div>
             <div id="login-keypad" role="group" style="touch-action: manipulation;" aria-label="Teclado numérico de PIN (también admite teclado físico 0-9, Retroceso y Enter)" class="grid grid-cols-3 gap-2 max-w-[240px] mx-auto transition-all">
                 ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" aria-label="Dígito ${n}" onclick="auth.press('${n}')" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-slate-700 p-2.5 text-base font-bold text-white hover:bg-mars-cyan hover:text-mars-bg transition-all active:scale-95">${n}</button>`).join('')}
-                <button type="button" aria-label="Borrar todo el PIN" onclick="auth.clear()" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-mars-magenta/50 p-2 text-mars-magenta text-xs font-black hover:bg-mars-magenta hover:text-white transition-all active:scale-95">BORRAR</button>
+                <button type="button" aria-label="Borrar último dígito" title="Borrar último dígito" onclick="auth.backspace()" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-mars-magenta/50 p-2 text-mars-magenta text-base font-black hover:bg-mars-magenta hover:text-white transition-all active:scale-95">⌫</button>
                 <button type="button" aria-label="Dígito 0" onclick="auth.press('0')" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-slate-700 p-2.5 text-base font-bold text-white hover:bg-mars-cyan hover:text-mars-bg transition-all active:scale-95">0</button>
                 <button type="button" aria-label="Entrar" onclick="auth.verify()" style="touch-action: manipulation;" class="min-h-[44px] bg-mars-green/20 border border-mars-green text-mars-green p-2 text-xs font-black hover:bg-mars-green hover:text-mars-bg transition-all active:scale-95">ENTRAR</button>
             </div>
             <p class="text-[11px] text-slate-400 text-center font-sans mt-2.5">También funciona con teclado físico (0-9, Retroceso borra 1 dígito, Enter).</p>
+            ${!isVipStep ? `<p class="text-[11px] text-slate-300 text-center font-sans mt-1">¿Olvidaste tu PIN? Pídelo a tu profesor.</p>` : ''}
             ${rgpdClauseHtml}
             ${offlineHtml}
         </div>`;
@@ -162,7 +163,10 @@ Object.assign(ui, {
             container.classList.add('shadow-[0_0_20px_#00ff66]', 'border-mars-green');
         }
         if (title) {
-            title.innerText = `ACCESS_GRANTED: ${role.replace('_', ' ')}`;
+            const roleLabelOk = (role === 'VIP_READER')
+                ? 'LECTOR INVITADO'
+                : (this.getDeptDisplayName ? this.getDeptDisplayName(role) : role.replace('_', ' '));
+            title.innerText = `✅ ACCESO AUTORIZADO: ${String(roleLabelOk).toUpperCase()}`;
             title.classList.remove('text-mars-cyan', 'text-mars-yellow');
             title.classList.add('text-mars-green', 'glitch-text');
         }
@@ -769,7 +773,7 @@ Object.assign(ui, {
                                 <span class="text-xs font-bold px-2 py-0.5 uppercase ${dlStatus.class}">${this.escapeHTML(dlStatus.text)}</span>
                             </div>
                             <p class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(def.name)}</p>
-                            <p class="hidden sm:block text-xs text-slate-300 uppercase mt-0.5">Responsable: <span class="text-mars-yellow font-bold">${this.escapeHTML(def.role.replace('_',' '))}</span> | Plazo: ${this.escapeHTML(dlDate.replace('T', ' '))}</p>
+                            <p class="text-[11px] sm:text-xs text-slate-300 uppercase mt-0.5">Responsable: <span class="text-mars-yellow font-bold">${this.escapeHTML(def.role.replace('_',' '))}</span> | Plazo: ${this.escapeHTML(dlDate.replace('T', ' '))}</p>
                             ${((st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') && (docObj.returnReason || docObj.returnReasonId)) ? `<p class="text-[11px] text-red-400 mt-1 font-mono uppercase">⚠️ ${docObj.returnByTeacher ? `Motivo Subsanación Docente (${this.escapeHTML(docObj.returnByTeacherRole || 'Claustro')})` : 'Motivo Devolución CEO'}: ${this.escapeHTML(docObj.returnReason || docObj.returnReasonId)}</p>` : ''}
                             ${safeReturnDocHref ? `<a href="${safeReturnDocHref}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 text-[11px] text-amber-300 hover:underline font-mono">📄 Ver Correcciones Docente ↗</a>` : ''}
                         </div>
@@ -2208,7 +2212,9 @@ Object.assign(ui, {
                 // Insignia de estado
                 let statusBadge = '<span class="text-xs font-bold uppercase text-slate-300 bg-black border border-slate-700 px-2.5 py-0.5">⏳ PENDIENTE</span>';
                 if (isDelivered) {
-                    statusBadge = '<span class="text-xs font-black uppercase text-mars-green bg-mars-green/20 border border-mars-green px-2.5 py-0.5">🟢 ENTREGADO AL DOCENTE</span>';
+                    statusBadge = docObj?.autoEscalatedByDeadline
+                        ? '<span class="text-xs font-black uppercase text-amber-300 bg-amber-950/70 border border-amber-400 px-2.5 py-0.5">⚡ ELEVADO POR PLAZO</span>'
+                        : '<span class="text-xs font-black uppercase text-mars-green bg-mars-green/20 border border-mars-green px-2.5 py-0.5">🟢 ENTREGADO AL DOCENTE</span>';
                 } else if (isSubmittedCeo) {
                     statusBadge = '<span class="text-xs font-black uppercase text-mars-yellow bg-mars-yellow/20 border border-mars-yellow px-2.5 py-0.5">🟡 EN REVISIÓN CEO</span>';
                 } else if (isReturned) {
@@ -2217,6 +2223,9 @@ Object.assign(ui, {
                 } else if (isWorkshopWork) {
                     statusBadge = '<span class="text-xs font-black uppercase text-blue-400 bg-blue-900/30 border border-blue-500 px-2.5 py-0.5">⚙️ EN TALLER FÍSICO</span>';
                 }
+                const ballAndCountdownHtml = typeof this.renderDeliverableBallAndCountdown === 'function'
+                    ? this.renderDeliverableBallAndCountdown(def, docObj, dlDate, co)
+                    : '';
 
                 return `
                 <div class="terminal-border p-4 sm:p-5 border border-l-4 ${urg.cardClass} ${isReturned ? 'border-l-red-500' : (isDelivered ? (urg.tone === 'DELIVERED_LATE' ? 'border-l-rose-400' : 'border-l-mars-green') : (urg.tone === 'OVERDUE' ? 'border-l-red-500' : (urg.tone === 'URGENT' || urg.tone === 'SOON' ? 'border-l-amber-400' : 'border-l-mars-cyan')))} mb-4 space-y-3">
@@ -2225,6 +2234,7 @@ Object.assign(ui, {
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-cyan text-mars-cyan">FASE ${ui.getDeliverablePhase ? ui.getDeliverablePhase(def.key) : (def.phase || 'I')}</span>
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-white">${this.escapeHTML(def.subject)} • ${this.escapeHTML(def.weight)}</span>
                             ${statusBadge}
+                            ${ballAndCountdownHtml}
                             ${(!isDelivered && !isSubmittedCeo && !isReturned) ? `<span class="text-xs font-mono px-2 py-0.5 uppercase ${dlStatus.class}">${this.escapeHTML(dlStatus.text)}</span>` : ''}
                         </div>
                         <span class="text-xs text-slate-400 font-mono">Límite: ${this.escapeHTML(dlDate.replace('T', ' '))}</span>
@@ -2486,8 +2496,12 @@ Object.assign(ui, {
         }
 
         const docObj = co.deliverables?.[docKey];
-        if (!state.user.admin && docKey === 'hoja_taller_fyq' && docObj?.status === 'SUBMITTED_TO_CEO') {
+        const docStUpper = String(docObj?.status || '').toUpperCase();
+        if (!state.user.admin && docKey === 'hoja_taller_fyq' && docStUpper === 'SUBMITTED_TO_CEO') {
             return this.notify("La Hoja de Taller está pendiente de visado por el CEO.", "warning");
+        }
+        if (!state.user.admin && docKey === 'hoja_taller_fyq' && ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(docStUpper) && !docObj?.returnByTeacher) {
+            return this.notify("La Hoja de Taller ya está entregada al profesorado y no puede modificarse salvo subsanación docente.", "warning");
         }
         const existingUrl = docObj?.driveUrl || '';
         const isReturned = (docObj?.status === 'CEO_REVISION' || docObj?.status === 'DEVUELTO_A_TECNICO');
@@ -2538,10 +2552,15 @@ Object.assign(ui, {
             <div class="space-y-2">
                 <label for="deliverable-drive-input" class="text-xs text-mars-cyan uppercase font-bold block">${(tplBtnHtml || modalRubricHref || modalHasStruct) ? 'Paso 3' : 'Paso 2'}: Enlace de TU documento rellenado en Google Drive / Docs</label>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="deliverable-drive-input" value="${this.escapeHTML(existingUrl)}" placeholder="https://docs.google.com/document/d/..." oninput="ui.checkDriveInputLive && ui.checkDriveInputLive(this)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border-2 border-mars-cyan p-3 text-base sm:text-xs text-mars-cyan font-mono outline-none focus:shadow-neon-cyan min-h-[44px]">
+                    <input type="url" id="deliverable-drive-input" value="${this.escapeHTML(existingUrl)}" placeholder="https://docs.google.com/document/d/..." oninput="ui.checkDriveInputLive && ui.checkDriveInputLive(this); ui.updateDeliverablePrecheckUI && ui.updateDeliverablePrecheckUI();" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border-2 border-mars-cyan p-3 text-base sm:text-xs text-mars-cyan font-mono outline-none focus:shadow-neon-cyan min-h-[44px]">
                     ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('deliverable-drive-input') : ''}
                 </div>
-                <p class="text-[11px] text-slate-300 font-sans">No pegues el enlace de la plantilla vacía (<code>/copy</code>): usa primero <strong>[📋 Hacer Copia en Drive]</strong> y pega aquí el enlace de vuestra copia.</p>
+                <div id="deliverable-precheck-bar" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1 text-[11px] font-sans">
+                    <span id="deliv-chk-url" class="px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300">⬜ 1. Enlace Drive válido</span>
+                    <span id="deliv-chk-tpl" class="px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300">⬜ 2. No es plantilla vacía</span>
+                    <span id="deliv-chk-perm" class="px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300">⬜ 3. Permisos marcados (Lector)</span>
+                </div>
+                <p class="text-[11px] text-slate-300 font-sans">${tplBtnHtml ? 'No pegues el enlace de la plantilla vacía (<code>/copy</code>): usa primero <strong>[📋 Hacer Copia en Drive]</strong> y pega aquí el enlace de vuestra copia.' : 'Crea vuestro documento en Google Drive y comparte el enlace como <strong>«Fomento centros de enseñanza (Lector)»</strong>.'}</p>
             </div>
         </div>`;
 
@@ -2556,6 +2575,82 @@ Object.assign(ui, {
         `;
 
         this.showModal(`Entregar: ${def.shortName || def.name}`, bodyHtml, actionsHtml);
+        setTimeout(() => {
+            const chk = document.getElementById('deliverable-drive-perm-check');
+            if (chk) chk.onchange = () => { if (this.updateDeliverablePrecheckUI) this.updateDeliverablePrecheckUI(); };
+            if (this.updateDeliverablePrecheckUI) this.updateDeliverablePrecheckUI();
+        }, 20);
+    },
+
+    updateDeliverablePrecheckUI() {
+        const inputEl = document.getElementById('deliverable-drive-input');
+        const permEl = document.getElementById('deliverable-drive-perm-check');
+        const chkUrl = document.getElementById('deliv-chk-url');
+        const chkTpl = document.getElementById('deliv-chk-tpl');
+        const chkPerm = document.getElementById('deliv-chk-perm');
+        if (!inputEl || !chkUrl || !chkTpl || !chkPerm) return;
+        const val = this.cleanInput ? this.cleanInput(inputEl.value) : String(inputEl.value || '').trim();
+        const urlOk = Boolean(val && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(val) : /^https:\/\/(docs|drive)\.google\.com\//i.test(val)));
+        const tplOk = Boolean(urlOk && !(this.isTemplateDriveUrl && this.isTemplateDriveUrl(val).isTemplate));
+        const permOk = Boolean(permEl && permEl.checked);
+        const setPill = (el, ok, label, failLabel) => {
+            el.className = ok
+                ? 'px-2 py-1 rounded border border-emerald-500/60 bg-emerald-950/60 text-emerald-200 font-bold'
+                : 'px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300';
+            el.textContent = (ok ? '✅ ' : '⬜ ') + (ok ? label : (failLabel || label));
+        };
+        setPill(chkUrl, urlOk, '1. Enlace Drive válido');
+        setPill(chkTpl, tplOk, '2. Copia propia válida', urlOk && !tplOk ? '2. Es plantilla vacía (/copy)' : '2. No es plantilla vacía');
+        setPill(chkPerm, permOk, '3. Permisos marcados (Lector)');
+    },
+
+    renderDeliverableBallAndCountdown(def, docObj, dlDate, co) {
+        if (!def) return '';
+        const st = docObj?.status || '';
+        const effRole = this.getEffectiveRole ? this.getEffectiveRole(co) : String(state.user?.role || '').toUpperCase();
+        const defRole = def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role;
+        const isDelivered = ['DELIVERED_TO_TEACHER', 'DOCENTE_REVIEW_DELIVERABLE', 'REVIEWED', 'ACCEPTED'].includes(st);
+        const isMyTurn = (effRole === defRole) || (def.key === 'hoja_taller_fyq' && effRole === 'TECNICO' && (!st || st === 'DRAFT_TECNICO' || st === 'DEVUELTO_A_TECNICO'));
+
+        let ballBadge = '';
+        if (isDelivered) {
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-emerald-950/50 border border-emerald-500/50 text-emerald-300">🟢 En manos del docente</span>';
+        } else if (st === 'SUBMITTED_TO_CEO') {
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/50 border border-amber-500/50 text-amber-300">🟡 Turno del CEO</span>';
+        } else if (st === 'EN_TALLER_OPERARIO') {
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-blue-950/50 border border-blue-500/50 text-blue-300">⚙️ Turno de Taller</span>';
+        } else if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-orange-950/60 border border-orange-500/60 text-orange-300">🟠 Subsanar</span>';
+        } else if (isMyTurn) {
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-400/60 text-cyan-200">🔵 Tu turno</span>';
+        }
+
+        let countdownBadge = '';
+        if (!isDelivered && dlDate) {
+            let dlMs = NaN;
+            if (typeof state !== 'undefined' && typeof state._parseMadridDateMs === 'function') {
+                dlMs = state._parseMadridDateMs(dlDate, !String(dlDate).includes('T'));
+            }
+            if (!Number.isFinite(dlMs)) {
+                const sDl = String(dlDate);
+                dlMs = new Date(sDl.includes('T') ? sDl : (sDl + 'T23:59:59')).getTime();
+            }
+            if (Number.isFinite(dlMs)) {
+                const diffMs = dlMs - Date.now();
+                const diffH = Math.ceil(diffMs / 3600000);
+                const diffD = Math.ceil(diffMs / 86400000);
+                if (diffMs < 0) {
+                    countdownBadge = '<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/60 text-rose-300">⛔ Plazo vencido</span>';
+                } else if (diffH <= 48) {
+                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-950/70 border border-rose-400 text-rose-200">🚨 ¡Últimas ${Math.max(1, diffH)} h!</span>`;
+                } else if (diffD <= 7) {
+                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-200">⏱️ Quedan ${diffD} días</span>`;
+                } else {
+                    countdownBadge = `<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">📅 Quedan ${diffD} días</span>`;
+                }
+            }
+        }
+        return `${ballBadge}${countdownBadge}`;
     },
 
     modalCeoLedgerPreview() {
@@ -2676,8 +2771,12 @@ Object.assign(ui, {
             return this.notify("Este entregable se encuentra bloqueado hasta su fecha de apertura oficial.", "warning");
         }
         const curDocCheck = co.deliverables?.[docKey];
-        if (!state.user.admin && docKey === 'hoja_taller_fyq' && curDocCheck?.status === 'SUBMITTED_TO_CEO') {
+        const curDocStUpper = String(curDocCheck?.status || '').toUpperCase();
+        if (!state.user.admin && docKey === 'hoja_taller_fyq' && curDocStUpper === 'SUBMITTED_TO_CEO') {
             return this.notify("La Hoja de Taller está en revisión del CEO y no puede modificarse ahora.", "warning");
+        }
+        if (!state.user.admin && docKey === 'hoja_taller_fyq' && ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(curDocStUpper) && !curDocCheck?.returnByTeacher) {
+            return this.notify("La Hoja de Taller ya está entregada al profesorado y no puede modificarse salvo subsanación docente.", "warning");
         }
         const submitBtn = document.getElementById('btn-submit-role-deliverable');
         if (submitBtn && submitBtn.disabled) return;
@@ -2693,6 +2792,72 @@ Object.assign(ui, {
             if (effectiveRole === 'TECNICO' && typeof state.sendHojaTallerToWorkshop === 'function') {
                 const ok = await state.sendHojaTallerToWorkshop(url);
                 if (ok) ui.closeModal();
+                return;
+            }
+            if ((effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES') && !state.user.admin) {
+                const isHojaLocked = this.isDeliverableLocked('hoja_taller_fyq', co);
+                if (isHojaLocked) {
+                    if (typeof this.opsValidateHojaTaller === 'function') {
+                        await this.opsValidateHojaTaller();
+                        this.closeModal();
+                    } else {
+                        this.notify("🔒 La elevación oficial al CEO se habilita en Fase III (15/02/2027). Usa el panel de Taller en Recepción.", "warning");
+                    }
+                    return;
+                }
+                co.deliverables = co.deliverables || {};
+                const prevOps = (co.deliverables.hoja_taller_fyq && typeof co.deliverables.hoja_taller_fyq === 'object') ? co.deliverables.hoja_taller_fyq : {};
+                const prevHistOps = Array.isArray(prevOps.history) ? [...prevOps.history] : [];
+                const nowOpsIso = new Date().toISOString();
+                const opsAuthor = (state.user.role !== effectiveRole) ? `${state.user.role} (${effectiveRole})` : effectiveRole;
+                prevHistOps.push({
+                    id: 'HT-' + Date.now(),
+                    iteration: prevHistOps.length + 1,
+                    action: 'ELEVADO_A_CEO',
+                    actor: opsAuthor,
+                    date: new Date().toLocaleString(),
+                    driveUrl: url,
+                    summary: 'Validación física en Taller completada y elevada al CEO para su visado hacia FyQ.'
+                });
+                const newDocOps = {
+                    ...prevOps,
+                    driveUrl: url,
+                    url: url,
+                    status: 'SUBMITTED_TO_CEO',
+                    history: prevHistOps,
+                    updatedAt: nowOpsIso
+                };
+                if (prevOps.returnByTeacher || prevOps.wasTeacherReturned) {
+                    newDocOps.wasTeacherReturned = true;
+                    if (prevOps.returnByTeacherRole) newDocOps.returnByTeacherRole = prevOps.returnByTeacherRole;
+                }
+                delete newDocOps.returnByTeacher;
+                delete newDocOps.returnReason;
+                delete newDocOps.returnReasonId;
+                delete newDocOps.returnDriveUrl;
+                let opsRes = null;
+                if (typeof state.executeAction === 'function') {
+                    opsRes = await state.executeAction('SUBMIT_DELIVERABLE', {
+                        key: 'hoja_taller_fyq',
+                        driveUrl: url,
+                        status: 'SUBMITTED_TO_CEO',
+                        history: prevHistOps
+                    });
+                } else {
+                    co.deliverables.hoja_taller_fyq = newDocOps;
+                    co.updatedAt = Date.now();
+                    state.save(state.user.coId);
+                    opsRes = { ok: true };
+                }
+                if (!opsRes || !opsRes.ok) {
+                    return this.notify(`❌ ${opsRes?.error || 'No se pudo elevar la Hoja de Taller al CEO.'}`, "error");
+                }
+                if (typeof ui.pushNotification === 'function') {
+                    ui.pushNotification(state.user.coId, 'CEO', '🔧 Operaciones ha validado la Hoja de Taller (DOC_10) y la ha elevado para tu visado hacia FyQ.', 'info', { view: 'dashboard' });
+                }
+                this.closeModal();
+                this.notify("✅ Hoja de Taller validada en Taller y elevada al CEO para su visado.", "success");
+                this.render();
                 return;
             }
             co.deliverables = co.deliverables || {};
@@ -2882,7 +3047,7 @@ Object.assign(ui, {
             return this.notify("❌ No se pudo sincronizar la aprobación con el servidor.", "error");
         }
 
-        ui.pushNotification(coId, 'TECNICO', `✓ Tu solicitud de material I+D ha sido visada por el CEO y elevada a Coordinación Docente.`, 'success', { view: 'tech' });
+        ui.pushNotification(coId, 'TECNICO', `✓ Tu solicitud de material I+D ha sido visada por el CEO y elevada a Coordinación Docente.`, 'success', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
 
         this.notify("✅ Solicitud de material I+D visada y elevada a Coordinación Docente con notificación de aviso.", "success");
         this.render();

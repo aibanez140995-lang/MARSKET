@@ -390,7 +390,7 @@ Object.assign(ui, {
                             </div>
                             <div>
                                 <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste Ensayo (€v) ${currentBomCost > 0 ? `<span class="text-cyan-300">(mín. ${currentBomCost.toFixed(2)})</span>` : ''}</label>
-                                <input type="number" inputmode="decimal" min="${currentBomCost > 0 ? currentBomCost.toFixed(2) : '0.01'}" value="${currentBomCost > 0 ? currentBomCost.toFixed(2) : ''}" id="ft-cost" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Coste (€v)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full" step="0.1">
+                                <input type="number" inputmode="decimal" min="${currentBomCost > 0 ? currentBomCost.toFixed(2) : '0.01'}" value="${currentBomCost > 0 ? currentBomCost.toFixed(2) : ''}" id="ft-cost" oninput="ui.previewFlightEfficiency()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Coste (€v)" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full" step="0.01">
                                 ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors" title="Rellena el coste con tu BOM actual (no cobra saldo)">⚡ Usar coste BOM (${currentBomCost.toFixed(2)} €v)</button>` : ''}
                             </div>
                             <div>
@@ -538,6 +538,11 @@ Object.assign(ui, {
                                 ` : ''}
                             </div>
                         </div>
+                        ${(item.status === 'APROBADA' && canEditSpecial) ? `
+                            <div class="w-full pt-2 border-t border-slate-800">
+                                <button type="button" onclick="ui.goToApprovedSpecialInCatalog()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-emerald-500 text-black font-black uppercase text-xs hover:bg-white rounded transition-colors">🛒 Ir al Catálogo (Externo) ➔</button>
+                            </div>
+                        ` : ''}
                         ${(item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && canEditSpecial ? `
                             <div class="w-full pt-2 border-t border-slate-800">
                                 <button type="button" onclick="ui.modalResubmitSpecialItem('${this.escapeJsArg(item.id)}')" class="min-h-[44px] w-full bg-mars-yellow text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ ✏️ Subsanar y Reenviar ]</button>
@@ -693,7 +698,12 @@ Object.assign(ui, {
                 } else if (isListed) {
                     statusAction = `<span class="text-xs bg-mars-yellow/20 text-mars-yellow px-2.5 py-1 font-bold uppercase border border-mars-yellow">EN OFERTA B2B</span>`;
                 } else if (isPendingFin) {
-                    statusAction = `<span class="text-xs bg-cyan-950 text-mars-cyan px-2.5 py-1 font-bold uppercase border border-mars-cyan/40">⏳ EN REVISIÓN FINANZAS</span>`;
+                    const pendingOffer = (state.data.b2bMarket || []).find(o => o && o.sellerCoId === co.id && o.status === 'PENDIENTE_FINANZAS' && o.sourceOrderKey === item.itemKey);
+                    statusAction = `
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">
+                        <span class="text-xs bg-cyan-950 text-mars-cyan px-2.5 py-1 font-bold uppercase border border-mars-cyan/40">⏳ EN REVISIÓN FINANZAS</span>
+                        ${(canEditWorkshop && pendingOffer) ? `<button type="button" onclick="ui.withdrawPendingB2BSell('${this.escapeJsArg(pendingOffer.id)}')" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 hover:border-mars-magenta hover:text-mars-magenta px-2.5 py-1 text-xs font-bold uppercase transition-colors" title="Cancelar propuesta antes de que Finanzas la publique">[↩ Cancelar propuesta]</button>` : ''}
+                    </div>`;
                 } else if (isRejectedFin) {
                     statusAction = `
                     <div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">
@@ -2206,5 +2216,48 @@ Object.assign(ui, {
         this.closeModal();
         this.notify("✅ Solicitud subsanada y reenviada al CEO.", "success");
         this.render();
+    },
+
+    goToApprovedSpecialInCatalog() {
+        this.catalogCategoryFilter = 'ALL';
+        this.catalogSearchQuery = 'Externo';
+        this.marketTab = 'B2C';
+        this.engineeringSubTab = 'market';
+        this.navigate('engineering');
+    },
+
+    async withdrawPendingB2BSell(offerId) {
+        if (!state.user || state.user.admin) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co) return;
+        if (this.getEffectiveRole(co) !== 'TECNICO') {
+            return this.notify("Solo el Dpto. Técnico (I+D) puede cancelar una propuesta pendiente de Finanzas.", "warning");
+        }
+        const offer = (state.data.b2bMarket || []).find(o => o && o.id === offerId && o.sellerCoId === state.user.coId);
+        if (!offer || offer.status !== 'PENDIENTE_FINANZAS') {
+            return this.notify("Esta propuesta ya no está pendiente de Finanzas.", "warning");
+        }
+        const doCancel = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('withdraw-pending-b2b-' + offerId, 1200)) return;
+            if (typeof state.executeB2BAction === 'function') {
+                const res = await state.executeB2BAction('WITHDRAW_B2B_OFFER', { offerId: String(offerId) });
+                if (!res || !res.ok) {
+                    this.render();
+                    return this.notify(`❌ ${res?.error || 'No se pudo cancelar la propuesta B2B en el servidor.'}`, "error");
+                }
+                this.notify(`↩ Propuesta B2B de "${offer.itemName}" cancelada y devuelta a tu stock de taller.`, "success");
+                this.render();
+            }
+        };
+        if (typeof this.confirmHUD === 'function') {
+            return this.confirmHUD(
+                'Cancelar Propuesta B2B',
+                `¿Cancelar la propuesta de venta de "${offer.itemName}" antes de que la revise Finanzas? La pieza volverá al stock del taller.`,
+                doCancel,
+                'Sí, Cancelar Propuesta',
+                false
+            );
+        }
+        return doCancel();
     }
 });

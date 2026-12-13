@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.10) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.11) ---
 
-const APP_VERSION = "2.1.10";
+const APP_VERSION = "2.1.11";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.11",
+      date: "2026-12-13",
+      title: "Acceso y Móvil más Cómodos, Entregables con Semáforo y Compras B2C/B2B",
+      highlights: [
+        { type: "ACCESO Y MÓVIL", text: "El teclado numérico ya permite borrar cifra a cifra (⌫), muestra ayuda si olvidaste tu PIN, limpia la pantalla del modo Lector Invitado en móvil con botón directo de Salir y mejora el botón de Menú." },
+        { type: "ENTREGABLES", text: "La etiqueta «⚡ Elevado por plazo» ya es visible en todas las pantallas, el modal de entrega incluye 3 comprobaciones en vivo antes de enviar tu enlace Drive y cada tarjeta muestra de quién es el turno y la cuenta atrás." },
+        { type: "COMPRAS Y TALLER", text: "El chip de Operaciones del CEO ya abre sus pedidos pendientes, Técnico puede reabrir en 1 clic un pedido B2C denegado en el carrito y cancelar ofertas de 2.ª mano pendientes de Finanzas, Operaciones puede copiar la lista de recados sin precios €v y la Hoja de Taller sube directo al CEO en Fase III." },
+        { type: "MERCADO 2.ª MANO", text: "Añadido el Semáforo de Precio Justo (🟢 Chollo/Buen precio, 🟡 Similar, 🔴 Más caro) en el Mercado de 2.ª mano, Finanzas y Aduana, además de acceso directo al Catálogo cuando se aprueba un Material Especial I+D y coste en céntimos (0.01) en vuelos." }
+      ]
+    },
     {
       version: "2.1.10",
       date: "2026-12-13",

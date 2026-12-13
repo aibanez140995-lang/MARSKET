@@ -347,10 +347,13 @@ Object.assign(ui, {
 
         let allUnifiedItems = [];
 
-        // 1. Órdenes de I+D (TECNICO)
-        if (deptFilter === 'ALL' || deptFilter === 'TECNICO') {
+        // 1. Órdenes de I+D (TECNICO) y recepción pendiente (OPERACIONES)
+        if (deptFilter === 'ALL' || deptFilter === 'TECNICO' || deptFilter === 'OPERACIONES') {
             (co.orders || []).forEach(order => {
                 const st = order.status;
+                if (deptFilter === 'OPERACIONES' && !['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO'].includes(st)) {
+                    return;
+                }
                 const isB2B = order.type === 'B2B_BUY_REQUEST' || !!order.offerId;
                 let matchesTab = false;
                 if (ordersTab === 'EN_PROCESO') {
@@ -372,11 +375,10 @@ Object.assign(ui, {
                     let stLabel = st;
 
                     if (isB2B) {
-                        let b2bTrackerIdx = 0;
-                        if (st === 'PENDIENTE_DOCENTE') b2bTrackerIdx = 2;
-                        else if (st === 'APROBADO_DOCENTE') b2bTrackerIdx = 3;
+                        if (st === 'PENDIENTE_FINANZAS') b2bTrackerIdx = 1;
+                        else if (st === 'PENDIENTE_DOCENTE') b2bTrackerIdx = 2;
+                        else if (st === 'APROBADO_DOCENTE' || st === 'PARCIAL_EJECUTADO') b2bTrackerIdx = 3;
                         else if (st === 'EJECUTADO') b2bTrackerIdx = 4;
-                        else if (st === 'PENDIENTE_FINANZAS') b2bTrackerIdx = 1;
 
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Aduana Docente', 'Taller (Ejecuta)'], b2bTrackerIdx);
 
@@ -402,13 +404,14 @@ Object.assign(ui, {
                     } else {
                         let b2cTrackerIdx = 0;
                         if (st === 'PENDIENTE_FINANZAS') b2cTrackerIdx = 1;
-                        else if (st === 'APROBADO_FINANZAS') b2cTrackerIdx = 2;
+                        else if (st === 'APROBADO_FINANZAS' || st === 'PARCIAL_EJECUTADO') b2cTrackerIdx = 2;
                         else if (st === 'EJECUTADO') b2cTrackerIdx = 3;
 
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], b2cTrackerIdx);
 
                         if (st === 'PENDIENTE_FINANZAS') { stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow'; stLabel = this.formatOrderStatusLabel(st); }
                         else if (st === 'APROBADO_FINANZAS') { stBadge = 'bg-blue-500/20 text-blue-300 border-blue-500'; stLabel = this.formatOrderStatusLabel(st); }
+                        else if (st === 'PARCIAL_EJECUTADO') { stBadge = 'bg-cyan-950/60 text-cyan-300 border-cyan-500'; stLabel = this.formatOrderStatusLabel(st); }
                         else if (st === 'EJECUTADO') { stBadge = 'bg-mars-green/20 text-mars-green border-mars-green'; stLabel = this.formatOrderStatusLabel(st); }
                         else if (st === 'RECHAZADO') { stBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta'; stLabel = this.formatOrderStatusLabel(st); }
                     }
@@ -503,6 +506,10 @@ Object.assign(ui, {
                             ${st === 'PENDIENTE_DOCENTE' ? `<p class="text-xs text-purple-300 font-mono mt-1 mb-2 p-2 bg-purple-950/30 border border-purple-500/30 rounded">🛃 Compra autorizada por Finanzas. Retenida en Aduana Docente a la espera de validación oficial.</p>` : ''}
                             ${st === 'DENEGADO_DOCENTE' ? `<p class="text-xs text-rose-300 font-mono mt-1 mb-2 p-2 bg-rose-950/30 border border-rose-500/30 rounded">❌ Traspaso denegado por Aduana Docente. El 100% del importe ha sido reembolsado en vuestra tesorería.</p>` : ''}
                             ${(st === 'RECHAZADO' && order.rejectReason) ? `<p class="text-xs text-rose-300 font-sans mt-1 mb-2 p-2 bg-rose-950/30 border border-rose-500/40 rounded"><strong>Motivo Finanzas:</strong> "${this.escapeHTML(order.rejectReason)}"</p>` : ''}
+                            ${(st === 'RECHAZADO' && !isB2B && effectiveRole === 'TECNICO' && Array.isArray(order.items) && order.items.length > 0) ? `
+                                <div class="mb-2">
+                                    <button type="button" onclick="ui.reopenRejectedOrderInCart('${this.escapeJsArg(order.id)}')" class="min-h-[44px] w-full sm:w-auto px-3.5 py-2 bg-mars-cyan/15 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase rounded transition-colors">🛒 Reabrir en Carrito</button>
+                                </div>` : ''}
                             <div class="space-y-1.5 mb-2 bg-black/60 p-2.5 border border-slate-800">
                                 ${(order.items || []).map(it => `
                                     <div class="flex justify-between text-xs ${it.executed ? 'text-emerald-300' : 'text-slate-300'} gap-2">
@@ -906,6 +913,7 @@ Object.assign(ui, {
         const map = {
             PENDIENTE_FINANZAS: '⏳ Turno de Finanzas',
             APROBADO_FINANZAS: '📦 Turno de Taller',
+            PARCIAL_EJECUTADO: '🟡 Recepción Parcial',
             EJECUTADO: '✓ Recibido en Taller',
             RECHAZADO: '❌ Denegado por Finanzas',
             DENEGADO: '❌ Denegado por Finanzas',
@@ -1786,17 +1794,37 @@ Object.assign(ui, {
                         </div>`;
                     }).join('')}
 
-                    ${pendingB2BSales.map(offer => `
+                    ${pendingB2BSales.map(offer => {
+                        let origBuyPrice = null;
+                        if (offer.sourceOrderKey) {
+                            const sk = String(offer.sourceOrderKey);
+                            const dIdx = sk.lastIndexOf('-');
+                            if (dIdx > 0) {
+                                const oId = sk.slice(0, dIdx);
+                                const itIdx = Number(sk.slice(dIdx + 1));
+                                const srcOrd = (co.orders || []).find(o => String(o.id) === oId);
+                                const srcIt = srcOrd?.items?.[itIdx];
+                                if (srcIt && Number.isFinite(Number(srcIt.price))) {
+                                    origBuyPrice = (Number(srcIt.price) || 0) * (Number(offer.qty) || 1);
+                                }
+                            }
+                        }
+                        const fairBadgeFin = (typeof this.renderB2BFairPriceBadge === 'function')
+                            ? this.renderB2BFairPriceBadge(offer.itemName, offer.itemId, offer.price, offer.qty)
+                            : '';
+                        return `
                         <div class="bg-black/70 border border-amber-500/50 p-3.5 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2 mb-1 flex-wrap">
                                     <span class="px-2 py-0.5 text-[10px] font-black uppercase rounded bg-yellow-950 text-mars-yellow border border-yellow-500">
                                         🤝 PROPUESTA DE VENTA B2B (I+D)
                                     </span>
+                                    ${fairBadgeFin}
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(offer.itemName)} (x${Number(offer.qty) || 1})</h4>
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
+                                    ${origBuyPrice !== null ? `<span class="text-xs text-slate-300 font-mono whitespace-nowrap">· Coste original: ${origBuyPrice.toFixed(2)} €v</span>` : ''}
                                     ${(() => { const safeOfferSellUrl = this.sanitizeDriveUrl(offer.driveUrl); return safeOfferSellUrl ? `<a href="${safeOfferSellUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''; })()}
                                 </div>
                             </div>
@@ -1808,8 +1836,8 @@ Object.assign(ui, {
                                     Rechazar / Contraoferta
                                 </button>
                             </div>
-                        </div>
-                    `).join('')}
+                        </div>`;
+                    }).join('')}
 
                     ${pendingMktPacks.map(camp => {
                         const cPrice = this._round2(Number(camp.price || camp.cost || 0));
@@ -2347,5 +2375,58 @@ Object.assign(ui, {
         } else {
             this.notify(`❌ ${res?.error || 'No se pudo autorizar la compra B2B.'}`, "error");
         }
+    },
+
+    async reopenRejectedOrderInCart(orderId) {
+        if (!state.user || state.user.admin) return;
+        const co = state.data.companies?.[state.user.coId];
+        if (!co || !Array.isArray(co.orders)) return;
+        if (this.getEffectiveRole(co) !== 'TECNICO') {
+            return this.notify("Solo el Dpto. Técnico puede cargar piezas en el carrito.", "warning");
+        }
+        const order = co.orders.find(o => String(o.id) === String(orderId));
+        if (!order || !Array.isArray(order.items) || order.items.length === 0) return;
+
+        const catalog = Array.isArray(state.data?.catalog) ? state.data.catalog : [];
+        co.cart = Array.isArray(co.cart) ? co.cart : [];
+        let addedLines = 0;
+        let skippedLines = 0;
+
+        order.items.forEach(it => {
+            if (!it) return;
+            const catItem = catalog.find(c =>
+                c && (
+                    (it.id && String(c.id) === String(it.id)) ||
+                    (it.name && String(c.name || '').trim().toLowerCase() === String(it.name || '').trim().toLowerCase())
+                )
+            );
+            if (!catItem) {
+                skippedLines++;
+                return;
+            }
+            const qtyToAdd = Math.max(1, Math.min(100, Number(it.qty) || 1));
+            const existing = co.cart.find(c => String(c.id) === String(catItem.id));
+            if (existing) {
+                existing.qty = Math.min(100, (Number(existing.qty) || 1) + qtyToAdd);
+            } else {
+                co.cart.push({ ...catItem, qty: qtyToAdd });
+            }
+            addedLines++;
+        });
+
+        if (addedLines === 0) {
+            return this.notify("Las piezas de este pedido ya no están disponibles en el Catálogo Oficial.", "warning");
+        }
+        co.cartUpdatedAt = Date.now();
+        co.updatedAt = Date.now();
+        if (typeof state.syncCartAtomic === 'function') {
+            await state.syncCartAtomic();
+        } else if (typeof state.save === 'function') {
+            state.save(state.user.coId);
+        }
+        this.notify(`🛒 ${addedLines} partida(s) cargadas en tu carrito${skippedLines > 0 ? ` (${skippedLines} descatalogada(s))` : ''}. Ajusta las cantidades y vuelve a enviar a Finanzas.`, "success");
+        this.marketTab = 'B2C';
+        this.engineeringSubTab = 'market';
+        this.navigate('engineering');
     }
 });

@@ -3654,8 +3654,8 @@ const ui = {
                 ${history}
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitSuggestion()" class="bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white transition-all min-h-[44px]">Transmitir a Buzón Dev</button>`;
-        this.showModal("Canal Directo con Desarrollo (Buzón Alex)", html, actions);
+        const actions = `<button type="button" onclick="ui.submitSuggestion()" class="bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white transition-all min-h-[44px]">Enviar a Coordinación</button>`;
+        this.showModal("Buzón de Coordinación y Soporte", html, actions);
     },
 
     async submitSuggestion() {
@@ -4022,7 +4022,7 @@ const ui = {
                 missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller`;
                 directActionView = 'cart';
                 directActionLabel = `⚡ Recepcionar (${approvedOrders}) ➔`;
-                tip = 'Si el material es comprado fuera de clase, introduce su coste real en euros (> 0 €) al recepcionar.';
+                tip = 'Introduce el coste estimado en tienda (> 0,00 €, aunque el material sea casero o reciclado) al recepcionar.';
             } else if (pendingAi > 0) {
                 dlBadge = null;
                 missionLabel = `Prompts IA por auditar (${pendingAi})`;
@@ -4683,6 +4683,8 @@ const ui = {
         const sandboxBadgeEl = document.getElementById('hud-sandbox-badge');
         const btnIaEl = document.getElementById('hud-btn-ia');
         
+        const mobileMoreBtn = document.getElementById('hud-btn-mobile-more');
+        const vipExitBtn = document.getElementById('hud-btn-vip-exit');
         const phaseBadgeEl = document.getElementById('hud-phase-badge');
         if (state.user.isVip) {
             if(tacticalRow) tacticalRow.classList.remove('hidden');
@@ -4693,6 +4695,9 @@ const ui = {
             }
             if(balEl) balEl.classList.add('hidden');
             if(btnIaEl) btnIaEl.classList.add('hidden');
+            if(cloudEl) cloudEl.classList.add('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
+            if(vipExitBtn) { vipExitBtn.classList.remove('hidden'); vipExitBtn.classList.add('flex'); }
             if(infoEl) {
                 infoEl.innerText = 'Órbita. · LECTOR INVITADO';
                 infoEl.title = 'Acceso de lectura pública al periódico digital';
@@ -4702,6 +4707,9 @@ const ui = {
                 miniLogo.innerHTML = '';
             }
         } else if (state.user.admin) {
+            if(cloudEl) cloudEl.classList.remove('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
+            if(vipExitBtn) { vipExitBtn.classList.add('hidden'); vipExitBtn.classList.remove('flex'); }
             if(tacticalRow) tacticalRow.classList.remove('hidden');
             if(sandboxBadgeEl) {
                 sandboxBadgeEl.classList.add('hidden');
@@ -4719,6 +4727,9 @@ const ui = {
                 miniLogo.innerHTML = '';
             }
         } else {
+            if(cloudEl) cloudEl.classList.remove('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
+            if(vipExitBtn) { vipExitBtn.classList.add('hidden'); vipExitBtn.classList.remove('flex'); }
             const co = state.data.companies[state.user.coId];
             if(tacticalRow) tacticalRow.classList.remove('hidden');
             if(btnIaEl) btnIaEl.classList.remove('hidden');
@@ -5193,7 +5204,9 @@ const ui = {
 
             let st;
             if (isDeliveredToTeacher) {
-                st = { text: "✅ ENTREGADO AL DOCENTE", class: "bg-mars-green/20 text-mars-green border border-mars-green/60 font-black shadow-[0_0_8px_rgba(0,255,102,0.2)]" };
+                st = item?.autoEscalatedByDeadline
+                    ? { text: "⚡ ELEVADO POR PLAZO", class: "bg-amber-950/70 text-amber-300 border border-amber-400 font-black" }
+                    : { text: "✅ ENTREGADO AL DOCENTE", class: "bg-mars-green/20 text-mars-green border border-mars-green/60 font-black shadow-[0_0_8px_rgba(0,255,102,0.2)]" };
             } else if (isPendingCeo) {
                 st = { text: "🟡 EN REVISIÓN DEL CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" };
             } else if (isWorkshopWork) {
@@ -5744,7 +5757,9 @@ const ui = {
         const isWorkshopWork = doc && (doc.status === 'DRAFT_TECNICO' || doc.status === 'EN_TALLER_OPERARIO');
         const isReturned = doc && (doc.status === 'CEO_REVISION' || doc.status === 'DEVUELTO_A_TECNICO' || doc.status === 'RETURNED_BY_CEO' || doc.status === 'RETURNED_BY_TEACHER');
         const dlBadge = isDeliveredToTeacher
-            ? { text: "✅ ENTREGADO AL DOCENTE", class: "bg-mars-green/20 text-mars-green border border-mars-green/60 font-black shadow-[0_0_8px_rgba(0,255,102,0.2)]" }
+            ? (doc?.autoEscalatedByDeadline
+                ? { text: "⚡ ELEVADO POR PLAZO", class: "bg-amber-950/70 text-amber-300 border border-amber-400 font-black" }
+                : { text: "✅ ENTREGADO AL DOCENTE", class: "bg-mars-green/20 text-mars-green border border-mars-green/60 font-black shadow-[0_0_8px_rgba(0,255,102,0.2)]" })
             : (isPendingCeo
                 ? { text: "🟡 EN REVISIÓN CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" }
                 : (isWorkshopWork
@@ -6419,6 +6434,31 @@ const ui = {
             </div>
         </div>`;
         this.showModal("🛢️ Monitor Índice Energético Brent", html, "", "max-w-xl");
+    },
+
+    renderB2BFairPriceBadge(itemName, itemId, offerPrice, qty = 1) {
+        const cat = Array.isArray(state.data?.catalog) ? state.data.catalog : [];
+        const nameLow = String(itemName || '').trim().toLowerCase();
+        const catMatch = cat.find(c =>
+            c && (
+                (itemId && String(c.id) === String(itemId)) ||
+                (nameLow && String(c.name || '').trim().toLowerCase() === nameLow)
+            )
+        );
+        const catPrice = Number(catMatch?.price || 0);
+        if (!Number.isFinite(catPrice) || catPrice <= 0) return '';
+        const unitOffer = (Number(offerPrice) || 0) / Math.max(1, Number(qty) || 1);
+        const diffPct = ((unitOffer - catPrice) / catPrice) * 100;
+        const pctRounded = Math.round(diffPct);
+        if (diffPct < 0) {
+            const label = diffPct <= -15 ? `🟢 Chollo (${pctRounded}% vs nuevo)` : `🟢 Buen precio (${pctRounded}% vs nuevo)`;
+            return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 rounded">${label}</span>`;
+        }
+        if (diffPct <= 10) {
+            const diffTxt = pctRounded === 0 ? 'igual' : `+${pctRounded}%`;
+            return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-amber-950/70 border border-amber-500/60 text-amber-300 rounded">🟡 Precio similar (${diffTxt} vs nuevo)</span>`;
+        }
+        return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-rose-950/70 border border-rose-500/60 text-rose-300 rounded">🔴 Más caro que nuevo (+${pctRounded}% vs catálogo)</span>`;
     }
 };
 

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.10
+// Versión: v2.1.11
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -8584,17 +8584,22 @@ try {
                 echo json_encode(['error' => 'COMPANY_NOT_FOUND'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $curOfferSt = (string)($offerRef['status'] ?? '');
             $actorRawRoleB2b = strtoupper(trim((string)($auth['role'] ?? '')));
             $auxDeptB2b = strtoupper(trim((string)($sellerCo['auxRoleDept'] ?? '')));
             $effRoleB2b = ($actorRawRoleB2b === 'AUXILIAR' && $auxDeptB2b !== '') ? $auxDeptB2b : $actorRawRoleB2b;
-            if (!$isCoord && (!$isStudent || (string)($auth['coId'] ?? '') !== $targetCid || $effRoleB2b !== 'FINANZAS')) {
+            $canWithdrawOffer = $isCoord || (
+                $isStudent &&
+                (string)($auth['coId'] ?? '') === $targetCid &&
+                ($effRoleB2b === 'FINANZAS' || ($effRoleB2b === 'TECNICO' && $curOfferSt === 'PENDIENTE_FINANZAS'))
+            );
+            if (!$canWithdrawOffer) {
                 unset($offerRef);
                 rollbackQuietly($pdo);
                 http_response_code(403);
-                echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo el Departamento de Finanzas puede retirar ofertas del mercado B2B.'], JSON_UNESCAPED_UNICODE);
+                echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo Finanzas (o I+D mientras esté pendiente de Finanzas) puede retirar esta propuesta B2B.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
-            $curOfferSt = (string)($offerRef['status'] ?? '');
             $srcKey = (string)($offerRef['sourceOrderKey'] ?? '');
             $inCustoms = in_array($curOfferSt, ['EN_ADUANA', 'VENDIDO'], true);
             if (!$inCustoms) {
@@ -8617,6 +8622,13 @@ try {
                 echo json_encode(['error' => 'OFFER_LOCKED_IN_CUSTOMS', 'message' => 'No se puede retirar del mercado porque una startup ya ha adquirido este lote y está en trámite aduanero.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            if (!in_array($curOfferSt, ['', 'PENDIENTE_FINANZAS', 'EN_VENTA'], true)) {
+                unset($offerRef);
+                rollbackQuietly($pdo);
+                http_response_code(409);
+                echo json_encode(['error' => 'OFFER_NOT_WITHDRAWABLE', 'message' => 'Esta oferta B2B ya no puede retirarse en su estado actual.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
             $offerRef['status'] = 'RETIRADO';
             $offerRef['updatedAt'] = $now;
             $itemNameW = (string)($offerRef['itemName'] ?? 'Componente');
@@ -8635,7 +8647,11 @@ try {
                 }
                 unset($oL);
             }
-            $pushCoNotif($sellerCo, 'TECNICO', 'Finanzas ha retirado del mercado B2B: ' . $itemNameW . '. Devuelto al inventario de taller.', 'info', $now, ['view' => 'tech_workshop']);
+            if ($effRoleB2b === 'TECNICO') {
+                $pushCoNotif($sellerCo, 'FINANZAS', 'I+D ha cancelado su propuesta B2B pendiente: ' . $itemNameW . '. Pieza devuelta al inventario de taller.', 'info', $now, ['view' => 'orders']);
+            } else {
+                $pushCoNotif($sellerCo, 'TECNICO', 'Finanzas ha retirado del mercado B2B: ' . $itemNameW . '. Devuelto al inventario de taller.', 'info', $now, ['view' => 'tech_workshop']);
+            }
             $sellerCo['updatedAt'] = $now;
             $coCache[$targetCid] = $sellerCo;
             $modifiedCids[$targetCid] = true;
@@ -10258,10 +10274,16 @@ try {
 
                 $existingDoc = is_array($co['deliverables'][$rawKey] ?? null) ? $co['deliverables'][$rawKey] : [];
                 $existingStUpper = strtoupper(trim((string)($existingDoc['status'] ?? '')));
-                if (!$isAdminOverride && $rawKey !== 'hoja_taller_fyq' && in_array($existingStUpper, ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'], true) && empty($existingDoc['returnByTeacher'])) {
+                if (!$isAdminOverride && in_array($existingStUpper, ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'], true) && empty($existingDoc['returnByTeacher'])) {
                     rollbackQuietly($pdo);
                     http_response_code(409);
                     echo json_encode(['error' => 'DELIVERABLE_ALREADY_DELIVERED', 'message' => 'Este entregable ya fue elevado al profesorado y no puede degradarse salvo que el docente solicite subsanación.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (!$isAdminOverride && $rawKey === 'hoja_taller_fyq' && $existingStUpper === 'SUBMITTED_TO_CEO') {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'DELIVERABLE_PENDING_CEO', 'message' => 'La Hoja de Taller está en revisión del CEO y no puede modificarse hasta que el CEO la devuelva.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $existingHistory = is_array($existingDoc['history'] ?? null) ? $existingDoc['history'] : [];

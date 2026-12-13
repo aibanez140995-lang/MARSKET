@@ -718,6 +718,9 @@ Object.assign(ui, {
                                         if (st === 'SUBMITTED_TO_CEO') {
                                             badgeCls = 'bg-amber-950/60 text-amber-300 border border-amber-500/60 hover:bg-amber-400 hover:text-black';
                                             badgeTxt = '⏳ En CEO';
+                                        } else if (st === 'DELIVERED_TO_TEACHER' && doc.autoEscalatedByDeadline) {
+                                            badgeCls = 'bg-amber-950/70 text-amber-300 border border-amber-400 hover:bg-amber-400 hover:text-black';
+                                            badgeTxt = '⚡ Plazo';
                                         } else if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
                                             badgeCls = 'bg-red-950/60 text-red-300 border border-red-500/60 hover:bg-red-500 hover:text-white';
                                             badgeTxt = '↩ Subsanar';
@@ -1731,6 +1734,7 @@ Object.assign(ui, {
                 let rawUrl = '';
                 let returned = false;
                 let ceoPending = false;
+                let autoEscalated = false;
                 if (col.key.startsWith('PR:')) {
                     const pr = co.pressReleases?.[col.key.slice(3)];
                     rawUrl = pr?.driveUrl || '';
@@ -1741,12 +1745,15 @@ Object.assign(ui, {
                     returned = Boolean(typeof d === 'object' && d?.returnByTeacher);
                     const st = typeof d === 'object' ? (d?.status || '') : '';
                     ceoPending = st === 'SUBMITTED_TO_CEO' || st === 'PENDIENTE_CEO' || st === 'EN_TALLER_OPERARIO' || st === 'PENDIENTE_REVISION_CEO' || st === 'DEVUELTO_A_TECNICO';
+                    autoEscalated = Boolean(typeof d === 'object' && d?.autoEscalatedByDeadline && st === 'DELIVERED_TO_TEACHER');
                 }
                 const valid = rawUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(rawUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(rawUrl));
                 if (!valid) return `<td class="py-2 px-2 text-slate-500 font-mono text-center">—</td>`;
                 const pdfUrl = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(rawUrl) : '';
-                const badgeCls = returned ? 'text-red-300 border-red-500/50 bg-red-950/40' : (ceoPending ? 'text-amber-300 border-amber-500/40 bg-amber-950/30' : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30');
-                return `<td class="py-1.5 px-2 text-center"><div class="inline-flex items-center gap-1"><a href="${encodeURI(rawUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border text-[11px] font-mono font-bold ${badgeCls}">${returned ? '↩️' : (ceoPending ? '⏳' : '🔗')} Doc ↗</a>${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px] font-mono">PDF</a>` : ''}</div></td>`;
+                const badgeCls = returned ? 'text-red-300 border-red-500/50 bg-red-950/40' : (ceoPending ? 'text-amber-300 border-amber-500/40 bg-amber-950/30' : (autoEscalated ? 'text-amber-300 border-amber-400 bg-amber-950/60' : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30'));
+                const docIconTxt = returned ? '↩️' : (ceoPending ? '⏳' : (autoEscalated ? '⚡ Plazo ·' : '🔗'));
+                const docTitleAttr = autoEscalated ? ' title="Elevado automáticamente al quedar menos de 24 h"' : '';
+                return `<td class="py-1.5 px-2 text-center"><div class="inline-flex items-center gap-1"><a href="${encodeURI(rawUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer"${docTitleAttr} class="px-2 py-1 rounded border text-[11px] font-mono font-bold ${badgeCls}">${docIconTxt} Doc ↗</a>${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px] font-mono">PDF</a>` : ''}</div></td>`;
             }).join('');
             return `
             <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">

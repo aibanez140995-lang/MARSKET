@@ -91,6 +91,8 @@ Object.assign(ui, {
                     </details>` : ''}
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
                         <p class="text-xs text-mars-yellow font-bold">${isB2B ? 'Pieza de segunda mano B2B (coste en € = 0.00): registra la recepción física en taller.' : 'Anota cuánto costaría en tienda (> 0,00 €, aunque lo traigas de casa). Esto no resta €v extra: solo sirve al profesorado para controlar el gasto real.'}</p>
+                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                            ${(!isB2B && isOperario && pendingItemsCount > 0) ? `<button type="button" onclick="ui.copyOpsErrandsList('${this.escapeJsArg(order.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">📋 Copiar Lista de Recados (sin €v)</button>` : ''}
                         ${(!isB2B && isOperario && pendingItemsCount >= 2) ? `
                             <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
                                 <label for="master-shop-${this.escapeHTML(order.id)}" class="text-xs font-mono text-mars-cyan uppercase whitespace-nowrap">Comercio común:</label>
@@ -112,6 +114,7 @@ Object.assign(ui, {
                                 </select>
                             </div>
                         ` : ''}
+                        </div>
                     </div>
                     ${(() => {
                         const orderDraft = (this._opsReceiptDrafts && this._opsReceiptDrafts[String(order.id)]) || null;
@@ -888,11 +891,14 @@ Object.assign(ui, {
                     <label for="taller-return-drive-url" class="text-xs text-mars-cyan font-bold uppercase block mb-1.5">Enlace a Documento de Incidencias / Evidencias (Google Docs / Drive) *</label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('taller-return-drive-url', 'taller-return-perm-check') : { btn: '', checkbox: '' };
+                        const coOpsModal = state.data?.companies?.[state.user?.coId];
+                        const curHojaUrl = String(coOpsModal?.deliverables?.hoja_taller_fyq?.driveUrl || '').trim();
                         return `
                         <div class="flex flex-col sm:flex-row gap-2">
                             <input type="url" id="taller-return-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" required class="flex-1 min-h-[44px] bg-slate-900 border border-cyan-500/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-cyan-400 font-mono">
                             ${dt.btn || ''}
                         </div>
+                        ${curHojaUrl ? `<button type="button" onclick="const inp=document.getElementById('taller-return-drive-url'); if(inp){inp.value='${this.escapeJsArg(curHojaUrl)}'; if(ui.checkDriveInputLive) ui.checkDriveInputLive(inp);}" class="mt-2 min-h-[44px] px-3 py-1.5 bg-slate-900 border border-cyan-500/50 text-cyan-300 hover:bg-cyan-950 text-xs font-bold uppercase rounded transition-colors">📋 Usar mismo enlace DOC_10</button>` : ''}
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
                     <p class="text-xs text-slate-400 mt-1">El departamento Técnico revisará este enlace para subsanar los defectos físicos indicados.</p>
@@ -1263,5 +1269,46 @@ Object.assign(ui, {
         } else {
             this.notify(`❌ ${res?.error || 'No se pudo rechazar el reporte en el servidor.'}`, "error");
         }
+    },
+
+    async copyOpsErrandsList(orderId) {
+        if (!state.user || state.user.admin) return;
+        const co = state.data.companies?.[state.user.coId];
+        const order = (co?.orders || []).find(o => String(o.id) === String(orderId));
+        if (!order || !Array.isArray(order.items)) return;
+        const pending = order.items.filter(it => it && !it.executed);
+        if (pending.length === 0) {
+            return this.notify("Todas las piezas de este pedido ya están recepcionadas.", "info");
+        }
+        const lines = [
+            `Lista de recados — Pedido #${String(order.id).slice(-6)}`,
+            ...pending.map(it => `- [ ] ${String(it.name || 'Pieza')} x${Number(it.qty) || 1}`)
+        ];
+        const text = lines.join('\n');
+        let copied = false;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(text);
+                copied = true;
+            }
+        } catch (e) {}
+        if (!copied && typeof document !== 'undefined' && document.body) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                copied = document.execCommand ? document.execCommand('copy') : false;
+                document.body.removeChild(ta);
+            } catch (e2) {}
+        }
+        if (copied) {
+            this.notify(`📋 Lista de recados (${pending.length} piezas, sin €v) copiada al portapapeles.`, "success");
+        } else {
+            this.notify("No se pudo copiar automáticamente al portapapeles.", "warning");
+        }
+        return text;
     }
 });

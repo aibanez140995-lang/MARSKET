@@ -460,7 +460,10 @@ const auth = (function() {
         },
 
         async verify() {
-            if (!state.pin || state.pin.length !== 4) return;
+            if (!state.pin || state.pin.length !== 4) {
+                ui.notify("🔢 Introduce las 4 cifras de tu PIN para entrar.", "warning");
+                return;
+            }
             if (!_verifiedCoId) return this.resetCompanyStep();
 
             const roleSelect = document.getElementById('login-role');

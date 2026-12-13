@@ -287,3 +287,164 @@ test('T9-01g [Tribunal Goldfish 9.1]: legados DOC_1, bloqueo GRADE_MKT_ACTION si
     assert.equal(okMaster, false);
     assert.equal(notifications.some(n => n.msg.includes('5 minutos')), true);
 });
+
+test('T9-02a [C2-03/02]: teclado PIN ⌫, aviso <4 dígitos, VIP-0000 limpio y textos sin jerga interna', async () => {
+    const html = read('index.html');
+    assert.equal(html.includes('id="hud-btn-vip-exit"'), true);
+    assert.equal(html.includes('Menú'), true);
+    assert.equal(html.includes('portadora'), false);
+
+    const uiCoreSrc = read('js/ui-core.js');
+    assert.equal(uiCoreSrc.includes('Buzón Dev'), false);
+    assert.equal(uiCoreSrc.includes('Buzón Alex'), false);
+
+    const ctx = createMarsketContext();
+    const { state, auth, ui } = ctx;
+    const notifications = [];
+    ui.notify = (msg, type) => notifications.push({ msg, type });
+    state.pin = '123';
+    auth.backspace();
+    assert.equal(state.pin, '12');
+    await auth.verify();
+    assert.equal(notifications.some(n => n.msg.includes('4 cifras')), true);
+});
+
+test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Checks y pelota/cuenta atrás', () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.user = { role: 'TECNICO', coId: 'CO-A', admin: false };
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            deliverables: {
+                preliminaryReport: {
+                    status: 'DELIVERED_TO_TEACHER',
+                    autoEscalatedByDeadline: true,
+                    driveUrl: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/edit'
+                }
+            }
+        }
+    };
+
+    const roleHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
+    ui.viewRoleDeliverables(roleHost);
+    assert.equal(roleHost.innerHTML.includes('⚡ ELEVADO POR PLAZO'), true);
+    assert.equal(roleHost.innerHTML.includes('🟢 En manos del docente'), true);
+
+    ui.dossierShowAll = true;
+    const cronoHtml = ui.renderCronogramaSection('CO-A');
+    assert.equal(cronoHtml.includes('⚡ ELEVADO POR PLAZO'), true);
+
+    const ballHtml = ui.renderDeliverableBallAndCountdown(
+        { key: 'technicalReport', role: 'TECNICO' },
+        null,
+        new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10),
+        state.data.companies['CO-A']
+    );
+    assert.equal(ballHtml.includes('🔵 Tu turno'), true);
+    assert.equal(ballHtml.includes('🚨 ¡Últimas'), true);
+
+    const chkUrl = { className: '', textContent: '' };
+    const chkTpl = { className: '', textContent: '' };
+    const chkPerm = { className: '', textContent: '' };
+    ctx.document.getElementById = (id) => {
+        if (id === 'deliverable-drive-input') return { value: 'https://docs.google.com/document/d/1ValidDocId1234567890/edit' };
+        if (id === 'deliverable-drive-perm-check') return { checked: true };
+        if (id === 'deliv-chk-url') return chkUrl;
+        if (id === 'deliv-chk-tpl') return chkTpl;
+        if (id === 'deliv-chk-perm') return chkPerm;
+        return null;
+    };
+    ui.updateDeliverablePrecheckUI();
+    assert.equal(chkUrl.textContent.startsWith('✅'), true);
+    assert.equal(chkTpl.textContent.startsWith('✅'), true);
+    assert.equal(chkPerm.textContent.startsWith('✅'), true);
+});
+
+test('T9-02c [C1-03, C1-03b, 3.3b, 3.3c]: chip OPS, DOC_10 sin bucle en Fase III, Reabrir en Carrito y Lista de Recados sin €v', async () => {
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    ui.notify = () => {};
+    ui.closeModal = () => {};
+    ui.render = () => {};
+    ui.navigate = () => {};
+
+    state.user = { role: 'CEO', coId: 'CO-A', admin: false };
+    state.data.catalog = [{ id: 'CAT-1', name: 'Botella 1.5L', unit: 'ud', price: 2.5 }];
+    state.data.companies = {
+        'CO-A': {
+            id: 'CO-A',
+            name: 'AERO',
+            orders: [
+                { id: 'ORD-OPS-1', status: 'APROBADO_FINANZAS', total: 5, items: [{ id: 'CAT-1', name: 'Botella 1.5L', qty: 2, price: 2.5, executed: false }] },
+                { id: 'ORD-REJ-1', status: 'RECHAZADO', total: 5, rejectReason: 'Ajustar', items: [{ id: 'CAT-1', name: 'Botella 1.5L', qty: 2, price: 2.5 }] }
+            ],
+            cart: [],
+            deliverables: {
+                hoja_taller_fyq: {
+                    status: 'CEO_REVISION',
+                    driveUrl: 'https://docs.google.com/document/d/1HojaTallerDoc123456789/edit',
+                    history: []
+                }
+            }
+        }
+    };
+
+    ui.ordersDeptFilter = 'OPERACIONES';
+    ui.ordersFilterTab = 'EN_PROCESO';
+    const ordHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
+    ui.viewOrders(ordHost);
+    assert.equal(ordHost.innerHTML.includes('ORD-OPS-1'), true);
+
+    const errands = await ui.copyOpsErrandsList('ORD-OPS-1');
+    assert.equal(errands.includes('Botella 1.5L x2'), true);
+    assert.equal(errands.includes('€v'), false);
+
+    state.user = { role: 'TECNICO', coId: 'CO-A', admin: false };
+    state.syncCartAtomic = async () => true;
+    await ui.reopenRejectedOrderInCart('ORD-REJ-1');
+    assert.equal(state.data.companies['CO-A'].cart.length, 1);
+    assert.equal(state.data.companies['CO-A'].cart[0].qty, 2);
+
+    state.user = { role: 'OPERACIONES_IA', coId: 'CO-A', admin: false };
+    state.data.config = { ...state.data.config, openPhases: ['I', 'II', 'III'], deliverableSchedule: { hoja_taller_fyq: { openDate: '2020-01-01', deadline: '2027-05-01' } } };
+    let submittedPayload = null;
+    state.executeAction = async (act, payload) => {
+        if (act === 'SUBMIT_DELIVERABLE') submittedPayload = payload;
+        return { ok: true };
+    };
+    ctx.document.getElementById = (id) => {
+        if (id === 'deliverable-drive-input') return { value: 'https://docs.google.com/document/d/1HojaTallerDoc123456789/edit' };
+        if (id === 'deliverable-drive-perm-check') return { checked: true };
+        return null;
+    };
+    await ui.submitRoleDeliverable('hoja_taller_fyq');
+    assert.equal(submittedPayload?.key, 'hoja_taller_fyq');
+    assert.equal(submittedPayload?.status, 'SUBMITTED_TO_CEO');
+    assert.equal(Array.isArray(submittedPayload?.history) && submittedPayload.history.some(h => h.action === 'ELEVADO_A_CEO'), true);
+    assert.equal(submittedPayload?.doc, undefined);
+    assert.equal(ui.formatOrderStatusLabel('PARCIAL_EJECUTADO'), '🟡 Recepción Parcial');
+
+    const phpSub = extractBlock(read('api/index.php'), "case 'SUBMIT_DELIVERABLE':", 6500);
+    assert.equal(phpSub.includes('DELIVERABLE_PENDING_CEO'), true);
+    assert.equal(phpSub.includes("if (!\$isAdminOverride && in_array(\$existingStUpper, ['DELIVERED_TO_TEACHER',"), true);
+});
+
+test('T9-02d [C1-08, C2-04, 3.3a]: Semáforo Precio Justo B2B, step=0.01 en vuelos, DOC_13 catálogo y WITHDRAW_B2B_OFFER TECNICO en PENDIENTE_FINANZAS', () => {
+    const php = read('api/index.php');
+    const withdrawBlock = extractBlock(php, "} elseif (\$action === 'WITHDRAW_B2B_OFFER') {", 3500);
+    assert.equal(withdrawBlock.includes("\$effRoleB2b === 'TECNICO' && \$curOfferSt === 'PENDIENTE_FINANZAS'"), true);
+    assert.equal(withdrawBlock.includes("OFFER_LOCKED_IN_CUSTOMS"), true);
+
+    const techSrc = read('js/ui-empresa-tech.js');
+    assert.equal(techSrc.includes('step="0.01"'), true);
+    assert.equal(techSrc.includes('Ir al Catálogo (Externo)'), true);
+
+    const ctx = createMarsketContext();
+    const { state, ui } = ctx;
+    state.data.catalog = [{ id: 'CAT-1', name: 'Manómetro', price: 10 }];
+    assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 8, 1).includes('🟢 Chollo'), true);
+    assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 10.5, 1).includes('🟡 Precio similar'), true);
+    assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 13, 1).includes('🔴 Más caro que nuevo'), true);
+});
