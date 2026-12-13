@@ -775,7 +775,7 @@ Object.assign(ui, {
                             <p class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(def.name)}</p>
                             <p class="text-[11px] sm:text-xs text-slate-300 uppercase mt-0.5">Responsable: <span class="text-mars-yellow font-bold">${this.escapeHTML(def.role.replace('_',' '))}</span> | Plazo: ${this.escapeHTML(dlDate.replace('T', ' '))}</p>
                             ${((st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') && (docObj.returnReason || docObj.returnReasonId)) ? `<p class="text-[11px] text-red-400 mt-1 font-mono uppercase">⚠️ ${docObj.returnByTeacher ? `Motivo Subsanación Docente (${this.escapeHTML(docObj.returnByTeacherRole || 'Claustro')})` : 'Motivo Devolución CEO'}: ${this.escapeHTML(docObj.returnReason || docObj.returnReasonId)}</p>` : ''}
-                            ${safeReturnDocHref ? `<a href="${safeReturnDocHref}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 text-[11px] text-amber-300 hover:underline font-mono">📄 Ver Correcciones Docente ↗</a>` : ''}
+                            ${safeReturnDocHref ? `<a href="${safeReturnDocHref}" target="_blank" rel="noopener noreferrer" class="mt-1 min-h-[44px] inline-flex items-center gap-1 px-3 py-2 bg-amber-950/30 border border-amber-500/40 rounded text-[11px] text-amber-300 hover:underline font-mono">📄 Ver Correcciones Docente ↗</a>` : ''}
                         </div>
                         <div class="flex items-center gap-2 w-full sm:w-auto shrink-0 flex-wrap">
                             ${templateBtn}
@@ -1643,12 +1643,12 @@ Object.assign(ui, {
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5">
                     <button type="button" onclick="ui.modalCeoLedgerPreview()" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-green/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Tesorería Virtual</span>
-                        <p class="text-base sm:text-xl font-orbitron font-black text-mars-green">${Number(co.balance).toFixed(2)} €v</p>
+                        <p class="text-base sm:text-xl font-orbitron font-black text-mars-green whitespace-nowrap tabular-nums">${Number(co.balance).toFixed(2)} €v</p>
                         <span class="text-[10px] text-mars-cyan font-mono mt-0.5">🔍 Ver movimientos ↗</span>
                     </button>
                     <div class="bg-black/50 p-3 sm:p-4 border border-slate-800">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Coste Neto Operativo</span>
-                        <p class="text-base sm:text-xl font-orbitron font-black text-mars-cyan">${netOpCosts.toFixed(2)} €v</p>
+                        <p class="text-base sm:text-xl font-orbitron font-black text-mars-cyan whitespace-nowrap tabular-nums">${netOpCosts.toFixed(2)} €v</p>
                         <span class="text-[10px] text-slate-500 font-mono">${sponsorAmt > 0 ? `Patrocinio: -${sponsorAmt.toFixed(2)} €v ${sponsorTierLabel ? this.getSponsorTierBadge(sponsorTierLabel) : ''}` : 'Sin patrocinios'}</span>
                     </div>
                     <button type="button" onclick="const det=document.getElementById('ceo-phase-radar-details'); if(det){ det.open=true; det.scrollIntoView({behavior:'smooth', block:'start'}); }" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 transition-all min-h-[44px]">
@@ -1923,7 +1923,7 @@ Object.assign(ui, {
 
         // Renderizado del resumen con contadores interactivos (tira compacta 4 cols en móvil)
         const summaryHtml = `
-        <div class="grid grid-cols-4 gap-1.5 sm:gap-3 mb-3 sm:mb-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-3 sm:mb-4">
             <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('COMPLETED')" class="flex flex-col items-start text-left w-full terminal-border p-2 sm:p-3.5 min-h-[44px] transition-all ${statusFilter === 'COMPLETED' ? 'bg-emerald-950/60 border-2 border-emerald-400 shadow-[0_0_12px_rgba(0,255,102,0.3)]' : 'bg-mars-card border-t-2 border-t-mars-green hover:border-mars-green'}">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">🟢 Listos</span><span class="hidden sm:inline">🟢 Entregados a Docente</span></span>
                 <p class="text-base sm:text-2xl font-orbitron font-black text-mars-green">${deliveredCount}</p>
@@ -1935,7 +1935,7 @@ Object.assign(ui, {
                 <span class="hidden sm:block text-[10px] text-slate-400 mt-0.5 font-mono leading-tight">Pendientes de visado</span>
             </button>
             <button type="button" onclick="ui.setRoleDeliverablesStatusFilter('ACTION_REQUIRED')" class="flex flex-col items-start text-left w-full terminal-border p-2 sm:p-3.5 min-h-[44px] transition-all ${actionRequiredCount > 0 ? 'bg-red-950/70 border-2 border-red-500 shadow-[0_0_15px_rgba(255,0,0,0.4)]' : (statusFilter === 'ACTION_REQUIRED' ? 'bg-red-950/40 border-2 border-red-400' : 'bg-mars-card border-t-2 border-t-mars-magenta hover:border-mars-magenta')}">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">🔴 Subs.</span><span class="hidden sm:inline">🔴 Requieren Acción</span></span>
+                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-tight block mb-0.5 leading-tight"><span class="sm:hidden">🔴 Corregir</span><span class="hidden sm:inline">🔴 Requieren Acción</span></span>
                 <p class="text-base sm:text-2xl font-orbitron font-black text-mars-magenta">${actionRequiredCount}</p>
                 <span class="hidden sm:block text-[10px] text-red-300 mt-0.5 font-mono font-bold leading-tight">${actionRequiredCount > 0 ? '⚠️ Subsanar y Reenviar' : 'Cero incidencias'}</span>
             </button>
@@ -2009,7 +2009,10 @@ Object.assign(ui, {
 
         // Renderizado de las tarjetas de entregables con Stepper de 4 pasos
         const cardsHtml = filteredDefs.length === 0
-            ? `<div class="p-8 terminal-border border-dashed text-center text-slate-400 italic text-xs uppercase">No hay entregables que coincidan con los filtros seleccionados.</div>`
+            ? `<div class="p-8 terminal-border border-dashed text-center space-y-3">
+                <p class="text-slate-400 italic text-xs uppercase">No hay entregables que coincidan con los filtros seleccionados.</p>
+                <button type="button" onclick="ui.roleDeliverablesPhase='ALL'; ui.setRoleDeliverablesStatusFilter('ALL');" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">🔄 Ver todos los entregables</button>
+            </div>`
             : filteredDefs.map(def => {
                 const docObj = docs[def.key];
                 const st = docObj ? (docObj.status || 'DELIVERED_TO_TEACHER') : null;
@@ -2084,15 +2087,15 @@ Object.assign(ui, {
                             return `
                             <a href="${safeCardTplHref}" target="_blank" rel="noopener noreferrer" title="Abrir Plantilla Oficial del Entregable" class="min-h-[44px] flex flex-col items-center justify-center text-center p-1 sm:p-1.5 border ${stepColor} hover:border-mars-cyan hover:bg-mars-cyan/20 rounded min-w-0 transition-all group">
                                 <span class="text-[10px] sm:text-xs font-mono font-black">${dot} PASO ${s.num}</span>
-                                <span class="text-[9px] sm:text-[11px] font-bold uppercase truncate w-full mt-0.5">${s.title}</span>
-                                <span class="text-[9px] font-mono font-bold text-mars-green group-hover:underline mt-0.5">✓ DISPONIBLE ↗</span>
+                                <span class="text-[10px] sm:text-[11px] font-bold uppercase truncate w-full mt-0.5">${s.title}</span>
+                                <span class="text-[10px] font-mono font-bold text-mars-green group-hover:underline mt-0.5">✓ DISPONIBLE ↗</span>
                             </a>`;
                         }
                         return `
                         <div class="min-h-[44px] flex flex-col items-center justify-center text-center p-1 sm:p-1.5 border ${stepColor} rounded min-w-0">
                             <span class="text-[10px] sm:text-xs font-mono font-black">${dot} PASO ${s.num}</span>
-                            <span class="text-[9px] sm:text-[11px] font-bold uppercase truncate w-full mt-0.5">${s.title}</span>
-                            <span class="hidden sm:block text-[8px] sm:text-[9px] opacity-75 font-mono">${s.desc}</span>
+                            <span class="text-[10px] sm:text-[11px] font-bold uppercase truncate w-full mt-0.5">${s.title}</span>
+                            <span class="hidden sm:block text-[10px] opacity-75 font-mono">${s.desc}</span>
                         </div>`;
                     }).join('')}
                 </div>`;
@@ -2548,7 +2551,7 @@ Object.assign(ui, {
                 <div class="bg-red-950/60 border border-red-500 p-3 text-red-300">
                     <strong class="uppercase block mb-1">⚠️ Observaciones del CEO / Claustro:</strong>
                     <p class="italic text-white">"${this.escapeHTML(docObj.returnReason || docObj.returnReasonId || 'Requiere subsanación')}"</p>
-                    ${(() => { const safeRetUrl = this.sanitizeDriveUrl(docObj.returnDriveUrl); return safeRetUrl ? `<a href="${safeRetUrl}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 text-xs text-red-300 underline font-bold"><span>Ver documento con anotaciones en Google Drive ↗</span></a>` : ''; })()}
+                    ${(() => { const safeRetUrl = this.sanitizeDriveUrl(docObj.returnDriveUrl); return safeRetUrl ? `<a href="${safeRetUrl}" target="_blank" rel="noopener noreferrer" class="mt-2 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 bg-red-950/60 border border-red-500/40 rounded text-xs text-red-200 underline font-bold"><span>Ver documento con anotaciones en Google Drive ↗</span></a>` : ''; })()}
                 </div>
             ` : ''}
 
@@ -2679,19 +2682,28 @@ Object.assign(ui, {
         const freeBal = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         const rows = ledger.slice(0, 50).map(e => `
             <tr class="border-b border-slate-800/70">
-                <td class="py-1.5 pr-2 text-slate-400 text-[11px]">${this.escapeHTML(e.date || '--')}</td>
-                <td class="py-1.5 pr-2 text-white font-sans text-xs">${this.escapeHTML(e.concept || '')}</td>
-                <td class="py-1.5 text-right font-mono font-bold text-xs ${Number(e.delta || 0) >= 0 ? 'text-mars-green' : 'text-mars-magenta'}">${Number(e.delta || 0) >= 0 ? '+' : ''}${Number(e.delta || 0).toFixed(2)} €v</td>
+                <td class="py-1.5 px-2 text-slate-400 text-[11px] whitespace-nowrap">${this.escapeHTML(e.date || '--')}</td>
+                <td class="py-1.5 px-2 text-white font-sans text-xs">${this.escapeHTML(e.concept || '')}</td>
+                <td class="py-1.5 px-2 text-right font-mono font-bold text-xs whitespace-nowrap tabular-nums ${Number(e.delta || 0) >= 0 ? 'text-mars-green' : 'text-mars-magenta'}">${Number(e.delta || 0) >= 0 ? '+' : ''}${Number(e.delta || 0).toFixed(2)} €v</td>
             </tr>`).join('') || `<tr><td colspan="3" class="py-4 text-center text-slate-400 italic text-xs">Sin movimientos registrados todavía.</td></tr>`;
         const html = `
             <div class="space-y-3">
-                <div class="grid grid-cols-3 gap-2 text-center bg-black/60 border border-slate-800 p-2.5 rounded">
-                    <div><span class="text-[10px] text-slate-400 uppercase block">Disponible</span><strong class="text-mars-green font-mono text-xs">${Number(co.balance || 0).toFixed(2)} €v</strong></div>
-                    <div><span class="text-[10px] text-slate-400 uppercase block">Comprometido</span><strong class="text-mars-yellow font-mono text-xs">${committed.toFixed(2)} €v</strong></div>
-                    <div><span class="text-[10px] text-slate-400 uppercase block">Libre Real</span><strong class="text-mars-cyan font-mono text-xs">${freeBal.toFixed(2)} €v</strong></div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center bg-black/60 border border-slate-800 p-2.5 rounded">
+                    <div><span class="text-[10px] text-slate-400 uppercase block">Disponible</span><strong class="text-mars-green font-mono text-xs whitespace-nowrap tabular-nums">${Number(co.balance || 0).toFixed(2)} €v</strong></div>
+                    <div><span class="text-[10px] text-slate-400 uppercase block">Comprometido</span><strong class="text-mars-yellow font-mono text-xs whitespace-nowrap tabular-nums">${committed.toFixed(2)} €v</strong></div>
+                    <div><span class="text-[10px] text-slate-400 uppercase block">Libre Real</span><strong class="text-mars-cyan font-mono text-xs whitespace-nowrap tabular-nums">${freeBal.toFixed(2)} €v</strong></div>
                 </div>
-                <div class="max-h-72 overflow-y-auto overflow-x-auto">
-                    <table class="w-full text-left font-mono">${rows}</table>
+                <div class="max-h-72 overflow-y-auto overscroll-contain overflow-x-auto border border-slate-800 rounded">
+                    <table class="w-full text-left font-mono border-separate border-spacing-0">
+                        <thead class="sticky top-0 z-10 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
+                            <tr>
+                                <th class="p-2 sticky top-0 bg-slate-950 border-b border-slate-700">Fecha</th>
+                                <th class="p-2 sticky top-0 bg-slate-950 border-b border-slate-700">Concepto</th>
+                                <th class="p-2 text-right sticky top-0 bg-slate-950 border-b border-slate-700">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
                 </div>
                 ${ledger.length > 50 ? `<p class="text-[11px] text-slate-400 font-sans text-center">Mostrando los últimos 50 de ${ledger.length} movimientos (Finanzas dispone de los filtros completos).</p>` : ''}
             </div>`;
@@ -2735,7 +2747,7 @@ Object.assign(ui, {
                 <span>📜 Histórico de Montaje del Cohete (${hist.length} ${hist.length === 1 ? 'iteración' : 'iteraciones'} I+D ⇄ Taller)</span>
                 <span class="text-slate-400 shrink-0">▼ Ver</span>
             </summary>
-            <div class="mt-2 space-y-2 max-h-64 overflow-y-auto pr-1">
+            <div class="mt-2 space-y-2 max-h-64 overflow-y-auto overscroll-contain pr-1">
                 ${rows}
             </div>
         </details>`;
@@ -4314,8 +4326,8 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
                     </div>
                 </div>
-                <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">
-                    <table class="w-full text-left border-collapse text-xs">
+                <div class="overflow-x-auto max-h-[60vh] overflow-y-auto overscroll-contain border border-slate-800 rounded">
+                    <table class="w-full text-left border-separate border-spacing-0 text-xs">
                         <thead class="sticky top-0 bg-slate-950 text-slate-300 font-mono uppercase text-[10px] border-b border-slate-700 z-10">
                             <tr>
                                 <th class="p-2 md:p-3 whitespace-nowrap">#</th>

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.14) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.15) ---
 
-const APP_VERSION = "2.1.14";
+const APP_VERSION = "2.1.15";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.15",
+      date: "2026-12-13",
+      title: "Experiencia Premium Móvil/Escritorio (Sticky, Tablas, Modales y Buzón HR Opcional)",
+      highlights: [
+        { type: "BUZÓN HR (DOC_2)", text: "Enviar un aviso confidencial al Claustro ya no exige enlace obligatorio a Google Drive: basta con elegir el departamento y el motivo tipificado (el enlace queda opcional para evidencias)." },
+        { type: "TABLAS Y NAVEGACIÓN STICKY", text: "Corregido el anclaje sticky en toda la app (overflow-x-clip), saneadas todas las tablas docentes y de alumnos (Medallas por Empresa, Liga IGE, Acta, Llavero, Historial €v) sin huecos al subir, con contención de scroll móvil y barras fijas en SUPER-MARSKET, Órbita. y filtros docentes." },
+        { type: "MODALES, CARTAS Y TÁCTIL", text: "Botón Atrás del móvil integrado con modales y onboarding, cierre tocando fuera, medallas bloqueadas y emblema 🃏 sin recortes, Voto de Calidad y Estudio A3 adaptados a móvil/tablet, prevención de zoom automático en iPad y botones táctiles de 44 px en Visor Split-Screen y Acta." }
+      ]
+    },
     {
       version: "2.1.14",
       date: "2026-12-13",

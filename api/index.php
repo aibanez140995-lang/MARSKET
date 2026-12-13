@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.14
+// Versión: v2.1.15
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -12628,10 +12628,10 @@ try {
                     echo json_encode(['error' => 'INVALID_HR_REASON', 'message' => 'Debes seleccionar un motivo tipificado válido.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+                if ($driveUrl !== '' && !isValidDriveUrlServer($driveUrl)) {
                     rollbackQuietly($pdo);
                     http_response_code(400);
-                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar el enlace válido de Google Drive del expediente HR (DOC_2).'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Si adjuntas un enlace, debe ser una URL válida de Google Drive (DOC_2).'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $roleLabel = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;

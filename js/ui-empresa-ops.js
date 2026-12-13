@@ -223,7 +223,7 @@ Object.assign(ui, {
                 <span>✅ Ver historial de recepciones completadas en taller (${executedOrders.length})</span>
                 <span class="text-mars-cyan shrink-0">▼ Ver</span>
             </summary>
-            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto pr-1">
+            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto overscroll-contain pr-1">
                 ${executedOrders.map(o => {
                     const pieces = (o.items || []).map(it => `${this.escapeHTML(it.name)} ×${Number(it.qty) || 1}`).join(', ');
                     return `

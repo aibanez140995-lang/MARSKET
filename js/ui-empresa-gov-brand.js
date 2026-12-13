@@ -1033,17 +1033,17 @@ Object.assign(ui, {
             <select id="inactivity-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-cyan">
                 ${reasonsOpts}
             </select>
-            <label for="inactivity-drive-url" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">Enlace a Expediente HR Oficial (Google Drive / Docs)</label>
+            <label for="inactivity-drive-url" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">Enlace a Expediente HR Oficial (Google Drive / Docs) <span class="text-slate-400 font-normal normal-case">(Opcional)</span></label>
             ${(() => {
                 const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('inactivity-drive-url', 'inactivity-perm-check') : { btn: '', checkbox: '' };
                 return `
                 <div class="flex flex-col sm:flex-row gap-2 mb-2">
-                    <input type="url" id="inactivity-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
+                    <input type="url" id="inactivity-drive-url" placeholder="https://docs.google.com/document/d/... (opcional)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
                     ${dt.btn || ''}
                 </div>
                 <div class="mb-2">${dt.checkbox || ''}</div>`;
             })()}
-            <p class="text-[10px] text-slate-400 mb-2">Adjunta tu copia del expediente completado con las evidencias (acceso «Fomento centros de enseñanza (Lector)» en Drive).</p>
+            <p class="text-[10px] text-slate-400 mb-2">Seleccionar el departamento y el motivo tipificado es suficiente. Si quieres adjuntar evidencias en Drive (acceso «Fomento centros de enseñanza (Lector)»), pega el enlace arriba (opcional).</p>
         `;
         const actions = `<button type="button" onclick="ui.submitInactivityReport()" class="min-h-[44px] w-full sm:w-auto bg-mars-magenta text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Enviar Reporte Confidencial al Claustro</button>`;
         this.showModal("Buzón HR Confidencial (Docente)", html, actions);
@@ -1062,12 +1062,16 @@ Object.assign(ui, {
         if (dept === String(state.user.role || '').toUpperCase()) {
             return this.notify("No puedes reportarte a ti mismo.", "warning");
         }
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('inactivity-perm-check')) return;
-        const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el expediente HR (DOC_2)' })
-            : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
-        if (!urlCheck.valid) return;
-        const driveUrl = urlCheck.url;
+        const rawUrl = this.cleanInput(elUrl.value);
+        let driveUrl = '';
+        if (rawUrl !== '') {
+            if (this.requireDrivePermCheck && !this.requireDrivePermCheck('inactivity-perm-check')) return;
+            const urlCheck = this.validateStudentDriveUrl
+                ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: false, label: 'el expediente HR (DOC_2)' })
+                : { valid: true, url: rawUrl };
+            if (!urlCheck.valid) return;
+            driveUrl = urlCheck.url;
+        }
         if (this.acquireActionLock && !this.acquireActionLock('submit-hr-' + state.user.coId, 1500)) return;
         
         const co = state.data.companies[state.user.coId];
@@ -1316,13 +1320,13 @@ Object.assign(ui, {
             return this.notify("⚠️ No se puede cerrar una votación sin ningún voto emitido.", "warning");
         }
         const html = `
-            <p class="text-xs text-slate-200 mb-4">La votación ha resultado en empate. Como CEO titular, debes ejercer tu voto de calidad para desempatar.</p>
-            <div class="flex gap-4">
-                <button type="button" onclick="ui.executeTieBreaker('${this.escapeJsArg(id)}', 'APROBADA')" class="flex-1 min-h-[44px] bg-mars-green text-black font-bold py-2.5 text-xs uppercase hover:bg-white transition-colors">Aprobar</button>
-                <button type="button" onclick="ui.executeTieBreaker('${this.escapeJsArg(id)}', 'RECHAZADA')" class="flex-1 min-h-[44px] bg-mars-magenta text-white font-bold py-2.5 text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">Rechazar</button>
-            </div>
+            <p class="text-xs text-slate-200 mb-2">La votación ha resultado en empate. Como CEO titular, debes ejercer tu voto de calidad para desempatar.</p>
         `;
-        this.showModal("Voto de Calidad (CEO Titular)", html, "");
+        const actions = `
+            <button type="button" onclick="ui.executeTieBreaker('${this.escapeJsArg(id)}', 'APROBADA')" class="w-full sm:w-auto min-h-[44px] bg-mars-green text-black font-bold px-5 py-2.5 text-xs uppercase hover:bg-white transition-colors">Aprobar</button>
+            <button type="button" onclick="ui.executeTieBreaker('${this.escapeJsArg(id)}', 'RECHAZADA')" class="w-full sm:w-auto min-h-[44px] bg-mars-magenta text-white font-bold px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">Rechazar</button>
+        `;
+        this.showModal("Voto de Calidad (CEO Titular)", html, actions);
     },
 
     async executeTieBreaker(id, result) {

@@ -544,23 +544,24 @@ Object.assign(ui, {
                         <p class="text-xs text-slate-300 mt-0.5">${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `${Math.round((weights[s]||0)*100)}% ${s}`).join(' + ')} · ${isCoord ? 'Pulsa cualquier celda para calificar esa materia.' : `Consulta transversal de solo lectura · Pulsa tu materia (${this.escapeHTML(activeSubject)}) para calificar.`}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <button type="button" onclick="ui.exportClassProgressReportsPDF()" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border bg-emerald-950/70 text-emerald-200 border-emerald-500/60 hover:bg-emerald-400 hover:text-black transition-colors" title="Descargar boletines de notas A4 de toda la clase">
+                        <button type="button" onclick="ui.exportClassProgressReportsPDF()" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border bg-emerald-950/70 text-emerald-200 border-emerald-500/60 hover:bg-emerald-400 hover:text-black transition-colors" title="Descargar boletines de notas A4 de toda la clase">
                             📄 Boletines Clase (PDF)
                         </button>
-                        <button type="button" onclick="ui.actaOnlyIncomplete = !ui.actaOnlyIncomplete; ui.render();" class="min-h-[40px] lg:min-h-[34px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border shrink-0 ${onlyIncActa ? 'bg-amber-400 text-black border-amber-400' : 'bg-black text-amber-300 border-amber-500/50 hover:bg-amber-950'}">
+                        <button type="button" onclick="ui.actaOnlyIncomplete = !ui.actaOnlyIncomplete; ui.render();" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border shrink-0 ${onlyIncActa ? 'bg-amber-400 text-black border-amber-400' : 'bg-black text-amber-300 border-amber-500/50 hover:bg-amber-950'}">
                             🔍 Solo incompletas (${actaRowsData.length - completeCount})
                         </button>
                     </div>
                 </div>
-                <div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[320px] overflow-y-auto w-full">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
+                <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las asignaturas</p>
+                <div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[320px] overflow-y-auto overscroll-contain w-full">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase sticky top-0 bg-slate-900 z-20">
                             <tr>
-                                <th class="py-2.5 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Startups</th>
-                                ${subOrder.map(s => `<th class="pr-3">${s} <span class="text-mars-cyan">(${Math.round((weights[s] || 0) * 100)}%)</span></th>`).join('')}
-                                <th class="pr-3 text-slate-300">% Eval.</th>
-                                <th class="pr-3 text-mars-yellow">Nota Global (sobre 10)</th>
-                                <th class="pr-2 text-right text-emerald-300">Boletín</th>
+                                <th class="py-2.5 px-2 sticky top-0 left-0 bg-slate-900 z-30 border-r border-b border-mars-border">Startups</th>
+                                ${subOrder.map(s => `<th class="pr-3 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">${s} <span class="text-mars-cyan">(${Math.round((weights[s] || 0) * 100)}%)</span></th>`).join('')}
+                                <th class="pr-3 text-slate-300 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">% Eval.</th>
+                                <th class="pr-3 text-mars-yellow sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Nota Global (sobre 10)</th>
+                                <th class="pr-2 text-right text-emerald-300 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Boletín</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -569,12 +570,12 @@ Object.assign(ui, {
                                     const hasGrade = g[s] && g[s].final !== null && g[s].final !== undefined;
                                     const val = hasGrade ? Number(g[s].final) : null;
                                     if (isCoord) {
-                                        return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2 py-0.5 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
+                                        return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.coordEvalView='${s}'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-0.5 rounded hover:bg-slate-800 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-400'}" title="Abrir ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
                                     }
                                     if (s === activeSubject) {
-                                        return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2 py-0.5 rounded hover:bg-slate-800 border border-mars-cyan/40 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-300'}" title="Calificar ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
+                                        return `<td class="py-1.5 font-mono pr-2"><button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-0.5 rounded hover:bg-slate-800 border border-mars-cyan/40 transition-colors ${val!==null?'text-mars-cyan font-bold':'text-slate-300'}" title="Calificar ${s} de ${this.escapeAttr(co.name)}">${val!==null ? val.toFixed(2) : '--'}</button></td>`;
                                     }
-                                    return `<td class="py-1.5 font-mono pr-2"><span class="inline-flex items-center min-h-[40px] lg:min-h-[32px] px-2 py-0.5 ${val!==null?'text-slate-200 font-bold':'text-slate-500'}" title="${s}: solo lectura">${val!==null ? val.toFixed(2) : '--'}</span></td>`;
+                                    return `<td class="py-1.5 font-mono pr-2"><span class="inline-flex items-center min-h-[44px] lg:min-h-[36px] px-2 py-0.5 ${val!==null?'text-slate-200 font-bold':'text-slate-500'}" title="${s}: solo lectura">${val!==null ? val.toFixed(2) : '--'}</span></td>`;
                                 }).join('');
                                 const finalDisplay = evaluatedWeight > 0 ? weightedTotal.toFixed(2) : '-';
                                 const partialAvg = (evaluatedWeight > 0 && evaluatedWeight < 0.999) ? ` <span class="text-[10px] text-slate-400 font-normal">(${(weightedTotal / evaluatedWeight).toFixed(2)} media)</span>` : '';
@@ -583,7 +584,7 @@ Object.assign(ui, {
                                     : `ui.teacherEvalSubView='CARDS'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')`;
                                 return `
                                 <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">
-                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="${startupClickJs}" class="min-h-[40px] lg:min-h-[32px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[260px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
+                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="${startupClickJs}" class="min-h-[44px] lg:min-h-[36px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[135px] sm:max-w-[240px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
                                     <td class="py-2 font-mono pr-3 text-xs">
                                         <div class="flex items-center gap-2">
                                             <div class="w-12 bg-black h-1.5 rounded-sm overflow-hidden border border-slate-700 shrink-0">
@@ -594,7 +595,7 @@ Object.assign(ui, {
                                     </td>
                                     <td class="py-2 font-mono pr-3 text-mars-yellow font-black text-sm">${finalDisplay}${partialAvg}</td>
                                     <td class="py-1.5 pr-2 text-right">
-                                        <button type="button" onclick="ui.exportCompanyProgressReportPDF('${this.escapeJsArg(cid)}')" class="min-h-[40px] lg:min-h-[32px] px-2.5 py-1 bg-emerald-950/70 hover:bg-emerald-400 text-emerald-200 hover:text-black border border-emerald-500/50 text-[11px] font-mono font-bold uppercase rounded transition-colors" title="Descargar boletín de notas de ${this.escapeAttr(co.name)}">
+                                        <button type="button" onclick="ui.exportCompanyProgressReportPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-emerald-950/70 hover:bg-emerald-400 text-emerald-200 hover:text-black border border-emerald-500/50 text-[11px] font-mono font-bold uppercase rounded transition-colors" title="Descargar boletín de notas de ${this.escapeAttr(co.name)}">
                                             📄 Boletín
                                         </button>
                                     </td>
@@ -668,14 +669,15 @@ Object.assign(ui, {
                     </div>
                 </div>
                 ${this.renderClassSnapshotBar(null)}
-                <div class="overflow-x-auto max-h-[560px] overflow-y-auto w-full pb-2">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
+                <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
+                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[560px] overflow-y-auto overscroll-contain w-full">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase sticky top-0 bg-slate-900 z-20">
                             <tr>
-                                <th class="py-3 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Empresa</th>
-                                <th class="py-3 px-2 text-center">Progreso</th>
-                                ${docCols.map(col => `<th class="py-3 px-2 text-center"><div class="flex flex-col items-center gap-1"><span>${col.label}</span><button type="button" onclick="ui.exportClassDeliverableSnapshotPDF('${this.escapeJsArg(col.key)}')" title="Sacar Foto PDF de ${this.escapeAttr(col.label)}" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 py-0.5 text-[10px] bg-slate-950 border border-mars-cyan/40 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-mono font-bold">📸 Foto</button></div></th>`).join('')}
-                                <th class="py-3 px-2 text-center">IA Prompts</th>
+                                <th class="py-3 px-2 sticky top-0 left-0 bg-slate-900 z-30 border-r border-b border-mars-border">Empresa</th>
+                                <th class="py-3 px-2 text-center sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Progreso</th>
+                                ${docCols.map(col => `<th class="py-3 px-2 text-center sticky top-0 bg-slate-900 z-20 border-b border-mars-border"><div class="flex flex-col items-center gap-1"><span>${col.label}</span><button type="button" onclick="ui.exportClassDeliverableSnapshotPDF('${this.escapeJsArg(col.key)}')" title="Sacar Foto PDF de ${this.escapeAttr(col.label)}" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 py-0.5 text-[10px] bg-slate-950 border border-mars-cyan/40 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-mono font-bold">📸 Foto</button></div></th>`).join('')}
+                                <th class="py-3 px-2 text-center sticky top-0 bg-slate-900 z-20 border-b border-mars-border">IA Prompts</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1147,7 +1149,7 @@ Object.assign(ui, {
                     ? `<span class="text-[10px] bg-red-950/80 text-red-300 border border-red-500/60 px-2 py-0.5 rounded font-mono font-bold">[⚠️ SUBSANACIÓN DOCENTE]</span>`
                     : (isPendingReview
                         ? (item.resubmittedAfterTeacherReturn
-                            ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400 px-2 py-0.5 rounded font-mono font-bold animate-pulse">[🔄 SUBSANADO (REVISAR)]</span>`
+                            ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400 px-2 py-0.5 rounded font-mono font-bold">[🔄 SUBSANADO (REVISAR)]</span>`
                             : `<span class="text-[10px] bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-mono font-bold">[⏳ PENDIENTE PUBLICACIÓN]</span>`)
                         : `<span class="text-[10px] bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold">[✓ REVISADA / EN ÓRBITA.]</span>`);
                 const isCoordPr = typeof this.isNewsCoordinator === 'function' ? this.isNewsCoordinator() : false;
@@ -1300,7 +1302,7 @@ Object.assign(ui, {
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b border-slate-800 pb-3 mb-3">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xs font-orbitron font-black text-mars-cyan uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="inline-block w-2 h-2 rounded-full bg-mars-cyan animate-ping"></span>
+                        <span class="inline-block w-2 h-2 rounded-full bg-mars-cyan"></span>
                         🧭 ASISTENTE DOCENTE
                     </span>
                     <span class="text-[10px] font-mono bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/40 px-2 py-0.5 rounded font-bold uppercase">
@@ -1328,7 +1330,7 @@ Object.assign(ui, {
                 <div class="lg:col-span-1 bg-black/60 border border-slate-800 p-3 rounded flex flex-col justify-between gap-2">
                     <div class="flex justify-between items-center text-[11px] font-mono">
                         <span class="text-emerald-400 font-bold">🟢 ${gradedCount} evaluadas</span>
-                        <span class="${pendingEvalCids.length > 0 ? 'text-amber-400 font-bold animate-pulse' : 'text-slate-400'}">🟡 ${pendingEvalCids.length} listas</span>
+                        <span class="${pendingEvalCids.length > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'}">🟡 ${pendingEvalCids.length} listas</span>
                         <span class="text-slate-400">⚪ ${unsubmittedCount} sin entregar</span>
                     </div>
                     ${firstPendingCo ? `
@@ -1828,13 +1830,13 @@ Object.assign(ui, {
             </div>
             ${cols.length === 0
                 ? `<p class="text-xs text-slate-300 py-4">Esta asignatura es de evaluación directa en aula (sin enlaces Drive). Cambia a «📝 Calificar» para puntuar.</p>`
-                : `<div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[300px] overflow-y-auto w-full">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900 z-20">
+                : `<div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[300px] overflow-y-auto overscroll-contain w-full">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase sticky top-0 bg-slate-900 z-20">
                             <tr>
-                                <th class="py-2.5 px-2 sticky left-0 bg-slate-900 z-30 border-r border-mars-border">Startup (${cids.length})</th>
-                                ${cols.map(c => `<th class="px-2 text-center">${this.escapeHTML(c.label)}</th>`).join('')}
-                                <th class="px-2 text-center text-mars-yellow">Nota ${this.escapeHTML(subject)}</th>
+                                <th class="py-2.5 px-2 sticky top-0 left-0 bg-slate-900 z-30 border-r border-b border-mars-border">Startup (${cids.length})</th>
+                                ${cols.map(c => `<th class="px-2 text-center sticky top-0 bg-slate-900 z-20 border-b border-mars-border">${this.escapeHTML(c.label)}</th>`).join('')}
+                                <th class="px-2 text-center text-mars-yellow sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Nota ${this.escapeHTML(subject)}</th>
                             </tr>
                         </thead>
                         <tbody>${rowsHtml}</tbody>
@@ -2457,18 +2459,18 @@ Object.assign(ui, {
 
             <!-- Tabla de Contratos con Cabecera Fija -->
             <div class="terminal-border bg-mars-card border-t-2 border-t-slate-700 overflow-hidden">
-                <div class="overflow-x-auto max-h-[600px] overflow-y-auto">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="bg-slate-950 text-slate-300 uppercase font-mono sticky top-0 z-10 border-b border-mars-border">
+                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="bg-slate-950 text-slate-300 uppercase font-mono sticky top-0 z-20">
                             <tr>
-                                <th class="p-3">Startup</th>
-                                <th class="p-3">Clase</th>
-                                <th class="p-3">Fase</th>
-                                <th class="p-3">Licitación Corporativa</th>
-                                <th class="p-3">Requisitos Clave</th>
-                                <th class="p-3">Recomp./Penaliz.</th>
-                                <th class="p-3">Estado</th>
-                                <th class="p-3 text-right">Dictamen Docente (1 Clic)</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Startup</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Clase</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Fase</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Licitación Corporativa</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Requisitos Clave</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Recomp./Penaliz.</th>
+                                <th class="p-3 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Estado</th>
+                                <th class="p-3 text-right sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Dictamen Docente (1 Clic)</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800">
@@ -2520,7 +2522,7 @@ Object.assign(ui, {
                                                     ? `<div class="flex flex-col gap-1 items-start"><span class="px-2 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 font-mono text-xs font-bold rounded-sm">✅ CUMPLIDO${(c.settledBy === 'AUTO_ENGINE' || c.autoSettled) ? ' · 🤖 Auto' : ''}</span>${c.settlementNote ? `<span class="text-[10px] text-slate-400 max-w-[210px] whitespace-normal leading-tight">${this.escapeHTML(c.settlementNote)}</span>` : ''}</div>`
                                                     : (c.status === 'NO_CUMPLIDO'
                                                         ? `<span class="px-2 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 font-mono text-xs font-bold rounded-sm">❌ NO CUMPLIDO</span>`
-                                                        : `<div class="flex flex-col gap-1 items-start"><span class="px-2 py-1 bg-cyan-950/60 border border-cyan-400 text-cyan-300 font-mono text-xs animate-pulse rounded-sm">⏳ EN CURSO</span>${evalInfo.progressText ? `<span class="text-[10px] font-mono ${evalInfo.mode === 'AUTO' ? 'text-cyan-200' : 'text-amber-200'} max-w-[220px] whitespace-normal leading-tight">${this.escapeHTML(evalInfo.progressText)}</span>` : ''}</div>`)
+                                                        : `<div class="flex flex-col gap-1 items-start"><span class="px-2 py-1 bg-cyan-950/60 border border-cyan-400 text-cyan-300 font-mono text-xs rounded-sm">⏳ EN CURSO</span>${evalInfo.progressText ? `<span class="text-[10px] font-mono ${evalInfo.mode === 'AUTO' ? 'text-cyan-200' : 'text-amber-200'} max-w-[220px] whitespace-normal leading-tight">${this.escapeHTML(evalInfo.progressText)}</span>` : ''}</div>`)
                                             ) : (() => {
                                                 const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : {};
                                                 const ov = cwo[ph];
@@ -3488,15 +3490,15 @@ Object.assign(ui, {
             </div>
             ${rows.length === 0
                 ? `<p class="text-xs text-slate-400 font-mono">No hay ensayos con vídeo o mediciones trigonométricas pendientes en la clase seleccionada.</p>`
-                : `<div class="overflow-x-auto max-h-72 border border-slate-800">
-                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                : `<div class="overflow-x-auto max-h-72 overflow-y-auto overscroll-contain border border-slate-800">
+                    <table class="w-full text-left border-separate border-spacing-0 whitespace-nowrap">
                         <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                             <tr>
-                                <th class="p-2.5 border-b border-slate-700">Startup</th>
-                                <th class="p-2.5 border-b border-slate-700">Altura Verif.</th>
-                                <th class="p-2.5 border-b border-slate-700">Coste (Decl. / BOM)</th>
-                                <th class="p-2.5 border-b border-slate-700">E &amp; Precisión</th>
-                                <th class="p-2.5 border-b border-slate-700">Validación Docente</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Altura Verif.</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Coste (Decl. / BOM)</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">E &amp; Precisión</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Validación Docente</th>
                             </tr>
                         </thead>
                         <tbody>${rows.join('')}</tbody>
@@ -4734,11 +4736,11 @@ Object.assign(ui, {
                         { lvl: 'l4', label: `+${Number(item.bonusMaxPts || 1)}`, val: Number(item.bonusMaxPts || 1) }
                     ].map(b => {
                         const active = cur.level === b.lvl;
-                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${b.lvl}')" class="min-h-[40px] px-3 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-yellow bg-mars-yellow text-black' : 'border-amber-500/50 bg-amber-950/30 text-amber-200 hover:border-mars-yellow'}">${b.label}</button>`;
+                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${b.lvl}')" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-yellow bg-mars-yellow text-black' : 'border-amber-500/50 bg-amber-950/30 text-amber-200 hover:border-mars-yellow'}">${b.label}</button>`;
                     }).join('')
                     : levelMeta.map(m => {
                         const active = cur.level === m.key;
-                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${m.key}')" class="min-h-[40px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
+                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${m.key}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
                     }).join('');
 
                 const lv = item.levels || {};
@@ -4765,14 +4767,14 @@ Object.assign(ui, {
                                 <span id="rubric-contrib-${this.escapeAttr(item.id)}" class="text-[11px] font-mono font-bold text-emerald-300">${this.escapeHTML(contribText)}</span>
                             </div>
                         </div>
-                        <button type="button" onclick="ui.toggleRubricItemDesc('${this.escapeJsArg(item.id)}')" class="min-h-[34px] px-2 py-1 rounded border text-[10px] font-mono font-bold uppercase shrink-0 transition-colors ${isDescOpen ? 'border-mars-cyan bg-cyan-950/60 text-mars-cyan' : 'border-slate-700 bg-black text-slate-300 hover:border-mars-cyan hover:text-mars-cyan'}" title="Ver descripciones de los 4 niveles (0-5, 5-7, 7-9, 9-10)">
+                        <button type="button" onclick="ui.toggleRubricItemDesc('${this.escapeJsArg(item.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-1 rounded border text-[10px] font-mono font-bold uppercase shrink-0 transition-colors ${isDescOpen ? 'border-mars-cyan bg-cyan-950/60 text-mars-cyan' : 'border-slate-700 bg-black text-slate-300 hover:border-mars-cyan hover:text-mars-cyan'}" title="Ver descripciones de los 4 niveles (0-5, 5-7, 7-9, 9-10)">
                             ${isDescOpen ? '▲ Ocultar' : 'ℹ️ Niveles'}
                         </button>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         ${pillsHtml}
-                        ${hasItemScore ? `<button type="button" onclick="ui.clearRubricItemScore('${this.escapeJsArg(item.id)}')" class="min-h-[40px] px-2 py-1 border border-slate-700 bg-black text-slate-300 hover:border-rose-400 hover:text-rose-300 rounded text-xs font-mono font-bold" title="Dejar este subcriterio sin evaluar">✕</button>` : ''}
-                        <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[40px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
+                        ${hasItemScore ? `<button type="button" onclick="ui.clearRubricItemScore('${this.escapeJsArg(item.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-1 border border-slate-700 bg-black text-slate-300 hover:border-rose-400 hover:text-rose-300 rounded text-xs font-mono font-bold" title="Dejar este subcriterio sin evaluar">✕</button>` : ''}
+                        <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[44px] lg:min-h-[36px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
                     </div>
                     ${activeDrawerHtml}
                 </div>`;
@@ -4795,17 +4797,17 @@ Object.assign(ui, {
             : Boolean(coGrader?.deliverables?.[docKey] && (typeof coGrader.deliverables[docKey] === 'string' || coGrader.deliverables[docKey].status === 'DELIVERED_TO_TEACHER')));
         const returnActionHtml = canReturnGrader
             ? (isPressRelease
-                ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(prPhase)}')" class="min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`
-                : `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(docKey)}')" class="min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`)
+                ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(prPhase)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`
+                : `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(docKey)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-rose-950/70 border border-rose-500/60 text-rose-200 hover:bg-rose-600 hover:text-white text-xs font-mono font-bold uppercase rounded">↩ Subsanar</button>`)
             : '';
 
         const leftPaneHtml = showLeftPane ? `
             <section class="mars-grader-doc-pane">
                 <div class="px-3 py-2 bg-black/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
-                        ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
-                        <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[36px] inline-flex items-center px-2.5 py-1 bg-indigo-950/70 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
+                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
+                        ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
+                        <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-indigo-950/70 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
                     </div>
                     ${returnActionHtml}
                 </div>
@@ -4837,7 +4839,7 @@ Object.assign(ui, {
                         ${versionDrift ? `
                             <div class="p-2.5 bg-amber-950/60 border border-amber-400/70 rounded flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-amber-200">
                                 <span>⚠️ Evaluada con rúbrica v${Number(snap.rubricVersion || 1)} (actual v${Number(rubric.version || 1)}).</span>
-                                <button type="button" onclick="ui.recalculateRubricSnapshotWithCurrentVersion()" class="min-h-[36px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase rounded text-[11px]">Recalcular con v${Number(rubric.version || 1)}</button>
+                                <button type="button" onclick="ui.recalculateRubricSnapshotWithCurrentVersion()" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase rounded text-[11px]">Recalcular con v${Number(rubric.version || 1)}</button>
                             </div>` : ''}
                         ${critSanctionsHtml}
                         ${rubricBodyHtml}`;
@@ -4874,32 +4876,32 @@ Object.assign(ui, {
                         <span class="text-[10px] sm:text-[11px] font-mono text-amber-300 font-bold uppercase truncate max-w-full">${this.escapeHTML(st.subject)} · ${this.escapeHTML(critObj.name)}</span>
                         <span id="rubric-grader-done-count" class="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 rounded">${evalDoneCount} / ${classCompanies.length} evaluadas</span>
                     </div>
-                    <button type="button" onclick="ui.closeRubricGrader()" class="shrink-0 min-h-[40px] px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-100 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
+                    <button type="button" onclick="ui.closeRubricGrader()" class="shrink-0 min-h-[44px] lg:min-h-[36px] px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-100 hover:bg-rose-500 hover:text-white text-xs font-mono font-black uppercase rounded">✕ Cerrar</button>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 w-full">
-                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
-                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
+                    <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
+                    <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
                     <span id="rubric-grader-pdf-wrap" class="inline-flex">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
-                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
-                    <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}' })" class="min-h-[36px] px-2.5 py-1 bg-rose-950/80 border border-rose-500/70 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
+                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
+                    <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}' })" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-rose-950/80 border border-rose-500/70 text-rose-200 hover:bg-rose-600 hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
                 </div>
             </div>
             <div id="rubric-grader-split" class="${splitCls}">
                 ${leftPaneHtml}
                 <section class="mars-grader-rubric-pane">
-                    <div id="rubric-grader-right-scroll" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 ${rubricInnerWrapCls}">
+                    <div id="rubric-grader-right-scroll" class="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-2.5 ${rubricInnerWrapCls}">
                         ${rightBodyContentHtml}
                     </div>
                     <div class="p-3 bg-black border-t border-mars-border space-y-2 shrink-0 ${rubricInnerWrapCls}">
-                        <input type="text" id="rubric-grader-feedback" value="${this.escapeAttr(st.feedback || '')}" oninput="ui.onRubricGraderFeedbackInput(this.value)" class="w-full min-h-[36px] bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white rounded outline-none focus:border-mars-cyan" placeholder="Observación breve opcional para la startup (p. ej. Falta detallar sanciones)...">
+                        <input type="text" id="rubric-grader-feedback" value="${this.escapeAttr(st.feedback || '')}" oninput="ui.onRubricGraderFeedbackInput(this.value)" class="w-full min-h-[44px] lg:min-h-[36px] bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white rounded outline-none focus:border-mars-cyan" placeholder="Observación breve opcional para la startup (p. ej. Falta detallar sanciones)...">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <div class="text-[11px] font-mono uppercase text-slate-400" id="rubric-grader-live-sub">${this.escapeHTML(subStr)}</div>
-                                <div class="text-lg font-orbitron font-black text-mars-yellow" id="rubric-grader-live-total">${this.escapeHTML(totalStr)}</div>
+                                <div class="text-lg font-orbitron font-black text-mars-yellow tabular-nums" id="rubric-grader-live-total">${this.escapeHTML(totalStr)}</div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="ui.saveRubricGraderScore(false)" class="min-h-[40px] bg-mars-cyan text-black px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar</button>
-                                <button type="button" onclick="ui.saveRubricGraderScore(true)" class="min-h-[40px] bg-mars-green text-black px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar y Siguiente ▶</button>
+                                <button type="button" onclick="ui.saveRubricGraderScore(false)" class="min-h-[44px] lg:min-h-[36px] bg-mars-cyan text-black px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar</button>
+                                <button type="button" onclick="ui.saveRubricGraderScore(true)" class="min-h-[44px] lg:min-h-[36px] bg-mars-green text-black px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar y Siguiente ▶</button>
                             </div>
                         </div>
                     </div>

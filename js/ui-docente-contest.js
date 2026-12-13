@@ -818,17 +818,17 @@ Object.assign(ui, {
                 </div>`;
         } else {
             bodyContent = `
-                <div class="overflow-x-auto border border-slate-700 rounded mt-4">
-                    <table class="w-full text-left border-collapse text-sm">
-                        <thead class="bg-black text-slate-300 font-mono text-xs uppercase border-b border-slate-700">
+                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-700 rounded mt-4">
+                    <table class="w-full text-left border-separate border-spacing-0 text-sm">
+                        <thead class="bg-black text-slate-300 font-mono text-xs uppercase sticky top-0 z-20">
                             <tr>
-                                <th class="p-3">#</th>
-                                <th class="p-3">Clase</th>
-                                <th class="p-3">Startup Finalista</th>
-                                <th class="p-3 text-right">Altura (mm)</th>
-                                <th class="p-3 text-right">Coste (€v)</th>
-                                <th class="p-3 text-right">Eficiencia E</th>
-                                <th class="p-3 text-center">Vídeo E</th>
+                                <th class="p-3 sticky top-0 bg-black border-b border-slate-700">#</th>
+                                <th class="p-3 sticky top-0 bg-black border-b border-slate-700">Clase</th>
+                                <th class="p-3 sticky top-0 bg-black border-b border-slate-700">Startup Finalista</th>
+                                <th class="p-3 text-right sticky top-0 bg-black border-b border-slate-700 whitespace-nowrap">Altura (mm)</th>
+                                <th class="p-3 text-right sticky top-0 bg-black border-b border-slate-700 whitespace-nowrap">Coste (€v)</th>
+                                <th class="p-3 text-right sticky top-0 bg-black border-b border-slate-700 whitespace-nowrap">Eficiencia E</th>
+                                <th class="p-3 text-center sticky top-0 bg-black border-b border-slate-700 whitespace-nowrap">Vídeo E</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800 bg-slate-950">
@@ -1605,17 +1605,17 @@ Object.assign(ui, {
             <!-- Tabla Oficial de Lanzamientos -->
             <div>
                 <h4 class="text-xs font-mono font-bold text-slate-300 uppercase mb-2.5 tracking-wider">Marcador Oficial en Directo (Eficiencia E = Altura / Coste)</h4>
-                <div class="table-responsive-container border border-slate-800 rounded">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead class="bg-black text-slate-300 font-mono uppercase border-b border-slate-800">
+                <div class="table-responsive-container overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-800 rounded">
+                    <table class="w-full text-left border-separate border-spacing-0 text-xs">
+                        <thead class="bg-black text-slate-300 font-mono uppercase sticky top-0 z-20">
                             <tr>
-                                <th class="p-3">Pos</th>
-                                <th class="p-3">Clase</th>
-                                <th class="p-3">Startup Finalista</th>
-                                <th class="p-3 text-right">Altura (mm)</th>
-                                <th class="p-3 text-right">Coste (€v)</th>
-                                <th class="p-3 text-right">Eficiencia E</th>
-                                <th class="p-3 text-center">Vídeo Cálculo E</th>
+                                <th class="p-3 sticky top-0 bg-black border-b border-slate-800">Pos</th>
+                                <th class="p-3 sticky top-0 bg-black border-b border-slate-800">Clase</th>
+                                <th class="p-3 sticky top-0 bg-black border-b border-slate-800">Startup Finalista</th>
+                                <th class="p-3 text-right sticky top-0 bg-black border-b border-slate-800 whitespace-nowrap">Altura (mm)</th>
+                                <th class="p-3 text-right sticky top-0 bg-black border-b border-slate-800 whitespace-nowrap">Coste (€v)</th>
+                                <th class="p-3 text-right sticky top-0 bg-black border-b border-slate-800 whitespace-nowrap">Eficiencia E</th>
+                                <th class="p-3 text-center sticky top-0 bg-black border-b border-slate-800 whitespace-nowrap">Vídeo Cálculo E</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800 bg-slate-950">

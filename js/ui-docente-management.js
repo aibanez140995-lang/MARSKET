@@ -597,18 +597,18 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Control Financiero, Patrocinios & Sanciones AEE</h3>
                     <span class="text-xs text-slate-300 uppercase sm:hidden">Desliza ➔</span>
                 </div>
-                <div class="overflow-x-auto max-h-[600px] overflow-y-auto w-full pb-1">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-950 z-20 shadow-sm">
+                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain w-full">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase sticky top-0 bg-slate-950 z-20 shadow-sm">
                             <tr>
-                                <th class="py-3 pr-2.5 sm:pr-4 sticky left-0 bg-slate-950 z-30">Empresa</th>
-                                <th class="pr-2.5 sm:pr-4">Bal(€v)</th>
-                                <th class="pr-2.5 sm:pr-4">Gasto(€v)</th>
-                                <th class="pr-2.5 sm:pr-4">Físico(€)</th>
-                                <th class="pr-2.5 sm:pr-4">Patrocinio Fase I</th>
-                                <th class="pr-2.5 sm:pr-4">Radar Misión</th>
-                                <th class="pr-2.5 sm:pr-4">Acción</th>
-                                <th>Sanciones AEE</th>
+                                <th class="py-3 pr-2.5 sm:pr-4 sticky top-0 left-0 bg-slate-950 z-30 border-b border-mars-border">Empresa</th>
+                                <th class="pr-2.5 sm:pr-4 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Bal(€v)</th>
+                                <th class="pr-2.5 sm:pr-4 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Gasto(€v)</th>
+                                <th class="pr-2.5 sm:pr-4 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Físico(€)</th>
+                                <th class="pr-2.5 sm:pr-4 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Patrocinio Fase I</th>
+                                <th class="pr-2.5 sm:pr-4 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Radar Misión</th>
+                                <th class="pr-2.5 sm:pr-4 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Acción</th>
+                                <th class="sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Sanciones AEE</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -847,24 +847,25 @@ Object.assign(ui, {
                     ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (${this.escapeHTML(keychainScopeLabel)})]</button>` : ''}
                 </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="sticky top-0 z-20 bg-mars-card py-2 flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span class="text-xs font-mono text-slate-300 uppercase">Mostrando: <strong class="text-mars-yellow">${this.escapeHTML(keychainScopeLabel)}</strong></span>
                 <input type="search" id="admin-keychain-search" oninput="ui.filterKeychainRows(this.value)" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
             </div>
-            <div class="overflow-x-auto w-full max-h-[580px] overflow-y-auto border border-mars-border/40">
-                <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                    <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-950 z-20 shadow-sm">
+            <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todos los PINs</p>
+            <div class="overflow-x-auto w-full max-h-[65vh] sm:max-h-[580px] overflow-y-auto overscroll-contain border border-mars-border/40">
+                <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                    <thead class="text-slate-300 uppercase sticky top-0 bg-slate-950 z-20 shadow-sm">
                         <tr>
-                            <th class="py-2 pr-3 sticky left-0 bg-slate-950 z-30">Empresa</th>
-                            <th class="pr-2">Clase</th>
-                            <th class="pr-3 text-mars-yellow">Código Empresa</th>
-                            <th class="pr-2">CEO</th>
-                            <th class="pr-2">TEC</th>
-                            <th class="pr-2">FIN</th>
-                            <th class="pr-2">MKT</th>
-                            <th class="pr-2">OP_IA</th>
-                            <th class="pr-3 text-mars-green">AUX (DPTO)</th>
-                            <th>Acción</th>
+                            <th class="py-2 pr-3 sticky top-0 left-0 bg-slate-950 z-30 border-b border-mars-border">Empresa</th>
+                            <th class="pr-2 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Clase</th>
+                            <th class="pr-3 text-mars-yellow sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Código Empresa</th>
+                            <th class="pr-2 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">CEO</th>
+                            <th class="pr-2 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">TEC</th>
+                            <th class="pr-2 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">FIN</th>
+                            <th class="pr-2 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">MKT</th>
+                            <th class="pr-2 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">OP_IA</th>
+                            <th class="pr-3 text-mars-green sticky top-0 bg-slate-950 z-20 border-b border-mars-border">AUX (DPTO)</th>
+                            <th class="sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Acción</th>
                         </tr>
                     </thead>
                     <tbody id="admin-keychain-tbody">
@@ -878,9 +879,9 @@ Object.assign(ui, {
                                 const isRowPinsVisible = Boolean(this.pinsVisible || (this.revealedPinCompanyIds && this.revealedPinCompanyIds[cid]));
                                 return `
                                 <tr data-cid="${this.escapeHTML(cid)}" class="border-b border-mars-border/30 hover:bg-slate-900/50">
-                                    <td class="py-3 font-orbitron text-white font-bold pr-3 sticky left-0 bg-slate-950/95 z-10">
+                                    <td class="py-3 font-orbitron text-white font-bold pr-3 sticky left-0 bg-slate-950 z-10">
                                         <div class="flex flex-col items-start gap-0.5">
-                                            <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[200px] truncate inline-flex items-center" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)}</button>
+                                            <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[135px] sm:max-w-[200px] truncate inline-flex items-center" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)}</button>
                                             ${(co.isTestCompany || co.classGroup === 'TEST') ? (co.unlockAllContracts === true
                                                 ? `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/60 text-amber-300 rounded">🔓 Modo Sandbox Libre</span>`
                                                 : `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan rounded">🎓 Simulación Alumno Real</span>`) : ''}
@@ -1716,28 +1717,28 @@ Object.assign(ui, {
                     No hay startups en el filtro seleccionado.
                 </div>
             ` : `
-            <div class="overflow-x-auto table-responsive-container max-h-[600px] overflow-y-auto border border-slate-800 rounded">
-                <table class="w-full text-left border-collapse text-xs">
-                    <thead class="sticky top-0 bg-slate-900 z-10 border-b border-slate-700 text-[11px] font-mono uppercase text-slate-300">
+            <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
+            <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain border border-slate-800 rounded">
+                <table class="w-full text-left border-separate border-spacing-0 text-xs">
+                    <thead class="sticky top-0 bg-slate-900 z-20 text-[11px] font-mono uppercase text-slate-300">
                         <tr>
-                            <th class="p-2.5 w-12 text-center">#</th>
-                            <th class="p-2.5 sticky left-0 bg-slate-900 z-20">Startup</th>
-                            <th class="p-2.5 text-center">Clase</th>
-                            <th class="p-2.5">Nivel</th>
-                            <th class="p-2.5 text-right">IGE</th>
-                            <th class="p-2.5 text-right">Mejor E</th>
-                            <th class="p-2.5 text-center">Medallas</th>
-                            <th class="p-2.5 text-right">Acciones</th>
+                            <th class="p-2.5 sticky top-0 left-0 bg-slate-900 z-30 border-b border-slate-700"># · Startup</th>
+                            <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Clase</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Nivel</th>
+                            <th class="p-2.5 text-right sticky top-0 bg-slate-900 z-20 border-b border-slate-700">IGE</th>
+                            <th class="p-2.5 text-right sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Mejor E</th>
+                            <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Medallas</th>
+                            <th class="p-2.5 text-right sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Acciones</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800/80">
                         ${rows.map((r, idx) => `
                         <tr onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
-                            <td class="p-2.5 text-center font-mono font-black ${idx === 0 ? 'text-amber-300' : (idx === 1 ? 'text-slate-200' : (idx === 2 ? 'text-amber-600' : 'text-slate-400'))}">${idx + 1}</td>
-                            <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">
-                                <div class="flex items-center gap-2">
+                            <td class="p-2.5 sticky left-0 bg-slate-950 z-10 font-bold text-mars-cyan uppercase whitespace-nowrap max-w-[145px] sm:max-w-[220px]">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="font-mono font-black w-5 shrink-0 text-center ${idx === 0 ? 'text-amber-300' : (idx === 1 ? 'text-slate-200' : (idx === 2 ? 'text-amber-600' : 'text-slate-400'))}">${idx + 1}</span>
                                     ${this.renderCompanyAvatarHtml(r.co, 'w-7 h-7 sm:w-8 sm:h-8')}
-                                    <span>${this.escapeHTML(r.name)}</span>
+                                    <span class="truncate">${this.escapeHTML(r.name)}</span>
                                 </div>
                             </td>
                             <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
@@ -1857,27 +1858,28 @@ Object.assign(ui, {
                         No hay startups en el filtro seleccionado.
                     </div>
                 ` : `
-                <div class="overflow-x-auto table-responsive-container max-h-[600px] overflow-y-auto border border-slate-800 rounded">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead class="sticky top-0 bg-slate-900 z-10 border-b border-slate-700 text-[11px] font-mono uppercase text-slate-300">
+                <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
+                <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain border border-slate-800 rounded">
+                    <table class="w-full text-left border-separate border-spacing-0 text-xs">
+                        <thead class="sticky top-0 bg-slate-900 z-20 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
-                                <th class="p-2.5 sticky left-0 bg-slate-900 z-20">Startup</th>
-                                <th class="p-2.5 text-center">Clase</th>
-                                <th class="p-2.5 text-center">Total</th>
-                                <th class="p-2.5 text-center">Rol</th>
-                                <th class="p-2.5 text-center">Global</th>
-                                <th class="p-2.5 text-center">Exclusivas</th>
-                                <th class="p-2.5 text-center">Secretas</th>
-                                <th class="p-2.5 text-right">Detalle</th>
+                                <th class="p-2.5 sticky top-0 left-0 bg-slate-900 z-30 border-b border-slate-700">Startup</th>
+                                <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Clase</th>
+                                <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Total</th>
+                                <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Rol</th>
+                                <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Global</th>
+                                <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Exclusivas</th>
+                                <th class="p-2.5 text-center sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Secretas</th>
+                                <th class="p-2.5 text-right sticky top-0 bg-slate-900 z-20 border-b border-slate-700">Detalle</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800/80">
                             ${rows.map(r => `
                             <tr onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
-                                <td class="p-2.5 sticky left-0 bg-slate-950/95 font-bold text-mars-cyan uppercase whitespace-nowrap">
-                                <div class="flex items-center gap-2">
+                                <td class="p-2.5 sticky left-0 bg-slate-950 z-10 font-bold text-mars-cyan uppercase whitespace-nowrap max-w-[135px] sm:max-w-[200px]">
+                                <div class="flex items-center gap-2 min-w-0">
                                     ${this.renderCompanyAvatarHtml(r.co, 'w-7 h-7 sm:w-8 sm:h-8')}
-                                    <span>${this.escapeHTML(r.name)}</span>
+                                    <span class="truncate">${this.escapeHTML(r.name)}</span>
                                 </div>
                             </td>
                                 <td class="p-2.5 text-center font-mono text-slate-300">${this.escapeHTML(r.cls)}</td>
@@ -3477,9 +3479,9 @@ Object.assign(ui, {
                 <div class="border border-slate-800 bg-black/40 p-3">
                     <h4 class="text-[11px] font-mono text-mars-cyan uppercase font-bold mb-2">Accesos por Día (Últimos 14 días)</h4>
                     ${daily.length === 0 ? `<p class="text-xs text-slate-400 italic">Todavía no hay accesos registrados con VIP-0000.</p>` : `
-                        <div class="max-h-40 overflow-y-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="text-slate-400 border-b border-slate-800 text-[10px] uppercase"><tr><th class="py-1">Fecha</th><th class="py-1 text-right">Entradas VIP</th></tr></thead>
+                        <div class="max-h-40 overflow-y-auto overscroll-contain">
+                            <table class="w-full text-left text-xs border-separate border-spacing-0">
+                                <thead class="text-slate-400 border-b border-slate-800 text-[10px] uppercase sticky top-0 bg-slate-900 z-10"><tr><th class="py-1 sticky top-0 bg-slate-900">Fecha</th><th class="py-1 text-right sticky top-0 bg-slate-900">Entradas VIP</th></tr></thead>
                                 <tbody>
                                     ${daily.map(row => `<tr class="border-b border-slate-800/50"><td class="py-1.5 font-mono text-slate-200">${this.escapeHTML(row.date)}</td><td class="py-1.5 text-right font-mono font-bold text-mars-cyan">${Number(row.count) || 0}</td></tr>`).join('')}
                                 </tbody>
@@ -3489,7 +3491,7 @@ Object.assign(ui, {
                 <div class="border border-slate-800 bg-black/40 p-3">
                     <h4 class="text-[11px] font-mono text-amber-300 uppercase font-bold mb-2">Últimas Conexiones VIP-0000 (máx. 30)</h4>
                     ${recent.length === 0 ? `<p class="text-xs text-slate-400 italic">Sin conexiones registradas.</p>` : `
-                        <div class="max-h-40 overflow-y-auto flex flex-wrap gap-1.5">
+                        <div class="max-h-40 overflow-y-auto overscroll-contain flex flex-wrap gap-1.5">
                             ${recent.map(ts => {
                                 const lbl = new Date(Number(ts) * 1000).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                                 return `<span class="px-2 py-0.5 bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-200">${this.escapeHTML(lbl)}</span>`;
@@ -3605,16 +3607,16 @@ Object.assign(ui, {
                 </div>
                 <span class="text-[10px] font-mono text-slate-400">Nota: cuenta 1 lectura por artículo y sesión abierta (incluye VIP-0000).</span>
             </div>
-            <div class="overflow-x-auto max-h-[320px] overflow-y-auto border border-slate-800">
-                <table class="w-full text-left text-xs border-collapse">
-                    <thead class="text-slate-300 uppercase border-b border-mars-border bg-slate-900 sticky top-0 z-10">
+            <div class="overflow-x-auto max-h-[320px] overflow-y-auto overscroll-contain border border-slate-800">
+                <table class="w-full text-left text-xs border-separate border-spacing-0">
+                    <thead class="text-slate-300 uppercase bg-slate-900 sticky top-0 z-20">
                         <tr>
-                            <th class="py-2.5 px-3 w-12 text-center whitespace-nowrap">#</th>
-                            <th class="p-2.5">Sección</th>
-                            <th class="p-2.5">Titular</th>
-                            <th class="p-2.5 whitespace-nowrap">Publicada</th>
-                            <th class="p-2.5 whitespace-nowrap">Última lectura</th>
-                            <th class="p-2.5 text-right whitespace-nowrap">Lecturas</th>
+                            <th class="py-2.5 px-3 w-12 text-center whitespace-nowrap sticky top-0 left-0 bg-slate-900 z-30 border-b border-mars-border">#</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Sección</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Titular</th>
+                            <th class="p-2.5 whitespace-nowrap sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Publicada</th>
+                            <th class="p-2.5 whitespace-nowrap sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Última lectura</th>
+                            <th class="p-2.5 text-right whitespace-nowrap sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Lecturas</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -3686,9 +3688,9 @@ Object.assign(ui, {
                     <span class="px-2 py-0.5 bg-orange-950/40 text-orange-400 border border-orange-400/40 font-bold">1–24% (Bajo)</span>
                     <span class="px-2 py-0.5 bg-mars-magenta/10 text-mars-magenta border border-mars-magenta/40 font-bold">0 (Sin accesos)</span>
                 </div>
-                <div class="overflow-x-auto max-h-[420px] overflow-y-auto w-full border border-slate-800/80">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border bg-slate-900 sticky top-0 z-20"><tr><th class="py-2 pr-4 sticky left-0 bg-slate-900 z-30">Startup</th><th class="pr-4 text-center border-r border-mars-border/50">Total</th><th class="text-center px-2">CEO</th><th class="text-center px-2">TEC</th><th class="text-center px-2">FIN</th><th class="text-center px-2">MKT</th><th class="text-center px-2">OP_IA</th><th class="text-center px-2">AUX</th><th class="text-center px-2">PDF</th></tr></thead>
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto overscroll-contain w-full border border-slate-800/80">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase bg-slate-900 sticky top-0 z-20"><tr><th class="py-2 pr-4 sticky top-0 left-0 bg-slate-900 z-30 border-b border-mars-border">Startup</th><th class="pr-4 text-center border-r border-mars-border/50 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Total</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">CEO</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">TEC</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">FIN</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">MKT</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">OP_IA</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">AUX</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">PDF</th></tr></thead>
                         <tbody id="telemetry-matrix-tbody">${matrixRowsHtml}</tbody>
                     </table>
                 </div>
@@ -3773,7 +3775,7 @@ Object.assign(ui, {
                     <div class="mb-3 flex flex-wrap items-center gap-2">
                         <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(r.driveUrl) : encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente HR en Google Drive ↗</span></a>
                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(r.driveUrl) : ''}
-                    </div>` : ''}
+                    </div>` : `<p class="mb-3 text-[11px] font-mono text-slate-400">ℹ️ Aviso enviado sin expediente Drive adjunto.</p>`}
                     <div class="flex justify-between items-center mt-2 border-t border-slate-800 pt-3 flex-wrap gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-bold uppercase ${r.status === 'PENDIENTE' ? 'text-mars-magenta' : 'text-mars-green'}">[ESTADO: ${this.escapeHTML(r.status)}]</span>
@@ -4007,22 +4009,22 @@ Object.assign(ui, {
                 <div class="mb-3">
                     <input type="search" id="admin-catalog-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-catalog-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar en catálogo por ID, nombre o categoría..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
                 </div>
-                <div class="overflow-x-auto max-h-[480px] overflow-y-auto w-full border border-slate-800/80">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-mars-border bg-slate-900 sticky top-0 z-20">
+                <div class="overflow-x-auto max-h-[480px] overflow-y-auto overscroll-contain w-full border border-slate-800/80">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase bg-slate-900 sticky top-0 z-20">
                             <tr>
-                                <th class="py-2 pr-4 sticky left-0 bg-slate-900 z-30">ID</th>
-                                <th class="pr-4">Nombre</th>
-                                <th class="pr-4">Categoría</th>
-                                <th class="pr-4">Unidad / Origen</th>
-                                <th class="pr-4">Precio (€v)</th>
-                                <th>Acciones</th>
+                                <th class="py-2 pr-4 sticky top-0 left-0 bg-slate-900 z-30 border-b border-mars-border">ID</th>
+                                <th class="pr-4 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Nombre</th>
+                                <th class="pr-4 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Categoría</th>
+                                <th class="pr-4 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Unidad / Origen</th>
+                                <th class="pr-4 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Precio (€v)</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="admin-catalog-tbody">
                             ${cat.map((item, idx) => `
                             <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
-                                <td class="py-2 text-slate-300 font-mono pr-4 sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(item.id)}</td>
+                                <td class="py-2 text-slate-300 font-mono pr-4 sticky left-0 bg-slate-950 z-10">${this.escapeHTML(item.id)}</td>
                                 <td class="py-2 font-bold text-white pr-4 uppercase break-words">${this.escapeHTML(item.name)}</td>
                                 <td class="py-2 text-mars-cyan uppercase pr-4">${this.escapeHTML(item.category)}</td>
                                 <td class="py-2 text-slate-300 pr-4">${this.escapeHTML(item.unit || 'Ud')} (${this.escapeHTML(item.origin || '--')})</td>
@@ -5175,10 +5177,10 @@ Object.assign(ui, {
                     <span class="text-lg font-orbitron text-mars-magenta font-black">-${opCosts.net.toFixed(2)} €v</span>
                 </div>
             </div>
-            <div class="max-h-72 overflow-y-auto pr-1 overflow-x-auto max-w-full">
-                <table class="w-full text-left">
-                    <thead class="text-xs text-slate-300 uppercase border-b border-mars-border">
-                        <tr><th class="py-1">Fecha</th><th>Concepto</th><th>Dpto</th><th class="text-right">Importe</th></tr>
+            <div class="max-h-72 overflow-y-auto overscroll-contain pr-1 overflow-x-auto max-w-full">
+                <table class="w-full text-left border-separate border-spacing-0">
+                    <thead class="text-xs text-slate-300 uppercase sticky top-0 bg-slate-950 z-10">
+                        <tr><th class="py-1 sticky top-0 bg-slate-950 border-b border-mars-border">Fecha</th><th class="sticky top-0 bg-slate-950 border-b border-mars-border">Concepto</th><th class="sticky top-0 bg-slate-950 border-b border-mars-border">Dpto</th><th class="text-right sticky top-0 bg-slate-950 border-b border-mars-border">Importe</th></tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
                 </table>
@@ -6096,17 +6098,17 @@ Object.assign(ui, {
                     </div>
                 </div>
                 ${requestsHtml}
-                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
-                    <table class="w-full text-left text-xs font-sans">
-                        <thead class="sticky top-0 z-20 bg-slate-950 text-[11px] font-mono uppercase text-slate-300 border-b border-mars-border">
+                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-800 rounded">
+                    <table class="w-full text-left text-xs font-sans border-separate border-spacing-0">
+                        <thead class="sticky top-0 z-20 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
-                                <th class="p-2.5 sticky left-0 bg-slate-950 z-30">Startup</th>
-                                <th class="p-2.5">Fecha</th>
-                                <th class="p-2.5">Tipo / Artículo</th>
-                                <th class="p-2.5">Motivo / Entregable</th>
-                                <th class="p-2.5">Impacto</th>
-                                <th class="p-2.5">Estado</th>
-                                <th class="p-2.5 text-right">Acción</th>
+                                <th class="p-2.5 sticky top-0 left-0 bg-slate-950 z-30 border-b border-mars-border">Startup</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Fecha</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Tipo / Artículo</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Motivo / Entregable</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Impacto</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Estado</th>
+                                <th class="p-2.5 text-right sticky top-0 bg-slate-950 z-20 border-b border-mars-border">Acción</th>
                             </tr>
                         </thead>
                         <tbody>${tableRowsHtml}</tbody>

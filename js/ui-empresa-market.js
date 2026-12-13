@@ -43,7 +43,7 @@ Object.assign(ui, {
         const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_DOCENTE').length;
         const brentPillMkt = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const stickyMarketBarHtml = co ? `
-        <div class="sm:sticky sm:top-0 z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
+        <div class="sticky top-0 sm:top-[84px] z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
             <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
                 <span class="px-2 py-1 rounded-sm border ${freeBalMkt <= 0 ? 'bg-red-950/70 border-red-500 text-red-300 font-bold' : 'bg-mars-green/10 border-mars-green/40 text-mars-green font-bold'}">
                     Saldo libre: ${freeBalMkt.toFixed(2)} €v

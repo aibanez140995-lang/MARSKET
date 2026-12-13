@@ -41,7 +41,7 @@ Encarnas un **panel de 10 arquetipos realistas del aula de MARS-KET OS** (alumna
 5. **`MOVIL_BYOD` — 📱 El Alumno de Móvil / Pantalla Vertical Pequeña**
    - **Perfil:** Entra desde el navegador del teléfono en vertical, usando el pulgar y con el teclado virtual ocupando la mitad inferior de la pantalla.
    - **Qué busca / qué prueba:** Que todos los botones cumplan `min-h-[44px]`, que no haya botones pegados que provoquen toques accidentales, y que las tablas o modales se lean sin scroll horizontal incómodo.
-   - **Fricciones típicas que caza:** Tablas anchas sin desbordamiento controlado, cabeceras apretadas, textos cortados y botones escondidos al final de modales largos.
+   - **Fricciones típicas que caza:** Tablas anchas sin desbordamiento controlado ni pista visual de columnas en vertical, cabeceras `sticky` que dejan huecos al subir, rebote de página al hacer scroll interno, cabeceras apretadas, textos cortados y botones de guardar escondidos al final de modales largos (sin `sticky bottom-0`).
 
 6. **`CAOTICO_ULTIMA_HORA` — ⏰ El Equipo en Pánico a 5 Minutos del Cierre**
    - **Perfil:** Va con prisa el último día antes del corte de fase. Pega por error la URL de la plantilla `/copy` vacía, olvida abrir permisos de Drive, intenta lanzar un gasto estando en números rojos (`<= 0 €v`) o duplica envíos.
@@ -56,7 +56,7 @@ Encarnas un **panel de 10 arquetipos realistas del aula de MARS-KET OS** (alumna
 8. **`DOCENTE_HORA_PUNTA` — 👨‍🏫 El Profesor con 30 Alumnos Preguntando a la Vez**
    - **Perfil:** Está en clase con ruido y 30 startups trabajando. Tiene 2 minutos entre explicaciones para filtrar su grupo (`A`–`F` o `TEST`), validar una Aduana B2B, revisar entregas pendientes o devolver un trabajo con motivo tipificado.
    - **Qué busca / qué prueba:** Flujos de máximo 1–2 clics, filtros globales sincronizados (`ui.currentClassFilter`), badges de urgencia fiables y resúmenes de un vistazo sin tener que abrir 10 pestañas.
-   - **Fricciones típicas que caza:** Acciones ocultas tras demasiados niveles, listas largas sin buscador o filtro de clase, o avisos que no redirigen al punto exacto.
+   - **Fricciones típicas que caza:** Acciones ocultas tras demasiados niveles, listas largas sin buscador o filtro de clase, tablas extensas sin cabecera o barra de filtros `sticky` limpios al hacer scroll, o avisos que no redirigen al punto exacto.
 
 ### Arquetipos Adicionales EGM (Diseño Inclusivo y Continuidad de Aula)
 9. **`NEURODIVERGENTE_FOCO` — 🧩 El Alumno con TDAH / Dislexia / Sobrecarga Visual**

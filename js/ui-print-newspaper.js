@@ -641,8 +641,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
-            <button type="button" onclick="ui.confirmCreateNewPrintEdition()" class="min-h-[44px] px-5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">Crear Edición</button>
+            <button type="button" onclick="ui.confirmCreateNewPrintEdition()" class="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">Crear Edición</button>
         `;
         this.showModal("📰 Nueva Edición Impresa A3", html, actions);
     },
@@ -844,8 +843,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
-            <button type="button" onclick="ui.savePrintEditionMeta()" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Cabecera</button>
+            <button type="button" onclick="ui.savePrintEditionMeta()" class="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Cabecera</button>
         `;
         this.showModal("✏️ Cabecera de Edición Mensual", html, actions);
     },
@@ -914,8 +912,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
-            <button type="button" onclick="ui.savePrintPageSection(${pageIdx})" class="min-h-[44px] px-5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Sección</button>
+            <button type="button" onclick="ui.savePrintPageSection(${pageIdx})" class="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Sección</button>
         `;
         this.showModal(`✏️ Editar Sección // Página ${page.pageNumber}`, html, actions);
     },
@@ -1695,10 +1692,9 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
             ${ad.companyName ? `<button type="button" onclick="ui.clearPrintAdSlot(${pageIdx})" class="min-h-[44px] px-4 py-2 bg-red-900/70 border border-red-400 text-red-200 hover:bg-red-700 hover:text-white text-xs font-bold uppercase">🗑️ Vaciar Anuncio</button>` : ''}
             <button type="button" onclick="ui.removePrintAdSlot(${pageIdx})" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-red-500/70 text-red-300 hover:bg-red-700 hover:text-white text-xs font-bold uppercase">🚫 Quitar hueco de página</button>
-            <button type="button" onclick="ui.savePrintAdSlot(${pageIdx}, false)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Anuncio</button>
+            <button type="button" onclick="ui.savePrintAdSlot(${pageIdx}, false)" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan font-black text-xs uppercase hover:bg-mars-cyan hover:text-black">💾 Guardar Anuncio</button>
             <button type="button" onclick="ui.savePrintAdSlot(${pageIdx}, true)" class="min-h-[44px] px-4 py-2 bg-mars-green text-black font-black text-xs uppercase hover:bg-white">✅ Guardar y Aprobar Acción DOC_12</button>
         `;
         this.showModal(`📢 Configurar Publicidad // Página ${page.pageNumber}`, html, actions);
@@ -2168,7 +2164,7 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.clearWhoIsWhoStartups()" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-red-500/60 text-red-300 hover:bg-red-600 hover:text-white text-[11px] font-mono font-bold uppercase">☐ Ninguna</button>
                         </div>
                     ` : ''}
-                    <div class="max-h-56 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
+                    <div class="max-h-56 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${companies.length === 0 ? `<p class="text-slate-400 italic p-2">No hay empresas registradas en el estado actual.</p>` : companies.map(c => {
                             const cid = String(c._keyId);
                             const cls = String(c.classGroup || 'A').toUpperCase();
@@ -2196,7 +2192,7 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.toggleWhoIsWhoRealGroup('NONE')" class="min-h-[34px] px-2 py-1 bg-slate-900 border border-red-500/60 text-red-300 hover:bg-red-600 hover:text-white text-[10px] font-mono font-bold uppercase">☐ Ninguna</button>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto border border-slate-700 bg-slate-900/70 p-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 p-2">
                         ${realList.map(r => `
                             <label class="flex items-center gap-2 p-1.5 rounded hover:bg-slate-800/70 cursor-pointer">
                                 <input type="checkbox" onchange="ui.updateWhoIsWhoModalCounts()" data-region="${this.escapeAttr(r.region || 'INTL')}" class="wiw-real-chk w-4 h-4 accent-mars-cyan shrink-0" value="${this.escapeAttr(r.id)}" ${selectedRealSet.has(r.id) ? 'checked' : ''}>
@@ -2209,8 +2205,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
-            <button type="button" onclick="ui.saveWhoIsWhoConfig(${pageIdx})" class="min-h-[44px] px-5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Quién es quién</button>
+            <button type="button" onclick="ui.saveWhoIsWhoConfig(${pageIdx})" class="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Quién es quién</button>
         `;
         this.showModal(`🌍 Configurar «Quién es quién» (Pág. ${page.pageNumber})`, html, actions, 'max-w-3xl');
     },
@@ -2332,8 +2327,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
-            <button type="button" onclick="ui.saveBeyondRocketDirectory(${pageIdx})" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Directorio</button>
+            <button type="button" onclick="ui.saveBeyondRocketDirectory(${pageIdx})" class="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Directorio</button>
         `;
         this.showModal(`🛰️ Editar «Más allá del cohete» (Pág. ${page.pageNumber})`, html, actions);
     },
@@ -2676,7 +2670,7 @@ Object.assign(ui, {
                             </button>
                         `).join('')}
                     </div>
-                    <div class="max-h-60 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
+                    <div class="max-h-60 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${savedNews.length === 0 ? `<p class="text-slate-400 italic p-2">No hay noticias guardadas todavía.</p>` : savedNews.map((n, i) => {
                             const sec = n.section || 'industria';
                             const secObj = articleSections.find(s => s.id === sec);
@@ -2702,7 +2696,7 @@ Object.assign(ui, {
                         <h4 class="text-xs font-mono font-bold text-mars-cyan uppercase">📡 Noticias Reales Aeroespaciales (${wireNews.length})</h4>
                         <button type="button" onclick="ui.fetchWireForPrintPicker(${pageIdx}, ${slotIdx})" class="min-h-[34px] px-2.5 py-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-[10px] font-mono font-bold uppercase">🔄 Actualizar Teletipo</button>
                     </div>
-                    <div class="max-h-52 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
+                    <div class="max-h-52 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${wireNews.length === 0 ? `<p class="text-slate-400 italic p-2">Pulsa «🔄 Actualizar Teletipo» para cargar las noticias reales más recientes.</p>` : wireNews.map((w, i) => `
                             <div class="pt-1.5 first:pt-0 flex items-center justify-between gap-2">
                                 <div class="min-w-0 flex-1">
@@ -2716,8 +2710,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cerrar</button>`;
-        this.showModal(`📰 Elegir Noticia // Página ${page.pageNumber}`, html, actions, 'max-w-3xl');
+        this.showModal(`📰 Elegir Noticia // Página ${page.pageNumber}`, html, '', 'max-w-3xl');
     },
 
     async applyPickedNewsToPrintSlot(pageIdx, slotIdx, kind, idx) {
@@ -2988,6 +2981,7 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.togglePrintPageMode(${pageIdx})" class="px-2 py-1 bg-slate-800 border border-slate-500 text-white hover:bg-[#8B0000] text-[10px] font-mono font-bold uppercase">${isBeyondRocket ? '📰 Noticias' : '🚀 Más allá'}</button>
                 ` : ''}
                 ${showArticleTools ? `<button type="button" onclick="ui.addPrintSlot(${pageIdx})" class="px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">+ Noticia</button>` : ''}
+                ${(showArticleTools && Array.isArray(page.slots) && page.slots.length > 0) ? page.slots.map((_, sIdx) => `<button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="lg:hidden min-h-[44px] px-2.5 py-1 bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase">✏️ N${sIdx + 1}</button>`).join('') : ''}
                 ${page.adSlot ? `
                     <button type="button" onclick="ui.modalConfigurePrintAd(${pageIdx})" class="px-2 py-1 bg-[#8B0000] text-white hover:bg-red-700 text-[10px] font-mono font-bold uppercase">📢 Anuncio</button>
                     <button type="button" onclick="ui.removePrintAdSlot(${pageIdx})" class="px-2 py-1 bg-slate-900 border border-red-500/70 text-red-300 hover:bg-red-700 hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar espacio de anuncio de esta página">− Anuncio</button>
@@ -3453,7 +3447,7 @@ Object.assign(ui, {
 
         const boxBorder = forPrint ? '' : 'border:1px solid #d6d3d1;';
         return `
-        <div data-print-page-box="${pageIdx}" style="width:210mm;min-width:210mm;max-width:210mm;height:296.5mm;min-height:296.5mm;max-height:296.5mm;padding:9mm;box-sizing:border-box;background:#FAF8F5;color:#111111;font-family:${serifFont};display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative;${boxBorder}">
+        <div data-print-page-box="${pageIdx}" class="scroll-mt-36 sm:scroll-mt-40" style="width:210mm;min-width:210mm;max-width:210mm;height:296.5mm;min-height:296.5mm;max-height:296.5mm;padding:9mm;box-sizing:border-box;background:#FAF8F5;color:#111111;font-family:${serifFont};display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative;${boxBorder}">
             <div data-print-page-inner="${pageIdx}" style="flex:1;min-height:0;overflow:hidden;">
                 ${headerHtml}
                 ${mainContentHtml}
@@ -3579,14 +3573,14 @@ Object.assign(ui, {
                 ` : ''}
             </div>
 
-            <div class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <div class="sticky top-0 sm:top-[84px] z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
                 <div class="flex flex-wrap items-center gap-1">
                     <span class="text-[10px] font-mono text-slate-400 uppercase mr-1">Ir a:</span>
-                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[34px] px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
+                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="ui.saveActivePrintEditionDraft()" class="min-h-[34px] px-2.5 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase rounded hover:bg-white">💾 Guardar</button>
-                    <button type="button" onclick="ui.printA3NewspaperPDF()" class="min-h-[34px] px-2.5 py-1 bg-mars-green text-black font-black text-[11px] uppercase rounded hover:bg-white">🖨️ PDF A3</button>
+                    <button type="button" onclick="ui.saveActivePrintEditionDraft()" ${ed.status === 'FINALIZED' ? 'disabled title="Edición Definitiva bloqueada"' : ''} class="min-h-[44px] sm:min-h-[36px] px-3 sm:px-2.5 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase rounded hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">💾 Guardar</button>
+                    <button type="button" onclick="ui.printA3NewspaperPDF()" class="min-h-[44px] sm:min-h-[36px] px-3 sm:px-2.5 py-1 bg-mars-green text-black font-black text-[11px] uppercase rounded hover:bg-white">🖨️ PDF A3</button>
                 </div>
             </div>
 

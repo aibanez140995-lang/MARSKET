@@ -325,17 +325,17 @@ Object.assign(ui, {
             </div>
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-slate-500 text-center">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Bruto</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black text-white">${grossCosts.toFixed(2)} €v</p>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-white whitespace-nowrap tabular-nums">${grossCosts.toFixed(2)} €v</p>
                 <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Compras y suministros</span>
             </div>
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-amber-400 text-center">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Patrocinio</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black text-amber-400">${sponsorAmt > 0 ? `-${sponsorAmt.toFixed(2)} €v` : '0.00 €v'}</p>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-amber-400 whitespace-nowrap tabular-nums">${sponsorAmt > 0 ? `-${sponsorAmt.toFixed(2)} €v` : '0.00 €v'}</p>
                 <span class="text-[10px] text-amber-400/80 block mt-0.5 font-mono leading-tight">${(sponsorAmt > 0 && sponsorTierLabel) ? `${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `[${this.escapeHTML(sponsorTierLabel)}]`} Descuento` : 'Sin patrocinios'}</span>
             </div>
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-mars-cyan text-center">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Neto</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black text-mars-cyan">${netOpCosts.toFixed(2)} €v</p>
+                <p class="text-sm sm:text-xl font-orbitron font-black text-mars-cyan whitespace-nowrap tabular-nums">${netOpCosts.toFixed(2)} €v</p>
                 <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Bruto - Patrocinios</span>
             </div>
         </div>`;
@@ -946,7 +946,7 @@ Object.assign(ui, {
         }
 
         let total = 0;
-        let html = `<div id="cart-modal-items" class="max-h-60 overflow-y-auto mb-4 border-b border-mars-border pb-2 space-y-2 pr-1">`;
+        let html = `<div id="cart-modal-items" class="max-h-60 overflow-y-auto overscroll-contain mb-4 border-b border-mars-border pb-2 space-y-2 pr-1">`;
         co.cart.forEach(item => {
             const sum = item.price * item.qty;
             total += sum;
@@ -1963,7 +1963,7 @@ Object.assign(ui, {
                     <span class="text-mars-magenta">Gastos (-): <strong>-${ledgerTotals.out.toFixed(2)} €v</strong></span>
                     <span class="${ledgerTotals.net >= 0 ? 'text-mars-cyan' : 'text-rose-400'}">Neto filtro: <strong>${ledgerTotals.net >= 0 ? '+' : ''}${ledgerTotals.net.toFixed(2)} €v</strong></span>
                 </div>
-                <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto pr-1">
+                <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto overscroll-contain pr-1">
                     ${visibleLedger.map(entry => {
                         const rowBal = ledgerBalMap.has(entry) ? ledgerBalMap.get(entry) : Number(entry.final || 0);
                         return `
@@ -1979,15 +1979,16 @@ Object.assign(ui, {
                         </div>`;
                     }).join('') || `<p class="text-center py-4 text-slate-300 italic text-xs">No hay movimientos registrados con este filtro.</p>`}
                 </div>
-                <div class="hidden sm:block max-h-80 overflow-x-auto overflow-y-auto pr-1">
-                    <table class="w-full text-left text-xs font-mono whitespace-nowrap min-w-max">
-                        <thead class="text-slate-300 uppercase border-b border-slate-700 sticky top-0 bg-mars-card">
+                <p class="hidden sm:block lg:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
+                <div class="hidden sm:block max-h-80 overflow-x-auto overflow-y-auto overscroll-contain pr-1">
+                    <table class="w-full text-left text-xs font-mono whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="text-slate-300 uppercase sticky top-0 z-10 bg-mars-card">
                             <tr>
-                                <th class="py-2 pr-3">Fecha</th>
-                                <th class="pr-3">Concepto</th>
-                                <th class="pr-3">Dpto</th>
-                                <th class="pr-3 text-right">Importe (+/-)</th>
-                                <th class="text-right">Saldo (€v)</th>
+                                <th class="py-2 pr-3 sticky top-0 bg-mars-card border-b border-slate-700">Fecha</th>
+                                <th class="pr-3 sticky top-0 bg-mars-card border-b border-slate-700">Concepto</th>
+                                <th class="pr-3 sticky top-0 bg-mars-card border-b border-slate-700">Dpto</th>
+                                <th class="pr-3 text-right sticky top-0 bg-mars-card border-b border-slate-700">Importe (+/-)</th>
+                                <th class="text-right sticky top-0 bg-mars-card border-b border-slate-700">Saldo (€v)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -2046,7 +2047,7 @@ Object.assign(ui, {
                 <p class="text-slate-300 font-sans leading-relaxed">
                     Revisa las partidas solicitadas por I+D. Puedes desmarcar partidas no prioritarias para realizar una <strong>aprobación parcial</strong>.
                 </p>
-                <div class="space-y-2 max-h-60 overflow-y-auto">
+                <div class="space-y-2 max-h-60 overflow-y-auto overscroll-contain">
                     ${itemsHtml}
                 </div>
                 <div class="bg-black/60 p-3 border border-slate-800 space-y-1 rounded">

@@ -36,9 +36,9 @@ El proyecto se rige por clases Tailwind compiladas localmente y una paleta estri
 - **Tipografía de Alta Legibilidad**: Títulos técnicos con fuente `font-orbitron` en mayúsculas; cuerpos de texto y datos numéricos en `font-mono` legible con contraste suficiente sobre fondo oscuro.
 
 ### 4. Tablas Docentes de Alta Densidad (30 Startups Simultáneas)
-- **Cabeceras Fijas**: Tablas extensas (Acta de notas, Archivo de entregables Drive, Llavero Maestro) deben tener cabeceras congeladas (`sticky top-0 bg-slate-900 z-10`) y columna de nombre de empresa fija a la izquierda (`sticky left-0 bg-slate-950 z-20`).
-- **Contención de Scroll**: El contenedor de la tabla debe limitar su altura con scroll vertical fluido (`max-h-[600px] overflow-y-auto`) y permitir desplazamiento horizontal sin romper la maquetación general (`overflow-x-auto table-responsive-container`).
-- **Filtros Inmediatos de Aula**: Siempre incluir selectores rápidos por grupo de clase (`ALL`, `Clase A`, `Clase B`..., excluyendo `TEST` a profesores de materia; solo visible para Coordinación).
+- **Cabeceras Fijas y Tope Limpio (`sticky`):** Tablas extensas (Acta de notas, Archivo de entregables Drive, Llavero Maestro, Gamificación) deben tener cabeceras congeladas (`sticky top-0 bg-slate-900 z-10` con fondo sólido) y columna de nombre de empresa fija a la izquierda (`sticky left-0 bg-slate-950 z-20`) con ancho acotado (`max-w-[140px] sm:max-w-[200px] truncate`) para no tapar el resto en móvil. El contenedor con scroll (`overflow-y-auto`) **no debe llevar padding superior (`pt-*` / `p-*`)** ni bloques sueltos encima del `<thead>` que dejen huecos vacíos al hacer scroll.
+- **Contención de Scroll y Pista Horizontal:** El contenedor de la tabla debe limitar su altura con scroll vertical fluido (`max-h-[600px] overflow-y-auto overscroll-contain`), evitar el rebote de página en móvil y permitir desplazamiento horizontal sin romper la maquetación (`overflow-x-auto table-responsive-container`), priorizando columnas clave en móvil o mostrando una pista visual clara cuando haya columnas desplazables.
+- **Filtros Inmediatos de Aula:** Siempre incluir selectores rápidos por grupo de clase (`ALL`, `Clase A`, `Clase B`..., excluyendo `TEST` a profesores de materia; solo visible para Coordinación), manteniendo la barra de filtros o buscador `sticky` en vistas extensas para no obligar a subir hasta arriba.
 
 ### 5. Cero Salto de Pantalla (Cero Cumulative Layout Shift - CLS)
 - **Números Tabulares en Telemetría**: Todos los indicadores dinámicos (reloj del HUD, saldo en €v, estado de sincronización CDMON) deben usar `font-variant-numeric: tabular-nums` para que los números mantengan un ancho fijo y no hagan vibrar los elementos adyacentes al actualizarse.
@@ -46,6 +46,7 @@ El proyecto se rige por clases Tailwind compiladas localmente y una paleta estri
 
 ### 6. Modales, Drawers (Cajones) y Pila de Capas
 - **Pila de Capas Accesible**: Todo modal o cajón lateral/inferior debe registrarse en la pila de capas (`ui.pushLayer`) y permitir el cierre con tecla `Escape` o clic en el fondo oscurecido (`backdrop-blur-sm bg-black/75`).
+- **Cabecera y Acción Fijas en Móvil**: En modales o drawers largos (rúbricas, trámites, carritos, formularios), fijar la cabecera (`sticky top-0 z-10` con fondo sólido) y la barra de acción primaria (`sticky bottom-0 z-10` con fondo sólido) para evitar scroll infinito hasta el botón de guardar/enviar en pantallas pequeñas.
 - **Retorno de Foco**: Al cerrar un modal o drawer, el foco debe regresar de forma natural al elemento que disparó la acción.
 
 ### 7. Patrón Dual de Plantillas Oficiales (Google Docs)
@@ -63,6 +64,7 @@ En cada ciclo de desarrollo, `@ui-ux-designer` debe inspeccionar:
 3. **Responsive / BYOD**: ¿Hay riesgo de desbordamiento horizontal en pantallas estrechas de móvil (360px a 414px)?
 4. **Estados Vacíos (*Empty States*)**: Si una lista no tiene elementos (ej. sin órdenes, sin ensayos, sin incidencias), ¿muestra un mensaje pedagógico guiado o se queda la pantalla muerta?
 5. **Cero CLS**: ¿Algún elemento asíncrono o dinámico produce un desplazamiento brusco en la página?
+6. **Anclaje `sticky` y Scroll Móvil**: ¿Las cabeceras de tablas, filtros y botones primarios de modales largos hacen tope limpio (`sticky`) sin huecos superiores ni fondos transparentes, con `overscroll-contain` y sin cortes horizontales ambiguos en móvil?
 
 ---
 
@@ -70,7 +72,7 @@ En cada ciclo de desarrollo, `@ui-ux-designer` debe inspeccionar:
 
 Cada auditoría de interfaz debe emitir:
 - **[PASS]**: Si cumple el 100% de los mandamientos ergonómicos y estéticos.
-- **[REJECT]**: Si detecta elementos menores de 44px, saltos de CLS, texto ilegible o falta de contención en pantallas móviles, detallando:
+- **[REJECT]**: Si detecta elementos menores de 44px, saltos de CLS, texto ilegible, fallos de anclaje `sticky` (huecos al subir o botones de acción perdidos al final de modales largos) o falta de contención en pantallas móviles, detallando:
   * **Elemento y Archivo**: Componente afectado.
   * **Problema Ergonómico**: Razón por la que perjudica a un alumno o profesor.
   * **Clases Tailwind Exactas de Corrección**: Código listo para que `@builder` lo aplique.

@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.1.14">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.14">
-    <link rel="shortcut icon" href="logo.jpg?v=2.1.14">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.14">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.14">
+    <link rel="manifest" href="manifest.json?v=2.1.15">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.15">
+    <link rel="shortcut icon" href="logo.jpg?v=2.1.15">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.15">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.15">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -31,7 +31,7 @@
     </script>
 
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.1.14">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.1.15">
     <style>
         :root {
             color-scheme: dark;
@@ -41,7 +41,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Corrección (v2.1.14) — CSS Grid nativo */
+        /* Visor Split-Screen de Corrección (v2.1.15) — CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -100,7 +100,7 @@
             background-color: #05070f;
             color: #e2e8f0;
             font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-            overflow-x: hidden;
+            overflow-x: clip;
             padding-top: env(safe-area-inset-top, 0px);
             padding-bottom: env(safe-area-inset-bottom, 0px);
             padding-left: env(safe-area-inset-left, 0px);
@@ -309,9 +309,9 @@
             height: 100dvh;
             min-height: 100vh;
             overflow-y: auto;
-            overflow-x: hidden;
+            overflow-x: clip;
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: center;
             z-index: 50;
             padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
@@ -367,6 +367,8 @@
             z-index: 10;
             width: 100%;
             max-width: 28rem !important; /* 448px standard max-w-md */
+            margin-top: auto;
+            margin-bottom: auto;
             margin-left: auto;
             margin-right: auto;
         }
@@ -389,7 +391,7 @@
         button, [role="button"], [role="tab"], input, select, textarea, a {
             touch-action: manipulation;
         }
-        @media (max-width: 639px) {
+        @media (pointer: coarse), (max-width: 639px) {
             input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
             select,
             textarea {
@@ -579,15 +581,15 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between overflow-x-hidden selection:bg-mars-cyan selection:text-black">
+<body class="min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-mars-cyan selection:text-black">
 
     <!-- CAPA DE ACCESO INMERSIVA / LOGIN SCREEN (v1.1.03) -->
-    <div id="login-screen" class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-mars-bg text-slate-100 transition-opacity duration-200"></div>
+    <div id="login-screen" class="fixed inset-0 z-50 overflow-y-auto overscroll-contain flex items-start justify-center p-3 sm:p-4 bg-mars-bg text-slate-100 transition-opacity duration-200"></div>
 
     <!-- CONTENEDOR PRINCIPAL -->
-    <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden p-2 sm:p-4 flex-grow flex flex-col">
+    <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-clip p-2 sm:px-4 sm:pb-4 sm:pt-0 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v2.1.14: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
+        <!-- HEADER HUD COMPACTO (v2.1.15: 2 FILAS EN DESKTOP, SIN DUPLICADOS) -->
         <header id="hud-header" class="hidden terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
             <!-- Fila 1: Logo, Versión, Saldo, IA, Calma, Zoom y Estado de Nube CDMON -->
             <div class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
@@ -597,7 +599,7 @@
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.14</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.15</span>
                     </div>
                 </div>
                 <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
@@ -613,14 +615,14 @@
                     </button>
                     <span id="hud-cloud-status" role="status" aria-live="polite" class="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span></span>
                     <button type="button" id="hud-btn-mobile-more" onclick="ui.toggleHudMobileMenu()" aria-expanded="false" aria-controls="hud-action-bar" title="Más opciones (Calma, Zoom, Guía, Salir)" class="sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><span>☰</span><span class="text-[11px] font-bold">Menú</span></button>
-                    <button type="button" id="hud-btn-vip-exit" onclick="auth.logout()" title="Cerrar sesión VIP" class="hidden sm:hidden min-h-[44px] px-2.5 py-1 bg-slate-900/90 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white font-mono font-bold text-xs uppercase items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><span>🚪</span><span>Salir</span></button>
+                    <button type="button" id="hud-btn-vip-exit" onclick="auth.logout()" title="Cerrar sesión VIP" class="hidden sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white font-mono font-bold text-xs uppercase items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><span>🚪</span><span>Salir</span></button>
                 </div>
             </div>
 
             <!-- Fila 2: Información de Startup/Puesto + Utilidades Compactas -->
             <div id="hud-tactical-row" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-mars-border/50 mt-2 pt-2 font-mono">
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                    <div id="hud-mini-logo" class="w-7 h-7 hex-clip border border-mars-cyan bg-black overflow-hidden flex items-center justify-center hidden shrink-0" title="Emblema de Startup Activa"></div>
+                    <div id="hud-mini-logo" class="relative w-7 h-7 flex items-center justify-center hidden shrink-0" title="Emblema de Startup Activa"></div>
                     <span id="hud-info" class="text-xs font-bold text-slate-100 truncate min-w-0 uppercase" title="Startup: -- · Puesto: --">Startup: -- · Puesto: --</span>
                     <span id="hud-phase-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-mars-cyan/15 border border-mars-cyan text-mars-cyan whitespace-nowrap shrink-0">FASE I</span>
                     <span id="hud-sandbox-badge" class="hidden font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded whitespace-nowrap shrink-0"></span>
@@ -645,14 +647,14 @@
 
         <!-- NAVEGACIÓN DINÁMICA POR ROL CON PISTA DE SCROLL -->
         <div class="relative mb-3">
-            <nav id="hud-nav" aria-label="Navegación principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-8">
+            <nav id="hud-nav" aria-label="Navegación principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-12">
                 <div id="nav-container" role="tablist" style="visibility: hidden;" class="flex gap-1 min-w-max"></div>
             </nav>
             <button type="button" id="hud-nav-scroll-hint" onclick="document.getElementById('hud-nav')?.scrollBy({left:180,behavior:'smooth'})" aria-label="Ver más pestañas a la derecha" class="hidden absolute right-0 top-0 bottom-0 min-w-[44px] px-2 bg-gradient-to-l from-[#07090E] via-[#07090E]/90 to-transparent text-mars-cyan font-black text-base flex items-center justify-end z-10">›</button>
         </div>
 
         <!-- VIEWPORT PRINCIPAL DINÁMICO -->
-        <main id="viewport" class="w-full min-w-0 overflow-x-hidden flex-grow flex flex-col justify-start"></main>
+        <main id="viewport" class="w-full min-w-0 overflow-x-clip flex-grow flex flex-col justify-start"></main>
 
     </div>
 
@@ -669,7 +671,7 @@
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.14</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.15</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -684,26 +686,26 @@
     </footer>
 
     <!-- MODAL GLOBAL DE OPERACIONES -->
-    <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden animate-in fade-in duration-200">
+    <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" onclick="if(event.target===this) ui.closeModal()" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[65] flex items-center justify-center p-3 hidden animate-in fade-in duration-200">
         <div class="terminal-border bg-mars-card max-w-lg w-full p-4 sm:p-6 border-2 border-mars-cyan glow-cyan max-h-[90dvh] flex flex-col">
             <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 gap-2">
                 <h3 id="modal-title" class="font-orbitron font-black text-sm sm:text-base text-mars-cyan uppercase tracking-wider truncate flex-1">AVISO INSTITUCIONAL</h3>
                 <button type="button" onclick="ui.closeModal()" aria-label="Cerrar modal" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-white font-mono text-base font-bold flex items-center justify-center -mr-2">✕</button>
             </div>
-            <div id="modal-body" class="text-xs sm:text-sm text-slate-200 space-y-3 overflow-y-auto pr-1 flex-grow font-mono leading-relaxed"></div>
+            <div id="modal-body" class="text-xs sm:text-sm text-slate-200 space-y-3 overflow-y-auto overscroll-contain pr-1 flex-grow font-mono leading-relaxed"></div>
             <div id="modal-actions" class="flex gap-2 justify-end mt-4 pt-3 border-t border-mars-border flex-wrap"></div>
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.14) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.15) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
     <!-- MODAL DE BIENVENIDA / ONBOARDING -->
-    <div id="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-3 hidden animate-in fade-in duration-300">
+    <div id="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" onclick="if(event.target===this) ui.closeOnboarding()" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-3 hidden animate-in fade-in duration-300">
         <div class="terminal-border bg-mars-card max-w-xl w-full p-5 sm:p-8 border-2 border-mars-yellow glow-cyan max-h-[90dvh] flex flex-col">
             <h2 id="onboarding-title" class="font-orbitron font-black text-base sm:text-lg text-mars-yellow mb-2 uppercase tracking-widest text-center border-b border-mars-border pb-3">ORDEN GENERAL DE OPERACIONES</h2>
-            <div id="onboarding-body" class="overflow-y-auto pr-2 my-4 space-y-4"></div>
+            <div id="onboarding-body" class="overflow-y-auto overscroll-contain pr-2 my-4 space-y-4"></div>
             <div class="flex items-center justify-between pt-3 border-t border-mars-border flex-wrap gap-3">
                 <label class="mars-checkbox-label text-xs text-slate-300 uppercase cursor-pointer min-h-[44px]">
                     <input type="checkbox" id="skip-onboarding" class="mars-touch-input">
@@ -717,9 +719,9 @@
 
     <!-- OVERLAY DE CONTENCIÓN OFFLINE ESTRICTA (v1.0.19) -->
     <div id="hud-offline-containment" role="alertdialog" aria-modal="true" aria-labelledby="offline-containment-title" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[9999] flex items-center justify-center p-4 hidden">
-        <div class="terminal-border bg-mars-card max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-8 border-2 border-mars-yellow shadow-[0_0_30px_rgba(255,183,3,0.35)] text-center space-y-4">
+        <div class="terminal-border bg-mars-card max-w-lg w-full max-h-[90dvh] overflow-y-auto overscroll-contain p-6 sm:p-8 border-2 border-mars-yellow shadow-[0_0_30px_rgba(255,183,3,0.35)] text-center space-y-4">
             <div class="inline-flex items-center justify-center w-14 h-14 border-2 border-mars-yellow bg-mars-yellow/10 text-mars-yellow font-orbitron font-black text-2xl animate-pulse">⚠️</div>
-            <h2 id="offline-containment-title" class="font-orbitron font-black text-sm sm:text-base text-mars-yellow uppercase tracking-widest leading-snug animate-pulse">
+            <h2 id="offline-containment-title" class="font-orbitron font-black text-sm sm:text-base text-mars-yellow uppercase tracking-widest leading-snug">
                 SIN CONEXIÓN CON EL SERVIDOR // VENTANA PAUSADA TEMPORALMENTE
             </h2>
             <p class="text-xs text-slate-200 font-sans leading-relaxed">
@@ -749,7 +751,7 @@
                 <h3 id="hud-drawer-title" class="font-orbitron font-black text-xs sm:text-sm text-mars-cyan uppercase tracking-wider truncate">INSPECCIÓN TÁCTICA</h3>
                 <button type="button" onclick="ui.closeDrawer()" aria-label="Cerrar panel de inspección" class="min-h-[44px] min-w-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan text-xs font-black px-3 py-1.5 uppercase">✕ CERRAR</button>
             </div>
-            <div id="hud-drawer-body" class="overflow-y-auto pr-1 space-y-3 text-xs font-mono text-slate-200 flex-grow leading-relaxed"></div>
+            <div id="hud-drawer-body" class="overflow-y-auto overscroll-contain pr-1 space-y-3 text-xs font-mono text-slate-200 flex-grow leading-relaxed"></div>
         </div>
     </div>
 
@@ -760,24 +762,24 @@
     <div id="credentials-print-area" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=2.1.14"></script>
-    <script src="js/config.js?v=2.1.14"></script>
-    <script src="js/state.js?v=2.1.14"></script>
-    <script src="js/gamification.js?v=2.1.14"></script>
-    <script src="js/auth.js?v=2.1.14"></script>
-    <script src="js/ui-core.js?v=2.1.14"></script>
-    <script src="js/ui-empresa-core.js?v=2.1.14"></script>
-    <script src="js/ui-orbita.js?v=2.1.14"></script>
-    <script src="js/ui-print-newspaper.js?v=2.1.14"></script>
-    <script src="js/ui-empresa-market.js?v=2.1.14"></script>
-    <script src="js/ui-empresa-tech.js?v=2.1.14"></script>
-    <script src="js/ui-empresa-finance.js?v=2.1.14"></script>
-    <script src="js/ui-empresa-ops.js?v=2.1.14"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=2.1.14"></script>
-    <script src="js/ui-docente-core.js?v=2.1.14"></script>
-    <script src="js/ui-docente-eval.js?v=2.1.14"></script>
-    <script src="js/ui-docente-management.js?v=2.1.14"></script>
-    <script src="js/ui-docente-contest.js?v=2.1.14"></script>
+    <script src="js/lexicon-data.js?v=2.1.15"></script>
+    <script src="js/config.js?v=2.1.15"></script>
+    <script src="js/state.js?v=2.1.15"></script>
+    <script src="js/gamification.js?v=2.1.15"></script>
+    <script src="js/auth.js?v=2.1.15"></script>
+    <script src="js/ui-core.js?v=2.1.15"></script>
+    <script src="js/ui-empresa-core.js?v=2.1.15"></script>
+    <script src="js/ui-orbita.js?v=2.1.15"></script>
+    <script src="js/ui-print-newspaper.js?v=2.1.15"></script>
+    <script src="js/ui-empresa-market.js?v=2.1.15"></script>
+    <script src="js/ui-empresa-tech.js?v=2.1.15"></script>
+    <script src="js/ui-empresa-finance.js?v=2.1.15"></script>
+    <script src="js/ui-empresa-ops.js?v=2.1.15"></script>
+    <script src="js/ui-empresa-gov-brand.js?v=2.1.15"></script>
+    <script src="js/ui-docente-core.js?v=2.1.15"></script>
+    <script src="js/ui-docente-eval.js?v=2.1.15"></script>
+    <script src="js/ui-docente-management.js?v=2.1.15"></script>
+    <script src="js/ui-docente-contest.js?v=2.1.15"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {

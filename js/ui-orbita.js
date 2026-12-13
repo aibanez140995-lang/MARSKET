@@ -400,7 +400,7 @@ Object.assign(ui, {
             const imgSrc = rawImg ? this.getNewsImageSrc(rawImg) : '';
             const fitCls = imgFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover';
             prevEl.innerHTML = `
-                <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto space-y-3">
+                <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto overscroll-contain space-y-3">
                     <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${this.escapeHTML(cat)}</span>
                     <h2 class="font-orbita-serif font-black text-2xl sm:text-3xl leading-tight text-[#111111]">${this.escapeHTML(title)}</h2>
                     ${sub ? `<p class="font-orbita-serif italic text-base text-stone-700 leading-snug border-l-2 border-stone-400 pl-3">${this.escapeHTML(sub)}</p>` : ''}
@@ -938,7 +938,7 @@ Object.assign(ui, {
                             <input type="text" id="snapi-importer-query" value="rocket" placeholder="Ej: SpaceX, Artemis, NASA, ESA..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
                             <button type="button" onclick="ui.loadSnapiImporterList()" class="min-h-[44px] px-4 py-1 bg-cyan-950 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold uppercase hover:bg-cyan-900 shrink-0">Buscar en API</button>
                         </div>
-                        <div id="snapi-importer-results" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                        <div id="snapi-importer-results" class="space-y-1.5 max-h-40 overflow-y-auto overscroll-contain"></div>
                     </div>
                 </details>
 
@@ -1051,7 +1051,7 @@ Object.assign(ui, {
                 <div class="bg-slate-900 border border-slate-700 p-3 space-y-2 rounded">
                     <div class="flex items-center justify-between gap-2">
                         <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen / Portada</label>
-                        <button type="button" onclick="ui.clearOrbitaEditorImage('offnews')" class="px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Quitar foto</button>
+                        <button type="button" onclick="ui.clearOrbitaEditorImage('offnews')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Quitar foto</button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'offnews-img-data', 'offnews-img-preview', 'offnews-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
@@ -1550,8 +1550,8 @@ Object.assign(ui, {
                     <div class="flex items-center justify-between gap-2">
                         <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen</label>
                         <div class="flex items-center gap-3">
-                            ${curPreviewSrc ? `<label class="inline-flex items-center gap-1.5 text-xs text-rose-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="w-4 h-4 accent-rose-500"> Quitar foto</label>` : ''}
-                            <button type="button" onclick="ui.clearOrbitaEditorImage('offnews-edit')" class="px-2 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Limpiar</button>
+                            ${curPreviewSrc ? `<label class="mars-checkbox-label inline-flex items-center gap-1.5 text-xs text-rose-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="mars-touch-input"><span class="mars-checkbox-visual"></span><span>Quitar foto</span></label>` : ''}
+                            <button type="button" onclick="ui.clearOrbitaEditorImage('offnews-edit')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Limpiar</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1700,7 +1700,7 @@ Object.assign(ui, {
                     ` : ''}
                 </div>
             </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
-        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, '', 'max-w-3xl');
+        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto overscroll-contain">${rows}</div>`, '', 'max-w-3xl');
     },
 
     async publishSingleOrbitaDraft(newsId) {
@@ -2199,7 +2199,7 @@ Object.assign(ui, {
 
         return `
             <article class="bg-white border border-stone-300 p-3.5 sm:p-10 max-w-4xl mx-auto shadow-sm">
-                <div class="sticky top-0 z-20 bg-white/95 backdrop-blur-sm flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 border-b border-stone-300 py-2 sm:pb-4 mb-4 sm:mb-6">
+                <div class="sticky top-0 sm:top-[84px] z-20 bg-white -mx-3.5 sm:-mx-10 px-3.5 sm:px-10 -mt-3.5 sm:-mt-10 pt-3 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 border-b border-stone-300 py-2 sm:pb-4 mb-4 sm:mb-6">
                     <button type="button" onclick="ui.closeFullArticleReader()" class="min-h-[44px] px-3 sm:px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors whitespace-nowrap shrink-0">
                         &larr; ${lang === 'EN' ? 'Back' : 'Volver'}
                     </button>
@@ -2611,7 +2611,7 @@ Object.assign(ui, {
                         <h3 class="text-2xl sm:text-3xl font-orbita-serif font-black text-[#111111] mt-0.5">${this.escapeHTML(lang === 'EN' ? meta.titleEn : meta.titleEs)}</h3>
                         <p class="text-xs sm:text-sm font-orbita-serif text-stone-700 mt-1">${this.escapeHTML(lang === 'EN' ? meta.subtitleEn : meta.subtitleEs)}</p>
                     </div>
-                    <div class="w-full sm:w-72">
+                    <div class="w-full sm:w-72 sticky top-[52px] sm:static z-10 bg-[#FAF8F5] py-2 sm:py-0">
                         <input type="search" id="orbita-who-search" value="${this.escapeAttr(this.whoIsWhoSearchQuery || '')}" oninput="ui.whoIsWhoSearchQuery=this.value; ui.filterWhoIsWhoDirectory(this.value)" placeholder="${lang === 'EN' ? '🔍 Search startup, agency or class...' : '🔍 Buscar startup, agencia o clase...'}" class="w-full min-h-[44px] bg-white border border-stone-400 px-3 py-2 text-base sm:text-xs text-[#111111] font-mono outline-none focus:border-[#8B0000]">
                     </div>
                 </div>
@@ -2687,6 +2687,9 @@ Object.assign(ui, {
                                 </article>`;
                             }).join('')}
                         </div>
+                        <p id="orbita-who-empty" class="hidden bg-white border border-stone-300 p-6 text-center text-sm font-orbita-serif text-stone-600 mt-3">
+                            ${lang === 'EN' ? 'No startups or agencies match that search.' : 'No se encontraron startups ni agencias para esa búsqueda.'}
+                        </p>
                     `}
                 </div>
             </section>
@@ -2696,10 +2699,15 @@ Object.assign(ui, {
     filterWhoIsWhoDirectory(query) {
         if (typeof document === 'undefined') return;
         const q = String(query || '').trim().toLowerCase();
+        let visibleCount = 0;
         document.querySelectorAll('[data-who-card]').forEach(card => {
             const hay = String(card.getAttribute('data-who-card') || '');
-            card.style.display = (!q || hay.includes(q)) ? '' : 'none';
+            const show = (!q || hay.includes(q));
+            card.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
         });
+        const emptyEl = document.getElementById('orbita-who-empty');
+        if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
     },
 
     renderNewsSectionArticlesGrid(articles, sectionKey, isCoord, lang) {
@@ -2981,7 +2989,7 @@ Object.assign(ui, {
             const readerHtml = this.renderFullArticleReaderHtml(lang);
             if (readerHtml) {
                 const wrap = document.createElement('div');
-                wrap.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-hidden';
+                wrap.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-clip';
                 wrap.innerHTML = readerHtml;
                 el.appendChild(wrap);
                 return;
@@ -3010,7 +3018,7 @@ Object.assign(ui, {
         const activeMeta = this.getOrbitaSectionMeta(activeTab);
 
         const wrapper = document.createElement('div');
-        wrapper.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-2xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-hidden';
+        wrapper.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-2xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-clip';
         wrapper.innerHTML = `
             ${canModPr && draftsList.length > 0 ? `
                 <div class="bg-amber-100 border-2 border-amber-700 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
@@ -3061,16 +3069,18 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.generateWeeklyOrbitaDraft()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-amber-100 border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 <span>📰 Borrador Semanal</span>
                             </button>
-                            <button type="button" onclick="ui.openPrintEditionStudio()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
+                            <button type="button" onclick="ui.openPrintEditionStudio()" class="col-span-2 sm:col-span-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 ${this.getOrbitaIcon('portada')}
                                 <span>Estudio A3</span>
                             </button>
                         </div>
                     ` : ''}
                 </div>
+            </header>
 
-                <div class="relative border-t border-stone-300 pt-2">
-                    <nav class="relative -mx-3 px-3 pr-7 sm:mx-0 sm:px-0 overflow-x-auto snap-x snap-mandatory" aria-label="Secciones de Órbita">
+            <div class="sticky top-0 sm:top-[84px] z-20 bg-[#FAF8F5] border-b border-stone-300 -mx-3 px-3 sm:-mx-8 sm:px-8 pt-2 pb-1">
+                <div class="relative">
+                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto snap-x snap-mandatory" aria-label="Secciones de Órbita">
                         <div class="flex items-center gap-1.5 min-w-max pb-1">
                             ${sections.map(sec => {
                                 const isActive = activeTab === sec.id;
@@ -3083,9 +3093,9 @@ Object.assign(ui, {
                             }).join('')}
                         </div>
                     </nav>
-                    <span aria-hidden="true" class="sm:hidden pointer-events-none absolute right-0 top-2 bottom-1 w-7 bg-gradient-to-l from-[#FAF8F5] via-[#FAF8F5]/90 to-transparent flex items-center justify-end pr-0.5 text-stone-500 font-mono font-black text-sm">›</span>
+                    <span aria-hidden="true" class="sm:hidden pointer-events-none absolute right-0 top-0 bottom-1 w-7 bg-gradient-to-l from-[#FAF8F5] via-[#FAF8F5]/90 to-transparent flex items-center justify-end pr-0.5 text-stone-500 font-mono font-black text-sm">›</span>
                 </div>
-            </header>
+            </div>
 
             ${contestShowcaseHtml ? `<div class="bg-[#0b1120] text-white p-4 border border-stone-400">${contestShowcaseHtml}</div>` : ''}
 
@@ -3122,7 +3132,12 @@ Object.assign(ui, {
                                     </div>
                                 </div>
                             </article>`;
-                        })() : ''}
+                        })() : `
+                            <div class="bg-white border border-stone-300 p-6 text-center space-y-2">
+                                <p class="font-orbita-serif font-bold text-base text-[#111111]">${lang === 'EN' ? 'No published stories in this edition yet.' : 'No hay artículos publicados todavía en esta edición.'}</p>
+                                <p class="text-xs font-mono text-stone-600">${lang === 'EN' ? 'Explore the sections above or check back soon.' : 'Explora las secciones superiores o vuelve a consultar pronto.'}</p>
+                            </div>
+                        `}
 
                         ${subCovers.length > 0 ? `
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -3194,7 +3209,7 @@ Object.assign(ui, {
                                     ${lang === 'EN' ? 'Órbita editorial ranking' : 'Lecturas destacadas · Esta edición'}
                                 </span>
                             </div>
-                            <div id="orbita-top-reads-list" class="divide-y divide-stone-200">
+                            <div id="orbita-top-reads-list" class="divide-y divide-stone-200 min-h-[300px]">
                                 <p class="text-xs font-mono text-stone-500 py-2">Cargando ranking...</p>
                             </div>
                         </div>
@@ -3228,7 +3243,7 @@ Object.assign(ui, {
                                     </button>
                                 `}
                             </div>
-                            <div id="orbital-wire-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div id="orbital-wire-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[300px]">
                                 <p class="text-xs font-mono text-stone-600 p-2 col-span-full">${lang === 'EN' ? 'Loading wire...' : 'Cargando cables internacionales...'}</p>
                             </div>
                         </div>

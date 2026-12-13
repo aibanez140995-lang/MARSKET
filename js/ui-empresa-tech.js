@@ -453,10 +453,11 @@ Object.assign(ui, {
                         <div class="sm:hidden space-y-2.5">
                             ${flightCardsMobileHtml}
                         </div>
-                        <div class="hidden sm:block overflow-x-auto w-full max-h-60 overflow-y-auto">
-                            <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                                <thead class="text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-mars-card">
-                                    <tr><th class="py-2 pr-3">Fecha</th><th class="pr-3">Fuselaje</th><th class="pr-3">Mix (Sól/Líq)</th><th class="pr-3">Coste (€v)</th><th class="pr-3">H (mm)</th><th class="pr-3 text-mars-yellow">E = H/C</th><th class="pr-3">Vídeo Cálculo E</th><th>Acciones</th></tr>
+                        <p class="hidden sm:block lg:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
+                        <div class="hidden sm:block overflow-x-auto w-full max-h-60 overflow-y-auto overscroll-contain">
+                            <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                                <thead class="text-slate-300 uppercase sticky top-0 z-10 bg-mars-card">
+                                    <tr><th class="py-2 pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fecha</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fuselaje</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Mix (Sól/Líq)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Coste (€v)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">H (mm)</th><th class="pr-3 text-mars-yellow sticky top-0 bg-mars-card border-b border-mars-border">E = H/C</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Vídeo Cálculo E</th><th class="sticky top-0 bg-mars-card border-b border-mars-border">Acciones</th></tr>
                                 </thead>
                                 <tbody>${ftHtml}</tbody>
                             </table>
@@ -874,7 +875,7 @@ Object.assign(ui, {
                 </div>
                 <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-1 text-xs text-red-300 font-mono">
                     <strong>Motivo de Devolución (${isTeacherHojaRet ? 'Claustro FyQ' : 'CEO'}):</strong> ${this.escapeHTML(hojaFyq.returnReason || hojaFyq.returnReasonId || 'Requiere subsanación técnica')}
-                    ${retHojaDriveHref ? `<div class="mt-2"><a href="${retHojaDriveHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded text-[11px] hover:bg-cyan-900/60">📎 Ver Documento con Correcciones ↗</a></div>` : ''}
+                    ${retHojaDriveHref ? `<div class="mt-2"><a href="${retHojaDriveHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-2 bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded text-[11px] hover:bg-cyan-900/60">📎 Ver Documento con Correcciones ↗</a></div>` : ''}
                 </div>
                 <p class="text-xs text-slate-300 font-sans">Corrige las observaciones en el documento de Drive y reenvíalo primero a Operaciones (Taller) para verificar el montaje antes de volver al CEO.</p>
                 <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Actualizar Enlace Drive Hoja de Taller</label>
@@ -997,7 +998,7 @@ Object.assign(ui, {
                             </div>
                         </details>
 
-                        <div id="tech-bom-scroll-list" class="max-h-[460px] overflow-y-auto pr-1">
+                        <div id="tech-bom-scroll-list" class="max-h-[460px] overflow-y-auto overscroll-contain pr-1">
                             ${bomHtml}
                         </div>
                     </div>

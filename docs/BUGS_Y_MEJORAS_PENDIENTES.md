@@ -6,6 +6,27 @@
 
 ---
 
+## Tanda 10 — Completada ✅ (`v2.1.15` · 2026-12-13)
+
+### 🐛 Bugs
+- [x] `[T10-BUG-01]` *(v2.1.15)* **Tabla «Medallas por Empresa» — Cabecera `sticky` no hace tope al subir en móvil:** Corregido `overflow-x-clip` global, `border-separate`, `sticky top-0` en `<th>`, `overscroll-contain` y columna `Startup` acotada con pista horizontal.
+
+### 💡 Mejoras
+- [x] `[T10-MEJ-01]` *(v2.1.15)* **Buzón de HR (`DOC_2`) — Enlace de Google Drive opcional:** Permite enviar el aviso confidencial al Claustro únicamente con departamento y motivo tipificado (`SUBMIT_HR_REPORT`), dejando el enlace a Drive como opcional en cliente y servidor.
+
+### 🎨 Auditoría UI/UX & Aula Real (Sub-bloques 10A, 10B, 10C)
+- [x] **Bloque 10A — `sticky` global, Scroll Móvil y Tablas:**
+  - Fix global `overflow-x-clip` en `body`, `#app-container`, `#viewport` (`index.html`) y *Órbita.* (`ui-orbita.js`), más `overscroll-contain` en modales, drawers y contenedores con scroll.
+  - Saneado de tablas docentes (Medallas por Empresa, Liga IGE fusionando `#` en `Startup`, Acta General, Archivo Drive, Llavero, Catálogo, Telemetría, Contratos, Gala Fase V, etc.) con `border-separate`, `sticky top-0` en `<th>`, `Startup` truncado en móvil y pista horizontal `↔ Desliza`.
+  - Nuevos `sticky`: barra de Carrito/Saldo en *SUPER-MARSKET* en móvil y desktop, `<nav>` y buscador de *Quién es quién* en *Órbita.*, `renderClassRadarBar` y buscadores docentes, y `<thead> sticky` en Historial de Cobros/Pagos (`€v`).
+- [x] **Bloque 10B — Modales, Capas, Login, Vitrina y Estudio A3:**
+  - Registrados `#modal-overlay` (`z-[65]`) y `#onboarding-overlay` en `ui.pushLayer`, cierre por backdrop, prioridad `Escape`/`Tab` (Modal > Drawer), eliminados cierres duplicados y movidos CTAs de `Voto de Calidad` a `#modal-actions`.
+  - Añadido `company-card-medal-btn` a medallas `???`, liberado `#hud-mini-logo` para `🃏`, evitado recorte superior del Login en móvil y sacados botones de edición del Estudio A3 fuera de `transform: scale()` + bloqueo `FINALIZED`.
+- [x] **Bloque 10C — Ergonomía Táctil (`44px` / iPad `16px`), Responsive `360px` y Pulido Visual:**
+  - Subidos controles del Visor Split-Screen, Acta, *Órbita.* y A3 a `min-h-[44px]`; extendido `16px` a `@media (pointer: coarse)`; `grid-cols-2 sm:grid-cols-4` en Entregables con `🔴 Corregir`; `whitespace-nowrap tabular-nums` en `€v`/métricas; reserva CLS en *Órbita.*/Comunicado; eliminado doble `animate-pulse` y añadidos *empty states*.
+
+---
+
 ## Tanda 8 — Auditoría Integral post `v2.1.00` (En curso 🔍)
 
 ### Sub-tanda 8A — Servidor y Estado (Sesión 1 · commit base `0ec67b0`)

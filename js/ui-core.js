@@ -92,7 +92,7 @@ const ui = {
         const pdfUrl = this.getGooglePdfExportUrl(url);
         if (!pdfUrl) return '';
         if (compact) {
-            return `<a href="${this.escapeAttr(pdfUrl)}" target="_blank" rel="noopener noreferrer" title="Descargar copia PDF congelada (no editable por alumnos)" class="min-h-[44px] inline-flex items-center justify-center px-2 py-1 text-[10px] bg-emerald-950/50 text-emerald-300 border border-emerald-500/40 rounded hover:bg-emerald-500 hover:text-black transition-colors font-mono font-bold">⬇️ PDF</a>`;
+            return `<a href="${this.escapeAttr(pdfUrl)}" target="_blank" rel="noopener noreferrer" title="Descargar copia PDF congelada (no editable por alumnos)" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2 py-1 text-[10px] bg-emerald-950/50 text-emerald-300 border border-emerald-500/40 rounded hover:bg-emerald-500 hover:text-black transition-colors font-mono font-bold">⬇️ PDF</a>`;
         }
         return `<a href="${this.escapeAttr(pdfUrl)}" target="_blank" rel="noopener noreferrer" title="Descargar copia PDF congelada (no editable por alumnos)" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs bg-emerald-950/50 text-emerald-300 border border-emerald-500/40 rounded hover:bg-emerald-500 hover:text-black transition-colors font-mono font-bold shrink-0"><span>⬇️ PDF</span></a>`;
     },
@@ -1978,14 +1978,14 @@ const ui = {
                 const isRubricOpen = rubricOverlay && !rubricOverlay.classList.contains('hidden');
 
                 if (e.key === 'Escape') {
-                    if (isDrawerOpen) { e.preventDefault(); this.closeDrawer(); return; }
                     if (isModalOpen) { e.preventDefault(); this.closeModal(); return; }
+                    if (isDrawerOpen) { e.preventDefault(); this.closeDrawer(); return; }
                     if (isOnboardingOpen) { e.preventDefault(); this.closeOnboarding(); return; }
                     if (isRubricOpen && typeof this.closeRubricGrader === 'function') { e.preventDefault(); this.closeRubricGrader(); return; }
                 }
 
                 if (e.key === 'Tab' && (isModalOpen || isOnboardingOpen || isDrawerOpen)) {
-                    const activeOverlay = isDrawerOpen ? drawerOverlay : (isModalOpen ? modalOverlay : onboardingOverlay);
+                    const activeOverlay = isModalOpen ? modalOverlay : (isDrawerOpen ? drawerOverlay : onboardingOverlay);
                     const focusable = Array.from(activeOverlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => el.offsetParent !== null);
                     if (focusable.length > 0) {
                         const first = focusable[0];
@@ -2974,7 +2974,7 @@ const ui = {
                     <button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='eval'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-cyan text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
                         [ 📝 EVALUAR Y RÚBRICAS ]
                     </button>
-                    ${canSeeAduanaOnb ? `<button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='dash'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-yellow text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
+                    ${canSeeAduanaOnb ? `<button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='dash'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-slate-900 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-mars-yellow hover:text-black transition-all text-center">
                         [ 🛃 ADUANA &amp; TRÁMITES ]
                     </button>` : ''}
                     <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('DOCENTE');" class="min-h-[44px] flex-1 bg-slate-800 border border-slate-600 text-white font-bold uppercase text-xs py-2 px-3 tracking-wider hover:bg-slate-700 transition-all text-center">
@@ -3048,7 +3048,11 @@ const ui = {
         
         const elOverlay = document.getElementById('onboarding-overlay');
         if(elOverlay) {
+            const wasHidden = elOverlay.classList.contains('hidden');
             elOverlay.classList.remove('hidden');
+            if (wasHidden && typeof this.pushLayer === 'function') {
+                this.pushLayer('onboarding', (skipHist) => this.closeOnboarding(skipHist));
+            }
             setTimeout(() => {
                 const btn = elOverlay.querySelector('button');
                 if (btn) btn.focus();
@@ -3056,7 +3060,7 @@ const ui = {
         }
     },
 
-    closeOnboarding() {
+    closeOnboarding(skipHistory = false) {
         const elSkip = document.getElementById('skip-onboarding');
         if(elSkip && elSkip.checked) {
             sessionStorage.setItem('hideWelcome', 'true');
@@ -3068,6 +3072,7 @@ const ui = {
         }
         const elOverlay = document.getElementById('onboarding-overlay');
         if(elOverlay) elOverlay.classList.add('hidden');
+        if (typeof this.closeLayer === 'function') this.closeLayer('onboarding', skipHistory);
         if (this._lastFocusedElement && typeof this._lastFocusedElement.focus === 'function') {
             this._lastFocusedElement.focus();
         }
@@ -3162,7 +3167,7 @@ const ui = {
                 ${ann.subtitle ? `<p class="text-amber-300 text-xs font-bold mt-1">${this.escapeHTML(ann.subtitle)}</p>` : ''}
                 ${ann.intro ? `<p class="text-slate-200 text-xs leading-relaxed mt-2.5" style="white-space:pre-line">${this.escapeHTML(ann.intro)}</p>` : ''}
             </div>
-            ${imgSrc ? `<div class="bg-black border border-slate-800 rounded-sm overflow-hidden flex justify-center"><img src="${this.escapeAttr(imgSrc)}" alt="Comunicado Fase ${this.escapeAttr(ann.phase || '')}" class="max-h-52 max-w-full object-contain"></div>` : ''}
+            ${imgSrc ? `<div class="bg-black border border-slate-800 rounded-sm overflow-hidden flex justify-center min-h-[140px] w-full"><img src="${this.escapeAttr(imgSrc)}" alt="Comunicado Fase ${this.escapeAttr(ann.phase || '')}" class="max-h-52 max-w-full object-contain"></div>` : ''}
             ${highlightsHtml ? `<div class="space-y-2">${highlightsHtml}</div>` : ''}
             ${ann.roleTip ? `
             <div class="bg-emerald-950/30 border-2 border-emerald-400/70 p-3.5 rounded-sm">
@@ -3657,7 +3662,7 @@ const ui = {
                 ${history}
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitSuggestion()" class="bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white transition-all min-h-[44px]">Enviar a Coordinación</button>`;
+        const actions = `<button type="button" onclick="ui.submitSuggestion()" class="w-full sm:w-auto bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white transition-all min-h-[44px]">Enviar a Coordinación</button>`;
         this.showModal("Buzón de Coordinación y Soporte", html, actions);
     },
 
@@ -4777,7 +4782,7 @@ const ui = {
                 const hudLogoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
                 if (miniLogo.dataset.src !== hudLogoSrc) {
                     miniLogo.dataset.src = hudLogoSrc;
-                    miniLogo.innerHTML = `<img src="${hudLogoSrc}" alt="Logo startup ${this.escapeHTML(co.name)}" width="36" height="36" onerror="this.onerror=null;this.src='logo.png';" class="w-full h-full ${hasApprovedLogo ? 'object-cover' : 'object-contain p-0.5'}">`;
+                    miniLogo.innerHTML = `<div class="w-full h-full hex-clip border border-mars-cyan bg-black overflow-hidden flex items-center justify-center"><img src="${hudLogoSrc}" alt="Logo startup ${this.escapeHTML(co.name)}" width="36" height="36" onerror="this.onerror=null;this.src='logo.png';" class="w-full h-full ${hasApprovedLogo ? 'object-cover' : 'object-contain p-0.5'}"></div>`;
                 }
                 const canOpenCard = typeof gamification !== 'undefined' && (
                     gamification.isFeatureEnabled('cards', state.data?.config, co, state.user.coId) ||
@@ -5611,7 +5616,7 @@ const ui = {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmCeoReturnDeliverable('${docKey}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>`;
+        const actions = `<button type="button" onclick="ui.confirmCeoReturnDeliverable('${docKey}')" class="w-full sm:w-auto min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>`;
         this.showModal("Supervisión CEO: Devolver para Subsanación", html, actions);
     },
 
@@ -5670,8 +5675,7 @@ const ui = {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700 transition-all">Cancelar</button>
-            <button type="button" onclick="ui.confirmTeacherReturnDeliverable('${this.escapeJsArg(coId)}', '${this.escapeJsArg(docKey)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
+            <button type="button" onclick="ui.confirmTeacherReturnDeliverable('${this.escapeJsArg(coId)}', '${this.escapeJsArg(docKey)}')" class="w-full sm:w-auto min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
         `;
         this.showModal(`Subsanación Docente: ${docName}`, html, actions);
     },
@@ -6000,7 +6004,11 @@ const ui = {
         if(elBody) elBody.innerHTML = body; 
         if(elActions) elActions.innerHTML = actions + `<button type="button" onclick="ui.closeModal()" class="w-full sm:w-auto bg-slate-800 text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-slate-700 transition-all shadow-md border border-slate-600 min-h-[44px]">Cerrar</button>`; 
         if(elOverlay) {
+            const wasHidden = elOverlay.classList.contains('hidden');
             elOverlay.classList.remove('hidden');
+            if (wasHidden && typeof this.pushLayer === 'function') {
+                this.pushLayer('modal', (skipHist) => this.closeModal(skipHist));
+            }
             setTimeout(() => {
                 const bodyField = elBody ? elBody.querySelector('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])') : null;
                 const actionBtn = elActions ? elActions.querySelector('button:not([disabled]), a[href]') : null;
@@ -6012,7 +6020,7 @@ const ui = {
 
     openRgpdModal() {
         const html = `
-            <div class="space-y-4 text-xs text-slate-200 leading-relaxed font-sans max-h-[70vh] overflow-y-auto pr-1">
+            <div class="space-y-4 text-xs text-slate-200 leading-relaxed font-sans pr-1">
                 <!-- 1ª Capa: Resumen Informativo Básico (Art. 13 RGPD / Art. 11 LOPDGDD) -->
                 <div class="p-3.5 bg-slate-900/90 border border-mars-cyan/40 space-y-2 font-mono">
                     <div class="flex items-center gap-2 mb-1">
@@ -6056,7 +6064,7 @@ const ui = {
         this.showModal("Protocolo de Privacidad y Blindaje RGPD (Art. 13 & LOPDGDD)", html, "");
     },
 
-    closeModal() { 
+    closeModal(skipHistory = false) { 
         const medalQueueSnap = this._medalCelebrationQueue;
         const hadMedalQueue = Boolean(medalQueueSnap);
         this._medalCelebrationQueue = null;
@@ -6074,6 +6082,7 @@ const ui = {
         }
         const elOverlay = document.getElementById('modal-overlay');
         if(elOverlay) elOverlay.classList.add('hidden');
+        if (typeof this.closeLayer === 'function') this.closeLayer('modal', skipHistory);
         const modalBox = document.querySelector('#modal-overlay > div');
         if (modalBox) {
             Array.from(modalBox.classList).forEach(cls => {
@@ -6155,11 +6164,11 @@ const ui = {
                     : { color: '#00f0ff' };
                 return `
                 <div style="display:flex;align-items:center;gap:1.6cqw;width:100%;height:18%;">
-                    <span style="width:8.5cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
+                    <span style="width:8.5cqw;font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
                     <div style="flex:1;height:1.9cqw;min-height:4px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
                         <div style="width:${val}%;height:100%;background:${bMeta.color};border-radius:999px;"></div>
                     </div>
-                    <span style="width:5.8cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;color:${bMeta.color};text-align:right;">${val}</span>
+                    <span style="width:5.8cqw;font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;color:${bMeta.color};text-align:right;font-variant-numeric:tabular-nums;">${val}</span>
                 </div>`;
             }).join('');
 
@@ -6171,33 +6180,33 @@ const ui = {
             <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
                 <img src="${this.escapeAttr(bgImg)}" alt="Carta ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
                 <div style="position:absolute;top:10.1%;left:19%;right:19%;height:4.3%;display:flex;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(8px,3.2cqw,13px);letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.2cqw,13px);letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
                 </div>
                 <div style="position:absolute;top:17.6%;left:19%;width:25.8%;height:18.6%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(255,255,255,0.18);">
                     <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
                 </div>
                 <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
-                    <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);font-variant-numeric:tabular-nums;">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
+                    <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
                 <div style="position:absolute;top:39.2%;left:16.5%;right:16.5%;height:4.2%;display:flex;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-size:clamp(7px,2.6cqw,10.5px);font-style:italic;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">«${this.escapeHTML(sloganText)}»</span>
+                    <span style="font-size:clamp(9px,2.6cqw,10.5px);font-style:italic;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">«${this.escapeHTML(sloganText)}»</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#00f0ff;">${this.escapeHTML(bestEStr)}</span>
+                    <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#00f0ff;font-variant-numeric:tabular-nums;">${this.escapeHTML(bestEStr)}</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:51.7%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:monospace;font-size:clamp(6px,2.1cqw,8.5px);text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#fbbf24;">${this.escapeHTML(maxHStr)}</span>
+                    <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#fbbf24;font-variant-numeric:tabular-nums;">${this.escapeHTML(maxHStr)}</span>
                 </div>
                 <div style="position:absolute;top:60.2%;left:17.5%;right:17.5%;height:23.6%;display:flex;flex-direction:column;justify-content:space-between;padding:1% 2%;">
                     ${barsHtml}
                 </div>
                 <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                    <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
+                    <span style="font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
                     <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
-                    <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
+                    <span style="font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
                 </div>
             </div>`;
         }
@@ -6243,7 +6252,7 @@ const ui = {
                 <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
             </div>`;
             }
-            return `<button type="button" onclick="event.stopPropagation(); ui.notify('🔒 Logro secreto: se desbloquea automáticamente al cumplir hitos ocultos durante la misión.', 'info');" title="${hasRadar ? 'Medalla cercana en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};cursor:pointer;">
+            return `<button type="button" onclick="event.stopPropagation(); ui.notify('🔒 Logro secreto: se desbloquea automáticamente al cumplir hitos ocultos durante la misión.', 'info');" title="${hasRadar ? 'Medalla cercana en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" class="company-card-medal-btn" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};cursor:pointer;">
                 <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
             </button>`;
         }).join('');
@@ -6257,7 +6266,7 @@ const ui = {
             </div>
             <div style="position:absolute;top:22.2%;left:16.5%;right:16.5%;height:54.8%;display:flex;flex-direction:column;padding:1.5%;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5%;">
-                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(7px,2.7cqw,10.5px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
+                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
                     <span style="font-family:monospace;font-size:clamp(6px,2.4cqw,9.5px);color:#94a3b8;">🔒 Privado</span>
                 </div>
                 ${showSoonVitrina ? `
@@ -6416,8 +6425,8 @@ const ui = {
             <div class="slot">${backHtml}</div>
         </div>
         <div class="toolbar">
-            <button onclick="window.print()" style="padding:10px 20px;font-weight:800;cursor:pointer;background:#00f0ff;color:#000;border:none;border-radius:6px;">🖨️ Imprimir / Guardar PDF</button>
-            <button onclick="window.close()" style="padding:10px 16px;font-weight:700;cursor:pointer;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;">Cerrar</button>
+            <button onclick="window.print()" style="min-height:44px;min-width:44px;padding:10px 20px;font-weight:800;cursor:pointer;background:#00f0ff;color:#000;border:none;border-radius:6px;">🖨️ Imprimir / Guardar PDF</button>
+            <button onclick="window.close()" style="min-height:44px;min-width:44px;padding:10px 16px;font-weight:700;cursor:pointer;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;">Cerrar</button>
         </div>
         </body></html>`);
         w.document.close();

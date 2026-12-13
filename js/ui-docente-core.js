@@ -250,7 +250,7 @@ Object.assign(ui, {
         }).join('');
 
         return `
-        <div class="mb-3 bg-slate-950 border border-slate-800/90 rounded p-2.5 shadow-sm">
+        <div class="sticky top-0 sm:top-[84px] z-30 mb-3 bg-slate-950/95 backdrop-blur-sm border border-slate-800/90 rounded p-2.5 shadow-sm">
             <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
                 <div class="flex items-center gap-2 text-xs font-mono">
                     <span>📡</span>
@@ -805,15 +805,15 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300">Entregables supervisados y elevados por el CEO al equipo docente de Física y Química.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-64 border border-slate-800">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0">
+            <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border border-slate-800">
+                <table class="w-full text-left border-separate border-spacing-0">
+                    <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>
-                            <th class="p-2.5 border-b border-slate-700">Startup</th>
-                            <th class="p-2.5 border-b border-slate-700">Hito FYQ</th>
-                            <th class="p-2.5 border-b border-slate-700">Fecha</th>
-                            <th class="p-2.5 border-b border-slate-700">Estado Pipeline</th>
-                            <th class="p-2.5 border-b border-slate-700">Acción</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Hito FYQ</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Fecha</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Estado Pipeline</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Acción</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -906,15 +906,15 @@ Object.assign(ui, {
             ${count === 0 ? `
                 <p class="text-xs text-slate-400 font-mono">No hay Notas de Prensa (DOC_15) pendientes de revisión en el filtro actual.</p>
             ` : `
-                <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800/80">
-                    <table class="w-full text-left border-collapse">
+                <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border border-slate-800/80">
+                    <table class="w-full text-left border-separate border-spacing-0">
                         <thead class="sticky top-0 bg-slate-950 z-10">
-                            <tr class="border-b border-slate-700 text-[10px] font-mono text-slate-400 uppercase">
-                                <th class="p-2.5">Empresa</th>
-                                <th class="p-2.5">Fase</th>
-                                <th class="p-2.5">Fecha</th>
-                                <th class="p-2.5">Documento Drive</th>
-                                <th class="p-2.5">Acciones</th>
+                            <tr class="text-[10px] font-mono text-slate-400 uppercase">
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Empresa</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fase</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fecha</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Documento Drive</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>${rows}</tbody>
@@ -927,15 +927,15 @@ Object.assign(ui, {
                     <span>📂 Histórico de Notas de Prensa Revisadas / Publicadas (${resolvedCount})</span>
                     <span class="text-mars-cyan shrink-0">▼ Ver histórico</span>
                 </summary>
-                <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-800">
-                    <table class="w-full text-left border-collapse">
+                <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border-t border-slate-800">
+                    <table class="w-full text-left border-separate border-spacing-0">
                         <thead class="sticky top-0 bg-slate-950 z-10">
-                            <tr class="border-b border-slate-700 text-[10px] font-mono text-slate-400 uppercase">
-                                <th class="p-2.5">Empresa</th>
-                                <th class="p-2.5">Fase</th>
-                                <th class="p-2.5">Estado</th>
-                                <th class="p-2.5">Fecha</th>
-                                <th class="p-2.5">Documento DOC_15</th>
+                            <tr class="text-[10px] font-mono text-slate-400 uppercase">
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Empresa</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fase</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Estado</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fecha</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Documento DOC_15</th>
                             </tr>
                         </thead>
                         <tbody>${resolvedRows}</tbody>
@@ -1030,16 +1030,16 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300">Al aprobar parte con 6 pt (base). Usa 4 / 6 / 8 / 10 para valorar o redacta la noticia en Órbita.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-72 border border-slate-800">
-                <table class="w-full text-left border-collapse">
+            <div class="overflow-x-auto max-h-72 overflow-y-auto overscroll-contain border border-slate-800">
+                <table class="w-full text-left border-separate border-spacing-0">
                     <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>
-                            <th class="p-2.5 border-b border-slate-700">Startup</th>
-                            <th class="p-2.5 border-b border-slate-700">Paquete</th>
-                            <th class="p-2.5 border-b border-slate-700">Acción Publicitaria</th>
-                            <th class="p-2.5 border-b border-slate-700">Aprobación CEO</th>
-                            <th class="p-2.5 border-b border-slate-700">Estado, Nota y Órbita</th>
-                            <th class="p-2.5 border-b border-slate-700">Enlace Drive</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Paquete</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Acción Publicitaria</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Aprobación CEO</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Estado, Nota y Órbita</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Enlace Drive</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1422,10 +1422,10 @@ Object.assign(ui, {
                     <span>📂 Histórico de Licencias AESA Resueltas (${resolvedCos.length})</span>
                     <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                 </summary>
-                <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
-                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                        <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
-                            <tr><th class="p-2.5 sticky left-0 bg-slate-950 z-30">Empresa</th><th class="p-2.5">Estado</th><th class="p-2.5">Fecha</th><th class="p-2.5">Solicitud DOC_14</th><th class="p-2.5 text-right">Certificado</th></tr>
+                <div class="overflow-x-auto max-h-72 overflow-y-auto overscroll-contain border-t border-slate-800">
+                    <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                        <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
+                            <tr><th class="p-2.5 sticky top-0 left-0 bg-slate-950 z-30 border-b border-slate-800">Empresa</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Estado</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Fecha</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Solicitud DOC_14</th><th class="p-2.5 text-right sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Certificado</th></tr>
                         </thead>
                         <tbody>
                             ${resolvedCos.map(cid => {
