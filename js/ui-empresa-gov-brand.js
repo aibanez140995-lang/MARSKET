@@ -63,7 +63,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = isAuxActive
-            ? `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-white px-6 py-2.5 text-xs font-black uppercase hover:bg-slate-700 transition-colors">Entendido</button>`
+            ? ''
             : `<button type="button" onclick="ui.submitAuxRole()" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">Solicitar Alta a Coordinación</button>`;
         this.showModal("Gestión de Socio Auxiliar", html, actions);
     },

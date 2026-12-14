@@ -553,7 +553,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las asignaturas</p>
-                <div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[320px] overflow-y-auto overscroll-contain w-full">
+                <div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[320px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 bg-slate-900 z-20">
                             <tr>
@@ -670,7 +670,7 @@ Object.assign(ui, {
                 </div>
                 ${this.renderClassSnapshotBar(null)}
                 <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
-                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[560px] overflow-y-auto overscroll-contain w-full">
+                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[560px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 bg-slate-900 z-20">
                             <tr>
@@ -1104,7 +1104,7 @@ Object.assign(ui, {
                             </div>
                         </div>
                         
-                        <div class="lg:col-span-1 bg-black/40 border border-slate-800 p-4 h-fit sticky top-20">
+                        <div class="lg:col-span-1 bg-black/40 border border-slate-800 p-4 h-fit sticky sticky-below-hud-gap">
                             ${evidenceHtml}
                         </div>
                     </div>
@@ -1830,7 +1830,7 @@ Object.assign(ui, {
             </div>
             ${cols.length === 0
                 ? `<p class="text-xs text-slate-300 py-4">Esta asignatura es de evaluación directa en aula (sin enlaces Drive). Cambia a «📝 Calificar» para puntuar.</p>`
-                : `<div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[300px] overflow-y-auto overscroll-contain w-full">
+                : `<div class="overflow-x-auto max-h-[calc(100vh-240px)] min-h-[300px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 bg-slate-900 z-20">
                             <tr>
@@ -2176,7 +2176,6 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700 transition-all">Cancelar</button>
             <button type="button" onclick="ui.confirmTeacherReturnPressRelease('${this.escapeJsArg(coId)}', '${this.escapeJsArg(phaseKey)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500 transition-all">Devolver Nota de Prensa</button>
         `;
         this.showModal("Devolver Nota de Prensa (DOC_15)", bodyHtml, actions);
@@ -2459,7 +2458,11 @@ Object.assign(ui, {
 
             <!-- Tabla de Contratos con Cabecera Fija -->
             <div class="terminal-border bg-mars-card border-t-2 border-t-slate-700 overflow-hidden">
-                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain">
+                <div class="px-3 py-1.5 bg-slate-950/80 border-b border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-400">
+                    <span>Contratos asignados (${contractRows.length})</span>
+                    <span class="xl:hidden text-mars-cyan/90">↔ Desliza horizontalmente para ver el dictamen</span>
+                </div>
+                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="bg-slate-950 text-slate-300 uppercase font-mono sticky top-0 z-20">
                             <tr>
@@ -2516,7 +2519,7 @@ Object.assign(ui, {
                                                 </div>
                                             ` : `<span class="text-slate-600">--</span>`}
                                         </td>
-                                        <td class="p-3 align-top">
+                                        <td class="p-3 pr-4 align-top">
                                             ${isSigned ? (
                                                 c.status === 'CUMPLIDO'
                                                     ? `<div class="flex flex-col gap-1 items-start"><span class="px-2 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 font-mono text-xs font-bold rounded-sm">✅ CUMPLIDO${(c.settledBy === 'AUTO_ENGINE' || c.autoSettled) ? ' · 🤖 Auto' : ''}</span>${c.settlementNote ? `<span class="text-[10px] text-slate-400 max-w-[210px] whitespace-normal leading-tight">${this.escapeHTML(c.settlementNote)}</span>` : ''}</div>`
@@ -3490,7 +3493,7 @@ Object.assign(ui, {
             </div>
             ${rows.length === 0
                 ? `<p class="text-xs text-slate-400 font-mono">No hay ensayos con vídeo o mediciones trigonométricas pendientes en la clase seleccionada.</p>`
-                : `<div class="overflow-x-auto max-h-72 overflow-y-auto overscroll-contain border border-slate-800">
+                : `<div class="overflow-x-auto max-h-72 overflow-y-auto border border-slate-800">
                     <table class="w-full text-left border-separate border-spacing-0 whitespace-nowrap">
                         <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                             <tr>
@@ -3791,18 +3794,14 @@ Object.assign(ui, {
                     ${options.map(opt => `<option value="${this.escapeHTML(opt)}">${this.escapeHTML(opt)}</option>`).join('')}
                 </select>
             </div>
-
-            <div class="flex gap-3 pt-2">
-                <button type="button" onclick="ui.closeModal()" class="flex-1 min-h-[44px] bg-slate-800 text-slate-300 hover:text-white font-bold text-xs uppercase transition-colors">
-                    Cancelar
-                </button>
-                <button type="button" onclick="ui.confirmSettleContract('${this.escapeJsArg(coId)}', '${this.escapeJsArg(phase)}', ${isCompleted})" class="flex-1 min-h-[44px] ${isCompleted ? 'bg-emerald-500 text-black hover:bg-white' : 'bg-rose-600 text-white hover:bg-white hover:text-rose-600'} font-black text-xs uppercase font-orbitron transition-all shadow-md">
-                    ${isCompleted ? 'Aprobar y Abonar (+€v)' : 'Registrar Penalización (-€v)'}
-                </button>
-            </div>
         </div>`;
 
-        this.showModal(`AUDITORÍA DOCENTE • CONTRATOS COMERCIALES FASE ${phase}`, body, "");
+        const actions = `
+            <button type="button" onclick="ui.confirmSettleContract('${this.escapeJsArg(coId)}', '${this.escapeJsArg(phase)}', ${isCompleted})" class="min-h-[44px] ${isCompleted ? 'bg-emerald-500 text-black hover:bg-white' : 'bg-rose-600 text-white hover:bg-white hover:text-rose-600'} font-black px-5 py-2 text-xs uppercase font-orbitron transition-all shadow-md">
+                ${isCompleted ? 'Aprobar y Abonar (+€v)' : 'Registrar Penalización (-€v)'}
+            </button>
+        `;
+        this.showModal(`AUDITORÍA DOCENTE • CONTRATOS COMERCIALES FASE ${phase}`, body, actions);
     },
 
     setContractsSearch(val) {

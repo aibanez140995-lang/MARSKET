@@ -3573,7 +3573,7 @@ Object.assign(ui, {
                 ` : ''}
             </div>
 
-            <div class="sticky top-0 sm:top-[84px] z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <div class="sticky sticky-below-hud z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
                 <div class="flex flex-wrap items-center gap-1">
                     <span class="text-[10px] font-mono text-slate-400 uppercase mr-1">Ir a:</span>
                     ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}

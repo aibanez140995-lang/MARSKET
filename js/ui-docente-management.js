@@ -597,7 +597,7 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Control Financiero, Patrocinios & Sanciones AEE</h3>
                     <span class="text-xs text-slate-300 uppercase sm:hidden">Desliza ➔</span>
                 </div>
-                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain w-full">
+                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 bg-slate-950 z-20 shadow-sm">
                             <tr>
@@ -852,7 +852,7 @@ Object.assign(ui, {
                 <input type="search" id="admin-keychain-search" oninput="ui.filterKeychainRows(this.value)" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
             </div>
             <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todos los PINs</p>
-            <div class="overflow-x-auto w-full max-h-[65vh] sm:max-h-[580px] overflow-y-auto overscroll-contain border border-mars-border/40">
+            <div class="overflow-x-auto w-full max-h-[65vh] sm:max-h-[580px] overflow-y-auto border border-mars-border/40">
                 <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                     <thead class="text-slate-300 uppercase sticky top-0 bg-slate-950 z-20 shadow-sm">
                         <tr>
@@ -1366,7 +1366,7 @@ Object.assign(ui, {
             </div>
         `;
 
-        this.showModal("🗂️ ASIGNAR FASE AL ENTREGABLE", content, `<button type="button" onclick="ui.closeModal();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar</button>`);
+        this.showModal("🗂️ ASIGNAR FASE AL ENTREGABLE", content, "");
     },
 
     async setDeliverablePhase(docKey, newPhase) {
@@ -1718,7 +1718,7 @@ Object.assign(ui, {
                 </div>
             ` : `
             <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
-            <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain border border-slate-800 rounded">
+            <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto border border-slate-800 rounded">
                 <table class="w-full text-left border-separate border-spacing-0 text-xs">
                     <thead class="sticky top-0 bg-slate-900 z-20 text-[11px] font-mono uppercase text-slate-300">
                         <tr>
@@ -1859,7 +1859,7 @@ Object.assign(ui, {
                     </div>
                 ` : `
                 <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
-                <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto overscroll-contain border border-slate-800 rounded">
+                <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto border border-slate-800 rounded">
                     <table class="w-full text-left border-separate border-spacing-0 text-xs">
                         <thead class="sticky top-0 bg-slate-900 z-20 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
@@ -3479,7 +3479,7 @@ Object.assign(ui, {
                 <div class="border border-slate-800 bg-black/40 p-3">
                     <h4 class="text-[11px] font-mono text-mars-cyan uppercase font-bold mb-2">Accesos por Día (Últimos 14 días)</h4>
                     ${daily.length === 0 ? `<p class="text-xs text-slate-400 italic">Todavía no hay accesos registrados con VIP-0000.</p>` : `
-                        <div class="max-h-40 overflow-y-auto overscroll-contain">
+                        <div class="max-h-40 overflow-y-auto">
                             <table class="w-full text-left text-xs border-separate border-spacing-0">
                                 <thead class="text-slate-400 border-b border-slate-800 text-[10px] uppercase sticky top-0 bg-slate-900 z-10"><tr><th class="py-1 sticky top-0 bg-slate-900">Fecha</th><th class="py-1 text-right sticky top-0 bg-slate-900">Entradas VIP</th></tr></thead>
                                 <tbody>
@@ -3491,7 +3491,7 @@ Object.assign(ui, {
                 <div class="border border-slate-800 bg-black/40 p-3">
                     <h4 class="text-[11px] font-mono text-amber-300 uppercase font-bold mb-2">Últimas Conexiones VIP-0000 (máx. 30)</h4>
                     ${recent.length === 0 ? `<p class="text-xs text-slate-400 italic">Sin conexiones registradas.</p>` : `
-                        <div class="max-h-40 overflow-y-auto overscroll-contain flex flex-wrap gap-1.5">
+                        <div class="max-h-40 overflow-y-auto flex flex-wrap gap-1.5">
                             ${recent.map(ts => {
                                 const lbl = new Date(Number(ts) * 1000).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                                 return `<span class="px-2 py-0.5 bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-200">${this.escapeHTML(lbl)}</span>`;
@@ -3607,7 +3607,7 @@ Object.assign(ui, {
                 </div>
                 <span class="text-[10px] font-mono text-slate-400">Nota: cuenta 1 lectura por artículo y sesión abierta (incluye VIP-0000).</span>
             </div>
-            <div class="overflow-x-auto max-h-[320px] overflow-y-auto overscroll-contain border border-slate-800">
+            <div class="overflow-x-auto max-h-[320px] overflow-y-auto border border-slate-800">
                 <table class="w-full text-left text-xs border-separate border-spacing-0">
                     <thead class="text-slate-300 uppercase bg-slate-900 sticky top-0 z-20">
                         <tr>
@@ -3688,7 +3688,7 @@ Object.assign(ui, {
                     <span class="px-2 py-0.5 bg-orange-950/40 text-orange-400 border border-orange-400/40 font-bold">1–24% (Bajo)</span>
                     <span class="px-2 py-0.5 bg-mars-magenta/10 text-mars-magenta border border-mars-magenta/40 font-bold">0 (Sin accesos)</span>
                 </div>
-                <div class="overflow-x-auto max-h-[420px] overflow-y-auto overscroll-contain w-full border border-slate-800/80">
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto w-full border border-slate-800/80">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase bg-slate-900 sticky top-0 z-20"><tr><th class="py-2 pr-4 sticky top-0 left-0 bg-slate-900 z-30 border-b border-mars-border">Startup</th><th class="pr-4 text-center border-r border-mars-border/50 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">Total</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">CEO</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">TEC</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">FIN</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">MKT</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">OP_IA</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">AUX</th><th class="text-center px-2 sticky top-0 bg-slate-900 z-20 border-b border-mars-border">PDF</th></tr></thead>
                         <tbody id="telemetry-matrix-tbody">${matrixRowsHtml}</tbody>
@@ -4009,7 +4009,7 @@ Object.assign(ui, {
                 <div class="mb-3">
                     <input type="search" id="admin-catalog-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-catalog-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar en catálogo por ID, nombre o categoría..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
                 </div>
-                <div class="overflow-x-auto max-h-[480px] overflow-y-auto overscroll-contain w-full border border-slate-800/80">
+                <div class="overflow-x-auto max-h-[480px] overflow-y-auto w-full border border-slate-800/80">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase bg-slate-900 sticky top-0 z-20">
                             <tr>
@@ -4337,7 +4337,6 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cancelar</button>
             <button type="button" onclick="ui.saveCatalogItemImage('${this.escapeJsArg(item.id)}')" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Imagen</button>
         `;
         this.showModal(`🖼️ Imagen de Componente // ${this.escapeHTML(item.name)}`, html, actions);
@@ -4409,7 +4408,6 @@ Object.assign(ui, {
             </div>`;
 
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 border border-slate-700 text-slate-400 hover:text-white uppercase font-bold text-xs transition-colors">Cancelar</button>
             <button type="button" onclick="ui.confirmDenySpecialItem('${this.escapeJsArg(pid)}')" class="min-h-[44px] px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-black uppercase text-xs transition-colors shadow-[0_0_10px_rgba(239,68,68,0.4)] border border-red-500">[ ❌ Confirmar Denegación y Notificar al Técnico ]</button>
         `;
 
@@ -4947,7 +4945,6 @@ Object.assign(ui, {
             </div>
         </div>`;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase">Cerrar</button>
             <button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">📄 Exportar PDF Empresa</button>
         `;
         this.showModal(`Auditoría Conexiones: ${this.escapeHTML(co.name)}`, html, actions);
@@ -5096,7 +5093,6 @@ Object.assign(ui, {
                 </div>
             </div>`;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700">Cancelar</button>
             <button type="button" onclick="ui.confirmDenyB2B('${this.escapeJsArg(contractId)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500">Confirmar Rechazo y Reembolsar</button>`;
         this.showModal("Rechazar Traspaso B2B", html, actions);
     },
@@ -5239,7 +5235,7 @@ Object.assign(ui, {
                 </table>
             </div>
         `;
-        this.showModal(`Auditoría de Compras Físicas: ${this.escapeHTML(co.name)}`, html, `<button type="button" onclick="ui.closeModal();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar</button>`);
+        this.showModal(`Auditoría de Compras Físicas: ${this.escapeHTML(co.name)}`, html, "");
     },
 
     getRealCostsStudyData() {
@@ -5654,7 +5650,6 @@ Object.assign(ui, {
                 </div>
             </div>`;
         const actions = `
-            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-200 px-4 py-2 text-xs font-bold uppercase hover:bg-slate-700">Cancelar</button>
             <button type="button" onclick="ui.confirmDenyNameChange('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500">Confirmar Denegación</button>`;
         this.showModal("Denegar Denominación Social", html, actions);
     },
@@ -6098,7 +6093,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 ${requestsHtml}
-                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-800 rounded">
+                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
                     <table class="w-full text-left text-xs font-sans border-separate border-spacing-0">
                         <thead class="sticky top-0 z-20 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
                             <tr>

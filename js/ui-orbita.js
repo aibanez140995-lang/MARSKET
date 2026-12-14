@@ -157,8 +157,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-white hover:bg-white hover:text-black px-6 py-2 text-xs font-bold uppercase transition-all">Cerrar Visor</button>`;
-        this.showModal("Visor de Fotografía // Órbita.", html, actions);
+        this.showModal("Visor de Fotografía // Órbita.", html, "");
     },
 
     isNewsCoordinator() {
@@ -400,7 +399,7 @@ Object.assign(ui, {
             const imgSrc = rawImg ? this.getNewsImageSrc(rawImg) : '';
             const fitCls = imgFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover';
             prevEl.innerHTML = `
-                <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto overscroll-contain space-y-3">
+                <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto space-y-3">
                     <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${this.escapeHTML(cat)}</span>
                     <h2 class="font-orbita-serif font-black text-2xl sm:text-3xl leading-tight text-[#111111]">${this.escapeHTML(title)}</h2>
                     ${sub ? `<p class="font-orbita-serif italic text-base text-stone-700 leading-snug border-l-2 border-stone-400 pl-3">${this.escapeHTML(sub)}</p>` : ''}
@@ -938,7 +937,7 @@ Object.assign(ui, {
                             <input type="text" id="snapi-importer-query" value="rocket" placeholder="Ej: SpaceX, Artemis, NASA, ESA..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
                             <button type="button" onclick="ui.loadSnapiImporterList()" class="min-h-[44px] px-4 py-1 bg-cyan-950 border border-cyan-500/50 text-cyan-300 text-[11px] font-bold uppercase hover:bg-cyan-900 shrink-0">Buscar en API</button>
                         </div>
-                        <div id="snapi-importer-results" class="space-y-1.5 max-h-40 overflow-y-auto overscroll-contain"></div>
+                        <div id="snapi-importer-results" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
                     </div>
                 </details>
 
@@ -2199,7 +2198,7 @@ Object.assign(ui, {
 
         return `
             <article class="bg-white border border-stone-300 p-3.5 sm:p-10 max-w-4xl mx-auto shadow-sm">
-                <div class="sticky top-0 sm:top-[84px] z-20 bg-white -mx-3.5 sm:-mx-10 px-3.5 sm:px-10 -mt-3.5 sm:-mt-10 pt-3 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 border-b border-stone-300 py-2 sm:pb-4 mb-4 sm:mb-6">
+                <div class="sticky sticky-below-hud z-20 bg-white -mx-3.5 sm:-mx-10 px-3.5 sm:px-10 -mt-3.5 sm:-mt-10 pt-3 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 border-b border-stone-300 py-2 sm:pb-4 mb-4 sm:mb-6">
                     <button type="button" onclick="ui.closeFullArticleReader()" class="min-h-[44px] px-3 sm:px-4 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase transition-colors whitespace-nowrap shrink-0">
                         &larr; ${lang === 'EN' ? 'Back' : 'Volver'}
                     </button>
@@ -3078,10 +3077,10 @@ Object.assign(ui, {
                 </div>
             </header>
 
-            <div class="sticky top-0 sm:top-[84px] z-20 bg-[#FAF8F5] border-b border-stone-300 -mx-3 px-3 sm:-mx-8 sm:px-8 pt-2 pb-1">
+            <div class="sticky sticky-below-hud z-20 bg-[#FAF8F5] border-b border-stone-300 -mx-3 px-3 sm:-mx-8 sm:px-8 pt-2 pb-1">
                 <div class="relative">
-                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto snap-x snap-mandatory" aria-label="Secciones de Órbita">
-                        <div class="flex items-center gap-1.5 min-w-max pb-1">
+                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto sm:overflow-visible scrollbar-hide snap-x snap-mandatory" aria-label="Secciones de Órbita">
+                        <div class="flex items-center gap-1.5 min-w-max sm:min-w-0 sm:flex-wrap pb-1">
                             ${sections.map(sec => {
                                 const isActive = activeTab === sec.id;
                                 const label = lang === 'EN' ? sec.shortLabelEn : sec.shortLabelEs;

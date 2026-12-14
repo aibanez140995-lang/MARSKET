@@ -2747,7 +2747,7 @@ Object.assign(ui, {
                 <span>📜 Histórico de Montaje del Cohete (${hist.length} ${hist.length === 1 ? 'iteración' : 'iteraciones'} I+D ⇄ Taller)</span>
                 <span class="text-slate-400 shrink-0">▼ Ver</span>
             </summary>
-            <div class="mt-2 space-y-2 max-h-64 overflow-y-auto overscroll-contain pr-1">
+            <div class="mt-2 space-y-2 max-h-64 overflow-y-auto pr-1">
                 ${rows}
             </div>
         </details>`;
@@ -4326,7 +4326,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
                     </div>
                 </div>
-                <div class="overflow-x-auto max-h-[60vh] overflow-y-auto overscroll-contain border border-slate-800 rounded">
+                <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">
                     <table class="w-full text-left border-separate border-spacing-0 text-xs">
                         <thead class="sticky top-0 bg-slate-950 text-slate-300 font-mono uppercase text-[10px] border-b border-slate-700 z-10">
                             <tr>

@@ -223,7 +223,7 @@ Object.assign(ui, {
                 <span>✅ Ver historial de recepciones completadas en taller (${executedOrders.length})</span>
                 <span class="text-mars-cyan shrink-0">▼ Ver</span>
             </summary>
-            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto overscroll-contain pr-1">
+            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto pr-1">
                 ${executedOrders.map(o => {
                     const pieces = (o.items || []).map(it => `${this.escapeHTML(it.name)} ×${Number(it.qty) || 1}`).join(', ');
                     return `
@@ -1114,7 +1114,6 @@ Object.assign(ui, {
                 </div>
             </div>`;
             const actions = `
-                <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-slate-200 text-xs font-bold uppercase rounded">Cancelar</button>
                 <button type="button" onclick="ui.confirmInvalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(promptId)}', ${phaseCtx ? `'${this.escapeJsArg(phaseCtx)}'` : 'null'})" class="min-h-[44px] px-4 py-2 bg-rose-600 text-white hover:bg-rose-500 text-xs font-black uppercase rounded">🚫 Sí, Anular Ficha</button>
             `;
             return this.showModal('🚫 Anular Ficha de Bitácora IA', body, actions);

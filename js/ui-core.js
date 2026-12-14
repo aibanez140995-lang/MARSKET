@@ -4964,6 +4964,32 @@ const ui = {
                 sandboxBadgeEl.innerText = '';
             }
         }
+        this.syncHudStickyOffset();
+    },
+
+    syncHudStickyOffset() {
+        if (typeof document === 'undefined') return;
+        const hud = document.getElementById('hud-header');
+        const root = document.documentElement;
+        if (!root || !root.style || typeof root.style.setProperty !== 'function') return;
+        const isHidden = !hud || (hud.classList && typeof hud.classList.contains === 'function' && hud.classList.contains('hidden'));
+        if (isHidden) {
+            root.style.setProperty('--hud-h', '0px');
+            return;
+        }
+        const rectH = typeof hud.getBoundingClientRect === 'function' ? (hud.getBoundingClientRect()?.height || 0) : 0;
+        const h = Math.ceil(rectH || hud.offsetHeight || 0);
+        root.style.setProperty('--hud-h', `${Math.max(0, h)}px`);
+        if (typeof ResizeObserver !== 'undefined' && !this._hudResizeObserver && typeof hud === 'object') {
+            try {
+                this._hudResizeObserver = new ResizeObserver(() => this.syncHudStickyOffset());
+                this._hudResizeObserver.observe(hud);
+            } catch (e) {}
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !this._hudResizeBound) {
+            this._hudResizeBound = true;
+            window.addEventListener('resize', () => this.syncHudStickyOffset(), { passive: true });
+        }
     },
     
     render() {
@@ -5107,6 +5133,7 @@ const ui = {
         }
         this.updateHUD();
         this.updateNavScrollHint();
+        this.syncHudStickyOffset();
 
         if (activeId) {
             const restoredEl = document.getElementById(activeId);
@@ -6002,7 +6029,9 @@ const ui = {
         
         if(elTitle) elTitle.innerText = title; 
         if(elBody) elBody.innerHTML = body; 
-        if(elActions) elActions.innerHTML = actions + `<button type="button" onclick="ui.closeModal()" class="w-full sm:w-auto bg-slate-800 text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-slate-700 transition-all shadow-md border border-slate-600 min-h-[44px]">Cerrar</button>`; 
+        const actionsStr = String(actions || '');
+        const hasPureCloseBtn = /onclick=["']\s*ui\.closeModal\(\s*\)\s*;?\s*["']/i.test(actionsStr);
+        if(elActions) elActions.innerHTML = actionsStr + (hasPureCloseBtn ? '' : `<button type="button" onclick="ui.closeModal()" class="w-full sm:w-auto bg-slate-800 text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-slate-700 transition-all shadow-md border border-slate-600 min-h-[44px]">Cerrar</button>`); 
         if(elOverlay) {
             const wasHidden = elOverlay.classList.contains('hidden');
             elOverlay.classList.remove('hidden');

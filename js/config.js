@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.16) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.17) ---
 
-const APP_VERSION = "2.1.16";
+const APP_VERSION = "2.1.17";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.17",
+      date: "2026-12-14",
+      title: "Scroll fluido en tablas, cabeceras ajustadas, Órbita. y Consulta Rápida",
+      highlights: [
+        { type: "TABLAS Y SCROLL", text: "Al llegar arriba o abajo en cualquier tabla o lista (Liga Aeroespacial, Medallas, Acta, Contratos, Finanzas o Taller), la página sigue subiendo o bajando con naturalidad manteniendo fijos los títulos de las columnas." },
+        { type: "ÓRBITA. Y BARRAS FIJAS", text: "Las barras superiores de Órbita., el Filtro de Clases docente, SUPER-MARSKET y el Estudio A3 se ajustan exactamente a la altura real de la cabecera sin dejar huecos ni tapar pestañas, y las secciones de Órbita. ya no muestran barra horizontal gris en ordenador." },
+        { type: "VENTANAS Y CONSULTA RÁPIDA", text: "Mejorada la Consulta Rápida de Startup con más ancho, buscador fijo y un solo scroll, y eliminados los botones de Cerrar o Cancelar duplicados en todas las ventanas emergentes." }
+      ]
+    },
     {
       version: "2.1.16",
       date: "2026-12-14",

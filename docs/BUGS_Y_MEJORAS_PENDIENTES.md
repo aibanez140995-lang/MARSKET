@@ -6,6 +6,16 @@
 
 ---
 
+## Tanda 11 — Completada ✅ (`v2.1.17` · 2026-12-14)
+
+### 🐛 Bugs Resueltos
+- [x] `[T11-BUG-01]` *(v2.1.17)* **Scroll atrapado al tope de tablas con `sticky`:** Eliminado `overscroll-contain` de los ~33 contenedores de tablas y listas en página (docente, alumnos y *Órbita.*), manteniendo `sticky top-0` en cabeceras y conservando `overscroll-contain` solo en modales, drawers, login y visor split-screen.
+- [x] `[T11-BUG-02]` *(v2.1.17)* **Barra `<nav>` de *Órbita.* flotando a `84px` y scrollbar horizontal en escritorio:** Añadida variable dinámica `--hud-h` (`syncHudStickyOffset()` + `.sticky-below-hud`) y `sm:flex-wrap` + `scrollbar-hide` en `<nav>` de *Órbita.*.
+- [x] `[T11-BUG-03]` *(v2.1.17)* **Modal «Consulta Rápida de Startup» y doble `Cerrar` en modales:** Ampliado a `max-w-2xl`, buscador `sticky top-0`, eliminado el scroll anidado, `whitespace-nowrap` en `Clase X`/`Saldo` y limpieza de 13 botones `Cerrar`/`Cancelar`/`Entendido` duplicados + guardia defensiva en `showModal`.
+- [x] `[T11-BUG-04]` *(v2.1.17)* **Radar `FILTRO DE CLASES` pisando pestañas en Contratos y texto cortado en `ESTADO`:** Sustituido `sm:top-[84px]`/`top-20` por `.sticky-below-hud` / `.sticky-below-hud-gap` en los 6 puntos de la app, añadida pista `↔ Desliza` y holgura `pr-4` en `ESTADO` de Contratos.
+
+---
+
 ## Tanda 10 — Completada ✅ (`v2.1.15` · 2026-12-13)
 
 ### 🐛 Bugs

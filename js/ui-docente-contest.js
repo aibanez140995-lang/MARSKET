@@ -818,7 +818,7 @@ Object.assign(ui, {
                 </div>`;
         } else {
             bodyContent = `
-                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-700 rounded mt-4">
+                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-700 rounded mt-4">
                     <table class="w-full text-left border-separate border-spacing-0 text-sm">
                         <thead class="bg-black text-slate-300 font-mono text-xs uppercase sticky top-0 z-20">
                             <tr>
@@ -1605,7 +1605,7 @@ Object.assign(ui, {
             <!-- Tabla Oficial de Lanzamientos -->
             <div>
                 <h4 class="text-xs font-mono font-bold text-slate-300 uppercase mb-2.5 tracking-wider">Marcador Oficial en Directo (Eficiencia E = Altura / Coste)</h4>
-                <div class="table-responsive-container overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-800 rounded">
+                <div class="table-responsive-container overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
                     <table class="w-full text-left border-separate border-spacing-0 text-xs">
                         <thead class="bg-black text-slate-300 font-mono uppercase sticky top-0 z-20">
                             <tr>

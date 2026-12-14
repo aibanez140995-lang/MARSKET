@@ -1963,7 +1963,7 @@ Object.assign(ui, {
                     <span class="text-mars-magenta">Gastos (-): <strong>-${ledgerTotals.out.toFixed(2)} €v</strong></span>
                     <span class="${ledgerTotals.net >= 0 ? 'text-mars-cyan' : 'text-rose-400'}">Neto filtro: <strong>${ledgerTotals.net >= 0 ? '+' : ''}${ledgerTotals.net.toFixed(2)} €v</strong></span>
                 </div>
-                <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto overscroll-contain pr-1">
+                <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto pr-1">
                     ${visibleLedger.map(entry => {
                         const rowBal = ledgerBalMap.has(entry) ? ledgerBalMap.get(entry) : Number(entry.final || 0);
                         return `
@@ -1980,7 +1980,7 @@ Object.assign(ui, {
                     }).join('') || `<p class="text-center py-4 text-slate-300 italic text-xs">No hay movimientos registrados con este filtro.</p>`}
                 </div>
                 <p class="hidden sm:block lg:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
-                <div class="hidden sm:block max-h-80 overflow-x-auto overflow-y-auto overscroll-contain pr-1">
+                <div class="hidden sm:block max-h-80 overflow-x-auto overflow-y-auto pr-1">
                     <table class="w-full text-left text-xs font-mono whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 z-10 bg-mars-card">
                             <tr>
@@ -2047,7 +2047,7 @@ Object.assign(ui, {
                 <p class="text-slate-300 font-sans leading-relaxed">
                     Revisa las partidas solicitadas por I+D. Puedes desmarcar partidas no prioritarias para realizar una <strong>aprobación parcial</strong>.
                 </p>
-                <div class="space-y-2 max-h-60 overflow-y-auto overscroll-contain">
+                <div class="space-y-2 max-h-60 overflow-y-auto">
                     ${itemsHtml}
                 </div>
                 <div class="bg-black/60 p-3 border border-slate-800 space-y-1 rounded">

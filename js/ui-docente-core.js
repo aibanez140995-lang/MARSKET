@@ -250,7 +250,7 @@ Object.assign(ui, {
         }).join('');
 
         return `
-        <div class="sticky top-0 sm:top-[84px] z-30 mb-3 bg-slate-950/95 backdrop-blur-sm border border-slate-800/90 rounded p-2.5 shadow-sm">
+        <div class="sticky sticky-below-hud z-30 mb-3 bg-slate-950/95 backdrop-blur-sm border border-slate-800/90 rounded p-2.5 shadow-sm">
             <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
                 <div class="flex items-center gap-2 text-xs font-mono">
                     <span>📡</span>
@@ -259,7 +259,7 @@ Object.assign(ui, {
                 </div>
                 ${(isCoord || isFyq || isMat || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
             </div>
-            <div class="flex overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap gap-1.5">
+            <div class="flex overflow-x-auto scrollbar-hide pb-1 sm:pb-0 sm:flex-wrap gap-1.5">
                 ${pillsHtml}
             </div>
         </div>`;
@@ -333,10 +333,10 @@ Object.assign(ui, {
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-orbitron font-bold text-xs text-white uppercase">${this.escapeHTML(co.name || cid)}</span>
-                        <span class="text-[10px] font-mono px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-mars-cyan rounded">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
-                        <span class="text-[10px] font-mono text-slate-400">${this.escapeHTML(coCode)}</span>
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-mars-cyan rounded whitespace-nowrap">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                        <span class="text-[10px] font-mono text-slate-400 whitespace-nowrap">${this.escapeHTML(coCode)}</span>
                     </div>
-                    <span class="text-[11px] font-mono ${bal <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
+                    <span class="text-[11px] font-mono whitespace-nowrap ${bal <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">📝 Evaluar</button>
@@ -349,13 +349,15 @@ Object.assign(ui, {
         const bodyHtml = `
         <div class="space-y-3">
             <p class="text-xs text-slate-300 font-sans">Salta directamente a la evaluación, evidencias IA o carta de cualquier startup sin perder tiempo buscando en tablas.</p>
-            <input type="search" id="teacher-quick-lookup-input" oninput="ui.filterQuickCompanyLookup(this.value)" placeholder="🔍 Nombre, clase (A-F) o código..." class="min-h-[44px] w-full bg-black border border-mars-cyan/60 px-3 py-2 text-sm text-white font-mono outline-none focus:border-mars-cyan rounded">
-            <div id="teacher-quick-lookup-list" class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+            <div class="sticky top-0 z-10 bg-mars-card/95 backdrop-blur-sm pb-2 pt-0.5">
+                <input type="search" id="teacher-quick-lookup-input" oninput="ui.filterQuickCompanyLookup(this.value)" placeholder="🔍 Nombre, clase (A-F) o código..." class="min-h-[44px] w-full bg-black border border-mars-cyan/60 px-3 py-2 text-sm text-white font-mono outline-none focus:border-mars-cyan rounded">
+            </div>
+            <div id="teacher-quick-lookup-list" class="space-y-2 pr-1">
                 ${rowsHtml}
             </div>
         </div>`;
 
-        this.showModal('🔍 Consulta Rápida de Startup', bodyHtml, `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 text-white text-xs font-bold uppercase rounded">Cerrar</button>`);
+        this.showModal('🔍 Consulta Rápida de Startup', bodyHtml, '', 'max-w-2xl');
         setTimeout(() => {
             const inp = document.getElementById('teacher-quick-lookup-input');
             if (inp) inp.focus();
@@ -805,7 +807,7 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300">Entregables supervisados y elevados por el CEO al equipo docente de Física y Química.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border border-slate-800">
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800">
                 <table class="w-full text-left border-separate border-spacing-0">
                     <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>
@@ -906,7 +908,7 @@ Object.assign(ui, {
             ${count === 0 ? `
                 <p class="text-xs text-slate-400 font-mono">No hay Notas de Prensa (DOC_15) pendientes de revisión en el filtro actual.</p>
             ` : `
-                <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border border-slate-800/80">
+                <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800/80">
                     <table class="w-full text-left border-separate border-spacing-0">
                         <thead class="sticky top-0 bg-slate-950 z-10">
                             <tr class="text-[10px] font-mono text-slate-400 uppercase">
@@ -927,7 +929,7 @@ Object.assign(ui, {
                     <span>📂 Histórico de Notas de Prensa Revisadas / Publicadas (${resolvedCount})</span>
                     <span class="text-mars-cyan shrink-0">▼ Ver histórico</span>
                 </summary>
-                <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border-t border-slate-800">
+                <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-800">
                     <table class="w-full text-left border-separate border-spacing-0">
                         <thead class="sticky top-0 bg-slate-950 z-10">
                             <tr class="text-[10px] font-mono text-slate-400 uppercase">
@@ -1030,7 +1032,7 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300">Al aprobar parte con 6 pt (base). Usa 4 / 6 / 8 / 10 para valorar o redacta la noticia en Órbita.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-72 overflow-y-auto overscroll-contain border border-slate-800">
+            <div class="overflow-x-auto max-h-72 overflow-y-auto border border-slate-800">
                 <table class="w-full text-left border-separate border-spacing-0">
                     <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>
@@ -1329,7 +1331,6 @@ Object.assign(ui, {
         `;
         const actions = `
             <button onclick="ui.verifyAndConfirmFactoryReset()" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase tracking-widest hover:bg-white hover:text-black transition-all border border-red-500">[ PROCEDER AL RESET ]</button>
-            <button onclick="ui.closeModal()" class="min-h-[44px] bg-slate-800 text-slate-300 font-bold px-4 py-2 text-xs uppercase hover:bg-slate-700 transition-all">Cancelar</button>
         `;
         this.showModal("CONFIRMACIÓN DE RESET PRE-LANZAMIENTO", html, actions);
         setTimeout(() => document.getElementById('factory-reset-key')?.focus(), 50);
@@ -1422,7 +1423,7 @@ Object.assign(ui, {
                     <span>📂 Histórico de Licencias AESA Resueltas (${resolvedCos.length})</span>
                     <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                 </summary>
-                <div class="overflow-x-auto max-h-72 overflow-y-auto overscroll-contain border-t border-slate-800">
+                <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
                             <tr><th class="p-2.5 sticky top-0 left-0 bg-slate-950 z-30 border-b border-slate-800">Empresa</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Estado</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Fecha</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Solicitud DOC_14</th><th class="p-2.5 text-right sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Certificado</th></tr>
