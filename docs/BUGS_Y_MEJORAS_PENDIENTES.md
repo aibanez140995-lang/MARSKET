@@ -6,6 +6,12 @@
 
 ---
 
+## Hotfix `v2.1.18` — Completado ✅ (2026-12-14)
+- [x] **Regeneración accidental a `CO_-1010` en Llavero Maestro (`api/index.php:6604-6614`):** Exigido `$clientHasValidVault` y `authUpdatedAt >` estricto en `POST /api/state` para que nunca se borre `authVault` del servidor al guardar desde Coordinación.
+- [x] **Barras `sticky` flotando al hacer scroll (`js/ui-core.js:4980-5008`):** `syncHudStickyOffset()` mide la altura visible superior del HUD (`rect.bottom` acotado a `[0, rect.height]`) y actualiza `--hud-h` en `scroll` (`rAF` + `passive: true`).
+
+---
+
 ## Tanda 11 — Completada ✅ (`v2.1.17` · 2026-12-14)
 
 ### 🐛 Bugs Resueltos

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.17
+// Versión: v2.1.18
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -1505,7 +1505,12 @@ function reconcileCompanyFromStateToCompanyState(
     // 6. Credenciales, roles (AUXILIAR), clase, unlockAllContracts y contractWindowOverrides
     $sAuthTs = (int)($sCo['authUpdatedAt'] ?? 0);
     $cAuthTs = (int)($co['authUpdatedAt'] ?? 0);
-    if ($sAuthTs >= $cAuthTs) {
+    if ($sAuthTs >= $cAuthTs || (empty($co['authVault']['code']) && !empty($sCo['authVault']['code']))) {
+        if (!empty($sCo['authVault']['code']) || !empty($sCo['authVault']['roles'])) {
+            $co['authVault'] = $sCo['authVault'];
+        }
+        if (!empty($sCo['accessCode'])) $co['accessCode'] = $sCo['accessCode'];
+        if (array_key_exists('authUpdatedAt', $sCo)) $co['authUpdatedAt'] = $sCo['authUpdatedAt'];
         if (array_key_exists('roles', $sCo)) $co['roles'] = $sCo['roles'];
         if (array_key_exists('auxRoleDept', $sCo)) $co['auxRoleDept'] = $sCo['auxRoleDept'];
         else unset($co['auxRoleDept']);
@@ -5497,6 +5502,7 @@ try {
                         if ($stuEffRole === 'OPERACIONES') $stuEffRole = 'OPERACIONES_IA';
 
                         foreach ([
+                            'authVault', 'roles', 'accessCode', 'authUpdatedAt',
                             'grades', 'sanctions', 'unlockAllContracts', 'initialBalance',
                             'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contractWindowOverrides',
                             'achievements', 'achievementsRadar', 'medalsCount', 'medalsSeenByRole', 'aiPrompts', 'dividendHistory',
@@ -6602,14 +6608,20 @@ try {
                         continue;
                     }
                     if ($isTeacher && $sCo) {
-                        $coordHasUpdatedAuth = $isCoord && !empty($co['authUpdatedAt']) && (!isset($sCo['authUpdatedAt']) || $co['authUpdatedAt'] >= $sCo['authUpdatedAt']);
+                        $clientHasValidVault = !empty($co['authVault']) && is_array($co['authVault']) && !empty($co['authVault']['code']) && is_array($co['authVault']['roles'] ?? null);
+                        $coordHasUpdatedAuth = $isCoord && $clientHasValidVault && !empty($co['authUpdatedAt']) && ((int)$co['authUpdatedAt'] > (int)($sCo['authUpdatedAt'] ?? 0));
                         if (!$coordHasUpdatedAuth) {
                             if (!empty($sCo['authVault']['code']) || !empty($sCo['authVault']['roles'])) {
                                 $co['authVault'] = $sCo['authVault'];
+                            } else {
+                                unset($co['authVault']);
                             }
                             if (!empty($sCo['accessCode'])) $co['accessCode'] = $sCo['accessCode'];
+                            else unset($co['accessCode']);
                             if (!empty($sCo['roles'])) $co['roles'] = $sCo['roles'];
+                            else unset($co['roles']);
                             if (!empty($sCo['authUpdatedAt'])) $co['authUpdatedAt'] = $sCo['authUpdatedAt'];
+                            else unset($co['authUpdatedAt']);
                         }
                         $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$isCoord) {

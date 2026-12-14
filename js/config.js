@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.17) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.18) ---
 
-const APP_VERSION = "2.1.17";
+const APP_VERSION = "2.1.18";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.18",
+      date: "2026-12-14",
+      title: "Protección de códigos de empresa y ajuste fino de barras fijas al hacer scroll",
+      highlights: [
+        { type: "LLAVERO Y ACCESOS", text: "Corregido un fallo por el que, al guardar ciertos cambios de Coordinación, algunas startups podían perder su código original de acceso y regenerarse como CO_-1010 en el Llavero Maestro." },
+        { type: "BARRAS FIJAS AL DESPLAZAR", text: "Las barras superiores de SUPER-MARSKET, el Filtro de Clases docente, Órbita. y el Estudio A3 ahora se pegan al borde superior cuando la cabecera principal sube fuera de la pantalla, sin dejar huecos ni texto asomando por encima." }
+      ]
+    },
     {
       version: "2.1.17",
       date: "2026-12-14",

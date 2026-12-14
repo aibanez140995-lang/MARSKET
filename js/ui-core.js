@@ -4977,8 +4977,11 @@ const ui = {
             root.style.setProperty('--hud-h', '0px');
             return;
         }
-        const rectH = typeof hud.getBoundingClientRect === 'function' ? (hud.getBoundingClientRect()?.height || 0) : 0;
-        const h = Math.ceil(rectH || hud.offsetHeight || 0);
+        const rect = typeof hud.getBoundingClientRect === 'function' ? hud.getBoundingClientRect() : null;
+        const visibleTopH = rect
+            ? Math.max(0, Math.min(rect.height || 0, rect.bottom || 0))
+            : (hud.offsetHeight || 0);
+        const h = Math.ceil(visibleTopH);
         root.style.setProperty('--hud-h', `${Math.max(0, h)}px`);
         if (typeof ResizeObserver !== 'undefined' && !this._hudResizeObserver && typeof hud === 'object') {
             try {
@@ -4989,6 +4992,20 @@ const ui = {
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !this._hudResizeBound) {
             this._hudResizeBound = true;
             window.addEventListener('resize', () => this.syncHudStickyOffset(), { passive: true });
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !this._hudScrollBound) {
+            this._hudScrollBound = true;
+            const onScroll = () => {
+                if (this._hudScrollRaf) return;
+                const schedule = typeof window.requestAnimationFrame === 'function'
+                    ? (cb) => window.requestAnimationFrame(cb)
+                    : (cb) => setTimeout(cb, 16);
+                this._hudScrollRaf = schedule(() => {
+                    this._hudScrollRaf = null;
+                    this.syncHudStickyOffset();
+                });
+            };
+            window.addEventListener('scroll', onScroll, { passive: true });
         }
     },
     
