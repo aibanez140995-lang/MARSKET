@@ -478,7 +478,9 @@ Object.assign(ui, {
                 </select>
                 ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>` : ''}
                 ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.modalEditGlobalWeights()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-amber-950/70 border border-amber-500/60 text-amber-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-amber-400 hover:text-black transition-colors" title="Modificar porcentajes globales de cada asignatura">⚖️ Ponderaciones (%)</button>` : ''}
-                ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${activeSubject}</button>` : ''}
+                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors" title="Imprimir las 6 chuletas de 1 página A4 para el claustro">📄 Chuletas Claustro (6 A4)</button>` : ''}
+                ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${this.escapeHTML(activeSubject)}</button>` : ''}
+                ${activeSubject ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors">📄 Chuleta ${this.escapeHTML(activeSubject)}</button>` : ''}
             </div>`;
         } else {
             const wPct = Math.round((weights[activeSubject] || 0) * 100);
@@ -487,6 +489,7 @@ Object.assign(ui, {
                 this.teacherEvalSubView = 'ACTA';
             }
             const subView = isBioOnly ? 'ACTA' : (this.teacherEvalSubView || 'CARDS');
+            const evalMoreOpen = Boolean(this.teacherEvalMoreMenuOpen);
             adminHtml += `
             <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> ${isBioOnly ? '<span class="text-slate-400 text-xs ml-1.5">(Consulta Acta · Sin materia evaluadora)</span>' : `<span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span>`}</h3>
             <div class="flex flex-wrap gap-2 items-center">
@@ -494,11 +497,26 @@ Object.assign(ui, {
                 <button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>
                 ` : `
                 <div class="flex border border-slate-700 bg-black p-0.5 rounded">
-                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
-                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
-                    <button type="button" onclick="ui.teacherEvalSubView='ACTA'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'ACTA' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📊 Acta General (100%)</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
                 </div>
-                <button type="button" onclick="ui.exportSubjectGradesCSV('${activeSubject}')" class="min-h-[44px] bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3 py-1 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 Exportar CSV</button>`}
+                <div class="relative ml-auto" data-teacher-eval-more-menu="1">
+                    <button type="button" aria-haspopup="menu" aria-expanded="${evalMoreOpen ? 'true' : 'false'}"
+                        onclick="ui.teacherEvalMoreMenuOpen = !ui.teacherEvalMoreMenuOpen; ui.teacherMoreMenuOpen = false; ui.render();"
+                        class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase border rounded transition-colors flex items-center gap-1.5 ${subView === 'ACTA' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan/60'}">
+                        <span>⋯ Actas y CSV${subView === 'ACTA' ? ' · Acta' : ''}</span>
+                        <span aria-hidden="true" class="text-[10px] opacity-80">${evalMoreOpen ? '▴' : '▾'}</span>
+                    </button>
+                    ${evalMoreOpen ? `
+                    <div role="menu" aria-label="Actas y exportación" class="absolute right-0 mt-1.5 w-60 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalSubView='ACTA'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${subView === 'ACTA' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
+                            <span>📊 Acta General (100%)</span>
+                        </button>
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
+                            <span>📊 Exportar CSV (${this.escapeHTML(activeSubject)})</span>
+                        </button>
+                    </div>` : ''}
+                </div>`}
             </div>`;
         }
         adminHtml += `</div>`;

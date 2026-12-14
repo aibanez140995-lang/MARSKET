@@ -3,6 +3,9 @@
 
 Object.assign(ui, {
     currentClassFilter: 'ALL',
+    teacherMoreMenuOpen: false,
+    teacherRoadmapCollapsed: false,
+    teacherEvalMoreMenuOpen: false,
 
     getTeacherDashboardStats() {
         const companies = state.data.companies || {};
@@ -292,6 +295,8 @@ Object.assign(ui, {
     },
 
     goToCompanyEval(cid) {
+        this.teacherMoreMenuOpen = false;
+        this.teacherEvalMoreMenuOpen = false;
         const co = state.data.companies && state.data.companies[cid];
         const coClass = (co && co.classGroup) || 'ALL';
         this.adminMode = 'aula';
@@ -313,6 +318,8 @@ Object.assign(ui, {
 
     modalQuickCompanyLookup() {
         if (!state.user || !state.user.admin) return;
+        this.teacherMoreMenuOpen = false;
+        this.teacherEvalMoreMenuOpen = false;
         const companies = state.data?.companies || {};
         const showTestByDefault = (this.currentClassFilter === 'TEST');
         const entries = Object.entries(companies)
@@ -470,57 +477,80 @@ Object.assign(ui, {
         const pendingCustomCount = Number(activeStats?.pendingCustom ?? 0);
         const ticBadgeCount = pendingAuxAll + activeSuggsCount + pendingCustomCount + pendingSanctionWithdrawals;
 
+        this._ensureTeacherMenuListeners();
         let modeSwitchHtml = '';
         let tabsHtml = '';
+        const teacherRoleUpper = String(state.user.role || '').toUpperCase();
+        const isEvaluatorSubject = !isCoord && ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'].includes(teacherRoleUpper);
         if (!isCoord) {
-            // MODO AULA / CALIFICACIÓN DIARIA (Visible para los 6 roles docentes de asignatura)
+            // MODO AULA / CALIFICACIÓN DIARIA (Simplificado para los 6 roles docentes de asignatura y BIO)
             const isEval = (currentTab === 'eval');
             const isDash = (currentTab === 'dash');
+            const isMoreActiveTab = (currentTab === 'contracts' || currentTab === 'hr');
+            const moreActiveLabel = currentTab === 'hr' ? ' · Avisos HR' : (currentTab === 'contracts' ? ' · Contratos' : '');
+            const moreMenuOpen = Boolean(this.teacherMoreMenuOpen);
             tabsHtml = `
-            <div role="tablist" aria-label="Navegación Docente Aula" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-2.5 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
+            <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
                 <button type="button" role="tab" aria-selected="${isEval}"
-                    onclick="ui.adminTab = 'eval'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
+                    onclick="ui.adminTab = 'eval'; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
+                    class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         isEval
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>📝 Rúbricas y Entregas</span>
+                    <span>📝 Mis Entregas y Notas</span>
                     ${deliveredCount > 0 ? `<span class="${isEval ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
                 </button>
                 ${canSeeAduanaTab ? `
                 <button type="button" role="tab" aria-selected="${isDash}"
-                    onclick="ui.adminTab = 'dash'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
+                    onclick="ui.adminTab = 'dash'; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
+                    class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         isDash
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${isFyqTeacher ? '🚀 AESA y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos y Trig.' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
+                    <span>${isFyqTeacher ? '🚀 AESA y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
                     ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
-                <button type="button" role="tab" aria-selected="${currentTab === 'contracts'}"
-                    onclick="ui.adminTab = 'contracts'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
-                        currentTab === 'contracts'
-                            ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🤝 Retos y Contratos</span>
-                </button>
-                <button type="button" role="tab" aria-selected="${currentTab === 'hr'}"
-                    onclick="ui.adminTab = 'hr'; ui.render();"
-                    class="min-h-[44px] lg:min-h-[38px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
-                        currentTab === 'hr'
-                            ? 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,102,0.3)]'
-                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                    }">
-                    <span>🕊️ Avisos de Participación</span>
-                    ${pendingHrAll > 0 ? `<span class="${currentTab === 'hr' ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-magenta text-white'} px-2 py-0.5 text-xs font-black rounded-full shrink-0">${pendingHrAll}</span>` : ''}
-                </button>
-                <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] lg:min-h-[38px] px-3 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center justify-center gap-1.5 ml-auto">
-                    <span>🔍 Buscar Startup</span>
-                </button>
+                <div class="relative ml-auto" data-teacher-more-menu="1">
+                    <button type="button" aria-haspopup="menu" aria-expanded="${moreMenuOpen ? 'true' : 'false'}"
+                        onclick="ui.teacherMoreMenuOpen = !ui.teacherMoreMenuOpen; ui.teacherEvalMoreMenuOpen = false; ui.render();"
+                        class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 ${
+                            isMoreActiveTab
+                                ? 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,102,0.3)]'
+                                : (moreMenuOpen ? 'bg-slate-800 text-white border-mars-cyan' : 'bg-mars-card text-slate-200 border-mars-border hover:text-white hover:border-mars-cyan/60')
+                        }">
+                        <span>⋯ Más opciones${moreActiveLabel}</span>
+                        ${pendingHrAll > 0 ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-magenta text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>` : ''}
+                        <span aria-hidden="true" class="text-[10px] opacity-80">${moreMenuOpen ? '▴' : '▾'}</span>
+                    </button>
+                    ${moreMenuOpen ? `
+                    <div role="menu" aria-label="Opciones secundarias docentes" class="absolute right-0 mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
+                        <button type="button" role="menuitem"
+                            onclick="ui.adminTab = 'hr'; ui.teacherMoreMenuOpen = false; ui.render();"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
+                            <span>🕊️ Avisos de Participación (HR)</span>
+                            ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white border border-white/30 px-2 py-0.5 text-[10px] font-black rounded-full">${pendingHrAll}</span>` : ''}
+                        </button>
+                        <button type="button" role="menuitem"
+                            onclick="ui.adminTab = 'contracts'; ui.teacherMoreMenuOpen = false; ui.render();"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'contracts' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
+                            <span>🤝 Retos y Contratos (Consulta)</span>
+                        </button>
+                        <button type="button" role="menuitem"
+                            onclick="ui.teacherMoreMenuOpen = false; ui.modalQuickCompanyLookup();"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">
+                            <span>🔍 Buscar Startup</span>
+                        </button>
+                        ${isEvaluatorSubject ? `
+                        <div class="border-t border-slate-800 my-1"></div>
+                        <button type="button" role="menuitem"
+                            onclick="ui.teacherMoreMenuOpen = false; ui.printTeacherCheatSheetPDF('${this.escapeJsArg(teacherRoleUpper)}');"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
+                            <span>📄 Mi Chuleta de Asignatura (PDF A4)</span>
+                        </button>` : ''}
+                    </div>` : ''}
+                </div>
             </div>
             `;
         } else {
@@ -615,7 +645,9 @@ Object.assign(ui, {
         }
 
         const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab) || (currentTab === 'gamification' && this.adminGamifSubTab === 'contest');
-        wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + '<div id="admin-subtab-container" role="tabpanel"></div>';
+        const showRoadmap = isEvaluatorSubject && (currentTab === 'eval' || currentTab === 'dash');
+        const roadmapHtml = showRoadmap ? this.renderTeacherRoadmapCard({ deliveredCount, customsPendingCount }) : '';
+        wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + roadmapHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
         try {
@@ -1778,5 +1810,490 @@ Object.assign(ui, {
         } else {
             this.notify(`❌ ${res?.error || 'No se pudo denegar la Licencia AESA en el servidor.'}`, "error");
         }
+    },
+
+    _ensureTeacherMenuListeners() {
+        if (this._teacherMenuListenersBound || typeof document === 'undefined') return;
+        this._teacherMenuListenersBound = true;
+        document.addEventListener('click', (e) => {
+            if (!this.teacherMoreMenuOpen && !this.teacherEvalMoreMenuOpen) return;
+            const target = e.target;
+            const insideMain = target && typeof target.closest === 'function' && target.closest('[data-teacher-more-menu="1"]');
+            const insideEval = target && typeof target.closest === 'function' && target.closest('[data-teacher-eval-more-menu="1"]');
+            if (!insideMain && !insideEval) {
+                this.teacherMoreMenuOpen = false;
+                this.teacherEvalMoreMenuOpen = false;
+                if (state.user?.admin) this.render();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && (this.teacherMoreMenuOpen || this.teacherEvalMoreMenuOpen)) {
+                this.teacherMoreMenuOpen = false;
+                this.teacherEvalMoreMenuOpen = false;
+                if (state.user?.admin) this.render();
+            }
+        });
+    },
+
+    _formatTeacherDeadline(rawDate) {
+        if (!rawDate) return '--';
+        const ts = Date.parse(rawDate);
+        if (!Number.isFinite(ts)) return String(rawDate).slice(0, 10);
+        try {
+            return new Intl.DateTimeFormat('es-ES', {
+                timeZone: 'Europe/Madrid',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+            }).format(new Date(ts));
+        } catch (e) {
+            return String(rawDate).slice(0, 10);
+        }
+    },
+
+    _getSubjectDeliverableBreakdown(subject, clsFilter = 'ALL') {
+        const sub = String(subject || '').toUpperCase();
+        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const phaseInfo = (typeof PROJECT_PHASES_DEF !== 'undefined' && PROJECT_PHASES_DEF[curPhaseKey])
+            ? PROJECT_PHASES_DEF[curPhaseKey]
+            : { id: curPhaseKey, name: `Fase ${curPhaseKey}`, desc: '' };
+
+        const docToCrit = {
+            FYQ: { preliminaryReport: 'c1', hoja_taller_fyq: 'c_ws', technicalReport: 'c2', flightDiary_f2: 'c4', flightDiary_f3: 'c5' },
+            ECO: { budgetInitial: 'c2', budgetPostProto: 'c4', balanceSheet: 'c3', incomeStatement: 'c5' },
+            LYE: { brandIdentity_dec: 'c1', brandIdentity_apr: 'c2', businessModelDoc: 'c3', businessModelCanvas: 'c4', decisionDiary_dec: 'c5', decisionDiary_apr: 'c6' },
+            LEN: { investorDossier: 'c2', lenPressRelease: 'c3', lenAd: 'c4', lenReportage: 'c5', lenNews: 'c6' },
+            MAT: { goniometerEvidence: 'c1', mathReportDist: 'c2', mathReportTwoPoints: 'c3', mathReportFinal: 'c4' },
+            ING: {}
+        }[sub] || {};
+
+        const lenKeyToPhase = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
+        const companies = Object.entries(state.data?.companies || {})
+            .filter(([, co]) => {
+                if (!co) return false;
+                const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+                if (clsFilter === 'ALL') return !isT;
+                return (co.classGroup || 'A') === clsFilter;
+            })
+            .sort(([, ca], [, cb]) => {
+                const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+                return cmp !== 0 ? cmp : String(ca?.name || '').localeCompare(String(cb?.name || ''));
+            });
+
+        let evalPendingCount = 0;
+        let firstPendingCid = '';
+        let totalDelivered = 0;
+
+        companies.forEach(([cid, co]) => {
+            if (sub === 'ING') {
+                const g = co.grades?.ING;
+                const isPend = !(g && g.final !== null && g.final !== undefined);
+                if (isPend) {
+                    evalPendingCount++;
+                    if (!firstPendingCid) firstPendingCid = cid;
+                }
+            } else if (typeof this.getPendingEvalDocsForSubject === 'function') {
+                const info = this.getPendingEvalDocsForSubject(co, sub);
+                if (info.pendingCount > 0 && !firstPendingCid) firstPendingCid = cid;
+                evalPendingCount += (info.pendingCount || 0);
+                totalDelivered += (info.readyTotal || 0);
+            }
+        });
+
+        const defs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => d.subject === sub);
+        const schedule = state.data?.config?.deliverableSchedule || {};
+        const legacyDeadlines = state.data?.config?.deadlines || {};
+
+        const rows = defs.map(d => {
+            const dPhase = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+            const critId = docToCrit[d.key];
+            let pending = 0;
+            let resubmitted = 0;
+            let delivered = 0;
+            let awaitingSubsanacion = 0;
+
+            companies.forEach(([, co]) => {
+                const docs = co.deliverables || {};
+                const gradeObj = co.grades?.[sub];
+                const scores = gradeObj?.scores || {};
+                const gradeTs = Number(gradeObj?.updatedAt || 0);
+
+                if (sub === 'LEN' && lenKeyToPhase[d.key]) {
+                    const ph = lenKeyToPhase[d.key];
+                    const deliv = (docs[d.key] && typeof docs[d.key] === 'object') ? docs[d.key] : null;
+                    const pr = co.pressReleases?.[ph] || null;
+                    const isRet = Boolean(deliv?.returnByTeacher || pr?.status === 'RETURNED' || pr?.status === 'RETURNED_BY_TEACHER');
+                    if (isRet) {
+                        awaitingSubsanacion++;
+                        return;
+                    }
+                    const hasDeliv = Boolean((deliv && deliv.status === 'DELIVERED_TO_TEACHER' && (deliv.driveUrl || deliv.url)) || (pr && pr.driveUrl));
+                    if (!hasDeliv) return;
+                    delivered++;
+                    const isResub = Boolean(deliv?.resubmittedAfterTeacherReturn || pr?.resubmittedAfterTeacherReturn);
+                    if (isResub) resubmitted++;
+                    const hasScore = critId && scores[critId] !== undefined && scores[critId] !== null && scores[critId] !== '';
+                    const delivTs = deliv?.updatedAt ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(deliv.updatedAt) : (Date.parse(deliv.updatedAt) || 0)) : 0;
+                    const prTs = pr ? Math.max(Number(pr.updatedAt || 0), Number(pr.publishedAt || 0)) : 0;
+                    const docTs = Math.max(delivTs, prTs);
+                    if (isResub || !hasScore || (docTs && gradeTs && docTs > gradeTs)) {
+                        pending++;
+                    }
+                    return;
+                }
+
+                const docItem = docs[d.key];
+                if (!docItem) return;
+                const isLegacyStr = typeof docItem === 'string' && docItem.trim().length > 0;
+                const st = isLegacyStr ? 'DELIVERED_TO_TEACHER' : docItem.status;
+                if ((st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') && typeof docItem === 'object' && docItem.returnByTeacher) {
+                    awaitingSubsanacion++;
+                    return;
+                }
+                if (st !== 'DELIVERED_TO_TEACHER') return;
+                delivered++;
+                const isResub = Boolean(!isLegacyStr && typeof docItem === 'object' && docItem.resubmittedAfterTeacherReturn);
+                if (isResub) resubmitted++;
+                const hasScore = critId && scores[critId] !== undefined && scores[critId] !== null && scores[critId] !== '';
+                const docTs = (typeof docItem === 'object' && docItem.updatedAt) ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(docItem.updatedAt) : (Date.parse(docItem.updatedAt) || 0)) : 0;
+                if (isResub || !hasScore || (docTs && gradeTs && docTs > gradeTs)) {
+                    pending++;
+                }
+            });
+
+            const openRaw = schedule[d.key]?.openDate || d.defaultOpenDate || '';
+            const dlRaw = schedule[d.key]?.deadline || legacyDeadlines[d.key] || d.defaultDate || '';
+            return {
+                key: d.key,
+                name: d.name || d.shortName || d.key,
+                shortName: d.shortName || d.name || d.key,
+                phase: dPhase,
+                role: d.role || 'CEO',
+                weight: d.weight || '',
+                openDateFmt: this._formatTeacherDeadline(openRaw),
+                deadlineFmt: this._formatTeacherDeadline(dlRaw),
+                pending,
+                resubmitted,
+                delivered,
+                awaitingSubsanacion
+            };
+        });
+
+        return {
+            curPhaseKey,
+            phaseInfo,
+            rows,
+            evalPendingCount,
+            firstPendingCid,
+            totalDelivered,
+            companyCount: companies.length
+        };
+    },
+
+    renderTeacherRoadmapCard(counts = {}) {
+        const sub = String(state.user?.role || '').toUpperCase();
+        if (!['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'].includes(sub)) return '';
+        const clsFilter = this.currentClassFilter || 'ALL';
+        const data = this._getSubjectDeliverableBreakdown(sub, clsFilter);
+        const customsPendingCount = Number(counts.customsPendingCount || 0);
+        const subName = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[sub]?.name) ? RUBRIC_CONFIG[sub].name : sub;
+        const collapsed = Boolean(this.teacherRoadmapCollapsed);
+
+        const visibleRows = data.rows.filter(r => r.phase === data.curPhaseKey || r.pending > 0 || r.resubmitted > 0);
+        const extraRoleHints = {
+            FYQ: 'Además en esta materia: aprueba Licencias AESA (DOC_14), verifica vuelos y evalúa el prototipo físico.',
+            MAT: 'Además en esta materia: verifica los vuelos y cálculos trigonométricos desde «Verificación Vuelos».',
+            LEN: 'Además en esta materia: valida Notas de Prensa (DOC_15) y Acciones de Marketing, y revisa los borradores en Órbita.',
+            LYE: 'Además en esta materia: valida Acciones de Marketing y supervisa el uso ético de IA (Bitácoras).',
+            ECO: 'Sin trámites extra en bandeja: solo evalúa tus entregables económicos y el estudio de variaciones.',
+            ING: 'Evaluación presencial/oral continua: Expresión Oral (70%) y Redacciones Escritas (30%), sin entregas en Drive.'
+        };
+
+        let ctaHtml = `<span class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-xs font-bold uppercase rounded">✅ Vas al día en tu asignatura</span>`;
+        if (data.evalPendingCount > 0 && data.firstPendingCid) {
+            ctaHtml = `<button type="button" onclick="ui.goToCompanyEval('${this.escapeJsArg(data.firstPendingCid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.25)]">
+                <span>👉 Corregir ahora (${data.evalPendingCount} pendiente${data.evalPendingCount === 1 ? '' : 's'})</span>
+            </button>`;
+        } else if (customsPendingCount > 0) {
+            ctaHtml = `<button type="button" onclick="ui.adminTab = 'dash'; ui.teacherMoreMenuOpen = false; ui.render();" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1.5">
+                <span>👉 Atender trámites (${customsPendingCount} pendiente${customsPendingCount === 1 ? '' : 's'})</span>
+            </button>`;
+        }
+
+        const rowsHtml = visibleRows.length > 0
+            ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2.5">
+                ${visibleRows.map(r => {
+                    let statusBadge = `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-mono">⚪ Sin entregas aún</span>`;
+                    if (r.pending > 0) {
+                        statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[11px] font-mono font-bold">🟠 ${r.pending} por corregir</span>`;
+                    } else if (r.delivered > 0) {
+                        statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono font-bold">🟢 Al día (${r.delivered})</span>`;
+                    }
+                    const resubChip = r.resubmitted > 0
+                        ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 text-mars-cyan border border-mars-cyan/50 text-[10px] font-mono font-bold">🔄 ${r.resubmitted} subsanada${r.resubmitted === 1 ? '' : 's'}</span>`
+                        : '';
+                    const phaseTag = r.phase !== data.curPhaseKey
+                        ? `<span class="px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-200 border border-rose-500/40 text-[10px] font-mono">Fase ${this.escapeHTML(r.phase)} atrasado</span>`
+                        : `<span class="px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700 text-[10px] font-mono">Fase ${this.escapeHTML(r.phase)}</span>`;
+                    return `
+                    <div class="bg-slate-950/80 border border-slate-800 px-3 py-2 rounded flex flex-col justify-between gap-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="text-xs font-bold text-white leading-snug">${this.escapeHTML(r.shortName)}</div>
+                            <span class="text-[10px] font-mono text-mars-cyan shrink-0">${this.escapeHTML(r.weight)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            ${phaseTag}
+                            <span class="text-slate-400 font-mono">Cierre: <strong class="text-slate-200">${this.escapeHTML(r.deadlineFmt)}</strong></span>
+                            ${statusBadge}
+                            ${resubChip}
+                        </div>
+                    </div>`;
+                }).join('')}
+            </div>`
+            : `<div class="mt-2.5 p-2.5 bg-slate-950/70 border border-slate-800 rounded text-xs text-slate-300">
+                ${sub === 'ING'
+                    ? 'En <strong>Inglés</strong> no hay entregables Drive: evalúa directamente la <strong>Expresión Oral (70%)</strong> y las <strong>Redacciones Escritas (30%)</strong> desde «Mis Entregas y Notas».'
+                    : `En la <strong>Fase ${this.escapeHTML(data.curPhaseKey)}</strong> no hay nuevos entregables Drive de <strong>${this.escapeHTML(subName)}</strong> previstos.`}
+            </div>`;
+
+        return `
+        <section aria-label="Tu Hoja de Ruta Hoy" class="terminal-border bg-slate-900/90 border-l-4 border-l-mars-cyan p-3 sm:p-4 mb-3 sm:mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-orbitron text-xs sm:text-sm font-black uppercase text-mars-cyan tracking-wide">🧭 Tu Hoja de Ruta Hoy · ${this.escapeHTML(subName)}</span>
+                        <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-mars-cyan/40 text-cyan-200 text-[11px] font-mono font-bold">${this.escapeHTML(data.phaseInfo.name || ('Fase ' + data.curPhaseKey))}</span>
+                        <span class="text-[11px] font-mono text-slate-400">Filtro: ${this.escapeHTML(clsFilter === 'ALL' ? 'Todas las clases' : ('Clase ' + clsFilter))}</span>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    ${ctaHtml}
+                    <button type="button" onclick="ui.teacherRoadmapCollapsed = !ui.teacherRoadmapCollapsed; ui.render();" class="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 bg-slate-950 border border-slate-700 text-slate-300 hover:text-white text-[11px] font-mono font-bold uppercase rounded transition-colors">
+                        ${collapsed ? '▸ Mostrar guía' : '▾ Ocultar'}
+                    </button>
+                </div>
+            </div>
+            ${collapsed ? '' : `
+                ${rowsHtml}
+                <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-300">
+                    <span>ℹ️ ${this.escapeHTML(extraRoleHints[sub] || '')}</span>
+                    <button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(sub)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-mono font-bold uppercase rounded transition-colors shrink-0 self-start sm:self-auto">
+                        📄 Chuleta A4 de ${this.escapeHTML(sub)}
+                    </button>
+                </div>
+            `}
+        </section>`;
+    },
+
+    printTeacherCheatSheetPDF(subjectOrAll = null) {
+        if (!state.user || !state.user.admin) return;
+        this.teacherMoreMenuOpen = false;
+        this.teacherEvalMoreMenuOpen = false;
+
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
+        const userRole = String(state.user?.role || '').toUpperCase();
+        const validSubjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+
+        let subjectsToPrint = [];
+        if (isCoord) {
+            const req = String(subjectOrAll || 'ALL').toUpperCase();
+            subjectsToPrint = req === 'ALL' ? validSubjects : (validSubjects.includes(req) ? [req] : validSubjects);
+        } else {
+            if (!validSubjects.includes(userRole)) {
+                return this.notify('Este perfil docente es de solo consulta del Acta y no tiene chuleta de evaluación propia.', 'info');
+            }
+            subjectsToPrint = [userRole];
+        }
+
+        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const curPhaseName = (typeof PROJECT_PHASES_DEF !== 'undefined' && PROJECT_PHASES_DEF[curPhaseKey]?.name) || `Fase ${curPhaseKey}`;
+        const weights = typeof this.getGlobalWeights === 'function' ? this.getGlobalWeights() : {};
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const schedule = state.data?.config?.deliverableSchedule || {};
+        const legacyDeadlines = state.data?.config?.deadlines || {};
+        const todayStr = this._formatTeacherDeadline(new Date().toISOString());
+
+        const roleSummaryMap = {
+            FYQ: 'Validas la seguridad técnica (Licencia AESA), los ensayos físicos de vuelo y la documentación de ingeniería de cada startup.',
+            LYE: 'Evalúas la identidad de marca, el modelo de negocio (escrito y Canvas), el uso ético de IA y las defensas orales.',
+            LEN: 'Evalúas la comunicación corporativa de las startups (Notas de prensa, Anuncio, Reportaje, Noticia, Dossier) y el Pitch oral.',
+            ECO: 'Evalúas la planificación y control económico de cada startup en 4 hitos: desde el presupuesto inicial al estudio de variaciones.',
+            MAT: 'Verificas los cálculos trigonométricos de altura en los vuelos y evalúas el goniómetro y los informes empíricos.',
+            ING: 'Evalúas la competencia comunicativa en inglés (70% Expresión Oral y 30% Redacciones Escritas) de forma continua.'
+        };
+
+        const extraDutiesMap = {
+            FYQ: 'En la pestaña «🚀 AESA y Recepción FyQ»: aprobar o denegar licencias AESA (DOC_14), verificar vuelos en el Banco de Pruebas y revisar recepciones técnicas.',
+            MAT: 'En la pestaña «📐 Verificación Vuelos»: comprobar las mediciones trigonométricas (h1/h2) de cada lanzamiento registrado.',
+            LEN: 'En la pestaña «📰 Notas de Prensa»: validar Notas de Prensa (DOC_15) y Acciones de Marketing (DOC_12); también puedes revisar borradores en el periódico «Órbita.».',
+            LYE: 'En la pestaña «📢 Acciones de Marketing»: validar acciones publicitarias (DOC_12) y supervisar los registros de Bitácora IA.',
+            ECO: 'Sin trámites extra: todo tu trabajo está dentro de «📝 Mis Entregas y Notas».',
+            ING: 'Sin trámites extra ni entregas Drive: puntúa directamente desde «📝 Mis Entregas y Notas».'
+        };
+
+        const roleLabelMap = {
+            CEO: 'CEO',
+            TECNICO: 'Técnico/a',
+            FINANZAS: 'Finanzas',
+            OPERACIONES_IA: 'Operaciones / IA',
+            OPERACIONES: 'Operaciones / IA',
+            MARKETING: 'Marketing'
+        };
+
+        const phaseOrder = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+
+        const pagesHtml = subjectsToPrint.map(sub => {
+            const cfg = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[sub]) ? RUBRIC_CONFIG[sub] : { name: sub, criteria: [] };
+            const wPct = Math.round((weights[sub] || 0) * 100);
+            const subDefs = defs.filter(d => d.subject === sub).sort((a, b) => {
+                const pa = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(a.key) : a.phase] || 9;
+                const pb = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(b.key) : b.phase] || 9;
+                return pa - pb;
+            });
+
+            let rowsHtml = '';
+            if (subDefs.length > 0) {
+                rowsHtml = subDefs.map(d => {
+                    const ph = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+                    const openFmt = this._formatTeacherDeadline(schedule[d.key]?.openDate || d.defaultOpenDate || '');
+                    const dlFmt = this._formatTeacherDeadline(schedule[d.key]?.deadline || legacyDeadlines[d.key] || d.defaultDate || '');
+                    const isCur = ph === curPhaseKey;
+                    return `<tr style="${isCur ? 'background:#ecfeff;' : ''}">
+                        <td style="font-weight:700;text-align:center;">Fase ${this.escapeHTML(ph)}${isCur ? ' ★' : ''}</td>
+                        <td><strong>${this.escapeHTML(d.name || d.shortName)}</strong></td>
+                        <td>${this.escapeHTML(roleLabelMap[d.role] || d.role || 'Equipo')}</td>
+                        <td style="font-family:monospace;font-size:10px;">${this.escapeHTML(openFmt)} → <strong>${this.escapeHTML(dlFmt)}</strong></td>
+                        <td style="font-weight:700;text-align:right;">${this.escapeHTML(d.weight || '')}</td>
+                    </tr>`;
+                }).join('');
+            }
+
+            const nonDriveCriteria = (cfg.criteria || []).filter(c => {
+                if (sub === 'ING') return true;
+                if (sub === 'FYQ' && c.id === 'c3') return true;
+                if (sub === 'LYE' && c.id === 'c7') return true;
+                if (sub === 'LEN' && c.id === 'c1') return true;
+                return false;
+            });
+
+            const extraCritRows = nonDriveCriteria.map(c => `<tr>
+                <td style="font-weight:700;text-align:center;">Continua</td>
+                <td><strong>${this.escapeHTML(c.name)}</strong> <span style="color:#475569;font-size:10px;">(Evaluación presencial / aula)</span></td>
+                <td>Todo el equipo</td>
+                <td style="font-family:monospace;font-size:10px;">Durante el proyecto</td>
+                <td style="font-weight:700;text-align:right;">${Math.round((c.weight || 0) * 100)}% ${this.escapeHTML(sub)}</td>
+            </tr>`).join('');
+
+            return `
+            <article class="cheat-page">
+                <header class="cheat-hdr">
+                    <div>
+                        <div class="cheat-kicker">MARS-KET OS · CHULETA RÁPIDA DEL PROFESOR</div>
+                        <h1>${this.escapeHTML(cfg.name)} (${this.escapeHTML(sub)})</h1>
+                    </div>
+                    <div class="cheat-meta">
+                        <div><strong>Peso global:</strong> ${wPct}% del proyecto</div>
+                        <div><strong>Fase activa:</strong> ${this.escapeHTML(curPhaseName)}</div>
+                        <div><strong>Actualizado:</strong> ${this.escapeHTML(todayStr)}</div>
+                    </div>
+                </header>
+
+                <section class="cheat-box">
+                    <h2>1. Tu papel en 2 líneas</h2>
+                    <p>${this.escapeHTML(roleSummaryMap[sub] || '')}</p>
+                </section>
+
+                <section class="cheat-box">
+                    <h2>2. Tus entregables y criterios (★ = Fase activa ahora)</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:74px;text-align:center;">Fase</th>
+                                <th>Entregable / Criterio</th>
+                                <th style="width:110px;">Quién lo sube</th>
+                                <th style="width:165px;">Ventana real</th>
+                                <th style="width:72px;text-align:right;">Peso</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}${extraCritRows}
+                        </tbody>
+                    </table>
+                </section>
+
+                <section class="cheat-box">
+                    <h2>3. Tus trámites extra en la app</h2>
+                    <p>${this.escapeHTML(extraDutiesMap[sub] || '')}</p>
+                </section>
+
+                <section class="cheat-box cheat-steps">
+                    <h2>4. Tu rutina de 3 pasos (5 minutos)</h2>
+                    <ol>
+                        <li><strong>Entra con tu PIN y filtra tu clase (A–F):</strong> arriba verás el bloque <em>«🧭 Tu Hoja de Ruta Hoy»</em> con lo único que está abierto o pendiente.</li>
+                        <li><strong>Pulsa «👉 Corregir ahora»:</strong> irás directo a la primera startup pendiente sin buscar carpetas ni listas largas.</li>
+                        <li><strong>Abre el Google Doc, puntúa y guarda:</strong> si falta algo, pulsa <em>«↩ Subsanar»</em> para devolvérselo al alumno; si no, guarda la rúbrica y pasa a la siguiente.</li>
+                    </ol>
+                </section>
+
+                <footer class="cheat-ftr">
+                    <span>MARS-KET OS · Guía rápida de claustro</span>
+                    <span>Usa «⋯ Más opciones» en tu barra superior para consultar avisos HR, contratos o buscar una startup.</span>
+                </footer>
+            </article>`;
+        }).join('');
+
+        const docTitle = subjectsToPrint.length === 1
+            ? `Chuleta ${subjectsToPrint[0]} · MARS-KET OS`
+            : `Chuletas Claustro (${subjectsToPrint.length} Asignaturas) · MARS-KET OS`;
+
+        const docHtml = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>${this.escapeHTML(docTitle)}</title>
+<style>
+  @page { size: A4 portrait; margin: 11mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .no-print { max-width: 188mm; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #0f172a; color: #fff; border-radius: 6px; font-size: 12px; }
+  .no-print button { background: #10b981; color: #000; border: none; padding: 8px 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .cheat-page { width: 188mm; margin: 0 auto 14px auto; background: #fff; border: 1px solid #cbd5e1; padding: 14px 16px; page-break-after: always; }
+  .cheat-page:last-child { page-break-after: auto; }
+  .cheat-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2.5px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
+  .cheat-kicker { font-family: monospace; font-size: 10px; font-weight: 800; color: #0369a1; letter-spacing: 1px; text-transform: uppercase; }
+  .cheat-hdr h1 { margin: 2px 0 0 0; font-size: 19px; color: #020617; }
+  .cheat-meta { font-size: 11px; text-align: right; color: #334155; line-height: 1.45; }
+  .cheat-box { margin-bottom: 10px; }
+  .cheat-box h2 { margin: 0 0 5px 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #0f172a; border-left: 3.5px solid #0284c7; padding-left: 7px; }
+  .cheat-box p { margin: 0; font-size: 12px; line-height: 1.45; color: #1e293b; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; color: #334155; }
+  .cheat-steps ol { margin: 4px 0 0 0; padding-left: 18px; font-size: 11.5px; line-height: 1.5; color: #1e293b; }
+  .cheat-steps li { margin-bottom: 4px; }
+  .cheat-ftr { margin-top: 12px; padding-top: 6px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 9.5px; color: #64748b; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    .cheat-page { border: none; width: 100%; margin: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <span>📄 ${this.escapeHTML(docTitle)} (A4 Vertical)</span>
+    <button type="button" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  </div>
+  ${pagesHtml}
+</body>
+</html>`;
+
+        const win = window.open('', '_blank', 'width=920,height=1040');
+        if (!win) {
+            return this.notify('⚠️ Tu navegador bloqueó la ventana emergente. Permite popups para abrir la chuleta PDF.', 'warning');
+        }
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
     }
 });

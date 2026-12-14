@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.18) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.19) ---
 
-const APP_VERSION = "2.1.18";
+const APP_VERSION = "2.1.19";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.19",
+      date: "2026-12-14",
+      title: "Panel docente más claro: Tu Hoja de Ruta Hoy, menú simplificado y Chuletas A4 por asignatura",
+      highlights: [
+        { type: "HOJA DE RUTA DOCENTE", text: "Al entrar como profesor de asignatura verás el bloque plegable «🧭 Tu Hoja de Ruta Hoy» con la fase activa, solo tus entregables abiertos o pendientes con su fecha de cierre real y un botón directo para empezar a corregir." },
+        { type: "INTERFAZ SIN RUIDO", text: "La barra superior docente deja en primer plano únicamente lo esencial (Mis Entregas y Notas y, si aplica a tu materia, tus trámites) y agrupa Avisos HR, Contratos, Buscar Startup y la Chuleta PDF en «⋯ Más opciones»." },
+        { type: "CHULETAS A4 PARA EL CLAUSTRO", text: "Cada docente puede descargar su ficha resumen de 1 página en PDF A4 con sus entregables, fechas reales y rutina de 3 pasos; Coordinación puede imprimir las 6 fichas del claustro juntas desde Evaluación y Actas." }
+      ]
+    },
     {
       version: "2.1.18",
       date: "2026-12-14",
