@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.15) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.16) ---
 
-const APP_VERSION = "2.1.15";
+const APP_VERSION = "2.1.16";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,14 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.16",
+      date: "2026-12-14",
+      title: "Hotfix Reactividad y Sincronización del Carrito, BOM y Cola de Órbita.",
+      highlights: [
+        { type: "CARRITO Y BOM", text: "Corregido el bloqueo silencioso al añadir, restar o borrar artículos del carrito y al actualizar el BOM cuando estaba activo el precinto de seguridad de estado (Object.seal): ahora el botón, los badges en catálogo, el modal del carrito y la sincronización en servidor se actualizan al instante." }
+      ]
+    },
     {
       version: "2.1.15",
       date: "2026-12-13",

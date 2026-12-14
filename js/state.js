@@ -132,6 +132,17 @@ const state = {
     _offlineConfirmTimer: null,
     _vaultKey: 'MARS_AEE_2026_SECRET_KEY',
     _adminCredentialsFetched: false,
+    _atomicSyncQueues: {},
+    _sessionEpoch: 0,
+    _pushGen: 0,
+    _hasUnsyncedChanges: false,
+    _orbitaSaveQueue: null,
+    _lastCloudFetchAt: 0,
+    _lastVisibilityPollAt: 0,
+    _onlineSyncTimer: null,
+    _pollIntervalMs: 0,
+    _uploadedMediaUrlCache: null,
+    _visPollTimer: null,
 
     // WP5: Acceso encapsulado a la estructura reactiva sin congelar state.data
     get(path) {
