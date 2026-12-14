@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.19) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.20) ---
 
-const APP_VERSION = "2.1.19";
+const APP_VERSION = "2.1.20";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.20",
+      date: "2026-12-14",
+      title: "Cronograma oficial de fases editable en Coordinación y barra simplificada para alumnos",
+      highlights: [
+        { type: "CRONOGRAMA EN COORDINACIÓN", text: "Coordinación ya puede editar las fechas de inicio y cierre de las 5 Fases (I–V) desde Control Rápido de Fases; toda la app (Brújula, Dossier, Hoja de Ruta docente y Chuletas A4) usa ese calendario oficial." },
+        { type: "BARRA DE ALUMNOS SIN AGOBIOS", text: "La navegación de cada startup deja en primer plano 3 pestañas esenciales (su puesto, Entregables y Mi Startup y Contratos) y agrupa Órbita., Seguimiento de Órdenes, Trámites y la Chuleta PDF en «⋯ Más»." },
+        { type: "CHULETAS A4 POR DEPARTAMENTO", text: "Cada alumno puede descargar su ficha de 1 página A4 con su misión, entregables por fase y fechas reales; Coordinación puede imprimir los 5 roles juntos desde Evaluación o Control de Fases." }
+      ]
+    },
     {
       version: "2.1.19",
       date: "2026-12-14",

@@ -631,7 +631,9 @@ const auth = (function() {
             this._lastNavSignature = sig;
             _lastNavSignature = sig;
 
+            const popover = document.getElementById('student-nav-more-popover');
             if (isVipUser) {
+                if (popover) popover.classList.add('hidden');
                 nav.innerHTML = `
                     <button type="button" role="tab" data-tab-id="news" onclick="ui.navigate('news')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">Órbita.</button>
                 `;
@@ -639,6 +641,7 @@ const auth = (function() {
             }
 
             if (isAdmin) {
+                if (popover) popover.classList.add('hidden');
                 nav.innerHTML = `
                     <button type="button" role="tab" data-tab-id="admin" onclick="ui.navigate('admin')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">🎖️ Centro de Mando</button>
                     <button type="button" role="tab" data-tab-id="market" onclick="ui.navigate('market')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">🛒 Inspeccionar Mercado</button>
@@ -651,9 +654,9 @@ const auth = (function() {
             const isCeoNav = (role === 'CEO') || (role === 'AUXILIAR' && auxDept === 'CEO');
             const tabDefs = {
                 'dashboard': { id: 'dashboard', label: '🎖️ Sala de Mando', badge: 'badge-dashboard' },
-                'contracts': { id: 'contracts', label: '🚀 MI STARTUP' },
+                'contracts': { id: 'contracts', label: '🚀 Mi Startup y Contratos' },
                 'orders': { id: 'orders', label: '📡 Seguimiento de Órdenes', badge: 'badge-orders' },
-                'role_deliverables': { id: 'role_deliverables', label: isCeoNav ? '📋 Supervisión Entregas' : '📤 Entregables & Dossier', badge: 'badge-deliverables' },
+                'role_deliverables': { id: 'role_deliverables', label: isCeoNav ? '📋 Supervisión Entregas' : '📤 Entregables', badge: 'badge-deliverables' },
                 'finance': { id: 'finance', label: '💰 Finanzas & ECO', badge: 'badge-finance' },
                 'engineering': { id: 'engineering', label: '⚙️ Ingeniería', badge: 'badge-engineering' },
                 'tech': { id: 'tech', label: '🧪 Banco I+D' },
@@ -664,36 +667,60 @@ const auth = (function() {
                 'cart': { id: 'cart', label: '📦 Operaciones', badge: 'badge-cart' },
                 'ailog': { id: 'ailog', label: '🤖 Bitácora IA', badge: 'badge-ailog' },
                 'dossier': { id: 'dossier', label: '📋 Dossier', badge: 'badge-dossier' },
-                'resolutions': { id: 'resolutions', label: '⚖️ Trámites', badge: 'badge-resolutions' },
+                'resolutions': { id: 'resolutions', label: '⚖️ Trámites y Asamblea', badge: 'badge-resolutions' },
                 'news': { id: 'news', label: '📰 Órbita.', badge: 'badge-news' }
             };
 
-            const roleTabOrders = {
-                'CEO': ['dashboard', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'TECNICO': ['engineering', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'FINANZAS': ['finance', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'MARKETING': ['brand', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'OPERACIONES_IA': ['cart', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'OPERACIONES': ['cart', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news'],
-                'AUXILIAR': ['dashboard', 'contracts', 'orders', 'resolutions', 'role_deliverables', 'news']
+            const rolePrimaryTab = {
+                'CEO': 'dashboard',
+                'TECNICO': 'engineering',
+                'FINANZAS': 'finance',
+                'MARKETING': 'brand',
+                'OPERACIONES_IA': 'cart',
+                'OPERACIONES': 'cart',
+                'AUXILIAR': 'dashboard'
             };
 
-            let activeTabIds = [];
-            if (role === 'AUXILIAR') {
-                activeTabIds = roleTabOrders[auxDept] || roleTabOrders['AUXILIAR'];
-            } else {
-                activeTabIds = roleTabOrders[role] || roleTabOrders['CEO'];
-            }
+            const effNavRole = (role === 'AUXILIAR') ? (auxDept || 'AUXILIAR') : role;
+            const primaryTid = rolePrimaryTab[effNavRole] || 'dashboard';
+            const primaryTabIds = [primaryTid, 'role_deliverables', 'contracts'];
 
-            nav.innerHTML = activeTabIds.map(tid => {
+            const primaryHtml = primaryTabIds.map(tid => {
                 const t = tabDefs[tid];
                 if (!t) return '';
                 return `
-                <button type="button" role="tab" data-tab-id="${t.id}" onclick="ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
                     ${t.label}
                     ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
                 </button>`;
             }).join('');
+
+            const moreBtnHtml = `
+                <button type="button" id="nav-btn-student-more" aria-haspopup="menu" aria-expanded="false" onclick="if(ui.toggleStudentNavMore) ui.toggleStudentNavMore()" class="relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+                    <span>⋯ Más</span>
+                    <span id="badge-student-more" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>
+                    <span aria-hidden="true" class="text-[10px] opacity-80">▾</span>
+                </button>`;
+
+            nav.innerHTML = primaryHtml + moreBtnHtml;
+
+            if (popover) {
+                popover.classList.add('hidden');
+                const moreItems = ['news', 'orders', 'resolutions'];
+                popover.innerHTML = moreItems.map(tid => {
+                    const t = tabDefs[tid];
+                    if (!t) return '';
+                    return `
+                    <button type="button" role="menuitem" data-student-more-tab="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${t.id}')" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white flex items-center justify-between gap-2 transition-colors">
+                        <span>${t.label}</span>
+                        ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-magenta text-white text-[10px] font-black px-2 py-0.5 rounded-full">0</span>` : ''}
+                    </button>`;
+                }).join('') + `
+                    <div class="border-t border-slate-800 my-1"></div>
+                    <button type="button" role="menuitem" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); if(ui.printStudentRoleCheatSheetPDF) ui.printStudentRoleCheatSheetPDF();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
+                        <span>📄 Mi Chuleta de Rol (PDF A4)</span>
+                    </button>`;
+            }
         },
 
         getSessionToken() {
@@ -703,6 +730,8 @@ const auth = (function() {
         logout() {
             this._lastNavSignature = null;
             _lastNavSignature = null;
+            const popoverOut = document.getElementById('student-nav-more-popover');
+            if (popoverOut) popoverOut.classList.add('hidden');
             state.user = null;
             state.currentUser = null;
             state.pin = '';

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.19
+// Versión: v2.1.20
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -3796,6 +3796,45 @@ try {
             }
         }
 
+        if (array_key_exists('phaseSchedule', $patch)) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede modificar el cronograma oficial de fases.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if ($patch['phaseSchedule'] === null) {
+                unset($currentState['config']['phaseSchedule']);
+                $currentState['config']['phaseScheduleUpdatedAt'] = $nowMs;
+            } elseif (is_array($patch['phaseSchedule'])) {
+                $cleanPhaseSched = [];
+                foreach (['I', 'II', 'III', 'IV', 'V'] as $phKey) {
+                    $item = $patch['phaseSchedule'][$phKey] ?? null;
+                    if (!is_array($item)) continue;
+                    $sDate = trim((string)($item['start'] ?? ''));
+                    $eDate = trim((string)($item['end'] ?? ''));
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $sDate) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $eDate) || $sDate > $eDate) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_PHASE_SCHEDULE', 'message' => "Fechas inválidas en Fase $phKey (formato YYYY-MM-DD y inicio <= fin)."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $cleanPhaseSched[$phKey] = ['start' => $sDate, 'end' => $eDate];
+                }
+                if (count($cleanPhaseSched) === 0) {
+                    unset($currentState['config']['phaseSchedule']);
+                } else {
+                    $currentState['config']['phaseSchedule'] = $cleanPhaseSched;
+                }
+                $currentState['config']['phaseScheduleUpdatedAt'] = $nowMs;
+            } else {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_PHASE_SCHEDULE', 'message' => 'Formato de cronograma de fases inválido.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+
         if (array_key_exists('medalsMinPhase', $patch)) {
             if (!$isCoord) {
                 rollbackQuietly($pdo);
@@ -4817,10 +4856,12 @@ try {
                     if ($verified) {
                         $curLoginPh = null;
                         try {
-                            $cfgPhStmt = $pdo->query("SELECT COALESCE(json_extract(data, '$.config.currentPhase'), '') FROM state WHERE id = 'current'");
-                            $cfgCurPh = $cfgPhStmt ? $cfgPhStmt->fetchColumn() : '';
+                            $cfgPhStmt = $pdo->query("SELECT COALESCE(json_extract(data, '$.config.currentPhase'), ''), json_extract(data, '$.config.phaseSchedule') FROM state WHERE id = 'current'");
+                            $cfgPhRow = $cfgPhStmt ? $cfgPhStmt->fetch(\PDO::FETCH_NUM) : null;
                             if ($cfgPhStmt) $cfgPhStmt->closeCursor();
-                            $curLoginPh = getCurrentPhaseServer(['config' => ['currentPhase' => is_string($cfgCurPh) ? $cfgCurPh : '']]);
+                            $cfgCurPh = is_array($cfgPhRow) ? (string)($cfgPhRow[0] ?? '') : '';
+                            $cfgPhSched = (is_array($cfgPhRow) && is_string($cfgPhRow[1] ?? null)) ? json_decode($cfgPhRow[1], true) : null;
+                            $curLoginPh = getCurrentPhaseServer(['config' => ['currentPhase' => $cfgCurPh, 'phaseSchedule' => is_array($cfgPhSched) ? $cfgPhSched : []]]);
                         } catch (\Throwable $e) {
                             $curLoginPh = getCurrentPhaseServer([]);
                         }
@@ -6275,6 +6316,10 @@ try {
                     else unset($incCfg['currentPhase']);
                     if (array_key_exists('currentPhaseUpdatedAt', $currCfg)) $incCfg['currentPhaseUpdatedAt'] = $currCfg['currentPhaseUpdatedAt'];
                     else unset($incCfg['currentPhaseUpdatedAt']);
+                    if (array_key_exists('phaseSchedule', $currCfg)) $incCfg['phaseSchedule'] = $currCfg['phaseSchedule'];
+                    else unset($incCfg['phaseSchedule']);
+                    if (array_key_exists('phaseScheduleUpdatedAt', $currCfg)) $incCfg['phaseScheduleUpdatedAt'] = $currCfg['phaseScheduleUpdatedAt'];
+                    else unset($incCfg['phaseScheduleUpdatedAt']);
                     if (array_key_exists('medalsMinPhase', $currCfg)) $incCfg['medalsMinPhase'] = $currCfg['medalsMinPhase'];
                     else unset($incCfg['medalsMinPhase']);
                     if (array_key_exists('medalsMinPhaseUpdatedAt', $currCfg)) $incCfg['medalsMinPhaseUpdatedAt'] = $currCfg['medalsMinPhaseUpdatedAt'];
@@ -6298,6 +6343,13 @@ try {
                         if (array_key_exists('currentPhase', $currCfg)) $incCfg['currentPhase'] = $currCfg['currentPhase'];
                         else unset($incCfg['currentPhase']);
                         $incCfg['currentPhaseUpdatedAt'] = $srvCpUpd;
+                    }
+                    $srvPsUpd = (int)($currCfg['phaseScheduleUpdatedAt'] ?? 0);
+                    $incPsUpd = (int)($incCfg['phaseScheduleUpdatedAt'] ?? 0);
+                    if ($srvPsUpd > 0 && $incPsUpd < $srvPsUpd) {
+                        if (array_key_exists('phaseSchedule', $currCfg)) $incCfg['phaseSchedule'] = $currCfg['phaseSchedule'];
+                        else unset($incCfg['phaseSchedule']);
+                        $incCfg['phaseScheduleUpdatedAt'] = $srvPsUpd;
                     }
                     $srvMpUpd = (int)($currCfg['medalsMinPhaseUpdatedAt'] ?? 0);
                     $incMpUpd = (int)($incCfg['medalsMinPhaseUpdatedAt'] ?? 0);

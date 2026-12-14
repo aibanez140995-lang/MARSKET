@@ -1295,6 +1295,23 @@ const state = {
         } else {
             delete d.config.currentPhase;
         }
+        if (d.config.phaseSchedule && typeof d.config.phaseSchedule === 'object' && !Array.isArray(d.config.phaseSchedule)) {
+            const cleanPhSched = {};
+            ['I', 'II', 'III', 'IV', 'V'].forEach(phK => {
+                const it = d.config.phaseSchedule[phK];
+                if (it && typeof it === 'object') {
+                    const sD = String(it.start || '').trim();
+                    const eD = String(it.end || '').trim();
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(sD) && /^\d{4}-\d{2}-\d{2}$/.test(eD) && sD <= eD) {
+                        cleanPhSched[phK] = { start: sD, end: eD };
+                    }
+                }
+            });
+            if (Object.keys(cleanPhSched).length > 0) d.config.phaseSchedule = cleanPhSched;
+            else delete d.config.phaseSchedule;
+        } else {
+            delete d.config.phaseSchedule;
+        }
         const rawLw = (d.config.leagueWeights && typeof d.config.leagueWeights === 'object' && !Array.isArray(d.config.leagueWeights)) ? d.config.leagueWeights : {};
         d.config.leagueWeights = {
             tech: Number.isFinite(Number(rawLw.tech)) ? Number(rawLw.tech) : 25,
@@ -2481,6 +2498,16 @@ const state = {
             if (this.user?.admin && localCfgTime > serverCfgTime) {
                 merged.config.deadlines = JSON.parse(JSON.stringify(localData.config.deadlines || merged.config.deadlines || {}));
                 merged.config.guidelines = JSON.parse(JSON.stringify(localData.config.guidelines || merged.config.guidelines || {}));
+            }
+            const isCoordMergeCfg = Boolean(this.user?.isCoordinator || String(this.user?.role || '').toUpperCase().startsWith('COORD'));
+            if (isCoordMergeCfg) {
+                const lPsUpd = Number(localData.config.phaseScheduleUpdatedAt) || 0;
+                const sPsUpd = Number(serverData.config?.phaseScheduleUpdatedAt) || 0;
+                if (lPsUpd > sPsUpd) {
+                    if (localData.config.phaseSchedule) merged.config.phaseSchedule = JSON.parse(JSON.stringify(localData.config.phaseSchedule));
+                    else delete merged.config.phaseSchedule;
+                    merged.config.phaseScheduleUpdatedAt = lPsUpd;
+                }
             }
 
             // Fusión granular de deliverableSchedule (solo docentes/admin pueden aportar cambios locales; para alumnos el servidor es autoritativo)
@@ -4574,8 +4601,12 @@ const state = {
 
         const pDefs = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
         const pDef = pDefs[phaseId];
-        if (pDef && pDef.startDate) {
-            const startTime = new Date(pDef.startDate + 'T00:00:00').getTime();
+        const customStart = this.data?.config?.phaseSchedule?.[phaseId]?.start;
+        const effectiveStartDate = (/^\d{4}-\d{2}-\d{2}$/.test(String(customStart || '').trim())) ? String(customStart).trim() : pDef?.startDate;
+        if (effectiveStartDate) {
+            const startTime = typeof this._parseMadridDateMs === 'function'
+                ? this._parseMadridDateMs(effectiveStartDate + 'T00:00', false)
+                : new Date(effectiveStartDate + 'T00:00:00').getTime();
             if (!isNaN(startTime) && Date.now() >= startTime) {
                 return true;
             }

@@ -697,10 +697,12 @@ const ui = {
             : fallbackSub;
         this.engineeringSubTab = activeSub;
 
+        const curEngPhase = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
+        const isPhase1Eng = curEngPhase === 'I';
         const subTabs = [
             { id: 'market', labelMobile: '1. 🛒 Tienda', labelDesktop: '1. 🛒 SUPER-MARSKET', badgeId: 'badge-market' },
             { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller y BOM', badgeId: 'badge-workshop' },
-            { id: 'tech', labelMobile: '3. 🧪 I+D', labelDesktop: '3. 🧪 Banco I+D', badgeId: null }
+            { id: 'tech', labelMobile: isPhase1Eng ? '3. 🧪 I+D (F2)' : '3. 🧪 I+D', labelDesktop: isPhase1Eng ? '3. 🧪 Banco I+D (Próximo · Fase II)' : '3. 🧪 Banco I+D', badgeId: null }
         ];
 
         const bar = document.createElement('div');
@@ -1393,8 +1395,30 @@ const ui = {
         return false;
     },
 
+    getOfficialPhaseSchedule() {
+        const defaults = {
+            I: { start: '2026-11-02', end: '2026-12-15' },
+            II: { start: '2026-12-15', end: '2027-02-15' },
+            III: { start: '2027-02-15', end: '2027-03-31' },
+            IV: { start: '2027-03-31', end: '2027-05-18' },
+            V: { start: '2027-05-19', end: '2027-05-19' }
+        };
+        const raw = (state.data?.config?.phaseSchedule && typeof state.data.config.phaseSchedule === 'object')
+            ? state.data.config.phaseSchedule
+            : {};
+        const out = {};
+        ['I', 'II', 'III', 'IV', 'V'].forEach(k => {
+            const it = raw[k];
+            const s = it && /^\d{4}-\d{2}-\d{2}$/.test(String(it.start || '').trim()) ? String(it.start).trim() : defaults[k].start;
+            const e = it && /^\d{4}-\d{2}-\d{2}$/.test(String(it.end || '').trim()) ? String(it.end).trim() : defaults[k].end;
+            out[k] = (s <= e) ? { start: s, end: e } : { ...defaults[k] };
+        });
+        return out;
+    },
+
     getCurrentPhaseInfo() {
         const phasesDef = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
+        const sched = this.getOfficialPhaseSchedule();
         const overrideKey = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
         const isManualOverride = ['I', 'II', 'III', 'IV', 'V'].includes(overrideKey);
         const now = Date.now();
@@ -1402,25 +1426,27 @@ const ui = {
         if (isManualOverride) {
             currentKey = overrideKey;
         } else {
-            if (now >= new Date('2027-05-19T00:00:00').getTime()) currentKey = 'V';
-            else if (now >= new Date('2027-03-31T00:00:00').getTime()) currentKey = 'IV';
-            else if (now >= new Date('2027-02-15T00:00:00').getTime()) currentKey = 'III';
-            else if (now >= new Date('2026-12-15T00:00:00').getTime()) currentKey = 'II';
+            const parseStart = (iso) => {
+                if (typeof state._parseMadridDateMs === 'function') return state._parseMadridDateMs(iso + 'T00:00', false);
+                return new Date(iso + 'T00:00:00').getTime();
+            };
+            if (now >= parseStart(sched.V.start)) currentKey = 'V';
+            else if (now >= parseStart(sched.IV.start)) currentKey = 'IV';
+            else if (now >= parseStart(sched.III.start)) currentKey = 'III';
+            else if (now >= parseStart(sched.II.start)) currentKey = 'II';
             else currentKey = 'I';
         }
 
         const def = phasesDef[currentKey] || {
             id: currentKey,
             name: `Fase ${currentKey}`,
-            startDate: '2026-11-02'
+            startDate: sched[currentKey]?.start || '2026-11-02'
         };
 
-        const phaseDeadlines = {
-            'I': '15/12/2026 23:59',
-            'II': '15/02/2027 23:59',
-            'III': '31/03/2027 23:59',
-            'IV': '18/05/2027 23:59',
-            'V': '19/05/2027 23:59'
+        const fmtEnd = (iso) => {
+            if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '15/12/2026 23:59';
+            const [y, m, d] = iso.split('-');
+            return `${d}/${m}/${y} 23:59`;
         };
 
         return {
@@ -1429,7 +1455,9 @@ const ui = {
             isManualOverride,
             name: def.name || `Fase ${currentKey}`,
             desc: def.desc || '',
-            deadline: phaseDeadlines[currentKey] || '15/12/2026 23:59'
+            startDate: sched[currentKey]?.start || def.startDate,
+            endDate: sched[currentKey]?.end || '2026-12-15',
+            deadline: fmtEnd(sched[currentKey]?.end)
         };
     },
 
@@ -4330,20 +4358,34 @@ const ui = {
         }
 
         const elRes = document.getElementById('badge-resolutions');
+        let pendingRes = 0;
         if (elRes) {
-            let pendingRes = (co.votingMotions || []).filter(m => m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length;
+            pendingRes = (co.votingMotions || []).filter(m => m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length;
             if (pendingRes > 0) { elRes.innerText = pendingRes; elRes.classList.remove('hidden'); }
             else { elRes.classList.add('hidden'); }
         }
 
         const elOrders = document.getElementById('badge-orders');
+        let pendingOrders = 0;
         if (elOrders) {
-            let pendingOrders = 0;
             if (effectiveRole === 'TECNICO') {
                 pendingOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE').length;
             }
             if (pendingOrders > 0) { elOrders.innerText = pendingOrders; elOrders.classList.remove('hidden'); }
             else { elOrders.classList.add('hidden'); }
+        }
+
+        const elStudentMoreBadge = document.getElementById('badge-student-more');
+        if (elStudentMoreBadge) {
+            const newsBadgeEl = document.getElementById('badge-news');
+            const pendingNews = (newsBadgeEl && !newsBadgeEl.classList.contains('hidden')) ? (parseInt(newsBadgeEl.innerText, 10) || 0) : 0;
+            const totalMore = pendingRes + pendingOrders + pendingNews;
+            if (totalMore > 0) {
+                elStudentMoreBadge.innerText = totalMore;
+                elStudentMoreBadge.classList.remove('hidden');
+            } else {
+                elStudentMoreBadge.classList.add('hidden');
+            }
         }
 
         const elFinance = document.getElementById('badge-finance');
@@ -4874,6 +4916,20 @@ const ui = {
                 t.classList.add('tab-active', 'text-mars-cyan', 'border-b-2', 'border-mars-cyan', 'bg-mars-cyan/10');
                 t.setAttribute('aria-selected', 'true');
             }
+        });
+        const studentMoreBtn = document.getElementById('nav-btn-student-more');
+        if (studentMoreBtn) {
+            const isMoreActive = ['news', 'orders', 'resolutions'].includes(this.current);
+            studentMoreBtn.classList.toggle('tab-active', isMoreActive);
+            studentMoreBtn.classList.toggle('text-mars-cyan', isMoreActive);
+            studentMoreBtn.classList.toggle('border-b-2', isMoreActive);
+            studentMoreBtn.classList.toggle('border-mars-cyan', isMoreActive);
+            studentMoreBtn.classList.toggle('bg-mars-cyan/10', isMoreActive);
+        }
+        document.querySelectorAll('#student-nav-more-popover [data-student-more-tab]').forEach(btn => {
+            const isItemActive = btn.getAttribute('data-student-more-tab') === this.current;
+            btn.classList.toggle('bg-mars-cyan', isItemActive);
+            btn.classList.toggle('text-black', isItemActive);
         });
 
         const activeTabEl = document.querySelector(`.nav-tab[data-tab-id="${this.current}"]`);
@@ -6563,6 +6619,237 @@ const ui = {
             return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-amber-950/70 border border-amber-500/60 text-amber-300 rounded">🟡 Precio similar (${diffTxt} vs nuevo)</span>`;
         }
         return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-rose-950/70 border border-rose-500/60 text-rose-300 rounded">🔴 Más caro que nuevo (+${pctRounded}% vs catálogo)</span>`;
+    },
+
+    _ensureStudentMoreMenuListeners() {
+        if (this._studentMoreMenuListenersBound || typeof document === 'undefined') return;
+        this._studentMoreMenuListenersBound = true;
+        document.addEventListener('click', (ev) => {
+            const pop = document.getElementById('student-nav-more-popover');
+            const btn = document.getElementById('nav-btn-student-more');
+            if (!pop || pop.classList.contains('hidden')) return;
+            const t = ev && ev.target;
+            if ((pop.contains && pop.contains(t)) || (btn && btn.contains && btn.contains(t))) return;
+            this.closeStudentNavMore();
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev && ev.key === 'Escape') this.closeStudentNavMore();
+        });
+    },
+
+    toggleStudentNavMore() {
+        this._ensureStudentMoreMenuListeners();
+        const pop = document.getElementById('student-nav-more-popover');
+        const btn = document.getElementById('nav-btn-student-more');
+        if (!pop) return;
+        const willOpen = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !willOpen);
+        if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    },
+
+    closeStudentNavMore() {
+        const pop = document.getElementById('student-nav-more-popover');
+        const btn = document.getElementById('nav-btn-student-more');
+        if (pop) pop.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    },
+
+    printStudentRoleCheatSheetPDF(roleOrAll = null) {
+        if (!state.user) return;
+        if (typeof this.closeStudentNavMore === 'function') this.closeStudentNavMore();
+
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
+        const validRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA'];
+        const co = (!state.user.admin && state.user.coId) ? state.data?.companies?.[state.user.coId] : null;
+
+        let rolesToPrint = [];
+        if (isCoord) {
+            const req = String(roleOrAll || 'ALL').toUpperCase();
+            rolesToPrint = req === 'ALL' ? validRoles : (validRoles.includes(req) ? [req] : validRoles);
+        } else if (state.user.admin) {
+            return this.notify('Solo Coordinación puede imprimir el pack de chuletas de alumnos.', 'info');
+        } else {
+            const rawEff = (typeof this.getEffectiveRole === 'function' && co) ? this.getEffectiveRole(co) : state.user.role;
+            const normEff = (rawEff === 'OPERACIONES') ? 'OPERACIONES_IA' : String(rawEff || 'CEO').toUpperCase();
+            rolesToPrint = [validRoles.includes(normEff) ? normEff : 'CEO'];
+        }
+
+        const phInfo = (typeof this.getCurrentPhaseInfo === 'function') ? this.getCurrentPhaseInfo() : { key: 'I', name: 'Fase I' };
+        const phSched = (typeof this.getOfficialPhaseSchedule === 'function') ? this.getOfficialPhaseSchedule() : {};
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const dSched = state.data?.config?.deliverableSchedule || {};
+        const legacyDl = state.data?.config?.deadlines || {};
+        const fmtIso = (iso) => {
+            if (!iso) return '--';
+            const s = String(iso).slice(0, 10);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                const [y, m, d] = s.split('-');
+                return `${d}/${m}/${y}`;
+            }
+            return s;
+        };
+        const todayStr = fmtIso(new Date().toISOString().slice(0, 10));
+
+        const roleMeta = {
+            CEO: {
+                title: '🎖️ Dirección General (CEO)',
+                mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos estratégicos.',
+                tools: 'Tu «Sala de Mando» te avisa solo de lo que tus compañeros ya te han enviado para revisar, más tus propios entregables y contratos.'
+            },
+            TECNICO: {
+                title: '⚙️ Departamento Técnico (I+D)',
+                mission: 'Diseñas el cohete, preparas la lista de piezas (BOM) y registras los lanzamientos en el Banco de Pruebas.',
+                tools: 'En Fase I céntrate en Ingeniería → SUPER-MARSKET y el Informe Preliminar; desde Fase II se activa el Banco de Pruebas y Diario de Vuelo.'
+            },
+            FINANZAS: {
+                title: '💰 Dirección Financiera (Finanzas)',
+                mission: 'Controlas la tesorería, apruebas compras de materiales/campañas y elaboras los 4 documentos económicos.',
+                tools: 'Vigila que la startup no entre en números rojos (≤ 0 €v) y valida las órdenes de compra desde «Finanzas & ECO».'
+            },
+            MARKETING: {
+                title: '🎨 Marketing e Identidad',
+                mission: 'Creas la marca (nombre, logo, eslogan), diseñas las campañas publicitarias, el Business Model y el Dossier para inversores.',
+                tools: 'En Fase I registra tu identidad de marca; en Fases II–IV gestiona campañas y estrategia comercial.'
+            },
+            OPERACIONES_IA: {
+                title: '📦 Operaciones y Uso Ético de IA',
+                mission: 'Gestionas las compras reales de material, la Hoja de Taller junto al Técnico, el goniómetro y la Bitácora de IA.',
+                tools: 'Registra cada consulta a IA en la Bitácora desde «Operaciones» y coordina el montaje en Taller.'
+            }
+        };
+
+        const phaseOrder = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+
+        const pagesHtml = rolesToPrint.map(rKey => {
+            const meta = roleMeta[rKey] || roleMeta.CEO;
+            const roleDefs = defs.filter(d => {
+                if (rKey === 'OPERACIONES_IA') return d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES';
+                return d.role === rKey;
+            }).sort((a, b) => {
+                const pa = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(a.key) : a.phase] || 9;
+                const pb = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(b.key) : b.phase] || 9;
+                return pa - pb;
+            });
+
+            const rowsHtml = roleDefs.map(d => {
+                const ph = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+                const dlRaw = dSched[d.key]?.deadline || legacyDl[d.key] || d.defaultDate || phSched[ph]?.end || '';
+                const isCur = ph === phInfo.key;
+                return `<tr style="${isCur ? 'background:#ecfeff;' : ''}">
+                    <td style="font-weight:700;text-align:center;">Fase ${this.escapeHTML(ph)}${isCur ? ' ★' : ''}</td>
+                    <td><strong>${this.escapeHTML(d.name || d.shortName)}</strong></td>
+                    <td style="font-family:monospace;font-size:10px;">${this.escapeHTML(d.subject || '')}</td>
+                    <td style="font-family:monospace;font-size:10px;text-align:right;"><strong>${this.escapeHTML(fmtIso(dlRaw))}</strong></td>
+                </tr>`;
+            }).join('');
+
+            return `
+            <article class="cheat-page">
+                <header class="cheat-hdr">
+                    <div>
+                        <div class="cheat-kicker">MARS-KET OS · CHULETA RÁPIDA DE DEPARTAMENTO</div>
+                        <h1>${this.escapeHTML(meta.title)}</h1>
+                    </div>
+                    <div class="cheat-meta">
+                        <div><strong>Fase activa:</strong> ${this.escapeHTML(phInfo.name || ('Fase ' + phInfo.key))}</div>
+                        <div><strong>Actualizado:</strong> ${this.escapeHTML(todayStr)}</div>
+                    </div>
+                </header>
+
+                <section class="cheat-box">
+                    <h2>1. Tu misión en 2 líneas</h2>
+                    <p>${this.escapeHTML(meta.mission)}</p>
+                </section>
+
+                <section class="cheat-box">
+                    <h2>2. Tus entregables por fase (★ = Fase activa ahora)</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:74px;text-align:center;">Fase</th>
+                                <th>Entregable</th>
+                                <th style="width:65px;">Materia</th>
+                                <th style="width:95px;text-align:right;">Cierre</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </section>
+
+                <section class="cheat-box">
+                    <h2>3. Tus herramientas clave en la app</h2>
+                    <p>${this.escapeHTML(meta.tools)}</p>
+                </section>
+
+                <section class="cheat-box cheat-steps">
+                    <h2>4. Tu rutina de 3 pasos en clase</h2>
+                    <ol>
+                        <li><strong>Mira arriba «🧭 Tu Siguiente Paso»:</strong> te indica el entregable o tarea más urgente de esta fase.</li>
+                        <li><strong>Abre «📤 Entregables»:</strong> haz una copia de la plantilla oficial, trabájala en Google Drive y envíala con permiso de lectura.</li>
+                        <li><strong>Usa «🚀 Mi Startup y Contratos»</strong> para seguir tus retos/medallas, y <strong>«⋯ Más»</strong> para leer <em>Órbita.</em> o votar en Asamblea.</li>
+                    </ol>
+                </section>
+
+                <footer class="cheat-ftr">
+                    <span>MARS-KET OS · Guía rápida del alumnado</span>
+                    <span>Solo ves en primer plano lo esencial de tu fase; el resto está en «⋯ Más».</span>
+                </footer>
+            </article>`;
+        }).join('');
+
+        const docTitle = rolesToPrint.length === 1
+            ? `Chuleta ${rolesToPrint[0]} · MARS-KET OS`
+            : `Chuletas Alumnos (${rolesToPrint.length} Roles) · MARS-KET OS`;
+
+        const docHtml = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>${this.escapeHTML(docTitle)}</title>
+<style>
+  @page { size: A4 portrait; margin: 11mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .no-print { max-width: 188mm; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #0f172a; color: #fff; border-radius: 6px; font-size: 12px; }
+  .no-print button { background: #10b981; color: #000; border: none; padding: 8px 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .cheat-page { width: 188mm; margin: 0 auto 14px auto; background: #fff; border: 1px solid #cbd5e1; padding: 14px 16px; page-break-after: always; }
+  .cheat-page:last-child { page-break-after: auto; }
+  .cheat-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2.5px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
+  .cheat-kicker { font-family: monospace; font-size: 10px; font-weight: 800; color: #0369a1; letter-spacing: 1px; text-transform: uppercase; }
+  .cheat-hdr h1 { margin: 2px 0 0 0; font-size: 19px; color: #020617; }
+  .cheat-meta { font-size: 11px; text-align: right; color: #334155; line-height: 1.45; }
+  .cheat-box { margin-bottom: 10px; }
+  .cheat-box h2 { margin: 0 0 5px 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #0f172a; border-left: 3.5px solid #0284c7; padding-left: 7px; }
+  .cheat-box p { margin: 0; font-size: 12px; line-height: 1.45; color: #1e293b; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; color: #334155; }
+  .cheat-steps ol { margin: 4px 0 0 0; padding-left: 18px; font-size: 11.5px; line-height: 1.5; color: #1e293b; }
+  .cheat-steps li { margin-bottom: 4px; }
+  .cheat-ftr { margin-top: 12px; padding-top: 6px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 9.5px; color: #64748b; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    .cheat-page { border: none; width: 100%; margin: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <span>📄 ${this.escapeHTML(docTitle)} (A4 Vertical)</span>
+    <button type="button" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  </div>
+  ${pagesHtml}
+</body>
+</html>`;
+
+        const win = window.open('', '_blank', 'width=920,height=1040');
+        if (!win) {
+            return this.notify('⚠️ Tu navegador bloqueó la ventana emergente. Permite popups para abrir la chuleta PDF.', 'warning');
+        }
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
     }
 };
 

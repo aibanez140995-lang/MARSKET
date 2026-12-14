@@ -543,14 +543,19 @@ function getCurrentPhaseServer(array $state, ?int $nowMs = null): string {
     $dt = getMadridDateTime($nowMs);
     $ts = $dt->getTimestamp();
     $tz = new \DateTimeZone('Europe/Madrid');
-    $p5 = (new \DateTimeImmutable('2027-05-19 00:00:00', $tz))->getTimestamp();
-    $p4 = (new \DateTimeImmutable('2027-03-31 00:00:00', $tz))->getTimestamp();
-    $p3 = (new \DateTimeImmutable('2027-02-15 00:00:00', $tz))->getTimestamp();
-    $p2 = (new \DateTimeImmutable('2026-12-15 00:00:00', $tz))->getTimestamp();
-    if ($ts >= $p5) return 'V';
-    if ($ts >= $p4) return 'IV';
-    if ($ts >= $p3) return 'III';
-    if ($ts >= $p2) return 'II';
+    $sched = is_array($state['config']['phaseSchedule'] ?? null) ? $state['config']['phaseSchedule'] : [];
+    $defaults = ['II' => '2026-12-15', 'III' => '2027-02-15', 'IV' => '2027-03-31', 'V' => '2027-05-19'];
+    foreach (['V', 'IV', 'III', 'II'] as $ph) {
+        $rawStart = trim((string)($sched[$ph]['start'] ?? ''));
+        $startStr = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawStart) ? $rawStart : $defaults[$ph];
+        try {
+            $phTs = (new \DateTimeImmutable($startStr . ' 00:00:00', $tz))->getTimestamp();
+            if ($ts >= $phTs) return $ph;
+        } catch (\Throwable $e) {
+            $defTs = (new \DateTimeImmutable($defaults[$ph] . ' 00:00:00', $tz))->getTimestamp();
+            if ($ts >= $defTs) return $ph;
+        }
+    }
     return 'I';
 }
 

@@ -638,14 +638,24 @@ Object.assign(ui, {
             const isCEO = state.user && this.getEffectiveRole(co) === 'CEO';
 
             const pDefs = typeof PROJECT_PHASES_DEF !== 'undefined' ? PROJECT_PHASES_DEF : {};
+            const phSched = (typeof this.getOfficialPhaseSchedule === 'function') ? this.getOfficialPhaseSchedule() : null;
+            const fmtPhDate = (iso, fallback) => {
+                if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return fallback;
+                const [y, m, d] = iso.split('-');
+                return `${d}/${m}/${y}`;
+            };
+            const d1 = fmtPhDate(phSched?.I?.start, '02/11/2026');
+            const d2 = fmtPhDate(phSched?.II?.start, '15/12/2026');
+            const d3 = fmtPhDate(phSched?.III?.start, '15/02/2027');
+            const d4 = fmtPhDate(phSched?.IV?.start, '31/03/2027');
             const milestonePhases = [
                 {
                     id: 'PHASE_I',
                     phaseCode: 'I',
                     title: pDefs.I ? pDefs.I.name : 'FASE I: PREPARACIÓN, IDENTIDAD Y PRESUPUESTO INICIAL',
                     desc: pDefs.I ? pDefs.I.desc : '',
-                    badge: 'FASE I // INICIO: 02/11/2026',
-                    openDate: '02/11/2026',
+                    badge: `FASE I // INICIO: ${d1}`,
+                    openDate: d1,
                     accent: 'border-mars-cyan text-mars-cyan'
                 },
                 {
@@ -653,8 +663,8 @@ Object.assign(ui, {
                     phaseCode: 'II',
                     title: pDefs.II ? pDefs.II.name : 'FASE II: ANÁLISIS MATEMÁTICO Y LANZAMIENTOS DE PRUEBA',
                     desc: pDefs.II ? pDefs.II.desc : '',
-                    badge: 'FASE II // INICIO: 15/12/2026',
-                    openDate: '15/12/2026',
+                    badge: `FASE II // INICIO: ${d2}`,
+                    openDate: d2,
                     accent: 'border-mars-yellow text-mars-yellow'
                 },
                 {
@@ -662,8 +672,8 @@ Object.assign(ui, {
                     phaseCode: 'III',
                     title: pDefs.III ? pDefs.III.name : 'FASE III: DOCUMENTACIÓN TÉCNICA, BALANCE Y MODELO DE NEGOCIO',
                     desc: pDefs.III ? pDefs.III.desc : '',
-                    badge: 'FASE III // INICIO: 15/02/2027',
-                    openDate: '15/02/2027',
+                    badge: `FASE III // INICIO: ${d3}`,
+                    openDate: d3,
                     accent: 'border-blue-400 text-blue-400'
                 },
                 {
@@ -671,8 +681,8 @@ Object.assign(ui, {
                     phaseCode: 'IV',
                     title: pDefs.IV ? pDefs.IV.name : 'FASE IV: CIERRE FORMAL, DOSSIER DE INVERSIÓN Y CUENTA DE RESULTADOS',
                     desc: pDefs.IV ? pDefs.IV.desc : '',
-                    badge: 'FASE IV // INICIO: 31/03/2027',
-                    openDate: '31/03/2027',
+                    badge: `FASE IV // INICIO: ${d4}`,
+                    openDate: d4,
                     accent: 'border-mars-magenta text-mars-magenta'
                 }
             ];

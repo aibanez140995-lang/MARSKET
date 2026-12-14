@@ -1486,6 +1486,26 @@ Object.assign(ui, {
             return `<button type="button" onclick="ui.setCurrentPhaseOverride(${arg})" class="min-h-[44px] px-3 py-1.5 text-xs font-mono uppercase rounded border transition-colors ${isSel ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${opt.label}</button>`;
         }).join('');
 
+        const officialSched = (typeof this.getOfficialPhaseSchedule === 'function') ? this.getOfficialPhaseSchedule() : {
+            I: { start: '2026-11-02', end: '2026-12-15' },
+            II: { start: '2026-12-15', end: '2027-02-15' },
+            III: { start: '2027-02-15', end: '2027-03-31' },
+            IV: { start: '2027-03-31', end: '2027-05-18' },
+            V: { start: '2027-05-19', end: '2027-05-19' }
+        };
+        const phaseScheduleRowsHtml = ['I', 'II', 'III', 'IV', 'V'].map(pid => {
+            const pTitle = pDefsSource[pid]?.name || `Fase ${pid}`;
+            const dates = officialSched[pid] || { start: '', end: '' };
+            const isAct = activePhaseInfo.key === pid;
+            return `
+            <tr class="border-b border-slate-800/80">
+                <td class="py-2 pr-2 font-mono font-bold text-white whitespace-nowrap">Fase ${pid}${isAct ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-mars-cyan text-black text-[10px] font-black">ACTIVA</span>' : ''}</td>
+                <td class="py-2 pr-2 text-xs text-slate-300">${this.escapeHTML(pTitle)}</td>
+                <td class="py-2 pr-2"><input type="date" id="phase-sched-start-${pid}" value="${this.escapeAttr(dates.start)}" aria-label="Inicio Fase ${pid}" class="min-h-[44px] lg:min-h-[36px] bg-black border border-slate-700 text-white text-xs font-mono px-2 py-1 rounded"></td>
+                <td class="py-2"><input type="date" id="phase-sched-end-${pid}" value="${this.escapeAttr(dates.end)}" aria-label="Fin Fase ${pid}" class="min-h-[44px] lg:min-h-[36px] bg-black border border-slate-700 text-white text-xs font-mono px-2 py-1 rounded"></td>
+            </tr>`;
+        }).join('');
+
         const content = `
             <div class="space-y-4">
                 <div class="bg-slate-950 border border-mars-cyan/60 p-4 rounded space-y-2.5">
@@ -1497,6 +1517,34 @@ Object.assign(ui, {
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${phaseBtnsHtml}</div>
                 </div>
+                <div class="bg-slate-950 border border-emerald-500/40 p-4 rounded space-y-3">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-800 pb-2.5">
+                        <div>
+                            <h4 class="font-orbitron font-bold text-xs uppercase text-emerald-300">📅 Cronograma Oficial de Fases (I – V)</h4>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Estas fechas gobiernan la fase automática, la brújula de alumnos, el Dossier, la Hoja de Ruta docente y las Chuletas A4.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            <button type="button" onclick="ui.printStudentRoleCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] px-3 py-1.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📄 Chuletas Alumnos (5 A4)</button>
+                            <button type="button" onclick="ui.saveOfficialPhaseSchedule()" class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">💾 Guardar Cronograma</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
+                                <tr>
+                                    <th class="py-1.5 pr-2">Fase</th>
+                                    <th class="py-1.5 pr-2">Descripción</th>
+                                    <th class="py-1.5 pr-2">Inicio</th>
+                                    <th class="py-1.5">Cierre</th>
+                                </tr>
+                            </thead>
+                            <tbody>${phaseScheduleRowsHtml}</tbody>
+                        </table>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="ui.resetOfficialPhaseSchedule()" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold uppercase rounded transition-colors">↺ Restaurar fechas por defecto</button>
+                    </div>
+                </div>
                 <div class="bg-slate-900 border border-slate-800 p-3 text-xs text-slate-300">
                     <p class="mb-1"><strong class="text-white">Control Rápido de Entregables por Fase:</strong></p>
                     <p>Permite abrir o bloquear masivamente todos los entregables de una fase curricular con un solo clic, sincronizando inmediatamente la configuración en la nube.</p>
@@ -1506,6 +1554,50 @@ Object.assign(ui, {
         `;
 
         this.showModal("🎛️ CONTROL RÁPIDO DE FASES (I - V)", content, "", "max-w-4xl");
+    },
+
+    async saveOfficialPhaseSchedule() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const nextSched = {};
+        for (const pid of ['I', 'II', 'III', 'IV', 'V']) {
+            const s = String(document.getElementById(`phase-sched-start-${pid}`)?.value || '').trim();
+            const e = String(document.getElementById(`phase-sched-end-${pid}`)?.value || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) {
+                return this.notify(`⚠️ Revisa las fechas de la Fase ${pid} (deben ser válidas).`, "warning");
+            }
+            if (s > e) {
+                return this.notify(`⚠️ En la Fase ${pid}, la fecha de inicio no puede ser posterior al cierre.`, "warning");
+            }
+            nextSched[pid] = { start: s, end: e };
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('save-phase-sched', 800)) return;
+        try {
+            const res = await state.saveConfigPatch({ phaseSchedule: nextSched });
+            if (res && res.ok) {
+                this.notify("📅 Cronograma oficial de fases guardado y sincronizado.", "success");
+                this.modalManagePhases();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo guardar el cronograma de fases.'}`, "error");
+            }
+        } catch (err) {
+            this.notify("Error al guardar el cronograma de fases.", "error");
+        }
+    },
+
+    async resetOfficialPhaseSchedule() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('reset-phase-sched', 800)) return;
+        try {
+            const res = await state.saveConfigPatch({ phaseSchedule: null });
+            if (res && res.ok) {
+                this.notify("↺ Cronograma oficial restaurado a las fechas por defecto.", "info");
+                this.modalManagePhases();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo restaurar el cronograma.'}`, "error");
+            }
+        } catch (err) {
+            this.notify("Error al restaurar el cronograma de fases.", "error");
+        }
     },
 
     async setCurrentPhaseOverride(phaseOrNull) {
