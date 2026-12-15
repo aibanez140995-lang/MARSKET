@@ -33,10 +33,14 @@ const DELIVERABLE_TO_RUBRIC_MAP = [
     'mathReportFinal' => ['MAT', 'c4']
 ];
 
+function isBuiltinSandboxCid(string $cId): bool {
+    return in_array($cId, ['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'], true);
+}
+
 function isTestCompanyArr(array $co, string $cid = ''): bool {
     $cId = trim($cid !== '' ? $cid : (string)($co['id'] ?? ''));
     $cls = strtoupper(trim((string)($co['classGroup'] ?? '')));
-    return !empty($co['isTestCompany']) || $cls === 'TEST' || $cId === 'sandbox_master' || $cId === 'sandbox_student';
+    return !empty($co['isTestCompany']) || $cls === 'TEST' || isBuiltinSandboxCid($cId);
 }
 
 function normalizeFeatureFlagsServer($raw, ?array $defaults = null): array {
@@ -72,7 +76,7 @@ function isFeatureEnabledServer(string $featureKey, array $state, ?array $co = n
     if ($mode === 'test') {
         $cId = trim($cid !== '' ? $cid : (string)($co['id'] ?? ''));
         if ($co !== null) return isTestCompanyArr($co, $cId);
-        return $cId === 'sandbox_master' || $cId === 'sandbox_student';
+        return isBuiltinSandboxCid($cId);
     }
     return false;
 }
@@ -801,7 +805,7 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
     foreach (($state['companies'] ?? []) as $oCid => $oCo) {
         if (!is_array($oCo)) continue;
         if (isTestCompanyArr($oCo, (string)$oCid) !== $isTestScope) continue;
-        if (isset($oCo['achievements']['EXC_02'])) {
+        if (is_array($oCo['achievements'] ?? null) && isset($oCo['achievements']['EXC_02'])) {
             $currentHolders[] = (string)$oCid;
         }
         if (!isFeatureEnabledServer('medals', $state, $oCo, (string)$oCid)) continue;
@@ -822,7 +826,7 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
     if ($bestGlobalCid === '' || $bestGlobalH <= 0) {
         // Si ya no queda ningún vuelo verificado en el ámbito (p. ej. revocación o reset), retirar EXC_02 a antiguos titulares
         foreach ($currentHolders as $hCid) {
-            if (!isset($state['companies'][$hCid]['achievements']['EXC_02'])) continue;
+            if (!is_array($state['companies'][$hCid]['achievements'] ?? null) || !isset($state['companies'][$hCid]['achievements']['EXC_02'])) continue;
             unset($state['companies'][$hCid]['achievements']['EXC_02']);
             $state['companies'][$hCid]['medalsCount'] = countActiveAchievementsForCompanyServer($state, $state['companies'][$hCid], $hCid);
             $state['companies'][$hCid]['updatedAt'] = $nowMs;
@@ -836,7 +840,9 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
             if ($hCid === $bestGlobalCid) continue;
             $prevHolderCid = $hCid;
             $prevHolderName = (string)($state['companies'][$hCid]['name'] ?? $hCid);
-            unset($state['companies'][$hCid]['achievements']['EXC_02']);
+            if (is_array($state['companies'][$hCid]['achievements'] ?? null)) {
+                unset($state['companies'][$hCid]['achievements']['EXC_02']);
+            }
             $state['companies'][$hCid]['medalsCount'] = countActiveAchievementsForCompanyServer($state, $state['companies'][$hCid], $hCid);
             $state['companies'][$hCid]['notifications'] = is_array($state['companies'][$hCid]['notifications'] ?? null) ? $state['companies'][$hCid]['notifications'] : [];
             array_unshift($state['companies'][$hCid]['notifications'], [
@@ -883,7 +889,7 @@ function reconcileExclusiveMedalsServer(array &$state, bool $isTestScope, int $n
     $alreadyExc04 = false;
     foreach (($state['companies'] ?? []) as $oCid => $oCo) {
         if (!is_array($oCo) || isTestCompanyArr($oCo, (string)$oCid) !== $isTestScope) continue;
-        if (isset($oCo['achievements']['EXC_04'])) {
+        if (is_array($oCo['achievements'] ?? null) && isset($oCo['achievements']['EXC_04'])) {
             $alreadyExc04 = true;
             break;
         }

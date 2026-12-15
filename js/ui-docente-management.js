@@ -4824,7 +4824,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[cid];
         if (!co) return;
 
-        if (cid === 'sandbox_master' || cid === 'sandbox_student' || co.isTestCompany || co.classGroup === 'TEST') {
+        if (['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'].includes(cid) || co.isTestCompany || co.classGroup === 'TEST') {
             return this.resetTestCompany(cid);
         }
         if (this.acquireActionLock && !this.acquireActionLock('delete-startup-' + cid, 2000)) return;
@@ -4995,8 +4995,9 @@ Object.assign(ui, {
         if (!state.user || !state.user.role || !state.user.role.startsWith('COORD')) {
             return this.notify("Solo Coordinación puede resetear la empresa de pruebas.", "error");
         }
-        if (!['sandbox_master', 'sandbox_student'].includes(cid)) {
-            return this.notify("Solo se permite resetear sandbox_master o sandbox_student.", "error");
+        const allowedTestIds = ['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'];
+        if (!allowedTestIds.includes(cid)) {
+            return this.notify("Solo se permite resetear empresas TEST oficiales (TEST-0000 a TEST-4444).", "error");
         }
         const co = state.data.companies?.[cid];
         const coName = co?.name || cid;
@@ -5024,7 +5025,10 @@ Object.assign(ui, {
                 await state.fetchFromCloud(true);
             }
             state.saveLocalOnly();
-            this.notify(`🔄 Empresa "${coName}" reseteada atómicamente a estado limpio de fábrica (2400 €v).`, "success");
+            const resetMsg = co?.simulatedPhase
+                ? `🔄 Empresa "${coName}" reseteada a su estado semilla de Fase ${co.simulatedPhase} (fases anteriores completadas).`
+                : `🔄 Empresa "${coName}" reseteada atómicamente a estado limpio de fábrica (2400 €v).`;
+            this.notify(resetMsg, "success");
             this.render();
         } catch (e) {
             console.warn('[RESET TEST] Error:', e);

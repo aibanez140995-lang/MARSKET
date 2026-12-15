@@ -1603,6 +1603,9 @@ const state = {
         const defaultCodes = {
             sandbox_master: 'TEST-0000',
             sandbox_student: 'TEST-1111',
+            sandbox_phase2: 'TEST-2222',
+            sandbox_phase3: 'TEST-3333',
+            sandbox_phase4: 'TEST-4444',
             astromars: 'AST-1010',
             redares: 'RED-2020',
             olympus: 'OLY-3030',
@@ -1716,6 +1719,33 @@ const state = {
                 }
             });
         }
+
+        const phaseSandboxes = [
+            { cid: 'sandbox_phase2', name: 'MARS-X TEST · FASE II', code: 'TEST-2222', simulatedPhase: 'II' },
+            { cid: 'sandbox_phase3', name: 'MARS-X TEST · FASE III', code: 'TEST-3333', simulatedPhase: 'III' },
+            { cid: 'sandbox_phase4', name: 'MARS-X TEST · FASE IV', code: 'TEST-4444', simulatedPhase: 'IV' }
+        ];
+        phaseSandboxes.forEach(sb => {
+            if (!d.companies[sb.cid]) {
+                d.companies[sb.cid] = this.buildSeededTestCompanyClient(sb.cid);
+            } else {
+                const existingSb = d.companies[sb.cid];
+                existingSb.name = existingSb.name || sb.name;
+                existingSb.unlockAllContracts = false;
+                existingSb.classGroup = 'TEST';
+                existingSb.isTestCompany = true;
+                existingSb.simulatedPhase = sb.simulatedPhase;
+                existingSb.contracts = existingSb.contracts || {};
+                if (!this.getCompanyCode(existingSb)) {
+                    this.setCompanyCode(existingSb, sb.code, false);
+                }
+                ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].forEach(r => {
+                    if (!this.getRolePin(existingSb, r)) {
+                        this.setRolePin(existingSb, r, '1234', false);
+                    }
+                });
+            }
+        });
 
         for(let k in d.companies) {
             let co = d.companies[k];
@@ -2665,7 +2695,7 @@ const state = {
         });
 
         const isTestCompanyReset = (coKey, sCoObj, lCoObj, sGlobalTime, lGlobalTime) => {
-            const isTest = (coKey === 'sandbox_master' || coKey === 'sandbox_student' || Boolean(sCoObj?.isTestCompany) || Boolean(lCoObj?.isTestCompany));
+            const isTest = (['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'].includes(coKey) || Boolean(sCoObj?.isTestCompany) || Boolean(lCoObj?.isTestCompany));
             if (!isTest) return false;
             const sR = Number(sCoObj?.resetAt) || 0;
             const lR = Number(lCoObj?.resetAt) || 0;
@@ -3230,7 +3260,7 @@ const state = {
 
         const testResetCutoff = (coId) => {
             const co = merged.companies?.[coId];
-            if (!co || (!co.isTestCompany && coId !== 'sandbox_master' && coId !== 'sandbox_student')) return 0;
+            if (!co || (!co.isTestCompany && !['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'].includes(coId))) return 0;
             return Number(co.resetAt) || 0;
         };
         const isStaleTestArtifact = (coId, item) => {
@@ -4550,10 +4580,159 @@ const state = {
         }
     },
 
+    buildSeededTestCompanyClient(cid) {
+        const defs = {
+            sandbox_phase2: { name: 'MARS-X TEST · FASE II', code: 'TEST-2222', simulatedPhase: 'II', ord: 2 },
+            sandbox_phase3: { name: 'MARS-X TEST · FASE III', code: 'TEST-3333', simulatedPhase: 'III', ord: 3 },
+            sandbox_phase4: { name: 'MARS-X TEST · FASE IV', code: 'TEST-4444', simulatedPhase: 'IV', ord: 4 }
+        };
+        const meta = defs[cid] || { name: cid, code: 'TEST-1111', simulatedPhase: 'I', ord: 1 };
+        const now = Date.now();
+        const mkDeliv = (docId, dateStr) => ({
+            status: 'DELIVERED_TO_TEACHER',
+            driveUrl: `https://docs.google.com/document/d/${docId}/edit`,
+            submittedAt: dateStr,
+            approvedByCeoAt: dateStr,
+            approvedBy: 'CEO',
+            submittedBy: 'EQUIPO',
+            updatedAt: now
+        });
+        const co = {
+            id: cid,
+            name: meta.name,
+            classGroup: 'TEST',
+            initialBalance: 2400,
+            balance: 2400,
+            isTestCompany: true,
+            unlockAllContracts: false,
+            simulatedPhase: meta.simulatedPhase,
+            slogan: meta.ord >= 2 ? 'Misión Orbital de Pruebas' : '',
+            valueProposition: meta.ord >= 2 ? 'Propulsión segura y eficiente para pruebas de fase.' : '',
+            brandApproval: { status: 'APROBADO', pendingLogo: null, pendingSlogan: '', feedback: '', driveUrl: '', expId: '', updatedAt: now },
+            brandStatus: 'APPROVED',
+            roles: { CEO: '1234', TECNICO: '1234', FINANZAS: '1234', MARKETING: '1234', OPERACIONES_IA: '1234', AUXILIAR: '1234' },
+            authVault: { code: meta.code, roles: { CEO: '1234', TECNICO: '1234', FINANZAS: '1234', MARKETING: '1234', OPERACIONES_IA: '1234', AUXILIAR: '1234' } },
+            deliverables: {},
+            contracts: {},
+            orders: [],
+            bom: [],
+            flightTests: [],
+            ledger: []
+        };
+        const pushTx = (id, concept, dept, delta, ts) => {
+            co.ledger.push({
+                id, tx_id: id,
+                date: new Date(ts).toLocaleString('es-ES'),
+                concept, dept, delta: Math.round(delta * 100) / 100, timestamp: ts, final: 0
+            });
+        };
+        if (meta.ord >= 2) {
+            ['preliminaryReport', 'brandIdentity_dec', 'decisionDiary_dec', 'lenPressRelease', 'budgetInitial'].forEach(k => {
+                co.deliverables[k] = mkDeliv(`1MarsketSeedF1_${k}`, '10/12/2026, 11:00:00');
+            });
+            co.orders.push({
+                id: 'ORD-SEED-F1', status: 'EJECUTADO', type: 'B2C', totalCost: 435,
+                createdAt: now - 86400000, approvedAt: now - 82800000, executedAt: now - 79200000, updatedAt: now,
+                items: [
+                    { id: 'F03', name: 'Botella de 1,5 L', qty: 1, price: 165, lineTotal: 165, executed: true, realEur: 1.2, realShop: 'Mercadona' },
+                    { id: 'A03', name: 'Aletas de Plástico', qty: 1, price: 45, lineTotal: 45, executed: true, realEur: 0.8, realShop: 'Bazar' },
+                    { id: 'O03', name: 'Punta de Plástico (PET)', qty: 1, price: 75, lineTotal: 75, executed: true, realEur: 0.5, realShop: 'Material de casa / Reciclado' },
+                    { id: 'P01', name: 'Bicarbonato de Sodio', qty: 10, price: 10, lineTotal: 100, executed: true, realEur: 1.1, realShop: 'Mercadona' },
+                    { id: 'P02', name: 'Vinagre', qty: 10, price: 5, lineTotal: 50, executed: true, realEur: 0.9, realShop: 'Mercadona' }
+                ]
+            });
+            co.bom = ['ORD-SEED-F1-0', 'ORD-SEED-F1-1', 'ORD-SEED-F1-2'];
+            pushTx('TX-SEED-ORD-F1', 'Compra materiales Fase I (ORD-SEED-F1)', 'OPERACIONES_IA', -435, now - 79200000);
+            co.contracts.I = {
+                contractId: 'F1-C01', phase: 'I', company: 'Siemens Energy',
+                title: 'Iniciativa Aero-Eco Sostenible', reward: 150, penalty: 75,
+                status: 'CUMPLIDO', signedAt: now - 90000000, settledAt: now - 72000000, updatedAt: now
+            };
+            pushTx('TX-SEED-CTR-F1', 'Contrato cumplido Fase I (F1-C01)', 'CEO', 150, now - 72000000);
+        }
+        if (meta.ord >= 3) {
+            ['flightDiary_f2', 'lenAd', 'goniometerEvidence', 'mathReportDist', 'mathReportTwoPoints', 'mathReportFinal', 'budgetPostProto'].forEach(k => {
+                co.deliverables[k] = mkDeliv(`1MarsketSeedF2_${k}`, '10/02/2027, 11:00:00');
+            });
+            co.launchLicense = {
+                status: 'APROBADA', feePaid: 50,
+                driveUrl: 'https://docs.google.com/document/d/1MarsketSeedAesaDoc14/edit',
+                submittedAt: now - 64800000, resolvedAt: now - 61200000, updatedAt: now
+            };
+            pushTx('TX-SEED-AESA', 'Tasa Licencia de Lanzamiento AESA (DOC_14)', 'CEO', -50, now - 64800000);
+            for (let i = 1; i <= 3; i++) {
+                const hMm = 12000 + (i * 1200);
+                co.flightTests.push({
+                    id: `FT-SEED-F2-${i}`, phase: 'II', date: '05/02/2027',
+                    timestamp: now - (55000000 - (i * 1000000)),
+                    heightMm: hMm, heightVerifiedMm: hMm, costEurV: 300, costVerifiedEurV: 300,
+                    efficiency: Math.round((hMm / 300) * 100) / 100,
+                    naHCO3: 15, vinegar: 150, acidConc: 6,
+                    trigH1: Math.round(((hMm - 100) / 1000) * 100) / 100,
+                    trigH2: Math.round(((hMm + 100) / 1000) * 100) / 100,
+                    videoUrl: `https://drive.google.com/file/d/1MarsketSeedFlightF2_${i}/view`,
+                    verified: true, verifiedAt: now - 50000000, updatedAt: now
+                });
+            }
+            co.contracts.II = {
+                contractId: 'F2-C01', phase: 'II', company: 'Hispasat',
+                title: 'Misión Telecom Apogeo 8 Metros', reward: 150, penalty: 75,
+                status: 'CUMPLIDO', signedAt: now - 60000000, settledAt: now - 45000000, updatedAt: now
+            };
+            pushTx('TX-SEED-CTR-F2', 'Contrato cumplido Fase II (F2-C01)', 'CEO', 150, now - 45000000);
+        }
+        if (meta.ord >= 4) {
+            ['hoja_taller_fyq', 'flightDiary_f3', 'brandIdentity_apr', 'businessModelDoc', 'lenReportage', 'balanceSheet'].forEach(k => {
+                co.deliverables[k] = mkDeliv(`1MarsketSeedF3_${k}`, '25/03/2027, 11:00:00');
+            });
+            co.deliverables.hoja_taller_fyq.history = [
+                { by: 'TECNICO', status: 'EN_TALLER_OPERARIO', driveUrl: 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', at: now - 40000000 },
+                { by: 'OPERACIONES_IA', status: 'SUBMITTED_TO_CEO', driveUrl: 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', at: now - 38000000 }
+            ];
+            for (let j = 1; j <= 2; j++) {
+                const hMm3 = 16800 + (j * 1100);
+                co.flightTests.push({
+                    id: `FT-SEED-F3-${j}`, phase: 'III', date: '20/03/2027',
+                    timestamp: now - (32000000 - (j * 1000000)),
+                    heightMm: hMm3, heightVerifiedMm: hMm3, costEurV: 300, costVerifiedEurV: 300,
+                    efficiency: Math.round((hMm3 / 300) * 100) / 100,
+                    naHCO3: 18, vinegar: 180, acidConc: 6,
+                    trigH1: Math.round(((hMm3 - 100) / 1000) * 100) / 100,
+                    trigH2: Math.round(((hMm3 + 100) / 1000) * 100) / 100,
+                    videoUrl: `https://drive.google.com/file/d/1MarsketSeedFlightF3_${j}/view`,
+                    verified: true, verifiedAt: now - 30000000, updatedAt: now
+                });
+            }
+            co.contracts.III = {
+                contractId: 'F3-C01', phase: 'III', company: 'Aernnova Aerospace',
+                title: 'Certificación Aeronáutica Taller Cero Defectos', reward: 150, penalty: 75,
+                status: 'CUMPLIDO', signedAt: now - 35000000, settledAt: now - 25000000, updatedAt: now
+            };
+            pushTx('TX-SEED-CTR-F3', 'Contrato cumplido Fase III (F3-C01)', 'CEO', 150, now - 25000000);
+        }
+        let run = 2400;
+        co.ledger.forEach(tx => {
+            run = Math.round((run + tx.delta) * 100) / 100;
+            tx.final = run;
+        });
+        co.ledger.reverse();
+        co.balance = run;
+        return co;
+    },
+
     isDeliverableLocked(docKey, co) {
         if (this.user?.admin) return false;
         const comp = co || (this.data?.companies?.[this.user?.coId]);
         if (comp?.unlockAllContracts === true) return false;
+        const phaseOrdSim = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const simPh = String(comp?.simulatedPhase || '').trim().toUpperCase();
+        if (comp?.isTestCompany && phaseOrdSim[simPh]) {
+            const schedSim = (this.data?.config?.deliverableSchedule && this.data.config.deliverableSchedule[docKey]) || {};
+            const defsSim = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+            const defSim = defsSim.find(d => d.key === docKey) || {};
+            const docPhSim = String(schedSim.phase || defSim.phase || 'I').toUpperCase();
+            return (phaseOrdSim[docPhSim] || 99) > phaseOrdSim[simPh];
+        }
         const docObj = comp?.deliverables?.[docKey];
         if (docObj && docObj.driveUrl) {
             if (docKey !== 'hoja_taller_fyq' || docObj.status === 'SUBMITTED_TO_CEO' || docObj.status === 'DELIVERED_TO_TEACHER') {
@@ -4585,6 +4764,11 @@ const state = {
         if (this.user?.admin) return true;
         const comp = co || (this.data?.companies?.[this.user?.coId]);
         if (comp?.unlockAllContracts === true) return true;
+        const phaseOrdSim = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const simPh = String(comp?.simulatedPhase || '').trim().toUpperCase();
+        if (comp?.isTestCompany && phaseOrdSim[simPh] && phaseOrdSim[phaseId]) {
+            return phaseOrdSim[phaseId] <= phaseOrdSim[simPh];
+        }
 
         const sched = this.data?.config?.deliverableSchedule || {};
         const defs = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).filter(d => (sched[d.key]?.phase || d.phase || 'I') === phaseId);
@@ -6743,6 +6927,10 @@ const state = {
         // La empresa sandbox maestra tiene las 4 ventanas abiertas siempre
         if (co.unlockAllContracts === true) {
             return true;
+        }
+        const simPh = String(co?.simulatedPhase || '').trim().toUpperCase();
+        if (co?.isTestCompany && ['I', 'II', 'III', 'IV', 'V'].includes(simPh)) {
+            return String(phase || '').toUpperCase() === simPh;
         }
         const win = this.getContractWindow(phase);
         if (!win) return false;

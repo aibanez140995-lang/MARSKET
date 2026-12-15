@@ -1463,10 +1463,14 @@ const ui = {
         return out;
     },
 
-    getCurrentPhaseInfo() {
+    getCurrentPhaseInfo(co = null) {
         const phasesDef = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
         const sched = this.getOfficialPhaseSchedule();
-        const overrideKey = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
+        const activeCo = co || (!state.user?.admin && state.user?.coId ? state.data?.companies?.[state.user.coId] : null);
+        const simPhaseKey = (activeCo?.isTestCompany && ['I', 'II', 'III', 'IV', 'V'].includes(String(activeCo.simulatedPhase || '').trim().toUpperCase()))
+            ? String(activeCo.simulatedPhase).trim().toUpperCase()
+            : '';
+        const overrideKey = simPhaseKey || String(state.data?.config?.currentPhase || '').trim().toUpperCase();
         const isManualOverride = ['I', 'II', 'III', 'IV', 'V'].includes(overrideKey);
         const now = Date.now();
         let currentKey = 'I';

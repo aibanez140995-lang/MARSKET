@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.23
+// Versión: v2.1.24
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -624,7 +624,7 @@ function verifySession(?PDO $pdo = null): array {
                 if ($srvAuthStamp > 0 && $tokenStamp < $srvAuthStamp) {
                     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
                 }
-                if ($role === 'AUXILIAR' && !in_array($coId, ['sandbox_master', 'sandbox_student'], true)) {
+                if ($role === 'AUXILIAR' && !isBuiltinSandboxCid($coId)) {
                     $hasAuxPin = !empty($rowS['aux_v']) || (!empty($rowS['aux_r']) && strtoupper(trim((string)$rowS['aux_r'])) !== 'PROTECTED');
                     if (!$hasAuxPin) {
                         return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
@@ -1138,6 +1138,14 @@ function mergeOrbitaCollectionLWWServer(array $existing, array $incoming, array 
 
 function isDeliverableUnlockedServer(string $docKey, array $co, array $config, int $nowMs): bool {
     if (!empty($co['unlockAllContracts'])) return true;
+    $simPhase = strtoupper(trim((string)($co['simulatedPhase'] ?? '')));
+    if (!empty($co['isTestCompany']) && in_array($simPhase, ['I', 'II', 'III', 'IV', 'V'], true)) {
+        $ownerMapSim = getDeliverableOwnerMapServer();
+        $defSim = $ownerMapSim[$docKey] ?? null;
+        if (!$defSim) return false;
+        $docPhaseSim = strtoupper(trim((string)($config['deliverableSchedule'][$docKey]['phase'] ?? $defSim['phase'] ?? 'I')));
+        return getPhaseOrderServer($docPhaseSim) <= getPhaseOrderServer($simPhase);
+    }
     $existing = $co['deliverables'][$docKey] ?? null;
     if (is_string($existing) && trim($existing) !== '') {
         if ($docKey !== 'hoja_taller_fyq') return true;
@@ -1225,6 +1233,13 @@ function isBudgetInitialDeliveredServer(array $co): bool {
 function checkContractSignWindowServer(string $phase, array $co, array $config, int $nowMs): array {
     if (!empty($co['unlockAllContracts'])) {
         return ['ok' => true];
+    }
+    $simPhase = strtoupper(trim((string)($co['simulatedPhase'] ?? '')));
+    if (!empty($co['isTestCompany']) && in_array($simPhase, ['I', 'II', 'III', 'IV', 'V'], true)) {
+        if ($phase === $simPhase) {
+            return ['ok' => true];
+        }
+        return ['ok' => false, 'code' => 'WINDOW_CLOSED', 'message' => "Empresa TEST configurada en Fase {$simPhase}."];
     }
     $defaults = getDefaultContractWindowsServer();
     $base = $defaults[$phase] ?? null;
@@ -1914,7 +1929,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             $isViewerTest = ($viewerCo !== null) && (
                 function_exists('isTestCompanyArr')
                     ? isTestCompanyArr($viewerCo, $viewerCid)
-                    : ($viewerCid === 'sandbox_master' || $viewerCid === 'sandbox_student' || strtoupper((string)($viewerCo['classGroup'] ?? '')) === 'TEST' || !empty($viewerCo['isTestCompany']))
+                    : (isBuiltinSandboxCid($viewerCid) || strtoupper((string)($viewerCo['classGroup'] ?? '')) === 'TEST' || !empty($viewerCo['isTestCompany']))
             );
             if ($viewerCid === '' || $annMode === 'off' || ($annMode === 'test' && !$isViewerTest)) {
                 unset($state['config']['phaseAnnouncement']);
@@ -2219,6 +2234,299 @@ function ensureMarketingTariffsInState(array &$state): bool {
     return $changed;
 }
 
+function getBuiltinTestCompaniesMetaServer(): array {
+    return [
+        'sandbox_master' => [
+            'name' => 'MARS-X SANDBOX (PRUEBAS)',
+            'code' => 'TEST-0000',
+            'unlockAllContracts' => true,
+            'simulatedPhase' => null
+        ],
+        'sandbox_student' => [
+            'name' => 'MARS-X ALUMNO (ESTÁNDAR)',
+            'code' => 'TEST-1111',
+            'unlockAllContracts' => false,
+            'simulatedPhase' => null
+        ],
+        'sandbox_phase2' => [
+            'name' => 'MARS-X TEST · FASE II',
+            'code' => 'TEST-2222',
+            'unlockAllContracts' => false,
+            'simulatedPhase' => 'II'
+        ],
+        'sandbox_phase3' => [
+            'name' => 'MARS-X TEST · FASE III',
+            'code' => 'TEST-3333',
+            'unlockAllContracts' => false,
+            'simulatedPhase' => 'III'
+        ],
+        'sandbox_phase4' => [
+            'name' => 'MARS-X TEST · FASE IV',
+            'code' => 'TEST-4444',
+            'unlockAllContracts' => false,
+            'simulatedPhase' => 'IV'
+        ]
+    ];
+}
+
+function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = [], int $nowMs = 0): array {
+    $defs = getBuiltinTestCompaniesMetaServer();
+    $meta = $defs[$cid] ?? ['name' => $cid, 'code' => 'TEST-1111', 'unlockAllContracts' => false, 'simulatedPhase' => null];
+    $now = $nowMs > 0 ? $nowMs : (int)round(microtime(true) * 1000);
+    $allRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
+    $simPhase = $meta['simulatedPhase'];
+    $simOrd = $simPhase ? getPhaseOrderServer($simPhase) : 1;
+
+    $coT = $existingCo;
+    $coT['id'] = $cid;
+    $coT['name'] = $meta['name'];
+    $coT['initialBalance'] = 2400;
+    $coT['balance'] = 2400;
+    $coT['logo'] = null;
+    $coT['slogan'] = ($cid === 'sandbox_master') ? 'BANCO MAESTRO DE PRUEBAS' : ($simOrd >= 2 ? 'Misión Orbital de Pruebas' : '');
+    $coT['valueProposition'] = ($cid === 'sandbox_master') ? 'Entorno de evaluación y pruebas' : ($simOrd >= 2 ? 'Propulsión segura y eficiente para pruebas de fase.' : '');
+    $coT['classGroup'] = 'TEST';
+    $coT['isTestCompany'] = true;
+    $coT['unlockAllContracts'] = (bool)$meta['unlockAllContracts'];
+    if ($simPhase !== null) {
+        $coT['simulatedPhase'] = $simPhase;
+    } else {
+        unset($coT['simulatedPhase']);
+    }
+    $coT['brandApproval'] = ['status' => 'APROBADO', 'pendingLogo' => null, 'pendingSlogan' => '', 'feedback' => '', 'driveUrl' => '', 'expId' => '', 'updatedAt' => $now];
+    $coT['brandStatus'] = 'APPROVED';
+    $coT['auxRoleDept'] = null;
+    $coT['auxRoleRequest'] = ['status' => 'INACTIVO', 'dept' => '', 'pin' => '', 'updatedAt' => $now];
+    $coT['sponsorAwarded'] = null;
+    $coT['sponsorData'] = ['name' => null, 'logo' => null];
+    $coT['aiPrompts'] = [];
+    $coT['executiveResolutions'] = [];
+    $coT['flightTests'] = [];
+    $coT['votingMotions'] = [];
+    $coT['cart'] = [];
+    $coT['cartUpdatedAt'] = $now;
+    $coT['orders'] = [];
+    $coT['ledger'] = [];
+    $coT['deletedLedgerTxIds'] = [];
+    $coT['deletedFlightTestIds'] = [];
+    $coT['revokedSanctionIds'] = [];
+    $coT['realCosts'] = [];
+    $coT['grades'] = [];
+    $coT['marketingCampaigns'] = [];
+    $coT['inactivityReports'] = [];
+    $coT['notifications'] = [];
+    $coT['sanctions'] = [];
+    $coT['crisisAlerts'] = [];
+    $coT['meetingMinutes'] = [];
+    $coT['specialItemRequests'] = [];
+    $coT['coordinatorReports'] = [];
+    $coT['previousNames'] = [];
+    $coT['bom'] = [];
+    $coT['bomUpdatedAt'] = $now;
+    $coT['brandUpdatedAt'] = $now;
+    $coT['deliverables'] = [];
+    $coT['contracts'] = [];
+    $coT['contractWindowOverrides'] = [];
+    $coT['dividendHistory'] = [];
+    $coT['phaseBalances'] = [];
+    $coT['pressReleases'] = [];
+    $coT['achievements'] = [];
+    $coT['medalsCount'] = 0;
+    $coT['medalsSeenByRole'] = [];
+    $coT['achievementsRadar'] = [];
+    unset($coT['cardMetrics'], $coT['launchLicense'], $coT['nameChangeRequest'], $coT['nameChangeStatus']);
+    $coT['loginStats'] = ['totalLogins' => 0, 'roles' => []];
+    $coT['authUpdatedAt'] = $now;
+    $coT['resetAt'] = $now;
+    $coT['updatedAt'] = $now;
+
+    if (!isset($coT['authVault']) || !is_array($coT['authVault'])) {
+        $coT['authVault'] = ['code' => encodeSecret($meta['code']), 'roles' => []];
+    }
+    if (empty($coT['authVault']['code'])) {
+        $coT['authVault']['code'] = encodeSecret($meta['code']);
+    }
+    if (!isset($coT['authVault']['roles']) || !is_array($coT['authVault']['roles'])) {
+        $coT['authVault']['roles'] = [];
+    }
+    if (!isset($coT['roles']) || !is_array($coT['roles'])) {
+        $coT['roles'] = [];
+    }
+    foreach ($allRoles as $r) {
+        if (empty($coT['authVault']['roles'][$r])) {
+            $coT['authVault']['roles'][$r] = encodeSecret('1234');
+        }
+        $coT['roles'][$r] = 'PROTECTED';
+    }
+
+    // Semillas por fase para TEST-2222 (Fase II), TEST-3333 (Fase III) y TEST-4444 (Fase IV)
+    $mkDeliv = function (string $docId, string $dateStr, string $roleLabel = 'EQUIPO') use ($now): array {
+        return [
+            'status' => 'DELIVERED_TO_TEACHER',
+            'driveUrl' => 'https://docs.google.com/document/d/' . $docId . '/edit',
+            'submittedAt' => $dateStr,
+            'approvedByCeoAt' => $dateStr,
+            'approvedBy' => 'CEO',
+            'submittedBy' => $roleLabel,
+            'updatedAt' => $now
+        ];
+    };
+    $pushSeedTx = function (string $id, string $concept, string $dept, float $delta, int $ts) use (&$coT): void {
+        $coT['ledger'][] = [
+            'id' => $id,
+            'tx_id' => $id,
+            'date' => date('d/m/Y, H:i:s', (int)floor($ts / 1000)),
+            'concept' => $concept,
+            'dept' => $dept,
+            'delta' => round($delta, 2),
+            'timestamp' => $ts,
+            'final' => 0
+        ];
+    };
+
+    if ($simOrd >= 2) {
+        // Fase I completada: 5 entregables + 1ª compra ejecutada con BOM + contrato F1-C01 cumplido
+        foreach (['preliminaryReport', 'brandIdentity_dec', 'decisionDiary_dec', 'lenPressRelease', 'budgetInitial'] as $k1) {
+            $coT['deliverables'][$k1] = $mkDeliv('1MarsketSeedF1_' . $k1, '10/12/2026, 11:00:00');
+        }
+        $ordId1 = 'ORD-SEED-F1';
+        $coT['orders'][] = [
+            'id' => $ordId1,
+            'status' => 'EJECUTADO',
+            'type' => 'B2C',
+            'totalCost' => 435.0,
+            'createdAt' => $now - 86400000,
+            'approvedAt' => $now - 82800000,
+            'executedAt' => $now - 79200000,
+            'updatedAt' => $now,
+            'items' => [
+                ['id' => 'F03', 'name' => 'Botella de 1,5 L', 'qty' => 1, 'price' => 165.0, 'lineTotal' => 165.0, 'executed' => true, 'realEur' => 1.20, 'realShop' => 'Mercadona'],
+                ['id' => 'A03', 'name' => 'Aletas de Plástico', 'qty' => 1, 'price' => 45.0, 'lineTotal' => 45.0, 'executed' => true, 'realEur' => 0.80, 'realShop' => 'Bazar'],
+                ['id' => 'O03', 'name' => 'Punta de Plástico (PET)', 'qty' => 1, 'price' => 75.0, 'lineTotal' => 75.0, 'executed' => true, 'realEur' => 0.50, 'realShop' => 'Material de casa / Reciclado'],
+                ['id' => 'P01', 'name' => 'Bicarbonato de Sodio', 'qty' => 10, 'price' => 10.0, 'lineTotal' => 100.0, 'executed' => true, 'realEur' => 1.10, 'realShop' => 'Mercadona'],
+                ['id' => 'P02', 'name' => 'Vinagre', 'qty' => 10, 'price' => 5.0, 'lineTotal' => 50.0, 'executed' => true, 'realEur' => 0.90, 'realShop' => 'Mercadona']
+            ]
+        ];
+        $coT['bom'] = ['ORD-SEED-F1-0', 'ORD-SEED-F1-1', 'ORD-SEED-F1-2'];
+        $pushSeedTx('TX-SEED-ORD-F1', 'Compra materiales Fase I (ORD-SEED-F1)', 'OPERACIONES_IA', -435.0, $now - 79200000);
+        $coT['contracts']['I'] = [
+            'contractId' => 'F1-C01', 'phase' => 'I', 'company' => 'Siemens Energy',
+            'title' => 'Iniciativa Aero-Eco Sostenible', 'reward' => 150, 'penalty' => 75,
+            'status' => 'CUMPLIDO', 'signedAt' => $now - 90000000, 'settledAt' => $now - 72000000, 'updatedAt' => $now
+        ];
+        $pushSeedTx('TX-SEED-CTR-F1', 'Contrato cumplido Fase I (F1-C01)', 'CEO', 150.0, $now - 72000000);
+    }
+
+    if ($simOrd >= 3) {
+        // Fase II completada: 7 entregables + Licencia AESA APROBADA + 3 vuelos verificados + contrato F2-C01 cumplido
+        foreach (['flightDiary_f2', 'lenAd', 'goniometerEvidence', 'mathReportDist', 'mathReportTwoPoints', 'mathReportFinal', 'budgetPostProto'] as $k2) {
+            $coT['deliverables'][$k2] = $mkDeliv('1MarsketSeedF2_' . $k2, '10/02/2027, 11:00:00');
+        }
+        $coT['launchLicense'] = [
+            'status' => 'APROBADA',
+            'feePaid' => 50,
+            'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedAesaDoc14/edit',
+            'submittedAt' => $now - 64800000,
+            'resolvedAt' => $now - 61200000,
+            'updatedAt' => $now
+        ];
+        $pushSeedTx('TX-SEED-AESA', 'Tasa Licencia de Lanzamiento AESA (DOC_14)', 'CEO', -50.0, $now - 64800000);
+        for ($i = 1; $i <= 3; $i++) {
+            $hMm = 12000 + ($i * 1200);
+            $coT['flightTests'][] = [
+                'id' => 'FT-SEED-F2-' . $i,
+                'phase' => 'II',
+                'date' => '05/02/2027',
+                'timestamp' => $now - (55000000 - ($i * 1000000)),
+                'heightMm' => $hMm,
+                'heightVerifiedMm' => $hMm,
+                'costEurV' => 300.0,
+                'costVerifiedEurV' => 300.0,
+                'efficiency' => round($hMm / 300.0, 2),
+                'naHCO3' => 15,
+                'vinegar' => 150,
+                'acidConc' => 6,
+                'trigH1' => round(($hMm - 100) / 1000.0, 2),
+                'trigH2' => round(($hMm + 100) / 1000.0, 2),
+                'videoUrl' => 'https://drive.google.com/file/d/1MarsketSeedFlightF2_' . $i . '/view',
+                'verified' => true,
+                'verifiedAt' => $now - 50000000,
+                'updatedAt' => $now
+            ];
+        }
+        $coT['contracts']['II'] = [
+            'contractId' => 'F2-C01', 'phase' => 'II', 'company' => 'Hispasat',
+            'title' => 'Misión Telecom Apogeo 8 Metros', 'reward' => 150, 'penalty' => 75,
+            'status' => 'CUMPLIDO', 'signedAt' => $now - 60000000, 'settledAt' => $now - 45000000, 'updatedAt' => $now
+        ];
+        $pushSeedTx('TX-SEED-CTR-F2', 'Contrato cumplido Fase II (F2-C01)', 'CEO', 150.0, $now - 45000000);
+    }
+
+    if ($simOrd >= 4) {
+        // Fase III completada: 6 entregables + 2 vuelos F3 verificados + contrato F3-C01 cumplido
+        foreach (['hoja_taller_fyq', 'flightDiary_f3', 'brandIdentity_apr', 'businessModelDoc', 'lenReportage', 'balanceSheet'] as $k3) {
+            $coT['deliverables'][$k3] = $mkDeliv('1MarsketSeedF3_' . $k3, '25/03/2027, 11:00:00');
+        }
+        $coT['deliverables']['hoja_taller_fyq']['history'] = [
+            ['by' => 'TECNICO', 'status' => 'EN_TALLER_OPERARIO', 'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', 'at' => $now - 40000000],
+            ['by' => 'OPERACIONES_IA', 'status' => 'SUBMITTED_TO_CEO', 'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', 'at' => $now - 38000000]
+        ];
+        for ($j = 1; $j <= 2; $j++) {
+            $hMm3 = 16800 + ($j * 1100);
+            $coT['flightTests'][] = [
+                'id' => 'FT-SEED-F3-' . $j,
+                'phase' => 'III',
+                'date' => '20/03/2027',
+                'timestamp' => $now - (32000000 - ($j * 1000000)),
+                'heightMm' => $hMm3,
+                'heightVerifiedMm' => $hMm3,
+                'costEurV' => 300.0,
+                'costVerifiedEurV' => 300.0,
+                'efficiency' => round($hMm3 / 300.0, 2),
+                'naHCO3' => 18,
+                'vinegar' => 180,
+                'acidConc' => 6,
+                'trigH1' => round(($hMm3 - 100) / 1000.0, 2),
+                'trigH2' => round(($hMm3 + 100) / 1000.0, 2),
+                'videoUrl' => 'https://drive.google.com/file/d/1MarsketSeedFlightF3_' . $j . '/view',
+                'verified' => true,
+                'verifiedAt' => $now - 30000000,
+                'updatedAt' => $now
+            ];
+        }
+        $coT['contracts']['III'] = [
+            'contractId' => 'F3-C01', 'phase' => 'III', 'company' => 'Aernnova Aerospace',
+            'title' => 'Certificación Aeronáutica Taller Cero Defectos', 'reward' => 150, 'penalty' => 75,
+            'status' => 'CUMPLIDO', 'signedAt' => $now - 35000000, 'settledAt' => $now - 25000000, 'updatedAt' => $now
+        ];
+        $pushSeedTx('TX-SEED-CTR-F3', 'Contrato cumplido Fase III (F3-C01)', 'CEO', 150.0, $now - 25000000);
+    }
+
+    // Recalcular saldo exacto sobre el libro mayor (newest-first para UI, saldo final consistente)
+    $running = 2400.0;
+    foreach ($coT['ledger'] as &$txRow) {
+        $running = round($running + (float)$txRow['delta'], 2);
+        $txRow['final'] = $running;
+    }
+    unset($txRow);
+    $coT['ledger'] = array_reverse($coT['ledger']);
+    $coT['balance'] = $running;
+
+    return $coT;
+}
+
+function finalizeEmptyMapObjectsForJsonServer(array &$co): void {
+    $mapFields = ['grades', 'deliverables', 'contracts', 'contractWindowOverrides', 'dividendHistory', 'phaseBalances', 'pressReleases', 'achievements', 'medalsSeenByRole'];
+    foreach ($mapFields as $mf) {
+        if (!isset($co[$mf]) || (is_array($co[$mf]) && empty($co[$mf]))) {
+            $co[$mf] = new \stdClass();
+        }
+    }
+    if (isset($co['loginStats']['roles']) && is_array($co['loginStats']['roles']) && empty($co['loginStats']['roles'])) {
+        $co['loginStats']['roles'] = new \stdClass();
+    }
+}
+
 function ensureTestCompaniesInState(array &$state): bool {
     $changed = ensureMarketingTariffsInState($state);
     if (isset($state['config']['teachers']) && is_array($state['config']['teachers']) && array_key_exists('BIO', $state['config']['teachers'])) {
@@ -2228,43 +2536,13 @@ function ensureTestCompaniesInState(array &$state): bool {
     if (!isset($state['companies']) || !is_array($state['companies'])) {
         $state['companies'] = [];
     }
-    $defs = [
-        'sandbox_master' => [
-            'name' => 'MARS-X SANDBOX (PRUEBAS)',
-            'code' => 'TEST-0000',
-            'unlockAllContracts' => true
-        ],
-        'sandbox_student' => [
-            'name' => 'MARS-X ALUMNO (ESTÁNDAR)',
-            'code' => 'TEST-1111',
-            'unlockAllContracts' => false
-        ]
-    ];
+    $defs = getBuiltinTestCompaniesMetaServer();
     $allRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
     foreach ($defs as $cid => $meta) {
         if (!isset($state['companies'][$cid]) || !is_array($state['companies'][$cid])) {
-            $state['companies'][$cid] = [
-                'id' => $cid,
-                'name' => $meta['name'],
-                'classGroup' => 'TEST',
-                'balance' => 2400,
-                'isTestCompany' => true,
-                'unlockAllContracts' => $meta['unlockAllContracts'],
-                'slogan' => '',
-                'valueProposition' => '',
-                'roles' => [],
-                'authVault' => ['code' => encodeSecret($meta['code']), 'roles' => []],
-                'deliverables' => new \stdClass(),
-                'contracts' => new \stdClass(),
-                'ledger' => [],
-                'orders' => [],
-                'flightTests' => [],
-                'authUpdatedAt' => 0
-            ];
-            foreach ($allRoles as $r) {
-                $state['companies'][$cid]['authVault']['roles'][$r] = encodeSecret('1234');
-                $state['companies'][$cid]['roles'][$r] = 'PROTECTED';
-            }
+            $built = buildSeededTestCompanyPayloadServer($cid, [], (int)round(microtime(true) * 1000));
+            finalizeEmptyMapObjectsForJsonServer($built);
+            $state['companies'][$cid] = $built;
             $changed = true;
             continue;
         }
@@ -2283,6 +2561,13 @@ function ensureTestCompaniesInState(array &$state): bool {
         }
         if (!isset($co['unlockAllContracts']) || (bool)$co['unlockAllContracts'] !== $meta['unlockAllContracts']) {
             $co['unlockAllContracts'] = $meta['unlockAllContracts'];
+            $changed = true;
+        }
+        if (($meta['simulatedPhase'] ?? null) !== null && ($co['simulatedPhase'] ?? null) !== $meta['simulatedPhase']) {
+            $co['simulatedPhase'] = $meta['simulatedPhase'];
+            $changed = true;
+        } elseif (($meta['simulatedPhase'] ?? null) === null && isset($co['simulatedPhase'])) {
+            unset($co['simulatedPhase']);
             $changed = true;
         }
         if (!isset($co['authVault']) || !is_array($co['authVault'])) {
@@ -4266,7 +4551,7 @@ try {
                         foreach ($decoded['companies'] as $vCid => $vCo) {
                             if (!is_array($vCo)) continue;
                             $clsUpper = strtoupper(trim((string)($vCo['classGroup'] ?? '')));
-                            if (!empty($vCo['isTestCompany']) || $vCid === 'sandbox_master' || $vCid === 'sandbox_student' || $clsUpper === 'TEST') {
+                            if (!empty($vCo['isTestCompany']) || isBuiltinSandboxCid((string)$vCid) || $clsUpper === 'TEST') {
                                 continue;
                             }
                             $flightCount = 0;
@@ -4716,30 +5001,19 @@ try {
                     exit;
                 }
 
-                if ($code === 'TEST-0000') {
-                    recordLoginAttempt($pdo, $rlKeyVC, true);
-                    echo json_encode([
-                        'matchedCoId' => 'sandbox_master',
-                        'companyMeta' => [
-                            'hasAux' => true,
-                            'auxRoleDept' => '',
-                            'name' => 'MARS-X SANDBOX (PRUEBAS)'
-                        ]
-                    ], JSON_UNESCAPED_UNICODE);
-                    exit;
-                }
-
-                if ($code === 'TEST-1111') {
-                    recordLoginAttempt($pdo, $rlKeyVC, true);
-                    echo json_encode([
-                        'matchedCoId' => 'sandbox_student',
-                        'companyMeta' => [
-                            'hasAux' => true,
-                            'auxRoleDept' => '',
-                            'name' => 'MARS-X ALUMNO (ESTÁNDAR)'
-                        ]
-                    ], JSON_UNESCAPED_UNICODE);
-                    exit;
+                foreach (getBuiltinTestCompaniesMetaServer() as $sbCid => $sbMeta) {
+                    if ($code === $sbMeta['code']) {
+                        recordLoginAttempt($pdo, $rlKeyVC, true);
+                        echo json_encode([
+                            'matchedCoId' => $sbCid,
+                            'companyMeta' => [
+                                'hasAux' => true,
+                                'auxRoleDept' => '',
+                                'name' => $sbMeta['name']
+                            ]
+                        ], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
                 }
 
                 if ($code === 'VIP-0000') {
@@ -4818,7 +5092,8 @@ try {
                 $row = $stmt->fetch();
                 $stmt->closeCursor();
 
-                if ($coId === 'sandbox_master' && (!$row || empty($row['name']) || $row['name'] === 'SANDBOX_MASTER')) {
+                $builtinMetaLogin = getBuiltinTestCompaniesMetaServer();
+                if (isset($builtinMetaLogin[$coId]) && (!$row || empty($row['name']) || $row['name'] === strtoupper($coId))) {
                     if (!$row) {
                         $row = [
                             'vault_pin' => '',
@@ -4826,17 +5101,7 @@ try {
                             'auth_stamp' => 0
                         ];
                     }
-                    $row['name'] = 'MARS-X SANDBOX (PRUEBAS)';
-                }
-                if ($coId === 'sandbox_student' && (!$row || empty($row['name']) || $row['name'] === 'SANDBOX_STUDENT')) {
-                    if (!$row) {
-                        $row = [
-                            'vault_pin' => '',
-                            'role_pin' => '1234',
-                            'auth_stamp' => 0
-                        ];
-                    }
-                    $row['name'] = 'MARS-X ALUMNO (ESTÁNDAR)';
+                    $row['name'] = $builtinMetaLogin[$coId]['name'];
                 }
 
                 if ($row && $row['name'] !== null) {
@@ -4846,7 +5111,7 @@ try {
                     } elseif (!empty($row['role_pin']) && strpos((string)$row['role_pin'], 'VLT_') !== 0 && strtoupper(trim((string)$row['role_pin'])) !== 'PROTECTED') {
                         $expectedPin = trim((string)$row['role_pin']);
                     }
-                    if (!$expectedPin && ($role !== 'AUXILIAR' || $coId === 'sandbox_master' || $coId === 'sandbox_student')) {
+                    if (!$expectedPin && ($role !== 'AUXILIAR' || isBuiltinSandboxCid($coId))) {
                         $expectedPin = '1234';
                     }
                     $authStamp = (int)($row['auth_stamp'] ?? 0);
@@ -4917,7 +5182,7 @@ try {
                             $mFlagStmt = $pdo->query("SELECT COALESCE(json_extract(data, '$.config.featureFlags.medals'), 'off') FROM state WHERE id = 'current'");
                             $mFlagLogin = strtolower(trim((string)(($mFlagStmt ? $mFlagStmt->fetchColumn() : 'off') ?: 'off')));
                             if ($mFlagStmt) $mFlagStmt->closeCursor();
-                            $isTestLoginCo = ($coId === 'sandbox_master' || $coId === 'sandbox_student')
+                            $isTestLoginCo = isBuiltinSandboxCid($coId)
                                 || !empty($row['is_test_co'])
                                 || strtoupper(trim((string)($row['class_group'] ?? ''))) === 'TEST';
                             $mayHaveLoginMedal = ($mFlagLogin === 'all') || ($mFlagLogin === 'test' && $isTestLoginCo);
@@ -5544,7 +5809,7 @@ try {
 
                         foreach ([
                             'authVault', 'roles', 'accessCode', 'authUpdatedAt',
-                            'grades', 'sanctions', 'unlockAllContracts', 'initialBalance',
+                            'grades', 'sanctions', 'unlockAllContracts', 'simulatedPhase', 'initialBalance',
                             'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contractWindowOverrides',
                             'achievements', 'achievementsRadar', 'medalsCount', 'medalsSeenByRole', 'aiPrompts', 'dividendHistory',
                             'auxRoleDept', 'classGroup', 'isTestCompany', 'revokedSanctionIds', 'deletedLedgerTxIds',
@@ -7154,12 +7419,17 @@ try {
                                 }
                             }
                         }
-                        // Proteger unlockAllContracts y contractWindowOverrides (LWW por fase solo para Coordinación)
+                        // Proteger unlockAllContracts, simulatedPhase y contractWindowOverrides (LWW por fase solo para Coordinación)
                         if (!$isCoord) {
                             if (array_key_exists('unlockAllContracts', $sCo)) {
                                 $co['unlockAllContracts'] = $sCo['unlockAllContracts'];
                             } else {
                                 unset($co['unlockAllContracts']);
+                            }
+                            if (array_key_exists('simulatedPhase', $sCo)) {
+                                $co['simulatedPhase'] = $sCo['simulatedPhase'];
+                            } else {
+                                unset($co['simulatedPhase']);
                             }
                             if (array_key_exists('contractWindowOverrides', $sCo)) {
                                 $co['contractWindowOverrides'] = $sCo['contractWindowOverrides'];
@@ -9053,7 +9323,7 @@ try {
             }
         }
 
-        if (!$co && ($cid === 'sandbox_master' || $cid === 'sandbox_student')) {
+        if (!$co && isBuiltinSandboxCid($cid)) {
             $tmpState = ['companies' => []];
             ensureTestCompaniesInState($tmpState);
             $co = $tmpState['companies'][$cid] ?? null;
@@ -13775,6 +14045,9 @@ try {
             $defaultCodes = [
                 'sandbox_master' => 'TEST-0000',
                 'sandbox_student' => 'TEST-1111',
+                'sandbox_phase2' => 'TEST-2222',
+                'sandbox_phase3' => 'TEST-3333',
+                'sandbox_phase4' => 'TEST-4444',
                 'astromars' => 'AST-1010',
                 'redares' => 'RED-2020',
                 'olympus' => 'OLY-3030',
@@ -13822,7 +14095,7 @@ try {
                     } elseif (!empty($co['roles'][$r]) && strpos((string)$co['roles'][$r], 'VLT_') !== 0 && (string)$co['roles'][$r] !== 'PROTECTED') {
                         $rPin = (string)$co['roles'][$r];
                     }
-                    if (($r !== 'AUXILIAR' || $cid === 'sandbox_master' || $cid === 'sandbox_student') && (empty($rPin) || $rPin === 'PROTECTED')) {
+                    if (($r !== 'AUXILIAR' || isBuiltinSandboxCid((string)$cid)) && (empty($rPin) || $rPin === 'PROTECTED')) {
                         $rPin = '1234';
                         $co['authVault']['roles'][$r] = encodeSecret($rPin);
                         $co['roles'][$r] = 'PROTECTED';
@@ -14113,7 +14386,7 @@ try {
                     'pin' => '',
                     'updatedAt' => $now
                 ];
-                if (isset($co['authVault']['roles']['AUXILIAR']) && $cid !== 'sandbox_master' && $cid !== 'sandbox_student') {
+                if (isset($co['authVault']['roles']['AUXILIAR']) && !isBuiltinSandboxCid((string)$cid)) {
                     unset($co['authVault']['roles']['AUXILIAR'], $co['roles']['AUXILIAR']);
                 }
                 $co['deliverables'] = new \stdClass();
@@ -14704,9 +14977,9 @@ try {
         }
         $body = decodeJsonArray($rawInput);
         $targetCid = trim((string)($body['coId'] ?? ''));
-        if (!in_array($targetCid, ['sandbox_master', 'sandbox_student'], true)) {
+        if (!isBuiltinSandboxCid($targetCid)) {
             http_response_code(400);
-            echo json_encode(['error' => 'INVALID_TEST_COMPANY', 'message' => 'Solo se permite purgar sandbox_master o sandbox_student.'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['error' => 'INVALID_TEST_COMPANY', 'message' => 'Solo se permite purgar empresas TEST oficiales (TEST-0000 a TEST-4444).'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -14971,65 +15244,9 @@ try {
             }));
         }
 
-        // 3. Resetear atómicamente la empresa TEST en state + company_state (conservando credenciales maestras)
-        $isMasterSandbox = ($targetCid === 'sandbox_master');
-        $isStudentSandbox = ($targetCid === 'sandbox_student');
-        $coT = is_array($currentState['companies'][$targetCid] ?? null) ? $currentState['companies'][$targetCid] : [];
-        $coT['id'] = $targetCid;
-        $coT['name'] = $isStudentSandbox ? 'MARS-X ALUMNO (ESTÁNDAR)' : ($isMasterSandbox ? 'MARS-X SANDBOX (PRUEBAS)' : (string)($coT['name'] ?? $targetCid));
-        $coT['balance'] = 2400;
-        $coT['logo'] = null;
-        $coT['slogan'] = $isMasterSandbox ? 'BANCO MAESTRO DE PRUEBAS' : '';
-        $coT['valueProposition'] = $isMasterSandbox ? 'Entorno de evaluación y pruebas' : '';
-        $coT['classGroup'] = 'TEST';
-        $coT['isTestCompany'] = true;
-        $coT['unlockAllContracts'] = $isStudentSandbox ? false : ($isMasterSandbox ? true : !empty($coT['unlockAllContracts']));
-        $coT['brandApproval'] = ['status' => 'APROBADO', 'pendingLogo' => null, 'pendingSlogan' => '', 'feedback' => '', 'driveUrl' => '', 'expId' => '', 'updatedAt' => $now];
-        $coT['brandStatus'] = 'APPROVED';
-        $coT['auxRoleDept'] = null;
-        $coT['auxRoleRequest'] = ['status' => 'INACTIVO', 'dept' => '', 'pin' => '', 'updatedAt' => $now];
-        $coT['sponsorAwarded'] = null;
-        $coT['sponsorData'] = ['name' => null, 'logo' => null];
-        $coT['aiPrompts'] = [];
-        $coT['executiveResolutions'] = [];
-        $coT['flightTests'] = [];
-        $coT['votingMotions'] = [];
-        $coT['cart'] = [];
-        $coT['cartUpdatedAt'] = $now;
-        $coT['orders'] = [];
-        $coT['ledger'] = [];
-        $coT['deletedLedgerTxIds'] = [];
-        $coT['deletedFlightTestIds'] = [];
-        $coT['revokedSanctionIds'] = [];
-        $coT['realCosts'] = [];
-        $coT['grades'] = new \stdClass();
-        $coT['marketingCampaigns'] = [];
-        $coT['inactivityReports'] = [];
-        $coT['notifications'] = [];
-        $coT['sanctions'] = [];
-        $coT['crisisAlerts'] = [];
-        $coT['meetingMinutes'] = [];
-        $coT['specialItemRequests'] = [];
-        $coT['coordinatorReports'] = [];
-        $coT['previousNames'] = [];
-        $coT['bom'] = [];
-        $coT['bomUpdatedAt'] = $now;
-        $coT['brandUpdatedAt'] = $now;
-        $coT['deliverables'] = new \stdClass();
-        $coT['contracts'] = new \stdClass();
-        $coT['contractWindowOverrides'] = new \stdClass();
-        $coT['dividendHistory'] = new \stdClass();
-        $coT['phaseBalances'] = new \stdClass();
-        $coT['pressReleases'] = new \stdClass();
-        $coT['achievements'] = new \stdClass();
-        $coT['medalsCount'] = 0;
-        $coT['medalsSeenByRole'] = new \stdClass();
-        $coT['achievementsRadar'] = [];
-        unset($coT['cardMetrics'], $coT['launchLicense'], $coT['nameChangeRequest'], $coT['nameChangeStatus']);
-        $coT['loginStats'] = ['totalLogins' => 0, 'roles' => new \stdClass()];
-        $coT['authUpdatedAt'] = $now;
-        $coT['resetAt'] = $now;
-        $coT['updatedAt'] = $now;
+        // 3. Resetear atómicamente la empresa TEST en state + company_state (manteniendo arrays PHP hasta después de reconciliar medallas)
+        $existingCoReset = is_array($currentState['companies'][$targetCid] ?? null) ? $currentState['companies'][$targetCid] : [];
+        $coT = buildSeededTestCompanyPayloadServer($targetCid, $existingCoReset, $now);
         $currentState['companies'][$targetCid] = $coT;
 
         $curPh = getCurrentPhaseServer($currentState, $now);
@@ -15037,6 +15254,7 @@ try {
         foreach (($recRes['modifiedCompanyIds'] ?? []) as $mCid) {
             $extraModifiedCids[(string)$mCid] = true;
         }
+        finalizeEmptyMapObjectsForJsonServer($currentState['companies'][$targetCid]);
         $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
         $currentState['lastUpdated'] = $now;
         $currentState['sharedUpdatedAt'] = $now;

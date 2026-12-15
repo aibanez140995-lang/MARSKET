@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.23) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.24) ---
 
-const APP_VERSION = "2.1.23";
+const APP_VERSION = "2.1.24";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.24",
+      date: "2026-12-15",
+      title: "Corrección del reseteo TEST y nuevas empresas de prueba por fase (TEST-2222, TEST-3333, TEST-4444)",
+      highlights: [
+        { type: "RESETEO TEST REPARADO", text: "Solucionado el error de servidor al resetear TEST-1111 y el resto de empresas de prueba desde el Llavero Maestro." },
+        { type: "NUEVAS EMPRESAS TEST POR FASE", text: "Añadidas TEST-2222 (Fase II), TEST-3333 (Fase III) y TEST-4444 (Fase IV) con todas las entregas previas, compras, licencia AESA y vuelos ya completados, listas para probar o resetear en 1 clic sin afectar a las clases A–F." }
+      ]
+    },
     {
       version: "2.1.23",
       date: "2026-12-15",
