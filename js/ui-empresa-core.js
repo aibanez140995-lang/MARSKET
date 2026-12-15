@@ -1214,9 +1214,11 @@ Object.assign(ui, {
         if (isCEO) {
             const license = co.launchLicense;
             const isMasterOrAdmin = Boolean(state.user?.admin || co.unlockAllContracts === true);
+            const hasPrelimDelivered = isMasterOrAdmin || (typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(co.deliverables?.preliminaryReport && ((co.deliverables.preliminaryReport.status === 'DELIVERED_TO_TEACHER' && co.deliverables.preliminaryReport.driveUrl) || (typeof co.deliverables.preliminaryReport === 'string' && co.deliverables.preliminaryReport.length > 0))));
+            const hasPurchaseDone = isMasterOrAdmin || (typeof state.hasCompletedPurchase === 'function' ? state.hasCompletedPurchase(co) : Boolean(Array.isArray(co.orders) && co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()))));
+            const isAesaUnlocked = isMasterOrAdmin || (hasPrelimDelivered && hasPurchaseDone);
             const prelimItem = co.deliverables?.['preliminaryReport'];
-            const isPrelimDelivered = isMasterOrAdmin || Boolean(prelimItem && ((prelimItem.status === 'DELIVERED_TO_TEACHER' && prelimItem.driveUrl) || (typeof prelimItem === 'string' && prelimItem.length > 0)));
-            const isPrelimPendingCeo = !isPrelimDelivered && Boolean(prelimItem && prelimItem.status === 'SUBMITTED_TO_CEO' && prelimItem.driveUrl);
+            const isPrelimPendingCeo = !hasPrelimDelivered && Boolean(prelimItem && prelimItem.status === 'SUBMITTED_TO_CEO' && prelimItem.driveUrl);
             const aesaSt = license?.status || 'SIN_SOLICITAR';
             const initFee = (typeof LAUNCH_LICENSE_FEE !== 'undefined') ? LAUNCH_LICENSE_FEE : 50;
             const resubFee = (typeof LAUNCH_LICENSE_RESUBMISSION_FEE !== 'undefined') ? LAUNCH_LICENSE_RESUBMISSION_FEE : 10;
@@ -1224,14 +1226,14 @@ Object.assign(ui, {
             const feeToPay = isResub ? resubFee : initFee;
 
             let aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 border border-slate-700 text-slate-400">BLOQUEADA</span>';
-            let aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver en Trámites ➔</button>`;
+            let aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver Requisitos en Trámites ➔</button>`;
             if (aesaSt === 'APROBADA') {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/60 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
                 aesaActionBtn = `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(co.id || state.user?.coId || '')}')" class="min-h-[44px] w-full bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">📄 Descargar Licencia PDF</button>`;
             } else if (aesaSt === 'PENDIENTE_DOCENTE') {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN CLAUSTRO</span>';
                 aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] w-full bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver Estado en Trámites ➔</button>`;
-            } else if (isPrelimDelivered) {
+            } else if (isAesaUnlocked) {
                 aesaChip = aesaSt === 'DENEGADA'
                     ? '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950/70 border border-red-500 text-red-300">⚠️ DENEGADA</span>'
                     : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-mars-yellow text-mars-yellow">LISTA (${feeToPay} €v)</span>`;
@@ -1241,6 +1243,8 @@ Object.assign(ui, {
             } else if (isPrelimPendingCeo) {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">VISAR PRELIMINAR</span>';
                 aesaActionBtn = `<button type="button" onclick="document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] w-full bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">↑ Visar Preliminar Arriba</button>`;
+            } else if (hasPrelimDelivered && !hasPurchaseDone) {
+                aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">FALTA 1ª COMPRA</span>';
             }
 
             const signedActiveContract = co.contracts?.[curPhaseKey];
@@ -2123,12 +2127,6 @@ Object.assign(ui, {
                 phaseTabsHtml += `
                     <button type="button" role="tab" aria-selected="${isSelected}" onclick="ui.setRoleDeliverablesPhaseFilter('${p.id}')" class="min-h-[44px] px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center gap-1 ${activeClass}">
                         ${alertDot}${debt ? '🔴 ' : ''}${p.label}
-                    </button>
-                `;
-            } else {
-                phaseTabsHtml += `
-                    <button type="button" disabled title="Fase ${p.id} bloqueada hasta ${p.openShort}. Se habilitará según el cronograma oficial." class="min-h-[44px] px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase bg-slate-950/80 text-slate-500 border border-slate-800/60 cursor-not-allowed opacity-60 flex items-center gap-1">
-                        <span>🔒</span> ${p.label} <span class="hidden sm:inline text-[10px] text-slate-500 font-mono">(${p.openShort})</span>
                     </button>
                 `;
             }
@@ -3306,7 +3304,11 @@ Object.assign(ui, {
         if (!co) return;
 
         if (!this.isLaunchLicenseUnlocked(co)) {
-            return this.notify("⛔ Trámite bloqueado: Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) al Claustro Docente antes de tramitar la Licencia AESA.", "error");
+            const hasPrelim = typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(co.deliverables?.preliminaryReport?.status === 'DELIVERED_TO_TEACHER');
+            const msg = !hasPrelim
+                ? "⛔ Trámite bloqueado: Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) al Claustro Docente antes de tramitar la Licencia AESA."
+                : "⛔ Trámite bloqueado: Falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones) antes de tramitar la Licencia AESA.";
+            return this.notify(msg, "error");
         }
 
         const initFee = (typeof LAUNCH_LICENSE_FEE !== 'undefined') ? LAUNCH_LICENSE_FEE : 50;
@@ -3417,7 +3419,11 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock('submit-aesa-' + coId, 2000)) return;
 
         if (!this.isLaunchLicenseUnlocked(co)) {
-            return this.notify("⛔ Trámite bloqueado: Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) al Claustro Docente antes de tramitar la Licencia AESA.", "error");
+            const hasPrelim = typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(co.deliverables?.preliminaryReport?.status === 'DELIVERED_TO_TEACHER');
+            const msg = !hasPrelim
+                ? "⛔ Trámite bloqueado: Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) al Claustro Docente antes de tramitar la Licencia AESA."
+                : "⛔ Trámite bloqueado: Falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones) antes de tramitar la Licencia AESA.";
+            return this.notify(msg, "error");
         }
 
         const initFee = (typeof LAUNCH_LICENSE_FEE !== 'undefined') ? LAUNCH_LICENSE_FEE : 50;
@@ -4171,7 +4177,9 @@ Object.assign(ui, {
             return true;
         }
         const pItem = co.deliverables?.['preliminaryReport'];
-        return Boolean(pItem && ((pItem.status === 'DELIVERED_TO_TEACHER' && pItem.driveUrl) || (typeof pItem === 'string' && pItem.length > 0)));
+        const hasPrelim = Boolean(pItem && ((pItem.status === 'DELIVERED_TO_TEACHER' && pItem.driveUrl) || (typeof pItem === 'string' && pItem.length > 0)));
+        const hasPurchase = Boolean(Array.isArray(co.orders) && co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase())));
+        return hasPrelim && hasPurchase;
     },
 
     isBudgetInitialDelivered(co) {

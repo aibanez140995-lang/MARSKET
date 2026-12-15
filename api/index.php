@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.22
+// Versión: v2.1.23
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -12804,14 +12804,30 @@ try {
                     exit;
                 }
                 $prelim = $co['deliverables']['preliminaryReport'] ?? null;
-                $isAesaUnlocked = !empty($co['unlockAllContracts'])
-                    || (is_array($prelim) && (string)($prelim['status'] ?? '') === 'DELIVERED_TO_TEACHER' && trim((string)($prelim['driveUrl'] ?? '')) !== '')
+                $hasPrelimAesa = (is_array($prelim) && (string)($prelim['status'] ?? '') === 'DELIVERED_TO_TEACHER' && trim((string)($prelim['driveUrl'] ?? '')) !== '')
                     || (is_string($prelim) && trim($prelim) !== '');
-                if (!$isAesaUnlocked) {
-                    rollbackQuietly($pdo);
-                    http_response_code(403);
-                    echo json_encode(['error' => 'AESA_LOCKED', 'message' => 'Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) antes de tramitar la Licencia AESA.'], JSON_UNESCAPED_UNICODE);
-                    exit;
+                $hasCompletedPurchaseAesa = false;
+                foreach (($co['orders'] ?? []) as $ordAesa) {
+                    if (!is_array($ordAesa)) continue;
+                    $ordAesaSt = strtoupper(trim((string)($ordAesa['status'] ?? '')));
+                    if (in_array($ordAesaSt, ['EJECUTADO', 'PARCIAL_EJECUTADO'], true)) {
+                        $hasCompletedPurchaseAesa = true;
+                        break;
+                    }
+                }
+                if (empty($co['unlockAllContracts'])) {
+                    if (!$hasPrelimAesa) {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'AESA_LOCKED', 'message' => 'Se requiere haber entregado formalmente el Informe Técnico Preliminar (DOC FYQ) antes de tramitar la Licencia AESA.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if (!$hasCompletedPurchaseAesa) {
+                        rollbackQuietly($pdo);
+                        http_response_code(403);
+                        echo json_encode(['error' => 'AESA_PURCHASE_REQUIRED', 'message' => 'Se requiere tener al menos una compra aprobada por Finanzas y comprada por Operaciones antes de tramitar la Licencia AESA.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
                 }
                 $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
                 if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {

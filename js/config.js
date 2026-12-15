@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.22) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.23) ---
 
-const APP_VERSION = "2.1.22";
+const APP_VERSION = "2.1.23";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.23",
+      date: "2026-12-15",
+      title: "Entregables solo de fase activa/pasadas, candado de compra en AESA y aviso inicial al Técnico",
+      highlights: [
+        { type: "SIN SPOILERS DE FASES FUTURAS", text: "Tanto en Entregables como en las Chuletas A4 (alumnos y Coordinación), solo aparecen los entregables de la fase activa y las ya pasadas." },
+        { type: "LICENCIA AESA CON PRIMERA COMPRA", text: "Para pedir la Licencia de Lanzamiento AESA, el equipo necesita tener entregado el Informe Técnico Preliminar y al menos una compra aprobada por Finanzas y comprada por Operaciones." },
+        { type: "AVISO DE PRIMERA COMPRA AL TÉCNICO", text: "Al entrar el Técnico sin compras realizadas, aparece un recordatorio claro al inicio y en Ingeniería con acceso directo al SUPER-MARSKET." }
+      ]
+    },
     {
       version: "2.1.22",
       date: "2026-12-15",

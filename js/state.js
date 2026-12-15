@@ -6886,6 +6886,23 @@ const state = {
         return now >= cutoffMs && now <= windowEndMs;
     },
 
+    hasPreliminaryDelivered(co) {
+        if (!co && this.user) {
+            co = this.data.companies?.[this.user.coId];
+        }
+        if (!co) return false;
+        const pItem = co.deliverables?.['preliminaryReport'];
+        return Boolean(pItem && ((pItem.status === 'DELIVERED_TO_TEACHER' && pItem.driveUrl) || (typeof pItem === 'string' && pItem.length > 0)));
+    },
+
+    hasCompletedPurchase(co) {
+        if (!co && this.user) {
+            co = this.data.companies?.[this.user.coId];
+        }
+        if (!co || !Array.isArray(co.orders)) return false;
+        return co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()));
+    },
+
     isLaunchLicenseUnlocked(co) {
         if (!co && this.user) {
             co = this.data.companies?.[this.user.coId];
@@ -6894,8 +6911,7 @@ const state = {
         if (co.unlockAllContracts === true || (this.user && this.user.admin)) {
             return true;
         }
-        const pItem = co.deliverables?.['preliminaryReport'];
-        return Boolean(pItem && ((pItem.status === 'DELIVERED_TO_TEACHER' && pItem.driveUrl) || (typeof pItem === 'string' && pItem.length > 0)));
+        return this.hasPreliminaryDelivered(co) && this.hasCompletedPurchase(co);
     },
 
     isBudgetInitialDelivered(co, ignoreAdminBypass = false) {

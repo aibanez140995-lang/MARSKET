@@ -597,7 +597,9 @@ Object.assign(ui, {
                     const isAdminOrMaster = Boolean(state.user?.admin || co.unlockAllContracts === true);
                     const isAesaUnlocked = this.isLaunchLicenseUnlocked ? this.isLaunchLicenseUnlocked(co) : isAdminOrMaster;
                     const prelimObj = co.deliverables?.['preliminaryReport'];
-                    const isPrelimPendingCeo = !isAesaUnlocked && Boolean(prelimObj && prelimObj.status === 'SUBMITTED_TO_CEO' && prelimObj.driveUrl);
+                    const hasPrelimDone = isAdminOrMaster || (typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(prelimObj && ((prelimObj.status === 'DELIVERED_TO_TEACHER' && prelimObj.driveUrl) || (typeof prelimObj === 'string' && prelimObj.length > 0))));
+                    const hasPurchaseDone = isAdminOrMaster || (typeof state.hasCompletedPurchase === 'function' ? state.hasCompletedPurchase(co) : Boolean(Array.isArray(co.orders) && co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()))));
+                    const isPrelimPendingCeo = !hasPrelimDone && Boolean(prelimObj && prelimObj.status === 'SUBMITTED_TO_CEO' && prelimObj.driveUrl);
                     const effRoleRes = this.getEffectiveRole(co);
                     const isCeoRes = effRoleRes === 'CEO';
                     const isTechRes = effRoleRes === 'TECNICO';
@@ -611,10 +613,10 @@ Object.assign(ui, {
                     if (aesaSt === 'APROBADA') aesaTrackerIdx = 4;
                     else if (aesaSt === 'PENDIENTE_DOCENTE') aesaTrackerIdx = 3;
                     else if (isAesaUnlocked) aesaTrackerIdx = 2;
-                    else if (isPrelimPendingCeo) aesaTrackerIdx = 1;
+                    else if (isPrelimPendingCeo || hasPrelimDone) aesaTrackerIdx = 1;
 
                     let aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400">🔒 BLOQUEADA</span>';
-                    let aesaMsg = 'Requiere que I+D entregue el Informe Técnico Preliminar y que el CEO lo vise al Claustro.';
+                    let aesaMsg = 'Requisitos: (1) Informe Técnico Preliminar entregado al Claustro y (2) primera compra aprobada por Finanzas y comprada por Operaciones.';
                     if (aesaSt === 'APROBADA') {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA POR COORDINACIÓN</span>';
                         aesaMsg = 'Permiso de vuelo concedido por Coordinación Docente. El Banco de Pruebas está desbloqueado para I+D.';
@@ -626,11 +628,20 @@ Object.assign(ui, {
                         aesaMsg = `Motivo: "${this.escapeHTML(aesaLic?.rejectReason || 'Revisar documentación y permisos Drive')}".`;
                     } else if (isAesaUnlocked) {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
-                        aesaMsg = `Informe Preliminar entregado. El CEO ya puede tramitar DOC_14 (${feeToPay} €v) para su aprobación final por Coordinación.`;
+                        aesaMsg = `Requisitos completados. El CEO ya puede tramitar DOC_14 (${feeToPay} €v) para su aprobación final por Coordinación.`;
+                    } else if (hasPrelimDone && !hasPurchaseDone) {
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">🛒 FALTA 1ª COMPRA</span>';
+                        aesaMsg = 'Informe Preliminar entregado, pero falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones).';
                     } else if (isPrelimPendingCeo) {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO PRELIMINAR CEO</span>';
-                        aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para desbloquear este trámite.';
+                        aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para avanzar hacia la Licencia AESA.';
                     }
+
+                    const aesaChecklistHtml = (!isAesaUnlocked && aesaSt !== 'APROBADA' && aesaSt !== 'PENDIENTE_DOCENTE') ? `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-2.5 text-[11px] font-mono">
+                            <div class="px-2.5 py-1.5 rounded border ${hasPrelimDone ? 'bg-emerald-950/40 border-mars-green/50 text-mars-green' : 'bg-slate-900/80 border-slate-800 text-slate-300'}">${hasPrelimDone ? '✅' : '⏳'} 1. Preliminar entregado al docente</div>
+                            <div class="px-2.5 py-1.5 rounded border ${hasPurchaseDone ? 'bg-emerald-950/40 border-mars-green/50 text-mars-green' : 'bg-slate-900/80 border-mars-pink/40 text-mars-pink-soft'}">${hasPurchaseDone ? '✅' : '🛒'} 2. 1ª compra comprada por Operaciones</div>
+                        </div>` : '';
 
                     const isCollapsedPhaseIAesa = (curPhaseRes === 'I' && !isAdminOrMaster && !isAesaUnlocked && !isPrelimPendingCeo && aesaSt === 'SIN_SOLICITAR');
                     const cardBody = `
@@ -639,7 +650,8 @@ Object.assign(ui, {
                             <h3 class="font-orbitron font-bold text-white text-sm sm:text-base uppercase tracking-wide">🚀 Licencia de Vuelo AESA (DOC_14)</h3>
                             ${aesaBadge}
                         </div>
-                        ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', 'Visado CEO', 'Solicitud DOC_14', 'Coordinación'], aesaTrackerIdx) : ''}
+                        ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', '1ª Compra + Visado', 'Solicitud DOC_14', 'Coordinación'], aesaTrackerIdx) : ''}
+                        ${aesaChecklistHtml}
                         <p class="text-xs text-slate-300 font-sans mt-2 mb-3 leading-relaxed">${aesaMsg}</p>
                         <div class="flex flex-wrap items-center gap-2">
                             ${(() => { const safeAesaUrl = (aesaLic?.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.driveUrl)) ? this.sanitizeDriveUrl(aesaLic.driveUrl) : ''; return safeAesaUrl ? `

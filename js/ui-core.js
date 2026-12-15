@@ -697,6 +697,53 @@ const ui = {
             : fallbackSub;
         this.engineeringSubTab = activeSub;
 
+        const effRoleEng = this.getEffectiveRole ? this.getEffectiveRole(co) : (state.user?.role || '');
+        const isTechStudent = !state.user?.admin && effRoleEng === 'TECNICO';
+        const hasAnyValidOrder = Boolean(co && Array.isArray(co.orders) && co.orders.some(o => o && !['RECHAZADO', 'CANCELADO', 'DENEGADO', 'RECHAZADO_FINANZAS', 'RECHAZADO_DOCENTE'].includes(String(o.status || '').toUpperCase())));
+
+        if (isTechStudent && !hasAnyValidOrder) {
+            const firstBuyBanner = document.createElement('div');
+            firstBuyBanner.id = 'tech-first-purchase-banner';
+            firstBuyBanner.className = 'mb-4 terminal-border bg-mars-pink/15 border border-mars-pink/60 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+            firstBuyBanner.innerHTML = `
+                <div class="space-y-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded bg-mars-pink text-white">PRIMERA COMPRA OBLIGATORIA</span>
+                        <span class="text-xs font-orbitron font-bold text-white uppercase">🛒 Selecciona los materiales en SUPER-MARSKET</span>
+                    </div>
+                    <p class="text-xs text-slate-200 leading-relaxed">Para construir tu cohete y desbloquear la <strong>Licencia de Lanzamiento AESA</strong>, primero debes hacer vuestro primer pedido de materiales y que lo apruebe Finanzas y lo compre Operaciones.</p>
+                </div>
+                ${activeSub !== 'market' ? `
+                <button type="button" onclick="ui.setEngineeringSubTab('market')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-orbitron font-black text-xs uppercase rounded shrink-0 transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)]">
+                    🛒 Ir al SUPER-MARSKET ahora ➔
+                </button>` : `
+                <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase shrink-0">👇 Añade piezas al carrito abajo</span>`}
+            `;
+            vp.appendChild(firstBuyBanner);
+
+            try {
+                const seenKey = 'marsket_tech_first_purchase_seen_' + String(co?.id || 'co');
+                if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem(seenKey)) {
+                    sessionStorage.setItem(seenKey, '1');
+                    setTimeout(() => {
+                        const modalEl = document.getElementById('modal-overlay');
+                        if (modalEl && !modalEl.classList.contains('hidden')) return;
+                        this.showModal(
+                            '🛒 Primera Compra Pendiente',
+                            `<div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                                <p>Antes de pasar a construir el prototipo o solicitar la <strong>Licencia de Lanzamiento AESA</strong>, tu equipo necesita realizar su <strong>primera compra de materiales</strong>.</p>
+                                <div class="p-3 bg-mars-pink/15 border border-mars-pink/50 rounded text-xs text-slate-200 space-y-1">
+                                    <p><strong>1.</strong> Elige los materiales en el <strong>SUPER-MARSKET</strong> y envía el pedido.</p>
+                                    <p><strong>2.</strong> <strong>Finanzas</strong> lo aprueba y <strong>Operaciones</strong> registra la compra real.</p>
+                                </div>
+                            </div>`,
+                            `<button type="button" onclick="ui.closeModal(); ui.setEngineeringSubTab('market');" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black hover:bg-white font-orbitron font-black text-xs uppercase rounded">🛒 Ir al SUPER-MARSKET ahora ➔</button>`
+                        );
+                    }, 150);
+                }
+            } catch (_e) {}
+        }
+
         const curEngPhase = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         const isPhase1Eng = curEngPhase === 'I';
         const subTabs = [
@@ -6744,29 +6791,34 @@ const ui = {
         };
 
         const phaseOrder = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const activePhaseNum = phaseOrder[phInfo.key] || 1;
 
         const pagesHtml = rolesToPrint.map(rKey => {
             const meta = roleMeta[rKey] || roleMeta.CEO;
             const roleDefs = defs.filter(d => {
-                if (rKey === 'OPERACIONES_IA') return d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES';
-                return d.role === rKey;
+                const roleMatch = (rKey === 'OPERACIONES_IA') ? (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') : (d.role === rKey);
+                if (!roleMatch) return false;
+                const dPh = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+                return (phaseOrder[dPh] || 9) <= activePhaseNum;
             }).sort((a, b) => {
                 const pa = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(a.key) : a.phase] || 9;
                 const pb = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(b.key) : b.phase] || 9;
                 return pa - pb;
             });
 
-            const rowsHtml = roleDefs.map(d => {
-                const ph = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
-                const dlRaw = dSched[d.key]?.deadline || legacyDl[d.key] || d.defaultDate || phSched[ph]?.end || '';
-                const isCur = ph === phInfo.key;
-                return `<tr style="${isCur ? 'background:#ecfeff;' : ''}">
-                    <td style="font-weight:700;text-align:center;">Fase ${this.escapeHTML(ph)}${isCur ? ' ★' : ''}</td>
-                    <td><strong>${this.escapeHTML(d.name || d.shortName)}</strong></td>
-                    <td style="font-family:monospace;font-size:10px;">${this.escapeHTML(d.subject || '')}</td>
-                    <td style="font-family:monospace;font-size:10px;text-align:right;"><strong>${this.escapeHTML(fmtIso(dlRaw))}</strong></td>
-                </tr>`;
-            }).join('');
+            const rowsHtml = roleDefs.length > 0
+                ? roleDefs.map(d => {
+                    const ph = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+                    const dlRaw = dSched[d.key]?.deadline || legacyDl[d.key] || d.defaultDate || phSched[ph]?.end || '';
+                    const isCur = ph === phInfo.key;
+                    return `<tr style="${isCur ? 'background:#ecfeff;' : ''}">
+                        <td style="font-weight:700;text-align:center;">Fase ${this.escapeHTML(ph)}${isCur ? ' ★' : ''}</td>
+                        <td><strong>${this.escapeHTML(d.name || d.shortName)}</strong></td>
+                        <td style="font-family:monospace;font-size:10px;">${this.escapeHTML(d.subject || '')}</td>
+                        <td style="font-family:monospace;font-size:10px;text-align:right;"><strong>${this.escapeHTML(fmtIso(dlRaw))}</strong></td>
+                    </tr>`;
+                }).join('')
+                : `<tr><td colspan="4" style="text-align:center;color:#475569;font-style:italic;padding:10px;">En esta fase no tienes entregables propios; coordínate con tu equipo y revisa tus flujos abajo.</td></tr>`;
 
             return `
             <article class="cheat-page">
@@ -6787,7 +6839,7 @@ const ui = {
                 </section>
 
                 <section class="cheat-box">
-                    <h2>2. Tus entregables por fase (★ = Fase activa ahora)</h2>
+                    <h2>2. Tus entregables hasta la fase activa (★ = Fase activa ahora)</h2>
                     <table>
                         <thead>
                             <tr>
