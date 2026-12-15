@@ -2613,24 +2613,26 @@ Object.assign(ui, {
         const isCoord = state.user && state.user.role && state.user.role.startsWith('COORD');
         const subTab = (isCoord && this.adminSettingsSubTab === 'announcement') ? 'announcement' : 'schedule';
         const settingsSubNavHtml = isCoord ? `
-        <div class="flex flex-wrap items-center gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Fases y Plazos">
-            <button type="button" role="tab" aria-selected="${subTab === 'schedule'}"
-                onclick="ui.adminSettingsSubTab = 'schedule'; ui.render();"
-                class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                📅 Cronograma Maestro (24 Entregables)
-            </button>
-            <button type="button" role="tab" aria-selected="${subTab === 'announcement'}"
-                onclick="ui.adminSettingsSubTab = 'announcement'; ui.render();"
-                class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                📢 Comunicado de Fase
-            </button>
-            <div class="flex flex-wrap gap-2 sm:ml-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Fases y Plazos">
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" role="tab" aria-selected="${subTab === 'schedule'}"
+                    onclick="ui.adminSettingsSubTab = 'schedule'; ui.render();"
+                    class="min-h-[44px] px-3 py-2 text-xs font-black uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    📅 Cronograma Maestro (24 Entregables)
+                </button>
+                <button type="button" role="tab" aria-selected="${subTab === 'announcement'}"
+                    onclick="ui.adminSettingsSubTab = 'announcement'; ui.render();"
+                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    📢 Comunicado de Fase
+                </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="ui.adminContractsSubTab = 'windows'; ui.selectCoordTab('contracts');"
-                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all">
+                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
                     🤝 Ventanas de Contratos ↗
                 </button>
                 <button type="button" onclick="ui.selectCoordTab('gamif_flags');"
-                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all">
+                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
                     🎛️ Módulos Activos ↗
                 </button>
             </div>

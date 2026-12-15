@@ -463,8 +463,12 @@ Object.assign(ui, {
     },
 
     renderSubjectDeliverableSelector(activeSubject, classFilter) {
-        const opts = this.getSubjectDeliverableFilterOptions(activeSubject);
-        if (opts.length === 0) return '';
+        const rawOpts = this.getSubjectDeliverableFilterOptions(activeSubject);
+        if (rawOpts.length === 0) return '';
+        const phaseOrder = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const opts = rawOpts
+            .map((o, idx) => ({ ...o, _idx: idx }))
+            .sort((a, b) => ((phaseOrder[String(a.phase || '').toUpperCase()] || 99) - (phaseOrder[String(b.phase || '').toUpperCase()] || 99)) || (a._idx - b._idx));
         const curCrit = opts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
         this.evalSelectedCriterion = curCrit;
 
@@ -485,32 +489,36 @@ Object.assign(ui, {
                 if (st.bucket === 'PENDING' || st.bucket === 'RESUBMITTED') pendCount++;
             });
             return `<button type="button" onclick="ui.setEvalSelectedCriterion('${this.escapeJsArg(o.id)}')"
-                class="min-h-[44px] lg:min-h-[34px] px-3 py-1.5 text-xs font-bold rounded border transition-all flex items-center gap-1.5 ${
+                class="min-h-[44px] lg:min-h-[36px] w-full px-2.5 py-1.5 text-xs font-bold rounded border transition-all flex items-center justify-between gap-2 text-left ${
                     isActive
                         ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_8px_rgba(0,240,255,0.25)]'
                         : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
                 }">
-                <span class="text-[10px] font-mono opacity-75">F${this.escapeHTML(o.phase)}</span>
-                <span>${this.escapeHTML(o.name)}</span>
-                ${pendCount > 0 ? `<span class="${isActive ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black">${pendCount}</span>` : ''}
+                <span class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-[10px] font-mono px-1 py-0.5 rounded shrink-0 ${isActive ? 'bg-black/15 text-black' : 'bg-slate-900 text-mars-cyan/90 border border-slate-700'}">F${this.escapeHTML(o.phase)}</span>
+                    <span class="truncate">${this.escapeHTML(o.name)}</span>
+                </span>
+                ${pendCount > 0 ? `<span class="${isActive ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendCount}</span>` : ''}
             </button>`;
         }).join('');
 
         return `
         <div class="mb-3 pb-3 border-b border-slate-800 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-mars-cyan">📚 Elegir entregable concreto (${this.escapeHTML(activeSubject)})</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-mars-cyan">📚 Elegir entregable concreto (${this.escapeHTML(activeSubject)})</span>
+                    <button type="button" onclick="ui.setEvalSelectedCriterion('ALL')"
+                        class="min-h-[44px] lg:min-h-[30px] px-2.5 py-1 text-[11px] font-bold rounded border transition-all ${
+                            curCrit === 'ALL'
+                                ? 'bg-mars-cyan text-black border-mars-cyan font-black'
+                                : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
+                        }">
+                        📋 Todos (${opts.length})
+                    </button>
+                </div>
                 ${curCrit !== 'ALL' ? `<span class="text-[11px] font-mono text-amber-300">Mostrando solo este entregable</span>` : ''}
             </div>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="ui.setEvalSelectedCriterion('ALL')"
-                    class="min-h-[44px] lg:min-h-[34px] px-3 py-1.5 text-xs font-bold rounded border transition-all ${
-                        curCrit === 'ALL'
-                            ? 'bg-mars-cyan text-black border-mars-cyan font-black'
-                            : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
-                    }">
-                    📋 Todos (${opts.length})
-                </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1.5">
                 ${chipsHtml}
             </div>
         </div>`;

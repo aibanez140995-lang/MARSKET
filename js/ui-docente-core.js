@@ -235,15 +235,13 @@ Object.assign(ui, {
                 ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-sm text-xs font-mono font-black border shrink-0 ${isSelected ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-cyan-950/70 text-mars-cyan border-cyan-500/50'}">${c.badgeLetter}</span>`
                 : `<span class="text-xs shrink-0">${c.icon}</span>`;
 
-            const widthClass = c.badgeLetter ? 'min-w-[96px] sm:flex-1' : 'min-w-[168px] sm:flex-1';
-
             return `
-            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="${widthClass} shrink-0 min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border rounded transition-all text-left flex items-center justify-between gap-2 ${borderBg}">
-                <span class="font-orbitron font-bold text-xs uppercase tracking-tight flex items-center gap-1.5 min-w-0">
+            <button type="button" onclick="ui.setClassFilter('${c.key}')" class="shrink-0 whitespace-nowrap min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border rounded transition-all text-left inline-flex items-center justify-between gap-2 ${borderBg}">
+                <span class="font-orbitron font-bold text-xs uppercase tracking-tight inline-flex items-center gap-1.5 shrink-0">
                     ${badgeHtml}
-                    ${c.badgeLetter ? '' : `<span class="truncate">${c.label}</span>`}
+                    ${c.badgeLetter ? '' : `<span>${c.label}</span>`}
                 </span>
-                <span class="flex items-center gap-1 shrink-0 font-mono text-[10px]">
+                <span class="inline-flex items-center gap-1 shrink-0 font-mono text-[10px]">
                     ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
                     <span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>
                     ${isCoord && s.criticalBalanceCount > 0 ? `<span class="text-red-400 font-bold" title="${s.criticalBalanceCount} empresa(s) <300€v">💸${s.criticalBalanceCount}</span>` : ''}
@@ -797,6 +795,7 @@ Object.assign(ui, {
                 </div>
             </div>`;
         }
+        el.appendChild(wrapper);
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
         try {
@@ -957,8 +956,6 @@ Object.assign(ui, {
             console.error("Error renderizando pestaña docente:", err);
             subContainer.innerHTML = `<div class="bg-red-900/50 border border-red-500 p-4 text-white text-xs">Error de renderizado en pestaña ${this.escapeHTML(currentTab)}: ${this.escapeHTML(err.message)}</div>`;
         }
-
-        el.appendChild(wrapper);
     },
 
     renderAdminHome(summary = {}) {
@@ -1063,6 +1060,7 @@ Object.assign(ui, {
 
             <div class="bg-mars-card/80 border border-mars-border rounded-sm p-3 flex flex-wrap items-center gap-2">
                 <span class="text-xs font-mono font-bold text-slate-400 uppercase mr-1">Accesos rápidos:</span>
+                <button type="button" onclick="ui.selectCoordTab('gamif_league')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/50 hover:border-emerald-400 text-xs font-bold text-emerald-300 hover:text-white rounded-sm">🏆 Clasificación</button>
                 <button type="button" onclick="ui.selectCoordTab('startups')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">🔑 Startups y PINs</button>
                 <button type="button" onclick="ui.selectCoordTab('orbita')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-pink text-xs font-bold text-slate-200 hover:text-white rounded-sm">📰 Órbita.</button>
                 <button type="button" onclick="ui.selectCoordTab('dossier')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">📁 Dossiers</button>

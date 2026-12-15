@@ -390,7 +390,7 @@ Object.assign(ui, {
         <div id="dossier-content" class="w-full"></div>
         `;
         el.appendChild(wrapper);
-        this.renderDossierContent(tab, coId);
+        this.renderDossierContent(tab, coId, wrapper.querySelector('#dossier-content'));
     },
 
     showDossierTab(tab) {
@@ -605,8 +605,8 @@ Object.assign(ui, {
         return html;
     },
 
-    renderDossierContent(tab, coId) {
-        const container = document.getElementById('dossier-content');
+    renderDossierContent(tab, coId, containerOverride = null) {
+        const container = containerOverride || document.getElementById('dossier-content');
         if (!container || !state.user) return; 
         
         // Blindaje FASE 4: Un alumno jamás puede inspeccionar otro coId distinto al de su sesión congelada
@@ -4469,7 +4469,7 @@ Object.assign(ui, {
                         : mTotal > 0;
                     return { cid, item, ige, bestE, maxH, tier, mCount, mTotal, itemMedalsOn, igePrivate: cm.ige };
                 })
-                .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.item.name || a.cid).localeCompare(String(b.item.name || b.cid)));
+                .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.item.name || a.cid).localeCompare(String(b.item.name || b.cid), 'es'));
 
             leagueTabHtml = `
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-emerald-400 space-y-4">
@@ -4557,6 +4557,7 @@ Object.assign(ui, {
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+                        ${(leagueOn && activeSubTab !== 'league') ? `<button type="button" onclick="ui.setContractsSubTab('league')" class="min-h-[44px] px-3.5 py-2 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🏆 Clasificación</button>` : ''}
                         ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                         <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
                             ${isCEO ? '👑 Firma: CEO' : '🤝 Equipo · Firma CEO'}

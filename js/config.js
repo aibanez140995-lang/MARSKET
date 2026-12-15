@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.27) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.28) ---
 
-const APP_VERSION = "2.1.27";
+const APP_VERSION = "2.1.28";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1554,8 +1554,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.27
+// Changelog Oficial de Producción v2.1.28
 const APP_CHANGELOG = [
+    {
+      version: "2.1.28",
+      date: "2026-12-15",
+      title: "Clasificación en acceso rápido y Órbita. + mejoras en panel docente",
+      highlights: [
+        { type: "CLASIFICACIÓN EN 1 CLIC", text: "Añadido el botón 🏆 Clasificación en la barra superior de todos los puestos de alumno (junto al acceso a Mi Carta), en Marca e Identidad y en la portada de Coordinación." },
+        { type: "ÓRBITA. DIGITAL E IMPRESA", text: "La portada de Órbita. muestra ahora la clasificación en directo debajo de Las 10 más leídas, y el Estudio Impreso A3 permite incluir la tabla completa (1 columna o 2 columnas de 16+16) en la contraportada." },
+        { type: "AJUSTES DOCENTES", text: "Corregida la visualización de Inspeccionar Dossiers en Coordinación, evitado el solapamiento en el Filtro de Clases, ordenado el selector de entregables por fases (FI–FIV) y alineada la cabecera de Fases y Plazos." }
+      ]
+    },
     {
       version: "2.1.27",
       date: "2026-12-15",

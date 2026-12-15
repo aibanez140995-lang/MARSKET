@@ -2076,6 +2076,46 @@ Object.assign(ui, {
         this.render();
     },
 
+    setPrintBackCoverMode(pageIdx, mode) {
+        if (!this.isNewsCoordinator()) return;
+        const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
+        const totalPages = (ed.pages || []).length || 8;
+        const page = ed?.pages?.[pageIdx];
+        if (!page || pageIdx !== totalPages - 1) return;
+        const allowed = ['news', 'beyond_rocket', 'league_table'];
+        const targetMode = allowed.includes(mode) ? mode : 'news';
+        page.pageMode = targetMode;
+        if (targetMode === 'beyond_rocket') {
+            page.sectionTitle = 'CONTRAPORTADA // MÁS ALLÁ DEL COHETE';
+        } else if (targetMode === 'league_table') {
+            page.sectionTitle = 'CONTRAPORTADA // CLASIFICACIÓN GENERAL LIGA IGE';
+            if (!page.leagueConfig || typeof page.leagueConfig !== 'object') {
+                page.leagueConfig = { columns: 2, classFilter: 'ALL' };
+            }
+        } else {
+            page.sectionTitle = 'CONTRAPORTADA // MIRADA AL FUTURO';
+        }
+        ed.updatedAt = Date.now();
+        this._persistPrintStudio();
+        this.render();
+    },
+
+    setPrintLeagueColumns(pageIdx, cols) {
+        if (!this.isNewsCoordinator()) return;
+        const ed = this.getActivePrintEdition();
+        if (!this._guardPrintEditionEditable(ed)) return;
+        const page = ed?.pages?.[pageIdx];
+        if (!page) return;
+        if (!page.leagueConfig || typeof page.leagueConfig !== 'object') {
+            page.leagueConfig = { columns: 2, classFilter: 'ALL' };
+        }
+        page.leagueConfig.columns = Number(cols) === 1 ? 1 : 2;
+        ed.updatedAt = Date.now();
+        this._persistPrintStudio();
+        this.render();
+    },
+
     toggleWhoIsWhoClass(cls) {
         const targetCls = String(cls || '').toUpperCase();
         const chks = [];
@@ -2525,6 +2565,7 @@ Object.assign(ui, {
         this._persistPrintStudio();
         this.render();
     },
+
 
     cyclePrintSlotImagePos(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
@@ -2538,6 +2579,7 @@ Object.assign(ui, {
         this._persistPrintStudio();
         this.render();
     },
+
 
     cyclePrintSlotImage2Pos(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
@@ -2551,6 +2593,7 @@ Object.assign(ui, {
         this._persistPrintStudio();
         this.render();
     },
+
 
     splitPrintBodyBalanced(bodyText, leftPenaltyChars = 0, rightPenaltyChars = 0) {
         const raw = String(bodyText || '').replace(/\r\n/g, '\n').trim();
@@ -2623,6 +2666,7 @@ Object.assign(ui, {
         this._persistPrintStudio();
         this.render();
     },
+
 
     modalPickPrintSlotNews(pageIdx, slotIdx) {
         if (!this.isNewsCoordinator()) return;
@@ -2884,6 +2928,7 @@ Object.assign(ui, {
         this._persistPrintStudio();
         this.render();
     },
+
 
     adjustPrintAdHeight(pageIdx, deltaMm) {
         if (!this.isNewsCoordinator()) return;
@@ -2897,6 +2942,7 @@ Object.assign(ui, {
         this._persistPrintStudio();
         this.render();
     },
+
 
     fitPrintPreviewStages() {
         const zoomMode = this.printStudioZoomMode || 'fit';
@@ -2959,7 +3005,9 @@ Object.assign(ui, {
         const isWhoIsWho = (page.pageMode === 'who_is_who');
         const isBackCover = (pageIdx === totalPages - 1);
         const isBeyondRocket = isBackCover && (page.pageMode === 'beyond_rocket');
-        const showArticleTools = !isCover && !isWhoIsWho && !isBeyondRocket;
+        const isLeagueBackCover = isBackCover && (page.pageMode === 'league_table');
+        const leagueCols = Number(page.leagueConfig?.columns) === 1 ? 1 : 2;
+        const showArticleTools = !isCover && !isWhoIsWho && !isBeyondRocket && !isLeagueBackCover;
 
         return `
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 px-2.5 py-1.5">
@@ -2978,7 +3026,13 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.syncLaunchLibrary2ForPrint(${pageIdx})" class="px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">🛰️ Sync LL2</button>
                         <button type="button" onclick="ui.modalEditBeyondRocketDirectory(${pageIdx})" class="px-2 py-1 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-black uppercase">✏️ Fichas</button>
                     ` : ''}
-                    <button type="button" onclick="ui.togglePrintPageMode(${pageIdx})" class="px-2 py-1 bg-slate-800 border border-slate-500 text-white hover:bg-[#8B0000] text-[10px] font-mono font-bold uppercase">${isBeyondRocket ? '📰 Noticias' : '🚀 Más allá'}</button>
+                    ${isLeagueBackCover ? `
+                        <button type="button" onclick="ui.setPrintLeagueColumns(${pageIdx}, 1)" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${leagueCols === 1 ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-500 text-white hover:border-mars-cyan'}">1 Col</button>
+                        <button type="button" onclick="ui.setPrintLeagueColumns(${pageIdx}, 2)" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${leagueCols === 2 ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-500 text-white hover:border-mars-cyan'}">2 Col (16+16)</button>
+                    ` : ''}
+                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'news')" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${!isBeyondRocket && !isLeagueBackCover ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">📰 Noticias</button>
+                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'beyond_rocket')" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${isBeyondRocket ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">🚀 Más allá</button>
+                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'league_table')" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${isLeagueBackCover ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">🏆 Clasificación</button>
                 ` : ''}
                 ${showArticleTools ? `<button type="button" onclick="ui.addPrintSlot(${pageIdx})" class="px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">+ Noticia</button>` : ''}
                 ${(showArticleTools && Array.isArray(page.slots) && page.slots.length > 0) ? page.slots.map((_, sIdx) => `<button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="lg:hidden min-h-[44px] px-2.5 py-1 bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase">✏️ N${sIdx + 1}</button>`).join('') : ''}
@@ -2998,6 +3052,7 @@ Object.assign(ui, {
         const isWhoIsWho = (page.pageMode === 'who_is_who');
         const isBackCover = (pageIdx === totalPages - 1);
         const isBeyondRocket = isBackCover && (page.pageMode === 'beyond_rocket');
+        const isLeagueBackCover = isBackCover && (page.pageMode === 'league_table');
         const hasAd = Boolean(page.adSlot && page.adSlot.companyName);
         const monoFont = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
         const sansFont = "ui-sans-serif, system-ui, -apple-system, sans-serif";
@@ -3177,6 +3232,82 @@ Object.assign(ui, {
                             <span style="display:inline-block;margin-top:0.6mm;padding:0.4mm 1.4mm;background:#111111;color:#ffffff;font-family:${monoFont};font-size:6.8pt;line-height:1.2;font-weight:700;text-transform:uppercase;">Acceso Colegio/Familias: VIP-0000 · PIN 0000</span>
                         </div>
                     </div>
+                </div>`;
+        } else if (isLeagueBackCover) {
+            const cols = Number(page.leagueConfig?.columns) === 1 ? 1 : 2;
+            const rows = Object.entries(state.data?.companies || {})
+                .filter(([cid, co]) => {
+                    if (!co) return false;
+                    const isT = (typeof gamification !== 'undefined' && gamification.isTestCompany)
+                        ? gamification.isTestCompany(co, cid)
+                        : Boolean(co.isTestCompany || cid === 'sandbox_master' || cid === 'sandbox_student' || String(co.classGroup || '').toUpperCase() === 'TEST');
+                    return !isT;
+                })
+                .map(([cid, co]) => {
+                    const cm = co.cardMetrics || {};
+                    const tierNum = Number(cm.tierPublic ?? cm.tier ?? 1);
+                    const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(tierNum) : { label: 'ACERO' };
+                    return {
+                        id: cid,
+                        name: co.name || cid.toUpperCase(),
+                        classGroup: String(co.classGroup || 'A').toUpperCase(),
+                        ige: Number(cm.igePublic ?? cm.ige ?? 0),
+                        bestE: Number(cm.bestE || 0),
+                        maxH: Number(cm.maxHeightMm || 0),
+                        tierLabel: tierMeta.label || 'ACERO'
+                    };
+                })
+                .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.name).localeCompare(String(b.name), 'es'));
+
+            const renderLeagueSubTable = (sliceRows, startRank, compactMode) => `
+                <table style="width:100%;border-collapse:collapse;font-family:${sansFont};font-size:${compactMode ? '7.2pt' : '8pt'};line-height:1.22;">
+                    <thead>
+                        <tr style="border-bottom:1.5px solid #111111;font-family:${monoFont};font-size:${compactMode ? '6.2pt' : '6.8pt'};text-transform:uppercase;color:#44403c;">
+                            <th style="text-align:left;padding:1mm 1mm 1mm 0;width:7mm;">#</th>
+                            <th style="text-align:left;padding:1mm 1mm;">Startup</th>
+                            <th style="text-align:center;padding:1mm 1mm;width:7mm;">Cl.</th>
+                            ${compactMode ? '' : `<th style="text-align:center;padding:1mm 1mm;">Nivel</th>`}
+                            <th style="text-align:right;padding:1mm 0 1mm 1mm;width:11mm;">IGE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${sliceRows.map((r, i) => {
+                            const rank = startRank + i;
+                            const bg = (i % 2 === 1) ? 'background:#f5f5f4;' : '';
+                            return `
+                            <tr style="border-bottom:0.4pt solid #d6d3d1;${bg}">
+                                <td style="padding:${compactMode ? '0.9mm' : '1.1mm'} 1mm ${compactMode ? '0.9mm' : '1.1mm'} 0;font-family:${monoFont};font-weight:900;color:#111111;">${String(rank).padStart(2, '0')}</td>
+                                <td style="padding:${compactMode ? '0.9mm' : '1.1mm'} 1mm;font-family:${serifFont};font-weight:700;color:#111111;max-width:${compactMode ? '44mm' : '90mm'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(r.name)}</td>
+                                <td style="padding:${compactMode ? '0.9mm' : '1.1mm'} 1mm;text-align:center;font-family:${monoFont};color:#44403c;">${this.escapeHTML(r.classGroup)}</td>
+                                ${compactMode ? '' : `<td style="padding:1.1mm 1mm;text-align:center;font-family:${monoFont};font-size:6.5pt;color:#44403c;">${this.escapeHTML(r.tierLabel)}</td>`}
+                                <td style="padding:${compactMode ? '0.9mm' : '1.1mm'} 0 ${compactMode ? '0.9mm' : '1.1mm'} 1mm;text-align:right;font-family:${monoFont};font-weight:900;color:#8B0000;font-variant-numeric:tabular-nums;">${r.ige.toFixed(1)}</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>`;
+
+            const mid = Math.ceil(rows.length / 2);
+            const leftRows = rows.slice(0, mid);
+            const rightRows = rows.slice(mid);
+            mainContentHtml = `
+                <div style="display:flex;flex-direction:column;gap:2mm;">
+                    <div style="border-bottom:1px solid #d6d3d1;padding-bottom:1mm;display:flex;justify-content:space-between;align-items:flex-end;gap:2mm;">
+                        <div>
+                            <h3 style="margin:0;font-family:${serifFont};font-weight:900;font-size:16pt;line-height:1.1;color:#111111;">Clasificación General · Liga IGE</h3>
+                            <p style="margin:0.5mm 0 0 0;font-family:${serifFont};font-style:italic;font-size:7.8pt;line-height:1.2;color:#44403c;">Promoción completa (${rows.length} startups · A–F) · Índice Global de Empresa (0–100)</p>
+                        </div>
+                        <span style="font-family:${monoFont};font-size:6.5pt;font-weight:700;text-transform:uppercase;color:#8B0000;border:1px solid #8B0000;padding:0.4mm 1.2mm;white-space:nowrap;">${cols === 2 ? `2 Col (${leftRows.length}+${rightRows.length})` : '1 Columna'}</span>
+                    </div>
+                    ${rows.length === 0 ? `
+                        <div style="padding:6mm;text-align:center;font-family:${monoFont};font-size:8pt;color:#57534e;border:1px dashed #a8a29e;">Sin startups registradas para clasificar.</div>
+                    ` : (cols === 2 ? `
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:3.5mm;align-items:start;">
+                            <div style="border-right:0.6pt solid #d6d3d1;padding-right:2mm;">${renderLeagueSubTable(leftRows, 1, true)}</div>
+                            <div>${rightRows.length > 0 ? renderLeagueSubTable(rightRows, mid + 1, true) : ''}</div>
+                        </div>
+                    ` : `
+                        <div>${renderLeagueSubTable(rows, 1, false)}</div>
+                    `)}
                 </div>`;
         } else {
             const visibleSlots = isCover ? (page.slots || []).slice(0, 1) : (page.slots || []);

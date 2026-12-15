@@ -6,6 +6,18 @@
 
 ---
 
+## Tanda 12 — Completada ✅ (`v2.1.28` · 2026-12-15)
+
+### 🐛 Bugs y Mejoras Resueltas
+- [x] `[T12-BUG-01]` *(v2.1.28)* **Barra `FILTRO DE CLASES` aplastada con menú lateral:** Eliminados `sm:flex-1` y `truncate` sobre `TODAS`/`PRUEBAS` en `renderClassRadarBar` (`js/ui-docente-core.js`), evitando solapes de `⚠️` sobre `A–F`.
+- [x] `[T12-MEJ-02]` *(v2.1.28)* **Selector de entregables por asignatura (`js/ui-docente-eval.js`):** Ordenado cronológicamente (`FI → FII → FIII → FIV`) y reorganizado en rejilla uniforme (`1/2/3` columnas).
+- [x] `[T12-BUG-03]` *(v2.1.28)* **`Inspeccionar Dossiers` en blanco en Coordinación (`js/ui-docente-core.js`, `js/ui-empresa-core.js`):** Insertado `wrapper` en el DOM antes del `switch` en `viewAdmin` y añadido `containerOverride` en `renderDossierContent`.
+- [x] `[T12-MEJ-04]` *(v2.1.28)* **Cabecera de `Fases y Plazos` (`js/ui-docente-management.js`):** Agrupadas pestañas a la izquierda y accesos rápidos a la derecha.
+- [x] `[T12-MEJ-05]` *(v2.1.28)* **Acceso rápido `🏆 Clasificación`:** Añadido en HUD de alumnos (`#hud-btn-league`, `openStudentLeagueView`), junto a `Ver Mi Carta Oficial` en Marca, en `viewContracts` y en `🏠 Resumen Hoy` de Coordinación.
+- [x] `[T12-MEJ-06]` *(v2.1.28)* **Clasificación en Portada de *Órbita.* Digital y Contraportada A3 (`js/ui-orbita.js`, `js/ui-print-newspaper.js`):** Bloque IGE debajo de *Las 10 más leídas* (Opción A + `VIP-0000`) y contraportada opcional `league_table` en `1 Col` o `2 Col (16+16)`.
+
+---
+
 ## Hotfix `v2.1.18` — Completado ✅ (2026-12-14)
 - [x] **Regeneración accidental a `CO_-1010` en Llavero Maestro (`api/index.php:6604-6614`):** Exigido `$clientHasValidVault` y `authUpdatedAt >` estricto en `POST /api/state` para que nunca se borre `authVault` del servidor al guardar desde Coordinación.
 - [x] **Barras `sticky` flotando al hacer scroll (`js/ui-core.js:4980-5008`):** `syncHudStickyOffset()` mide la altura visible superior del HUD (`rect.bottom` acotado a `[0, rect.height]`) y actualiza `--hud-h` en `scroll` (`rAF` + `passive: true`).

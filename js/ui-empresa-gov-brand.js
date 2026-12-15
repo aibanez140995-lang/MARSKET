@@ -1863,11 +1863,18 @@ Object.assign(ui, {
                                 (gamification.isFeatureEnabled('cards', state.data?.config, co, co.id || state.user?.coId) ||
                                  gamification.isFeatureEnabled('medals', state.data?.config, co, co.id || state.user?.coId)))
                         );
+                        const canShowBrandLeagueBtn = Boolean(
+                            typeof gamification !== 'undefined' && gamification.isFeatureEnabled &&
+                            gamification.isFeatureEnabled('league', state.data?.config, co, co.id || state.user?.coId)
+                        );
                         return `
                         <div class="bg-slate-950/90 border border-mars-cyan/35 p-3 mb-3 rounded space-y-2 text-xs">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="font-mono font-bold text-mars-cyan uppercase">⭐ Bloque Marca del IGE: ${totBrandPts.toFixed(1)} / 15 pts</span>
-                                ${canShowBrandCardBtn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>` : ''}
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${canShowBrandLeagueBtn ? `<button type="button" onclick="ui.openStudentLeagueView()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🏆 Ver Clasificación</button>` : ''}
+                                    ${canShowBrandCardBtn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>` : ''}
+                                </div>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px]">
                                 <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Acciones</span><strong class="text-mars-yellow">${actPts.toFixed(1)} / 7</strong></div>

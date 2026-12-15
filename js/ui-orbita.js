@@ -2308,6 +2308,163 @@ Object.assign(ui, {
         }, 20);
     },
 
+    setOrbitaLeagueClassFilter(cls) {
+        const clean = String(cls || 'ALL').toUpperCase();
+        this.orbitaLeagueClassFilter = ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'].includes(clean) ? clean : 'ALL';
+        this.viewNewsBoard();
+    },
+
+    toggleOrbitaLeagueExpanded() {
+        this.orbitaLeagueExpanded = !Boolean(this.orbitaLeagueExpanded);
+        this.viewNewsBoard();
+    },
+
+    isOrbitaLeagueVisible() {
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        if (isVipMode) {
+            return String(state.data?.config?.featureFlags?.league || 'off') === 'all';
+        }
+        if (state.user?.admin) {
+            const flags = (typeof gamification !== 'undefined' && gamification.getFeatureFlags)
+                ? gamification.getFeatureFlags(state.data?.config)
+                : (state.data?.config?.featureFlags || {});
+            return String(flags?.league || 'off') !== 'off';
+        }
+        const viewerCo = state.user?.coId ? state.data?.companies?.[state.user.coId] : null;
+        return Boolean(viewerCo && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, viewerCo, state.user.coId));
+    },
+
+    buildOrbitaLeagueEntries(classFilter = 'ALL') {
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const viewerIsTest = Boolean(!isVipMode && viewerCo && typeof gamification !== 'undefined' && gamification.isTestCompany(viewerCo, state.user?.coId));
+        const clsFilter = String(classFilter || 'ALL').toUpperCase();
+
+        let rows = [];
+        if (isVipMode && Array.isArray(state.data?.vipStartups)) {
+            rows = state.data.vipStartups.map(vs => {
+                const cm = vs.cardMetrics || {};
+                const cls = String(vs.classGroup || 'A').toUpperCase();
+                return {
+                    id: vs.id,
+                    name: vs.name || vs.id,
+                    classGroup: cls,
+                    ige: Number(cm.igePublic ?? cm.ige ?? 0),
+                    bestE: Number(cm.bestE ?? vs.bestE ?? 0),
+                    maxH: Number(cm.maxHeightMm ?? vs.maxHeight ?? 0),
+                    tier: Number(cm.tierPublic ?? cm.tier ?? 1)
+                };
+            });
+        } else {
+            rows = Object.entries(state.data?.companies || {})
+                .filter(([cid, co]) => {
+                    if (!co) return false;
+                    const itemIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany
+                        ? gamification.isTestCompany(co, cid)
+                        : Boolean(co.isTestCompany || cid === 'sandbox_master' || cid === 'sandbox_student' || String(co.classGroup || '').toUpperCase() === 'TEST');
+                    if (viewerIsTest) return itemIsTest;
+                    return !itemIsTest;
+                })
+                .map(([cid, co]) => {
+                    const cm = co.cardMetrics || {};
+                    return {
+                        id: cid,
+                        name: co.name || cid.toUpperCase(),
+                        classGroup: String(co.classGroup || 'A').toUpperCase(),
+                        ige: Number(cm.igePublic ?? cm.ige ?? 0),
+                        bestE: Number(cm.bestE || 0),
+                        maxH: Number(cm.maxHeightMm || 0),
+                        tier: Number(cm.tierPublic ?? cm.tier ?? 1)
+                    };
+                });
+        }
+
+        if (clsFilter !== 'ALL') {
+            rows = rows.filter(r => r.classGroup === clsFilter);
+        }
+
+        return rows.sort((a, b) =>
+            (b.ige - a.ige) ||
+            (b.bestE - a.bestE) ||
+            (b.maxH - a.maxH) ||
+            String(a.name || a.id).localeCompare(String(b.name || b.id), 'es')
+        );
+    },
+
+    renderOrbitaPortadaLeagueBlock(lang = 'ES') {
+        if (!this.isOrbitaLeagueVisible()) return '';
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const cardsEnabled = isVipMode
+            ? (state.data?.config?.featureFlags?.cards === 'all')
+            : Boolean(state.user?.admin || (viewerCo && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('cards', state.data?.config, viewerCo, state.user?.coId || '')));
+
+        const activeFilter = String(this.orbitaLeagueClassFilter || 'ALL').toUpperCase();
+        const allEntries = this.buildOrbitaLeagueEntries(activeFilter);
+        const expanded = Boolean(this.orbitaLeagueExpanded);
+        const visibleEntries = expanded ? allEntries : allEntries.slice(0, 10);
+        const classes = ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'];
+
+        return `
+        <div class="bg-white border-2 border-[#111111] p-4 space-y-3">
+            <div class="border-b-2 border-[#111111] pb-2 flex items-start justify-between gap-2">
+                <div>
+                    <h2 class="font-orbita-serif font-black text-lg text-[#111111] uppercase tracking-tight">
+                        🏆 ${lang === 'EN' ? 'Aerospace League · IGE' : 'Clasificación · Liga IGE'}
+                    </h2>
+                    <span class="text-[10px] font-mono uppercase text-stone-500">
+                        ${activeFilter === 'ALL'
+                            ? (lang === 'EN' ? `Full cohort (${allEntries.length} startups)` : `Promoción completa (${allEntries.length} startups)`)
+                            : (lang === 'EN' ? `Class ${this.escapeHTML(activeFilter)} (${allEntries.length})` : `Clase ${this.escapeHTML(activeFilter)} (${allEntries.length})`)}
+                    </span>
+                </div>
+                <span class="px-1.5 py-0.5 bg-[#8B0000] text-white text-[10px] font-mono font-bold uppercase shrink-0">IGE 0–100</span>
+            </div>
+            <div class="flex flex-wrap gap-1">
+                ${classes.map(cls => {
+                    const active = activeFilter === cls;
+                    return `<button type="button" onclick="ui.setOrbitaLeagueClassFilter('${this.escapeJsArg(cls)}')" class="min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase border transition-colors ${active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#FAF8F5] text-[#111111] border-stone-300 hover:border-[#111111]'}">${cls === 'ALL' ? (lang === 'EN' ? 'All' : 'Prom.') : cls}</button>`;
+                }).join('')}
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-[#111111] text-[10px] font-mono uppercase text-stone-600">
+                            <th class="py-1.5 pr-1.5">#</th>
+                            <th class="py-1.5 pr-2">Startup</th>
+                            <th class="py-1.5 pr-2 text-center">${lang === 'EN' ? 'Cl.' : 'Cl.'}</th>
+                            <th class="py-1.5 text-right">IGE</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-200">
+                        ${visibleEntries.length === 0 ? `
+                            <tr><td colspan="4" class="py-4 text-center text-xs font-mono text-stone-500">${lang === 'EN' ? 'No startups in this filter.' : 'Sin startups en este filtro.'}</td></tr>
+                        ` : visibleEntries.map((row, idx) => {
+                            const isOwn = Boolean(state.user?.coId && String(row.id) === String(state.user.coId));
+                            const canOpen = Boolean(cardsEnabled);
+                            const allowBack = Boolean(state.user?.admin || isOwn);
+                            const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : ''));
+                            return `
+                            <tr ${canOpen ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(row.id)}', ${allowBack})"` : ''} class="${canOpen ? 'cursor-pointer hover:bg-stone-100' : ''} ${isOwn ? 'bg-amber-50/90' : ''} transition-colors">
+                                <td class="py-1.5 pr-1.5 font-mono font-bold text-[#111111] whitespace-nowrap">${medal ? `${medal}` : `${idx + 1}.`}</td>
+                                <td class="py-1.5 pr-2 font-orbita-serif font-bold text-[#111111] truncate max-w-[140px]" title="${this.escapeAttr(row.name)}">${this.escapeHTML(row.name)}${isOwn ? ' <span class="text-[10px] font-mono text-[#8B0000]">(Tú)</span>' : ''}</td>
+                                <td class="py-1.5 pr-2 text-center font-mono text-[10px] text-stone-600">${this.escapeHTML(row.classGroup)}</td>
+                                <td class="py-1.5 text-right font-mono font-black text-[#8B0000] tabular-nums whitespace-nowrap">${row.ige.toFixed(1)}</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ${allEntries.length > 10 ? `
+                <button type="button" onclick="ui.toggleOrbitaLeagueExpanded()" class="min-h-[44px] w-full py-2 px-3 bg-[#FAF8F5] border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-[11px] font-mono font-bold uppercase transition-colors">
+                    ${expanded
+                        ? (lang === 'EN' ? '▴ Show Top 10' : '▴ Mostrar Top 10')
+                        : (lang === 'EN' ? `▾ View all ${allEntries.length} startups` : `▾ Ver las ${allEntries.length} startups`)}
+                </button>
+            ` : ''}
+        </div>`;
+    },
+
     renderBrandLogoBadge(company, small = false) {
         const sizeCls = small ? 'w-9 h-9 text-[10px]' : 'w-12 h-12 text-xs';
         const customRaw = String(state.data?.realCompanyLogos?.[company?.id] || '').trim();
@@ -3212,6 +3369,7 @@ Object.assign(ui, {
                                 <p class="text-xs font-mono text-stone-500 py-2">Cargando ranking...</p>
                             </div>
                         </div>
+                        ${this.renderOrbitaPortadaLeagueBlock(lang)}
                     </aside>
                 </div>
             ` : activeTab === 'quien' ? `

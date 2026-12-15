@@ -4902,6 +4902,8 @@ const ui = {
                 miniLogo.classList.add('hidden');
                 miniLogo.innerHTML = '';
             }
+            const leagueBtn = document.getElementById('hud-btn-league');
+            if(leagueBtn) leagueBtn.classList.add('hidden');
         } else {
             if(cloudEl) cloudEl.classList.remove('hidden');
             if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
@@ -4985,6 +4987,11 @@ const ui = {
                     miniLogo.onclick = null;
                     miniLogo.onkeydown = null;
                 }
+            }
+            const leagueBtn = document.getElementById('hud-btn-league');
+            if (leagueBtn) {
+                const canOpenLeague = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
+                leagueBtn.classList.toggle('hidden', !canOpenLeague);
             }
         }
 
@@ -6532,6 +6539,17 @@ const ui = {
                 <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
             </div>
         </div>`;
+    },
+
+    openStudentLeagueView() {
+        if (!state.user || state.user.admin || state.user.isVip) return;
+        const co = state.data?.companies?.[state.user.coId] || null;
+        const leagueOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
+        if (!leagueOn) {
+            return this.notify("La Clasificación de la Liga Aeroespacial aún no está activa.", "info");
+        }
+        this.contractsSubTab = 'league';
+        this.navigate('contracts');
     },
 
     openCompanyCardModal(cid, allowBack = false, startFlipped = false) {
