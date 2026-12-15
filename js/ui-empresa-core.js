@@ -4402,7 +4402,7 @@ Object.assign(ui, {
 
         const wrapper = document.createElement('div');
         const subTabsHtml = `
-        <div class="grid ${leagueOn ? 'grid-cols-3' : 'grid-cols-2'} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3">
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3">
             <button type="button" onclick="ui.setContractsSubTab('contracts')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
                 🤝 Contratos
             </button>
@@ -4410,11 +4410,6 @@ Object.assign(ui, {
                 <span class="sm:hidden">🥇 Sponsors</span>
                 <span class="hidden sm:inline">🥇 Sponsors &amp; Dividendos</span>
             </button>
-            ${leagueOn ? `
-            <button type="button" onclick="ui.setContractsSubTab('league')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'league' ? 'bg-emerald-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-emerald-400'}">
-                <span class="sm:hidden">🏆 Liga</span>
-                <span class="hidden sm:inline">🏆 Clasificación (Liga)</span>
-            </button>` : ''}
         </div>`;
 
         const divP2 = co.dividendHistory?.phase2 || null;
@@ -4479,9 +4474,10 @@ Object.assign(ui, {
                         <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase">🏆 Clasificación Liga Aeroespacial</h3>
                         <p class="text-xs text-slate-300">${cardsOn ? 'Pulsa sobre cualquier startup para abrir el Anverso de su Carta Oficial.' : 'Clasificación agregada por Índice Global de Empresa (IGE).'}</p>
                     </div>
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="ui.setLeagueScopeFilter('promo')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'promo' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Promoción</button>
                         <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
+                        ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">
@@ -4539,7 +4535,9 @@ Object.assign(ui, {
             </div>`;
         }
 
-        wrapper.innerHTML = `
+        wrapper.innerHTML = activeSubTab === 'league'
+            ? `<div class="space-y-4">${leagueTabHtml}</div>`
+            : `
         <div class="space-y-5">
             <!-- Cabecera del Módulo -->
             <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-cyan">
@@ -4550,14 +4548,13 @@ Object.assign(ui, {
                             <span class="text-xs text-slate-400 font-mono">[STARTUP: ${this.escapeHTML(co.name)}]</span>
                         </div>
                         <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight">
-                            🚀 MI STARTUP · Contratos, Sponsors y Liga
+                            🚀 MI STARTUP · Contratos y Sponsors
                         </h2>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">
-                            Licitaciones estratégicas, patrocinios de Micro-Pitch y clasificación aeroespacial.
+                            Licitaciones estratégicas y patrocinios de Micro-Pitch.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                        ${(leagueOn && activeSubTab !== 'league') ? `<button type="button" onclick="ui.setContractsSubTab('league')" class="min-h-[44px] px-3.5 py-2 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🏆 Clasificación</button>` : ''}
                         ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
                         <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
                             ${isCEO ? '👑 Firma: CEO' : '🤝 Equipo · Firma CEO'}
@@ -4573,7 +4570,7 @@ Object.assign(ui, {
                     ${sponsorHtml}
                     ${dividendsSectionHtml}
                 </div>
-            ` : (activeSubTab === 'league' ? leagueTabHtml : `
+            ` : `
             <!-- Rendimiento y Estadísticas de Contratos -->
             <details class="border border-slate-800 bg-slate-950/80 rounded mb-3">
                 <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-mono text-slate-200 hover:text-mars-cyan">
@@ -4959,7 +4956,7 @@ Object.assign(ui, {
                 </div>
                 `}
             `}
-            `)}
+            `}
         </div>`;
 
         el.appendChild(wrapper);

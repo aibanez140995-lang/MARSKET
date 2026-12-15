@@ -84,6 +84,9 @@ test('Tanda 12 — Acceso rápido Clasificación (Opción B: pestaña Liga), Ór
     assert.match(authSrc, /id="nav-tab-league"/);
     assert.match(uiCoreSrc, /openStudentLeagueView\(\)/);
     assert.match(uiCoreSrc, /isLeagueTabActive/);
+    const empresaCoreSrc = fs.readFileSync('js/ui-empresa-core.js', 'utf8');
+    assert.match(empresaCoreSrc, /activeSubTab === 'league'\s*\?\s*`<div class="space-y-4">\$\{leagueTabHtml\}<\/div>`/);
+    assert.equal(empresaCoreSrc.includes("setContractsSubTab('league')"), false, 'No debe haber 3.a subpestaña Liga dentro de Mi Startup');
 
     // En Portada de Órbita., el bloque de Clasificación va debajo de Las 10 más leídas
     const topReadsIdx = orbitaSrc.indexOf('id="orbita-top-reads-list"');

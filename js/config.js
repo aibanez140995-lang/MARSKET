@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.29) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.30) ---
 
-const APP_VERSION = "2.1.29";
+const APP_VERSION = "2.1.30";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1554,8 +1554,16 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.29
+// Changelog Oficial de Producción v2.1.30
 const APP_CHANGELOG = [
+    {
+      version: "2.1.30",
+      date: "2026-12-15",
+      title: "Acceso directo a la tabla de 🏆 Liga",
+      highlights: [
+        { type: "LIGA Y MI STARTUP", text: "Al pulsar la pestaña 🏆 Liga entras directamente a la Clasificación (con el botón 🃏 Mi Carta integrado), y la pestaña 🚀 Mi Startup y Contratos queda enfocada únicamente en Contratos y Sponsors." }
+      ]
+    },
     {
       version: "2.1.29",
       date: "2026-12-15",
