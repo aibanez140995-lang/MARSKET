@@ -1834,9 +1834,9 @@ const ui = {
             (gamification.isFeatureEnabled('cards', state.data?.config, co, coId) ||
              gamification.isFeatureEnabled('medals', state.data?.config, co, coId))
         );
-        const imgTag = `<img src="${logoSrc}" alt="Logo ${altName}" onerror="this.onerror=null;this.src='logo.png';" class="${sizeClass} rounded-lg border border-mars-cyan/40 bg-black/60 p-1.5 object-contain shrink-0">`;
+        const imgTag = `<img src="${logoSrc}" alt="Logo ${altName}" onerror="this.onerror=null;this.src='logo.png';" class="${sizeClass} rounded-lg border border-mars-cyan/40 bg-black/60 p-1.5 object-contain shrink-0${canOpenCard ? '' : ' m-0.5'}">`;
         if (!canOpenCard) return imgTag;
-        return `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(coId)}', true)" title="Abrir Carta Coleccionable y Vitrina de Medallas" aria-label="Abrir Carta Coleccionable de ${altName}" class="min-h-[44px] min-w-[44px] p-0 bg-transparent border-0 rounded-lg cursor-pointer hover:ring-2 hover:ring-mars-cyan transition-all shrink-0 focus:outline-none focus:ring-2 focus:ring-mars-cyan inline-flex items-center justify-center">${imgTag}</button>`;
+        return `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(coId)}', true)" title="Abrir Carta Coleccionable y Vitrina de Medallas" aria-label="Abrir Carta Coleccionable de ${altName}" class="min-h-[44px] min-w-[44px] m-0.5 p-0 bg-transparent border-0 rounded-lg cursor-pointer hover:ring-2 hover:ring-inset hover:ring-mars-cyan transition-all shrink-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-mars-cyan inline-flex items-center justify-center">${imgTag}</button>`;
     },
 
     renderCompanyAvatarHtml(co, sizeClass = 'w-7 h-7 sm:w-8 sm:h-8') {
@@ -4860,6 +4860,10 @@ const ui = {
                 if (co && co.isTestCompany && co.unlockAllContracts === true) {
                     sandboxBadgeEl.className = 'font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-amber-400 text-black border border-amber-300 whitespace-nowrap shrink-0 shadow-[0_0_8px_rgba(251,191,36,0.3)]';
                     sandboxBadgeEl.innerText = '🔓 MODO SANDBOX LIBRE';
+                } else if (co && co.isTestCompany && ['II', 'III', 'IV', 'V'].includes(String(co.simulatedPhase || '').trim().toUpperCase())) {
+                    const simBadgePh = String(co.simulatedPhase).trim().toUpperCase();
+                    sandboxBadgeEl.className = 'font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft whitespace-nowrap shrink-0';
+                    sandboxBadgeEl.innerText = `🧪 ENTORNO TEST · FASE ${simBadgePh}`;
                 } else if (co && (co.isTestCompany || co.classGroup === 'TEST')) {
                     sandboxBadgeEl.className = 'font-mono font-bold text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-cyan-950/90 border border-mars-cyan text-mars-cyan whitespace-nowrap shrink-0 shadow-[0_0_8px_rgba(0,240,255,0.25)]';
                     sandboxBadgeEl.innerText = '🎓 SIMULACIÓN ALUMNO REAL';

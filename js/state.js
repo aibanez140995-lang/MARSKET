@@ -4613,6 +4613,7 @@ const state = {
             roles: { CEO: '1234', TECNICO: '1234', FINANZAS: '1234', MARKETING: '1234', OPERACIONES_IA: '1234', AUXILIAR: '1234' },
             authVault: { code: meta.code, roles: { CEO: '1234', TECNICO: '1234', FINANZAS: '1234', MARKETING: '1234', OPERACIONES_IA: '1234', AUXILIAR: '1234' } },
             deliverables: {},
+            grades: {},
             contracts: {},
             orders: [],
             bom: [],
@@ -4649,6 +4650,10 @@ const state = {
                 status: 'CUMPLIDO', signedAt: now - 90000000, settledAt: now - 72000000, updatedAt: now
             };
             pushTx('TX-SEED-CTR-F1', 'Contrato cumplido Fase I (F1-C01)', 'CEO', 150, now - 72000000);
+            co.grades.FYQ = { c1: 8.5 };
+            co.grades.LYE = { c1: 8.5, c5: 8.0 };
+            co.grades.LEN = { c3: 8.5 };
+            co.grades.ECO = { c2: 8.0 };
         }
         if (meta.ord >= 3) {
             ['flightDiary_f2', 'lenAd', 'goniometerEvidence', 'mathReportDist', 'mathReportTwoPoints', 'mathReportFinal', 'budgetPostProto'].forEach(k => {
@@ -4680,6 +4685,10 @@ const state = {
                 status: 'CUMPLIDO', signedAt: now - 60000000, settledAt: now - 45000000, updatedAt: now
             };
             pushTx('TX-SEED-CTR-F2', 'Contrato cumplido Fase II (F2-C01)', 'CEO', 150, now - 45000000);
+            co.grades.FYQ = { ...(co.grades.FYQ || {}), c4: 8.5 };
+            co.grades.LEN = { ...(co.grades.LEN || {}), c4: 8.0 };
+            co.grades.ECO = { ...(co.grades.ECO || {}), c4: 8.5 };
+            co.grades.MAT = { c1: 8.5, c2: 8.0, c3: 8.5, c4: 8.5 };
         }
         if (meta.ord >= 4) {
             ['hoja_taller_fyq', 'flightDiary_f3', 'brandIdentity_apr', 'businessModelDoc', 'lenReportage', 'balanceSheet'].forEach(k => {
@@ -4709,6 +4718,10 @@ const state = {
                 status: 'CUMPLIDO', signedAt: now - 35000000, settledAt: now - 25000000, updatedAt: now
             };
             pushTx('TX-SEED-CTR-F3', 'Contrato cumplido Fase III (F3-C01)', 'CEO', 150, now - 25000000);
+            co.grades.FYQ = { ...(co.grades.FYQ || {}), c_ws: 8.5, c5: 8.5 };
+            co.grades.LYE = { ...(co.grades.LYE || {}), c2: 8.5, c3: 8.0 };
+            co.grades.LEN = { ...(co.grades.LEN || {}), c5: 8.5 };
+            co.grades.ECO = { ...(co.grades.ECO || {}), c3: 8.5 };
         }
         let run = 2400;
         co.ledger.forEach(tx => {

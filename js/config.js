@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.24) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.25) ---
 
-const APP_VERSION = "2.1.24";
+const APP_VERSION = "2.1.25";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.25",
+      date: "2026-12-15",
+      title: "Acceso rápido a empresas TEST en 1 clic, notas semilla por fase y ajuste del logo",
+      highlights: [
+        { type: "ACCESO RÁPIDO TEST (COORDINACIÓN)", text: "En el Llavero Maestro, cada empresa de pruebas (TEST-0000 a TEST-4444) incluye el botón «🔑 Entrar» para abrir cualquiera de sus 6 puestos en 1 clic sin teclear códigos." },
+        { type: "NOTAS SEMILLA Y ETIQUETA HUD", text: "TEST-2222, TEST-3333 y TEST-4444 incluyen notas iniciales en sus entregas previas para probar el Acta General y el IGE, además de una etiqueta rosa «🧪 ENTORNO TEST · FASE ...» en la cabecera." },
+        { type: "AJUSTE VISUAL DEL LOGO", text: "Corregido el recorte lateral del marco cian en los emblemas de empresa." }
+      ]
+    },
     {
       version: "2.1.24",
       date: "2026-12-15",

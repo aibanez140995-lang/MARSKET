@@ -927,7 +927,7 @@ Object.assign(ui, {
                                             ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeJsArg(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeJsArg(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeJsArg(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
-                                            ${isCoord ? (co.isTestCompany || cid === 'sandbox_master' || co.classGroup === 'TEST' ? `<button onclick="ui.confirmAction('Resetear Empresa TEST', '¿Resetear la empresa de pruebas TEST a su estado limpio de fábrica (2400 €v)? Se borrarán todos los ensayos, órdenes y entregables de prueba.', () => ui.resetTestCompany('${this.escapeJsArg(cid)}'), 'Resetear')" class="min-h-[44px] text-mars-yellow font-bold hover:underline px-2 flex items-center gap-1">🔄 Resetear</button>` : `<button onclick="ui.confirmAction('Eliminar Startup', '¿Borrar startup irreversiblemente? Esta acción purgará la empresa y todas sus operaciones de forma permanente.', () => ui.deleteStartup('${this.escapeJsArg(cid)}'), 'Eliminar')" class="min-h-[44px] text-mars-magenta font-bold hover:underline px-2">Eliminar</button>`) : `<span class="text-slate-400">Bloqueado</span>`}
+                                            ${isCoord ? (co.isTestCompany || cid === 'sandbox_master' || co.classGroup === 'TEST' ? `${['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'].includes(cid) ? `<button type="button" onclick="ui.modalQuickEnterTestCompany('${this.escapeJsArg(cid)}')" title="Entrar como un puesto de ${this.escapeHTML(co.name)} en 1 clic" class="min-h-[44px] bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🔑 Entrar</button>` : ''}<button onclick="ui.confirmAction('Resetear Empresa TEST', '¿Resetear la empresa de pruebas TEST a su estado semilla inicial? Se borrarán todos los ensayos, órdenes y entregas manuales.', () => ui.resetTestCompany('${this.escapeJsArg(cid)}'), 'Resetear')" class="min-h-[44px] text-mars-yellow font-bold hover:underline px-2 flex items-center gap-1">🔄 Resetear</button>` : `<button onclick="ui.confirmAction('Eliminar Startup', '¿Borrar startup irreversiblemente? Esta acción purgará la empresa y todas sus operaciones de forma permanente.', () => ui.deleteStartup('${this.escapeJsArg(cid)}'), 'Eliminar')" class="min-h-[44px] text-mars-magenta font-bold hover:underline px-2">Eliminar</button>`) : `<span class="text-slate-400">Bloqueado</span>`}
                                         </div>
                                     </td>
                                 </tr>`;
@@ -4989,6 +4989,40 @@ Object.assign(ui, {
         state.save();
         this.notify(`Startup "${coName}" eliminada completamente del sistema.`, "success");
         this.render(); 
+    },
+
+    modalQuickEnterTestCompany(cid) {
+        if (!state.user || !state.user.role || !state.user.role.startsWith('COORD')) {
+            return this.notify("Solo Coordinación puede usar el acceso rápido TEST.", "error");
+        }
+        const allowed = ['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'];
+        if (!allowed.includes(cid)) {
+            return this.notify("Empresa TEST no válida.", "error");
+        }
+        const co = state.data.companies?.[cid];
+        if (!co) return;
+        const coCode = (typeof state.getCompanyCode === 'function' ? state.getCompanyCode(co) : '') || cid;
+        const roles = [
+            { id: 'CEO', label: '👑 CEO / Dirección' },
+            { id: 'TECNICO', label: '⚙️ Técnico (I+D)' },
+            { id: 'FINANZAS', label: '💰 Finanzas (ECO)' },
+            { id: 'MARKETING', label: '🎨 Marketing (LYE)' },
+            { id: 'OPERACIONES_IA', label: '📦 Operaciones e IA' },
+            { id: 'AUXILIAR', label: '🛠️ Socio Auxiliar' }
+        ];
+        const btnsHtml = roles.map(r => {
+            const rawPin = (typeof state.getRolePin === 'function' ? state.getRolePin(co, r.id) : '') || '1234';
+            return `<button type="button" onclick="ui.closeModal(); auth.quickLoginTestCompanyRole('${this.escapeJsArg(cid)}', '${r.id}', '${this.escapeJsArg(rawPin)}');" class="min-h-[44px] w-full px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan hover:text-mars-cyan text-left text-xs font-bold text-slate-200 flex items-center justify-between gap-2 transition-colors">
+                <span>${r.label}</span>
+                <span class="font-mono text-[11px] text-slate-400">PIN ${this.escapeHTML(rawPin)} ➔</span>
+            </button>`;
+        }).join('');
+        const body = `
+            <div class="space-y-3 text-xs">
+                <p class="text-slate-300 leading-relaxed">Elige con qué puesto quieres entrar ahora en <strong class="text-white">${this.escapeHTML(co.name)}</strong> (<span class="font-mono text-mars-pink-soft">${this.escapeHTML(coCode)}</span>). Para volver a Coordinación, pulsa <strong>🚪 Salir</strong> arriba.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${btnsHtml}</div>
+            </div>`;
+        this.showModal(`🔑 Acceso Rápido · ${this.escapeHTML(coCode)}`, body);
     },
 
     async resetTestCompany(cid = 'sandbox_master') {

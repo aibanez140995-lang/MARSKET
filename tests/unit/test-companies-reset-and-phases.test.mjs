@@ -102,4 +102,45 @@ describe('Empresas TEST por fase (TEST-2222/3333/4444) y hotfix reset stdClass',
         assert.equal(ui.getCurrentPhaseInfo().key, 'IV');
         assert.equal(state.isPhaseUnlocked('IV', co4), true);
     });
+
+    it('v2.1.25: notas semilla en TEST-2222/3333/4444 (JS+PHP), logo con ring-inset, badge HUD TEST y guard en quickLoginTestCompanyRole', async () => {
+        const ctx = createMarsketContext(['js/auth.js']);
+        const { state, ui, auth } = ctx;
+        state.data.companies = {};
+        state.data = state.migrate(state.data);
+
+        const co2 = state.data.companies.sandbox_phase2;
+        const co3 = state.data.companies.sandbox_phase3;
+        const co4 = state.data.companies.sandbox_phase4;
+        assert.equal(co2.grades?.FYQ?.c1, 8.5);
+        assert.equal(co2.grades?.ECO?.c2, 8.0);
+        assert.equal(co3.grades?.MAT?.c4, 8.5);
+        assert.equal(co4.grades?.FYQ?.c_ws, 8.5);
+        assert.equal(co4.grades?.ECO?.c3, 8.5);
+
+        const apiPhp = read('api/index.php');
+        assert.match(apiPhp, /\$coT\['grades'\]\['FYQ'\]\['c_ws'\]\s*=\s*8\.5/);
+        assert.match(apiPhp, /\$coT\['grades'\]\['MAT'\]\s*=\s*\['c1'\s*=>\s*8\.5/);
+
+        // Logo sin recorte
+        state.user = { admin: false, role: 'TECNICO', coId: 'sandbox_phase2' };
+        ctx.gamification = { isFeatureEnabled: () => true };
+        const logoHtml = ui.renderCompanyLogoHtml(co2);
+        assert.match(logoHtml, /ring-inset/);
+        assert.match(logoHtml, /m-0\.5/);
+
+        // Etiqueta HUD TEST · FASE II
+        const sandboxBadgeEl = { className: '', innerText: '', classList: { add() {}, remove() {} } };
+        const origGetById = ctx.document.getElementById;
+        ctx.document.getElementById = (id) => (id === 'hud-sandbox-badge' ? sandboxBadgeEl : origGetById(id));
+        ui.updateHUD();
+        assert.equal(sandboxBadgeEl.innerText, '🧪 ENTORNO TEST · FASE II');
+        ctx.document.getElementById = origGetById;
+
+        // Guard de acceso rápido: bloqueado si no es Coordinación o si no es sandbox oficial
+        state.user = { admin: false, role: 'CEO', coId: 'sandbox_phase2' };
+        assert.equal(await auth.quickLoginTestCompanyRole('sandbox_phase2', 'TECNICO'), false);
+        state.user = { admin: true, role: 'COORD_FYQ' };
+        assert.equal(await auth.quickLoginTestCompanyRole('astromars', 'CEO'), false);
+    });
 });

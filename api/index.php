@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.24
+// Versión: v2.1.25
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -2415,6 +2415,11 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             'status' => 'CUMPLIDO', 'signedAt' => $now - 90000000, 'settledAt' => $now - 72000000, 'updatedAt' => $now
         ];
         $pushSeedTx('TX-SEED-CTR-F1', 'Contrato cumplido Fase I (F1-C01)', 'CEO', 150.0, $now - 72000000);
+        $coT['grades']['FYQ']['c1'] = 8.5;
+        $coT['grades']['LYE']['c1'] = 8.5;
+        $coT['grades']['LYE']['c5'] = 8.0;
+        $coT['grades']['LEN']['c3'] = 8.5;
+        $coT['grades']['ECO']['c2'] = 8.0;
     }
 
     if ($simOrd >= 3) {
@@ -2460,6 +2465,10 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             'status' => 'CUMPLIDO', 'signedAt' => $now - 60000000, 'settledAt' => $now - 45000000, 'updatedAt' => $now
         ];
         $pushSeedTx('TX-SEED-CTR-F2', 'Contrato cumplido Fase II (F2-C01)', 'CEO', 150.0, $now - 45000000);
+        $coT['grades']['FYQ']['c4'] = 8.5;
+        $coT['grades']['LEN']['c4'] = 8.0;
+        $coT['grades']['ECO']['c4'] = 8.5;
+        $coT['grades']['MAT'] = ['c1' => 8.5, 'c2' => 8.0, 'c3' => 8.5, 'c4' => 8.5];
     }
 
     if ($simOrd >= 4) {
@@ -2500,6 +2509,12 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             'status' => 'CUMPLIDO', 'signedAt' => $now - 35000000, 'settledAt' => $now - 25000000, 'updatedAt' => $now
         ];
         $pushSeedTx('TX-SEED-CTR-F3', 'Contrato cumplido Fase III (F3-C01)', 'CEO', 150.0, $now - 25000000);
+        $coT['grades']['FYQ']['c_ws'] = 8.5;
+        $coT['grades']['FYQ']['c5'] = 8.5;
+        $coT['grades']['LYE']['c2'] = 8.5;
+        $coT['grades']['LYE']['c3'] = 8.0;
+        $coT['grades']['LEN']['c5'] = 8.5;
+        $coT['grades']['ECO']['c3'] = 8.5;
     }
 
     // Recalcular saldo exacto sobre el libro mayor (newest-first para UI, saldo final consistente)

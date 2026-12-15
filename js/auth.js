@@ -829,6 +829,64 @@ const auth = (function() {
             ui.current = 'login';
             ui.render();
         },
+        async quickLoginTestCompanyRole(coId, role, pin = '1234') {
+            if (!state.user?.admin || !String(state.user.role || '').startsWith('COORD')) {
+                if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                    ui.notify('Solo Coordinación puede usar el acceso rápido a empresas TEST.', 'error');
+                }
+                return false;
+            }
+            const allowedSandboxes = ['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'];
+            const targetCoId = String(coId || '').trim();
+            const targetRole = String(role || '').trim().toUpperCase();
+            const validRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
+            if (!allowedSandboxes.includes(targetCoId) || !validRoles.includes(targetRole)) {
+                if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                    ui.notify('Empresa TEST o rol no válido para acceso rápido.', 'error');
+                }
+                return false;
+            }
+
+            const co = state.data?.companies?.[targetCoId];
+            let coName = co?.name || targetCoId.toUpperCase();
+            const pinAttempt = String(pin || (co && typeof state.getRolePin === 'function' ? state.getRolePin(co, targetRole) : '') || '1234').trim();
+
+            let ok = false;
+            let serverToken = null;
+            let serverAuthStamp = null;
+            try {
+                const res = await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'verify_student_login', coId: targetCoId, role: targetRole, pin: pinAttempt })
+                });
+                if (res.ok) {
+                    const json = await res.json();
+                    ok = !!json.verified;
+                    if (json.companyName) coName = json.companyName;
+                    if (json.token) serverToken = json.token;
+                    if (json.authStamp !== undefined && json.authStamp !== null) serverAuthStamp = json.authStamp;
+                }
+            } catch (_e) {
+                if (co) ok = true;
+            }
+
+            if (!ok) {
+                if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                    ui.notify('❌ No se pudo iniciar sesión rápida en la empresa TEST (verifica el PIN o la conexión).', 'error');
+                }
+                return false;
+            }
+
+            _internalExecutionGuard = true;
+            try {
+                await _doCompleteLogin({ admin: false, isVip: false, role: targetRole, coId: targetCoId }, coName, targetRole, pinAttempt, serverToken, serverAuthStamp);
+            } finally {
+                _internalExecutionGuard = false;
+            }
+            return true;
+        },
+
         getServerCompanyMeta() {
             return _serverCompanyMeta;
         }
