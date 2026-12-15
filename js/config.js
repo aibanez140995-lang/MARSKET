@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.25) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.26) ---
 
-const APP_VERSION = "2.1.25";
+const APP_VERSION = "2.1.26";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.26",
+      date: "2026-12-15",
+      title: "Nuevo menú lateral de Coordinación y selector de entregable por asignatura",
+      highlights: [
+        { type: "COORDINACIÓN ORDENADA", text: "Nuevo menú lateral fijo en ordenador (colapsable) y cajón desplegable en móvil, con 3 accesos fijos arriba (Resumen Hoy, Trámites y Evaluación) y 4 carpetas ordenadas debajo que integran Gamificación, Órbita., Dossiers y Catálogo en un solo lugar." },
+        { type: "PORTADA RESUMEN HOY", text: "Al entrar como Coordinación verás 4 tarjetas claras con lo pendiente del día y accesos en 1 clic a Trámites, Evaluación, Buzón, Avisos HR y Startups." },
+        { type: "SELECTOR DE ENTREGABLE POR ASIGNATURA", text: "En Evaluación, el profesorado y Coordinación pueden elegir un entregable concreto dentro de su materia para filtrar startups, abrir el visor split-screen directo y corregir sin ruido del resto de entregas." }
+      ]
+    },
     {
       version: "2.1.25",
       date: "2026-12-15",

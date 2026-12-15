@@ -393,13 +393,13 @@ Object.assign(ui, {
         const isMatTeacher = (state.user.role === 'MAT');
         const canSeeAduanaTab = isCoord || isFyqTeacher || isLyeTeacher || isLenTeacher || isMatTeacher;
         this.adminMode = isCoord ? (this.adminMode || 'aula') : 'aula';
-        let currentTab = this.adminTab || (this.adminMode === 'coord' ? 'startups' : (isCoord ? 'dash' : 'eval'));
+        let currentTab = this.adminTab || (isCoord ? 'home' : 'eval');
         if (currentTab === 'contract_windows') {
             if (isCoord) {
-                this.adminMode = 'coord';
-                this.adminTab = 'settings';
-                this.adminSettingsSubTab = 'windows';
-                currentTab = 'settings';
+                this.adminMode = 'aula';
+                this.adminTab = 'contracts';
+                this.adminContractsSubTab = 'windows';
+                currentTab = 'contracts';
             } else {
                 currentTab = 'eval';
                 this.adminTab = 'eval';
@@ -407,11 +407,22 @@ Object.assign(ui, {
         }
         if (currentTab === 'contest' && isCoord) {
             this.adminMode = 'coord';
-            this.adminTab = 'gamification';
-            this.adminGamifSubTab = 'contest';
-            currentTab = 'gamification';
+            this.adminTab = 'gamif_contest';
+            currentTab = 'gamif_contest';
         }
-        const coordOnlyTabs = ['finance_admin', 'contest', 'startups', 'gamification', 'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'];
+        if (currentTab === 'gamification' && isCoord) {
+            const subG = ['league', 'medals', 'brent', 'flags', 'dividends', 'contest'].includes(this.adminGamifSubTab)
+                ? this.adminGamifSubTab
+                : 'league';
+            currentTab = `gamif_${subG}`;
+            this.adminTab = currentTab;
+        }
+        const coordOnlyTabs = [
+            'home', 'finance_admin', 'contest', 'startups', 'gamification',
+            'gamif_league', 'gamif_medals', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_contest',
+            'orbita', 'dossier', 'market',
+            'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'
+        ];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
             currentTab = 'eval';
             this.adminTab = 'eval';
@@ -475,11 +486,17 @@ Object.assign(ui, {
         const pendingAuxAll = activeStats?.pendingAux ?? stats.ALL?.pendingAux ?? 0;
         const pendingHrAll = activeStats?.pendingHR ?? stats.ALL?.pendingHR ?? 0;
         const pendingCustomCount = Number(activeStats?.pendingCustom ?? 0);
+        const criticalBalanceCount = Number(activeStats?.criticalBalanceCount ?? stats.ALL?.criticalBalanceCount ?? 0);
         const ticBadgeCount = pendingAuxAll + activeSuggsCount + pendingCustomCount + pendingSanctionWithdrawals;
 
         this._ensureTeacherMenuListeners();
         let modeSwitchHtml = '';
         let tabsHtml = '';
+        let coordSidebarHtml = '';
+        let coordMobileBarHtml = '';
+        let coordDesktopHeaderHtml = '';
+        let coordMobileDrawerHtml = '';
+        let activeCoordItemLabel = 'Resumen Hoy';
         const teacherRoleUpper = String(state.user.role || '').toUpperCase();
         const isEvaluatorSubject = !isCoord && ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'].includes(teacherRoleUpper);
         if (!isCoord) {
@@ -554,104 +571,250 @@ Object.assign(ui, {
             </div>
             `;
         } else {
-            // COORDINACIÓN — 3 Áreas claras de Nivel 1 -> Pestañas directas de Nivel 2
-            const coordAreas = [
+            // COORDINACIÓN — Opción C: 3 fijos arriba + 4 carpetas plegables (Sidebar PC + Drawer móvil)
+            if (typeof this._loadCoordSidebarPref === 'function') this._loadCoordSidebarPref();
+            const isCollapsed = Boolean(this.coordSidebarCollapsed);
+            const openGroups = (this.coordOpenGroups && typeof this.coordOpenGroups === 'object')
+                ? this.coordOpenGroups
+                : { atencion: false, gamif: false, mundo: false, sistema: false };
+
+            const coordPinnedItems = [
+                { id: 'home', icon: '🏠', label: 'Resumen Hoy', badge: 0, tone: 'neutral' },
+                { id: 'dash', icon: '🛃', label: 'Trámites', badge: customsPendingCount, tone: 'warning' },
+                { id: 'eval', icon: '📝', label: 'Evaluación y Actas', badge: deliveredCount, tone: 'success' }
+            ];
+
+            const coordAccordionGroups = [
                 {
-                    id: 'aula',
-                    label: '🏫 Aula y Validaciones',
-                    shortLabel: '🏫 Aula',
-                    activeCls: 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_12px_rgba(0,240,255,0.35)]',
-                    badge: customsPendingCount + pendingHrAll,
-                    tabs: [
-                        { id: 'eval', label: '📝 Evaluación y Actas', activeCls: 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]', badge: deliveredCount > 0 ? `<span class="${currentTab === 'eval' ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${deliveredCount}</span>` : '' },
-                        { id: 'dash', label: '🛃 Bandeja de Trámites', activeCls: 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]', badge: customsPendingCount > 0 ? `<span class="${currentTab === 'dash' ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${customsPendingCount}</span>` : '' },
-                        { id: 'contracts', label: '🤝 Retos y Contratos', activeCls: 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]', badge: '' },
-                        { id: 'hr', label: '🕊️ Participación (HR)', activeCls: 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,102,0.3)]', badge: pendingHrAll > 0 ? `<span class="${currentTab === 'hr' ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-magenta text-white'} px-2 py-0.5 text-xs font-black rounded-full">${pendingHrAll}</span>` : '' }
+                    key: 'atencion',
+                    title: '🏢 Atención y Startups',
+                    summaryBadge: activeSuggsCount + pendingHrAll + pendingAuxAll + pendingSanctionWithdrawals + criticalBalanceCount,
+                    items: [
+                        { id: 'inbox', icon: '💡', label: 'Buzón Consultas', badge: activeSuggsCount, tone: 'warning', badgeId: 'tab-badge-inbox' },
+                        { id: 'hr', icon: '🕊️', label: 'Avisos HR', badge: pendingHrAll, tone: 'error' },
+                        { id: 'startups', icon: '🔑', label: 'Startups y PINs', badge: pendingAuxAll, tone: 'success' },
+                        { id: 'finance_admin', icon: '💰', label: 'Finanzas', badge: criticalBalanceCount, tone: 'error', badgeTitle: 'Startups con saldo crítico (< 300 €v)' },
+                        { id: 'contracts', icon: '🤝', label: 'Contratos y Ventanas', badge: 0, tone: 'neutral' },
+                        { id: 'sanctions', icon: '⚖️', label: 'Sanciones AEE', badge: pendingSanctionWithdrawals > 0 ? pendingSanctionWithdrawals : activeSanctionsCount, tone: pendingSanctionWithdrawals > 0 ? 'error' : 'warning' },
+                        { id: 'dossier', icon: '📁', label: 'Inspeccionar Dossiers', badge: 0, tone: 'neutral' }
                     ]
                 },
                 {
-                    id: 'empresas',
-                    label: '🏢 Startups y Economía',
-                    shortLabel: '🏢 Empresas',
-                    activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)]',
-                    badge: pendingAuxAll + pendingSanctionWithdrawals,
-                    tabs: [
-                        { id: 'finance_admin', label: '💰 Finanzas y Patrocinios', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' },
-                        { id: 'startups', label: '🔑 Startups y PINs', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingAuxAll > 0 ? `<span class="${currentTab === 'startups' ? 'bg-black text-mars-green' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : '' },
-                        { id: 'sanctions', label: '⚖️ Sanciones AEE', activeCls: 'bg-mars-magenta text-white border-mars-magenta/60 shadow-[0_0_10px_rgba(244,63,94,0.35)]', badge: pendingSanctionWithdrawals > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-red-300 border border-mars-magenta/60' : 'bg-mars-magenta text-white'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingSanctionWithdrawals} sol.</span>` : (activeSanctionsCount > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '') },
-                        { id: 'gamification', label: '🏆 Liga, Medallas y Gala', activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]', badge: '' },
-                        { id: 'telemetry', label: '📈 Telemetría', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' }
+                    key: 'gamif',
+                    title: '🎮 Gamificación',
+                    summaryBadge: 0,
+                    items: [
+                        { id: 'gamif_league', icon: '🏆', label: 'Liga & IGE', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_medals', icon: '🏅', label: 'Medallas', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_brent', icon: '⛽', label: 'Índice Brent', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_flags', icon: '🎛️', label: 'Módulos Activos', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_dividends', icon: '💸', label: 'Dividendos F2', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_contest', icon: '🏁', label: 'Gala Fase V', badge: 0, tone: 'neutral' }
                     ]
                 },
                 {
-                    id: 'config',
-                    label: '⚙️ Configuración y Sistema',
-                    shortLabel: '⚙️ Config',
-                    activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.35)]',
-                    badge: pendingCustomCount + activeSuggsCount,
-                    tabs: [
-                        { id: 'settings', label: '⏳ Fases, Plazos y Contratos', activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]', badge: '' },
-                        { id: 'catalog', label: '🛒 Catálogo B2C y Brent', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingCustomCount > 0 ? `<span class="${currentTab === 'catalog' ? 'bg-black text-cyan-300 border border-black/40' : 'bg-mars-cyan text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : '' },
-                        { id: 'inbox', label: '💡 Buzón de Consultas', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="${currentTab === 'inbox' ? 'bg-black text-amber-300' : 'bg-mars-yellow text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
-                        { id: 'backups', label: '💾 Copias de Seguridad', activeCls: 'bg-mars-cyan text-white border-slate-700 shadow-[0_0_10px_rgba(59,130,246,0.3)]', badge: '' }
+                    key: 'mundo',
+                    title: '📰 Mundo MARS-KET',
+                    summaryBadge: pendingCustomCount,
+                    items: [
+                        { id: 'orbita', icon: '📰', label: 'Órbita.', badge: 0, tone: 'neutral' },
+                        { id: 'catalog', icon: '🛒', label: 'Catálogo B2C', badge: pendingCustomCount, tone: 'cyan' },
+                        { id: 'market', icon: '🔍', label: 'Inspeccionar Mercado', badge: 0, tone: 'neutral' }
+                    ]
+                },
+                {
+                    key: 'sistema',
+                    title: '⚙️ Sistema',
+                    summaryBadge: 0,
+                    items: [
+                        { id: 'settings', icon: '⏳', label: 'Fases y Plazos', badge: 0, tone: 'neutral' },
+                        { id: 'telemetry', icon: '📈', label: 'Telemetría', badge: 0, tone: 'neutral' },
+                        { id: 'backups', icon: '💾', label: 'Copias Seguridad', badge: 0, tone: 'neutral' }
                     ]
                 }
             ];
 
-            let activeArea = coordAreas.find(a => a.tabs.some(t => t.id === currentTab));
-            if (!activeArea) {
-                activeArea = coordAreas[0];
-                currentTab = 'dash';
-                this.adminTab = currentTab;
+            const allCoordItems = coordPinnedItems.concat(...coordAccordionGroups.map(g => g.items));
+            let activeItemObj = allCoordItems.find(it => it.id === currentTab);
+            if (!activeItemObj) {
+                currentTab = 'home';
+                this.adminTab = 'home';
+                activeItemObj = coordPinnedItems[0];
             }
-            this.adminMode = activeArea.id === 'aula' ? 'aula' : 'coord';
-            this._lastAreaTab = this._lastAreaTab || {};
-            this._lastAreaTab[activeArea.id] = currentTab;
+            activeCoordItemLabel = `${activeItemObj.icon} ${activeItemObj.label}`;
+            this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'inbox'].includes(currentTab) ? 'aula' : 'coord';
 
-            modeSwitchHtml = `
-            <div class="grid grid-cols-3 gap-2 mb-3 border-b border-cyan-500/30 pb-2.5" role="tablist" aria-label="Áreas de Coordinación">
-                ${coordAreas.map(area => {
-                    const isAreaActive = area.id === activeArea.id;
-                    const defaultTab = area.id === 'aula' ? 'dash' : area.tabs[0].id;
-                    const fallbackTab = this._lastAreaTab[area.id] || defaultTab;
-                    return `<button type="button" role="tab" aria-selected="${isAreaActive}"
-                        onclick="ui.adminTab = '${fallbackTab}'; ui.render();"
-                        class="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-black uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-1.5 sm:gap-2 ${
-                            isAreaActive ? area.activeCls : 'bg-slate-900 text-slate-300 hover:text-white border-slate-700'
-                        }">
-                        <span class="sm:hidden">${area.shortLabel}</span><span class="hidden sm:inline">${area.label}</span>
-                        ${area.badge > 0 ? `<span class="${isAreaActive ? 'bg-black text-white border border-black/40' : 'bg-mars-magenta text-white'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${area.badge}</span>` : ''}
+            const renderBadgeSpan = (it, isActive) => {
+                const count = Number(it.badge || 0);
+                const isInboxBadge = it.id === 'inbox';
+                if (count <= 0) {
+                    return isInboxBadge ? `<span id="tab-badge-inbox" class="hidden"></span>` : '';
+                }
+                let cls = 'bg-slate-800 text-slate-200';
+                if (isActive) {
+                    cls = 'bg-black/85 text-mars-cyan border border-black/40';
+                } else if (it.tone === 'error') {
+                    cls = 'bg-mars-magenta text-white';
+                } else if (it.tone === 'warning') {
+                    cls = 'bg-amber-400 text-black';
+                } else if (it.tone === 'success') {
+                    cls = 'bg-mars-green text-black';
+                } else if (it.tone === 'cyan') {
+                    cls = 'bg-mars-cyan text-black';
+                }
+                const idAttr = isInboxBadge ? ` id="tab-badge-inbox"` : '';
+                const titleAttr = it.badgeTitle ? ` title="${this.escapeAttr(it.badgeTitle)}"` : '';
+                return `<span${idAttr}${titleAttr} class="${cls} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${count}</span>`;
+            };
+
+            const renderNavItem = (it, collapsedMode) => {
+                const isActive = currentTab === it.id;
+                const activeCls = isActive
+                    ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_10px_rgba(0,240,255,0.25)]'
+                    : 'bg-transparent text-slate-300 border-transparent hover:bg-slate-800/80 hover:text-white font-semibold';
+                if (collapsedMode) {
+                    const dotColor = it.tone === 'error' ? 'bg-mars-magenta' : (it.tone === 'success' ? 'bg-mars-green' : 'bg-amber-400');
+                    return `<button type="button" role="tab" aria-selected="${isActive}" title="${this.escapeAttr(it.label)}"
+                        onclick="ui.selectCoordTab('${this.escapeJsArg(it.id)}')"
+                        class="relative w-full min-h-[44px] flex items-center justify-center rounded-sm border transition-all ${activeCls}">
+                        <span class="text-base">${it.icon}</span>
+                        ${it.badge > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${isActive ? 'bg-black' : dotColor}"></span>` : ''}
                     </button>`;
-                }).join('')}
+                }
+                return `<button type="button" role="tab" aria-selected="${isActive}"
+                    onclick="ui.selectCoordTab('${this.escapeJsArg(it.id)}')"
+                    class="w-full min-h-[44px] px-2.5 py-1.5 rounded-sm border text-left text-xs flex items-center justify-between gap-2 transition-all ${activeCls}">
+                    <span class="flex items-center gap-2 min-w-0">
+                        <span class="shrink-0">${it.icon}</span>
+                        <span class="truncate">${this.escapeHTML(it.label)}</span>
+                    </span>
+                    ${renderBadgeSpan(it, isActive)}
+                </button>`;
+            };
+
+            const buildNavTree = (collapsedMode) => {
+                const pinnedHtml = `
+                <div class="space-y-1">
+                    ${!collapsedMode ? '<div class="px-2 pt-0.5 text-[10px] font-mono font-bold uppercase tracking-widest text-mars-cyan">⭐ Uso Diario</div>' : ''}
+                    ${coordPinnedItems.map(it => renderNavItem(it, collapsedMode)).join('')}
+                </div>`;
+
+                const groupsHtml = coordAccordionGroups.map(g => {
+                    const hasActive = g.items.some(it => it.id === currentTab);
+                    const isOpen = Boolean(openGroups[g.key]) || hasActive;
+                    if (collapsedMode) {
+                        return `<div class="border-t border-mars-border/70 pt-1.5 space-y-1">
+                            ${g.items.map(it => renderNavItem(it, true)).join('')}
+                        </div>`;
+                    }
+                    return `<div class="border border-mars-border/80 rounded-sm overflow-hidden bg-slate-950/50">
+                        <button type="button" aria-expanded="${isOpen}"
+                            onclick="ui.toggleCoordGroup('${this.escapeJsArg(g.key)}')"
+                            class="w-full min-h-[44px] px-2.5 py-2 text-left text-xs font-bold uppercase tracking-wide flex items-center justify-between gap-2 text-slate-200 hover:bg-slate-900 transition-colors">
+                            <span class="truncate">${g.title}</span>
+                            <span class="flex items-center gap-1.5 shrink-0">
+                                ${g.summaryBadge > 0 && !isOpen ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-400 text-black">${g.summaryBadge}</span>` : ''}
+                                <span class="text-slate-400 text-[11px]">${isOpen ? '▾' : '▸'}</span>
+                            </span>
+                        </button>
+                        ${isOpen ? `<div class="p-1.5 space-y-1 border-t border-mars-border/60 bg-black/40">${g.items.map(it => renderNavItem(it, false)).join('')}</div>` : ''}
+                    </div>`;
+                }).join('');
+
+                return `${pinnedHtml}<div class="space-y-2 pt-1">${groupsHtml}</div>`;
+            };
+
+            const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + pendingAuxAll + pendingCustomCount;
+
+            coordSidebarHtml = `
+            <aside aria-label="Menú lateral de Coordinación" class="hidden lg:flex lg:flex-col sticky sticky-below-hud shrink-0 bg-mars-card border border-mars-border rounded-sm p-2.5 space-y-2.5 max-h-[calc(100vh-var(--hud-h,76px)-1.5rem)] overflow-y-auto transition-all duration-150 ${isCollapsed ? 'w-16' : 'w-64'}">
+                <div class="flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} pb-2 border-b border-mars-border">
+                    ${!isCollapsed ? '<span class="font-orbitron text-[11px] font-black uppercase tracking-widest text-slate-300">Coordinación</span>' : ''}
+                    <button type="button" onclick="ui.toggleCoordSidebar()" aria-label="${isCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}" title="${isCollapsed ? 'Expandir menú lateral' : 'Colapsar menú a iconos'}" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-sm border border-mars-border bg-slate-900 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-black transition-colors">
+                        ${isCollapsed ? '»' : '«'}
+                    </button>
+                </div>
+                <nav role="tablist" aria-label="Secciones de Coordinación" class="space-y-2">
+                    ${buildNavTree(isCollapsed)}
+                </nav>
+            </aside>`;
+
+            coordMobileBarHtml = `
+            <div class="flex lg:hidden items-center justify-between gap-2 mb-3 p-2 bg-mars-card border border-mars-border rounded-sm">
+                <button type="button" onclick="ui.openCoordMobileDrawer()" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-white text-xs font-bold uppercase tracking-wider rounded-sm flex items-center gap-2 shrink-0">
+                    <span>☰ Menú</span>
+                    ${totalDrawerBadge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-400 text-black">${totalDrawerBadge}</span>` : ''}
+                </button>
+                <span class="font-orbitron text-xs font-bold text-mars-cyan uppercase truncate text-center flex-1">${this.escapeHTML(activeCoordItemLabel)}</span>
+                <button type="button" onclick="ui.modalQuickCompanyLookup()" aria-label="Buscar Startup" class="min-h-[44px] min-w-[44px] px-2.5 bg-cyan-950/30 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded-sm text-xs font-bold flex items-center justify-center shrink-0">
+                    🔍
+                </button>
             </div>`;
 
-            tabsHtml = `
-            <div role="tablist" aria-label="Secciones de ${activeArea.label}" class="flex flex-wrap gap-2 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
-                ${activeArea.tabs.map(t => {
-                    const isSubActive = t.id === currentTab;
-                    return `<button type="button" role="tab" aria-selected="${isSubActive}"
-                        onclick="ui.adminTab = '${t.id}'; ui.render();"
-                        class="min-h-[44px] px-3 sm:px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-1.5 ${
-                            isSubActive ? t.activeCls : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
-                        }">
-                        <span>${t.label}</span>
-                        ${t.badge || ''}
-                    </button>`;
-                }).join('')}
-                <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] px-3 sm:px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center gap-1.5 ml-auto">
+            coordDesktopHeaderHtml = `
+            <div class="hidden lg:flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-mars-border">
+                <div class="flex items-center gap-2 min-w-0">
+                    <h2 class="font-orbitron text-sm font-black text-white uppercase tracking-wider truncate">${this.escapeHTML(activeCoordItemLabel)}</h2>
+                    <span class="text-[11px] font-mono text-slate-400 uppercase shrink-0">· Panel de Coordinación</span>
+                </div>
+                <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center gap-1.5 shrink-0">
                     <span>🔍 Buscar Startup</span>
                 </button>
             </div>`;
+
+            if (this.coordMobileDrawerOpen) {
+                coordMobileDrawerHtml = `
+                <div class="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menú de Coordinación">
+                    <div class="w-72 max-w-[85vw] bg-slate-950 border-r border-mars-border h-full overflow-y-auto overscroll-contain p-3 flex flex-col gap-3 shadow-2xl">
+                        <div class="flex items-center justify-between pb-2.5 border-b border-mars-border">
+                            <span class="font-orbitron text-xs font-black uppercase tracking-widest text-mars-cyan">Coordinación</span>
+                            <button type="button" onclick="ui.closeCoordMobileDrawer()" aria-label="Cerrar menú" class="min-h-[44px] min-w-[44px] px-2.5 border border-mars-border bg-slate-900 text-slate-200 hover:text-white rounded-sm text-xs font-bold">✕</button>
+                        </div>
+                        <nav role="tablist" aria-label="Menú móvil de Coordinación" class="space-y-2 pb-6">
+                            ${buildNavTree(false)}
+                        </nav>
+                    </div>
+                    <div onclick="ui.closeCoordMobileDrawer()" class="flex-1 bg-black/75 backdrop-blur-sm"></div>
+                </div>`;
+            }
         }
 
-        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest'].includes(currentTab) || (currentTab === 'gamification' && this.adminGamifSubTab === 'contest');
+        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && this.adminGamifSubTab === 'contest');
         const showRoadmap = isEvaluatorSubject && (currentTab === 'eval' || currentTab === 'dash');
         const roadmapHtml = showRoadmap ? this.renderTeacherRoadmapCard({ deliveredCount, customsPendingCount }) : '';
-        wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + roadmapHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
+        if (!isCoord) {
+            wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + roadmapHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
+        } else {
+            wrapper.innerHTML = `
+            ${coordMobileDrawerHtml}
+            <div class="lg:flex lg:items-start lg:gap-4">
+                ${coordSidebarHtml}
+                <div class="min-w-0 flex-1">
+                    ${coordMobileBarHtml}
+                    ${coordDesktopHeaderHtml}
+                    ${hideRadar ? '' : radarBarHtml}
+                    <div id="admin-subtab-container" role="tabpanel"></div>
+                </div>
+            </div>`;
+        }
         const subContainer = wrapper.querySelector('#admin-subtab-container');
 
         try {
             switch(currentTab) {
+                case 'home':
+                    subContainer.innerHTML = this.renderAdminHome({
+                        stats,
+                        activeStats,
+                        customsPendingCount,
+                        deliveredCount,
+                        activeSuggsCount,
+                        pendingHrAll,
+                        pendingAuxAll,
+                        pendingSanctionWithdrawals,
+                        pendingCustomCount,
+                        criticalBalanceCount
+                    });
+                    break;
                 case 'dash': {
                     const isFyqOrCoord = state.user.role === 'FYQ' || isCoord || Boolean(state.user.isCoordinator) || (state.user.role && String(state.user.role).startsWith('COORD'));
                     const isMatOrCoord = state.user.role === 'MAT' || isFyqOrCoord;
@@ -768,6 +931,24 @@ Object.assign(ui, {
                 case 'settings': subContainer.innerHTML = this.renderAdminSettings(); break;
                 case 'contract_windows': subContainer.innerHTML = typeof this.renderAdminContractWindowsTab === 'function' ? this.renderAdminContractWindowsTab() : ''; break;
                 case 'gamification': subContainer.innerHTML = typeof this.renderAdminGamificationTab === 'function' ? this.renderAdminGamificationTab() : ''; break;
+                case 'gamif_league': subContainer.innerHTML = typeof this.renderAdminGamifLeagueSubTab === 'function' ? this.renderAdminGamifLeagueSubTab() : ''; break;
+                case 'gamif_medals': subContainer.innerHTML = typeof this.renderAdminGamifMedalsSubTab === 'function' ? this.renderAdminGamifMedalsSubTab() : ''; break;
+                case 'gamif_brent': subContainer.innerHTML = typeof this.renderBrentAdminPanel === 'function' ? this.renderBrentAdminPanel() : ''; break;
+                case 'gamif_flags': subContainer.innerHTML = typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''; break;
+                case 'gamif_dividends': subContainer.innerHTML = typeof this.renderDividendsAdminPanel === 'function' ? this.renderDividendsAdminPanel() : ''; break;
+                case 'gamif_contest': subContainer.innerHTML = typeof this.renderAdminContest === 'function' ? this.renderAdminContest() : ''; break;
+                case 'orbita':
+                    subContainer.innerHTML = '';
+                    if (typeof this.viewNewsBoard === 'function') this.viewNewsBoard(subContainer);
+                    break;
+                case 'dossier':
+                    subContainer.innerHTML = '';
+                    if (typeof this.viewDossier === 'function') this.viewDossier(subContainer);
+                    break;
+                case 'market':
+                    subContainer.innerHTML = '';
+                    if (typeof this.viewMarket === 'function') this.viewMarket(subContainer);
+                    break;
                 case 'inbox': subContainer.innerHTML = this.renderAdminInbox(); break;
                 case 'backups': subContainer.innerHTML = this.renderAdminBackups(); break;
                 case 'sanctions': subContainer.innerHTML = this.renderAdminSanctions(); break;
@@ -778,6 +959,117 @@ Object.assign(ui, {
         }
 
         el.appendChild(wrapper);
+    },
+
+    renderAdminHome(summary = {}) {
+        const s = summary.activeStats || {};
+        const customsPend = Number(summary.customsPendingCount || 0);
+        const deliveredCount = Number(summary.deliveredCount || 0);
+        const suggsCount = Number(summary.activeSuggsCount || 0);
+        const hrCount = Number(summary.pendingHrAll || 0);
+        const auxCount = Number(summary.pendingAuxAll || 0);
+        const critBal = Number(summary.criticalBalanceCount || 0);
+        const sanctReq = Number(summary.pendingSanctionWithdrawals || 0);
+        const clsLabel = (this.currentClassFilter || 'ALL') === 'ALL'
+            ? 'Todas (A–F)'
+            : (this.currentClassFilter === 'TEST' ? 'Pruebas (TEST)' : `Clase ${this.currentClassFilter}`);
+
+        const aesa = Number(s.pendingAesa || 0);
+        const flights = Number(s.pendingFlights || 0);
+        const mkt = Number(s.pendingMkt || 0);
+        const press = Number(s.pendingPressReleases || 0);
+        const b2b = Number(s.pendingB2B || 0) + Number(s.pendingBrands || 0) + Number(s.pendingNameChanges || 0);
+
+        return `
+        <div class="space-y-4">
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-orbitron text-sm sm:text-base font-black text-mars-cyan uppercase tracking-wider">🏠 Resumen de Coordinación · Hoy</h3>
+                    <p class="text-xs text-slate-300 mt-0.5">Vista rápida para actuar sin ruido · Filtro activo: <strong class="text-mars-yellow">${this.escapeHTML(clsLabel)}</strong></p>
+                </div>
+                <span class="text-[11px] font-mono px-2.5 py-1 rounded border border-mars-border bg-slate-900 text-slate-300 shrink-0">3 fijos + 4 carpetas en el menú</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">🛃 Trámites y Validaciones</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black ${customsPend > 0 ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'}">${customsPend > 0 ? customsPend : 'Al día'}</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                            ${customsPend > 0
+                                ? `AESA: <strong>${aesa}</strong> · Vuelos: <strong>${flights}</strong> · MKT: <strong>${mkt}</strong> · Prensa: <strong>${press}</strong> · Aduana/Marca: <strong>${b2b}</strong>`
+                                : 'No hay licencias, vuelos, marketing ni aduanas pendientes en este filtro.'}
+                        </p>
+                    </div>
+                    <button type="button" onclick="ui.selectCoordTab('dash')" class="min-h-[44px] w-full px-4 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wider rounded-sm transition-colors">
+                        Abrir Trámites →
+                    </button>
+                </div>
+
+                <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">📝 Evaluación y Actas</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black bg-mars-green text-black">${deliveredCount}</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                            Entregas registradas en Drive en el filtro actual. Puedes filtrar por asignatura y elegir un entregable concreto.
+                        </p>
+                    </div>
+                    <button type="button" onclick="ui.selectCoordTab('eval')" class="min-h-[44px] w-full px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase tracking-wider rounded-sm transition-colors">
+                        Ir a Evaluación y Actas →
+                    </button>
+                </div>
+
+                <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">💬 Buzón y Avisos HR</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black ${(suggsCount + hrCount) > 0 ? 'bg-mars-magenta text-white' : 'bg-slate-800 text-slate-300'}">${suggsCount + hrCount}</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                            💡 <strong>${suggsCount}</strong> consulta(s) en Buzón · 🕊️ <strong>${hrCount}</strong> aviso(s) confidenciales HR.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="ui.selectCoordTab('inbox')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-xs uppercase rounded-sm transition-colors">
+                            💡 Buzón (${suggsCount})
+                        </button>
+                        <button type="button" onclick="ui.selectCoordTab('hr')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-magenta text-slate-200 hover:text-white font-bold text-xs uppercase rounded-sm transition-colors">
+                            🕊️ Avisos HR (${hrCount})
+                        </button>
+                    </div>
+                </div>
+
+                <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">🏢 Salud del Aula y Gamificación</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black ${critBal > 0 ? 'bg-mars-magenta text-white' : 'bg-slate-800 text-slate-300'}">${critBal} &lt;300€v</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                            💸 <strong>${critBal}</strong> saldo crítico · 🧩 <strong>${auxCount}</strong> sol. auxiliar · ⚖️ <strong>${sanctReq}</strong> sol. sanción.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="ui.selectCoordTab('finance_admin')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">💰 Finanzas</button>
+                        <button type="button" onclick="ui.selectCoordTab('startups')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">🔑 PINs</button>
+                        <button type="button" onclick="ui.selectCoordTab('gamif_league')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">🎮 Gamif.</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-mars-card/80 border border-mars-border rounded-sm p-3 flex flex-wrap items-center gap-2">
+                <span class="text-xs font-mono font-bold text-slate-400 uppercase mr-1">Accesos rápidos:</span>
+                <button type="button" onclick="ui.selectCoordTab('startups')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">🔑 Startups y PINs</button>
+                <button type="button" onclick="ui.selectCoordTab('orbita')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-pink text-xs font-bold text-slate-200 hover:text-white rounded-sm">📰 Órbita.</button>
+                <button type="button" onclick="ui.selectCoordTab('dossier')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">📁 Dossiers</button>
+                <button type="button" onclick="ui.selectCoordTab('catalog')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">🛒 Catálogo B2C</button>
+                <button type="button" onclick="ui.selectCoordTab('settings')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">⏳ Fases y Plazos</button>
+            </div>
+        </div>`;
     },
 
     renderFyqReceptionPanel() {

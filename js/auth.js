@@ -140,11 +140,13 @@ const auth = (function() {
                 ui.current = 'news';
                 ui.currentSubView = null;
             } else if (userObj.admin) {
-                const isCoordLogin = Boolean(userObj.role && String(userObj.role).startsWith('COORD'));
+                const isCoordLogin = Boolean(userObj.isCoordinator || (userObj.role && String(userObj.role).startsWith('COORD')));
                 ui.adminMode = 'aula';
-                ui.adminTab = isCoordLogin ? 'dash' : 'eval';
+                ui.adminTab = isCoordLogin ? 'home' : 'eval';
                 if (isCoordLogin && !ui.coordEvalView) ui.coordEvalView = 'ACTA';
                 ui.evalSelectedCo = '';
+                ui.evalSelectedCriterion = 'ALL';
+                ui.coordMobileDrawerOpen = false;
                 ui.current = 'admin';
             } else {
                 const landingByRole = {
@@ -642,6 +644,14 @@ const auth = (function() {
 
             if (isAdmin) {
                 if (popover) popover.classList.add('hidden');
+                const mainNav = document.getElementById('hud-nav');
+                const isCoordNav = Boolean(state.user?.isCoordinator || (role && String(role).toUpperCase().startsWith('COORD')));
+                if (isCoordNav) {
+                    nav.innerHTML = '';
+                    if (mainNav) mainNav.classList.add('hidden');
+                    return;
+                }
+                if (mainNav) mainNav.classList.remove('hidden');
                 nav.innerHTML = `
                     <button type="button" role="tab" data-tab-id="admin" onclick="ui.navigate('admin')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">🎖️ Centro de Mando</button>
                     <button type="button" role="tab" data-tab-id="market" onclick="ui.navigate('market')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">🛒 Inspeccionar Mercado</button>
@@ -808,7 +818,9 @@ const auth = (function() {
             if (typeof ui !== 'undefined') {
                 ui.adminTab = null;
                 ui.adminMode = 'aula';
+                ui.coordMobileDrawerOpen = false;
                 ui.evalSelectedCo = '';
+                ui.evalSelectedCriterion = 'ALL';
                 ui.currentClassFilter = 'ALL';
                 ui.evalClassFilter = 'ALL';
                 ui.adminContractsClassFilter = 'ALL';

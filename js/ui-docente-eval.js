@@ -368,6 +368,154 @@ Object.assign(ui, {
         this.showModal(`📥 PDFs de Clase ${cls} · ${opt.label}`, modalBody, '');
     },
 
+    getEvalCritDocMap(subject) {
+        return {
+            FYQ: { c1: 'preliminaryReport', c_ws: 'hoja_taller_fyq', c2: 'technicalReport', c4: 'flightDiary_f2', c5: 'flightDiary_f3' },
+            ECO: { c2: 'budgetInitial', c4: 'budgetPostProto', c3: 'balanceSheet', c5: 'incomeStatement' },
+            LYE: { c1: 'brandIdentity_dec', c2: 'brandIdentity_apr', c3: 'businessModelDoc', c4: 'businessModelCanvas', c5: 'decisionDiary_dec', c6: 'decisionDiary_apr' },
+            LEN: { c2: 'investorDossier', c3: 'lenPressRelease', c4: 'lenAd', c5: 'lenReportage', c6: 'lenNews' },
+            MAT: { c1: 'goniometerEvidence', c2: 'mathReportDist', c3: 'mathReportTwoPoints', c4: 'mathReportFinal' }
+        }[subject] || {};
+    },
+
+    getSubjectDeliverableFilterOptions(subject) {
+        if (!subject || subject === 'ING' || typeof RUBRIC_CONFIG === 'undefined') return [];
+        const criteria = RUBRIC_CONFIG[subject]?.criteria || [];
+        const docMap = this.getEvalCritDocMap(subject);
+        return criteria.map(c => ({
+            id: c.id,
+            name: c.name,
+            phase: typeof this.getCriterionPhase === 'function' ? this.getCriterionPhase(subject, c.id) : 'I-IV',
+            docKey: docMap[c.id] || null
+        }));
+    },
+
+    setEvalSelectedCriterion(critId) {
+        this.evalSelectedCriterion = critId || 'ALL';
+        this.render();
+    },
+
+    getCompanyCriterionEvalState(co, subject, critId) {
+        const docMap = this.getEvalCritDocMap(subject);
+        const docKey = docMap[critId] || null;
+        const gradeObj = co?.grades?.[subject];
+        const scores = gradeObj?.scores || {};
+        const gradeTs = Number(gradeObj?.updatedAt || 0);
+        const rawScore = scores[critId];
+        const hasScore = rawScore !== undefined && rawScore !== null && rawScore !== '' && !isNaN(Number(rawScore));
+        const scoreVal = hasScore ? Number(rawScore) : null;
+
+        if (!docKey) {
+            return {
+                bucket: hasScore ? 'GRADED' : 'EMPTY',
+                scoreVal,
+                hasDoc: false,
+                docKey: null
+            };
+        }
+
+        const docs = co?.deliverables || {};
+        const lenPhaseByDocKey = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
+        const lenPh = lenPhaseByDocKey[docKey] || null;
+
+        if (lenPh) {
+            const deliv = (docs[docKey] && typeof docs[docKey] === 'object') ? docs[docKey] : null;
+            const pr = co?.pressReleases?.[lenPh] || null;
+            const isRet = Boolean(deliv?.returnByTeacher || pr?.status === 'RETURNED' || pr?.status === 'RETURNED_BY_TEACHER');
+            if (isRet) return { bucket: 'AWAITING', scoreVal, hasDoc: true, docKey };
+            const hasDelivered = Boolean(
+                (deliv && deliv.status === 'DELIVERED_TO_TEACHER' && (deliv.driveUrl || deliv.url)) ||
+                (pr && pr.driveUrl)
+            );
+            if (!hasDelivered) {
+                return { bucket: hasScore ? 'GRADED' : 'EMPTY', scoreVal, hasDoc: false, docKey };
+            }
+            const isResub = Boolean(deliv?.resubmittedAfterTeacherReturn || pr?.resubmittedAfterTeacherReturn);
+            if (isResub) return { bucket: 'RESUBMITTED', scoreVal, hasDoc: true, docKey };
+            const delivTs = deliv?.updatedAt ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(deliv.updatedAt) : (Date.parse(deliv.updatedAt) || 0)) : 0;
+            const prTs = pr ? Math.max(Number(pr.updatedAt || 0), Number(pr.publishedAt || 0)) : 0;
+            const docTs = Math.max(delivTs, prTs);
+            if (!hasScore || (docTs && gradeTs && docTs > gradeTs)) {
+                return { bucket: 'PENDING', scoreVal, hasDoc: true, docKey };
+            }
+            return { bucket: 'GRADED', scoreVal, hasDoc: true, docKey };
+        }
+
+        const docItem = docs[docKey];
+        if (!docItem) {
+            return { bucket: hasScore ? 'GRADED' : 'EMPTY', scoreVal, hasDoc: false, docKey };
+        }
+        const isLegacyStr = typeof docItem === 'string' && docItem.trim().length > 0;
+        const st = isLegacyStr ? 'DELIVERED_TO_TEACHER' : docItem.status;
+        if ((st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') && typeof docItem === 'object' && docItem.returnByTeacher) {
+            return { bucket: 'AWAITING', scoreVal, hasDoc: true, docKey };
+        }
+        if (st !== 'DELIVERED_TO_TEACHER') {
+            return { bucket: hasScore ? 'GRADED' : 'EMPTY', scoreVal, hasDoc: false, docKey };
+        }
+        const isResub = Boolean(!isLegacyStr && typeof docItem === 'object' && docItem.resubmittedAfterTeacherReturn);
+        if (isResub) return { bucket: 'RESUBMITTED', scoreVal, hasDoc: true, docKey };
+        const docTs = (typeof docItem === 'object' && docItem.updatedAt) ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(docItem.updatedAt) : (Date.parse(docItem.updatedAt) || 0)) : 0;
+        if (!hasScore || (docTs && gradeTs && docTs > gradeTs)) {
+            return { bucket: 'PENDING', scoreVal, hasDoc: true, docKey };
+        }
+        return { bucket: 'GRADED', scoreVal, hasDoc: true, docKey };
+    },
+
+    renderSubjectDeliverableSelector(activeSubject, classFilter) {
+        const opts = this.getSubjectDeliverableFilterOptions(activeSubject);
+        if (opts.length === 0) return '';
+        const curCrit = opts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
+        this.evalSelectedCriterion = curCrit;
+
+        const companies = state.data?.companies || {};
+        const cls = classFilter || 'ALL';
+        const filteredCos = Object.values(companies).filter(co => {
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (cls === 'ALL' && isT) return false;
+            return cls === 'ALL' || (co.classGroup || 'A') === cls;
+        });
+
+        const chipsHtml = opts.map(o => {
+            const isActive = curCrit === o.id;
+            let pendCount = 0;
+            filteredCos.forEach(co => {
+                const st = this.getCompanyCriterionEvalState(co, activeSubject, o.id);
+                if (st.bucket === 'PENDING' || st.bucket === 'RESUBMITTED') pendCount++;
+            });
+            return `<button type="button" onclick="ui.setEvalSelectedCriterion('${this.escapeJsArg(o.id)}')"
+                class="min-h-[44px] lg:min-h-[34px] px-3 py-1.5 text-xs font-bold rounded border transition-all flex items-center gap-1.5 ${
+                    isActive
+                        ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_8px_rgba(0,240,255,0.25)]'
+                        : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
+                }">
+                <span class="text-[10px] font-mono opacity-75">F${this.escapeHTML(o.phase)}</span>
+                <span>${this.escapeHTML(o.name)}</span>
+                ${pendCount > 0 ? `<span class="${isActive ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black">${pendCount}</span>` : ''}
+            </button>`;
+        }).join('');
+
+        return `
+        <div class="mb-3 pb-3 border-b border-slate-800 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-mars-cyan">📚 Elegir entregable concreto (${this.escapeHTML(activeSubject)})</span>
+                ${curCrit !== 'ALL' ? `<span class="text-[11px] font-mono text-amber-300">Mostrando solo este entregable</span>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="ui.setEvalSelectedCriterion('ALL')"
+                    class="min-h-[44px] lg:min-h-[34px] px-3 py-1.5 text-xs font-bold rounded border transition-all ${
+                        curCrit === 'ALL'
+                            ? 'bg-mars-cyan text-black border-mars-cyan font-black'
+                            : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
+                    }">
+                    📋 Todos (${opts.length})
+                </button>
+                ${chipsHtml}
+            </div>
+        </div>`;
+    },
+
     getPendingEvalDocsForSubject(co, subject) {
         if (!co || !subject) return { pendingCount: 0, readyTotal: 0, resubmittedCount: 0, awaitingSubsanacionCount: 0 };
         const docToCrit = {
@@ -471,7 +619,7 @@ Object.assign(ui, {
         if(isCoord) {
             adminHtml += `
             <div class="flex flex-wrap gap-2 items-center w-full sm:w-auto">
-                <select aria-label="Vista de evaluación de coordinación" onchange="ui.coordEvalView=this.value; ui.evalSelectedCo=''; ui.evalStatusFilter='ALL'; ui.evalOnlyResubmitted=false; ui.render()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto max-w-full bg-black border border-mars-cyan text-mars-cyan text-xs p-2 uppercase font-bold outline-none cursor-pointer">
+                <select aria-label="Vista de evaluación de coordinación" onchange="ui.coordEvalView=this.value; ui.evalSelectedCo=''; ui.evalSelectedCriterion='ALL'; ui.evalStatusFilter='ALL'; ui.evalOnlyResubmitted=false; ui.render()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto max-w-full bg-black border border-mars-cyan text-mars-cyan text-xs p-2 uppercase font-bold outline-none cursor-pointer">
                     <option value="ACTA" ${this.coordEvalView==='ACTA'?'selected':''}>📊 Acta General Calificaciones (100% Ponderada)</option>
                     <option value="ARCHIVE" ${this.coordEvalView==='ARCHIVE'?'selected':''}>📁 Archivo Documental Central (Entregables Drive)</option>
                     ${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `<option value="${s}" ${this.coordEvalView===s?'selected':''}>Evaluar: ${this.escapeHTML(RUBRIC_CONFIG[s]?.name || s)} (${Math.round((weights[s]||0)*100)}%)</option>`).join('')}
@@ -851,6 +999,7 @@ Object.assign(ui, {
                         </select>
                     </div>
                 </div>
+                ${this.renderSubjectDeliverableSelector(activeSubject, this.evalClassFilter)}
                 ${this.renderClassStartupCards(activeSubject, this.evalClassFilter)}
             `;
             adminHtml += hasSel
@@ -878,19 +1027,47 @@ Object.assign(ui, {
                 const displayScores = activeEvalDraft ? activeEvalDraft.scores : (pastGrade.scores || {});
                 const displayFeedback = activeEvalDraft ? activeEvalDraft.feedback : (pastGrade.feedback || '');
                 const docs = co.deliverables || {};
-                
+                const validCritOpts = this.getSubjectDeliverableFilterOptions(activeSubject);
+                const focusedCritId = validCritOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
+                if (this.evalSelectedCriterion !== focusedCritId) this.evalSelectedCriterion = focusedCritId;
+                const critDocMapAll = this.getEvalCritDocMap(activeSubject);
+                const focusedDocKey = focusedCritId !== 'ALL' ? (critDocMapAll[focusedCritId] || null) : null;
+
                 let evidenceHtml = `<h4 class="font-orbitron text-mars-cyan text-xs uppercase mb-4 tracking-widest border-b border-mars-border pb-2">Evidencias Adjuntas (${this.escapeHTML(activeSubject)})</h4>`;
-                
+                const docBadgeLabels = {
+                    preliminaryReport: '1. Hoja Registro Preliminar (Dic)',
+                    hoja_taller_fyq: '2. Hoja Oficial de Taller, BOM y Calidad',
+                    technicalReport: '3. Informe Técnico Final (Abr)',
+                    flightDiary_f2: '5A. Diario de Vuelo (Fase II)',
+                    flightDiary_f3: '5B. Diario de Vuelo (Fase III)',
+                    budgetInitial: 'Presupuesto inicial (25% - Fase I)',
+                    budgetPostProto: 'Presupuesto post-prototipo (25% - Fase II)',
+                    balanceSheet: 'Ingresos-gastos reales (25% - Fase III)',
+                    incomeStatement: 'Estudio de Variaciones Previsión vs Realidad (25% - Fase IV)',
+                    brandIdentity_dec: '1A. Identidad y Misión (Diciembre)',
+                    brandIdentity_apr: '1B. Identidad y Misión (Abril)',
+                    businessModelDoc: '2. Business Model Escrito',
+                    businessModelCanvas: '3. Business Model Canvas',
+                    decisionDiary_dec: '4A. Diario Decisiones e IA (Diciembre)',
+                    decisionDiary_apr: '4B. Diario Decisiones e IA (Abril)',
+                    investorDossier: '1. Dossier para Inversores (Argumentativo) (40% LEN)',
+                    goniometerEvidence: '1. Elaboración de Goniómetro/s (25%)',
+                    mathReportDist: '2. Informe Distancia Conocida (25%)',
+                    mathReportTwoPoints: '3. Informe Dos Mediciones (25%)',
+                    mathReportFinal: '4. Informe Técnico Final (25%)'
+                };
+
+                let allEvidenceHtml = '';
                 if (activeSubject === 'FYQ') {
-                    evidenceHtml += this.renderDocBadge('1. Hoja Registro Preliminar (Dic)', docs.preliminaryReport, false, this.evalSelectedCo, 'preliminaryReport');
-                    evidenceHtml += this.renderDocBadge('2. Hoja Oficial de Taller, BOM y Calidad', docs.hoja_taller_fyq, false, this.evalSelectedCo, 'hoja_taller_fyq');
-                    evidenceHtml += this.renderDocBadge('3. Informe Técnico Final (Abr)', docs.technicalReport, false, this.evalSelectedCo, 'technicalReport');
-                    evidenceHtml += this.renderDocBadge('5A. Diario de Vuelo (Fase II)', docs.flightDiary_f2, false, this.evalSelectedCo, 'flightDiary_f2');
-                    evidenceHtml += this.renderDocBadge('5B. Diario de Vuelo (Fase III)', docs.flightDiary_f3, false, this.evalSelectedCo, 'flightDiary_f3');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.preliminaryReport, docs.preliminaryReport, false, this.evalSelectedCo, 'preliminaryReport');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.hoja_taller_fyq, docs.hoja_taller_fyq, false, this.evalSelectedCo, 'hoja_taller_fyq');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.technicalReport, docs.technicalReport, false, this.evalSelectedCo, 'technicalReport');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.flightDiary_f2, docs.flightDiary_f2, false, this.evalSelectedCo, 'flightDiary_f2');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.flightDiary_f3, docs.flightDiary_f3, false, this.evalSelectedCo, 'flightDiary_f3');
                     if(co.flightTests && co.flightTests.length > 0) {
                         const verifiedF2 = co.flightTests.filter(x => x && x.verified && String(x.phase || 'II').toUpperCase() === 'II').length;
                         const verifiedF3 = co.flightTests.filter(x => x && x.verified && String(x.phase || 'II').toUpperCase() === 'III').length;
-                        evidenceHtml += `<div class="mt-4 bg-black p-3 border border-slate-800"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><span class="text-mars-yellow text-xs font-bold uppercase">Ensayos en Banco de Pruebas:</span><span class="text-[11px] font-mono text-slate-300">Verificados: <strong class="text-mars-cyan">F2 ${verifiedF2}/10</strong> · <strong class="text-mars-pink-soft">F3 ${verifiedF3}/6</strong></span></div><div class="text-xs space-y-2 max-h-64 overflow-y-auto">`;
+                        allEvidenceHtml += `<div class="mt-4 bg-black p-3 border border-slate-800"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><span class="text-mars-yellow text-xs font-bold uppercase">Ensayos en Banco de Pruebas:</span><span class="text-[11px] font-mono text-slate-300">Verificados: <strong class="text-mars-cyan">F2 ${verifiedF2}/10</strong> · <strong class="text-mars-pink-soft">F3 ${verifiedF3}/6</strong></span></div><div class="text-xs space-y-2 max-h-64 overflow-y-auto">`;
                         const bomCostFyq = (typeof state !== 'undefined' && typeof state.calculateBomCost === 'function')
                             ? state.calculateBomCost(co)
                             : 0;
@@ -914,26 +1091,26 @@ Object.assign(ui, {
                             const trigBtnHtml = (isVer && hasValidVideo && trigOk && !f.trigValidated)
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', true, true)" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-mars-pink/60 bg-mars-pink/15 text-mars-pink-soft hover:bg-mars-pink hover:text-black shrink-0">📐 Validar Trig.</button>`
                                 : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft rounded">📐 Trig. OK</span>` : '');
-                            evidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${cEff.toFixed(2)}€v${cDecl < bomCostFyq ? ` <span class="text-[10px] text-amber-300">(Decl: ${cDecl.toFixed(2)})</span>` : ''} | E: <strong class="text-mars-yellow">${Number(eShow).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-mars-pink/15 border-mars-pink/40 text-mars-pink-soft' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
+                            allEvidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${cEff.toFixed(2)}€v${cDecl < bomCostFyq ? ` <span class="text-[10px] text-amber-300">(Decl: ${cDecl.toFixed(2)})</span>` : ''} | E: <strong class="text-mars-yellow">${Number(eShow).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-mars-pink/15 border-mars-pink/40 text-mars-pink-soft' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
                         });
-                        evidenceHtml += `</div></div>`;
+                        allEvidenceHtml += `</div></div>`;
                     }
                 } else if (activeSubject === 'ECO') {
-                    evidenceHtml += this.renderDocBadge('Presupuesto inicial (25% - Fase I)', docs.budgetInitial, false, this.evalSelectedCo, 'budgetInitial');
-                    evidenceHtml += this.renderDocBadge('Presupuesto post-prototipo (25% - Fase II)', docs.budgetPostProto, false, this.evalSelectedCo, 'budgetPostProto');
-                    evidenceHtml += this.renderDocBadge('Ingresos-gastos reales (25% - Fase III)', docs.balanceSheet, false, this.evalSelectedCo, 'balanceSheet');
-                    evidenceHtml += this.renderDocBadge('Estudio de Variaciones Previsión vs Realidad (25% - Fase IV)', docs.incomeStatement, false, this.evalSelectedCo, 'incomeStatement');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.budgetInitial, docs.budgetInitial, false, this.evalSelectedCo, 'budgetInitial');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.budgetPostProto, docs.budgetPostProto, false, this.evalSelectedCo, 'budgetPostProto');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.balanceSheet, docs.balanceSheet, false, this.evalSelectedCo, 'balanceSheet');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.incomeStatement, docs.incomeStatement, false, this.evalSelectedCo, 'incomeStatement');
                 } else if (activeSubject === 'LYE') {
-                    evidenceHtml += this.renderDocBadge('1A. Identidad y Misión (Diciembre)', docs.brandIdentity_dec, false, this.evalSelectedCo, 'brandIdentity_dec');
-                    evidenceHtml += this.renderDocBadge('1B. Identidad y Misión (Abril)', docs.brandIdentity_apr, false, this.evalSelectedCo, 'brandIdentity_apr');
-                    evidenceHtml += this.renderDocBadge('2. Business Model Escrito', docs.businessModelDoc, false, this.evalSelectedCo, 'businessModelDoc');
-                    evidenceHtml += this.renderDocBadge('3. Business Model Canvas', docs.businessModelCanvas, false, this.evalSelectedCo, 'businessModelCanvas');
-                    evidenceHtml += this.renderDocBadge('4A. Diario Decisiones e IA (Diciembre)', docs.decisionDiary_dec, false, this.evalSelectedCo, 'decisionDiary_dec');
-                    evidenceHtml += this.renderDocBadge('4B. Diario Decisiones e IA (Abril)', docs.decisionDiary_apr, false, this.evalSelectedCo, 'decisionDiary_apr');
-                    evidenceHtml += `<div class="mt-4"><span class="text-mars-yellow text-xs font-bold uppercase">Manifiesto / Propuesta de Valor:</span><p class="text-xs text-slate-200 italic mt-1 bg-black p-3 border border-slate-800 leading-relaxed max-h-28 overflow-y-auto break-words">"${this.escapeHTML(co.valueProposition || 'No redactada todavía.')}"</p></div>`;
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.brandIdentity_dec, docs.brandIdentity_dec, false, this.evalSelectedCo, 'brandIdentity_dec');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.brandIdentity_apr, docs.brandIdentity_apr, false, this.evalSelectedCo, 'brandIdentity_apr');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.businessModelDoc, docs.businessModelDoc, false, this.evalSelectedCo, 'businessModelDoc');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.businessModelCanvas, docs.businessModelCanvas, false, this.evalSelectedCo, 'businessModelCanvas');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.decisionDiary_dec, docs.decisionDiary_dec, false, this.evalSelectedCo, 'decisionDiary_dec');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.decisionDiary_apr, docs.decisionDiary_apr, false, this.evalSelectedCo, 'decisionDiary_apr');
+                    allEvidenceHtml += `<div class="mt-4"><span class="text-mars-yellow text-xs font-bold uppercase">Manifiesto / Propuesta de Valor:</span><p class="text-xs text-slate-200 italic mt-1 bg-black p-3 border border-slate-800 leading-relaxed max-h-28 overflow-y-auto break-words">"${this.escapeHTML(co.valueProposition || 'No redactada todavía.')}"</p></div>`;
                     const lyeAiPrompts = Array.isArray(co.aiPrompts) ? co.aiPrompts : [];
                     const lyeAiOk = lyeAiPrompts.filter(p => p && (p.status || 'APROBADO') === 'APROBADO').length;
-                    evidenceHtml += `
+                    allEvidenceHtml += `
                     <div class="mt-4 bg-slate-950 border border-cyan-500/40 p-3 rounded space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-bold text-mars-cyan uppercase">🤖 Bitácora IA (DOC_4)</span>
@@ -944,19 +1121,38 @@ Object.assign(ui, {
                         </button>
                     </div>`;
                 } else if (activeSubject === 'LEN') {
-                    evidenceHtml += this.renderDocBadge('1. Dossier para Inversores (Argumentativo) (40% LEN)', docs.investorDossier, false, this.evalSelectedCo, 'investorDossier');
-                    evidenceHtml += this.renderPressReleasesBadge(co, this.evalSelectedCo);
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.investorDossier, docs.investorDossier, false, this.evalSelectedCo, 'investorDossier');
+                    allEvidenceHtml += this.renderPressReleasesBadge(co, this.evalSelectedCo);
                 } else if (activeSubject === 'MAT') {
-                    evidenceHtml += this.renderDocBadge('1. Elaboración de Goniómetro/s (25%)', docs.goniometerEvidence, false, this.evalSelectedCo, 'goniometerEvidence');
-                    evidenceHtml += this.renderDocBadge('2. Informe Distancia Conocida (25%)', docs.mathReportDist, false, this.evalSelectedCo, 'mathReportDist');
-                    evidenceHtml += this.renderDocBadge('3. Informe Dos Mediciones (25%)', docs.mathReportTwoPoints, false, this.evalSelectedCo, 'mathReportTwoPoints');
-                    evidenceHtml += this.renderDocBadge('4. Informe Técnico Final (25%)', docs.mathReportFinal, false, this.evalSelectedCo, 'mathReportFinal');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.goniometerEvidence, docs.goniometerEvidence, false, this.evalSelectedCo, 'goniometerEvidence');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.mathReportDist, docs.mathReportDist, false, this.evalSelectedCo, 'mathReportDist');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.mathReportTwoPoints, docs.mathReportTwoPoints, false, this.evalSelectedCo, 'mathReportTwoPoints');
+                    allEvidenceHtml += this.renderDocBadge(docBadgeLabels.mathReportFinal, docs.mathReportFinal, false, this.evalSelectedCo, 'mathReportFinal');
                 } else if (activeSubject === 'ING') {
-                    evidenceHtml += `
+                    allEvidenceHtml += `
                     <div class="bg-black/80 border border-mars-yellow/40 p-4 text-xs text-slate-300 space-y-2 mb-3">
                         <p class="text-white font-bold uppercase text-xs">📢 Evaluación Directa en Aula (Inglés):</p>
                         <p>100% evaluación docente directa en clase (Expresión Oral 70% / Redacciones Escritas 30%). No requiere evidencias de Google Drive en este panel.</p>
                     </div>`;
+                }
+
+                if (focusedCritId !== 'ALL' && focusedDocKey) {
+                    let focusedEvHtml = '';
+                    if (['lenPressRelease', 'lenAd', 'lenReportage', 'lenNews'].includes(focusedDocKey)) {
+                        focusedEvHtml = this.renderPressReleasesBadge(co, this.evalSelectedCo);
+                    } else {
+                        focusedEvHtml = this.renderDocBadge(docBadgeLabels[focusedDocKey] || focusedDocKey, docs[focusedDocKey], false, this.evalSelectedCo, focusedDocKey);
+                    }
+                    evidenceHtml += focusedEvHtml + `
+                    <details class="mt-3 bg-slate-950/70 border border-slate-800 rounded">
+                        <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center justify-between select-none">
+                            <span>📂 Ver resto de evidencias (${this.escapeHTML(activeSubject)})</span>
+                            <span class="text-mars-cyan">▼</span>
+                        </summary>
+                        <div class="p-3 pt-1 border-t border-slate-800/80">${allEvidenceHtml}</div>
+                    </details>`;
+                } else {
+                    evidenceHtml += allEvidenceHtml;
                 }
 
                 adminHtml += `
@@ -1076,6 +1272,20 @@ Object.assign(ui, {
                                         <input type="number" id="grade-${c.id}" min="0" max="10" step="0.1" value="${displayScores && displayScores[c.id] !== undefined ? displayScores[c.id] : ''}" oninput="ui.calcRealtimeGrade('${activeSubject}')" onkeydown="ui.handleGradeInputKeydown(event, '${activeSubject}', '${c.id}')" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base p-2 outline-none focus:border-mars-cyan shrink-0" placeholder="0-10">
                                     </div>`;
                                 };
+                                if (focusedCritId !== 'ALL') {
+                                    const mainCrit = config.criteria.find(c => c.id === focusedCritId);
+                                    const restCriteria = config.criteria.filter(c => c.id !== focusedCritId);
+                                    const mainHtml = mainCrit ? renderCritCard(mainCrit) : '';
+                                    const restHtml = restCriteria.length > 0 ? `
+                                    <details class="bg-slate-950/70 border border-slate-800 rounded">
+                                        <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center justify-between select-none">
+                                            <span>📂 Ver el resto de criterios de ${this.escapeHTML(activeSubject)} (${restCriteria.length})</span>
+                                            <span class="text-mars-cyan">▼</span>
+                                        </summary>
+                                        <div class="p-3 pt-1 space-y-3 border-t border-slate-800/80">${restCriteria.map(renderCritCard).join('')}</div>
+                                    </details>` : '';
+                                    return mainHtml + restHtml;
+                                }
                                 const curPhaseCriteria = config.criteria.filter(c => {
                                     const cp = this.getCriterionPhase(activeSubject, c.id);
                                     return cp === curPhase || cp === 'I-IV';
@@ -1454,8 +1664,14 @@ Object.assign(ui, {
             return currentCls === 'ALL' || (co.classGroup || 'A') === currentCls;
         });
 
+        const validOpts = this.getSubjectDeliverableFilterOptions(activeSubject);
+        const selCrit = validOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
+
         const getCoBucket = (cid) => {
             const co = companies[cid];
+            if (selCrit !== 'ALL') {
+                return this.getCompanyCriterionEvalState(co, activeSubject, selCrit).bucket;
+            }
             const g = co?.grades?.[activeSubject];
             const hasGrade = Boolean(g && g.final !== null && g.final !== undefined);
             if (activeSubject === 'ING') {
@@ -1525,34 +1741,74 @@ Object.assign(ui, {
             const { pendingCount, resubmittedCount, awaitingSubsanacionCount } = this.getPendingEvalDocsForSubject(co, activeSubject);
 
             let statusPill = '';
-            if (hasGrade && pendingCount > 0) {
-                statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟢 ${Number(g.final).toFixed(2)} · 🟡 +${pendingCount} nuevos</span>`;
-            } else if (hasGrade) {
-                statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold">🟢 Nota: ${Number(g.final).toFixed(2)}</span>`;
-            } else if (pendingCount > 0) {
-                statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟡 ${pendingCount} doc(s) listos</span>`;
-            } else if (awaitingSubsanacionCount > 0) {
-                statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ En corrección</span>`;
-            } else if (activeSubject === 'ING') {
-                statusPill = `<span class="text-[10px] font-mono bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded font-bold">🗣️ Evaluación directa en aula</span>`;
+            let resubmittedPill = '';
+            let directVisorBtn = '';
+            if (selCrit !== 'ALL') {
+                const critSt = this.getCompanyCriterionEvalState(co, activeSubject, selCrit);
+                if (critSt.bucket === 'RESUBMITTED') {
+                    resubmittedPill = `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black">🔄 Reenviado</span>`;
+                } else if (critSt.bucket === 'PENDING') {
+                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟡 Entregado sin nota</span>`;
+                } else if (critSt.bucket === 'AWAITING') {
+                    statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ En corrección</span>`;
+                } else if (critSt.bucket === 'GRADED') {
+                    statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold">🟢 Nota: ${Number(critSt.scoreVal).toFixed(1)}</span>`;
+                } else {
+                    statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">⚪ Sin entrega</span>`;
+                }
+                directVisorBtn = `<button type="button" onclick="ui.openRubricGrader('${this.escapeJsArg(cid)}', '${this.escapeJsArg(activeSubject)}', '${this.escapeJsArg(selCrit)}')" class="min-h-[44px] lg:min-h-[32px] px-2.5 py-1 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase rounded transition-colors shrink-0" title="Corregir este entregable en Visor Split-Screen">🎯 Visor</button>`;
             } else {
-                statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">⚪ Sin entregas</span>`;
+                if (hasGrade && pendingCount > 0) {
+                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟢 ${Number(g.final).toFixed(2)} · 🟡 +${pendingCount} nuevos</span>`;
+                } else if (hasGrade) {
+                    statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold">🟢 Nota: ${Number(g.final).toFixed(2)}</span>`;
+                } else if (pendingCount > 0) {
+                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟡 ${pendingCount} doc(s) listos</span>`;
+                } else if (awaitingSubsanacionCount > 0) {
+                    statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ En corrección</span>`;
+                } else if (activeSubject === 'ING') {
+                    statusPill = `<span class="text-[10px] font-mono bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded font-bold">🗣️ Evaluación directa en aula</span>`;
+                } else {
+                    statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">⚪ Sin entregas</span>`;
+                }
+                resubmittedPill = resubmittedCount > 0
+                    ? `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black">🔄 ${resubmittedCount} Reenviado${resubmittedCount > 1 ? 's' : ''}</span>`
+                    : '';
             }
-            const resubmittedPill = resubmittedCount > 0
-                ? `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black">🔄 ${resubmittedCount} Reenviado${resubmittedCount > 1 ? 's' : ''}</span>`
-                : '';
 
             const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(co) : { isTeacherBottleneck: false };
             const bottleneckBadge = phaseClock.isTeacherBottleneck
                 ? `<span class="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
                 : '';
 
+            const cardBorderCls = isSelected
+                ? 'bg-slate-900 border-2 border-mars-cyan ring-2 ring-mars-cyan/30 shadow-[0_0_12px_rgba(0,240,255,0.25)]'
+                : (resubmittedPill ? 'bg-cyan-950/20 border border-mars-cyan/60 hover:border-mars-cyan hover:bg-slate-900/80' : 'bg-black/60 border border-slate-800 hover:border-slate-700 hover:bg-slate-900/60');
+
+            if (selCrit !== 'ALL') {
+                return `
+                <div class="p-3 rounded transition-all min-h-[56px] flex flex-col justify-between gap-2 ${cardBorderCls}">
+                    <button type="button" onclick="ui.selectEvalCo('${this.escapeJsArg(cid)}')" class="text-left w-full flex justify-between items-start gap-1 min-h-[44px] lg:min-h-0">
+                        <span class="font-orbitron font-bold text-xs ${isSelected ? 'text-mars-cyan' : 'text-white'} truncate" title="${this.escapeHTML(co.name)}">
+                            ${this.escapeHTML(co.name)}
+                        </span>
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 bg-slate-800 text-slate-300 rounded shrink-0">
+                            ${this.escapeHTML((co.classGroup || 'A').toUpperCase())}
+                        </span>
+                    </button>
+                    <div class="w-full flex flex-wrap justify-between items-center gap-1.5">
+                        <div class="flex items-center gap-1 flex-wrap">
+                            ${resubmittedPill}
+                            ${statusPill}
+                            ${bottleneckBadge}
+                        </div>
+                        ${directVisorBtn}
+                    </div>
+                </div>`;
+            }
+
             return `
-            <button type="button" onclick="ui.selectEvalCo('${this.escapeJsArg(cid)}')" class="text-left p-3 rounded transition-all min-h-[56px] flex flex-col justify-between gap-1.5 ${
-                isSelected 
-                    ? 'bg-slate-900 border-2 border-mars-cyan ring-2 ring-mars-cyan/30 shadow-[0_0_12px_rgba(0,240,255,0.25)]' 
-                    : (resubmittedCount > 0 ? 'bg-cyan-950/20 border border-mars-cyan/60 hover:border-mars-cyan hover:bg-slate-900/80' : 'bg-black/60 border border-slate-800 hover:border-slate-700 hover:bg-slate-900/60')
-            }">
+            <button type="button" onclick="ui.selectEvalCo('${this.escapeJsArg(cid)}')" class="text-left p-3 rounded transition-all min-h-[56px] flex flex-col justify-between gap-1.5 ${cardBorderCls}">
                 <div class="flex justify-between items-start gap-1 w-full">
                     <span class="font-orbitron font-bold text-xs ${isSelected ? 'text-mars-cyan' : 'text-white'} truncate" title="${this.escapeHTML(co.name)}">
                         ${this.escapeHTML(co.name)}
@@ -1715,13 +1971,21 @@ Object.assign(ui, {
         if (cids.length === 0) return;
         const curIdx = cids.indexOf(this.evalSelectedCo);
         if (onlyPending) {
+            const critOpts = this.getSubjectDeliverableFilterOptions(subject);
+            const activeCrit = critOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
             for (let step = 1; step <= cids.length; step++) {
                 const candCid = cids[(Math.max(0, curIdx) + step) % cids.length];
                 if (candCid === this.evalSelectedCo) continue;
                 const cand = companies[candCid];
-                const isPend = subject === 'ING'
-                    ? !(cand?.grades?.ING && cand.grades.ING.final !== null && cand.grades.ING.final !== undefined)
-                    : (this.getPendingEvalDocsForSubject(cand, subject).pendingCount > 0);
+                let isPend = false;
+                if (subject === 'ING') {
+                    isPend = !(cand?.grades?.ING && cand.grades.ING.final !== null && cand.grades.ING.final !== undefined);
+                } else if (activeCrit !== 'ALL') {
+                    const b = this.getCompanyCriterionEvalState(cand, subject, activeCrit).bucket;
+                    isPend = (b === 'PENDING' || b === 'RESUBMITTED');
+                } else {
+                    isPend = (this.getPendingEvalDocsForSubject(cand, subject).pendingCount > 0);
+                }
                 if (isPend) {
                     this.selectEvalCo(candCid);
                     return;
@@ -2089,6 +2353,8 @@ Object.assign(ui, {
                     const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
                     return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
                 });
+                const critOpts = this.getSubjectDeliverableFilterOptions(subject);
+                const activeCrit = critOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
                 const nextPendingCid = sortedCids.find(cid => {
                     if (cid === targetCid) return false;
                     const candidate = state.data.companies[cid];
@@ -2099,6 +2365,10 @@ Object.assign(ui, {
                     if (subject === 'ING') {
                         const g = candidate.grades?.ING;
                         return !(g && g.final !== null && g.final !== undefined);
+                    }
+                    if (activeCrit !== 'ALL') {
+                        const b = this.getCompanyCriterionEvalState(candidate, subject, activeCrit).bucket;
+                        return (b === 'PENDING' || b === 'RESUBMITTED');
                     }
                     return this.getPendingEvalDocsForSubject(candidate, subject).pendingCount > 0;
                 });

@@ -5,6 +5,11 @@
 
 const ui = {
     current: 'login', adminTab: 'dash', coordEvalView: 'ACTA', evalSelectedCo: '', evalClassFilter: 'ALL',
+    coordSidebarCollapsed: false,
+    coordMobileDrawerOpen: false,
+    coordOpenGroups: { atencion: false, gamif: false, mundo: false, sistema: false },
+    _coordSidebarPrefLoaded: false,
+    evalSelectedCriterion: 'ALL',
     activeMilestoneGroup: 'ACTIVE',
     ceoTrayFilter: 'ALL',
     ordersFilterTab: 'EN_PROCESO',
@@ -19,6 +24,76 @@ const ui = {
     _cleanupHooks: [],
     _delegationAttached: false,
     _playedPhaseDangerKey: null,
+
+    isCoordinatorSession() {
+        return Boolean(
+            typeof state !== 'undefined' &&
+            state.user &&
+            state.user.admin &&
+            (state.user.isCoordinator ||
+                String(state.user.role || '').toUpperCase().startsWith('COORD') ||
+                String(state.user.role || '').toLowerCase() === 'coordinador')
+        );
+    },
+
+    _loadCoordSidebarPref() {
+        if (this._coordSidebarPrefLoaded) return;
+        this._coordSidebarPrefLoaded = true;
+        try {
+            if (typeof localStorage !== 'undefined' && localStorage.getItem) {
+                const raw = localStorage.getItem('marsket_coord_sidebar_collapsed');
+                if (raw === '1' || raw === '0') {
+                    this.coordSidebarCollapsed = (raw === '1');
+                }
+            }
+        } catch (e) {}
+    },
+
+    toggleCoordSidebar() {
+        this.coordSidebarCollapsed = !this.coordSidebarCollapsed;
+        this._coordSidebarPrefLoaded = true;
+        try {
+            if (typeof localStorage !== 'undefined' && localStorage.setItem) {
+                localStorage.setItem('marsket_coord_sidebar_collapsed', this.coordSidebarCollapsed ? '1' : '0');
+            }
+        } catch (e) {}
+        this.render();
+    },
+
+    toggleCoordGroup(groupKey) {
+        if (!this.coordOpenGroups || typeof this.coordOpenGroups !== 'object') {
+            this.coordOpenGroups = { atencion: false, gamif: false, mundo: false, sistema: false };
+        }
+        this.coordOpenGroups[groupKey] = !this.coordOpenGroups[groupKey];
+        this.render();
+    },
+
+    openCoordMobileDrawer() {
+        this.coordMobileDrawerOpen = true;
+        if (typeof this.pushLayer === 'function') {
+            this.pushLayer('coord-drawer', () => {
+                if (this.coordMobileDrawerOpen) {
+                    this.coordMobileDrawerOpen = false;
+                    this.render();
+                }
+            });
+        }
+        this.render();
+    },
+
+    closeCoordMobileDrawer() {
+        if (!this.coordMobileDrawerOpen) return;
+        this.coordMobileDrawerOpen = false;
+        this.render();
+    },
+
+    selectCoordTab(tabId) {
+        this.coordMobileDrawerOpen = false;
+        this.adminTab = tabId || 'home';
+        this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'inbox'].includes(this.adminTab) ? 'aula' : 'coord';
+        this.current = 'admin';
+        this.render();
+    },
 
     isDocsEditorUrl(url) {
         if (!url || typeof url !== 'string') return false;
@@ -5022,9 +5097,10 @@ const ui = {
         const actionBar = document.getElementById('hud-action-bar');
         const navContainer = document.getElementById('nav-container');
         if (isLoggedIn) {
+            const isCoordHud = this.isCoordinatorSession();
             if (appContainer) appContainer.classList.remove('hidden');
             if (hdr) hdr.classList.remove('hidden');
-            if (nav) nav.classList.remove('hidden');
+            if (nav) nav.classList.toggle('hidden', isCoordHud);
             if (ftr) ftr.classList.remove('hidden');
             const isVip = !!(state.user && state.user.isVip);
             const btnChangelog = document.getElementById('hud-btn-changelog');
@@ -5185,6 +5261,18 @@ const ui = {
             currentAllowed = ['news'];
             this.current = 'news';
         } else if (state.user.admin) {
+            if (this.isCoordinatorSession()) {
+                if (this.current === 'news') {
+                    this.adminTab = 'orbita';
+                    this.current = 'admin';
+                } else if (this.current === 'dossier') {
+                    this.adminTab = 'dossier';
+                    this.current = 'admin';
+                } else if (this.current === 'market') {
+                    this.adminTab = 'market';
+                    this.current = 'admin';
+                }
+            }
             currentAllowed = ['admin', 'market', 'dossier', 'news'];
             if (!currentAllowed.includes(this.current)) this.current = 'admin';
         } else {
