@@ -4902,8 +4902,8 @@ const ui = {
                 miniLogo.classList.add('hidden');
                 miniLogo.innerHTML = '';
             }
-            const leagueBtn = document.getElementById('hud-btn-league');
-            if(leagueBtn) leagueBtn.classList.add('hidden');
+            const leagueNavTab = document.getElementById('nav-tab-league');
+            if(leagueNavTab) leagueNavTab.classList.add('hidden');
         } else {
             if(cloudEl) cloudEl.classList.remove('hidden');
             if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
@@ -4988,10 +4988,10 @@ const ui = {
                     miniLogo.onkeydown = null;
                 }
             }
-            const leagueBtn = document.getElementById('hud-btn-league');
-            if (leagueBtn) {
+            const leagueNavTab = document.getElementById('nav-tab-league');
+            if (leagueNavTab) {
                 const canOpenLeague = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
-                leagueBtn.classList.toggle('hidden', !canOpenLeague);
+                leagueNavTab.classList.toggle('hidden', !canOpenLeague);
             }
         }
 
@@ -5044,12 +5044,21 @@ const ui = {
             }
         }
 
+        const isLeagueTabActive = (this.current === 'contracts' && this.contractsSubTab === 'league');
         document.querySelectorAll('.nav-tab').forEach(t => {
             t.classList.remove('tab-active', 'text-mars-cyan', 'border-b-2', 'border-mars-cyan', 'bg-mars-cyan/10');
             t.setAttribute('aria-selected', 'false');
             const tabId = t.getAttribute('data-tab-id') || '';
             const oc = t.getAttribute('onclick') || '';
-            if (tabId === this.current || oc.includes(`('${this.current}')`)) {
+            let isMatch = false;
+            if (tabId === 'league') {
+                isMatch = isLeagueTabActive;
+            } else if (tabId === 'contracts') {
+                isMatch = (this.current === 'contracts' && !isLeagueTabActive);
+            } else {
+                isMatch = (tabId === this.current || oc.includes(`('${this.current}')`));
+            }
+            if (isMatch) {
                 t.classList.add('tab-active', 'text-mars-cyan', 'border-b-2', 'border-mars-cyan', 'bg-mars-cyan/10');
                 t.setAttribute('aria-selected', 'true');
             }
@@ -5069,7 +5078,7 @@ const ui = {
             btn.classList.toggle('text-black', isItemActive);
         });
 
-        const activeTabEl = document.querySelector(`.nav-tab[data-tab-id="${this.current}"]`);
+        const activeTabEl = document.querySelector(`.nav-tab[data-tab-id="${isLeagueTabActive ? 'league' : this.current}"]`);
         const navContainer = document.getElementById('hud-nav');
         if (activeTabEl && navContainer && typeof window !== 'undefined' && window.innerWidth <= 640) {
             const scrollTarget = activeTabEl.offsetLeft - (navContainer.clientWidth / 2) + (activeTabEl.clientWidth / 2);

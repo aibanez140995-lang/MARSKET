@@ -698,12 +698,20 @@ const auth = (function() {
             const primaryHtml = primaryTabIds.map(tid => {
                 const t = tabDefs[tid];
                 if (!t) return '';
+                const resetLeaguePrefix = (t.id === 'contracts') ? "ui.contractsSubTab='contracts'; " : '';
                 return `
-                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5">
+                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ${resetLeaguePrefix}ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5">
                     ${t.label}
                     ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
                 </button>`;
             }).join('');
+
+            const coNav = state.user?.coId ? (state.data?.companies?.[state.user.coId] || null) : null;
+            const leagueTabOn = Boolean(coNav && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, coNav, state.user.coId));
+            const leagueTabHtml = `
+                <button type="button" role="tab" id="nav-tab-league" data-tab-id="league" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.openStudentLeagueView()" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${leagueTabOn ? '' : 'hidden'}">
+                    🏆 Liga
+                </button>`;
 
             const moreBtnHtml = `
                 <button type="button" id="nav-btn-student-more" aria-haspopup="menu" aria-expanded="false" onclick="if(ui.toggleStudentNavMore) ui.toggleStudentNavMore()" class="relative min-h-[44px] px-3.5 sm:px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-mars-pink-soft hover:text-white whitespace-nowrap flex items-center gap-1.5 sm:ml-auto sm:border-l sm:border-mars-border/70 shrink-0">
@@ -712,7 +720,7 @@ const auth = (function() {
                     <span aria-hidden="true" class="text-[10px] opacity-80">▾</span>
                 </button>`;
 
-            nav.innerHTML = primaryHtml + moreBtnHtml;
+            nav.innerHTML = primaryHtml + leagueTabHtml + moreBtnHtml;
 
             if (popover) {
                 popover.classList.add('hidden');

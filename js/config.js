@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.28) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.29) ---
 
-const APP_VERSION = "2.1.28";
+const APP_VERSION = "2.1.29";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1554,8 +1554,16 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.28
+// Changelog Oficial de Producción v2.1.29
 const APP_CHANGELOG = [
+    {
+      version: "2.1.29",
+      date: "2026-12-15",
+      title: "Pestaña propia 🏆 Liga en la barra principal de navegación",
+      highlights: [
+        { type: "NAVEGACIÓN DE ALUMNOS", text: "El acceso a la Clasificación pasa de la cabecera superior a una pestaña fija 🏆 Liga en la barra principal de todos los puestos (cuando la Liga está activa), dejando más limpio el encabezado de la startup." }
+      ]
+    },
     {
       version: "2.1.28",
       date: "2026-12-15",

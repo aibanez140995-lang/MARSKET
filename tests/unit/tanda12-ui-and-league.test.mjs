@@ -74,13 +74,16 @@ test('Tanda 12 — Bug #1, #2, #3 y #4 en UI Docente y Dossier', () => {
     assert.match(docenteEval, /grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1\.5/);
 });
 
-test('Tanda 12 — Acceso rápido Clasificación, Órbita Digital y Contraportada A3 (16+16)', () => {
+test('Tanda 12 — Acceso rápido Clasificación (Opción B: pestaña Liga), Órbita Digital y Contraportada A3 (16+16)', () => {
     const indexHtml = fs.readFileSync('index.html', 'utf8');
+    const authSrc = fs.readFileSync('js/auth.js', 'utf8');
     const uiCoreSrc = fs.readFileSync('js/ui-core.js', 'utf8');
     const orbitaSrc = fs.readFileSync('js/ui-orbita.js', 'utf8');
 
-    assert.match(indexHtml, /id="hud-btn-league"/);
+    assert.equal(indexHtml.includes('id="hud-btn-league"'), false, 'La cabecera superior no debe tener #hud-btn-league');
+    assert.match(authSrc, /id="nav-tab-league"/);
     assert.match(uiCoreSrc, /openStudentLeagueView\(\)/);
+    assert.match(uiCoreSrc, /isLeagueTabActive/);
 
     // En Portada de Órbita., el bloque de Clasificación va debajo de Las 10 más leídas
     const topReadsIdx = orbitaSrc.indexOf('id="orbita-top-reads-list"');
