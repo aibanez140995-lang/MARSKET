@@ -1889,15 +1889,65 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             'MKT' => $avgPair('LYE', 'LEN')
         ];
 
+        $barLabels = [
+            'CEO' => 'Dirección General (CEO)',
+            'TEC' => 'Técnico (I+D)',
+            'FIN' => 'Finanzas (ECO)',
+            'OPS' => 'Operaciones e IA',
+            'MKT' => 'Marketing y Marca'
+        ];
+        $barSubjectsMap = [
+            'CEO' => ['LEN', 'LYE'],
+            'TEC' => ['FYQ', 'MAT'],
+            'FIN' => ['ECO'],
+            'OPS' => ['FYQ', 'LYE'],
+            'MKT' => ['LYE', 'LEN']
+        ];
+        $ceoCleanRatio = $ceoCleanBonus / 0.20;
+        $tecVideoRatio = min(1.0, $fs['verifiedVideoCount'] / 3.0);
+        $barComponentsMap = [
+            'CEO' => [
+                ['label' => 'Puntualidad entregables', 'weightPct' => 40, 'ratioPct' => (int)round($punctualityRatio * 100)],
+                ['label' => 'Contratos cumplidos', 'weightPct' => 40, 'ratioPct' => (int)round($contractsRatio * 100)],
+                ['label' => 'Historial limpio', 'weightPct' => 20, 'ratioPct' => (int)round($ceoCleanRatio * 100)]
+            ],
+            'TEC' => [
+                ['label' => 'Altura máxima validada', 'weightPct' => 45, 'ratioPct' => (int)round($hRatio * 100)],
+                ['label' => 'Eficiencia E', 'weightPct' => 25, 'ratioPct' => (int)round($eRatio * 100)],
+                ['label' => 'Vuelos con vídeo', 'weightPct' => 15, 'ratioPct' => (int)round($tecVideoRatio * 100)],
+                ['label' => 'Hitos iniciales (Preliminar + Taller/BOM)', 'weightPct' => 15, 'ratioPct' => (int)round($tecEarlyRatio * 100)]
+            ],
+            'FIN' => [
+                ['label' => 'Patrocinio', 'weightPct' => 25, 'ratioPct' => (int)round($sponsorRatio * 100)],
+                ['label' => 'Contratos cumplidos', 'weightPct' => 25, 'ratioPct' => (int)round($contractsRatio * 100)],
+                ['label' => 'Liquidez tras compras', 'weightPct' => 25, 'ratioPct' => (int)round($liquidityRatio * 100)],
+                ['label' => 'Órdenes ejecutadas limpias', 'weightPct' => 25, 'ratioPct' => (int)round($ordersRatio * 100)]
+            ],
+            'OPS' => [
+                ['label' => 'Bitácora IA aprobada', 'weightPct' => 45, 'ratioPct' => (int)round($aiRatio * 100)],
+                ['label' => 'Órdenes ejecutadas limpias', 'weightPct' => 35, 'ratioPct' => (int)round($ordersRatio * 100)],
+                ['label' => 'Operaciones B2B', 'weightPct' => 20, 'ratioPct' => (int)round($b2bRatio * 100)]
+            ],
+            'MKT' => [
+                ['label' => 'Acciones MKT calificadas', 'weightPct' => 45, 'ratioPct' => (int)round($mktActionRatio * 100)],
+                ['label' => 'Publicaciones Órbita.', 'weightPct' => 25, 'ratioPct' => (int)round($orbitaPubRatio * 100)],
+                ['label' => 'Lecturas Órbita.', 'weightPct' => 15, 'ratioPct' => (int)round($orbitaReadsRatio * 100)],
+                ['label' => 'Logo y eslogan', 'weightPct' => 15, 'ratioPct' => (int)round($mktBrandReady * 100)]
+            ]
+        ];
+
         $barsPrivate = [];
         $barsPublic = [];
         $barsPubRaw = [];
+        $barCalcCache = [];
         foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $rk) {
             $opM = $opMerits[$rk];
             $acM = $acadPairByRole[$rk];
             $combPrivate = ($acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
-            $valPriv = (int)min(99, max(30, round(30.0 + (69.0 * $combPrivate) + (3.0 * $roleMedals[$rk]))));
+            $rawScorePriv = round(30.0 + (69.0 * $combPrivate) + (3.0 * $roleMedals[$rk]));
+            $valPriv = (int)min(99, max(30, $rawScorePriv));
             $barsPrivate[$rk] = $valPriv;
+            $barCalcCache[$rk] = [$opM, $acM, $rawScorePriv, $valPriv];
 
             $combPub = ($canShowAcadPublic && $acM !== null) ? ((0.25 * $acM) + (0.75 * $opM)) : (0.75 * $opM);
             $valPubRaw = min(99, max(30, round(30.0 + (69.0 * $combPub) + (3.0 * $roleMedals[$rk]))));
@@ -1907,6 +1957,33 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
         $tierPriv = computeTierFromIgeAndBarsServer($igePrivate, $barsPrivate);
         $tierPub = computeTierFromIgeAndBarsServer($igePublic, $barsPubRaw);
+
+        $barsBreakdown = [];
+        foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $rk) {
+            [$opM, $acM, $rawScorePriv, $valPriv] = $barCalcCache[$rk];
+            $acadGrades = [];
+            foreach ($barSubjectsMap[$rk] as $subCode) {
+                if (isset($bySubj[$subCode])) {
+                    $acadGrades[$subCode] = round((float)$bySubj[$subCode], 2);
+                }
+            }
+            $barsBreakdown[$rk] = [
+                'role' => $rk,
+                'label' => $barLabels[$rk],
+                'value' => $valPriv,
+                'base' => 30,
+                'opRatio' => round($opM, 4),
+                'opPts' => round(69.0 * 0.75 * $opM, 1),
+                'acadRatio' => $acM !== null ? round($acM, 4) : null,
+                'acadPts' => $acM !== null ? round(69.0 * 0.25 * $acM, 1) : null,
+                'acadSubjects' => $barSubjectsMap[$rk],
+                'acadGrades' => $acadGrades,
+                'medalsCount' => (int)$roleMedals[$rk],
+                'medalPts' => (int)(3 * $roleMedals[$rk]),
+                'capped' => ($rawScorePriv > 99),
+                'components' => $barComponentsMap[$rk]
+            ];
+        }
 
         $clsGroup = strtoupper(trim((string)($co['classGroup'] ?? 'A')));
         $out[$cidStr] = [
@@ -2055,7 +2132,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 'sanctionsCount' => $sanctionsCount,
                 'failedContractsCount' => count($failedContractItems),
                 'items' => $penaltyItems
-            ]
+            ],
+            'barsBreakdown' => $barsBreakdown
         ];
 
         if (!$isTest) {

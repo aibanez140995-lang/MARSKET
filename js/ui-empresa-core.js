@@ -1683,34 +1683,7 @@ Object.assign(ui, {
             ${ceoTrayHtml}
             ${typeof this.renderContestDashboardBanner === 'function' ? this.renderContestDashboardBanner(co) : ''}
             ${(() => {
-                const tecDelivRet = defs.filter(d => d.role === 'TECNICO' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
-                const tecHojaRet = (docs.hoja_taller_fyq?.status === 'DEVUELTO_A_TECNICO') ? 1 : 0;
-                const tecSpecRet = (co.specialItemRequests || []).filter(r => r && r.status === 'DEVUELTO_CEO').length;
-                const tecCartPend = (co.cart || []).length > 0 ? 1 : 0;
-                const tecPend = tecDelivRet + tecHojaRet + tecSpecRet + tecCartPend;
-                const tecNav = (tecDelivRet > 0 || tecHojaRet > 0) ? "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')" : "ui.ordersDeptFilter='TECNICO'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')";
-
-                const finPendOrders = (co.orders || []).filter(o => o && o.status === 'PENDIENTE_FINANZAS').length;
-                const finPendB2B = (state.data?.b2bMarket || []).filter(o => o && o.sellerCoId === state.user?.coId && o.status === 'PENDIENTE_FINANZAS').length;
-                const finPendMkt = (co.marketingCampaigns || []).filter(c => c && c.status === 'PENDIENTE_FINANZAS').length;
-                const finDelivRet = defs.filter(d => d.role === 'FINANZAS' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
-                const finPend = finPendOrders + finPendB2B + finPendMkt + finDelivRet;
-                const finNav = (finPendOrders + finPendB2B + finPendMkt > 0) ? "ui.ordersDeptFilter='ALL'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')" : "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')";
-
-                const mktBrandRet = (co.brandApproval && ['DEVUELTO_CEO', 'RECHAZADO'].includes(co.brandApproval.status)) ? 1 : 0;
-                let mktActsRet = 0;
-                (co.marketingCampaigns || []).forEach(c => (c.executedActions || []).forEach(a => { if (a && a.status === 'RECHAZADO_CEO') mktActsRet++; }));
-                const mktDelivRet = defs.filter(d => d.role === 'MARKETING' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
-                const mktPend = mktBrandRet + mktActsRet + mktDelivRet;
-                const mktNav = mktDelivRet > 0 ? "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')" : "ui.ordersDeptFilter='MARKETING'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')";
-
-                const opsOrders = (co.orders || []).filter(o => o && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE')).length;
-                const opsAi = (co.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
-                const opsHoja = (docs.hoja_taller_fyq?.status === 'EN_TALLER_OPERARIO') ? 1 : 0;
-                const opsDelivRet = defs.filter(d => (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
-                const opsPend = opsOrders + opsAi + opsHoja + opsDelivRet;
-                const opsNav = opsOrders > 0 ? "ui.ordersDeptFilter='OPERACIONES'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')" : "ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')";
-
+                const pulse = this.getCeoDeptPulseData(co);
                 const auxActive = Boolean(co.auxRoleDept);
                 const auxPendingReq = Boolean(co.auxRoleRequest && co.auxRoleRequest.status === 'PENDIENTE');
                 const finOk = (co.deliverables?.budgetInitial?.status === 'DELIVERED_TO_TEACHER' || (co.orders || []).some(o => o.status === 'APROBADO_FINANZAS' || o.status === 'EJECUTADO' || o.status === 'COMPLETADO')) ? '✓' : '○';
@@ -1718,10 +1691,10 @@ Object.assign(ui, {
                 const auxDeptMap = { FINANZAS: 'FIN', TECNICO: 'TÉC', MARKETING: 'MKT', OPERACIONES_IA: 'OPS', OPERACIONES: 'OPS', CEO: 'CEO' };
                 const auxDeptShort = auxActive ? (auxDeptMap[co.auxRoleDept] || this.escapeHTML(co.auxRoleDept)) : '';
                 const pulseChips = [
-                    { k: 'TÉC', n: tecPend, ok: (co.flightTests || []).length > 0 ? '✓' : '○', title: 'Pedidos I+D / Taller / Entregables', action: tecNav },
-                    { k: 'FIN', n: finPend, ok: finOk, title: 'Autorizaciones Finanzas / ECO', action: finNav },
-                    { k: 'MKT', n: mktPend, ok: co.slogan ? '✓' : '○', title: 'Marca, Campañas y Entregables', action: mktNav },
-                    { k: 'OPS', n: opsPend, ok: opsOk, title: 'Recepción Taller, IA y Entregables', action: opsNav }
+                    { k: 'TÉC', n: pulse.TEC.count, ok: (co.flightTests || []).length > 0 ? '✓' : '○', title: 'Pedidos I+D / Taller / Entregables', action: `ui.openCeoDeptPulseModal('${this.escapeJsArg('TEC')}')` },
+                    { k: 'FIN', n: pulse.FIN.count, ok: finOk, title: 'Autorizaciones Finanzas / ECO', action: `ui.openCeoDeptPulseModal('${this.escapeJsArg('FIN')}')` },
+                    { k: 'MKT', n: pulse.MKT.count, ok: co.slogan ? '✓' : '○', title: 'Marca, Campañas y Entregables', action: `ui.openCeoDeptPulseModal('${this.escapeJsArg('MKT')}')` },
+                    { k: 'OPS', n: pulse.OPS.count, ok: opsOk, title: 'Recepción Taller, IA y Entregables', action: `ui.openCeoDeptPulseModal('${this.escapeJsArg('OPS')}')` }
                 ];
                 if (auxActive) {
                     pulseChips.push({ k: 'AUX', n: 0, ok: auxDeptShort, title: 'Socio Auxiliar vinculado', action: "ui.navigate('resolutions')" });
@@ -1744,6 +1717,173 @@ Object.assign(ui, {
             ${ceoGovernanceModulesHtml}
         `;
         el.appendChild(wrapper);
+    },
+
+    getCeoDeptPulseData(co) {
+        const docs = co?.deliverables || {};
+        const defs = (typeof DELIVERABLES_DEF !== 'undefined') ? DELIVERABLES_DEF : [];
+        const coId = co?.id || state.user?.coId;
+
+        const tecItems = [];
+        defs.filter(d => d.role === 'TECNICO' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).forEach(d => {
+            tecItems.push({
+                label: `Entregable devuelto: ${d.shortName || d.name || d.key}`,
+                hint: 'Revisa su estado en Entregables y avisa al Técnico para que lo corrija.',
+                target: 'deliverables'
+            });
+        });
+        if (docs.hoja_taller_fyq?.status === 'DEVUELTO_A_TECNICO') {
+            tecItems.push({
+                label: 'Hoja de Taller devuelta al Técnico',
+                hint: 'Avisa al Técnico para actualizar las instrucciones del prototipo.',
+                target: 'deliverables'
+            });
+        }
+        (co?.specialItemRequests || []).filter(r => r && r.status === 'DEVUELTO_CEO').forEach(r => {
+            tecItems.push({
+                label: `Solicitud I+D devuelta (${r.name || 'Pieza personalizada'})`,
+                hint: 'Solo el Técnico puede corregirla desde su panel de Ingeniería. Avísale en clase.',
+                target: null
+            });
+        });
+        if ((co?.cart || []).length > 0) {
+            tecItems.push({
+                label: `Carrito de compra sin enviar (${co.cart.length} ítem(s))`,
+                hint: 'Solo el Técnico puede enviar el carrito a Finanzas desde SUPER-MARSKET. Avísale.',
+                target: null
+            });
+        }
+
+        const finItems = [];
+        const finPendOrders = (co?.orders || []).filter(o => o && o.status === 'PENDIENTE_FINANZAS').length;
+        if (finPendOrders > 0) {
+            finItems.push({
+                label: `${finPendOrders} pedido(s) B2C pendiente(s) de autorización`,
+                hint: 'Finanzas debe aprobar o rechazar la compra desde su panel.',
+                target: 'orders'
+            });
+        }
+        const finPendB2B = (state.data?.b2bMarket || []).filter(o => o && o.sellerCoId === coId && o.status === 'PENDIENTE_FINANZAS').length;
+        if (finPendB2B > 0) {
+            finItems.push({
+                label: `${finPendB2B} operación(es) B2B pendiente(s) de Finanzas`,
+                hint: 'Finanzas debe revisar la oferta B2B en su panel.',
+                target: 'orders'
+            });
+        }
+        const finPendMkt = (co?.marketingCampaigns || []).filter(c => c && c.status === 'PENDIENTE_FINANZAS').length;
+        if (finPendMkt > 0) {
+            finItems.push({
+                label: `${finPendMkt} campaña(s) de Marketing esperando pago`,
+                hint: 'Finanzas debe autorizar el pago de la campaña.',
+                target: 'orders'
+            });
+        }
+        defs.filter(d => d.role === 'FINANZAS' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).forEach(d => {
+            finItems.push({
+                label: `Entregable ECO devuelto: ${d.shortName || d.name || d.key}`,
+                hint: 'Avisa a Finanzas para que corrija y reenvíe el documento.',
+                target: 'deliverables'
+            });
+        });
+
+        const mktItems = [];
+        if (co?.brandApproval && ['DEVUELTO_CEO', 'RECHAZADO'].includes(co.brandApproval.status)) {
+            mktItems.push({
+                label: 'Propuesta de marca / eslogan devuelta',
+                hint: 'Solo Marketing puede editarla y reenviarla desde su panel. Avísale en clase.',
+                target: null
+            });
+        }
+        (co?.marketingCampaigns || []).forEach(c => {
+            (c?.executedActions || []).forEach(a => {
+                if (a && a.status === 'RECHAZADO_CEO') {
+                    mktItems.push({
+                        label: `Acción de campaña devuelta (${a.title || c.name || 'Campaña'})`,
+                        hint: 'Solo Marketing puede corregir la acción desde su panel. Avísale.',
+                        target: null
+                    });
+                }
+            });
+        });
+        defs.filter(d => d.role === 'MARKETING' && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).forEach(d => {
+            mktItems.push({
+                label: `Entregable MKT devuelto: ${d.shortName || d.name || d.key}`,
+                hint: 'Avisa a Marketing para corregir y reenviar el documento.',
+                target: 'deliverables'
+            });
+        });
+
+        const opsItems = [];
+        const opsOrders = (co?.orders || []).filter(o => o && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE')).length;
+        if (opsOrders > 0) {
+            opsItems.push({
+                label: `${opsOrders} pedido(s) aprobado(s) pendiente(s) de recepción en Taller`,
+                hint: 'Operaciones debe recepcionarlo introduciendo el coste real (€).',
+                target: 'orders'
+            });
+        }
+        const opsAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
+        if (opsAi > 0) {
+            opsItems.push({
+                label: `${opsAi} registro(s) en Bitácora IA pendiente(s) de validación`,
+                hint: 'Operaciones/LYE tienen registros de IA esperando revisión.',
+                target: null
+            });
+        }
+        if (docs.hoja_taller_fyq?.status === 'EN_TALLER_OPERARIO') {
+            opsItems.push({
+                label: 'Hoja de Taller esperando montaje en Operaciones',
+                hint: 'Avisa a Operaciones para documentar el montaje y devolverla al Técnico.',
+                target: 'deliverables'
+            });
+        }
+        defs.filter(d => (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).forEach(d => {
+            opsItems.push({
+                label: `Entregable OPS devuelto: ${d.shortName || d.name || d.key}`,
+                hint: 'Avisa a Operaciones para corregir y reenviar el documento.',
+                target: 'deliverables'
+            });
+        });
+
+        return {
+            TEC: { title: '⚙️ Departamento Técnico (I+D)', ordersDept: 'TECNICO', count: tecItems.length, items: tecItems },
+            FIN: { title: '💰 Departamento de Finanzas (ECO)', ordersDept: 'ALL', count: finItems.length, items: finItems },
+            MKT: { title: '🎨 Departamento de Marketing', ordersDept: 'MARKETING', count: mktItems.length, items: mktItems },
+            OPS: { title: '📦 Departamento de Operaciones e IA', ordersDept: 'OPERACIONES', count: opsItems.length, items: opsItems }
+        };
+    },
+
+    openCeoDeptPulseModal(deptKey) {
+        const co = state.data?.companies?.[state.user?.coId];
+        if (!co) return;
+        const pulse = this.getCeoDeptPulseData(co);
+        const dept = pulse[String(deptKey || '').toUpperCase()];
+        if (!dept) return;
+
+        const hasDeliverables = dept.items.some(it => it.target === 'deliverables');
+        const hasOrders = dept.items.some(it => it.target === 'orders');
+
+        const html = dept.items.length === 0
+            ? `<div class="bg-emerald-950/30 border border-emerald-500/40 rounded p-4 text-xs font-mono text-emerald-300">✓ Sin pendientes bloqueantes en este departamento.</div>`
+            : `<div class="space-y-2.5 text-xs">
+                <p class="text-[11px] font-mono text-slate-300">Resumen de tareas pendientes en este departamento (${dept.items.length}):</p>
+                ${dept.items.map(it => `
+                    <div class="bg-slate-950/90 border border-amber-500/40 rounded p-3 space-y-1">
+                        <div class="font-bold text-amber-300">⏳ ${this.escapeHTML(it.label)}</div>
+                        <div class="text-[11px] text-slate-300">${this.escapeHTML(it.hint)}</div>
+                    </div>
+                `).join('')}
+            </div>`;
+
+        const actionsArr = [];
+        if (hasDeliverables) {
+            actionsArr.push(`<button type="button" onclick="ui.closeModal(); ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded hover:bg-white transition-colors">📤 Ver en Entregables</button>`);
+        }
+        if (hasOrders) {
+            actionsArr.push(`<button type="button" onclick="ui.closeModal(); ui.ordersDeptFilter='${this.escapeJsArg(dept.ordersDept)}'; ui.ordersFilterTab='EN_PROCESO'; ui.navigate('orders')" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black text-xs font-black uppercase rounded hover:bg-white transition-colors">📡 Ver en Seguimiento de Órdenes</button>`);
+        }
+        this.showModal(`📡 Pulso // ${dept.title}`, html, actionsArr.join(''), 'max-w-lg');
     },
 
     setRoleDeliverablesPhaseFilter(phase) {

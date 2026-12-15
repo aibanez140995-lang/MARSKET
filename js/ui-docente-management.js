@@ -2003,6 +2003,10 @@ Object.assign(ui, {
             return this.notify("Desglose IGE aún no disponible para esta empresa (recarga o espera a la próxima sincronización).", "info");
         }
         const blocks = Array.isArray(bd.blocks) ? bd.blocks : [];
+        const barsBd = (bd.barsBreakdown && typeof bd.barsBreakdown === 'object') ? bd.barsBreakdown : null;
+        const barOrder = ['CEO', 'TEC', 'FIN', 'OPS', 'MKT'];
+        const barColorClass = (val) => val >= 72 ? 'text-emerald-400' : (val >= 45 ? 'text-mars-cyan' : 'text-amber-400');
+        const barBgClass = (val) => val >= 72 ? 'bg-emerald-400' : (val >= 45 ? 'bg-mars-cyan' : 'bg-amber-400');
         const pen = bd.penalties || { totalPts: 0, capPts: 15, items: [] };
         const formatBlockDetail = (b) => {
             const d = b.detail || {};
@@ -2050,6 +2054,61 @@ Object.assign(ui, {
                     </div>`;
                 }).join('')}
             </div>
+
+            ${barsBd ? `
+            <div class="bg-slate-950/80 border border-cyan-900/50 rounded p-3 space-y-2">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="font-bold text-mars-cyan uppercase">📊 Desglose de las 5 Barras Departamentales</span>
+                    <span class="text-[10px] font-mono text-slate-400">Pincha cada rol para ver su cálculo</span>
+                </div>
+                <div class="space-y-1.5">
+                    ${barOrder.map(rk => {
+                        const b = barsBd[rk];
+                        if (!b) return '';
+                        const val = Number(b.value || 30);
+                        const pct = Math.max(0, Math.min(100, Math.round(val)));
+                        const acadText = b.acadPts !== null && b.acadPts !== undefined
+                            ? `+${Number(b.acadPts).toFixed(1)} (25%)`
+                            : 'En espera (sin nota)';
+                        const gradesEntries = Object.entries(b.acadGrades || {}).map(([sk, sv]) => `${sk}: ${Number(sv).toFixed(1)}`).join(' · ');
+                        const subjsList = Array.isArray(b.acadSubjects) ? b.acadSubjects.join('/') : '';
+                        const comps = Array.isArray(b.components) ? b.components : [];
+                        return `
+                        <details class="bg-slate-900/80 border border-slate-800 rounded">
+                            <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-slate-800/60">
+                                <span class="font-mono font-bold text-white text-xs">${this.escapeHTML(rk)} <span class="text-slate-400 font-normal">· ${this.escapeHTML(b.label || rk)}</span></span>
+                                <div class="flex items-center gap-2.5 shrink-0">
+                                    <div class="w-20 h-2 bg-slate-950 rounded overflow-hidden">
+                                        <div class="h-full ${barBgClass(val)}" style="width: ${pct}%;"></div>
+                                    </div>
+                                    <span class="font-mono font-black text-sm w-7 text-right ${barColorClass(val)}">${val}</span>
+                                </div>
+                            </summary>
+                            <div class="px-3 pb-3 pt-2 border-t border-slate-800/80 space-y-2 text-[11px] font-mono">
+                                <div class="text-slate-200 bg-slate-950/70 rounded p-2">
+                                    Base <strong>${Number(b.base || 30)}</strong>
+                                    + Operativo <strong class="text-mars-cyan">+${Number(b.opPts || 0).toFixed(1)}</strong> (75%)
+                                    + Académico <strong class="text-indigo-300">${this.escapeHTML(acadText)}</strong>
+                                    + Medallas <strong class="text-amber-300">+${Number(b.medalPts || 0)}</strong> (${Number(b.medalsCount || 0)}×3)
+                                    = <strong class="${barColorClass(val)}">${val}</strong>${b.capped ? ' <span class="text-amber-400">(tope 99)</span>' : ''}
+                                </div>
+                                <div class="space-y-1">
+                                    ${comps.map(c => `
+                                        <div class="flex justify-between gap-2 text-slate-300">
+                                            <span>• ${this.escapeHTML(c.label)} <span class="text-slate-500">(${Number(c.weightPct || 0)}%)</span></span>
+                                            <span class="font-bold text-white">${Number(c.ratioPct || 0)}%</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div class="text-slate-400 pt-1 border-t border-slate-800/60">
+                                    Materias (${this.escapeHTML(subjsList)}): <span class="text-slate-200">${gradesEntries ? this.escapeHTML(gradesEntries) : 'Sin evaluar todavía'}</span>
+                                </div>
+                            </div>
+                        </details>`;
+                    }).join('')}
+                </div>
+            </div>
+            ` : ''}
 
             <div class="bg-slate-950/80 border border-rose-900/40 rounded p-3 space-y-1.5">
                 <div class="flex justify-between items-center">

@@ -198,7 +198,7 @@ test('G-05 y X-03: renderizado completo de viewDashboard, viewRoleDeliverables y
 
     ui.viewDashboard(container);
     const dashHtml = container.children[0]?.innerHTML || '';
-    assert.equal(dashHtml.includes("ordersDeptFilter='TECNICO'"), true);
+    assert.equal(dashHtml.includes("openCeoDeptPulseModal('TEC')"), true);
     assert.equal(dashHtml.includes("ordersDeptFilter='TECH'"), false);
 
     container.children = [];

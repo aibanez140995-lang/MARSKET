@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.20) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.21) ---
 
-const APP_VERSION = "2.1.20";
+const APP_VERSION = "2.1.21";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.21",
+      date: "2026-12-15",
+      title: "Desglose de barras por departamento, Pulso del CEO más claro y flujos en Chuletas A4",
+      highlights: [
+        { type: "DESGLOSE DE BARRAS IGE", text: "Al abrir el Desglose IGE de cualquier startup en Coordinación, ahora puedes pinchar cada una de las 5 barras (CEO, TEC, FIN, OPS, MKT) para ver al detalle su base, trabajo operativo, nota académica y bonus por medallas." },
+        { type: "PULSO DEPARTAMENTAL DEL CEO", text: "Al pulsar un chip pendiente (TÉC, FIN, MKT, OPS) en la Sala de Mando del CEO se abre un resumen rápido con la lista exacta de tareas bloqueadas (carrito, solicitudes I+D, marca, campañas, Bitácora IA o entregables) y botones directos solo cuando hay una pantalla útil a la que saltar." },
+        { type: "FLUJOS EN CHULETAS A4", text: "Las Chuletas A4 de cada departamento de alumnos ahora explican paso a paso los 4 flujos principales de trabajo con sus compañeros y recuerdan el permiso obligatorio de Google Drive." }
+      ]
+    },
     {
       version: "2.1.20",
       date: "2026-12-14",

@@ -6694,27 +6694,52 @@ const ui = {
             CEO: {
                 title: '🎖️ Dirección General (CEO)',
                 mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos estratégicos.',
-                tools: 'Tu «Sala de Mando» te avisa solo de lo que tus compañeros ya te han enviado para revisar, más tus propios entregables y contratos.'
+                flows: [
+                    { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando → ✓ Elevar al Docente (o ↩ Devolver).' },
+                    { title: 'Contratos y Marca', text: 'Firmas contratos en Mi Startup y apruebas el logo/eslogan de Marketing.' },
+                    { title: 'Subsanar y seguir al equipo', text: 'Si un docente devuelve algo, usas Reenviar subsanado; con el Pulso Departamental ves quién tiene algo parado.' },
+                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa al cierre de fase.' }
+                ]
             },
             TECNICO: {
                 title: '⚙️ Departamento Técnico (I+D)',
                 mission: 'Diseñas el cohete, preparas la lista de piezas (BOM) y registras los lanzamientos en el Banco de Pruebas.',
-                tools: 'En Fase I céntrate en Ingeniería → SUPER-MARSKET y el Informe Preliminar; desde Fase II se activa el Banco de Pruebas y Diario de Vuelo.'
+                flows: [
+                    { title: 'Comprar piezas', text: 'Eliges en SUPER-MARSKET → envías carrito a Finanzas → tras aprobar, Operaciones lo recepciona y entra en tu Taller/BOM.' },
+                    { title: 'Hoja de Taller', text: 'Envías instrucciones a Operaciones → devuelven el montaje real → repetís hasta cerrar el prototipo.' },
+                    { title: 'I+D y B2B', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden en mercado B2B.' },
+                    { title: 'Vuelos (desde Fase II)', text: 'Con BOM activo, registras altura, reactivos y vídeo en el Banco de Pruebas para validación de FyQ/MAT.' }
+                ]
             },
             FINANZAS: {
                 title: '💰 Dirección Financiera (Finanzas)',
                 mission: 'Controlas la tesorería, apruebas compras de materiales/campañas y elaboras los 4 documentos económicos.',
-                tools: 'Vigila que la startup no entre en números rojos (≤ 0 €v) y valida las órdenes de compra desde «Finanzas & ECO».'
+                flows: [
+                    { title: 'Aprobar gastos', text: 'Revisas pedidos de Técnico, ofertas B2B y campañas de Marketing → ✓ Aprobar (si hay saldo > 0 €v) o ↩ Rechazar.' },
+                    { title: 'Control de saldo', text: 'Si caéis a ≤ 0 €v, se bloquean compras y trámites hasta ingresar fondos (patrocinios, contratos o B2B).' },
+                    { title: 'Informes ECO', text: 'Exportas las tablas en blanco, montas tus fórmulas en Sheets y subes el enlace al CEO.' },
+                    { title: 'Ingresos', text: 'Coordinas patrocinios con Marketing y vigilas el cumplimiento de los contratos.' }
+                ]
             },
             MARKETING: {
                 title: '🎨 Marketing e Identidad',
                 mission: 'Creas la marca (nombre, logo, eslogan), diseñas las campañas publicitarias, el Business Model y el Dossier para inversores.',
-                tools: 'En Fase I registra tu identidad de marca; en Fases II–IV gestiona campañas y estrategia comercial.'
+                flows: [
+                    { title: 'Identidad (Fase I)', text: 'Subes logo y eslogan → los aprueba el CEO → aparecen en vuestra Carta Oficial y en Órbita.' },
+                    { title: 'Campañas (Fases II–IV)', text: 'Contratas campaña → paga Finanzas → subes acciones con Drive → visa CEO → aprueba LEN/LYE.' },
+                    { title: 'Patrocinios', text: 'Registras el patrocinador con justificante → Coordinación valida y entra el dinero (€v).' },
+                    { title: 'Entregables', text: 'Subes tus documentos comerciales desde 📤 Entregables para visado del CEO.' }
+                ]
             },
             OPERACIONES_IA: {
                 title: '📦 Operaciones y Uso Ético de IA',
                 mission: 'Gestionas las compras reales de material, la Hoja de Taller junto al Técnico, el goniómetro y la Bitácora de IA.',
-                tools: 'Registra cada consulta a IA en la Bitácora desde «Operaciones» y coordina el montaje en Taller.'
+                flows: [
+                    { title: 'Recepción en Taller', text: 'Cuando Finanzas aprueba una compra del Técnico, anotas el coste real (€ de tienda) y recepcionas para meterlo al inventario/BOM.' },
+                    { title: 'Hoja de Taller', text: 'Recibes la hoja del Técnico, documentas el montaje real y se la devuelves.' },
+                    { title: 'Bitácora IA', text: 'Registras cada uso de IA del equipo (con enlace Drive) para validación de LYE.' },
+                    { title: 'Goniómetro y Entregables', text: 'Coordinas mediciones con Técnico (Fase II) y envías tus entregables al CEO.' }
+                ]
             }
         };
 
@@ -6777,15 +6802,17 @@ const ui = {
                 </section>
 
                 <section class="cheat-box">
-                    <h2>3. Tus herramientas clave en la app</h2>
-                    <p>${this.escapeHTML(meta.tools)}</p>
+                    <h2>3. Tus flujos clave paso a paso (quién hace qué)</h2>
+                    <ul class="cheat-flows">
+                        ${(meta.flows || []).map(f => `<li><strong>${this.escapeHTML(f.title)}:</strong> ${this.escapeHTML(f.text)}</li>`).join('')}
+                    </ul>
                 </section>
 
                 <section class="cheat-box cheat-steps">
                     <h2>4. Tu rutina de 3 pasos en clase</h2>
                     <ol>
                         <li><strong>Mira arriba «🧭 Tu Siguiente Paso»:</strong> te indica el entregable o tarea más urgente de esta fase.</li>
-                        <li><strong>Abre «📤 Entregables»:</strong> haz una copia de la plantilla oficial, trabájala en Google Drive y envíala con permiso de lectura.</li>
+                        <li><strong>Abre «📤 Entregables»:</strong> haz una copia de la plantilla oficial, trabájala en Google Drive y envíala con permiso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
                         <li><strong>Usa «🚀 Mi Startup y Contratos»</strong> para seguir tus retos/medallas, y <strong>«⋯ Más»</strong> para leer <em>Órbita.</em> o votar en Asamblea.</li>
                     </ol>
                 </section>
@@ -6818,14 +6845,16 @@ const ui = {
   .cheat-kicker { font-family: monospace; font-size: 10px; font-weight: 800; color: #0369a1; letter-spacing: 1px; text-transform: uppercase; }
   .cheat-hdr h1 { margin: 2px 0 0 0; font-size: 19px; color: #020617; }
   .cheat-meta { font-size: 11px; text-align: right; color: #334155; line-height: 1.45; }
-  .cheat-box { margin-bottom: 10px; }
-  .cheat-box h2 { margin: 0 0 5px 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #0f172a; border-left: 3.5px solid #0284c7; padding-left: 7px; }
-  .cheat-box p { margin: 0; font-size: 12px; line-height: 1.45; color: #1e293b; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
-  th, td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; vertical-align: top; }
-  th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; color: #334155; }
-  .cheat-steps ol { margin: 4px 0 0 0; padding-left: 18px; font-size: 11.5px; line-height: 1.5; color: #1e293b; }
-  .cheat-steps li { margin-bottom: 4px; }
+  .cheat-box { margin-bottom: 8px; }
+  .cheat-box h2 { margin: 0 0 4px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: #0f172a; border-left: 3.5px solid #0284c7; padding-left: 7px; }
+  .cheat-box p { margin: 0; font-size: 11.5px; line-height: 1.4; color: #1e293b; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-top: 4px; }
+  th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-size: 9.5px; text-transform: uppercase; color: #334155; }
+  .cheat-flows { margin: 4px 0 0 0; padding-left: 16px; font-size: 11px; line-height: 1.4; color: #1e293b; }
+  .cheat-flows li { margin-bottom: 3px; }
+  .cheat-steps ol { margin: 4px 0 0 0; padding-left: 18px; font-size: 11px; line-height: 1.45; color: #1e293b; }
+  .cheat-steps li { margin-bottom: 3px; }
   .cheat-ftr { margin-top: 12px; padding-top: 6px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 9.5px; color: #64748b; }
   @media print {
     body { background: #fff; padding: 0; }
