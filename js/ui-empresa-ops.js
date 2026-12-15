@@ -193,7 +193,7 @@ Object.assign(ui, {
                     </div>
                     ${isOperario
                         ? ((!isB2B && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-rose-500/60 text-rose-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física B2C Bloqueada (Saldo ≤ 0 €v)</button>`
+                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-mars-magenta/60 text-red-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física B2C Bloqueada (Saldo ≤ 0 €v)</button>`
                             : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeJsArg(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">[ CONFIRMAR ${selCount}/${pendingItemsCount} PARTIDAS · ${selEurV.toFixed(2)} €v ]</button>`)
                         : `<div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 uppercase font-mono">🔒 Vista de Sólo Lectura: Registro de compra física reservado exclusivamente al Operario de Taller.</div>`
                     }`;
@@ -373,14 +373,14 @@ Object.assign(ui, {
             <div id="ops-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-l-4 border-l-purple-500 mb-6 w-full">
                 <div class="flex flex-col sm:flex-row justify-between items-start mb-2 gap-2">
                     <div>
-                        <span class="text-xs font-bold uppercase text-purple-400 bg-purple-950/40 border border-purple-500/40 px-2.5 py-1 tracking-wider">[PASO 3/4: VISADO CEO // FYQ 10%]</span>
+                        <span class="text-xs font-bold uppercase text-mars-pink-soft bg-mars-pink/15 border border-mars-pink/60 px-2.5 py-1 tracking-wider">[PASO 3/4: VISADO CEO // FYQ 10%]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
-                    <span class="text-xs font-mono font-bold text-purple-300 bg-purple-950/60 border border-purple-500 px-2.5 py-1 rounded">⏳ REMITIDO AL CEO</span>
+                    <span class="text-xs font-mono font-bold text-mars-pink-soft bg-mars-pink/15 border border-mars-pink/60 px-2.5 py-1 rounded">⏳ REMITIDO AL CEO</span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 2)}
                 <p class="text-xs text-slate-300 font-sans mb-2">Has validado el ensamble físico en taller. El entregable está pendiente de visado formal por el CEO hacia el profesor de FyQ.</p>
-                <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-purple-950/40 text-purple-300 border border-purple-500/30 rounded font-mono"><span>Ver Documento Drive ↗</span></a>
+                <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/60 rounded font-mono"><span>Ver Documento Drive ↗</span></a>
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'CEO_REVISION') {
@@ -697,11 +697,11 @@ Object.assign(ui, {
         }
 
         const bitacoraReturnHtml = (bitacoraStatus === 'CEO_REVISION' || bitacoraStatus === 'RETURNED_BY_CEO' || bitacoraStatus === 'RETURNED_BY_TEACHER') && bitacoraDoc ? `
-            <div class="mb-3 bg-rose-950/30 border border-rose-500/40 p-3 text-xs">
-                <p class="font-bold text-rose-300 uppercase mb-1">⚠️ Bitácora devuelta para subsanar:</p>
+            <div class="mb-3 bg-red-950/30 border border-mars-magenta/40 p-3 text-xs">
+                <p class="font-bold text-red-300 uppercase mb-1">⚠️ Bitácora devuelta para subsanar:</p>
                 <p class="text-slate-200">${this.escapeHTML(bitacoraDoc.returnReason || 'Revisar las observaciones antes de reenviar.')}</p>
                 ${(bitacoraDoc.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(bitacoraDoc.returnDriveUrl))) ? `
-                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bitacoraDoc.returnDriveUrl) : encodeURI(bitacoraDoc.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-slate-900 border border-rose-400/40 text-rose-200 hover:border-rose-300 rounded font-mono text-xs">
+                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bitacoraDoc.returnDriveUrl) : encodeURI(bitacoraDoc.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-magenta/40 text-red-300 hover:border-mars-magenta/60 rounded font-mono text-xs">
                         <span>📄 Ver Informe de Devolución ↗</span>
                     </a>
                 ` : ''}
@@ -757,15 +757,15 @@ Object.assign(ui, {
         </div>`;
 
         const invalidatedAiHtml = invalidatedPrompts.length > 0 ? `
-            <div class="bg-slate-950/90 border border-rose-500/50 p-4 rounded mb-6 text-xs space-y-2">
-                <span class="text-rose-300 font-bold uppercase font-mono block">🚫 Fichas Anuladas por el Profesorado (${invalidatedPrompts.length}) · Solo Lectura</span>
+            <div class="bg-slate-950/90 border border-mars-magenta/50 p-4 rounded mb-6 text-xs space-y-2">
+                <span class="text-red-300 font-bold uppercase font-mono block">🚫 Fichas Anuladas por el Profesorado (${invalidatedPrompts.length}) · Solo Lectura</span>
                 <p class="text-slate-300 font-sans">Estos registros fueron anulados por un docente: no computan para contratos ni medallas y no pueden editarse.</p>
                 <div class="space-y-1.5">
                     ${invalidatedPrompts.map(p => {
                         const invUrl = (p.bitacoraUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.bitacoraUrl)) ? p.bitacoraUrl : ((p.prompt && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(p.prompt)) ? p.prompt : '');
                         const safeInvUrl = invUrl && this.sanitizeDriveUrl ? this.sanitizeDriveUrl(invUrl) : '';
                         return `
-                        <div class="bg-black/60 border border-rose-500/30 p-2.5 rounded flex flex-wrap justify-between items-center gap-2">
+                        <div class="bg-black/60 border border-mars-magenta/30 p-2.5 rounded flex flex-wrap justify-between items-center gap-2">
                             <span class="text-slate-200 font-mono">${this.escapeHTML(fmtAiAuthor(p))} · ${this.escapeHTML(p.tool || 'IA')} (${this.escapeHTML(p.date || '')})</span>
                             ${safeInvUrl ? `<a href="${safeInvUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white rounded font-mono text-xs">Ver Enlace ↗</a>` : ''}
                         </div>`;
@@ -824,7 +824,7 @@ Object.assign(ui, {
                                 }
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
-                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(co.id || state.user.coId || '')}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-rose-950/60 border border-rose-500/50 text-rose-200 hover:bg-rose-500 hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(co.id || state.user.coId || '')}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -1107,14 +1107,14 @@ Object.assign(ui, {
             <div class="space-y-3 text-xs">
                 <p class="text-slate-200 leading-relaxed">Al anular esta ficha dejará de computar en contratos y medallas, y se enviará aviso con el motivo a <strong>Operaciones</strong> y <strong>CEO</strong>.</p>
                 <div>
-                    <label for="inv-ai-reason-select" class="text-[11px] font-bold uppercase text-rose-300 block mb-1">Motivo tipificado de anulación:</label>
-                    <select id="inv-ai-reason-select" class="min-h-[44px] w-full bg-black border border-rose-500/50 text-white text-xs p-2.5 rounded outline-none">
+                    <label for="inv-ai-reason-select" class="text-[11px] font-bold uppercase text-red-300 block mb-1">Motivo tipificado de anulación:</label>
+                    <select id="inv-ai-reason-select" class="min-h-[44px] w-full bg-black border border-mars-magenta/50 text-white text-xs p-2.5 rounded outline-none">
                         ${reasons.map(r => `<option value="${this.escapeAttr(r)}">${this.escapeHTML(r)}</option>`).join('')}
                     </select>
                 </div>
             </div>`;
             const actions = `
-                <button type="button" onclick="ui.confirmInvalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(promptId)}', ${phaseCtx ? `'${this.escapeJsArg(phaseCtx)}'` : 'null'})" class="min-h-[44px] px-4 py-2 bg-rose-600 text-white hover:bg-rose-500 text-xs font-black uppercase rounded">🚫 Sí, Anular Ficha</button>
+                <button type="button" onclick="ui.confirmInvalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(promptId)}', ${phaseCtx ? `'${this.escapeJsArg(phaseCtx)}'` : 'null'})" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white hover:bg-mars-magenta text-xs font-black uppercase rounded">🚫 Sí, Anular Ficha</button>
             `;
             return this.showModal('🚫 Anular Ficha de Bitácora IA', body, actions);
         }

@@ -48,7 +48,7 @@ Object.assign(ui, {
                             const st = String(req.status || 'RESUELTO').toUpperCase();
                             const stCls = (st === 'APROBADO' || st === 'APROBADA')
                                 ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50'
-                                : 'bg-rose-950/70 text-rose-300 border-rose-500/50';
+                                : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
                             const safeHref = req.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(req.driveUrl) : encodeURI(String(req.driveUrl)).replace(/"/g, '&quot;')) : '';
                             return `
                             <tr class="border-b border-slate-800/70 hover:bg-slate-900/50">
@@ -154,7 +154,7 @@ Object.assign(ui, {
                                 <label for="approve-aux-pin-${this.escapeHTML(cid)}" class="text-xs text-slate-300 uppercase font-bold">PIN:</label>
                                 <input type="text" id="approve-aux-pin-${this.escapeHTML(cid)}" maxlength="4" value="${this.escapeHTML(req.pin || '5555')}" class="min-h-[44px] w-20 bg-black border border-mars-cyan text-center text-mars-green font-mono font-bold text-base sm:text-xs p-1.5 outline-none">
                                 <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Activar</button>
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
+                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -169,10 +169,10 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 mb-6 border-t-4 border-t-blue-500">
                 <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-blue-400 text-xs sm:text-sm uppercase tracking-widest">🛠️ Material Especial I+D · DOC_13</h3>
+                        <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest">🛠️ Material Especial I+D · DOC_13</h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Tasación y validación directa de componentes fuera de catálogo.</p>
                     </div>
-                    <span class="bg-blue-500/20 border border-blue-400 text-blue-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
+                    <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
                 </div>
                 ${pendingCustomList.length > 0 ? `<div class="space-y-3">
                     ${pendingCustomList.map(p => {
@@ -192,7 +192,7 @@ Object.assign(ui, {
                                 <input type="text" id="val-name-${this.escapeHTML(p.id)}" aria-label="Nombre oficial en catálogo" class="min-h-[44px] w-40 sm:w-48 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs" placeholder="Nombre en Catálogo" value="${this.escapeAttr(p.name || 'Pieza Especial')}">
                                 <input type="number" id="val-price-${this.escapeHTML(p.id)}" aria-label="Precio €v" class="min-h-[44px] w-20 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs" placeholder="€v" min="1" step="0.5">
                                 <button onclick="ui.teacherValidate('${this.escapeJsArg(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
-                                <button onclick="ui.modalDenySpecialItem('${this.escapeJsArg(p.id)}')" class="min-h-[44px] text-rose-200 font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
+                                <button onclick="ui.modalDenySpecialItem('${this.escapeJsArg(p.id)}')" class="min-h-[44px] text-red-300 font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -296,7 +296,7 @@ Object.assign(ui, {
                             <input type="text" id="coord-new-co-name-${cid}" placeholder="Escribe el nombre oficial aprobado..." value="${this.escapeHTML(req.proposedName !== 'Propuesta en Documento Drive' ? req.proposedName : '')}" class="w-full min-h-[44px] bg-black border border-mars-green/50 p-2 text-base sm:text-xs text-white font-orbitron uppercase outline-none focus:border-mars-green mb-3">
                             <div class="flex gap-2">
                                 <button onclick="ui.resolveNameChangeRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Nombre</button>
-                                <button onclick="ui.modalDenyNameChange('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
+                                <button onclick="ui.modalDenyNameChange('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -317,7 +317,7 @@ Object.assign(ui, {
                                     const co = state.data.companies[cid];
                                     const req = co.nameChangeRequest || {};
                                     const st = String(req.status || '').toUpperCase();
-                                    const stCls = (st === 'APROBADO' || st === 'APROBADA') ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-rose-950/70 text-rose-300 border-rose-500/50';
+                                    const stCls = (st === 'APROBADO' || st === 'APROBADA') ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
                                     const safeHref = req.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(req.driveUrl) : encodeURI(String(req.driveUrl)).replace(/"/g, '&quot;')) : '';
                                     return `<tr class="border-b border-slate-800/70">
                                         <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
@@ -365,7 +365,7 @@ Object.assign(ui, {
                         <h3 class="font-orbitron text-mars-magenta text-xs sm:text-sm uppercase tracking-widest">🛡️ Aduana de Identidad Corporativa (Logos y Eslóganes · DOC_11)</h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Auditoría previa, directorio completo de logos/eslóganes y registro oficial.</p>
                     </div>
-                    <span class="bg-mars-magenta/10 border border-mars-magenta text-rose-200 px-3 py-1 text-xs font-black uppercase">${pendingBrands.length} Pendiente(s)</span>
+                    <span class="bg-mars-magenta/10 border border-mars-magenta text-red-300 px-3 py-1 text-xs font-black uppercase">${pendingBrands.length} Pendiente(s)</span>
                 </div>
                 ${pendingBrands.length > 0 ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     ${pendingBrands.map(cid => {
@@ -404,7 +404,7 @@ Object.assign(ui, {
                             <div class="flex flex-wrap gap-2 mt-2">
                                 <button onclick="ui.resolveBrandApproval('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
                                 <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Subir Logo a CDMON</button>
-                                <button onclick="ui.promptDenyBrand('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
+                                <button onclick="ui.promptDenyBrand('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -413,7 +413,7 @@ Object.assign(ui, {
                 <details class="border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-magenta select-none flex-wrap">
                         <span>📂 Directorio e Histórico de Identidad Corporativa (${brandDirEntries.length}) · ✅ ${cntApproved} aprob. · 🟡 ${cntPendingCeo} esp. CEO · ❌ ${cntRejected} rech. · ⚪ ${cntNone} sin enviar</span>
-                        <span class="text-rose-200 shrink-0">▼ Ver directorio</span>
+                        <span class="text-red-300 shrink-0">▼ Ver directorio</span>
                     </summary>
                     <div class="overflow-x-auto max-h-80 overflow-y-auto border-t border-slate-800">
                         <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
@@ -431,8 +431,8 @@ Object.assign(ui, {
                                     const badgeMap = {
                                         PENDIENTE: '<span class="px-2 py-0.5 border rounded bg-amber-950/80 text-amber-300 border-amber-500/50">⏳ Pend. Coord.</span>',
                                         PENDIENTE_CEO: '<span class="px-2 py-0.5 border rounded bg-yellow-950/70 text-yellow-300 border-yellow-500/40">🟡 Esperando CEO</span>',
-                                        DEVUELTO_CEO: '<span class="px-2 py-0.5 border rounded bg-orange-950/80 text-orange-300 border-orange-500/50">↩️ Devuelto por CEO</span>',
-                                        RECHAZADO: '<span class="px-2 py-0.5 border rounded bg-rose-950/80 text-rose-300 border-rose-500/50">❌ Rechazado</span>',
+                                        DEVUELTO_CEO: '<span class="px-2 py-0.5 border rounded bg-amber-950/60 text-amber-300 border-amber-500/50">↩️ Devuelto por CEO</span>',
+                                        RECHAZADO: '<span class="px-2 py-0.5 border rounded bg-red-950/80 text-red-300 border-mars-magenta/50">❌ Rechazado</span>',
                                         APROBADO: '<span class="px-2 py-0.5 border rounded bg-emerald-950/80 text-emerald-300 border-emerald-500/50">✅ Aprobado</span>',
                                         SIN_PROPUESTA: '<span class="px-2 py-0.5 border rounded bg-slate-900 text-slate-400 border-slate-700">⚪ Sin propuesta</span>'
                                     };
@@ -507,7 +507,7 @@ Object.assign(ui, {
                             <span class="text-mars-green font-mono font-black text-base">${Number(c.price).toFixed(2)} €v</span>
                             <div class="flex gap-2">
                                 <button onclick="ui.resolveB2BContract('${this.escapeJsArg(c.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar</button>
-                                <button onclick="ui.modalDenyB2B('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar</button>
+                                <button onclick="ui.modalDenyB2B('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar</button>
                             </div>
                         </div>
                     </div>`).join('') || '<p class="text-slate-300 text-xs italic">No hay contratos B2B retenidos en la Aduana en este momento.</p>'}
@@ -528,7 +528,7 @@ Object.assign(ui, {
                                     const st = String(c.status || '').toUpperCase();
                                     const stCls = (st === 'APROBADO' || st === 'CONTRATO_VALIDADO')
                                         ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50'
-                                        : 'bg-rose-950/70 text-rose-300 border-rose-500/50';
+                                        : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
                                     const sUrl = c.driveUrl || (state.data.b2bMarket || []).find(o => o && o.id === c.offerId)?.driveUrl || '';
                                     const bSafe = c.buyerDriveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(c.buyerDriveUrl) : encodeURI(c.buyerDriveUrl).replace(/"/g, '&quot;')) : '';
                                     const sSafe = sUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(sUrl) : encodeURI(sUrl).replace(/"/g, '&quot;')) : '';
@@ -561,7 +561,7 @@ Object.assign(ui, {
     },
 
     renderAdminFinance() {
-        if (!this.checkCoordinatorAccess()) return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+        if (!this.checkCoordinatorAccess()) return '<div class="p-4 text-xs text-red-300">Acceso restringido a Coordinación.</div>';
         const activeFilter = this.currentClassFilter || 'ALL';
         const isCoord = true;
         const canSponsor = state.data.config.teachers[state.user.role]?.canSponsor === true;
@@ -671,7 +671,7 @@ Object.assign(ui, {
 
                                     const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(c) : { isTeacherBottleneck: false };
                                     const bottleneckBadge = phaseClock.isTeacherBottleneck
-                                        ? `<span class="bg-orange-950/90 text-orange-300 border border-orange-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Cuello de botella Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
+                                        ? `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Cuello de botella Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
                                         : '';
 
                                     return `
@@ -1336,7 +1336,7 @@ Object.assign(ui, {
         const phaseOptions = [
             { id: 'I', title: 'Fase I: Constitución, Misión y Especificaciones Preliminares', color: 'border-mars-cyan' },
             { id: 'II', title: 'Fase II: Modelo de Negocio, Matemáticas y Prototipado', color: 'border-mars-yellow' },
-            { id: 'III', title: 'Fase III: Dossier de Inversores y Modelo Matemático Final', color: 'border-purple-500' },
+            { id: 'III', title: 'Fase III: Dossier de Inversores y Modelo Matemático Final', color: 'border-mars-pink/60' },
             { id: 'IV', title: 'Fase IV: Reporte Técnico, Taller, Marca Final y Cierre Contable', color: 'border-mars-green' }
         ];
 
@@ -1403,7 +1403,7 @@ Object.assign(ui, {
         const colorMap = {
             'I': 'border-mars-cyan',
             'II': 'border-mars-yellow',
-            'III': 'border-purple-500',
+            'III': 'border-mars-pink/60',
             'IV': 'border-mars-green',
             'V': 'border-amber-400'
         };
@@ -1440,7 +1440,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.batchSetPhaseState('${p.id}', true)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-green text-black font-black uppercase text-xs hover:bg-white transition-colors whitespace-nowrap shrink-0">
                             🔓 Abrir Fase
                         </button>
-                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', false)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-magenta/20 border border-mars-magenta text-rose-200 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors whitespace-nowrap shrink-0">
+                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', false)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors whitespace-nowrap shrink-0">
                             🔒 Bloquear Fase
                         </button>
                     </div>
@@ -1459,7 +1459,7 @@ Object.assign(ui, {
                         <div class="bg-black/60 border border-slate-800 p-2.5 text-xs rounded">
                             <div class="flex justify-between items-center gap-2 mb-1">
                                 <span class="font-bold text-slate-200 truncate min-w-0" title="${this.escapeHTML(d.name)}">${this.escapeHTML(d.name)}</span>
-                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold shrink-0 whitespace-nowrap ${isOpen ? 'bg-emerald-950 text-emerald-400 border border-emerald-500' : 'bg-rose-950 text-rose-400 border border-rose-500'}">${isOpen ? 'ABIERTO' : 'BLOQUEADO'}</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold shrink-0 whitespace-nowrap ${isOpen ? 'bg-emerald-950 text-emerald-400 border border-emerald-500' : 'bg-red-950/70 text-red-300 border border-mars-magenta/60'}">${isOpen ? 'ABIERTO' : 'BLOQUEADO'}</span>
                             </div>
                             <div class="flex justify-between text-[10px] text-slate-400 font-mono">
                                 <span>${this.escapeHTML(subjUpper)}</span>
@@ -1687,7 +1687,7 @@ Object.assign(ui, {
 
     renderAdminContractWindowsTab() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
-            return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+            return '<div class="p-4 text-xs text-red-300">Acceso restringido a Coordinación.</div>';
         }
         return `
         <div class="space-y-6">
@@ -1701,7 +1701,7 @@ Object.assign(ui, {
 
     renderAdminGamificationTab() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
-            return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+            return '<div class="p-4 text-xs text-red-300">Acceso restringido a Coordinación.</div>';
         }
         const subTab = ['league', 'medals', 'dividends', 'contest'].includes(this.adminGamifSubTab) ? this.adminGamifSubTab : 'league';
         const subNavHtml = `
@@ -1920,7 +1920,7 @@ Object.assign(ui, {
                         <div class="bg-slate-950/80 border border-slate-800 rounded p-3 space-y-2">
                             <div class="flex items-center justify-between gap-1">
                                 <span class="font-mono text-[10px] font-bold text-amber-300">${this.escapeHTML(ex.code)}</span>
-                                ${ex.stealable ? '<span class="px-1.5 py-0.5 text-[9px] font-mono bg-rose-950/70 border border-rose-500/40 text-rose-200 rounded uppercase">Robable</span>' : ''}
+                                ${ex.stealable ? '<span class="px-1.5 py-0.5 text-[9px] font-mono bg-red-950/70 border border-mars-magenta/40 text-red-300 rounded uppercase">Robable</span>' : ''}
                             </div>
                             <div class="text-xs font-bold text-white leading-snug">${this.escapeHTML(ex.name)}</div>
                             ${holders.length > 0 ? holders.map(h => `
@@ -1979,7 +1979,7 @@ Object.assign(ui, {
                                 <td class="p-2.5 text-center font-mono text-slate-200">${r.rolCnt}</td>
                                 <td class="p-2.5 text-center font-mono text-slate-200">${r.glbCnt}</td>
                                 <td class="p-2.5 text-center font-mono ${r.excCnt > 0 ? 'text-amber-300 font-bold' : 'text-slate-500'}">${r.excCnt}</td>
-                                <td class="p-2.5 text-center font-mono ${r.secCnt > 0 ? 'text-fuchsia-300 font-bold' : 'text-slate-500'}">${r.secCnt}</td>
+                                <td class="p-2.5 text-center font-mono ${r.secCnt > 0 ? 'text-mars-pink-soft font-bold' : 'text-slate-500'}">${r.secCnt}</td>
                                 <td class="p-2.5 text-right whitespace-nowrap">
                                     <button type="button" onclick="event.stopPropagation(); ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)"
                                         class="min-h-[44px] px-3 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors">
@@ -2028,9 +2028,9 @@ Object.assign(ui, {
                     <div class="text-[10px] font-mono text-slate-400 uppercase">Suma Bruta</div>
                     <div class="text-lg font-orbitron font-black text-white">${Number(bd.rawIge || 0).toFixed(1)}</div>
                 </div>
-                <div class="bg-slate-950 border border-rose-900/50 rounded p-2.5">
-                    <div class="text-[10px] font-mono text-rose-300 uppercase">Penalizaciones</div>
-                    <div class="text-lg font-orbitron font-black text-rose-400">-${Number(pen.totalPts || 0).toFixed(1)}</div>
+                <div class="bg-slate-950 border border-mars-magenta/50 rounded p-2.5">
+                    <div class="text-[10px] font-mono text-red-300 uppercase">Penalizaciones</div>
+                    <div class="text-lg font-orbitron font-black text-red-300">-${Number(pen.totalPts || 0).toFixed(1)}</div>
                 </div>
                 <div class="bg-emerald-950/30 border border-emerald-500/50 rounded p-2.5">
                     <div class="text-[10px] font-mono text-emerald-300 uppercase">IGE Final</div>
@@ -2088,7 +2088,7 @@ Object.assign(ui, {
                                 <div class="text-slate-200 bg-slate-950/70 rounded p-2">
                                     Base <strong>${Number(b.base || 30)}</strong>
                                     + Operativo <strong class="text-mars-cyan">+${Number(b.opPts || 0).toFixed(1)}</strong> (75%)
-                                    + Académico <strong class="text-indigo-300">${this.escapeHTML(acadText)}</strong>
+                                    + Académico <strong class="text-mars-pink-soft">${this.escapeHTML(acadText)}</strong>
                                     + Medallas <strong class="text-amber-300">+${Number(b.medalPts || 0)}</strong> (${Number(b.medalsCount || 0)}×3)
                                     = <strong class="${barColorClass(val)}">${val}</strong>${b.capped ? ' <span class="text-amber-400">(tope 99)</span>' : ''}
                                 </div>
@@ -2110,14 +2110,14 @@ Object.assign(ui, {
             </div>
             ` : ''}
 
-            <div class="bg-slate-950/80 border border-rose-900/40 rounded p-3 space-y-1.5">
+            <div class="bg-slate-950/80 border border-mars-magenta/40 rounded p-3 space-y-1.5">
                 <div class="flex justify-between items-center">
-                    <span class="font-bold text-rose-300 uppercase">⚖️ Penalizaciones (tope -${Number(pen.capPts || 15)} pts)</span>
-                    <span class="font-mono text-rose-300">${pen.sanctionsCount || 0} sanción(es) · ${pen.failedContractsCount || 0} contrato(s) incumplido(s)</span>
+                    <span class="font-bold text-red-300 uppercase">⚖️ Penalizaciones (tope -${Number(pen.capPts || 15)} pts)</span>
+                    <span class="font-mono text-red-300">${pen.sanctionsCount || 0} sanción(es) · ${pen.failedContractsCount || 0} contrato(s) incumplido(s)</span>
                 </div>
                 ${(pen.items && pen.items.length > 0) ? `
                     <ul class="space-y-1 text-[11px] font-mono text-slate-300">
-                        ${pen.items.map(it => `<li class="flex justify-between gap-2"><span>• ${this.escapeHTML(it.label)} (${Number(it.amount || 0).toFixed(0)} €v)</span><span class="text-rose-400 font-bold">-${Number(it.pts || 0).toFixed(1)} pts</span></li>`).join('')}
+                        ${pen.items.map(it => `<li class="flex justify-between gap-2"><span>• ${this.escapeHTML(it.label)} (${Number(it.amount || 0).toFixed(0)} €v)</span><span class="text-red-300 font-bold">-${Number(it.pts || 0).toFixed(1)} pts</span></li>`).join('')}
                     </ul>
                 ` : `<div class="text-[11px] font-mono text-emerald-400">Sin sanciones ni contratos incumplidos activos.</div>`}
             </div>
@@ -2151,7 +2151,7 @@ Object.assign(ui, {
             ? gamification.getActiveAchievementsDef(state.data.config, testCo, 'sandbox_master', true).length
             : 32;
         const modes = [
-            { id: 'off', label: '🔴 Apagado', activeCls: 'bg-rose-950 border-rose-500 text-rose-200 font-black' },
+            { id: 'off', label: '🔴 Apagado', activeCls: 'bg-red-950/70 border-mars-magenta/60 text-red-300 font-black' },
             { id: 'test', label: '🧪 Solo TEST', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
             { id: 'all', label: '🟢 Activo (A–F)', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' }
         ];
@@ -2684,7 +2684,7 @@ Object.assign(ui, {
                         <div class="flex items-center gap-1.5 flex-wrap">
                             ${guideVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/15 text-mars-green border border-mars-green/50 rounded">📄 Plantilla Activa</span>` : `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin plantilla</span>`}
                             ${structRubric ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/80 text-mars-cyan border border-mars-cyan/60 rounded">📊 Rúbrica CSV activa (v${Number(structRubric.version || 1)})</span>` : (critInfo ? `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin rúbrica CSV</span>` : '')}
-                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-950/70 text-indigo-300 border border-indigo-400/50 rounded">📋 Drive</span>` : ''}
+                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/50 rounded">📋 Drive</span>` : ''}
                             <span class="text-[10px] text-slate-400 font-mono uppercase">${this.escapeHTML(d.key)}</span>
                         </div>
                     </div>
@@ -2703,14 +2703,14 @@ Object.assign(ui, {
                     <input type="url" id="sched-guide-${this.escapeHTML(d.key)}" value="${this.escapeAttr(guideVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-guide-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-green font-mono outline-none focus:border-mars-green disabled:opacity-50">
                 </div>
                 <div class="space-y-1">
-                    <label for="sched-rubric-${this.escapeHTML(d.key)}" class="text-[10px] text-indigo-300 uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
-                    <input type="url" id="sched-rubric-${this.escapeHTML(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-indigo-300 font-mono outline-none focus:border-indigo-400 disabled:opacity-50">
+                    <label for="sched-rubric-${this.escapeHTML(d.key)}" class="text-[10px] text-mars-pink-soft uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
+                    <input type="url" id="sched-rubric-${this.escapeHTML(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-pink-soft font-mono outline-none focus:border-mars-pink/60 disabled:opacity-50">
                 </div>
                 ${(critInfo && canEdit) ? `
                 <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
                     <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan block">📊 Rúbrica Interactiva CSV (Prioritaria)</span>
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-indigo-950/70 hover:bg-indigo-400 hover:text-black border border-indigo-400/60 text-indigo-200 text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
+                        <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink hover:text-black border border-mars-pink/60 text-mars-pink-soft text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
                         <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
                         <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors" title="Descargar Plantilla CSV">📥 Plantilla</button>
                     </div>
@@ -2734,7 +2734,7 @@ Object.assign(ui, {
                     ` : ''}
                     ${rubricTestHref ? `
                     <div class="flex items-center gap-2">
-                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rubricTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-indigo-950/50 hover:bg-indigo-900/60 border border-indigo-400/60 text-indigo-200 font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rubricTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
                             <span>📋 Ver Rúbrica ↗</span>
                         </a>
                         ${canEdit ? `
@@ -3206,7 +3206,7 @@ Object.assign(ui, {
             const leqCount = allPositiveSorted.filter(v => v <= val).length;
             percentile = Math.round((leqCount / allPositiveSorted.length) * 100);
         }
-        let cls = 'text-orange-400 bg-orange-950/40';
+        let cls = 'text-amber-300 bg-amber-950/60';
         let tierLabel = '< 25% del máx. (Bajo)';
         if (pctOfMax >= 75) {
             cls = 'text-mars-green bg-emerald-950/40';
@@ -3836,7 +3836,7 @@ Object.assign(ui, {
                     <span class="px-2 py-0.5 bg-emerald-950/50 text-mars-green border border-mars-green/40 font-bold">75–100% del máx. (Alto)</span>
                     <span class="px-2 py-0.5 bg-cyan-950/40 text-mars-cyan border border-mars-cyan/40 font-bold">50–74% (Medio-alto)</span>
                     <span class="px-2 py-0.5 bg-amber-950/40 text-mars-yellow border border-mars-yellow/40 font-bold">25–49% (Medio-bajo)</span>
-                    <span class="px-2 py-0.5 bg-orange-950/40 text-orange-400 border border-orange-400/40 font-bold">1–24% (Bajo)</span>
+                    <span class="px-2 py-0.5 bg-amber-950/60 text-amber-300 border border-amber-500/40 font-bold">1–24% (Bajo)</span>
                     <span class="px-2 py-0.5 bg-mars-magenta/10 text-mars-magenta border border-mars-magenta/40 font-bold">0 (Sin accesos)</span>
                 </div>
                 <div class="overflow-x-auto max-h-[420px] overflow-y-auto w-full border border-slate-800/80">
@@ -4053,8 +4053,8 @@ Object.assign(ui, {
         const pendingCustomTopBlockHtml = pendingCustomList.length > 0 ? `
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-blue-500 mb-6 shadow-[0_0_15px_rgba(59,130,246,0.18)]">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
-                <h3 class="font-orbitron text-blue-400 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
-                <span class="bg-blue-500/20 border border-blue-400 text-blue-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
+                <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
+                <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
             </div>
             <div class="space-y-3">
                 ${pendingCustomItemsHtml}
@@ -4062,9 +4062,9 @@ Object.assign(ui, {
             ${this._renderSpecialItemsHistoryDetails('ALL')}
         </div>` : `
         <details class="terminal-border bg-mars-card/80 border border-slate-800 mb-6 rounded">
-            <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-blue-400 select-none">
+            <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-cyan-300 select-none">
                 <span>🛠️ Solicitudes de Material Externo / I+D (0 pendientes)</span>
-                <span class="text-blue-400 shrink-0">▼ Ver</span>
+                <span class="text-cyan-300 shrink-0">▼ Ver</span>
             </summary>
             <div class="p-4 pt-1 border-t border-slate-800/80">
                 <p class="text-slate-300 text-xs italic">Nada pendiente.</p>
@@ -5636,7 +5636,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-rose-950/70 border border-rose-500/60 text-rose-200 px-4 py-2 text-xs font-bold uppercase hover:bg-rose-600 hover:text-white transition-all">🗑️ Retirar Patrocinio</button>` : ''}
+            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-950/70 border border-mars-magenta/60 text-red-300 px-4 py-2 text-xs font-bold uppercase hover:bg-mars-magenta hover:text-white transition-all">🗑️ Retirar Patrocinio</button>` : ''}
             <button type="button" onclick="ui.confirmAssignSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Conceder Patrocinio</button>
         `;
         this.showModal(`Asignar Patrocinio: ${this.escapeHTML(co.name)}`, html, actions);
@@ -6094,7 +6094,7 @@ Object.assign(ui, {
     },
 
     renderAdminSanctions() {
-        if (!this.checkCoordinatorAccess()) return '<div class="p-4 text-xs text-rose-400">Acceso restringido a Coordinación.</div>';
+        if (!this.checkCoordinatorAccess()) return '<div class="p-4 text-xs text-red-300">Acceso restringido a Coordinación.</div>';
         const activeCls = this.currentClassFilter || 'ALL';
         const statusFilter = this.adminSanctionsFilter || 'ALL';
         const companies = Object.entries(state.data.companies || {}).filter(([, co]) => {
@@ -6160,13 +6160,13 @@ Object.assign(ui, {
                     ${withdrawalRequests.map(({ cid, co, s }) => `
                         <div class="bg-black/60 border border-amber-500/40 p-3 rounded flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-mono">
                             <div class="space-y-1">
-                                <div class="text-white font-bold">🚀 ${this.escapeHTML(co.name)} (Clase ${this.escapeHTML(co.classGroup || 'A')}) · <span class="text-rose-300">${Number(s.amount || 0)} €v</span>${Number(s.gradePenalty || 0) < 0 ? ` · <span class="text-rose-300">${Number(s.gradePenalty).toFixed(2).replace('.', ',')} pt (${this.escapeHTML(s.subject || '')})</span>` : ''}</div>
+                                <div class="text-white font-bold">🚀 ${this.escapeHTML(co.name)} (Clase ${this.escapeHTML(co.classGroup || 'A')}) · <span class="text-red-300">${Number(s.amount || 0)} €v</span>${Number(s.gradePenalty || 0) < 0 ? ` · <span class="text-red-300">${Number(s.gradePenalty).toFixed(2).replace('.', ',')} pt (${this.escapeHTML(s.subject || '')})</span>` : ''}</div>
                                 <div class="text-slate-400">Sanción original: ${this.escapeHTML(s.article || '')} — ${this.escapeHTML(s.reason || '')}</div>
                                 <div class="text-amber-200">Solicita <strong class="text-white">${this.escapeHTML(s.withdrawalRequest?.requestedBy || 'DOCENTE')}</strong>: "${this.escapeHTML(s.withdrawalRequest?.reason || '')}"</div>
                             </div>
                             <div class="flex flex-wrap gap-2 shrink-0">
                                 <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
-                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-rose-900">❌ Mantener</button>
+                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-red-950/70">❌ Mantener</button>
                             </div>
                         </div>
                     `).join('')}
@@ -6179,7 +6179,7 @@ Object.assign(ui, {
             { id: 'WITHDRAWAL', label: `Solicitudes (${withdrawalRequests.length})` },
             { id: 'REVOKED', label: 'Retiradas' }
         ].map(f => `
-            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-rose-500 text-white border-rose-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
+            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-mars-magenta text-white border-mars-magenta/60' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
         `).join('');
 
         const tableRowsHtml = allRows.map(row => {
@@ -6190,14 +6190,14 @@ Object.assign(ui, {
                     ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">RETIRADA</span>`
                     : (hasPendingReq
                         ? `<span class="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/60">SOLICITUD</span>`
-                        : `<span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/60">ACTIVA</span>`);
+                        : `<span class="px-2 py-0.5 rounded bg-red-950/80 text-red-300 border border-mars-magenta/60">ACTIVA</span>`);
                 return `
                     <tr class="border-b border-slate-800/80 ${isRevoked ? 'opacity-60' : 'hover:bg-slate-900/50'}">
                         <td class="p-2.5 sticky left-0 bg-slate-950/95 z-10"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
                         <td class="p-2.5 text-slate-300 whitespace-nowrap">${this.escapeHTML(s.date || '')}</td>
-                        <td class="p-2.5"><div class="text-rose-300 font-bold">${this.escapeHTML(s.agency || 'AEE')}</div><div class="text-[11px] text-slate-400">${this.escapeHTML(s.article || '')}</div></td>
+                        <td class="p-2.5"><div class="text-red-300 font-bold">${this.escapeHTML(s.agency || 'AEE')}</div><div class="text-[11px] text-slate-400">${this.escapeHTML(s.article || '')}</div></td>
                         <td class="p-2.5 text-slate-200 max-w-xs break-words">${this.escapeHTML(s.reason || '')}${s.subject ? `<div class="text-[10px] text-amber-300 mt-0.5">📝 ${this.escapeHTML(s.subject)} · ${this.escapeHTML(s.critName || s.critId || '')}</div>` : ''}</td>
-                        <td class="p-2.5 font-mono font-bold whitespace-nowrap"><span class="text-rose-400">${Number(s.amount || 0)} €v</span>${penPts < 0 ? `<div class="text-[11px] text-amber-300">${penPts.toFixed(2).replace('.', ',')} pt</div>` : ''}</td>
+                        <td class="p-2.5 font-mono font-bold whitespace-nowrap"><span class="text-red-300">${Number(s.amount || 0)} €v</span>${penPts < 0 ? `<div class="text-[11px] text-amber-300">${penPts.toFixed(2).replace('.', ',')} pt</div>` : ''}</td>
                         <td class="p-2.5 text-[10px] font-mono">${statusBadge}</td>
                         <td class="p-2.5 text-right whitespace-nowrap">
                             ${!isRevoked ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Retirar</button>` : `<span class="text-[10px] text-slate-400">${this.escapeHTML(s.revokedBy || 'COORD')}</span>`}
@@ -6211,8 +6211,8 @@ Object.assign(ui, {
                     <td class="p-2.5 text-slate-300 whitespace-nowrap">${this.escapeHTML(tx.date || '')}</td>
                     <td class="p-2.5"><div class="text-amber-300 font-bold">CONTRATO</div><div class="text-[11px] text-slate-400">Penalización comercial</div></td>
                     <td class="p-2.5 text-slate-200 max-w-xs break-words">${this.escapeHTML(tx.concept || '')}</td>
-                    <td class="p-2.5 font-mono font-bold text-rose-400 whitespace-nowrap">${Number(tx.delta || 0).toFixed(2)} €v</td>
-                    <td class="p-2.5 text-[10px] font-mono">${isRevoked ? '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">ANULADA</span>' : '<span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/60">ACTIVA</span>'}</td>
+                    <td class="p-2.5 font-mono font-bold text-red-300 whitespace-nowrap">${Number(tx.delta || 0).toFixed(2)} €v</td>
+                    <td class="p-2.5 text-[10px] font-mono">${isRevoked ? '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">ANULADA</span>' : '<span class="px-2 py-0.5 rounded bg-red-950/80 text-red-300 border border-mars-magenta/60">ACTIVA</span>'}</td>
                     <td class="p-2.5 text-right whitespace-nowrap">
                         ${!isRevoked && txId ? `<button type="button" onclick="ui.confirmRevokeContractPenalty('${this.escapeJsArg(cid)}', '${this.escapeJsArg(txId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[11px] font-bold uppercase">↩️ Anular</button>` : ''}
                     </td>
@@ -6228,19 +6228,19 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-4 sm:p-5 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-mars-border pb-3">
                     <div>
-                        <h2 class="font-orbitron text-base sm:text-lg font-black text-rose-300 uppercase">⚖️ Registro Central de Sanciones</h2>
+                        <h2 class="font-orbitron text-base sm:text-lg font-black text-red-300 uppercase">⚖️ Registro Central de Sanciones</h2>
                         <p class="text-xs text-slate-300">Expedientes AEE, sanciones de evaluación y penalizaciones de contratos (solo Coordinación puede retirarlas).</p>
                     </div>
                     <div class="flex flex-wrap gap-1.5">${filterPills}</div>
                 </div>
-                <div class="bg-slate-950/80 border border-rose-500/40 p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                    <span class="text-xs font-mono text-rose-200 uppercase font-bold">⚡ Emitir sanción directa:</span>
+                <div class="bg-slate-950/80 border border-mars-magenta/40 p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                    <span class="text-xs font-mono text-red-300 uppercase font-bold">⚡ Emitir sanción directa:</span>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 sm:max-w-lg justify-end">
-                        <select id="sanction-quick-co" aria-label="Seleccionar empresa para sanción" class="min-h-[44px] bg-black border border-rose-500/60 text-white text-base sm:text-xs px-2.5 py-1.5 font-mono flex-1">
+                        <select id="sanction-quick-co" aria-label="Seleccionar empresa para sanción" class="min-h-[44px] bg-black border border-mars-magenta/60 text-white text-base sm:text-xs px-2.5 py-1.5 font-mono flex-1">
                             <option value="">Selecciona una startup...</option>
                             ${sanctionCompanyOpts}
                         </select>
-                        <button type="button" onclick="const sel=document.getElementById('sanction-quick-co'); if(sel && sel.value) ui.modalAEEFine(sel.value); else ui.notify('Selecciona primero una empresa.', 'warning');" class="min-h-[44px] px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-black uppercase text-xs transition-colors shrink-0">+ Nuevo Expediente Sancionador</button>
+                        <button type="button" onclick="const sel=document.getElementById('sanction-quick-co'); if(sel && sel.value) ui.modalAEEFine(sel.value); else ui.notify('Selecciona primero una empresa.', 'warning');" class="min-h-[44px] px-3.5 py-2 bg-mars-magenta hover:bg-mars-magenta text-white font-black uppercase text-xs transition-colors shrink-0">+ Nuevo Expediente Sancionador</button>
                     </div>
                 </div>
                 ${requestsHtml}
@@ -6305,18 +6305,18 @@ Object.assign(ui, {
                 name: 'OPERACIONES & IA // COO',
                 dept: 'CADENA DE SUMINISTRO & TELEMETRÍA I.A.',
                 badge: 'LOGÍSTICA & ALGORITMOS',
-                color: 'text-blue-400',
-                border: 'border-blue-400',
-                bgBadge: 'bg-blue-400/20',
+                color: 'text-cyan-300',
+                border: 'border-slate-700',
+                bgBadge: 'bg-mars-cyan/20',
                 hex: '#60a5fa'
             },
             'AUXILIAR': {
                 name: 'OBSERVADOR // AUXILIAR',
                 dept: 'SOPORTE OPERATIVO MULTIDISCIPLINAR',
                 badge: 'CONTROL DE CALIDAD',
-                color: 'text-purple-400',
-                border: 'border-purple-400',
-                bgBadge: 'bg-purple-400/20',
+                color: 'text-mars-pink-soft',
+                border: 'border-mars-pink/60',
+                bgBadge: 'bg-mars-pink/20',
                 hex: '#c084fc'
             }
         };
@@ -7604,7 +7604,7 @@ Object.assign(ui, {
                     <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'phase-ann-img-data', 'phase-ann-img-preview', 'phase-ann-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-black border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
                     <div class="flex gap-2">
                         <input type="url" id="phase-ann-img-url" value="${this.escapeAttr(draft.imageUrl && !String(draft.imageUrl).startsWith('data:') ? draft.imageUrl : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'phase-ann-img-preview')" placeholder="https://... o /api/media/..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
-                        ${curImg ? `<button type="button" onclick="ui.clearPhaseAnnouncementImage()" class="min-h-[44px] px-3 bg-rose-950 border border-rose-600 text-rose-200 text-xs font-bold uppercase">Quitar</button>` : ''}
+                        ${curImg ? `<button type="button" onclick="ui.clearPhaseAnnouncementImage()" class="min-h-[44px] px-3 bg-red-950/70 border border-mars-magenta/60 text-red-300 text-xs font-bold uppercase">Quitar</button>` : ''}
                     </div>
                 </div>
                 <input type="hidden" id="phase-ann-img-data" value="${this.escapeAttr(draft.imageUrl && String(draft.imageUrl).startsWith('data:') ? draft.imageUrl : '')}">

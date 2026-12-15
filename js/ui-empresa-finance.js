@@ -320,7 +320,7 @@ Object.assign(ui, {
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-5">
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 ${freeBalOrders <= 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
                 <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">${freeBalOrders <= 0 ? '⚠️ Saldo Libre Real' : 'Saldo Libre Real'}</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black ${freeBalOrders <= 0 ? 'text-rose-400' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalOrders.toFixed(2)} €v</p>
+                <p class="text-sm sm:text-xl font-orbitron font-black ${freeBalOrders <= 0 ? 'text-red-300' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalOrders.toFixed(2)} €v</p>
                 <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Contable: ${Number(co.balance || 0).toFixed(2)} €v</span>
             </div>
             <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-slate-500 text-center">
@@ -386,16 +386,16 @@ Object.assign(ui, {
                             stBadge = 'bg-amber-950/40 text-amber-300 border-amber-500';
                             stLabel = 'PENDIENTE FINANZAS';
                         } else if (st === 'PENDIENTE_DOCENTE') {
-                            stBadge = 'bg-purple-950/40 text-purple-300 border-purple-400';
+                            stBadge = 'bg-mars-pink/15 text-mars-pink-soft border-mars-pink/60';
                             stLabel = '⏳ PENDIENTE DE DOCENTE (ADUANA)';
                         } else if (st === 'APROBADO_DOCENTE') {
-                            stBadge = 'bg-blue-950/40 text-blue-300 border-blue-400';
+                            stBadge = 'bg-slate-900/90 text-cyan-300 border-slate-700';
                             stLabel = '✓ APROBADO EN ADUANA (EN TALLER)';
                         } else if (st === 'EJECUTADO') {
                             stBadge = 'bg-emerald-950/40 text-emerald-400 border-emerald-500';
                             stLabel = '✓ EJECUTADO EN TALLER';
                         } else if (st === 'DENEGADO_DOCENTE') {
-                            stBadge = 'bg-rose-950/40 text-rose-400 border-rose-500';
+                            stBadge = 'bg-red-950/40 text-red-300 border-mars-magenta/60';
                             stLabel = '❌ DENEGADO EN ADUANA (REEMBOLSADO)';
                         } else if (st === 'CANCELADO_OTRA_EMPRESA') {
                             stBadge = 'bg-slate-900 text-slate-400 border-slate-700';
@@ -410,7 +410,7 @@ Object.assign(ui, {
                         trackerHtml = ui.renderWorkflowTracker(['I+D (Solicita)', 'Finanzas (Audita)', 'Logística (Ejecuta)'], b2cTrackerIdx);
 
                         if (st === 'PENDIENTE_FINANZAS') { stBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow'; stLabel = this.formatOrderStatusLabel(st); }
-                        else if (st === 'APROBADO_FINANZAS') { stBadge = 'bg-blue-500/20 text-blue-300 border-blue-500'; stLabel = this.formatOrderStatusLabel(st); }
+                        else if (st === 'APROBADO_FINANZAS') { stBadge = 'bg-mars-cyan/15 text-cyan-300 border-slate-700'; stLabel = this.formatOrderStatusLabel(st); }
                         else if (st === 'PARCIAL_EJECUTADO') { stBadge = 'bg-cyan-950/60 text-cyan-300 border-cyan-500'; stLabel = this.formatOrderStatusLabel(st); }
                         else if (st === 'EJECUTADO') { stBadge = 'bg-mars-green/20 text-mars-green border-mars-green'; stLabel = this.formatOrderStatusLabel(st); }
                         else if (st === 'RECHAZADO') { stBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta'; stLabel = this.formatOrderStatusLabel(st); }
@@ -423,7 +423,7 @@ Object.assign(ui, {
                             finActions = `
                             <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-3 border-t border-slate-800">
                                 ${isFinBankrupt
-                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
                                     : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ 🤝 Aprobar Compra B2B y Bloquear en Aduana ]</button>`}
                                 <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Denegar Compra B2B</button>
                             </div>`;
@@ -431,7 +431,7 @@ Object.assign(ui, {
                             finActions = `
                             <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-3 border-t border-slate-800">
                                 ${isFinBankrupt
-                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
                                     : `<button type="button" onclick="ui.modalReviewOrderFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1 shadow-[0_0_10px_rgba(0,255,102,0.3)]">Revisar y Autorizar Partidas</button>`}
                                 <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Denegar Orden</button>
                             </div>`;
@@ -460,7 +460,7 @@ Object.assign(ui, {
                                         const isExpired = Date.now() > Number(order.priceLockUntil);
                                         const untilLabel = new Date(Number(order.priceLockUntil)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                                         return isExpired
-                                            ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-rose-950/70 border border-rose-500/60 text-rose-200 rounded">⚠️ Bloqueo 72h caducado (se actualizará al aprobar)</span>`
+                                            ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded">⚠️ Bloqueo 72h caducado (se actualizará al aprobar)</span>`
                                             : `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 rounded">🔒 Precio congelado hasta ${this.escapeHTML(untilLabel)}</span>`;
                                     })() : ''}
                                 </div>
@@ -503,9 +503,9 @@ Object.assign(ui, {
                                     ${this.renderShoppingExportBar(order.id, true)}
                                 </div>
                             </details>` : ''}
-                            ${st === 'PENDIENTE_DOCENTE' ? `<p class="text-xs text-purple-300 font-mono mt-1 mb-2 p-2 bg-purple-950/30 border border-purple-500/30 rounded">🛃 Compra autorizada por Finanzas. Retenida en Aduana Docente a la espera de validación oficial.</p>` : ''}
-                            ${st === 'DENEGADO_DOCENTE' ? `<p class="text-xs text-rose-300 font-mono mt-1 mb-2 p-2 bg-rose-950/30 border border-rose-500/30 rounded">❌ Traspaso denegado por Aduana Docente. El 100% del importe ha sido reembolsado en vuestra tesorería.</p>` : ''}
-                            ${(st === 'RECHAZADO' && order.rejectReason) ? `<p class="text-xs text-rose-300 font-sans mt-1 mb-2 p-2 bg-rose-950/30 border border-rose-500/40 rounded"><strong>Motivo Finanzas:</strong> "${this.escapeHTML(order.rejectReason)}"</p>` : ''}
+                            ${st === 'PENDIENTE_DOCENTE' ? `<p class="text-xs text-mars-pink-soft font-mono mt-1 mb-2 p-2 bg-mars-pink/15 border border-mars-pink/60 rounded">🛃 Compra autorizada por Finanzas. Retenida en Aduana Docente a la espera de validación oficial.</p>` : ''}
+                            ${st === 'DENEGADO_DOCENTE' ? `<p class="text-xs text-red-300 font-mono mt-1 mb-2 p-2 bg-red-950/30 border border-mars-magenta/30 rounded">❌ Traspaso denegado por Aduana Docente. El 100% del importe ha sido reembolsado en vuestra tesorería.</p>` : ''}
+                            ${(st === 'RECHAZADO' && order.rejectReason) ? `<p class="text-xs text-red-300 font-sans mt-1 mb-2 p-2 bg-red-950/30 border border-mars-magenta/40 rounded"><strong>Motivo Finanzas:</strong> "${this.escapeHTML(order.rejectReason)}"</p>` : ''}
                             ${(st === 'RECHAZADO' && !isB2B && effectiveRole === 'TECNICO' && Array.isArray(order.items) && order.items.length > 0) ? `
                                 <div class="mb-2">
                                     <button type="button" onclick="ui.reopenRejectedOrderInCart('${this.escapeJsArg(order.id)}')" class="min-h-[44px] w-full sm:w-auto px-3.5 py-2 bg-mars-cyan/15 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase rounded transition-colors">🛒 Reabrir en Carrito</button>
@@ -519,9 +519,9 @@ Object.assign(ui, {
                                 `).join('')}
                                 ${(order.rejectedItems && order.rejectedItems.length > 0) ? `
                                     <div class="pt-1.5 border-t border-slate-800">
-                                        <span class="text-[10px] text-rose-400 font-bold uppercase block mb-1">Partidas denegadas por Finanzas:</span>
+                                        <span class="text-[10px] text-red-300 font-bold uppercase block mb-1">Partidas denegadas por Finanzas:</span>
                                         ${order.rejectedItems.map(rit => `
-                                            <div class="flex justify-between text-[11px] text-rose-400/80 line-through">
+                                            <div class="flex justify-between text-[11px] text-red-300/80 line-through">
                                                 <span>${this.escapeHTML(rit.name)} (x${Number(rit.qty) || 1})</span>
                                                 <span class="font-mono">${((Number(rit.price) || 0) * (Number(rit.qty) || 1)).toFixed(2)} €v</span>
                                             </div>
@@ -555,7 +555,7 @@ Object.assign(ui, {
                             </div>`;
                             })() : ''}
                             <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeJsArg(co.id || state.user.coId)}', '${this.escapeJsArg(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 text-center hover:bg-mars-cyan hover:text-black transition-all">🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas)</button>
-                            ${isApproved ? `<p class="text-xs text-blue-400 font-mono mt-2 pt-2 border-t border-slate-800">${order.partialExecuted ? '🟡 Recepción Parcial: las partidas marcadas con ✓ ya están compradas y en Taller de I+D; las restantes (⏳) esperan compra física sin requerir nueva aprobación.' : '📦 Orden en Logística de Taller: El Operario ejecuta la compra física real y el ensamble.'}</p>` : ''}
+                            ${isApproved ? `<p class="text-xs text-cyan-300 font-mono mt-2 pt-2 border-t border-slate-800">${order.partialExecuted ? '🟡 Recepción Parcial: las partidas marcadas con ✓ ya están compradas y en Taller de I+D; las restantes (⏳) esperan compra física sin requerir nueva aprobación.' : '📦 Orden en Logística de Taller: El Operario ejecuta la compra física real y el ensamble.'}</p>` : ''}
                             ${(isApproved && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES')) ? `<button type="button" onclick="ui.navigate('cart')" class="mt-2 w-full min-h-[44px] bg-mars-green text-black font-black uppercase text-xs py-2.5 px-4 hover:bg-white transition-all">[ 📦 Recepcionar Compra Física en Taller ➔ ]</button>` : ''}
                             ${finActions}
                         </div>`
@@ -594,7 +594,7 @@ Object.assign(ui, {
                         b2bBadge = 'bg-cyan-500/20 text-cyan-300 border-cyan-500';
                         b2bStatusLabel = 'PUBLICADO EN MERCADO B2B';
                     } else if (isEnAduana) {
-                        b2bBadge = 'bg-indigo-500/20 text-indigo-300 border-indigo-400';
+                        b2bBadge = 'bg-mars-pink/20 text-mars-pink-soft border-mars-pink/60';
                         b2bStatusLabel = '🛃 EN ADUANA DOCENTE';
                     } else if (isSold) {
                         b2bBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
@@ -701,7 +701,7 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <p class="text-slate-200 italic mb-1 break-words"><strong class="text-mars-cyan">Campaña:</strong> "${this.escapeHTML(campTitle)}"</p>
-                            ${(cst === 'DENEGADO' || cst === 'RECHAZADO') && camp.rejectReason ? `<p class="text-rose-300 font-sans text-xs bg-rose-950/30 border border-rose-500/40 p-2 rounded my-1.5"><strong>Motivo Finanzas:</strong> ${this.escapeHTML(camp.rejectReason)}</p>` : ''}
+                            ${(cst === 'DENEGADO' || cst === 'RECHAZADO') && camp.rejectReason ? `<p class="text-red-300 font-sans text-xs bg-red-950/30 border border-mars-magenta/40 p-2 rounded my-1.5"><strong>Motivo Finanzas:</strong> ${this.escapeHTML(camp.rejectReason)}</p>` : ''}
                             <div class="hidden sm:block mb-2">
                                 ${(() => { const safeCampUrl = (camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl)) ? this.sanitizeDriveUrl(camp.driveUrl) : ''; return safeCampUrl
                                     ? `<a href="${safeCampUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
@@ -711,7 +711,7 @@ Object.assign(ui, {
                             ${(isFinanzas && cst === 'PENDIENTE_FINANZAS') ? `
                             <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
                                 ${(this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-rose-500/60 text-rose-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase flex-1 cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
                                     : `<button type="button" onclick="ui.approveMktCamp('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all flex-1">Aprobar Paquete MKT</button>`}
                                 <button type="button" onclick="ui.rejectMktCamp('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-4 py-2.5 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all flex-1">Rechazar</button>
                             </div>` : ''}
@@ -738,7 +738,7 @@ Object.assign(ui, {
                             html: `
                             <div class="bg-slate-900 border ${ast === 'PENDIENTE_CEO' ? 'border-mars-yellow/80' : 'border-slate-800'} p-4 text-xs mb-3">
                                 <div class="flex items-center gap-2 mb-2">
-                                    <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-purple-950 text-mars-magenta border border-mars-magenta/40">DEPTO: MARKETING (ACCIÓN ESPECÍFICA)</span>
+                                    <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 text-mars-magenta border border-mars-magenta/40">DEPTO: MARKETING (ACCIÓN ESPECÍFICA)</span>
                                 </div>
                                 ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Evaluación Docente'], ast === 'APROBADO_DOCENTE' ? 3 : (ast === 'VALIDADO_CEO' ? 2 : (ast === 'PENDIENTE_CEO' ? 1 : 0)))}
                                 <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
@@ -791,7 +791,7 @@ Object.assign(ui, {
                 else if (ordersTab === 'DENEGADAS') matchesHojaTab = (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO');
 
                 if (matchesHojaTab) {
-                    let hojaBadge = 'bg-blue-500/20 text-blue-300 border-blue-500';
+                    let hojaBadge = 'bg-mars-cyan/15 text-cyan-300 border-slate-700';
                     if (hst === 'SUBMITTED_TO_CEO') hojaBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     if (hst === 'DELIVERED_TO_TEACHER') hojaBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
                     if (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO') hojaBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
@@ -802,7 +802,7 @@ Object.assign(ui, {
                         html: `
                         <div class="bg-slate-900 border ${hst === 'SUBMITTED_TO_CEO' ? 'border-mars-yellow' : 'border-slate-800'} p-4 text-xs mb-3">
                             <div class="flex items-center gap-2 mb-2">
-                                <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-blue-950 text-blue-300 border border-blue-500/40">DEPTO: TALLER / OPERACIONES</span>
+                                <span class="text-[10px] font-black uppercase px-2 py-0.5 bg-slate-900/90 text-cyan-300 border border-slate-700">DEPTO: TALLER / OPERACIONES</span>
                             </div>
                             ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval)', 'Docente FyQ'], (hst === 'DELIVERED_TO_TEACHER' ? 4 : (hst === 'SUBMITTED_TO_CEO' || hst === 'CEO_REVISION' ? 2 : 1)))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
@@ -887,7 +887,7 @@ Object.assign(ui, {
                     <p class="text-xs text-slate-300 uppercase mt-1">Supervisión integral de I+D, Campañas de Marketing y Taller de Ensamble.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <span class="px-3 py-1.5 bg-black/70 border ${freeBalOrders <= 0 ? 'border-rose-500/60 text-rose-300' : 'border-mars-cyan/50 text-mars-cyan'} text-xs font-mono font-bold rounded">Saldo Libre Real: ${freeBalOrders.toFixed(2)} €v</span>
+                    <span class="px-3 py-1.5 bg-black/70 border ${freeBalOrders <= 0 ? 'border-mars-magenta/60 text-red-300' : 'border-mars-cyan/50 text-mars-cyan'} text-xs font-mono font-bold rounded">Saldo Libre Real: ${freeBalOrders.toFixed(2)} €v</span>
                     ${(effectiveRole === 'TECNICO' || Boolean(state.user?.admin)) ? `<button type="button" onclick="ui.setMarketTab('B2B'); ui.navigate('market')" class="min-h-[44px] px-3 py-1.5 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded transition-colors">🤝 Ver Mercado B2B ➔</button>` : ''}
                 </div>
             </div>
@@ -965,7 +965,7 @@ Object.assign(ui, {
                         ${isConsumable ? `<button type="button" aria-label="Aumentar 5 de ${this.escapeHTML(item.name)}" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 5, true)" class="min-h-[44px] min-w-[44px] border border-mars-cyan/50 text-mars-cyan font-black px-2 hover:bg-mars-cyan/20 flex items-center justify-center font-mono">+5</button>` : ''}
                     </div>
                     <span class="cart-item-subtotal text-mars-green font-mono font-bold min-w-[4.5rem] text-right whitespace-nowrap tabular-nums">${sum.toFixed(2)} €v</span>
-                    <button type="button" aria-label="Quitar ${this.escapeHTML(item.name)} del carrito" title="Quitar línea del carrito" onclick="ui.deleteFromCart('${this.escapeJsArg(item.id)}')" class="min-h-[44px] min-w-[44px] border border-rose-500/40 text-rose-400 hover:bg-rose-950/60 font-bold px-2 flex items-center justify-center rounded">🗑️</button>
+                    <button type="button" aria-label="Quitar ${this.escapeHTML(item.name)} del carrito" title="Quitar línea del carrito" onclick="ui.deleteFromCart('${this.escapeJsArg(item.id)}')" class="min-h-[44px] min-w-[44px] border border-mars-magenta/40 text-red-300 hover:bg-red-950/60 font-bold px-2 flex items-center justify-center rounded">🗑️</button>
                 </div>
             </div>`;
         });
@@ -987,7 +987,7 @@ Object.assign(ui, {
             </div>
             <div class="flex justify-between items-center text-[11px] font-mono border-t border-slate-800 pt-1">
                 <span class="text-slate-400">Saldo Libre Real disponible:</span>
-                <span class="${freeBalCart <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green font-bold'}">${freeBalCart.toFixed(2)} €v</span>
+                <span class="${freeBalCart <= 0 ? 'text-red-300 font-bold' : 'text-mars-green font-bold'}">${freeBalCart.toFixed(2)} €v</span>
             </div>
             <p id="cart-free-balance-warning" class="${total > freeBalCart ? '' : 'hidden '}text-[11px] text-amber-300 font-sans pt-1">⚠️ El pedido supera tu Saldo Libre Real. Finanzas deberá recortar partidas o esperar nuevos ingresos.</p>
         </div>
@@ -1008,7 +1008,7 @@ Object.assign(ui, {
         const isBankruptCart = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
         const actions = isBankruptCart
             ? `<div class="flex flex-col sm:flex-row gap-2 w-full">
-                <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 bg-rose-950/60 border border-rose-500 text-rose-200 px-4 py-2.5 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado: Saldo ≤ 0 €v</button>
+                <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 bg-red-950/60 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado: Saldo ≤ 0 €v</button>
                 <button type="button" onclick="ui.closeModal(); ui.navigate('contracts');" class="min-h-[44px] bg-amber-400 text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white">🤝 Ir a Contratos</button>
                 <button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop');" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white">🔧 Vender B2B</button>
               </div>`
@@ -1652,8 +1652,8 @@ Object.assign(ui, {
             : '';
 
         const finStatusBannerHtml = (isFinanzas ? (totalPendingFinCount > 0 ? (isFinBankrupt ? `
-            <div class="mb-4 p-3.5 bg-rose-950/60 border border-rose-500/70 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
-                <span class="font-bold text-rose-300 uppercase">🔒 Tienes ${totalPendingFinCount} solicitud(es) en espera, pero las compras están bloqueadas por Números Rojos (≤ 0 €v).</span>
+            <div class="mb-4 p-3.5 bg-red-950/60 border border-mars-magenta/70 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                <span class="font-bold text-red-300 uppercase">🔒 Tienes ${totalPendingFinCount} solicitud(es) en espera, pero las compras están bloqueadas por Números Rojos (≤ 0 €v).</span>
                 <span class="text-xs text-slate-300 font-sans">Recupera liquidez antes de poder autorizar gastos.</span>
             </div>` : `
             <div class="mb-4 p-3.5 bg-amber-950/50 border border-amber-500/60 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
@@ -1716,7 +1716,7 @@ Object.assign(ui, {
             }, 0) + pendingMktPacks.reduce((sum, c) => sum + (Number(c.price || c.cost || 0)), 0));
             const freeAfterAllPending = this._round2(freeBalFin - totalPendingSpend);
             const pendingSumPillHtml = (totalPendingFinCount >= 2 && totalPendingSpend > 0)
-                ? `<span class="px-2.5 py-1 text-[11px] font-mono font-bold rounded border ${freeAfterAllPending <= 0 ? 'bg-rose-950/60 border-rose-500/60 text-rose-300' : 'bg-slate-950 border-amber-500/50 text-amber-300'} break-words max-w-full leading-snug sm:whitespace-nowrap">Total gastos pendientes: <span class="whitespace-nowrap tabular-nums">-${totalPendingSpend.toFixed(2)} €v</span> · Saldo libre si apruebas todos: <span class="whitespace-nowrap tabular-nums">${freeAfterAllPending.toFixed(2)} €v</span></span>`
+                ? `<span class="px-2.5 py-1 text-[11px] font-mono font-bold rounded border ${freeAfterAllPending <= 0 ? 'bg-red-950/60 border-mars-magenta/60 text-red-300' : 'bg-slate-950 border-amber-500/50 text-amber-300'} break-words max-w-full leading-snug sm:whitespace-nowrap">Total gastos pendientes: <span class="whitespace-nowrap tabular-nums">-${totalPendingSpend.toFixed(2)} €v</span> · Saldo libre si apruebas todos: <span class="whitespace-nowrap tabular-nums">${freeAfterAllPending.toFixed(2)} €v</span></span>`
                 : `<span class="text-[10px] font-mono text-slate-400 uppercase">Requieren Acción Financiera</span>`;
 
             pendingAuthorizationsHtml = `
@@ -1766,7 +1766,7 @@ Object.assign(ui, {
                                 ${(!isB2BBuy && itemsSummary) ? `<p class="text-[11px] text-slate-300 font-sans mt-0.5 break-words">${itemsSummary}</p>` : ''}
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${ordTotal.toFixed(2)} €v</span>
-                                    <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterOrd <= 0 ? 'bg-rose-950/60 border-rose-500/60 text-rose-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterOrd.toFixed(2)} €v</span>
+                                    <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterOrd <= 0 ? 'bg-red-950/60 border-mars-magenta/60 text-red-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterOrd.toFixed(2)} €v</span>
                                     ${(() => { const safeOrdUrl = this.sanitizeDriveUrl(order.driveUrl); return safeOrdUrl ? `<a href="${safeOrdUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''; })()}
                                     ${(() => { const safeSellerUrl = (isB2BBuy && order.sellerDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.sellerDriveUrl)) ? this.sanitizeDriveUrl(order.sellerDriveUrl) : ''; return safeSellerUrl ? `<a href="${safeSellerUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-amber-300 underline font-mono text-xs">[Memoria Vendedor ↗]</a>` : ''; })()}
                                 </div>
@@ -1774,7 +1774,7 @@ Object.assign(ui, {
                             <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
                                 ${isB2BBuy ? `
                                     ${isFinBankrupt
-                                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
+                                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
                                         : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Aprobar Compra B2B ]</button>`
                                     }
                                     <button type="button" onclick="ui.modalRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
@@ -1782,7 +1782,7 @@ Object.assign(ui, {
                                     </button>
                                 ` : `
                                     ${isFinBankrupt
-                                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
+                                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
                                         : `<button type="button" onclick="ui.approveOrder('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ Aprobar Todo ]</button>
                                            <button type="button" onclick="ui.modalReviewOrderFinanzas('${this.escapeJsArg(order.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan px-3 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all">⚙️ Revisar Partidas</button>`
                                     }
@@ -1857,13 +1857,13 @@ Object.assign(ui, {
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(cTitle)}</h4>
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${cPrice.toFixed(2)} €v</span>
-                                    <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterMkt <= 0 ? 'bg-rose-950/60 border-rose-500/60 text-rose-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterMkt.toFixed(2)} €v</span>
+                                    <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterMkt <= 0 ? 'bg-red-950/60 border-mars-magenta/60 text-red-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterMkt.toFixed(2)} €v</span>
                                     ${safeMktDrive ? `<a href="${safeMktDrive}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ROI ↗]</a>` : ''}
                                 </div>
                             </div>
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
                                 ${isFinBankrupt
-                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-rose-500/60 text-rose-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 md:flex-initial bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
                                     : `<button type="button" onclick="ui.approveMktPackage('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">Autorizar Pack</button>`
                                 }
                                 <button type="button" onclick="ui.rejectMktPackage('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] flex-1 md:flex-initial bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 text-xs font-black uppercase hover:bg-mars-magenta hover:text-white transition-all">
@@ -1909,7 +1909,7 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="terminal-border bg-mars-card p-4 border-t-4 ${freeBalFin <= 0 ? 'border-t-rose-500' : 'border-t-mars-green'} text-center">
                         <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">${freeBalFin <= 0 ? '⚠️ Saldo Libre Real (Crítico)' : 'Saldo Libre Real'}</span>
-                        <p class="text-xl sm:text-2xl font-orbitron font-black ${freeBalFin <= 0 ? 'text-rose-400' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalFin.toFixed(2)} €v</p>
+                        <p class="text-xl sm:text-2xl font-orbitron font-black ${freeBalFin <= 0 ? 'text-red-300' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalFin.toFixed(2)} €v</p>
                         <span class="text-[11px] text-slate-400 font-mono block mt-0.5">Contable: ${Number(co.balance).toFixed(2)} €v</span>
                     </div>
                     <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-yellow text-center">
@@ -1961,7 +1961,7 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-black/50 border border-slate-800 px-3 py-2 rounded mb-3 text-xs font-mono">
                     <span class="text-mars-green">Ingresos (+): <strong>+${ledgerTotals.in.toFixed(2)} €v</strong></span>
                     <span class="text-mars-magenta">Gastos (-): <strong>-${ledgerTotals.out.toFixed(2)} €v</strong></span>
-                    <span class="${ledgerTotals.net >= 0 ? 'text-mars-cyan' : 'text-rose-400'}">Neto filtro: <strong>${ledgerTotals.net >= 0 ? '+' : ''}${ledgerTotals.net.toFixed(2)} €v</strong></span>
+                    <span class="${ledgerTotals.net >= 0 ? 'text-mars-cyan' : 'text-red-300'}">Neto filtro: <strong>${ledgerTotals.net >= 0 ? '+' : ''}${ledgerTotals.net.toFixed(2)} €v</strong></span>
                 </div>
                 <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto pr-1">
                     ${visibleLedger.map(entry => {
@@ -2065,7 +2065,7 @@ Object.assign(ui, {
                         return `
                         <div class="flex justify-between items-center text-[11px] font-mono pt-1 border-t border-slate-800/80">
                             <span class="text-slate-300">Saldo libre tras aprobar:</span>
-                            <span id="order-review-after-badge" data-free="${fb.toFixed(2)}" class="font-bold ${afterFb <= 0 ? 'text-rose-400' : 'text-mars-green'}">${afterFb.toFixed(2)} €v</span>
+                            <span id="order-review-after-badge" data-free="${fb.toFixed(2)}" class="font-bold ${afterFb <= 0 ? 'text-red-300' : 'text-mars-green'}">${afterFb.toFixed(2)} €v</span>
                         </div>`;
                     })()}
                 </div>
@@ -2081,7 +2081,7 @@ Object.assign(ui, {
                         <option value="Conviene fraccionar el gasto en compras posteriores">Conviene fraccionar el gasto en compras posteriores</option>
                     </select>
                 </div>
-                <div id="fin-lowbal-inline-confirm" class="hidden mt-3 p-3 bg-rose-950/70 border border-rose-500 rounded space-y-2 text-xs"></div>
+                <div id="fin-lowbal-inline-confirm" class="hidden mt-3 p-3 bg-red-950/70 border border-mars-magenta/60 rounded space-y-2 text-xs"></div>
             </div>
         `;
         const actions = `
@@ -2113,7 +2113,7 @@ Object.assign(ui, {
             const fb = parseFloat(afterBadge.getAttribute('data-free') || '0') || 0;
             const after = this._round2(fb - total);
             afterBadge.textContent = `${after.toFixed(2)} €v`;
-            afterBadge.className = `font-bold ${after <= 0 ? 'text-rose-400' : 'text-mars-green'}`;
+            afterBadge.className = `font-bold ${after <= 0 ? 'text-red-300' : 'text-mars-green'}`;
         }
 
         const justBlock = document.getElementById('order-partial-justification-block');
@@ -2197,7 +2197,7 @@ Object.assign(ui, {
                 if (warnEl) {
                     warnEl.classList.remove('hidden');
                     warnEl.innerHTML = `
-                        <p class="font-bold text-rose-300 uppercase">⚠️ Alerta de Saldo Libre Crítico</p>
+                        <p class="font-bold text-red-300 uppercase">⚠️ Alerta de Saldo Libre Crítico</p>
                         <p class="text-slate-200 font-sans">${this.escapeHTML(msg)}</p>
                         <button type="button" onclick="ui.confirmPendingLowBalOrder('${this.escapeJsArg(orderId)}')" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 rounded hover:bg-white transition-all">[ ⚠️ Sí, autorizar dejando saldo ≤ 0 €v ]</button>
                     `;

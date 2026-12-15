@@ -302,7 +302,7 @@ Object.assign(ui, {
                     }
                 } else if (pendingBuyOrder) {
                     if (pendingBuyOrder.status === 'PENDIENTE_DOCENTE') {
-                        btn = `<span class="w-full min-h-[44px] flex items-center justify-center bg-purple-950/60 border border-purple-500/60 text-purple-300 font-bold text-xs uppercase px-2 text-center rounded">⏳ Retenido en Aduana Docente</span>`;
+                        btn = `<span class="w-full min-h-[44px] flex items-center justify-center bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2 text-center rounded">⏳ Retenido en Aduana Docente</span>`;
                     } else if (effRole === 'FINANZAS') {
                         btn = isBankrupt
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">🔒 Autorización Bloqueada (Saldo ≤ 0)</button>`

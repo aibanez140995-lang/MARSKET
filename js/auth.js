@@ -643,10 +643,10 @@ const auth = (function() {
             if (isAdmin) {
                 if (popover) popover.classList.add('hidden');
                 nav.innerHTML = `
-                    <button type="button" role="tab" data-tab-id="admin" onclick="ui.navigate('admin')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">🎖️ Centro de Mando</button>
-                    <button type="button" role="tab" data-tab-id="market" onclick="ui.navigate('market')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">🛒 Inspeccionar Mercado</button>
-                    <button type="button" role="tab" data-tab-id="dossier" onclick="ui.navigate('dossier')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">📁 Inspeccionar Dossiers</button>
-                    <button type="button" role="tab" data-tab-id="news" onclick="ui.navigate('news')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">📰 Órbita.</button>
+                    <button type="button" role="tab" data-tab-id="admin" onclick="ui.navigate('admin')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">🎖️ Centro de Mando</button>
+                    <button type="button" role="tab" data-tab-id="market" onclick="ui.navigate('market')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">🛒 Inspeccionar Mercado</button>
+                    <button type="button" role="tab" data-tab-id="dossier" onclick="ui.navigate('dossier')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">📁 Inspeccionar Dossiers</button>
+                    <button type="button" role="tab" data-tab-id="news" onclick="ui.navigate('news')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">📰 Órbita.</button>
                 `;
                 return;
             }
@@ -689,16 +689,16 @@ const auth = (function() {
                 const t = tabDefs[tid];
                 if (!t) return '';
                 return `
-                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5">
                     ${t.label}
-                    ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
+                    ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
                 </button>`;
             }).join('');
 
             const moreBtnHtml = `
-                <button type="button" id="nav-btn-student-more" aria-haspopup="menu" aria-expanded="false" onclick="if(ui.toggleStudentNavMore) ui.toggleStudentNavMore()" class="relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+                <button type="button" id="nav-btn-student-more" aria-haspopup="menu" aria-expanded="false" onclick="if(ui.toggleStudentNavMore) ui.toggleStudentNavMore()" class="relative min-h-[44px] px-3.5 sm:px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-mars-pink-soft hover:text-white whitespace-nowrap flex items-center gap-1.5 sm:ml-auto sm:border-l sm:border-mars-border/70 shrink-0">
                     <span>⋯ Más</span>
-                    <span id="badge-student-more" class="hidden bg-mars-magenta text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>
+                    <span id="badge-student-more" class="hidden bg-mars-pink text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>
                     <span aria-hidden="true" class="text-[10px] opacity-80">▾</span>
                 </button>`;
 
@@ -713,7 +713,7 @@ const auth = (function() {
                     return `
                     <button type="button" role="menuitem" data-student-more-tab="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${t.id}')" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white flex items-center justify-between gap-2 transition-colors">
                         <span>${t.label}</span>
-                        ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-magenta text-white text-[10px] font-black px-2 py-0.5 rounded-full">0</span>` : ''}
+                        ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-[10px] font-black px-2 py-0.5 rounded-full">0</span>` : ''}
                     </button>`;
                 }).join('') + `
                     <div class="border-t border-slate-800 my-1"></div>

@@ -247,7 +247,7 @@ Object.assign(ui, {
                     ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
                     <span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>
                     ${isCoord && s.criticalBalanceCount > 0 ? `<span class="text-red-400 font-bold" title="${s.criticalBalanceCount} empresa(s) <300€v">💸${s.criticalBalanceCount}</span>` : ''}
-                    ${isCoord && s.bottleneckCount > 0 ? `<span class="text-orange-300 font-bold" title="${s.bottleneckCount} en riesgo plazo">⏰${s.bottleneckCount}</span>` : ''}
+                    ${isCoord && s.bottleneckCount > 0 ? `<span class="text-amber-300 font-bold" title="${s.bottleneckCount} en riesgo plazo">⏰${s.bottleneckCount}</span>` : ''}
                 </span>
             </button>`;
         }).join('');
@@ -343,7 +343,7 @@ Object.assign(ui, {
                         <span class="text-[10px] font-mono px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-mars-cyan rounded whitespace-nowrap">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
                         <span class="text-[10px] font-mono text-slate-400 whitespace-nowrap">${this.escapeHTML(coCode)}</span>
                     </div>
-                    <span class="text-[11px] font-mono whitespace-nowrap ${bal <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
+                    <span class="text-[11px] font-mono whitespace-nowrap ${bal <= 0 ? 'text-red-300 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">📝 Evaluar</button>
@@ -512,20 +512,20 @@ Object.assign(ui, {
                     <span>${isFyqTeacher ? '🚀 AESA y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
                     ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
-                <div class="relative ml-auto" data-teacher-more-menu="1">
+                <div class="relative sm:ml-auto" data-teacher-more-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${moreMenuOpen ? 'true' : 'false'}"
                         onclick="ui.teacherMoreMenuOpen = !ui.teacherMoreMenuOpen; ui.teacherEvalMoreMenuOpen = false; ui.render();"
                         class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 ${
                             isMoreActiveTab
-                                ? 'bg-mars-magenta text-white border-mars-magenta shadow-[0_0_10px_rgba(255,0,102,0.3)]'
-                                : (moreMenuOpen ? 'bg-slate-800 text-white border-mars-cyan' : 'bg-mars-card text-slate-200 border-mars-border hover:text-white hover:border-mars-cyan/60')
+                                ? 'bg-mars-pink text-white border-mars-pink shadow-[0_0_10px_rgba(255,42,133,0.3)]'
+                                : (moreMenuOpen ? 'bg-slate-800 text-white border-mars-pink' : 'bg-mars-card text-mars-pink-soft border-mars-border hover:text-white hover:border-mars-pink/60')
                         }">
                         <span>⋯ Más opciones${moreActiveLabel}</span>
-                        ${pendingHrAll > 0 ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-magenta text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>` : ''}
+                        ${pendingHrAll > 0 ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-pink text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>` : ''}
                         <span aria-hidden="true" class="text-[10px] opacity-80">${moreMenuOpen ? '▴' : '▾'}</span>
                     </button>
                     ${moreMenuOpen ? `
-                    <div role="menu" aria-label="Opciones secundarias docentes" class="absolute right-0 mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
+                    <div role="menu" aria-label="Opciones secundarias docentes" class="absolute right-0 mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/60 shadow-2xl z-40 p-1.5 space-y-1">
                         <button type="button" role="menuitem"
                             onclick="ui.adminTab = 'hr'; ui.teacherMoreMenuOpen = false; ui.render();"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
@@ -578,7 +578,7 @@ Object.assign(ui, {
                     tabs: [
                         { id: 'finance_admin', label: '💰 Finanzas y Patrocinios', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' },
                         { id: 'startups', label: '🔑 Startups y PINs', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingAuxAll > 0 ? `<span class="${currentTab === 'startups' ? 'bg-black text-mars-green' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingAuxAll}</span>` : '' },
-                        { id: 'sanctions', label: '⚖️ Sanciones AEE', activeCls: 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.35)]', badge: pendingSanctionWithdrawals > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-rose-200 border border-rose-300/60' : 'bg-rose-600 text-white'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingSanctionWithdrawals} sol.</span>` : (activeSanctionsCount > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '') },
+                        { id: 'sanctions', label: '⚖️ Sanciones AEE', activeCls: 'bg-mars-magenta text-white border-mars-magenta/60 shadow-[0_0_10px_rgba(244,63,94,0.35)]', badge: pendingSanctionWithdrawals > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-red-300 border border-mars-magenta/60' : 'bg-mars-magenta text-white'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingSanctionWithdrawals} sol.</span>` : (activeSanctionsCount > 0 ? `<span class="${currentTab === 'sanctions' ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSanctionsCount}</span>` : '') },
                         { id: 'gamification', label: '🏆 Liga, Medallas y Gala', activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]', badge: '' },
                         { id: 'telemetry', label: '📈 Telemetría', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: '' }
                     ]
@@ -591,9 +591,9 @@ Object.assign(ui, {
                     badge: pendingCustomCount + activeSuggsCount,
                     tabs: [
                         { id: 'settings', label: '⏳ Fases, Plazos y Contratos', activeCls: 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]', badge: '' },
-                        { id: 'catalog', label: '🛒 Catálogo B2C y Brent', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingCustomCount > 0 ? `<span class="${currentTab === 'catalog' ? 'bg-black text-blue-300 border border-black/40' : 'bg-blue-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : '' },
+                        { id: 'catalog', label: '🛒 Catálogo B2C y Brent', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: pendingCustomCount > 0 ? `<span class="${currentTab === 'catalog' ? 'bg-black text-cyan-300 border border-black/40' : 'bg-mars-cyan text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${pendingCustomCount}</span>` : '' },
                         { id: 'inbox', label: '💡 Buzón de Consultas', activeCls: 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]', badge: activeSuggsCount > 0 ? `<span id="tab-badge-inbox" class="${currentTab === 'inbox' ? 'bg-black text-amber-300' : 'bg-mars-yellow text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${activeSuggsCount}</span>` : `<span id="tab-badge-inbox" class="hidden"></span>` },
-                        { id: 'backups', label: '💾 Copias de Seguridad', activeCls: 'bg-blue-500 text-white border-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.3)]', badge: '' }
+                        { id: 'backups', label: '💾 Copias de Seguridad', activeCls: 'bg-mars-cyan text-white border-slate-700 shadow-[0_0_10px_rgba(59,130,246,0.3)]', badge: '' }
                     ]
                 }
             ];
@@ -731,7 +731,7 @@ Object.assign(ui, {
                                     <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">
                                         📋 Ver todos los paneles igualmente
                                     </button>
-                                    <button type="button" onclick="ui.dashFilter='b2b'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-magenta text-rose-200 hover:bg-mars-magenta hover:text-white text-xs font-bold uppercase rounded transition-colors">
+                                    <button type="button" onclick="ui.dashFilter='b2b'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-magenta text-red-300 hover:bg-mars-magenta hover:text-white text-xs font-bold uppercase rounded transition-colors">
                                         🛡️ Directorio de Marca e Históricos
                                     </button>
                                 </div>
@@ -1130,7 +1130,7 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-blue-500 mb-6">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-3 flex-wrap gap-2">
                 <div>
-                    <h2 class="font-orbitron text-blue-400 text-sm sm:text-base uppercase tracking-tighter">Centro de Seguridad SQLite y Copias de Respaldo</h2>
+                    <h2 class="font-orbitron text-cyan-300 text-sm sm:text-base uppercase tracking-tighter">Centro de Seguridad SQLite y Copias de Respaldo</h2>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Control de estado global en servidor CDMON con transacciones atómicas WAL.</p>
                 </div>
             </div>
@@ -1145,13 +1145,13 @@ Object.assign(ui, {
                     <button onclick="ui.downloadStateJSON()" class="min-h-[44px] w-full bg-slate-800 text-slate-200 border border-slate-600 font-black py-3 text-xs uppercase tracking-widest hover:bg-white hover:text-black transition-all">Descargar JSON</button>
                 </div>
 
-                <div class="bg-slate-900 border border-blue-500/50 p-4 flex flex-col justify-between">
+                <div class="bg-slate-900 border border-slate-700 p-4 flex flex-col justify-between">
                     <div>
-                        <div class="flex justify-end mb-2"><span class="bg-blue-500 text-white text-xs font-black px-2 py-0.5 uppercase">Sobreescribible</span></div>
-                        <h4 class="text-blue-400 font-bold text-xs uppercase mb-2 text-center border-b border-blue-500/50 pb-2">2. Snapshot Diario (Cloud)</h4>
+                        <div class="flex justify-end mb-2"><span class="bg-mars-cyan text-white text-xs font-black px-2 py-0.5 uppercase">Sobreescribible</span></div>
+                        <h4 class="text-cyan-300 font-bold text-xs uppercase mb-2 text-center border-b border-slate-700 pb-2">2. Snapshot Diario (Cloud)</h4>
                         <p class="text-xs text-slate-300 text-center mb-4 leading-relaxed">Fuerza un volcado del estado actual en el slot diario de la base de datos SQLite en CDMON. Reemplaza el de ayer.</p>
                     </div>
-                    <button onclick="ui.forceCloudBackup('daily')" class="min-h-[44px] w-full bg-blue-600/20 text-blue-400 border border-blue-500 font-black py-3 text-xs uppercase tracking-widest hover:bg-blue-500 hover:text-white transition-all">Generar Backup Diario</button>
+                    <button onclick="ui.forceCloudBackup('daily')" class="min-h-[44px] w-full bg-mars-cyan/20 text-cyan-300 border border-slate-700 font-black py-3 text-xs uppercase tracking-widest hover:bg-mars-cyan hover:text-white transition-all">Generar Backup Diario</button>
                 </div>
 
                 <div class="bg-slate-900 border border-mars-yellow/50 p-4 flex flex-col justify-between">
@@ -1465,7 +1465,7 @@ Object.assign(ui, {
                                 const co = companies[cid];
                                 const lic = co.launchLicense || {};
                                 const isApp = lic.status === 'APROBADA' || lic.status === 'APROBADA_DOCENTE';
-                                const stCls = isApp ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-rose-950/70 text-rose-300 border-rose-500/50';
+                                const stCls = isApp ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
                                 const stLbl = isApp ? '✅ Aprobada' : '❌ Denegada';
                                 const safeDoc14 = lic.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(lic.driveUrl) : encodeURI(String(lic.driveUrl)).replace(/"/g, '&quot;')) : '';
                                 return `<tr class="border-b border-slate-800/70">
@@ -1521,7 +1521,7 @@ Object.assign(ui, {
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
                             <button type="button" onclick="ui.approveLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VALIDAR LICENCIA Y DESBLOQUEAR VUELOS ]</button>
-                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-rose-200 font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ❌ DENEGAR ]</button>
+                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ❌ DENEGAR ]</button>
                         </div>
                     </div>`;
                 }).join('')}
@@ -2033,7 +2033,7 @@ Object.assign(ui, {
                         ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 text-mars-cyan border border-mars-cyan/50 text-[10px] font-mono font-bold">🔄 ${r.resubmitted} subsanada${r.resubmitted === 1 ? '' : 's'}</span>`
                         : '';
                     const phaseTag = r.phase !== data.curPhaseKey
-                        ? `<span class="px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-200 border border-rose-500/40 text-[10px] font-mono">Fase ${this.escapeHTML(r.phase)} atrasado</span>`
+                        ? `<span class="px-1.5 py-0.5 rounded bg-red-950/70 text-red-300 border border-mars-magenta/40 text-[10px] font-mono">Fase ${this.escapeHTML(r.phase)} atrasado</span>`
                         : `<span class="px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700 text-[10px] font-mono">Fase ${this.escapeHTML(r.phase)}</span>`;
                     return `
                     <div class="bg-slate-950/80 border border-slate-800 px-3 py-2 rounded flex flex-col justify-between gap-1.5">

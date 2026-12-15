@@ -1050,7 +1050,7 @@ Object.assign(ui, {
                 <div class="bg-slate-900 border border-slate-700 p-3 space-y-2 rounded">
                     <div class="flex items-center justify-between gap-2">
                         <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen / Portada</label>
-                        <button type="button" onclick="ui.clearOrbitaEditorImage('offnews')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Quitar foto</button>
+                        <button type="button" onclick="ui.clearOrbitaEditorImage('offnews')" class="min-h-[44px] px-2.5 py-1 bg-red-950/60 border border-mars-magenta/40 text-red-300 hover:bg-mars-magenta text-[11px] font-bold uppercase rounded">🗑️ Quitar foto</button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'offnews-img-data', 'offnews-img-preview', 'offnews-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2">
@@ -1549,8 +1549,8 @@ Object.assign(ui, {
                     <div class="flex items-center justify-between gap-2">
                         <label class="text-[11px] font-mono text-amber-300 uppercase font-bold">Imagen</label>
                         <div class="flex items-center gap-3">
-                            ${curPreviewSrc ? `<label class="mars-checkbox-label inline-flex items-center gap-1.5 text-xs text-rose-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="mars-touch-input"><span class="mars-checkbox-visual"></span><span>Quitar foto</span></label>` : ''}
-                            <button type="button" onclick="ui.clearOrbitaEditorImage('offnews-edit')" class="min-h-[44px] px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[11px] font-bold uppercase rounded">🗑️ Limpiar</button>
+                            ${curPreviewSrc ? `<label class="mars-checkbox-label inline-flex items-center gap-1.5 text-xs text-red-300 font-mono cursor-pointer"><input type="checkbox" id="offnews-edit-clear-img" class="mars-touch-input"><span class="mars-checkbox-visual"></span><span>Quitar foto</span></label>` : ''}
+                            <button type="button" onclick="ui.clearOrbitaEditorImage('offnews-edit')" class="min-h-[44px] px-2.5 py-1 bg-red-950/60 border border-mars-magenta/40 text-red-300 hover:bg-mars-magenta text-[11px] font-bold uppercase rounded">🗑️ Limpiar</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1695,7 +1695,7 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">✏️ Editar</button>
                     ${isCoordOnly ? `
                     <button type="button" onclick="ui.publishSingleOrbitaDraft('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded-sm">✓ Publicar</button>
-                    <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-rose-950 border border-rose-600 text-rose-200 hover:bg-rose-700 text-xs font-bold uppercase rounded-sm" title="Eliminar borrador">🗑️</button>
+                    <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(d.id)}')" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-mars-magenta/60 text-red-300 hover:bg-mars-magenta text-xs font-bold uppercase rounded-sm" title="Eliminar borrador">🗑️</button>
                     ` : ''}
                 </div>
             </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
@@ -2434,7 +2434,7 @@ Object.assign(ui, {
             ? gamification.renderBrentChartSvg(info.history, info.baseUsd, 144, info.prePhaseHistory || [], { theme: 'light', deltaPct: info.deltaPct })
             : '';
         const badgeCls = isUp
-            ? 'bg-rose-100 text-rose-900 border border-rose-300'
+            ? 'bg-red-100 text-red-900 border border-mars-magenta/60'
             : (isDown ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-stone-100 text-stone-800 border border-stone-300');
         const impactCopy = isDown
             ? (lang === 'EN'

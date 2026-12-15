@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.21) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.22) ---
 
-const APP_VERSION = "2.1.21";
+const APP_VERSION = "2.1.22";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1556,6 +1556,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción v2.0.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.22",
+      date: "2026-12-15",
+      title: "Paleta Cyberpunk unificada con rosa neón y barra superior a todo lo ancho",
+      highlights: [
+        { type: "DISEÑO CYBERPUNK UNIFICADO", text: "Todas las casillas y paneles comparten ahora una base limpia y uniforme: el cian guía las acciones principales, el rosa Cyberpunk da contraste en fases, avisos y Órbita., y verde/ámbar/rojo quedan reservados solo para estados reales." },
+        { type: "BARRA SUPERIOR REPARTIDA", text: "Las pestañas principales de alumnos y docentes se reparten a todo lo ancho en ordenador y el botón «⋯ Más» queda anclado al margen derecho para localizarlo al instante." },
+        { type: "MODO CALMA PROTEGIDO", text: "El Modo Calma atenúa automáticamente los nuevos brillos y acentos rosas para quienes necesiten una pantalla con menor estimulación visual." }
+      ]
+    },
     {
       version: "2.1.21",
       date: "2026-12-15",

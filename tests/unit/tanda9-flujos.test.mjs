@@ -690,7 +690,7 @@ test('T9-04b [C1-07, C1-15, C1-18]: FYQ suelo BOM en ficha, LYE acceso directo I
     let modalBody = '';
     ui.showModal = (_t, html) => { modalBody = String(html || ''); };
     ui.modalInspectContractEvidences('CO-A');
-    assert.equal(modalBody.includes('bg-rose-950/60 border-rose-500/50 text-rose-300'), true);
+    assert.equal(modalBody.includes('bg-red-950/60 border-mars-magenta/50 text-red-300'), true);
     assert.equal(modalBody.includes('bg-slate-900 border-slate-700 text-slate-400'), true);
 
     const phpInv = extractBlock(read('api/index.php'), "case 'INVALIDATE_AI_PROMPT':", 2000);

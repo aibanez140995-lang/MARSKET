@@ -850,7 +850,7 @@ Object.assign(ui, {
                                     <td class="p-3 text-right font-orbitron font-black text-lg tabular-nums ${hasLaunch ? 'text-mars-green' : 'text-slate-500'}">${hasLaunch ? Number(item.launch.efficiency).toFixed(4) : '--'}</td>
                                     <td class="p-3 text-center">
                                         ${safeVideo
-                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-blue-500/20 border border-blue-400 text-blue-300 text-xs font-bold uppercase hover:bg-blue-500 hover:text-black">🎥 Ver Vídeo ↗</a>`
+                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black">🎥 Ver Vídeo ↗</a>`
                                             : '<span class="text-xs text-slate-500">Sin vídeo</span>'}
                                     </td>
                                 </tr>`;
@@ -1266,8 +1266,8 @@ Object.assign(ui, {
                     <div class="flex items-center gap-1.5">
                         <input type="url" id="contest-video-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(vVal)}"
                             placeholder="https://drive.google.com/..."
-                            class="min-h-[44px] w-full bg-black border border-slate-700 text-blue-300 px-2.5 py-2 text-base md:text-xs font-mono outline-none focus:border-mars-cyan">
-                        ${safeVid ? `<a href="${safeVid}" target="_blank" rel="noopener noreferrer" title="Abrir vídeo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-blue-500/20 border border-blue-400 text-blue-300 text-xs hover:bg-blue-500 hover:text-black shrink-0">↗</a>` : ''}
+                            class="min-h-[44px] w-full bg-black border border-slate-700 text-cyan-300 px-2.5 py-2 text-base md:text-xs font-mono outline-none focus:border-mars-cyan">
+                        ${safeVid ? `<a href="${safeVid}" target="_blank" rel="noopener noreferrer" title="Abrir vídeo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs hover:bg-mars-cyan hover:text-black shrink-0">↗</a>` : ''}
                     </div>
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top whitespace-nowrap pt-1 md:pt-3">
@@ -1637,7 +1637,7 @@ Object.assign(ui, {
                                     <td class="p-3 text-right font-orbitron font-black tabular-nums ${hasLaunch ? 'text-mars-green' : 'text-slate-500'}">${hasLaunch ? Number(item.launch.efficiency).toFixed(4) : '--'}</td>
                                     <td class="p-3 text-center">
                                         ${safeVideo
-                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-blue-500/20 border border-blue-400 text-blue-300 text-xs font-bold uppercase hover:bg-blue-500 hover:text-black">🎥 Ver Vídeo Cálculo E ↗</a>`
+                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black">🎥 Ver Vídeo Cálculo E ↗</a>`
                                             : '<span class="text-slate-500">--</span>'}
                                     </td>
                                 </tr>`;

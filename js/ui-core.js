@@ -169,7 +169,7 @@ const ui = {
 
             return `
             <div class="inline-flex flex-wrap items-center gap-2">
-                <a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-slate-900 border border-blue-500/70 hover:border-cyan-400 text-blue-300 hover:text-white px-3.5 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
+                <a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-3.5 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
                     <span>${viewLabel}</span>
                     <span class="text-xs text-cyan-400 font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
                 </a>
@@ -184,7 +184,7 @@ const ui = {
         const singleLabel = customLabel || '📄 Abrir Plantilla en Drive';
         return `
             <div class="inline-flex items-center">
-                <a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[44px] bg-slate-900 border border-blue-500/70 hover:border-cyan-400 text-blue-300 hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
+                <a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
                     <span>${singleLabel}</span>
                     <span class="text-xs text-cyan-400 font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
                 </a>
@@ -443,12 +443,12 @@ const ui = {
 
         if (tplCheck.isTemplate) {
             inputEl.classList.remove('border-amber-400', 'ring-amber-400');
-            inputEl.classList.add('border-rose-500', 'ring-1', 'ring-rose-500');
+            inputEl.classList.add('border-mars-magenta/60', 'ring-1', 'ring-mars-magenta');
             if (existingWarn) existingWarn.remove();
             if (container) {
                 const warn = document.createElement('p');
                 warn.setAttribute('data-drive-live-warn', '1');
-                warn.className = 'text-xs text-rose-300 bg-rose-950/60 border border-rose-500/60 px-2.5 py-1.5 rounded mt-1 font-sans';
+                warn.className = 'text-xs text-red-300 bg-red-950/60 border border-mars-magenta/60 px-2.5 py-1.5 rounded mt-1 font-sans';
                 warn.textContent = '⚠️ Estás pegando la plantilla original (/copy). Haz primero tu copia en Google Drive y pega el enlace de tu documento.';
                 const anchorDiv = inputEl.closest('div') || inputEl;
                 anchorDiv.insertAdjacentElement('afterend', warn);
@@ -456,7 +456,7 @@ const ui = {
             return true;
         }
         if (isFolderUrl) {
-            inputEl.classList.remove('border-rose-500', 'ring-rose-500');
+            inputEl.classList.remove('border-mars-magenta/60', 'ring-mars-magenta');
             inputEl.classList.add('border-amber-400', 'ring-1', 'ring-amber-400');
             if (existingWarn) existingWarn.remove();
             if (container) {
@@ -469,7 +469,7 @@ const ui = {
             }
             return false;
         }
-        inputEl.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500', 'border-amber-400', 'ring-amber-400');
+        inputEl.classList.remove('border-mars-magenta/60', 'ring-1', 'ring-mars-magenta', 'border-amber-400', 'ring-amber-400');
         if (existingWarn) existingWarn.remove();
         return false;
     },
@@ -1663,7 +1663,7 @@ const ui = {
             const h = Math.floor(diffHours % 24);
             return {
                 text: `⚠️ CIERRE INMINENTE (${d > 0 ? d + 'd ' : ''}${h}h)`,
-                class: "bg-orange-500 text-black font-black shadow-[0_0_8px_rgba(255,140,0,0.4)]",
+                class: "bg-amber-500/20 text-black font-black shadow-[0_0_8px_rgba(255,140,0,0.4)]",
                 status: 'URGENT'
             };
         }
@@ -1712,10 +1712,10 @@ const ui = {
             if (Number.isFinite(firstTs) && Number.isFinite(dlTs) && firstTs > dlTs) {
                 return {
                     tone: 'DELIVERED_LATE',
-                    cardClass: 'border-rose-400/50 bg-rose-950/25',
-                    rowClass: 'border-rose-400/40 bg-rose-950/20',
+                    cardClass: 'border-mars-magenta/50 bg-red-950/25',
+                    rowClass: 'border-mars-magenta/40 bg-red-950/20',
                     label: '⚠️ Entregado con retraso',
-                    textClass: 'text-rose-300'
+                    textClass: 'text-red-300'
                 };
             }
             return {
@@ -2525,10 +2525,10 @@ const ui = {
                         </div>
 
                         <!-- LYE -->
-                        <div class="bg-black/60 border border-purple-500/40 p-2.5 rounded">
+                        <div class="bg-black/60 border border-mars-pink/60 p-2.5 rounded">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1.5">
-                                <span class="text-purple-400 font-bold uppercase text-xs">💼 Liderazgo y Emprendimiento (40% del Proyecto)</span>
-                                <span class="text-[11px] font-mono text-purple-300">7 Criterios</span>
+                                <span class="text-mars-pink-soft font-bold uppercase text-xs">💼 Liderazgo y Emprendimiento (40% del Proyecto)</span>
+                                <span class="text-[11px] font-mono text-mars-pink-soft">7 Criterios</span>
                             </div>
                             <ul class="text-xs text-slate-300 space-y-1 pl-1">
                                 <li>• <strong>1A. Nombre, Logo y Tagline (10%):</strong> Fase I (Marketing).</li>
@@ -2543,10 +2543,10 @@ const ui = {
                         </div>
 
                         <!-- LEN -->
-                        <div class="bg-black/60 border border-blue-500/40 p-2.5 rounded">
+                        <div class="bg-black/60 border border-slate-700 p-2.5 rounded">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1.5">
-                                <span class="text-blue-400 font-bold uppercase text-xs">📚 Lengua Castellana (15% del Proyecto)</span>
-                                <span class="text-[11px] font-mono text-blue-300">6 Criterios</span>
+                                <span class="text-cyan-300 font-bold uppercase text-xs">📚 Lengua Castellana (15% del Proyecto)</span>
+                                <span class="text-[11px] font-mono text-cyan-300">6 Criterios</span>
                             </div>
                             <ul class="text-xs text-slate-300 space-y-1 pl-1">
                                 <li>• <strong>1. Producción Oral / Pitch (50%):</strong> Fases I a V (Evaluación directa en aula).</li>
@@ -2587,10 +2587,10 @@ const ui = {
                                     <li class="text-slate-400 italic">3 primeros por Operaciones e IA · 4.º por CEO.</li>
                                 </ul>
                             </div>
-                            <div class="bg-black/60 border border-pink-500/40 p-2.5 rounded">
+                            <div class="bg-black/60 border border-mars-pink/60 p-2.5 rounded">
                                 <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1">
-                                    <span class="text-pink-400 font-bold uppercase text-[11px]">🇬🇧 Inglés (5%)</span>
-                                    <span class="text-[10px] font-mono text-pink-300">2 Criterios</span>
+                                    <span class="text-mars-pink-soft font-bold uppercase text-[11px]">🇬🇧 Inglés (5%)</span>
+                                    <span class="text-[10px] font-mono text-mars-pink-soft">2 Criterios</span>
                                 </div>
                                 <ul class="text-[10px] text-slate-300 space-y-0.5 pl-1">
                                     <li>• 1. Expresión Oral / Micro-Pitch (70%) — Fases I a V</li>
@@ -2671,9 +2671,9 @@ const ui = {
                 if (this.isDocsEditorUrl(tplUrl)) {
                     const viewUrl = this.getGoogleViewUrl(tplUrl);
                     const copyUrl = this.getGoogleCopyUrl(tplUrl);
-                    tplBadge = `<span class="inline-flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0 sm:ml-2"><a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-slate-900 border border-blue-500/50 rounded text-[11px] text-blue-300 hover:border-cyan-400 hover:text-white font-mono transition-colors">📄 Ver Plantilla Oficial ↗</a><a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 rounded text-[11px] text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold transition-colors">📋 Hacer Copia en Drive ↗</a></span>`;
+                    tplBadge = `<span class="inline-flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0 sm:ml-2"><a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono transition-colors">📄 Ver Plantilla Oficial ↗</a><a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 rounded text-[11px] text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold transition-colors">📋 Hacer Copia en Drive ↗</a></span>`;
                 } else {
-                    tplBadge = `<a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-slate-900 border border-blue-500/50 rounded text-[11px] text-blue-300 hover:border-cyan-400 hover:text-white font-mono ml-1.5 transition-colors">📄 Plantilla Drive ↗</a>`;
+                    tplBadge = `<a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono ml-1.5 transition-colors">📄 Plantilla Drive ↗</a>`;
                 }
             }
             return `<li class="border-b border-slate-800/80 py-2 flex justify-between items-center gap-2 flex-wrap"><span class="flex flex-wrap items-center gap-1.5">${deptTag}<strong class="text-white">${this.escapeHTML(d.shortName || d.name)}</strong> <span class="text-slate-400">(${this.escapeHTML(d.subject)})</span>: ${statusLabel}${tplBadge}</span>${lockLabel}</li>`;
@@ -3447,9 +3447,9 @@ const ui = {
                     if (h.type === 'NUEVO') badgeClass = 'bg-mars-green/20 text-mars-green border-mars-green';
                     if (h.type === 'MEJORA') badgeClass = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     if (h.type === 'FIX') badgeClass = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
-                    if (h.type === 'SISTEMA') badgeClass = 'bg-blue-500/20 text-blue-400 border-blue-500';
+                    if (h.type === 'SISTEMA') badgeClass = 'bg-mars-cyan/15 text-cyan-300 border-slate-700';
                     if (h.type === 'ZERO-TEXT') badgeClass = 'bg-emerald-500/20 text-emerald-400 border-emerald-500';
-                    if (h.type === 'SEGURIDAD') badgeClass = 'bg-purple-500/20 text-purple-400 border-purple-500';
+                    if (h.type === 'SEGURIDAD') badgeClass = 'bg-mars-pink/20 text-mars-pink-soft border-mars-pink/60';
                     
                     return `
                     <li class="flex flex-col sm:flex-row items-start gap-1.5 sm:gap-2.5 pb-2.5 border-b border-slate-800/80 last:border-0">
@@ -5292,7 +5292,7 @@ const ui = {
             'ECO': 'text-mars-green border-mars-green bg-mars-green/10',
             'MAT': 'text-amber-400 border-amber-400 bg-amber-400/10',
             'LEN': 'text-mars-magenta border-mars-magenta bg-mars-magenta/10',
-            'ING': 'text-blue-400 border-blue-400 bg-blue-400/10'
+            'ING': 'text-cyan-300 border-slate-700 bg-mars-cyan/10'
         };
 
         const subjectNavButtons = [
@@ -5328,7 +5328,7 @@ const ui = {
             } else if (isPendingCeo) {
                 st = { text: "🟡 EN REVISIÓN DEL CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" };
             } else if (isWorkshopWork) {
-                st = { text: "⚙️ EN TALLER (SIN ENTREGAR)", class: "bg-blue-950/60 text-blue-300 border border-blue-500/60 font-bold" };
+                st = { text: "⚙️ EN TALLER (SIN ENTREGAR)", class: "bg-slate-900/90 text-cyan-300 border border-slate-700 font-bold" };
             } else if (isReturned) {
                 st = { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" };
             } else {
@@ -5455,7 +5455,7 @@ const ui = {
         } else if (status === 'DRAFT_TECNICO') {
             statusBadgeHtml = `<span class="bg-slate-900 text-slate-300 border border-slate-600 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[📝 BORRADOR TÉCNICO]</span>`;
         } else if (status === 'EN_TALLER_OPERARIO') {
-            statusBadgeHtml = `<span class="bg-blue-950/60 text-blue-300 border border-blue-500 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚙️ EN TALLER OPERACIONES]</span>`;
+            statusBadgeHtml = `<span class="bg-slate-900/90 text-cyan-300 border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚙️ EN TALLER OPERACIONES]</span>`;
         } else if (status === 'DEVUELTO_A_TECNICO') {
             statusBadgeHtml = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[↩️ DEVUELTO EN TALLER]</span>`;
         } else if (status === 'CEO_REVISION' || status === 'RETURNED_BY_CEO' || status === 'RETURNED_BY_TEACHER') {
@@ -5494,7 +5494,7 @@ const ui = {
             const safeHref = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;');
             actionHtml = `<div class="flex items-center gap-2 flex-wrap w-full">
   ${statusBadgeHtml}
-  ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-blue-950/40 text-blue-400 border border-blue-500/30 rounded hover:bg-blue-900/50 transition-colors min-h-[44px]">
+  ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-900/90 text-cyan-300 border border-slate-700 rounded hover:bg-slate-900/90 transition-colors min-h-[44px]">
     <span>Abrir ${tipoDoc} ↗</span>
   </a>` : ''}
   ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(item.driveUrl) : ''}
@@ -5880,7 +5880,7 @@ const ui = {
             : (isPendingCeo
                 ? { text: "🟡 EN REVISIÓN CEO", class: "bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/60 font-black" }
                 : (isWorkshopWork
-                    ? { text: "⚙️ EN TALLER (SIN ENTREGAR)", class: "bg-blue-950/60 text-blue-300 border border-blue-500/60 font-bold" }
+                    ? { text: "⚙️ EN TALLER (SIN ENTREGAR)", class: "bg-slate-900/90 text-cyan-300 border border-slate-700 font-bold" }
                     : (isReturned
                         ? { text: "🔴 SUBSANACIÓN REQUERIDA", class: "bg-red-950/60 text-red-400 border border-red-500 font-black" }
                         : this.getDeadlineStatus(dlDate, isDeliveredToTeacher))));
@@ -5934,7 +5934,7 @@ const ui = {
                     </div>
                     ${isDrawerReturned && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? `Claustro Docente · ${this.escapeHTML(item.returnByTeacherRole || '')}` : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
                     <div class="mt-2 flex items-center gap-2 flex-wrap">
-                        <a href="${safeHref}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-950/40 text-blue-400 border border-blue-500/30 rounded hover:bg-blue-900/50 transition-colors">
+                        <a href="${safeHref}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-slate-900/90 text-cyan-300 border border-slate-700 rounded hover:bg-slate-900/90 transition-colors">
                             <span>Abrir ${tipoDoc} ↗</span>
                         </a>
                         ${safeDrawerReturnUrl ? `<a href="${safeDrawerReturnUrl}" data-doc-url="${this.escapeAttr(item.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-500/50 rounded hover:bg-red-900 transition-colors font-bold"><span>📄 Correcciones Docente ↗</span></a>` : ''}
@@ -5971,7 +5971,7 @@ const ui = {
                         ${lockBadge}
                         ${templateBtn}
                         ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(coId)}', '${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${hasBreakdown ? '📊 Ver Desglose de Nota (Rúbrica)' : '📋 Ver Rúbrica Detallada del Profesorado'}</button>` : ''}
-                        ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
+                        ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
                     </div>
                     <p class="text-white font-bold uppercase text-xs sm:text-sm pt-1">${this.escapeHTML(def.name)}</p>
                     <p class="text-slate-300 text-xs uppercase">Departamento Responsable: <strong class="text-mars-yellow">${this.escapeHTML(def.role.replace('_',' '))}</strong> | Límite: <strong>${this.escapeHTML(dlDate.replace('T', ' '))}</strong></p>
@@ -6051,7 +6051,7 @@ const ui = {
             const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
             const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
             const rBtn = hasStruct
-                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeJsArg(safeCid)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeJsArg(safeCid)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
                 : '';
             return `
             <div class="flex justify-between items-center text-xs uppercase border-b border-slate-800/80 pb-1.5 gap-2">
@@ -6541,7 +6541,7 @@ const ui = {
         if (!info.active) return '';
         const sign = info.deltaPct > 0 ? '+' : '';
         const cls = info.deltaPct > 0
-            ? 'bg-rose-950/70 border-rose-500/60 text-rose-200 hover:border-rose-300'
+            ? 'bg-red-950/70 border-mars-magenta/60 text-red-300 hover:border-mars-magenta/60'
             : (info.deltaPct < 0 ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200 hover:border-emerald-300' : 'bg-slate-900 border-amber-400/50 text-amber-200 hover:border-amber-300');
         return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors sm:whitespace-nowrap text-left leading-snug ${cls}">
             🛢️ Brent ${sign}${info.deltaPct.toFixed(1)}%<span class="hidden sm:inline"> · L/X/V</span> · 🔒 72h
@@ -6573,7 +6573,7 @@ const ui = {
                 </div>
                 <div class="p-2.5 bg-black border border-slate-800 rounded">
                     <span class="text-[10px] text-slate-400 uppercase block">Impacto Catálogo</span>
-                    <strong class="text-base ${info.deltaPct > 0 ? 'text-rose-400' : (info.deltaPct < 0 ? 'text-emerald-400' : 'text-mars-cyan')}">${sign}${info.deltaPct.toFixed(1)} %</strong>
+                    <strong class="text-base ${info.deltaPct > 0 ? 'text-red-300' : (info.deltaPct < 0 ? 'text-emerald-400' : 'text-mars-cyan')}">${sign}${info.deltaPct.toFixed(1)} %</strong>
                 </div>
                 <div class="p-2.5 bg-black border border-slate-800 rounded">
                     <span class="text-[10px] text-slate-400 uppercase block">Próximo Corte</span>
@@ -6618,7 +6618,7 @@ const ui = {
             const diffTxt = pctRounded === 0 ? 'igual' : `+${pctRounded}%`;
             return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-amber-950/70 border border-amber-500/60 text-amber-300 rounded">🟡 Precio similar (${diffTxt} vs nuevo)</span>`;
         }
-        return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-rose-950/70 border border-rose-500/60 text-rose-300 rounded">🔴 Más caro que nuevo (+${pctRounded}% vs catálogo)</span>`;
+        return `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded">🔴 Más caro que nuevo (+${pctRounded}% vs catálogo)</span>`;
     },
 
     _ensureStudentMoreMenuListeners() {

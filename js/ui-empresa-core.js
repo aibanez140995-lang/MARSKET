@@ -453,7 +453,7 @@ Object.assign(ui, {
         ];
 
         const bannerHtml = hasScore
-            ? `<div class="p-3.5 rounded border ${Number(critScore) >= 5 ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-200' : 'bg-rose-950/50 border-rose-500/60 text-rose-200'} flex items-center justify-between gap-3 flex-wrap">
+            ? `<div class="p-3.5 rounded border ${Number(critScore) >= 5 ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-200' : 'bg-red-950/50 border-mars-magenta/60 text-red-300'} flex items-center justify-between gap-3 flex-wrap">
                 <div>
                     <div class="text-[10px] font-mono uppercase opacity-80">Evaluación Docente Registrada</div>
                     <div class="text-sm font-orbitron font-black uppercase">${this.escapeHTML(rubric.title || subject)}</div>
@@ -567,7 +567,7 @@ Object.assign(ui, {
                 const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
                 const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
                 const rBtn = hasStruct
-                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] inline-flex items-center px-3 py-1 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] inline-flex items-center px-3 py-1 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
                     : '';
                 return `
                 <div class="flex justify-between items-center text-xs uppercase w-full border-b border-slate-800/60 pb-1.5 gap-2">
@@ -674,7 +674,7 @@ Object.assign(ui, {
                     desc: pDefs.III ? pDefs.III.desc : '',
                     badge: `FASE III // INICIO: ${d3}`,
                     openDate: d3,
-                    accent: 'border-blue-400 text-blue-400'
+                    accent: 'border-slate-700 text-cyan-300'
                 },
                 {
                     id: 'PHASE_IV',
@@ -735,8 +735,8 @@ Object.assign(ui, {
                     let borderColor = isLocked ? 'border-mars-yellow/40' : 'border-slate-800';
 
                     if (st === 'EN_TALLER_OPERARIO') {
-                        pipelineBadge = '<span class="text-xs font-black uppercase text-blue-400 bg-blue-900/30 border border-blue-500 px-2 py-0.5">⚙️ EN TALLER</span>';
-                        borderColor = 'border-blue-500/60';
+                        pipelineBadge = '<span class="text-xs font-black uppercase text-cyan-300 bg-slate-900/90 border border-slate-700 px-2 py-0.5">⚙️ EN TALLER</span>';
+                        borderColor = 'border-slate-700';
                     } else if (st === 'SUBMITTED_TO_CEO') {
                         pipelineBadge = '<span class="text-xs font-black uppercase text-mars-yellow bg-mars-yellow/20 border border-mars-yellow px-2 py-0.5">🟡 EN REVISIÓN CEO</span>';
                         borderColor = 'border-mars-yellow/60';
@@ -794,7 +794,7 @@ Object.assign(ui, {
                                 const hasStruct = cInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(cInfo.subject, cInfo.critId));
                                 if (!hasStruct) return '';
                                 const hasBd = Boolean(co.grades?.[cInfo.subject]?.rubricBreakdowns?.[cInfo.critId]);
-                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(cInfo.subject)}', '${this.escapeJsArg(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-indigo-950/70 border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
+                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(cInfo.subject)}', '${this.escapeJsArg(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
                             })()}
                             ${ceoDirectActions}
                             <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 transition-all">
@@ -1159,7 +1159,7 @@ Object.assign(ui, {
                                 <div class="min-w-0 flex-grow">
                                     <div class="flex items-center gap-2 mb-1.5 flex-wrap">
                                         ${isMktUrgent ? `<span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">⚡ PRIORITARIO · ${this.escapeHTML(mktUrgentReason)}</span>` : ''}
-                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-purple-950 border border-mars-magenta text-mars-magenta">MARKETING</span>
+                                        <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-magenta text-mars-magenta">MARKETING</span>
                                         <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2 py-0.5">Acción Publicitaria</span>
                                     </div>
                                     <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(actTitle)}</h4>
@@ -1236,7 +1236,7 @@ Object.assign(ui, {
                     ? '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950/70 border border-red-500 text-red-300">⚠️ DENEGADA</span>'
                     : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-mars-yellow text-mars-yellow">LISTA (${feeToPay} €v)</span>`;
                 aesaActionBtn = (feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-900 border border-rose-500/60 text-rose-300 font-black uppercase text-xs px-3 py-2 rounded cursor-not-allowed">🔒 Saldo ≤ 0 €v</button>`
+                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-3 py-2 rounded cursor-not-allowed">🔒 Saldo ≤ 0 €v</button>`
                     : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-3 py-2 rounded transition-colors">${isResub ? `🔄 Subsanar AESA (${feeToPay} €v)` : `🚀 Tramitar AESA (${feeToPay} €v)`}</button>`;
             } else if (isPrelimPendingCeo) {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">VISAR PRELIMINAR</span>';
@@ -1256,7 +1256,7 @@ Object.assign(ui, {
                 } else if (signedActiveContract.status === 'NO_CUMPLIDO') {
                     ctrChip = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950/60 border border-red-500 text-red-300">❌ -${signedActiveContract.penalty} €v</span>`;
                 } else {
-                    ctrChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-indigo-950/70 border border-indigo-400 text-indigo-300">⏳ EN CURSO</span>';
+                    ctrChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">⏳ EN CURSO</span>';
                 }
                 ctrDesc = `${signedActiveContract.company} — ${signedActiveContract.title}`;
                 ctrBtnLabel = 'Ver Contrato ➔';
@@ -1317,7 +1317,7 @@ Object.assign(ui, {
                             </div>
                             <p class="text-[11px] text-slate-400 font-sans">Nota F-I (${this.escapeHTML(openLabelShort)}), Reportaje F-III y Noticia F-IV. <em>F-II Anuncio lo entrega Marketing.</em></p>
                         </div>
-                        <button type="button" onclick="const d=document.getElementById('ceo-press-compact-details'); if(d){ d.open = !d.open; d.scrollIntoView({behavior:'smooth', block:'nearest'}); }" class="min-h-[44px] w-full bg-slate-900 border border-indigo-400/70 text-indigo-200 hover:bg-indigo-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">
+                        <button type="button" onclick="const d=document.getElementById('ceo-press-compact-details'); if(d){ d.open = !d.open; d.scrollIntoView({behavior:'smooth', block:'nearest'}); }" class="min-h-[44px] w-full bg-slate-900 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">
                             ${hasReturnedPr ? '⚠️ Subsanar Comunicado ▾' : (hasReadyPr ? '+ Redactar Comunicado ▾' : 'Ver Comunicados CEO ▾')}
                         </button>
                     </div>
@@ -1374,15 +1374,15 @@ Object.assign(ui, {
         const isPhaseAllDoneSafe = clockMetrics.isAllDoneSafe;
         const isDangerAudioMuted = this.isPhaseDangerAudioMuted ? this.isPhaseDangerAudioMuted() : false;
 
-        let timeBarColor = 'from-cyan-500 via-sky-400 to-blue-500';
+        let timeBarColor = 'from-mars-cyan via-cyan-400 to-mars-cyan';
         let timeAlertText = `Quedan ${daysRemaining} días (${timeProgressPct}% consumido)`;
         if (isPhaseDanger || daysRemaining <= 5) {
-            timeBarColor = 'from-red-500 via-rose-500 to-red-600';
+            timeBarColor = 'from-red-500 via-mars-magenta to-red-600';
             timeAlertText = daysRemaining <= 0
                 ? `¡PLAZO CERRADO! (${timeProgressPct}% consumido)`
                 : `¡ÚLTIMOS ${daysRemaining} DÍA(S)! (${timeProgressPct}% consumido)`;
         } else if (daysRemaining <= 14) {
-            timeBarColor = 'from-amber-400 via-yellow-400 to-orange-500';
+            timeBarColor = 'from-amber-400 via-mars-yellow to-amber-500';
             timeAlertText = `Cierre próximo: ${daysRemaining} días (${timeProgressPct}% consumido)`;
         }
 
@@ -1592,7 +1592,7 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
                     <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all rounded-sm">🔍 1. Auditar Drive del Equipo ➔</button>
                     <button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Trámites ➔</button>
-                    <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] bg-slate-900 border border-indigo-400/70 text-indigo-200 hover:bg-indigo-400 hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">📰 3. Leer Órbita.</button>
+                    <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] bg-slate-900 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">📰 3. Leer Órbita.</button>
                     <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🤖 4. Registrar Uso de IA</button>
                 </div>
                 <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
@@ -2183,7 +2183,7 @@ Object.assign(ui, {
                         dlStatus = { text: "⚡ ELEVADO POR PLAZO", class: "bg-amber-500/20 text-amber-300 border border-amber-400/60 font-bold", status: 'DELIVERED' };
                     } else {
                         dlStatus = urg.tone === 'DELIVERED_LATE'
-                            ? { text: "⚠️ ENTREGADO CON RETRASO", class: "bg-rose-950/60 text-rose-200 border border-rose-400/60 font-bold", status: 'DELIVERED_LATE' }
+                            ? { text: "⚠️ ENTREGADO CON RETRASO", class: "bg-red-950/60 text-red-300 border border-mars-magenta/60 font-bold", status: 'DELIVERED_LATE' }
                             : { text: "✓ EN REGLA", class: "bg-mars-green/20 text-mars-green border border-mars-green/50 font-bold", status: 'DELIVERED' };
                     }
                 } else if (isSubmittedCeo) {
@@ -2257,7 +2257,7 @@ Object.assign(ui, {
                 const safeRubricHref = (cardRubricHref && /^https:\/\//i.test(String(cardRubricHref).trim())) ? encodeURI(String(cardRubricHref).trim()).replace(/"/g, '&quot;') : '';
                 const rubricQuickBtnHtml = (cardHasStruct || safeRubricHref) ? `
                     ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(cardCritInfo.subject)}', '${this.escapeJsArg(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Ver Desglose de Nota' : '📋 Rúbrica'}</button>` : ''}
-                    ${(!cardHasStruct && safeRubricHref) ? `<a href="${safeRubricHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica ↗</a>` : ''}
+                    ${(!cardHasStruct && safeRubricHref) ? `<a href="${safeRubricHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica ↗</a>` : ''}
                 ` : '';
 
                 // Banner de correcciones devueltas
@@ -2391,7 +2391,7 @@ Object.assign(ui, {
                     const retBadgeTxt = (def.key === 'hoja_taller_fyq' && docObj?.status === 'DEVUELTO_A_TECNICO') ? '🟠 DEVUELTO POR TALLER (I+D)' : '🔴 REVISIÓN REQUERIDA';
                     statusBadge = `<span class="text-xs font-black uppercase text-red-400 bg-red-950/60 border border-red-500 px-2.5 py-0.5">${retBadgeTxt}</span>`;
                 } else if (isWorkshopWork) {
-                    statusBadge = '<span class="text-xs font-black uppercase text-blue-400 bg-blue-900/30 border border-blue-500 px-2.5 py-0.5">⚙️ EN TALLER FÍSICO</span>';
+                    statusBadge = '<span class="text-xs font-black uppercase text-cyan-300 bg-slate-900/90 border border-slate-700 px-2.5 py-0.5">⚙️ EN TALLER FÍSICO</span>';
                 }
                 const ballAndCountdownHtml = typeof this.renderDeliverableBallAndCountdown === 'function'
                     ? this.renderDeliverableBallAndCountdown(def, docObj, dlDate, co)
@@ -2693,7 +2693,7 @@ Object.assign(ui, {
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
                 ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
                 ${modalHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(modalCritInfo.subject)}', '${this.escapeJsArg(modalCritInfo.critId)}')" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border text-xs font-mono font-bold uppercase rounded transition-colors ${modalHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${modalHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
-                ${(() => { const safeModalRubric = this.sanitizeDriveUrl(modalRubricHref); return safeModalRubric ? `<a href="${safeModalRubric}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-950/60 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-400 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''; })()}
+                ${(() => { const safeModalRubric = this.sanitizeDriveUrl(modalRubricHref); return safeModalRubric ? `<a href="${safeModalRubric}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''; })()}
             </div>
             ` : ''}
 
@@ -2788,9 +2788,9 @@ Object.assign(ui, {
         } else if (st === 'SUBMITTED_TO_CEO') {
             ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/50 border border-amber-500/50 text-amber-300">🟡 Turno del CEO</span>';
         } else if (st === 'EN_TALLER_OPERARIO') {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-blue-950/50 border border-blue-500/50 text-blue-300">⚙️ Turno de Taller</span>';
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-cyan-300">⚙️ Turno de Taller</span>';
         } else if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-orange-950/60 border border-orange-500/60 text-orange-300">🟠 Subsanar</span>';
+            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-300">🟠 Subsanar</span>';
         } else if (isMyTurn) {
             ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-400/60 text-cyan-200">🔵 Tu turno</span>';
         }
@@ -2810,9 +2810,9 @@ Object.assign(ui, {
                 const diffH = Math.ceil(diffMs / 3600000);
                 const diffD = Math.ceil(diffMs / 86400000);
                 if (diffMs < 0) {
-                    countdownBadge = '<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/60 text-rose-300">⛔ Plazo vencido</span>';
+                    countdownBadge = '<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-mars-magenta/60 text-red-300">⛔ Plazo vencido</span>';
                 } else if (diffH <= 48) {
-                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-950/70 border border-rose-400 text-rose-200">🚨 ¡Últimas ${Math.max(1, diffH)} h!</span>`;
+                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-mars-magenta/60 text-red-300">🚨 ¡Últimas ${Math.max(1, diffH)} h!</span>`;
                 } else if (diffD <= 7) {
                     countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-200">⏱️ Quedan ${diffD} días</span>`;
                 } else {
@@ -3383,7 +3383,7 @@ Object.assign(ui, {
                     </div>
                     <div class="flex justify-between items-center border-t border-slate-800 pt-1 font-mono">
                         <span class="text-slate-400">Saldo libre (${curBalAesa.toFixed(2)} €v) ➔ Tras pagar:</span>
-                        <span class="${balAfterAesa <= 0 ? 'text-rose-400 font-bold' : 'text-mars-green font-bold'}">${balAfterAesa.toFixed(2)} €v</span>
+                        <span class="${balAfterAesa <= 0 ? 'text-red-300 font-bold' : 'text-mars-green font-bold'}">${balAfterAesa.toFixed(2)} €v</span>
                     </div>
                 </div>
             </div>
@@ -3911,7 +3911,7 @@ Object.assign(ui, {
             <details style="${bannerStyle}" class="mb-4 rounded overflow-hidden">
                 <summary class="cursor-pointer select-none px-3 py-2 flex items-center justify-between gap-2 min-h-[44px] list-none">
                     <div class="flex items-center gap-2 min-w-0 flex-1">
-                        <span class="text-[10px] font-orbitron font-bold uppercase px-1.5 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 shrink-0">🤝 F${this.escapeHTML(curPhase)}</span>
+                        <span class="text-[10px] font-orbitron font-bold uppercase px-1.5 py-0.5 bg-mars-pink/20 text-mars-pink-soft border border-mars-pink/40 shrink-0">🤝 F${this.escapeHTML(curPhase)}</span>
                         <span class="font-orbitron font-bold text-white text-xs uppercase truncate">${this.escapeHTML(signed.company)}</span>
                         ${statusBadge}
                     </div>
@@ -3919,7 +3919,7 @@ Object.assign(ui, {
                         <span class="hidden sm:inline text-mars-green font-bold">+${signed.reward}</span>
                         <span class="hidden sm:inline text-slate-500">/</span>
                         <span class="hidden sm:inline text-mars-magenta font-bold">-${signed.penalty} €v</span>
-                        <span class="text-indigo-300 font-bold text-[10px] uppercase px-1.5 py-0.5 bg-indigo-950/60 border border-indigo-500/40 rounded">Ver ▾</span>
+                        <span class="text-mars-pink-soft font-bold text-[10px] uppercase px-1.5 py-0.5 bg-mars-pink/15 border border-mars-pink/40 rounded">Ver ▾</span>
                     </div>
                 </summary>
                 <div class="px-3 pb-3 pt-2.5 border-t border-slate-800/70 space-y-2.5">
@@ -3932,7 +3932,7 @@ Object.assign(ui, {
                             <span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;" class="px-2 py-1 font-bold rounded">+${signed.reward} €v</span>
                             <span style="background-color: rgba(255, 0, 85, 0.15) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important;" class="px-2 py-1 font-bold rounded">-${signed.penalty} €v</span>
                         </div>
-                        ${!isAdmin ? `<button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-3 py-1.5 bg-indigo-900/40 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/40 font-bold text-xs uppercase tracking-wider transition-all">Ver Misión ➔</button>` : ''}
+                        ${!isAdmin ? `<button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-3 py-1.5 bg-mars-pink/15 hover:bg-mars-pink text-mars-pink-soft hover:text-white border border-mars-pink/40 font-bold text-xs uppercase tracking-wider transition-all">Ver Misión ➔</button>` : ''}
                     </div>
                 </div>
             </details>`;
@@ -4009,9 +4009,9 @@ Object.assign(ui, {
             } else if ((targetRole === 'OPERACIONES_IA' || targetRole === 'OPERACIONES') && d.key === 'hoja_taller_fyq' && (rawStatus === 'DRAFT_TECNICO' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'PENDING')) {
                 statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">⏳ Turno de: I+D (TÉCNICO)</span>`;
             } else if (d.key === 'hoja_taller_fyq' && rawStatus === 'EN_TALLER_OPERARIO' && targetRole === 'TECNICO') {
-                statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-950/60 text-blue-300 border border-blue-500/50">⚙️ EN TALLER · Turno Operaciones</span>`;
+                statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-900/90 text-cyan-300 border border-slate-700">⚙️ EN TALLER · Turno Operaciones</span>`;
             } else if (d.key === 'hoja_taller_fyq' && rawStatus === 'EN_TALLER_OPERARIO') {
-                statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-950/60 text-blue-300 border border-blue-500/50">⚙️ EN TALLER · Tu turno</span>`;
+                statusBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-900/90 text-cyan-300 border border-slate-700">⚙️ EN TALLER · Tu turno</span>`;
             }
             let borderStyle = 'border: 1px solid rgba(245, 158, 11, 0.4);';
             
@@ -4074,7 +4074,7 @@ Object.assign(ui, {
             const clock = this.getPhaseClockMetrics(co);
             if (clock) {
                 if (clock.isDeadlinePassed) {
-                    countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-rose-950/70 border border-rose-500/70 text-rose-300 whitespace-nowrap">⌛ Plazo vencido</span>`;
+                    countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-red-950/70 border border-mars-magenta/70 text-red-300 whitespace-nowrap">⌛ Plazo vencido</span>`;
                 } else if (clock.daysRemaining <= 3) {
                     const urgencyText = clock.daysRemaining <= 1 ? '🚨 ¡Último día!' : `🚨 ¡Últimos ${clock.daysRemaining} días!`;
                     countdownChipHtml = `<span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-red-950/70 border border-red-500 text-red-300 whitespace-nowrap">${urgencyText}</span>`;
@@ -4275,7 +4275,7 @@ Object.assign(ui, {
             </div>
             <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
                 <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold leading-tight">En Auditoría / Curso</span>
-                <span class="text-sm sm:text-lg font-orbitron font-bold text-indigo-400 mt-0.5 block">⏳ ${inProgressContractsCount}</span>
+                <span class="text-sm sm:text-lg font-orbitron font-bold text-mars-pink-soft mt-0.5 block">⏳ ${inProgressContractsCount}</span>
                 <span class="text-[10px] text-slate-400 font-mono leading-tight block">Pendientes de resolver</span>
             </div>
             <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
@@ -4568,7 +4568,7 @@ Object.assign(ui, {
             <!-- Rendimiento y Estadísticas de Contratos -->
             <details class="border border-slate-800 bg-slate-950/80 rounded mb-3">
                 <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-mono text-slate-200 hover:text-mars-cyan">
-                    <span>📊 Tu resumen de contratos · Impacto neto: <strong class="${netImpact >= 0 ? 'text-mars-green' : 'text-rose-400'}">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</strong></span>
+                    <span>📊 Tu resumen de contratos · Impacto neto: <strong class="${netImpact >= 0 ? 'text-mars-green' : 'text-red-300'}">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</strong></span>
                     <span class="text-mars-cyan shrink-0">Ver ▾</span>
                 </summary>
                 <div class="p-3 pt-1 border-t border-slate-800/80">
@@ -4697,7 +4697,7 @@ Object.assign(ui, {
                         const remH = Math.ceil((winCountdownTarget - nowTs) / 3600000);
                         const remD = Math.ceil((winCountdownTarget - nowTs) / 86400000);
                         winCountdownChip = remH <= 48
-                            ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-rose-950/70 border border-rose-400 text-rose-200 rounded shrink-0">🚨 Cierra en ${Math.max(1, remH)} h</span>`
+                            ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded shrink-0">🚨 Cierra en ${Math.max(1, remH)} h</span>`
                             : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 rounded shrink-0">⏱️ Cierra en ${remD} días</span>`;
                     }
                     return `
@@ -4812,9 +4812,9 @@ Object.assign(ui, {
                             </div>
                         </div>
                         ${liveProg && liveProg.progressText ? `
-                        <div class="mb-3 px-3 py-2 bg-black/50 border border-indigo-500/40 rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-indigo-200">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
-                            <span class="text-[10px] uppercase px-2 py-0.5 rounded bg-indigo-950/70 border border-indigo-400/40 text-indigo-300">${liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento'}</span>
+                        <div class="mb-3 px-3 py-2 bg-black/50 border border-mars-pink/40 rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-mars-pink-soft">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
+                            <span class="text-[10px] uppercase px-2 py-0.5 rounded bg-mars-pink/15 border border-mars-pink/40 text-mars-pink-soft">${liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento'}</span>
                         </div>` : ''}
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                             <div class="md:col-span-2">
@@ -4869,7 +4869,7 @@ Object.assign(ui, {
                             const isMyDeptLead = Boolean(!state.user?.admin && normDeptCtr(c.dept) === normDeptCtr(myEffRoleCtr));
 
                             let cardBorder = isMyDeptLead ? 'border-mars-cyan/70' : 'border-slate-800';
-                            if (isThisSigned) cardBorder = 'border-2 border-indigo-400 bg-indigo-950/20';
+                            if (isThisSigned) cardBorder = 'border-2 border-mars-pink/60 bg-mars-pink/15';
                             else if (hasOtherSigned) cardBorder = 'border-slate-800/60 opacity-60 bg-black/40';
 
                             return `
@@ -4882,10 +4882,10 @@ Object.assign(ui, {
                                             <h4 class="font-orbitron font-bold text-white text-sm uppercase mt-0.5 break-words">${this.escapeHTML(c.company)}</h4>
                                         </div>
                                         <div class="flex flex-col items-end gap-1 shrink-0">
-                                            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded border ${Number(c.penalty || 0) >= 140 ? 'bg-rose-950/70 border-rose-500/60 text-rose-300' : (Number(c.penalty || 0) >= 90 ? 'bg-amber-950/60 border-amber-500/50 text-amber-300' : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300')}">${Number(c.penalty || 0) >= 140 ? '🔥 Riesgo Alto' : (Number(c.penalty || 0) >= 90 ? '⚡ Riesgo Medio' : '🛡️ Riesgo Moderado')}</span>
-                                            <span class="px-2 py-0.5 text-[10px] font-sans font-bold rounded border ${isAutoEvalCtr ? 'bg-cyan-950/60 border-cyan-500/50 text-cyan-200' : 'bg-purple-950/60 border-purple-500/50 text-purple-200'}">${isAutoEvalCtr ? '🤖 Evaluación automática' : '👁️ Valoración del jurado'}</span>
+                                            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded border ${Number(c.penalty || 0) >= 140 ? 'bg-red-950/70 border-mars-magenta/60 text-red-300' : (Number(c.penalty || 0) >= 90 ? 'bg-amber-950/60 border-amber-500/50 text-amber-300' : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300')}">${Number(c.penalty || 0) >= 140 ? '🔥 Riesgo Alto' : (Number(c.penalty || 0) >= 90 ? '⚡ Riesgo Medio' : '🛡️ Riesgo Moderado')}</span>
+                                            <span class="px-2 py-0.5 text-[10px] font-sans font-bold rounded border ${isAutoEvalCtr ? 'bg-cyan-950/60 border-cyan-500/50 text-cyan-200' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft'}">${isAutoEvalCtr ? '🤖 Evaluación automática' : '👁️ Valoración del jurado'}</span>
                                             ${isThisSigned ? `
-                                                <span class="px-2 py-0.5 text-[10px] bg-indigo-500 text-black font-black uppercase font-orbitron">Suscrito</span>
+                                                <span class="px-2 py-0.5 text-[10px] bg-mars-pink text-black font-black uppercase font-orbitron">Suscrito</span>
                                             ` : ''}
                                         </div>
                                     </div>
@@ -4894,7 +4894,7 @@ Object.assign(ui, {
                                         ${this.escapeHTML(c.requirements)}
                                     </p>
                                     ${(freeContractBal - Number(c.penalty || 0) <= 0) ? `
-                                        <div class="mb-2 px-2.5 py-1 bg-rose-950/60 border border-rose-500/60 text-rose-300 text-[11px] font-mono font-bold rounded">
+                                        <div class="mb-2 px-2.5 py-1 bg-red-950/60 border border-mars-magenta/60 text-red-300 text-[11px] font-mono font-bold rounded">
                                             ⚠️ Riesgo Números Rojos si incumples (${(freeContractBal - Number(c.penalty || 0)).toFixed(2)} €v)
                                         </div>` : ''}
                                     <div class="bg-black/50 p-2.5 border border-slate-800/80 mb-3 text-[11px]">
@@ -4906,11 +4906,11 @@ Object.assign(ui, {
                                     <div class="flex justify-between items-center py-2 px-3 bg-black border border-slate-800 mb-3 text-xs font-mono font-bold">
                                         <span class="text-emerald-400">+${c.reward} €v</span>
                                         <span class="text-slate-500">|</span>
-                                        <span class="text-rose-400">-${c.penalty} €v</span>
+                                        <span class="text-red-300">-${c.penalty} €v</span>
                                     </div>
                                     <div>
                                         ${isThisSigned ? `
-                                            <button type="button" disabled class="w-full min-h-[44px] bg-indigo-950/60 border border-indigo-400 text-indigo-300 text-xs font-bold uppercase font-mono cursor-default">
+                                            <button type="button" disabled class="w-full min-h-[44px] bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft text-xs font-bold uppercase font-mono cursor-default">
                                                 ✓ Contrato en Vigor
                                             </button>
                                         ` : (hasOtherSigned ? `
@@ -4985,10 +4985,10 @@ Object.assign(ui, {
                     <strong class="text-base text-emerald-400">+${contract.reward} €v</strong>
                     <span class="block text-[11px] text-emerald-200 mt-0.5">Saldo tras éxito: ${balSuccess.toFixed(2)} €v</span>
                 </div>
-                <div class="p-2.5 bg-rose-950/40 border border-rose-500/40 text-rose-300">
+                <div class="p-2.5 bg-red-950/40 border border-mars-magenta/40 text-red-300">
                     <span class="block text-[10px] text-slate-400 uppercase font-sans">Penalización al Incumplir</span>
-                    <strong class="text-base text-rose-400">-${contract.penalty} €v</strong>
-                    <span class="block text-[11px] ${balFail <= 0 ? 'text-rose-200 font-bold' : 'text-slate-300'} mt-0.5">Saldo tras fallo: ${balFail.toFixed(2)} €v</span>
+                    <strong class="text-base text-red-300">-${contract.penalty} €v</strong>
+                    <span class="block text-[11px] ${balFail <= 0 ? 'text-red-300 font-bold' : 'text-slate-300'} mt-0.5">Saldo tras fallo: ${balFail.toFixed(2)} €v</span>
                 </div>
             </div>
 

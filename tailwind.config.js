@@ -6,10 +6,10 @@ module.exports = {
   ],
   safelist: [
     {
-      pattern: /(bg|text|border)-(mars-(cyan|magenta|yellow|green|bg|card|border)|amber-400|blue-300|blue-400|blue-500|purple-400|red-400|red-500|red-600|slate-(200|300|400|500|600|700|800|900|950))/
+      pattern: /(bg|text|border)-(mars-(cyan|magenta|pink|pink-soft|yellow|green|bg|card|border)|amber-400|blue-300|blue-400|blue-500|purple-400|red-400|red-500|red-600|slate-(200|300|400|500|600|700|800|900|950))/
     },
     {
-      pattern: /(bg|border)-(mars-(cyan|magenta|yellow|green|border)|blue-500|red-950)\/(10|20|30|40|50|60|70|80|90)/
+      pattern: /(bg|border)-(mars-(cyan|magenta|pink|pink-soft|yellow|green|border)|blue-500|red-950)\/(10|20|30|40|50|60|70|80|90)/
     },
     'tab-active',
     'company-header-title',
@@ -31,6 +31,8 @@ module.exports = {
         'mars-border': '#1e293b',
         'mars-cyan': '#00f0ff',
         'mars-magenta': '#ff0055',
+        'mars-pink': '#ff2a85',
+        'mars-pink-soft': '#ff66a8',
         'mars-yellow': '#ffb703',
         'mars-green': '#00ff66'
       },
@@ -41,6 +43,7 @@ module.exports = {
       boxShadow: {
         'neon-cyan': '0 0 15px rgba(0, 240, 255, 0.4)',
         'neon-magenta': '0 0 15px rgba(255, 0, 85, 0.4)',
+        'neon-pink': '0 0 15px rgba(255, 42, 133, 0.35)',
         'neon-green': '0 0 15px rgba(0, 255, 102, 0.4)'
       }
     }
