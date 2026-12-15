@@ -52,3 +52,11 @@ test('js/ui-core.js incluye los 4 flujos paso a paso por rol y permiso Drive obl
     assert.match(src, /3\. Tus flujos clave paso a paso \(quién hace qué\)/);
     assert.match(src, /Fomento centros de enseñanza \(Lector\)/);
 });
+
+test('Archivos críticos de servidor y PWA (.htaccess, api/*.php, index.html, sw.js, js/config.js) no contienen UTF-8 BOM', () => {
+    for (const rel of ['.htaccess', 'api/index.php', 'api/gamification.php', 'index.html', 'sw.js', 'js/config.js']) {
+        const buf = fs.readFileSync(path.join(root, rel));
+        const hasBom = buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF;
+        assert.equal(hasBom, false, `${rel} no debe tener UTF-8 BOM (EF BB BF)`);
+    }
+});
