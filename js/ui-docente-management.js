@@ -2010,14 +2010,14 @@ Object.assign(ui, {
         const pen = bd.penalties || { totalPts: 0, capPts: 15, items: [] };
         const formatBlockDetail = (b) => {
             const d = b.detail || {};
-            if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}`;
-            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 4} · Sponsor: ${d.sponsorTier || 'Ninguno'}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : (d.purchaseActivityFactor !== undefined && Number(d.purchaseActivityFactor) < 1 ? ` · Actividad compras: ${Math.round(Number(d.purchaseActivityFactor) * 100)}%` : '')}`;
+            if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}${Number(d.pendingVideoFlights || 0) > 0 ? ` (+${Number(d.pendingVideoFlights)} pend.)` : ''}${d.tecEarlyRatio !== undefined ? ` · Hitos ing.: ${Math.round(Number(d.tecEarlyRatio || 0) * 100)}%` : ''}`;
+            if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 4}${Number(d.signedContracts || 0) > 0 ? ` (+${Number(d.signedContracts)} en curso)` : ''} · Sponsor: ${d.sponsorTier || 'Ninguno'}${Number(d.activeMktCampaigns || 0) > 0 ? ` · Campañas MKT: ${Number(d.activeMktCampaigns)}` : ''}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : (d.purchaseActivityFactor !== undefined && Number(d.purchaseActivityFactor) < 1 ? ` · Actividad compras: ${Math.round(Number(d.purchaseActivityFactor) * 100)}%` : '')}`;
             if (b.key === 'acad') {
                 const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => `${k}: ${Number(v).toFixed(1)}`).join(' · ');
                 return `Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;
             }
-            if (b.key === 'brand') return `Acciones MKT: ${Math.round(Number(d.mktActionRatio || 0) * 100)}% · Identidad (Logo/Eslogan): ${Math.round(Number(d.brandReadyRatio || 0) * 100)}% · Notas prensa pub.: ${d.prPubCount || 0} · Lecturas Órbita: ${d.orbitaReads || 0}`;
-            if (b.key === 'culture') return `Medallas: ${d.medalsCount || 0}/${d.activeTotal || 0} · Puntualidad: ${Math.round(Number(d.punctualityRatio || 0) * 100)}% · IA aprob.: ${d.validAiCount || 0} · B2B: ${d.b2bOps || 0}`;
+            if (b.key === 'brand') return `${Number(d.activeMktCampaigns || 0) > 0 ? `Campañas: ${Number(d.activeMktCampaigns)} · ` : ''}Acciones MKT: ${Math.round(Number(d.mktActionRatio || 0) * 100)}% · Identidad (Logo/Eslogan): ${Math.round(Number(d.brandReadyRatio || 0) * 100)}% · Notas prensa pub.: ${d.prPubCount || 0} · Lecturas Órbita: ${d.orbitaReads || 0}`;
+            if (b.key === 'culture') return `Medallas: ${d.medalsCount || 0}/${d.activeTotal || 0} · Puntualidad: ${Math.round(Number(d.punctualityRatio || 0) * 100)}% · IA aprob.: ${d.validAiCount || 0}${d.opsWorkshopRatio !== undefined ? ` · Taller/Órdenes: ${Math.round(Number(d.opsWorkshopRatio || 0) * 100)}%` : ''} · B2B: ${d.b2bOps || 0}`;
             return '';
         };
 

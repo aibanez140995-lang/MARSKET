@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.26) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.27) ---
 
-const APP_VERSION = "2.1.26";
+const APP_VERSION = "2.1.27";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1554,8 +1554,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.0.27
+// Changelog Oficial de Producción v2.1.27
 const APP_CHANGELOG = [
+    {
+      version: "2.1.27",
+      date: "2026-12-15",
+      title: "Respuesta inmediata en el IGE y las barras de los 5 puestos",
+      highlights: [
+        { type: "FINANZAS Y MARKETING", text: "Aprobar compras, adquirir paquetes de campañas publicitarias y enviar acciones avaladas por el CEO ya suma avance inmediato en la barra del puesto y en el IGE global, contando el gasto en campañas como inversión productiva." },
+        { type: "CEO, TÉCNICO Y OPERACIONES", text: "Firmar el contrato de fase, avanzar en el Informe Preliminar, montar la lista de materiales (BOM), registrar vuelos con vídeo, recepcionar pedidos y trabajar la Hoja de Taller también mueven la barra del rol y el IGE en el momento." },
+        { type: "EQUILIBRIO Y TOPE JUSTO", text: "Todos los avances diarios tienen tope para evitar trampas, mantienen la penalización si la empresa entra en números rojos y reservan el techo de la carta (Oro y Élite) a los resultados reales verificados y calificados." }
+      ]
+    },
     {
       version: "2.1.26",
       date: "2026-12-15",
