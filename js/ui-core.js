@@ -6705,25 +6705,30 @@ const ui = {
             EXC: 'Exclusivo de Promoción',
             SEC: 'Logro Secreto ???'
         };
+        const isSecret = String(def.dept || '').toUpperCase() === 'SEC' || String(def.category || '').toUpperCase() === 'SECRETO';
+        const showRadar = Boolean(hasRadar && !isSecret);
         const scopeLabel = deptLabels[String(def.dept || '').toUpperCase()] || 'Misión MARS-KET';
-        const hintText = def.hint || 'Se desbloquea automáticamente al cumplir hitos clave durante la misión.';
-        const radarBanner = hasRadar
+        const hintText = isSecret
+            ? 'Expediente clasificado por la AEE · Sin pistas disponibles. Solo el curso revelará su secreto.'
+            : (def.hint || 'Se desbloquea automáticamente al cumplir hitos clave durante la misión.');
+        const headingText = isSecret ? '??? · Expediente Clasificado' : '??? · Logro Bloqueado';
+        const radarBanner = showRadar
             ? `<div class="mt-3 p-2.5 rounded border border-mars-cyan/60 bg-cyan-950/60 text-mars-cyan text-xs font-mono">✨ <strong>Señal de radar activa:</strong> ¡Estáis muy cerca de desbloquear un logro en este ámbito!</div>`
             : '';
         const html = `
         <div class="text-center space-y-4 py-2">
-            <div class="mx-auto w-32 h-32 p-3 bg-slate-900 border-2 ${hasRadar ? 'border-mars-cyan/70 shadow-[0_0_20px_rgba(0,240,255,0.2)]' : 'border-slate-700'} rounded-xl flex items-center justify-center">
+            <div class="mx-auto w-32 h-32 p-3 bg-slate-900 border-2 ${showRadar ? 'border-mars-cyan/70 shadow-[0_0_20px_rgba(0,240,255,0.2)]' : 'border-slate-700'} rounded-xl flex items-center justify-center">
                 <img src="assets/medals/locked.svg" alt="???" class="w-4/5 h-4/5 object-contain opacity-80">
             </div>
             <div>
                 <span class="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 border border-slate-700 text-slate-300 rounded">${this.escapeHTML(scopeLabel)}</span>
-                <h3 class="text-lg font-orbitron font-black text-white uppercase mt-2">??? · Logro Bloqueado</h3>
+                <h3 class="text-lg font-orbitron font-black text-white uppercase mt-2">${this.escapeHTML(headingText)}</h3>
                 <p class="text-xs text-slate-200 mt-2 leading-relaxed italic">«${this.escapeHTML(hintText)}»</p>
                 ${radarBanner}
             </div>
         </div>`;
         const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true, true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Vitrina</button>`;
-        this.showModal(`🔒 Pista de Insignia`, html, actions, 'max-w-md');
+        this.showModal(isSecret ? '🕵️ Expediente Clasificado' : '🔒 Pista de Insignia', html, actions, 'max-w-md');
     },
 
     exportCompanyCardPDF(cid) {

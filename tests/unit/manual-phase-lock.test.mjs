@@ -142,16 +142,26 @@ test('v2.1.32 — Vitrina de medallas bloqueadas muestra pista en clave sin reve
     ACHIEVEMENTS_DEF.forEach(def => {
         assert.equal(typeof def.hint, 'string', `${def.code} debe tener hint string`);
         assert.ok(def.hint.trim().length >= 10, `${def.code} debe tener hint útil`);
+        if (def.dept === 'SEC') {
+            assert.match(def.hint, /Expediente clasificado por la AEE/);
+        }
     });
 
     ui.showModal = (title, html, actions) => { modalArgs = { title, html, actions }; };
     ui.openLockedMedalHintModal('CO_1', 'TEC_01', false);
     assert.ok(modalArgs);
     assert.match(modalArgs.html, /Logro Bloqueado/);
-    assert.match(modalArgs.html, /pieza comprada debe volar/);
+    assert.match(modalArgs.html, /cada gramo que no empuja estorba/);
     assert.equal(modalArgs.html.includes('Cero Peso Muerto'), false, 'No debe revelar el nombre secreto de la medalla');
     assert.equal(modalArgs.html.includes('Señal de radar activa'), false);
 
     ui.openLockedMedalHintModal('CO_1', 'TEC_01', true);
     assert.match(modalArgs.html, /Señal de radar activa/);
+
+    ui.openLockedMedalHintModal('CO_1', 'SEC_01', true);
+    assert.match(modalArgs.title, /Expediente Clasificado/);
+    assert.match(modalArgs.html, /Expediente Clasificado/);
+    assert.match(modalArgs.html, /Expediente clasificado por la AEE/);
+    assert.equal(modalArgs.html.includes('¿Qué hace este botón?'), false, 'No debe revelar el nombre del logro secreto');
+    assert.equal(modalArgs.html.includes('Señal de radar activa'), false, 'SEC_* no debe mostrar señal de radar');
 });
