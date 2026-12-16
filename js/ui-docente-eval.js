@@ -5225,6 +5225,9 @@ Object.assign(ui, {
             }
         }
 
+        const isBrandCriterion = (st.subject === 'LYE' && (st.critId === 'c1' || st.critId === 'c2'));
+        const canEditBrandHere = isBrandCriterion && (typeof this._canEditStartupBrandIdentity === 'function' ? this._canEditStartupBrandIdentity() : false);
+
         overlay.dataset.docSig = docSig;
         overlay.innerHTML = `
             <div class="px-3 sm:px-4 py-2 bg-black border-b border-mars-cyan/50 space-y-2 shrink-0">
@@ -5241,6 +5244,7 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
                     <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
                     <span id="rubric-grader-pdf-wrap" class="inline-flex">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
+                    ${canEditBrandHere ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(st.cid)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Añadir o editar logotipo y eslogan oficial de esta startup">🖼️ Logo y Eslogan</button>` : ''}
                     <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
                     <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}' })" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-mars-magenta hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
                 </div>

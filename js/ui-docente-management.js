@@ -403,7 +403,7 @@ Object.assign(ui, {
                             </div>
                             <div class="flex flex-wrap gap-2 mt-2">
                                 <button onclick="ui.resolveBrandApproval('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
-                                <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Subir Logo a CDMON</button>
+                                <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Logo y Eslogan</button>
                                 <button onclick="ui.promptDenyBrand('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
                             </div>
                         </div>`;
@@ -454,7 +454,7 @@ Object.assign(ui, {
                                             ${safeDoc11 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc11}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">📄 DOC_11 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(bApp.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
                                         </td>
                                         <td class="p-2.5 text-right">
-                                            <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase transition-colors">🖼️ Logo</button>
+                                            <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase transition-colors whitespace-nowrap">🖼️ Logo y Eslogan</button>
                                         </td>
                                     </tr>`;
                                 }).join('')}
@@ -932,7 +932,7 @@ Object.assign(ui, {
                                     <td class="py-3">
                                         <div class="flex items-center gap-2">
                                             ${state.user?.admin ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true)" title="Ver Carta Coleccionable y Vitrina de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🃏 Carta</button>` : ''}
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" title="Subir o cambiar logotipo oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🖼️ Logo</button>` : ''}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" title="Editar logotipo y eslogan oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🖼️ Logo y Eslogan</button>` : ''}
                                             ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeJsArg(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeJsArg(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
                                             ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeJsArg(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
@@ -7274,17 +7274,29 @@ Object.assign(ui, {
         }
     },
 
+    _canEditStartupBrandIdentity() {
+        const u = state.user;
+        if (!u || !u.admin) return false;
+        const r = String(u.role || '').trim().toUpperCase();
+        return Boolean(u.isCoordinator || r === 'COORDINADOR' || r.startsWith('COORD') || r === 'LYE');
+    },
+
     modalEditStartupLogo(cid) {
-        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
-            return this.notify("Solo Coordinación puede gestionar el logotipo oficial de una startup.", "error");
+        if (!this._canEditStartupBrandIdentity()) {
+            return this.notify("Solo Coordinación o el profesorado de LYE pueden gestionar el logotipo y eslogan de una startup.", "error");
         }
         const co = state.data?.companies?.[cid];
         if (!co) return this.notify("Empresa no encontrada.", "error");
         const curLogo = (typeof co.logo === 'string') ? co.logo.trim() : '';
+        const curSlogan = (typeof co.slogan === 'string') ? co.slogan.trim() : '';
         const curPreview = curLogo ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(curLogo) : curLogo) : '';
         const html = `
             <div class="space-y-3 font-mono text-xs">
-                <p class="text-slate-300">Logotipo oficial para <strong class="text-white">${this.escapeHTML(co.name || cid)}</strong> (${this.escapeHTML(co.classGroup || 'A')}). Se sube a CDMON para cargar en todos los móviles, Cartas y PDFs sin depender de permisos de Drive.</p>
+                <p class="text-slate-300">Identidad oficial para <strong class="text-white">${this.escapeHTML(co.name || cid)}</strong> (${this.escapeHTML(co.classGroup || 'A')}). El logo se sube a CDMON para cargar en todos los móviles, Cartas y PDFs sin depender de permisos de Drive.</p>
+                <div>
+                    <label for="startupslogan-input" class="text-[11px] text-mars-cyan uppercase block mb-1 font-bold">✨ Eslogan / Tagline oficial (máx. 140 caracteres)</label>
+                    <input type="text" id="startupslogan-input" maxlength="140" value="${this.escapeAttr(curSlogan)}" placeholder="Ej: Más allá del polvo rojo" class="min-h-[44px] w-full bg-slate-950 border border-mars-cyan/60 p-2 text-xs text-white font-sans outline-none focus:border-mars-cyan">
+                </div>
                 <div>
                     <label for="startuplogo-file" class="text-[11px] text-amber-300 uppercase block mb-1 font-bold">Subir imagen PNG / JPG / WebP</label>
                     <input type="file" id="startuplogo-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'startuplogo-data', 'startuplogo-preview', 'startuplogo-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
@@ -7301,37 +7313,50 @@ Object.assign(ui, {
         `;
         const actions = `
             <button type="button" onclick="ui.clearStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-4 py-2 bg-red-950 border border-red-600 text-red-200 text-xs font-bold uppercase hover:bg-red-800">Quitar Logo</button>
-            <button type="button" onclick="ui.saveStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-6 py-2 bg-amber-400 text-black text-xs font-black uppercase hover:bg-white">Guardar Logo</button>
+            <button type="button" onclick="ui.saveStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-6 py-2 bg-amber-400 text-black text-xs font-black uppercase hover:bg-white">Guardar Logo y Eslogan</button>
         `;
-        this.showModal(`🖼️ Logotipo // ${co.name || cid}`, html, actions);
+        this.showModal(`🖼️ Logo y Eslogan // ${co.name || cid}`, html, actions);
     },
 
     async saveStartupLogo(cid) {
-        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (!this._canEditStartupBrandIdentity()) return;
+        const co = state.data?.companies?.[cid];
+        if (!co) return this.notify("Empresa no encontrada.", "error");
         if (typeof this.waitForMediaUpload === 'function') {
             await this.waitForMediaUpload('startuplogo-data');
         }
         const urlVal = (document.getElementById('startuplogo-url')?.value || '').trim();
         const dataVal = (document.getElementById('startuplogo-data')?.value || '').trim();
+        const sloganEl = document.getElementById('startupslogan-input');
+        const sloganVal = (sloganEl ? sloganEl.value : '').trim().slice(0, 140);
+        const curLogo = (typeof co.logo === 'string') ? co.logo.trim() : '';
+        const curSlogan = (typeof co.slogan === 'string') ? co.slogan.trim() : '';
         const logoUrl = urlVal || dataVal || '';
-        if (!logoUrl) {
-            return this.notify("Selecciona una imagen o pega una URL antes de guardar (o pulsa Quitar Logo).", "warning");
+        const hasNewLogo = Boolean(logoUrl && logoUrl !== curLogo);
+        const hasSloganChange = Boolean(sloganEl && sloganVal !== curSlogan);
+
+        if (!hasNewLogo && !hasSloganChange) {
+            return this.notify("No hay cambios en el logotipo ni en el eslogan para guardar (o pulsa Quitar Logo).", "warning");
         }
+        const payload = { coId: cid };
+        if (hasNewLogo) payload.logoUrl = logoUrl;
+        if (hasSloganChange) payload.slogan = sloganVal;
+
         if (this.acquireActionLock && !this.acquireActionLock('set-logo-' + cid, 1500)) return;
-        const res = await state.executeAction('SET_COMPANY_LOGO', { coId: cid, logoUrl });
+        const res = await state.executeAction('SET_COMPANY_LOGO', payload);
         if (res && res.ok) {
             this.closeModal();
             this.render();
-            this.notify("✅ Logotipo oficial guardado y confirmado en el servidor.", "success");
+            this.notify("✅ Identidad oficial (logo / eslogan) guardada en el servidor.", "success");
         } else {
-            this.notify(`❌ No se pudo guardar el logotipo: ${(res && res.error) || 'Error de servidor'}`, "error");
+            this.notify(`❌ No se pudo guardar la identidad oficial: ${(res && res.error) || 'Error de servidor'}`, "error");
         }
     },
 
     async clearStartupLogo(cid) {
-        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (!this._canEditStartupBrandIdentity()) return;
         if (this.acquireActionLock && !this.acquireActionLock('clear-logo-' + cid, 1500)) return;
-        const res = await state.executeAction('SET_COMPANY_LOGO', { coId: cid, logoUrl: '' });
+        const res = await state.executeAction('SET_COMPANY_LOGO', { coId: cid, logoUrl: '', clearLogo: true });
         if (res && res.ok) {
             this.closeModal();
             this.render();

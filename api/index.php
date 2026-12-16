@@ -13665,14 +13665,25 @@ try {
                 break;
 
             case 'SET_COMPANY_LOGO':
-                if (!$isCoord) {
+                $canEditBrandDocente = $isCoord || (!empty($isTeacherAdmin) && strtoupper(trim((string)($auth['role'] ?? ''))) === 'LYE');
+                if (!$canEditBrandDocente) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
-                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede gestionar directamente el logotipo oficial de una startup.'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Solo Coordinación o el profesorado de LYE pueden gestionar la identidad oficial de una startup.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                $logoUrl = trim((string)($inner['logoUrl'] ?? ''));
-                if ($logoUrl !== '') {
+                $hasLogoParam = array_key_exists('logoUrl', $inner);
+                $clearLogo = !empty($inner['clearLogo']) || ($hasLogoParam && trim((string)$inner['logoUrl']) === '');
+                $hasSloganParam = array_key_exists('slogan', $inner);
+                if (!$hasLogoParam && !$clearLogo && !$hasSloganParam) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_BRAND_PAYLOAD', 'message' => 'Debes indicar un logotipo o un eslogan para guardar.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $updatedParts = [];
+                if ($hasLogoParam && trim((string)$inner['logoUrl']) !== '') {
+                    $logoUrl = trim((string)$inner['logoUrl']);
                     if (stripos($logoUrl, 'data:image/') === 0) {
                         $savedMedia = saveDataUrlToMediaFile($logoUrl, 0);
                         if ($savedMedia) {
@@ -13693,30 +13704,37 @@ try {
                         $co['brandApproval']['pendingLogo'] = $logoUrl;
                         $co['brandApproval']['updatedAt'] = max($now, (int)($co['brandApproval']['updatedAt'] ?? 0) + 1);
                     }
-                    pushCompanyNotificationServer(
-                        $co,
-                        'ALL',
-                        '🖼️ Coordinación ha actualizado el logotipo oficial de tu startup.',
-                        'info',
-                        $now,
-                        ['view' => 'brand']
-                    );
-                } else {
+                    $updatedParts[] = 'el logotipo';
+                } elseif ($clearLogo) {
                     $co['logo'] = null;
                     $co['logoUpdatedAt'] = $now;
                     if (is_array($co['brandApproval'] ?? null) && in_array(strtoupper((string)($co['brandApproval']['status'] ?? '')), ['PENDIENTE', 'PENDIENTE_CEO'], true)) {
                         $co['brandApproval']['pendingLogo'] = null;
                         $co['brandApproval']['updatedAt'] = max($now, (int)($co['brandApproval']['updatedAt'] ?? 0) + 1);
                     }
-                    pushCompanyNotificationServer(
-                        $co,
-                        'ALL',
-                        '🖼️ Coordinación ha retirado el logotipo actual de tu startup.',
-                        'info',
-                        $now,
-                        ['view' => 'brand']
-                    );
+                    $updatedParts[] = 'retirado el logotipo';
                 }
+                if ($hasSloganParam) {
+                    $sloganVal = mb_substr(trim((string)$inner['slogan']), 0, 140, 'UTF-8');
+                    $co['slogan'] = $sloganVal;
+                    if (is_array($co['brandApproval'] ?? null) && in_array(strtoupper((string)($co['brandApproval']['status'] ?? '')), ['PENDIENTE', 'PENDIENTE_CEO'], true)) {
+                        $co['brandApproval']['pendingSlogan'] = $sloganVal;
+                        $co['brandApproval']['updatedAt'] = max($now, (int)($co['brandApproval']['updatedAt'] ?? 0) + 1);
+                    }
+                    $updatedParts[] = 'el eslogan';
+                }
+                $actorBrandLabel = $isCoord ? 'Coordinación' : 'El profesorado de LYE';
+                $brandNotifMsg = $clearLogo && !$hasSloganParam
+                    ? '🖼️ ' . $actorBrandLabel . ' ha retirado el logotipo actual de tu startup.'
+                    : '🖼️ ' . $actorBrandLabel . ' ha actualizado ' . implode(' y ', $updatedParts) . ' oficial de tu startup.';
+                pushCompanyNotificationServer(
+                    $co,
+                    'ALL',
+                    $brandNotifMsg,
+                    'info',
+                    $now,
+                    ['view' => 'brand']
+                );
                 break;
 
             default:
