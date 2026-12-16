@@ -2142,7 +2142,7 @@ Object.assign(ui, {
             ? gamification.getFeatureFlags(state.data.config)
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
         const defs = [
-            { key: 'medals', icon: '🏅', title: '40 Medallas Ocultas', desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
+            { key: 'medals', icon: '🏅', title: '45 Medallas Ocultas', desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
             { key: 'cards', icon: '🃏', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
             { key: 'league', icon: '🏆', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
             { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' }
@@ -2297,7 +2297,7 @@ Object.assign(ui, {
             ? gamification.getFeatureFlags(state.data.config)
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
         if (current.medals === 'off') {
-            return this.notify("Enciende primero el interruptor «40 Medallas Ocultas» en Solo TEST o Activo (A–F).", "warning");
+            return this.notify("Enciende primero el interruptor «45 Medallas Ocultas» en Solo TEST o Activo (A–F).", "warning");
         }
         this._recalcMedalsBusy = true;
         try {
@@ -7378,7 +7378,7 @@ Object.assign(ui, {
                     { icon: '🚀', title: 'Banco de Pruebas y Eficiencia E', text: 'Montad el prototipo en Taller y registrad vuestros vuelos con enlace de vídeo para validar vuestra eficiencia E = Altura / Coste.', requiresFeature: '' },
                     { icon: '🤝', title: 'Contratos Comerciales Fase II', text: 'Nuevas misiones disponibles en 🚀 MI STARTUP. Revisad bien requisitos y fechas límite antes de firmar.', requiresFeature: '' },
                     { icon: '🃏', title: 'Cartas Coleccionables de Startup', text: '¡Pulsa sobre el logo de tu empresa para abrir vuestra Carta Oficial con sus 5 barras y exportar la lámina en PDF!', requiresFeature: 'cards' },
-                    { icon: '🏅', title: '40 Medallas de Logro', text: 'Desbloquead insignias de departamento, globales, secretas y exclusivas robables a otras startups.', requiresFeature: 'medals' },
+                    { icon: '🏅', title: '45 Medallas de Logro', text: 'Desbloquead insignias de departamento, globales, secretas y exclusivas robables a otras startups.', requiresFeature: 'medals' },
                     { icon: '🏆', title: 'Liga Aeroespacial (IGE 0–100)', text: 'Clasificación general de toda la promoción con reparto de dividendos en €v al cierre de la Fase II.', requiresFeature: 'league' },
                     { icon: '🛢️', title: 'Índice Energético Brent', text: 'Los precios del Catálogo B2C fluctúan Lunes, Miércoles y Viernes a las 08:00 según el barril Brent (con bloqueo de 72 h al pedir).', requiresFeature: 'brent' }
                 ],
