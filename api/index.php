@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.31
+// Versión: v2.1.32
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -1168,9 +1168,7 @@ function isDeliverableUnlockedServer(string $docKey, array $co, array $config, i
     $manualPhase = strtoupper(trim((string)($config['currentPhase'] ?? '')));
     if (in_array($manualPhase, ['I', 'II', 'III', 'IV', 'V'], true)) {
         $docPhase = strtoupper(trim((string)($config['deliverableSchedule'][$docKey]['phase'] ?? $def['phase'] ?? 'I')));
-        if (getPhaseOrderServer($docPhase) <= getPhaseOrderServer($manualPhase)) {
-            return true;
-        }
+        return getPhaseOrderServer($docPhase) <= getPhaseOrderServer($manualPhase);
     }
     $openDate = trim((string)($def['defaultOpenDate'] ?? ''));
     if ($openDate === '') return true;

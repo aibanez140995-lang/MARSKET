@@ -5722,8 +5722,8 @@ const ui = {
         const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
         const manualPhase = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
         const docPhase = String(sched.phase || def.phase || 'I').toUpperCase();
-        if (phaseOrd[manualPhase] && phaseOrd[docPhase] && phaseOrd[docPhase] <= phaseOrd[manualPhase]) {
-            return false;
+        if (phaseOrd[manualPhase] && phaseOrd[docPhase]) {
+            return phaseOrd[docPhase] > phaseOrd[manualPhase];
         }
         const openDate = def.defaultOpenDate;
         if (!openDate) return false;
@@ -5743,8 +5743,8 @@ const ui = {
 
         const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
         const manualPhase = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
-        if (phaseOrd[manualPhase] && phaseOrd[phaseId] && phaseOrd[phaseId] <= phaseOrd[manualPhase]) {
-            return true;
+        if (phaseOrd[manualPhase] && phaseOrd[phaseId]) {
+            return phaseOrd[phaseId] <= phaseOrd[manualPhase];
         }
 
         const pDefs = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
@@ -6528,7 +6528,7 @@ const ui = {
                 <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
             </div>`;
             }
-            return `<button type="button" onclick="event.stopPropagation(); ui.notify('🔒 Logro secreto: se desbloquea automáticamente al cumplir hitos ocultos durante la misión.', 'info');" title="${hasRadar ? 'Medalla cercana en ' + this.escapeAttr(def.dept) : 'Medalla bloqueada (???)'}" class="company-card-medal-btn" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};cursor:pointer;">
+            return `<button type="button" onclick="event.stopPropagation(); ui.openLockedMedalHintModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(def.code)}', ${hasRadar ? 'true' : 'false'})" title="${hasRadar ? 'Medalla cercana en ' + this.escapeAttr(def.dept) + ' (pulsa para pista)' : 'Medalla bloqueada (pulsa para pista)'}" class="company-card-medal-btn" style="display:flex;align-items:center;justify-content:center;padding:2px;background:rgba(2,6,23,0.55);border:1px solid ${hasRadar ? 'rgba(0,240,255,0.65)' : 'rgba(71,85,105,0.35)'};border-radius:6px;aspect-ratio:1/1;opacity:${hasRadar ? '0.85' : '0.35'};cursor:pointer;">
                 <img src="${this.escapeAttr(lockedIcon)}" alt="???" style="width:82%;height:82%;object-fit:contain;">
             </button>`;
         }).join('');
@@ -6684,6 +6684,46 @@ const ui = {
         </div>`;
         const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true, true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Vitrina</button>`;
         this.showModal(`🏅 Insignia Oficial`, html, actions, 'max-w-md');
+    },
+
+    openLockedMedalHintModal(cid, achCode, hasRadar = false) {
+        const co = this._resolveCardStartup(cid);
+        if (!co) return;
+        const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
+        if (!isOwnOrAdmin) return;
+        const def = (typeof gamification !== 'undefined' && gamification.getAchievementDef)
+            ? gamification.getAchievementDef(achCode)
+            : ((typeof ACHIEVEMENTS_DEF !== 'undefined' && Array.isArray(ACHIEVEMENTS_DEF)) ? ACHIEVEMENTS_DEF.find(a => a.code === achCode) : null);
+        if (!def) return;
+        const deptLabels = {
+            CEO: 'Dirección (CEO)',
+            TEC: 'Ingeniería (Técnico)',
+            FIN: 'Finanzas & ECO',
+            OPS: 'Operaciones e IA',
+            MKT: 'Marketing y Órbita.',
+            GLB: 'Misión de Equipo',
+            EXC: 'Exclusivo de Promoción',
+            SEC: 'Logro Secreto ???'
+        };
+        const scopeLabel = deptLabels[String(def.dept || '').toUpperCase()] || 'Misión MARS-KET';
+        const hintText = def.hint || 'Se desbloquea automáticamente al cumplir hitos clave durante la misión.';
+        const radarBanner = hasRadar
+            ? `<div class="mt-3 p-2.5 rounded border border-mars-cyan/60 bg-cyan-950/60 text-mars-cyan text-xs font-mono">✨ <strong>Señal de radar activa:</strong> ¡Estáis muy cerca de desbloquear un logro en este ámbito!</div>`
+            : '';
+        const html = `
+        <div class="text-center space-y-4 py-2">
+            <div class="mx-auto w-32 h-32 p-3 bg-slate-900 border-2 ${hasRadar ? 'border-mars-cyan/70 shadow-[0_0_20px_rgba(0,240,255,0.2)]' : 'border-slate-700'} rounded-xl flex items-center justify-center">
+                <img src="assets/medals/locked.svg" alt="???" class="w-4/5 h-4/5 object-contain opacity-80">
+            </div>
+            <div>
+                <span class="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 border border-slate-700 text-slate-300 rounded">${this.escapeHTML(scopeLabel)}</span>
+                <h3 class="text-lg font-orbitron font-black text-white uppercase mt-2">??? · Logro Bloqueado</h3>
+                <p class="text-xs text-slate-200 mt-2 leading-relaxed italic">«${this.escapeHTML(hintText)}»</p>
+                ${radarBanner}
+            </div>
+        </div>`;
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true, true)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a la Vitrina</button>`;
+        this.showModal(`🔒 Pista de Insignia`, html, actions, 'max-w-md');
     },
 
     exportCompanyCardPDF(cid) {

@@ -4762,8 +4762,8 @@ const state = {
         const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
         const manualPhase = String(this.data?.config?.currentPhase || '').trim().toUpperCase();
         const docPhase = String(sched.phase || def.phase || 'I').toUpperCase();
-        if (phaseOrd[manualPhase] && phaseOrd[docPhase] && phaseOrd[docPhase] <= phaseOrd[manualPhase]) {
-            return false;
+        if (phaseOrd[manualPhase] && phaseOrd[docPhase]) {
+            return phaseOrd[docPhase] > phaseOrd[manualPhase];
         }
         const openDate = def.defaultOpenDate;
         if (!openDate) return false;
@@ -4792,8 +4792,8 @@ const state = {
 
         const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
         const manualPhase = String(this.data?.config?.currentPhase || '').trim().toUpperCase();
-        if (phaseOrd[manualPhase] && phaseOrd[phaseId] && phaseOrd[phaseId] <= phaseOrd[manualPhase]) {
-            return true;
+        if (phaseOrd[manualPhase] && phaseOrd[phaseId]) {
+            return phaseOrd[phaseId] <= phaseOrd[manualPhase];
         }
 
         const pDefs = (typeof PROJECT_PHASES_DEF !== 'undefined') ? PROJECT_PHASES_DEF : {};
