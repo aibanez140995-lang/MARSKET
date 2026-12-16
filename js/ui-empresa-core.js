@@ -5056,8 +5056,12 @@ Object.assign(ui, {
                 const cartN = (co?.cart || []).length;
                 const bomN = (co?.inventory || []).filter(i => i && i.inBom).length;
                 const flightsN = (co?.flightTests || []).filter(f => f && f.verified).length;
+                const otherB2bN = (state.data?.b2bMarket || []).filter(o => o && (!o.status || o.status === 'EN_VENTA') && o.sellerCoId !== co?.id).length;
+                const marketBadge = cartN > 0
+                    ? `${cartN} carrito`
+                    : (otherB2bN > 0 ? `♻️ ${otherB2bN} en 2.ª mano` : 'Paso 1');
                 return [
-                    { id: 'market', icon: '🛒', title: '1. Tienda (B2C · B2B · I+D)', desc: 'Catálogo oficial, 2.ª mano y especiales', badge: cartN > 0 ? `${cartN} carrito` : 'Paso 1', action: "ui.engineeringSubTab='market'; ui.navigate('engineering')" },
+                    { id: 'market', icon: '🛒', title: '1. Tienda (Catálogo · 2.ª mano · I+D)', desc: 'Catálogo oficial, 2.ª mano y especiales', badge: marketBadge, action: "ui.engineeringSubTab='market'; ui.navigate('engineering')" },
                     { id: 'workshop', icon: '🔧', title: '2. Taller (Piezas)', desc: 'Montaje del cohete y Hoja de Taller', badge: `${bomN} en cohete`, action: "ui.engineeringSubTab='tech_workshop'; ui.navigate('engineering')" },
                     { id: 'tech', icon: '🧪', title: '3. Banco de Vuelos', desc: 'Ensayos de altura y eficiencia E', badge: flightsN > 0 ? `${flightsN} vuelos` : 'Fase II', action: "ui.engineeringSubTab='tech'; ui.navigate('engineering')" }
                 ];

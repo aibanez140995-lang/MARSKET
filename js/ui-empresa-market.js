@@ -19,7 +19,14 @@ Object.assign(ui, {
     },
 
     setMarketTab(tab) {
-        this.marketTab = String(tab || 'B2C').toUpperCase();
+        const up = String(tab || 'B2C').toUpperCase();
+        if (up === 'B2B') {
+            this.marketTab = 'B2C';
+            const hasActiveB2B = (state.data?.b2bMarket || []).some(o => o && (!o.status || o.status === 'EN_VENTA'));
+            this.catalogCategoryFilter = hasActiveB2B ? '__B2B__' : 'ALL';
+        } else {
+            this.marketTab = up;
+        }
         this.render();
     },
 
@@ -74,29 +81,33 @@ Object.assign(ui, {
         ${stickyMarketBarHtml}
         ${canBuy ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
-            <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 3 : 2} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo</span><span class="hidden sm:inline">🚀 Catálogo Oficial (B2C)</span></button>
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2B'}" onclick="ui.setMarketTab('B2B')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2B'?'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🤝 B2B</span><span class="hidden sm:inline">🤝 Mercado Secundario (B2B)</span></button>
-                ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden">📡 I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline">📡 Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
+            <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 2 : 1} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
+                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo</span><span class="hidden sm:inline">🚀 Catálogo (Oficial y 2.ª mano)</span></button>
+                ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden">📡 I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline">📡 Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
             </div>
-            ${canBuy ? (isBankrupt ? `
-                <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-4 py-2 font-black uppercase text-xs tracking-wider cursor-not-allowed whitespace-nowrap flex items-center justify-center gap-1.5 w-full sm:w-auto">
-                    <span>🔒 I+D Bloqueado (Saldo ≤ 0 €v)</span>
+            ${canBuy ? `
+            <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-3.5 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
+                    <span>📦 Vender sobras ➔ Taller</span>
                 </button>
-            ` : `
-                <button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5 w-full sm:w-auto">
-                    <span>📡 + Solicitar Material I+D</span>
-                </button>
-            `) : ''}
+                ${isBankrupt ? `
+                    <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-4 py-2 font-black uppercase text-xs tracking-wider cursor-not-allowed whitespace-nowrap flex items-center justify-center gap-1.5">
+                        <span>🔒 I+D Bloqueado (Saldo ≤ 0 €v)</span>
+                    </button>
+                ` : `
+                    <button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
+                        <span>📡 + Solicitar Material I+D</span>
+                    </button>
+                `}
+            </div>` : ''}
         </div>`;
         wrapper.innerHTML = tabsHtml;
 
         const content = document.createElement('div');
         if (this.marketTab === 'SPECIAL' && co && typeof this.renderSpecialItemsPanelHtml === 'function') {
             content.innerHTML = this.renderSpecialItemsPanelHtml(co);
-        } else if (this.marketTab === 'B2B') {
-            content.innerHTML = this.renderB2BMarket();
         } else {
+            if (this.marketTab === 'B2B') this.marketTab = 'B2C';
             content.innerHTML = this.renderCatalog();
         }
         
@@ -120,15 +131,42 @@ Object.assign(ui, {
             return item.exclusiveFor === currentCoId || isTeacher;
         });
 
+        const activeB2BOffers = (state.data.b2bMarket || []).filter(o => o && (!o.status || o.status === 'EN_VENTA'));
+        const offersByCatalogId = new Map();
+        const orphanB2BOffers = [];
+        activeB2BOffers.forEach(off => {
+            const match = typeof this.findCatalogMatchForB2B === 'function'
+                ? this.findCatalogMatchForB2B(off.itemName, off.itemId, visibleItems)
+                : null;
+            if (match) {
+                const k = String(match.id);
+                if (!offersByCatalogId.has(k)) offersByCatalogId.set(k, []);
+                offersByCatalogId.get(k).push(off);
+            } else {
+                orphanB2BOffers.push(off);
+            }
+        });
+
         let categories = [...new Set(visibleItems.map(i => i.category))];
-        const activeCat = this.catalogCategoryFilter || 'ALL';
-        const filteredCategories = activeCat === 'ALL' ? categories : categories.filter(c => c === activeCat);
+        let activeCat = this.catalogCategoryFilter || 'ALL';
+        if (activeCat === '__B2B__' && activeB2BOffers.length === 0) {
+            activeCat = 'ALL';
+            this.catalogCategoryFilter = 'ALL';
+        }
+        const isB2BFilter = activeCat === '__B2B__';
+        const filteredCategories = (activeCat === 'ALL' || isB2BFilter) ? categories : categories.filter(c => c === activeCat);
+
+        const b2bFilterPillHtml = activeB2BOffers.length > 0 ? `
+            <button type="button" onclick="ui.setCatalogCategory('__B2B__')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isB2BFilter ? 'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.45)]' : 'bg-amber-950/60 text-mars-yellow hover:bg-mars-yellow hover:text-black border border-mars-yellow/60'}">
+                ♻️ Con 2.ª mano (${activeB2BOffers.length})
+            </button>` : '';
 
         const pillsHtml = `
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-4 text-[11px] sm:text-xs" role="tablist" aria-label="Filtrar por categoría">
             <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                 ✨ Todas (${visibleItems.length})
             </button>
+            ${b2bFilterPillHtml}
             ${categories.map(cat => {
                 const count = visibleItems.filter(i => i.category === cat).length;
                 const isSelected = activeCat === cat;
@@ -140,19 +178,41 @@ Object.assign(ui, {
             }).join('')}
         </div>`;
 
-        let groupsHtml = filteredCategories.length === 0
-            ? `<div class="terminal-border bg-slate-950 p-6 my-4 text-center border-dashed border-mars-cyan/40">
-                <p class="text-xs text-slate-300 uppercase">No hay artículos disponibles en esta categoría.</p>
-                <p class="text-[11px] text-slate-400 mt-1">¿No encuentras lo que buscas? Puedes solicitar materiales especiales de I+D fuera de catálogo.</p>
-                <div class="flex justify-center gap-2 mt-3 flex-wrap">
-                    <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase">Ver Todas las Categorías</button>
-                    ${canBuy ? (isBankrupt
-                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-red-500/40 text-slate-400 font-bold text-xs uppercase cursor-not-allowed">🔒 I+D Bloqueado (Saldo ≤ 0 €v)</button>`
-                        : `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-bold text-xs uppercase hover:bg-white hover:text-mars-magenta transition-all shadow-[0_0_10px_rgba(255,0,85,0.3)]">+ Solicitar Material I+D</button>`) : ''}
-                </div>
-               </div>`
-            : filteredCategories.map(cat => {
-            const items = visibleItems.filter(i => i.category === cat);
+        const orphanB2BHtml = (orphanB2BOffers.length > 0 && (activeCat === 'ALL' || isB2BFilter)) ? `
+        <div class="catalog-group mb-6">
+            <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase border-b border-mars-yellow/40 pb-1.5 mb-3 font-bold">🧪 Piezas Especiales de 2.ª mano (${orphanB2BOffers.length})</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${orphanB2BOffers.map(off => {
+                    const offQty = Math.max(1, Number(off.qty) || 1);
+                    const offPrice = Number(off.price) || 0;
+                    const offUnit = offPrice / offQty;
+                    const effRoleOrph = this.getEffectiveRole(co);
+                    const offAction = this._renderB2BOfferActionHtml(off, co, effRoleOrph, isBankrupt);
+                    return `
+                    <div class="catalog-item bg-slate-900 border border-mars-yellow/50 p-4 flex flex-col justify-between hover:border-mars-yellow transition-colors h-full" data-search="${this.escapeHTML((off.itemName + ' ' + off.sellerName + ' ' + (off.category || '') + ' 2 mano b2b').toLowerCase())}">
+                        <div>
+                            <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
+                                <span class="text-mars-yellow font-bold text-xs uppercase bg-mars-yellow/10 px-2 py-0.5 break-words">${this.escapeHTML(off.sellerName)}</span>
+                                <div class="text-right shrink-0">
+                                    <span class="text-mars-green font-mono font-bold text-sm block">${offPrice.toFixed(2)} €v</span>
+                                    ${offQty > 1 ? `<span class="text-[11px] text-slate-400 font-mono block">(${offUnit.toFixed(2)} €v/ud)</span>` : ''}
+                                </div>
+                            </div>
+                            <h4 class="text-white font-bold text-xs sm:text-sm uppercase mb-1.5 leading-snug break-words">${this.escapeHTML(off.itemName)} (x${offQty})</h4>
+                            <p class="text-[11px] text-slate-300 font-sans mb-3">Motivo: ${this.escapeHTML(off.sellReason || off.obs || 'Excedente de taller')}</p>
+                        </div>
+                        ${offAction}
+                    </div>`;
+                }).join('')}
+            </div>
+        </div>` : '';
+
+        const catGroups = filteredCategories.map(cat => {
+            let items = visibleItems.filter(i => i.category === cat);
+            if (isB2BFilter) {
+                items = items.filter(i => (offersByCatalogId.get(String(i.id)) || []).length > 0);
+            }
+            if (items.length === 0) return '';
             const itemsHtml = items.map(item => {
                 const isConsumable = this.isConsumableCatalogItem ? this.isConsumableCatalogItem(item) : false;
                 const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
@@ -180,6 +240,29 @@ Object.assign(ui, {
                     ? gamification.getEffectiveCatalogPrice(item, state.data?.config, co, co?.id || '')
                     : baseCatPrice;
                 const priceChangedByBrent = Math.abs(effCatPrice - baseCatPrice) >= 0.01;
+
+                const itemOffers = offersByCatalogId.get(String(item.id)) || [];
+                const myOffers = (!state.user?.admin && co?.id) ? itemOffers.filter(o => o.sellerCoId === co.id) : [];
+                const otherOffers = (!state.user?.admin && co?.id) ? itemOffers.filter(o => o.sellerCoId !== co.id) : itemOffers;
+                let b2bStripHtml = '';
+                if (otherOffers.length > 0) {
+                    const minUnit = Math.min(...otherOffers.map(o => (Number(o.price) || 0) / Math.max(1, Number(o.qty) || 1)));
+                    const savePct = (effCatPrice > 0 && minUnit < effCatPrice) ? Math.round(((effCatPrice - minUnit) / effCatPrice) * 100) : 0;
+                    const saveTxt = savePct > 0 ? ` (-${savePct}%)` : '';
+                    const ownNote = myOffers.length > 0 ? ' · + tu anuncio' : '';
+                    b2bStripHtml = `
+                    <button type="button" onclick="ui.modalCatalogB2BOffers('${this.escapeJsArg(item.id)}')" class="mt-2 w-full min-h-[44px] px-2.5 py-2 bg-amber-950/50 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-[11px] font-bold rounded-sm transition-colors flex items-center justify-between gap-1.5 text-left">
+                        <span>♻️ 2.ª mano (${otherOffers.length}) · desde ${minUnit.toFixed(2).replace('.', ',')} €v/ud${saveTxt}${ownNote}</span>
+                        <span class="shrink-0 font-black">▸</span>
+                    </button>`;
+                } else if (myOffers.length > 0) {
+                    b2bStripHtml = `
+                    <button type="button" onclick="ui.modalCatalogB2BOffers('${this.escapeJsArg(item.id)}')" class="mt-2 w-full min-h-[44px] px-2.5 py-2 bg-slate-800/80 border border-slate-600 text-slate-200 hover:border-mars-yellow text-[11px] font-bold rounded-sm transition-colors flex items-center justify-between gap-1.5 text-left">
+                        <span>🏷️ Tu anuncio en venta (${myOffers.length})</span>
+                        <span class="shrink-0">▸</span>
+                    </button>`;
+                }
+
                 return `
                 <div class="catalog-item bg-slate-900 border border-slate-700 p-4 hover:border-mars-cyan/60 transition-colors h-full flex flex-col justify-between" data-search="${this.escapeHTML((item.name + ' ' + item.id + ' ' + (item.category || '')).toLowerCase())}">
                     <div>
@@ -204,7 +287,10 @@ Object.assign(ui, {
                             <span>Org: <span class="text-white font-bold">${this.escapeHTML(item.origin || '--')}</span></span>
                         </div>
                     </div>
-                    ${actionBtn}
+                    <div>
+                        ${actionBtn}
+                        ${b2bStripHtml}
+                    </div>
                 </div>`;
             }).join('');
             
@@ -214,6 +300,20 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">${itemsHtml}</div>
             </div>`;
         }).join('');
+
+        let groupsHtml = (isB2BFilter ? (orphanB2BHtml + catGroups) : (catGroups + orphanB2BHtml));
+        if (!groupsHtml.trim()) {
+            groupsHtml = `<div class="terminal-border bg-slate-950 p-6 my-4 text-center border-dashed border-mars-cyan/40">
+                <p class="text-xs text-slate-300 uppercase">No hay artículos disponibles en esta categoría.</p>
+                <p class="text-[11px] text-slate-400 mt-1">¿No encuentras lo que buscas? Puedes solicitar materiales especiales de I+D fuera de catálogo.</p>
+                <div class="flex justify-center gap-2 mt-3 flex-wrap">
+                    <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase">Ver Todas las Categorías</button>
+                    ${canBuy ? (isBankrupt
+                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-red-500/40 text-slate-400 font-bold text-xs uppercase cursor-not-allowed">🔒 I+D Bloqueado (Saldo ≤ 0 €v)</button>`
+                        : `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-bold text-xs uppercase hover:bg-white hover:text-mars-magenta transition-all shadow-[0_0_10px_rgba(255,0,85,0.3)]">+ Solicitar Material I+D</button>`) : ''}
+                </div>
+               </div>`;
+        }
 
         const readOnlyBannerHtml = (!canBuy && !isDocente)
             ? `<div class="mb-3 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans">🔒 <strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede añadir piezas al carrito o solicitar material I+D.</div>`
@@ -271,11 +371,136 @@ Object.assign(ui, {
         if (emptyBox) emptyBox.classList.toggle('hidden', visibleCount > 0);
     },
 
+    _renderB2BOfferActionHtml(item, myCo, effRole, isBankrupt) {
+        const canBuy = effRole === 'TECNICO' && !state.user?.admin;
+        const isMine = !state.user?.admin && myCo && item.sellerCoId === myCo.id;
+        const isFinanzas = effRole === 'FINANZAS' || Boolean(state.user?.admin);
+        const pendingBuyOrder = myCo ? (myCo.orders || []).find(o => o.offerId === item.id && (o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE')) : null;
+        if (isMine) {
+            if (isFinanzas) {
+                return `
+                <div class="flex flex-col gap-1.5 w-full mt-2">
+                    <span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-1.5 text-xs uppercase border border-slate-700">Tu Oferta Activa</span>
+                    <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white text-xs font-bold uppercase transition-all" title="Retirar del mercado y devolver al taller">
+                        🗑️ Retirar Oferta
+                    </button>
+                </div>`;
+            }
+            return `<div class="text-center space-y-1"><span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-2 text-xs uppercase border border-slate-700 min-h-[44px] flex items-center justify-center">Tu Oferta Activa</span><span class="block text-[10px] text-slate-400 font-sans">Pide a Finanzas retirarla si ya no la vendes</span></div>`;
+        }
+        if (pendingBuyOrder) {
+            if (pendingBuyOrder.status === 'PENDIENTE_DOCENTE') {
+                return `<span class="w-full min-h-[44px] flex items-center justify-center bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2 text-center rounded">⏳ Retenido en Aduana Docente</span>`;
+            }
+            if (effRole === 'FINANZAS') {
+                return isBankrupt
+                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">🔒 Autorización Bloqueada (Saldo ≤ 0)</button>`
+                    : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(pendingBuyOrder.id)}')" class="w-full min-h-[44px] bg-mars-yellow text-black font-black py-2.5 px-3 text-xs uppercase shadow-[0_0_12px_rgba(255,204,0,0.4)] hover:bg-white transition-all">[ 🤝 Autorizar Compra B2B (${Number(item.price).toFixed(2)} €v) ]</button>`;
+            }
+            return `<span class="w-full min-h-[44px] flex items-center justify-center bg-amber-950/60 border border-amber-500/60 text-amber-300 font-bold text-xs uppercase px-2 text-center rounded">⏳ Solicitado a Finanzas</span>`;
+        }
+        if (canBuy) {
+            return isBankrupt
+                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra B2B Bloqueada (Saldo ≤ 0)</button>`
+                : `<button type="button" onclick="ui.modalBuyB2B('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow hover:bg-mars-yellow hover:text-black font-black py-2.5 px-3 text-xs uppercase tracking-wider transition-all">🤝 Pedir lote directo</button>`;
+        }
+        if (effRole === 'FINANZAS') {
+            return `<span class="block text-center text-slate-400 text-xs uppercase font-bold border border-slate-800 p-2.5 bg-black/40 min-h-[44px] flex items-center justify-center">I+D debe solicitar la compra</span>`;
+        }
+        return `<span class="block text-center text-slate-400 text-xs uppercase font-bold border border-slate-800 p-2 bg-black/40">Modo Solo Lectura</span>`;
+    },
+
+    removeCatalogItemAllFromCart(catalogItemId) {
+        if (!state.user || state.user.admin) return;
+        const co = state.data?.companies?.[state.user.coId];
+        if (!co || !Array.isArray(co.cart)) return;
+        const before = co.cart.length;
+        co.cart = co.cart.filter(c => String(c.id) !== String(catalogItemId));
+        if (co.cart.length !== before) {
+            this._persistCartChange(co);
+            this.notify('🗑️ Artículo retirado del carrito oficial.', 'info');
+            this.render();
+            const warnEl = document.getElementById('b2b-modal-cart-warning');
+            if (warnEl) warnEl.classList.add('hidden');
+        }
+    },
+
+    modalCatalogB2BOffers(catalogItemId) {
+        if (!state.user) return;
+        const myCo = (!state.user.admin && state.user.coId) ? (state.data?.companies?.[state.user.coId] || null) : null;
+        const effRole = this.getEffectiveRole(myCo);
+        const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(myCo));
+        const catItem = (state.data?.catalog || []).find(c => c && String(c.id) === String(catalogItemId)) || null;
+        const visibleCatalog = (state.data?.catalog || []).filter(item => !item.exclusiveFor || item.exclusiveFor === state.user?.coId || state.user?.admin);
+        const offers = (state.data?.b2bMarket || []).filter(o => {
+            if (!o || (o.status && o.status !== 'EN_VENTA')) return false;
+            if (catItem && typeof this.findCatalogMatchForB2B === 'function') {
+                const m = this.findCatalogMatchForB2B(o.itemName, o.itemId, visibleCatalog);
+                return m && String(m.id) === String(catItem.id);
+            }
+            return String(o.itemId || '') === String(catalogItemId);
+        }).sort((a, b) => ((Number(a.price) || 0) / Math.max(1, Number(a.qty) || 1)) - ((Number(b.price) || 0) / Math.max(1, Number(b.qty) || 1)));
+
+        if (offers.length === 0) {
+            return this.notify('Ya no quedan ofertas de 2.ª mano disponibles para este artículo.', 'info');
+        }
+
+        const basePrice = Number(catItem?.price || 0);
+        const effCatPrice = (catItem && typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice)
+            ? gamification.getEffectiveCatalogPrice(catItem, state.data?.config, myCo, myCo?.id || '')
+            : basePrice;
+        const inCartQty = myCo ? Number((myCo.cart || []).find(c => String(c.id) === String(catalogItemId))?.qty || 0) : 0;
+        const canBuy = effRole === 'TECNICO' && !state.user?.admin;
+
+        const cartWarnHtml = (canBuy && inCartQty > 0) ? `
+        <div id="b2b-modal-cart-warning" class="mb-3 p-2.5 bg-cyan-950/50 border border-mars-cyan/60 rounded text-xs text-cyan-100 flex flex-wrap items-center justify-between gap-2">
+            <span>💡 Ya tienes <strong>x${inCartQty}</strong> en tu carrito oficial. La 2.ª mano es compra directa de lote aparte.</span>
+            <button type="button" onclick="ui.removeCatalogItemAllFromCart('${this.escapeJsArg(catalogItemId)}')" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-magenta/70 text-mars-magenta hover:bg-mars-magenta hover:text-white font-bold uppercase text-[11px] rounded">Quitar del carrito</button>
+        </div>` : '';
+
+        const headerRefHtml = effCatPrice > 0 ? `
+        <div class="mb-3 px-3 py-2 bg-slate-950 border border-slate-700 rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+            <span class="text-slate-300">Precio oficial hoy (con Brent):</span>
+            <strong class="text-mars-green">${effCatPrice.toFixed(2)} €v/ud</strong>
+        </div>` : '';
+
+        const listHtml = offers.map(off => {
+            const offQty = Math.max(1, Number(off.qty) || 1);
+            const offPrice = Number(off.price) || 0;
+            const offUnit = offPrice / offQty;
+            const fairBadge = (typeof this.renderB2BFairPriceBadge === 'function')
+                ? this.renderB2BFairPriceBadge(off.itemName, off.itemId, offPrice, offQty)
+                : '';
+            const btnHtml = this._renderB2BOfferActionHtml(off, myCo, effRole, isBankrupt);
+            return `
+            <div class="bg-slate-900 border border-mars-yellow/50 p-3.5 rounded space-y-2">
+                <div class="flex justify-between items-start gap-2 border-b border-slate-800 pb-2">
+                    <div>
+                        <span class="text-mars-yellow font-bold text-xs uppercase bg-mars-yellow/10 px-2 py-0.5">${this.escapeHTML(off.sellerName)}</span>
+                        <p class="text-white font-bold text-xs uppercase mt-1">${this.escapeHTML(off.itemName)} (Lote x${offQty})</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-mars-green font-mono font-bold text-base block">${offPrice.toFixed(2)} €v</span>
+                        ${offQty > 1 ? `<span class="text-[11px] text-slate-400 font-mono block">(${offUnit.toFixed(2)} €v/ud)</span>` : ''}
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    ${fairBadge}
+                </div>
+                <p class="text-xs text-slate-300 font-sans"><strong>Motivo:</strong> ${this.escapeHTML(off.sellReason || off.obs || 'Excedente de taller')}</p>
+                ${btnHtml}
+            </div>`;
+        }).join('');
+
+        const titleName = catItem ? catItem.name : (offers[0]?.itemName || 'Artículo');
+        this.showModal(`♻️ 2.ª mano: ${titleName}`, `${headerRefHtml}${cartWarnHtml}<div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">${listHtml}</div>`, '');
+    },
+
     renderB2BMarket() {
-        const myCo = !state.user.admin ? state.data.companies[state.user.coId] : null;
+        const myCo = (!state.user?.admin && state.user?.coId) ? (state.data.companies[state.user.coId] || null) : null;
         const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(myCo));
         const effRole = this.getEffectiveRole(myCo);
-        const canSell = effRole === 'TECNICO' && !state.user.admin;
+        const canSell = effRole === 'TECNICO' && !state.user?.admin;
         const canBuy = canSell;
         const b2b = (state.data.b2bMarket || []).filter(i => i && (!i.status || i.status === 'EN_VENTA'));
 
@@ -284,43 +509,8 @@ Object.assign(ui, {
             offersHtml = `<div class="terminal-border border-dashed p-8 text-center text-slate-300 italic text-xs">El mercado de segunda mano está vacío.</div>`;
         } else {
             offersHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">` + b2b.map(item => {
-                const isMine = !state.user.admin && item.sellerCoId === state.user.coId;
-                const isFinanzas = effRole === 'FINANZAS' || state.user.admin;
-                const pendingBuyOrder = myCo ? (myCo.orders || []).find(o => o.offerId === item.id && (o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE')) : null;
-                let btn = '';
-                if (isMine) {
-                    if (isFinanzas) {
-                        btn = `
-                        <div class="flex flex-col gap-1.5 w-full mt-2">
-                            <span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-1.5 text-xs uppercase border border-slate-700">Tu Oferta Activa</span>
-                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white text-xs font-bold uppercase transition-all" title="Retirar del mercado y devolver al taller">
-                                🗑️ Retirar Oferta
-                            </button>
-                        </div>`;
-                    } else {
-                        btn = `<div class="text-center space-y-1"><span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-2 text-xs uppercase border border-slate-700 min-h-[44px] flex items-center justify-center">Tu Oferta Activa</span><span class="block text-[10px] text-slate-400 font-sans">Pide a Finanzas retirarla si ya no la vendes</span></div>`;
-                    }
-                } else if (pendingBuyOrder) {
-                    if (pendingBuyOrder.status === 'PENDIENTE_DOCENTE') {
-                        btn = `<span class="w-full min-h-[44px] flex items-center justify-center bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2 text-center rounded">⏳ Retenido en Aduana Docente</span>`;
-                    } else if (effRole === 'FINANZAS') {
-                        btn = isBankrupt
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">🔒 Autorización Bloqueada (Saldo ≤ 0)</button>`
-                            : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(pendingBuyOrder.id)}')" class="w-full min-h-[44px] bg-mars-yellow text-black font-black py-2.5 px-3 text-xs uppercase shadow-[0_0_12px_rgba(255,204,0,0.4)] hover:bg-white transition-all">[ 🤝 Autorizar Compra B2B (${Number(item.price).toFixed(2)} €v) ]</button>`;
-                    } else {
-                        btn = `<span class="w-full min-h-[44px] flex items-center justify-center bg-amber-950/60 border border-amber-500/60 text-amber-300 font-bold text-xs uppercase px-2 text-center rounded">⏳ Solicitado a Finanzas</span>`;
-                    }
-                } else if (canBuy) {
-                    btn = isBankrupt
-                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra B2B Bloqueada (Saldo ≤ 0)</button>`
-                        : `<button type="button" onclick="ui.modalBuyB2B('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow hover:bg-mars-yellow hover:text-black font-black py-2.5 px-3 text-xs uppercase tracking-wider transition-all">Adquirir B2B</button>`;
-                } else if (effRole === 'FINANZAS') {
-                    btn = `<span class="block text-center text-slate-400 text-xs uppercase font-bold border border-slate-800 p-2.5 bg-black/40 min-h-[44px] flex items-center justify-center">I+D debe solicitar la compra</span>`;
-                } else {
-                    btn = '';
-                }
-
-                const itemObs = item.obs || item.notes || 'Sin observaciones';
+                const btn = this._renderB2BOfferActionHtml(item, myCo, effRole, isBankrupt);
+                const itemObs = item.sellReason || item.obs || item.notes || 'Excedente de taller';
                 const offerQty = Math.max(1, Number(item.qty) || 1);
                 const offerPrice = Number(item.price) || 0;
                 const offerUnitPrice = offerPrice / offerQty;
@@ -342,14 +532,14 @@ Object.assign(ui, {
                             <h4 class="text-white font-bold text-xs sm:text-sm uppercase break-words">${this.escapeHTML(item.itemName)} (x${offerQty})</h4>
                             ${fairPriceBadge}
                         </div>
-                        <p class="text-slate-300 text-xs italic mb-3 min-h-[2.5rem] break-words">"${this.escapeHTML(itemObs)}"</p>
+                        <p class="text-slate-300 text-xs mb-3 min-h-[2.5rem] break-words">Motivo: ${this.escapeHTML(itemObs)}</p>
                     </div>
                     ${btn}
                 </div>`;
             }).join('') + `</div>`;
         }
 
-        const readOnlyB2BBanner = (!canBuy && !state.user.admin && effRole !== 'FINANZAS')
+        const readOnlyB2BBanner = (!canBuy && !state.user?.admin && effRole !== 'FINANZAS')
             ? `<div class="mb-4 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans">🔒 <strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede solicitar compras B2B.</div>`
             : '';
 
@@ -587,15 +777,32 @@ Object.assign(ui, {
         }
     },
 
+    sanitizeB2BPriceInput(inputEl) {
+        if (!inputEl) return '';
+        let v = String(inputEl.value || '').replace(/[^0-9.,]/g, '');
+        const sepIdx = v.search(/[.,]/);
+        if (sepIdx >= 0) {
+            const sep = v[sepIdx];
+            const intPart = v.slice(0, sepIdx).replace(/[.,]/g, '').slice(0, 3);
+            const decPart = v.slice(sepIdx + 1).replace(/[.,]/g, '').slice(0, 2);
+            v = intPart + sep + decPart;
+        } else {
+            v = v.slice(0, 3);
+        }
+        if (inputEl.value !== v) inputEl.value = v;
+        return v;
+    },
+
     validateB2BPrice(inputEl) {
         const btn = document.getElementById('btn-confirm-b2b');
-        if (!btn || !inputEl) return;
-        const raw = inputEl.value.trim().replace(',', '.');
+        if (!btn || !inputEl) return false;
+        const raw = String(inputEl.value || '').trim().replace(',', '.');
         const num = parseFloat(raw);
-        const isValid = raw !== '' && Number.isFinite(num) && num >= 0.10 && num <= 1000000 && /^\d+(\.\d{1,2})?$/.test(raw);
+        const isValid = raw !== '' && Number.isFinite(num) && num >= 0.10 && num <= 999.99 && /^\d{1,3}(\.\d{1,2})?$/.test(raw);
         btn.disabled = !isValid;
         btn.classList.toggle('opacity-50', !isValid);
         btn.classList.toggle('cursor-not-allowed', !isValid);
+        return isValid;
     },
 
     modalPublishB2B(orderId, itemIndex) {
@@ -618,8 +825,21 @@ Object.assign(ui, {
             ? `<div class="p-2.5 bg-amber-950/50 border border-amber-500 text-amber-200 text-xs font-sans mb-3 rounded">⚠️ Aviso: Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Si Finanzas aprueba esta compra podríais entrar en Números Rojos.</div>`
             : '';
 
+        const offerQty = Math.max(1, Number(offer.qty) || 1);
+        const offerPrice = Number(offer.price) || 0;
+        const offerUnit = offerPrice / offerQty;
+        const fairBadge = (typeof this.renderB2BFairPriceBadge === 'function')
+            ? this.renderB2BFairPriceBadge(offer.itemName, offer.itemId, offerPrice, offerQty)
+            : '';
+        const catMatch = (typeof this.findCatalogMatchForB2B === 'function') ? this.findCatalogMatchForB2B(offer.itemName, offer.itemId) : null;
+        const inCartQty = (catMatch && co) ? Number((co.cart || []).find(c => String(c.id) === String(catMatch.id))?.qty || 0) : 0;
+        const cartDupWarnHtml = inCartQty > 0
+            ? `<div class="p-2.5 bg-cyan-950/50 border border-mars-cyan/60 text-cyan-100 text-xs font-sans mb-3 rounded">💡 Ya tienes <strong>x${inCartQty}</strong> de este artículo en tu carrito oficial. La 2.ª mano es compra directa de lote aparte.</div>`
+            : '';
+
         const html = `
             ${lowFreeWarnHtml}
+            ${cartDupWarnHtml}
             <div class="bg-black border border-mars-yellow p-4 text-xs mb-3 space-y-2">
                 <div class="flex justify-between border-b border-slate-800 pb-1.5 gap-2">
                     <span class="text-slate-300 uppercase">Vendedor:</span>
@@ -627,43 +847,35 @@ Object.assign(ui, {
                 </div>
                 <div class="flex justify-between border-b border-slate-800 pb-1.5 gap-2">
                     <span class="text-slate-300 uppercase">Artículo:</span>
-                    <span class="text-white font-bold uppercase break-words text-right">${this.escapeHTML(offer.itemName)} (x${Number(offer.qty)||1})</span>
+                    <span class="text-white font-bold uppercase break-words text-right">${this.escapeHTML(offer.itemName)} (x${offerQty})</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800 pb-1.5 gap-2">
+                    <span class="text-slate-300 uppercase">Motivo del vendedor:</span>
+                    <span class="text-slate-200 font-sans text-right">${this.escapeHTML(offer.sellReason || offer.obs || 'Excedente de taller')}</span>
                 </div>
                 <div class="flex justify-between items-end pt-2 gap-2">
-                    <span class="text-slate-300 uppercase text-xs">Importe a solicitar:</span>
-                    <span class="text-mars-yellow font-mono font-bold text-lg">${Number(offer.price).toFixed(2)} €v</span>
+                    <div>
+                        <span class="text-slate-300 uppercase text-xs block">Importe del lote:</span>
+                        ${fairBadge}
+                    </div>
+                    <div class="text-right">
+                        <span class="text-mars-yellow font-mono font-bold text-lg block">${offerPrice.toFixed(2)} €v</span>
+                        ${offerQty > 1 ? `<span class="text-[11px] text-slate-400 font-mono">(${offerUnit.toFixed(2)} €v/ud)</span>` : ''}
+                    </div>
                 </div>
             </div>
             ${offer.driveUrl ? `
             <div class="mb-3">
                 <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(offer.driveUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">
-                    <span>📄 Ver Ficha Técnica / Excedentes del Vendedor en Docs ↗</span>
+                    <span>📄 Ver Ficha Técnica del Vendedor en Docs ↗</span>
                 </a>
             </div>` : ''}
-            <div class="space-y-1.5 mb-3 bg-slate-900/90 border border-mars-cyan/40 p-3 rounded">
-                <label for="b2b-buy-drive-url" class="text-xs text-mars-cyan font-bold uppercase block">
-                    Informe Técnico de Especificación (Google Drive / Docs) *
-                </label>
-                <div class="mb-2">
-                    ${this.renderDocTemplateBtn ? this.renderDocTemplateBtn('DOC_9_ORDEN_ADQUISICION', '📄 Plantilla Orden Adquisición (Vista previa)') : ''}
-                </div>
-                ${(() => {
-                    const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('b2b-buy-drive-url', 'b2b-buy-perm-check') : { btn: '', checkbox: '' };
-                    return `
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="b2b-buy-drive-url" required placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono min-h-[44px]">
-                        ${dt.btn || ''}
-                    </div>
-                    <div class="mt-2">${dt.checkbox || ''}</div>`;
-                })()}
-                <p class="text-xs text-slate-400">La justificación de la compra debe alojarse en Google Docs con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong> para Finanzas y la Aduana Docente.</p>
-            </div>
             <div class="bg-amber-950/40 border border-amber-500/50 p-3 rounded text-xs text-amber-200 mb-2 space-y-1">
-                <p class="font-bold uppercase tracking-wide">⚠️ Circuito Regulatorio B2B:</p>
-                <p>1. <strong>Técnico Solicita:</strong> Adjunta tu informe DOC_9.<br>2. <strong>Finanzas Autoriza:</strong> Bloquea la pieza en Aduana y retiene saldo.<br>3. <strong>Docente en Aduana:</strong> Valida la compraventa.<br>4. <strong>Logística/Taller:</strong> Recibe el material físico.</p>
+                <p class="font-bold uppercase tracking-wide">⚡ Compra Directa B2B (sin documentos Drive):</p>
+                <p>1. <strong>Técnico Solicita:</strong> Envía el lote directo a Finanzas.<br>2. <strong>Finanzas Autoriza:</strong> Bloquea la pieza y retiene saldo.<br>3. <strong>Aduana Docente:</strong> Valida la compraventa.<br>4. <strong>Operaciones:</strong> Recepciona el material en Taller.</p>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">[ 🤝 Solicitar Compra B2B a Finanzas ]</button>`;
+        const actions = `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">[ 🤝 Pedir lote directo a Finanzas ]</button>`;
         this.showModal("Solicitar Compra B2B a Finanzas", html, actions);
     },
 
@@ -681,13 +893,6 @@ Object.assign(ui, {
             return this.notify("No puedes adquirir un artículo puesto en venta por tu propia empresa.", "warning");
         }
 
-        const elDrive = document.getElementById('b2b-buy-drive-url');
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('b2b-buy-perm-check')) return;
-        const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la Orden de Adquisición (DOC_9)' })
-            : { valid: Boolean(elDrive && this.cleanInput(elDrive.value).trim()), url: elDrive ? this.cleanInput(elDrive.value).trim() : '' };
-        if (!urlCheck.valid) return;
-        const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock('buy-b2b-' + offerId, 1500)) return;
 
         const co = state.data.companies[state.user.coId];
@@ -711,8 +916,7 @@ Object.assign(ui, {
 
         if (typeof state.executeB2BAction === 'function') {
             const res = await state.executeB2BAction('REQUEST_B2B_PURCHASE', {
-                offerId: String(offer.id),
-                driveUrl
+                offerId: String(offer.id)
             });
             if (!res || !res.ok) {
                 this.render();
@@ -721,7 +925,7 @@ Object.assign(ui, {
             const createdOrderId = res.data?.orderId || 'B2B';
             this.closeModal();
             this.render();
-            this.notify(`✅ Orden #${createdOrderId} enviada a Finanzas con DOC_9. La pieza sigue en el mercado hasta que Finanzas la autorice.`, "success");
+            this.notify(`✅ Orden #${createdOrderId} enviada a Finanzas. La pieza sigue disponible hasta que Finanzas la autorice.`, "success");
             return;
         }
 
@@ -737,11 +941,15 @@ Object.assign(ui, {
             id: orderNum,
             type: 'B2B_BUY_REQUEST',
             offerId: offer.id,
+            itemId: offer.itemId || '',
+            sellReason: offer.sellReason || offer.obs || '',
             sellerCoId: offer.sellerCoId,
             sellerName: offer.sellerName,
             sellerDriveUrl: offer.driveUrl || '',
-            driveUrl: driveUrl,
+            driveUrl: '',
             items: [{
+                id: 'B2B-ITEM',
+                catalogItemId: offer.itemId || '',
                 name: `[B2B] ${offer.itemName}`,
                 qty: offerQty,
                 price: Math.round(((offerPrice / offerQty) + Number.EPSILON) * 1e6) / 1e6,
@@ -772,6 +980,6 @@ Object.assign(ui, {
 
         this.closeModal();
         this.render();
-        this.notify(`✅ Orden #${orderNum} enviada a Finanzas con DOC_9. La pieza sigue en el mercado hasta que Finanzas la autorice.`, "success");
+        this.notify(`✅ Orden #${orderNum} enviada a Finanzas. La pieza sigue disponible hasta que Finanzas la autorice.`, "success");
     }
 });

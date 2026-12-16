@@ -504,7 +504,7 @@ Object.assign(ui, {
                                 </div>
                             </details>` : ''}
                             ${st === 'PENDIENTE_DOCENTE' ? `<p class="text-xs text-mars-pink-soft font-mono mt-1 mb-2 p-2 bg-mars-pink/15 border border-mars-pink/60 rounded">🛃 Compra autorizada por Finanzas. Retenida en Aduana Docente a la espera de validación oficial.</p>` : ''}
-                            ${st === 'DENEGADO_DOCENTE' ? `<p class="text-xs text-red-300 font-mono mt-1 mb-2 p-2 bg-red-950/30 border border-mars-magenta/30 rounded">❌ Traspaso denegado por Aduana Docente. El 100% del importe ha sido reembolsado en vuestra tesorería.</p>` : ''}
+                            ${st === 'DENEGADO_DOCENTE' ? `<p class="text-xs text-red-300 font-mono mt-1 mb-2 p-2 bg-red-950/30 border border-mars-magenta/30 rounded">❌ Traspaso denegado por Aduana Docente. El 100% del importe ha sido reembolsado en vuestra tesorería.${order.rejectReason ? `<span class="block font-sans text-red-200 mt-1"><strong>Motivo Aduana:</strong> ${this.escapeHTML(order.rejectReason)}</span>` : ''}</p>` : ''}
                             ${(st === 'RECHAZADO' && order.rejectReason) ? `<p class="text-xs text-red-300 font-sans mt-1 mb-2 p-2 bg-red-950/30 border border-mars-magenta/40 rounded"><strong>Motivo Finanzas:</strong> "${this.escapeHTML(order.rejectReason)}"</p>` : ''}
                             ${(st === 'RECHAZADO' && !isB2B && effectiveRole === 'TECNICO' && Array.isArray(order.items) && order.items.length > 0) ? `
                                 <div class="mb-2">
@@ -646,6 +646,7 @@ Object.assign(ui, {
                                 <div>
                                     <span class="text-xs font-black uppercase px-2 py-0.5 border ${b2bBadge}">${b2bStatusLabel}</span>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Venta: ${this.escapeHTML(offer.itemName)} (x${Number(offer.qty) || 1})</h4>
+                                    ${(offer.sellReason || offer.obs) ? `<p class="text-[11px] text-slate-300 font-sans mt-0.5">Motivo: ${this.escapeHTML(offer.sellReason || offer.obs)}</p>` : ''}
                                 </div>
                                 <div class="text-right">
                                     <span class="text-mars-green font-mono font-bold text-sm sm:text-base">${Number(offer.price).toFixed(2)} €v</span>
@@ -888,7 +889,7 @@ Object.assign(ui, {
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <span class="px-3 py-1.5 bg-black/70 border ${freeBalOrders <= 0 ? 'border-mars-magenta/60 text-red-300' : 'border-mars-cyan/50 text-mars-cyan'} text-xs font-mono font-bold rounded">Saldo Libre Real: ${freeBalOrders.toFixed(2)} €v</span>
-                    ${(effectiveRole === 'TECNICO' || Boolean(state.user?.admin)) ? `<button type="button" onclick="ui.setMarketTab('B2B'); ui.navigate('market')" class="min-h-[44px] px-3 py-1.5 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded transition-colors">🤝 Ver Mercado B2B ➔</button>` : ''}
+                    ${(effectiveRole === 'TECNICO' || Boolean(state.user?.admin)) ? `<button type="button" onclick="ui.setMarketTab('B2B'); ui.navigate('market')" class="min-h-[44px] px-3 py-1.5 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded transition-colors">♻️ Ver 2.ª mano en Tienda ➔</button>` : ''}
                 </div>
             </div>
             <!-- Filtro de Estado -->
@@ -1338,8 +1339,9 @@ Object.assign(ui, {
             "Precio propuesto no competitivo o alejado del mercado",
             "Margen de amortización insuficiente para la tesorería",
             "Estrategia de tesorería: conviene conservar la pieza en inventario",
-            "Informe técnico o memoria de excedentes incompleta"
+            "Motivo de desinversión no justificado para esta fase"
         ];
+        const initCounterFmt = Math.min(999.99, Math.max(0.10, Number(offer.price) || 0.10)).toFixed(2);
 
         const html = `
             <p class="text-xs text-slate-200 mb-4 leading-relaxed">Devolver la propuesta de venta de <strong>${this.escapeHTML(offer.itemName)}</strong> a I+D (Técnico) para su revisión.</p>
@@ -1351,9 +1353,12 @@ Object.assign(ui, {
                     </select>
                 </div>
                 <div>
-                    <label for="b2b-counter-price" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Contraoferta / Precio Sugerido por Finanzas (€v)</label>
-                    <input type="number" id="b2b-counter-price" value="${Number(offer.price).toFixed(2)}" min="0.10" step="0.01" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-sm text-mars-green font-mono font-bold outline-none">
-                    <p class="text-[10px] text-slate-400 mt-1">El Dpto. Técnico recibirá esta recomendación de precio para ajustar la propuesta.</p>
+                    <label for="b2b-counter-price" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Contraoferta / Precio Sugerido (000,00 €v)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" inputmode="decimal" min="0.10" max="999.99" step="0.01" id="b2b-counter-price" value="${initCounterFmt}" placeholder="000.00" onkeydown="if(['e','E','+','-'].includes(event.key)) event.preventDefault();" oninput="if (ui.sanitizeB2BPriceInput) ui.sanitizeB2BPriceInput(this)" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-sm text-mars-green font-mono font-bold outline-none">
+                        <span class="px-3 py-2.5 min-h-[44px] flex items-center bg-slate-950 border border-slate-700 text-mars-yellow font-mono font-bold text-sm">€v</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1">Solo números y coma decimal (de 0,10 a 999,99 €v). El Dpto. Técnico recibirá esta recomendación.</p>
                 </div>
             </div>
         `;
@@ -1368,9 +1373,10 @@ Object.assign(ui, {
         if (!elReason || !elPrice) return;
 
         const reason = this.cleanInput(elReason.value);
-        const counterRaw = parseFloat(String(elPrice.value || '').trim().replace(',', '.'));
-        if (!Number.isFinite(counterRaw) || counterRaw < 0.10 || counterRaw > 1000000) {
-            return this.notify("Introduce un precio sugerido válido entre 0.10 y 1.000.000 €v.", "warning");
+        const counterStr = String(elPrice.value || '').trim().replace(',', '.');
+        const counterRaw = parseFloat(counterStr);
+        if (!/^\d{1,3}(\.\d{1,2})?$/.test(counterStr) || !Number.isFinite(counterRaw) || counterRaw < 0.10 || counterRaw > 999.99) {
+            return this.notify("Introduce un precio sugerido válido en formato 000,00 €v (entre 0,10 y 999,99 €v).", "warning");
         }
         const counterPrice = Math.round(counterRaw * 100) / 100;
 
@@ -1822,6 +1828,7 @@ Object.assign(ui, {
                                     ${fairBadgeFin}
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(offer.itemName)} (x${Number(offer.qty) || 1})</h4>
+                                ${(offer.sellReason || offer.obs) ? `<p class="text-[11px] text-slate-300 font-sans mt-0.5">Motivo I+D: ${this.escapeHTML(offer.sellReason || offer.obs)}</p>` : ''}
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">Precio propuesto: ${Number(offer.price).toFixed(2)} €v</span>
                                     ${origBuyPrice !== null ? `<span class="text-xs text-slate-300 font-mono whitespace-nowrap">· Coste original: ${origBuyPrice.toFixed(2)} €v</span>` : ''}
@@ -2010,6 +2017,29 @@ Object.assign(ui, {
                 </div>
                 ${filteredLedger.length > maxVisibleLedger ? `<p class="text-xs text-slate-300 uppercase font-mono mt-2 pt-2 border-t border-slate-800 text-center">Mostrando los ${visibleLedger.length} movimientos más recientes de ${filteredLedger.length}.</p>` : ''}
             </div>
+            ${(() => {
+                const activeMyB2B = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === co.id && (!o.status || o.status === 'EN_VENTA'));
+                if (activeMyB2B.length === 0) return '';
+                return `
+                <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-yellow">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase font-black">🏷️ Nuestros anuncios en 2.ª mano (${activeMyB2B.length})</h3>
+                        <span class="text-[11px] font-mono text-slate-400">En venta pública</span>
+                    </div>
+                    <div class="space-y-2.5">
+                        ${activeMyB2B.map(off => `
+                        <div class="bg-black/60 border border-mars-yellow/40 p-3 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
+                            <div class="min-w-0">
+                                <p class="text-white font-bold text-xs uppercase">${this.escapeHTML(off.itemName)} (x${Number(off.qty) || 1}) · <span class="text-mars-green font-mono">${Number(off.price || 0).toFixed(2)} €v</span></p>
+                                <p class="text-[11px] text-slate-300 font-sans mt-0.5">Motivo: ${this.escapeHTML(off.sellReason || off.obs || 'Excedente de taller')}</p>
+                            </div>
+                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(off.id)}')" class="min-h-[44px] shrink-0 bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-3.5 py-2 text-xs font-bold uppercase rounded transition-all w-full sm:w-auto">
+                                🗑️ Retirar Oferta
+                            </button>
+                        </div>`).join('')}
+                    </div>
+                </div>`;
+            })()}
         </div>`;
 
         el.appendChild(wrapper);
@@ -2253,7 +2283,7 @@ Object.assign(ui, {
         const html = `
             <div class="space-y-3 font-mono text-xs">
                 <p class="text-slate-300 font-sans leading-relaxed">
-                    Vas a denegar la Orden #${this.escapeHTML(order.id)} (${Number(order.total).toFixed(2)} €v). ${isB2BOrder ? 'Selecciona el motivo predefinido (y si lo deseas, adjunta el enlace al Google Doc):' : 'Selecciona el motivo predefinido:'}
+                    Vas a denegar la Orden #${this.escapeHTML(order.id)} (${Number(order.total).toFixed(2)} €v). Selecciona el motivo predefinido:
                 </p>
                 <div>
                     <label for="reject-order-reason" class="text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado *</label>
@@ -2261,19 +2291,6 @@ Object.assign(ui, {
                         ${reasons.map(r => `<option value="${this.escapeHTML(r)}">${this.escapeHTML(r)}</option>`).join('')}
                     </select>
                 </div>
-                ${isB2BOrder ? `
-                <div>
-                    <label for="reject-order-drive-url" class="text-mars-cyan font-bold uppercase block mb-1">Enlace a Google Docs con Justificación (Opcional)</label>
-                    ${(() => {
-                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('reject-order-drive-url', 'reject-order-perm-check') : { btn: '', checkbox: '' };
-                        return `
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="reject-order-drive-url" placeholder="Opcional: https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono">
-                            ${dt.btn || ''}
-                        </div>
-                        <div class="mt-2">${dt.checkbox || ''}</div>`;
-                    })()}
-                </div>` : ''}
             </div>
         `;
         const actions = `<button type="button" onclick="ui.confirmRejectOrderWithDoc('${this.escapeJsArg(order.id)}')" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-5 py-2.5 hover:bg-white hover:text-mars-magenta transition-all w-full sm:w-auto">Confirmar Denegación</button>`;
@@ -2289,23 +2306,12 @@ Object.assign(ui, {
 
         const elReason = document.getElementById('reject-order-reason');
         const reason = elReason ? this.cleanInput(elReason.value) : 'Justificación presupuestaria';
-        const elDrive = document.getElementById('reject-order-drive-url');
-        const rawDrive = elDrive ? this.cleanInput(elDrive.value).trim() : '';
-        let safeDriveUrl = '';
-        if (rawDrive) {
-            if (this.requireDrivePermCheck && !this.requireDrivePermCheck('reject-order-perm-check')) return;
-            const urlCheck = this.validateStudentDriveUrl
-                ? this.validateStudentDriveUrl(rawDrive, elDrive, { required: false, label: 'la justificación de denegación en Docs' })
-                : { valid: true, url: rawDrive };
-            if (!urlCheck.valid) return;
-            safeDriveUrl = urlCheck.url;
-        }
         if (this.acquireActionLock && !this.acquireActionLock('fin-reject-' + orderId, 1500)) return;
 
         const res = await state.executeAction('REJECT_B2C_ORDER', {
             orderId: order.id,
             reason,
-            responseDriveUrl: safeDriveUrl
+            responseDriveUrl: ''
         });
         if (res && (res.ok || res.success)) {
             state.saveLocalOnly();
@@ -2339,6 +2345,7 @@ Object.assign(ui, {
             } else {
                 try { await state.fetchFromCloud(true); } catch (_) {}
             }
+            this.closeModal();
             this.render();
             return this.notify("⚠️ Demasiado tarde: Otra empresa ha autorizado la compra antes y la pieza ya no está disponible. Solicitud cerrada automáticamente.", "error");
         }
@@ -2368,9 +2375,11 @@ Object.assign(ui, {
         const res = await state.executeB2BAction('CLAIM_B2B_OFFER', { orderId: order.id });
         if (res && res.ok) {
             state.saveLocalOnly();
+            this.closeModal();
             this.notify(`✅ Compra B2B autorizada (-${price.toFixed(2)} €v). Pieza bloqueada y elevada a la Aduana Docente.`, "success");
             this.render();
         } else if (res && res.code === 'OFFER_NOT_AVAILABLE') {
+            this.closeModal();
             this.notify("⚠️ Demasiado tarde: Otra empresa ha autorizado la compra antes y la pieza ya no está disponible.", "error");
             this.render();
         } else {

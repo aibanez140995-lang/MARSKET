@@ -117,11 +117,11 @@ function buildUiHarness({ role = 'TECNICO', auxRoleDept = '', flags = {} } = {})
 test('viewStudentHome renderiza los 6 roles con herramientas reales, min-h-[44px] y escape XSS', () => {
     const expectedByRole = [
         { role: 'CEO', must: ['Bandeja de Visados', 'Sala de Mando', 'Permiso de Vuelo'] },
-        { role: 'TECNICO', must: ['1. Tienda (B2C · B2B · I+D)', '2. Taller (Piezas)', '3. Banco de Vuelos'] },
+        { role: 'TECNICO', must: ['1. Tienda (Catálogo · 2.ª mano · I+D)', '2. Taller (Piezas)', '3. Banco de Vuelos'] },
         { role: 'FINANZAS', must: ['Bandeja de Aprobación', 'Movimientos (€v)', 'Presupuestos Economía'] },
         { role: 'MARKETING', must: ['Identidad (Escudo y Eslogan)', 'Campañas y Anuncios'] },
         { role: 'OPERACIONES_IA', must: ['Taller y Recepción', 'Bitácora IA'] },
-        { role: 'AUXILIAR', auxRoleDept: 'TECNICO', must: ['Paridad', 'Mi Voto en Asamblea', '1. Tienda (B2C · B2B · I+D)'] },
+        { role: 'AUXILIAR', auxRoleDept: 'TECNICO', must: ['Paridad', 'Mi Voto en Asamblea', '1. Tienda (Catálogo · 2.ª mano · I+D)'] },
         { role: 'AUXILIAR', auxRoleDept: '', must: ['Sala de Mando', 'Asamblea y Voto', 'Órbita.'] }
     ];
 

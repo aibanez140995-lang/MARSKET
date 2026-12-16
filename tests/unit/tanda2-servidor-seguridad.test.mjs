@@ -93,7 +93,7 @@ test('T2-03: CLAIM_B2B_OFFER bloquea oferta única en EN_ADUANA, prohíbe auto-c
 
 test('T2-03b [S1-CRIT-02]: RESOLVE_B2B_CUSTOMS exige coincidencia de sellerCoId al comparar sourceOrderKey para evitar colisión 001-0', () => {
     const php = read('api/index.php');
-    const customsBlock = extractBlock(php, "} elseif (\$action === 'RESOLVE_B2B_CUSTOMS') {", 18000);
+    const customsBlock = extractBlock(php, "} elseif (\$action === 'RESOLVE_B2B_CUSTOMS') {", 20000);
     assert.equal(customsBlock.includes("(string)(\$mOff['sellerCoId'] ?? '') === \$sellerCoId && (string)(\$mOff['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
     assert.equal(customsBlock.includes("(string)(\$dup['sellerCoId'] ?? '') === \$sellerCoId && (string)(\$dup['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
     assert.equal(customsBlock.includes("(string)(\$otherC['sellerCoId'] ?? '') === \$sellerCoId && (string)(\$otherC['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
@@ -148,7 +148,7 @@ test('T2-04b [S1-CRIT-01]: split de orden y propuesta B2B persisten en servidor 
 
     const proposeBlock = extractBlock(php, "} elseif (\$action === 'PROPOSE_B2B_OFFER') {", 5200);
     assert.equal(proposeBlock.includes("'PENDIENTE_FINANZAS'"), true);
-    assert.equal(proposeBlock.includes('isValidDriveUrlServer($driveUrl)'), true);
+    assert.equal(proposeBlock.includes('B2B_SELL_REASONS_ALLOWED'), true);
 
     const postCompaniesBlock = extractBlock(php, "if (!\$isRestoreBackup && isset(\$payload['companies']) && is_array(\$payload['companies'])) {", 2500);
     assert.equal(postCompaniesBlock.includes('if ($isTeacher && $sCo)'), true);
@@ -163,7 +163,7 @@ test('T2-04b [S1-CRIT-01]: split de orden y propuesta B2B persisten en servidor 
 });
 test('T2-04c [S1-ALTO-08]: RESOLVE_B2B_CUSTOMS conserva el importe exacto en BOM sin caer a 0.00 €v por redondeo unitario round(price/qty, 2)', () => {
     const php = read('api/index.php');
-    const customsBlock = extractBlock(php, "} elseif (\$action === 'RESOLVE_B2B_CUSTOMS') {", 18000);
+    const customsBlock = extractBlock(php, "} elseif (\$action === 'RESOLVE_B2B_CUSTOMS') {", 20000);
     assert.equal(customsBlock.includes('$unitPrice = round($price / $qty, 6);'), true);
     assert.equal(customsBlock.includes("'lineTotal' => \$price"), true);
 

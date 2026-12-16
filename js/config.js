@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.34) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.35) ---
 
-const APP_VERSION = "2.1.34";
+const APP_VERSION = "2.1.35";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -985,6 +985,24 @@ const WORKSHOP_INCIDENCE_REASONS = Object.freeze([
   { id: "RIESGO_SEGURIDAD_TALLER", label: "Riesgo de seguridad en el montaje antes de ir al banco de pruebas" }
 ]);
 
+const B2B_SELL_REASONS_DEF = Object.freeze([
+  "Cambio de diseño del prototipo (ya no lo necesitamos)",
+  "Sobrante de unidades tras ajustar el BOM",
+  "Necesitamos liquidez (€v) para otras piezas o trámites",
+  "Sustituido por otro componente más eficiente",
+  "Pedido duplicado o exceso de compra",
+  "Material recuperado en buen estado tras pruebas"
+]);
+
+const B2B_CUSTOMS_DENIAL_REASONS_DEF = Object.freeze([
+  "Posible práctica antimonopolio o acaparamiento de mercado",
+  "Precio desproporcionado o fuera de valor de mercado (especulación)",
+  "Indicios de colusión o traspaso de fondos encubierto entre startups",
+  "Material incompatible o inadecuado por criterios técnicos o de seguridad",
+  "Operación irregular, duplicada o fuera del calendario operativo",
+  "No se acredita disponibilidad real o buen estado físico de la pieza"
+]);
+
 const AUTHORIZED_AI_PROVIDERS = [
   "Google Gemini", "OpenAI ChatGPT", "Anthropic Claude", "Microsoft Copilot", "Perplexity AI", "DeepSeek", "Otro autorizado por Coordinación"
 ];
@@ -1554,8 +1572,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.34
+// Changelog Oficial de Producción v2.1.35
 const APP_CHANGELOG = [
+    {
+      version: "2.1.35",
+      date: "2026-12-16",
+      title: "SuperMARS-ket unificado (B2C + 2.ª mano) y compraventa B2B exprés sin documentos",
+      highlights: [
+        { type: "TIENDA UNIFICADA", text: "El SuperMARS-ket junta el catálogo oficial y la segunda mano en una sola vista: debajo de cada pieza aparece un aviso amarillo con el precio desde €/ud y el ahorro real frente al precio Brent si hay ofertas (si no hay, no ocupa espacio), más un filtro rápido «♻️ Con 2.ª mano»." },
+        { type: "VENTA B2B EN 2 CLICS", text: "Al vender sobras desde Taller ya no hace falta rellenar ningún documento de Google Docs: solo eliges el motivo en la lista y escribes el precio en formato numérico (hasta 999,99 €v)." },
+        { type: "COMPRA DIRECTA Y FINANZAS", text: "Pedir un lote de segunda mano tampoco pide Google Docs, avisa si ya tienes esa pieza en tu carrito oficial y permite a Finanzas retirar sus propios anuncios en 1 clic." },
+        { type: "ADUANA DOCENTE", text: "El profesorado puede rechazar traspasos entre startups eligiendo entre 6 motivos oficiales (incluido control antimonopolio, especulación o colusión)." }
+      ]
+    },
     {
       version: "2.1.34",
       date: "2026-12-16",

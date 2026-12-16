@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.34
+// Versión: v2.1.35
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -8176,11 +8176,13 @@ try {
                 'sellerName' => (string)($offerRef['sellerName'] ?? $sellerCoId),
                 'buyerCoId' => $buyerCoId,
                 'buyerName' => (string)($buyerCo['name'] ?? $buyerCoId),
+                'itemId' => (string)($offerRef['itemId'] ?? ''),
                 'itemName' => (string)($offerRef['itemName'] ?? 'Componente'),
                 'qty' => max(1, (int)($offerRef['qty'] ?? 1)),
                 'category' => (string)($offerRef['category'] ?? 'Componente'),
                 'price' => $price,
                 'sourceOrderKey' => (string)($offerRef['sourceOrderKey'] ?? ''),
+                'sellReason' => (string)($offerRef['sellReason'] ?? $offerRef['obs'] ?? ''),
                 'driveUrl' => (string)($offerRef['driveUrl'] ?? ''),
                 'buyerDriveUrl' => (string)($ordRef['driveUrl'] ?? ''),
                 'buyerOrderId' => $ordRef['id'],
@@ -8268,6 +8270,20 @@ try {
             $contractId = trim((string)($inner['contractId'] ?? ''));
             $isApproved = !empty($inner['approved']);
             $customReason = trim((string)($inner['reason'] ?? ''));
+            $B2B_CUSTOMS_DENIAL_REASONS_ALLOWED = [
+                'Posible práctica antimonopolio o acaparamiento de mercado',
+                'Precio desproporcionado o fuera de valor de mercado (especulación)',
+                'Indicios de colusión o traspaso de fondos encubierto entre startups',
+                'Material incompatible o inadecuado por criterios técnicos o de seguridad',
+                'Operación irregular, duplicada o fuera del calendario operativo',
+                'No se acredita disponibilidad real o buen estado físico de la pieza'
+            ];
+            if (!$isApproved && !in_array($customReason, $B2B_CUSTOMS_DENIAL_REASONS_ALLOWED, true)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_CUSTOMS_REASON', 'message' => 'Debes seleccionar un motivo tipificado válido para rechazar el traspaso B2B.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
 
             $cIdx = null;
             foreach ($b2bState['b2bContracts'] as $idx => $cItem) {
@@ -8377,6 +8393,9 @@ try {
                                 $bOrd['items'][0]['qty'] = $qty;
                                 $bOrd['items'][0]['price'] = $unitPrice;
                                 $bOrd['items'][0]['lineTotal'] = $price;
+                                if (!empty($cRef['itemId']) && (string)($bOrd['items'][0]['catalogItemId'] ?? '') === '') {
+                                    $bOrd['items'][0]['catalogItemId'] = (string)$cRef['itemId'];
+                                }
                             }
                             $foundBuyerOrd = true;
                             break;
@@ -8400,6 +8419,7 @@ try {
                             'sellerDriveUrl' => (string)($cRef['driveUrl'] ?? ''),
                             'items' => [[
                                 'id' => 'B2B-ITEM',
+                                'catalogItemId' => (string)($cRef['itemId'] ?? ''),
                                 'name' => '[B2B] ' . ($cRef['itemName'] ?? 'Componente'),
                                 'qty' => $qty,
                                 'price' => $unitPrice,
@@ -8500,6 +8520,7 @@ try {
                             if (!is_array($bOrd)) continue;
                             if ((string)($bOrd['b2bContractId'] ?? '') === $contractId || (!empty($cRef['buyerOrderId']) && (string)($bOrd['id'] ?? '') === (string)$cRef['buyerOrderId']) || ($cOfferId !== '' && (string)($bOrd['offerId'] ?? '') === $cOfferId)) {
                                 $bOrd['status'] = 'DENEGADO_DOCENTE';
+                                if ($customReason !== '') $bOrd['rejectReason'] = $customReason;
                                 $bOrd['rejectedByDocenteAt'] = $now;
                                 $bOrd['updatedAt'] = $now;
                                 break;
@@ -8540,7 +8561,8 @@ try {
                             unset($sOrd);
                         }
                         $sellerCo['updatedAt'] = $now;
-                        $pushCoNotif($sellerCo, 'TECNICO', 'Aduana B2B denegó la venta de "' . ($cRef['itemName'] ?? 'Componente') . '". El componente ha vuelto a tu inventario.', 'warning', $now, ['view' => 'tech_workshop']);
+                        $reasonTxtSeller = $customReason !== '' ? (' Motivo: ' . $customReason) : '';
+                        $pushCoNotif($sellerCo, 'TECNICO', 'Aduana B2B denegó la venta de "' . ($cRef['itemName'] ?? 'Componente') . '". El componente ha vuelto a tu inventario.' . $reasonTxtSeller, 'warning', $now, ['view' => 'tech_workshop']);
                         $coCache[$sellerCoId] = $sellerCo;
                         $modifiedCids[$sellerCoId] = true;
                     }
@@ -8656,7 +8678,15 @@ try {
             $itemIdx = isset($inner['itemIdx']) && is_numeric($inner['itemIdx']) ? (int)$inner['itemIdx'] : -1;
             $sellQty = isset($inner['sellQty']) && is_numeric($inner['sellQty']) ? (int)$inner['sellQty'] : 0;
             $priceRaw = $inner['price'] ?? null;
-            $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+            $sellReason = trim((string)($inner['sellReason'] ?? ''));
+            $B2B_SELL_REASONS_ALLOWED = [
+                'Cambio de diseño del prototipo (ya no lo necesitamos)',
+                'Sobrante de unidades tras ajustar el BOM',
+                'Necesitamos liquidez (€v) para otras piezas o trámites',
+                'Sustituido por otro componente más eficiente',
+                'Pedido duplicado o exceso de compra',
+                'Material recuperado en buen estado tras pruebas'
+            ];
             if ($targetCid === '' || !isValidCompanyId($targetCid) || !isValidEntityIdServer($orderId) || $itemIdx < 0 || !is_numeric($priceRaw) || !is_finite((float)$priceRaw)) {
                 rollbackQuietly($pdo);
                 http_response_code(400);
@@ -8664,18 +8694,19 @@ try {
                 exit;
             }
             $price = round((float)$priceRaw, 2);
-            if ($price < 0.10 || $price > 1000000.0) {
+            if ($price < 0.10 || $price > 999.99) {
                 rollbackQuietly($pdo);
                 http_response_code(400);
-                echo json_encode(['error' => 'INVALID_PRICE', 'message' => 'El precio en €v debe estar entre 0.10 y 1.000.000.'], JSON_UNESCAPED_UNICODE);
+                echo json_encode(['error' => 'INVALID_PRICE', 'message' => 'El precio en €v debe estar entre 0,10 y 999,99 €v.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
-            if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
+            if (!in_array($sellReason, $B2B_SELL_REASONS_ALLOWED, true)) {
                 rollbackQuietly($pdo);
                 http_response_code(400);
-                echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar un informe técnico DOC_7 válido en Google Drive.'], JSON_UNESCAPED_UNICODE);
+                echo json_encode(['error' => 'INVALID_SELL_REASON', 'message' => 'Debes seleccionar un motivo de venta tipificado válido.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $driveUrl = '';
             $sellerCo = $loadFreshCo($targetCid);
             if ($sellerCo === null) {
                 rollbackQuietly($pdo);
@@ -8769,10 +8800,25 @@ try {
             unset($origItem);
             $ordRef['items'][$targetIdx]['b2bStatus'] = 'PENDIENTE_FINANZAS';
             $ordRef['items'][$targetIdx]['b2bProposedPrice'] = $price;
-            $ordRef['items'][$targetIdx]['b2bDriveUrl'] = $driveUrl;
+            $ordRef['items'][$targetIdx]['b2bSellReason'] = $sellReason;
+            $ordRef['items'][$targetIdx]['b2bDriveUrl'] = '';
             unset($ordRef['items'][$targetIdx]['b2bRejectReason']);
             $targetItemName = (string)($ordRef['items'][$targetIdx]['name'] ?? 'Componente');
             $targetItemCat = (string)($ordRef['items'][$targetIdx]['category'] ?? 'Componente');
+            $rawTargetItemId = trim((string)($ordRef['items'][$targetIdx]['catalogItemId'] ?? ($ordRef['items'][$targetIdx]['id'] ?? '')));
+            $targetItemId = ($rawTargetItemId !== '' && strtoupper($rawTargetItemId) !== 'B2B-ITEM') ? $rawTargetItemId : '';
+            if ($targetItemId === '' && is_array($b2bState['catalog'] ?? null)) {
+                $cleanNormB2b = preg_replace('/^(\[B2B\]\s*)+/i', '', trim($targetItemName));
+                $cleanNormB2bLow = mb_strtolower((string)$cleanNormB2b, 'UTF-8');
+                foreach ($b2bState['catalog'] as $catItB2b) {
+                    if (!is_array($catItB2b)) continue;
+                    $catNameLow = mb_strtolower(trim((string)($catItB2b['name'] ?? '')), 'UTF-8');
+                    if ($catNameLow !== '' && $catNameLow === $cleanNormB2bLow) {
+                        $targetItemId = (string)($catItB2b['id'] ?? '');
+                        break;
+                    }
+                }
+            }
             $ordRef['updatedAt'] = $now;
             unset($ordRef);
 
@@ -8800,11 +8846,13 @@ try {
                 }
             }
             if ($foundOfferIdx >= 0) {
+                $b2bState['b2bMarket'][$foundOfferIdx]['itemId'] = $targetItemId;
                 $b2bState['b2bMarket'][$foundOfferIdx]['qty'] = $sellQty;
                 $b2bState['b2bMarket'][$foundOfferIdx]['price'] = $price;
-                $b2bState['b2bMarket'][$foundOfferIdx]['driveUrl'] = $driveUrl;
-                $b2bState['b2bMarket'][$foundOfferIdx]['obs'] = 'Propuesta de excedente I+D (DOC_7 adjunto)';
-                $b2bState['b2bMarket'][$foundOfferIdx]['notes'] = 'Propuesta de excedente I+D (DOC_7 adjunto)';
+                $b2bState['b2bMarket'][$foundOfferIdx]['driveUrl'] = '';
+                $b2bState['b2bMarket'][$foundOfferIdx]['sellReason'] = $sellReason;
+                $b2bState['b2bMarket'][$foundOfferIdx]['obs'] = $sellReason;
+                $b2bState['b2bMarket'][$foundOfferIdx]['notes'] = $sellReason;
                 $b2bState['b2bMarket'][$foundOfferIdx]['status'] = 'PENDIENTE_FINANZAS';
                 $b2bState['b2bMarket'][$foundOfferIdx]['rejectReason'] = null;
                 $b2bState['b2bMarket'][$foundOfferIdx]['updatedAt'] = $now;
@@ -8815,13 +8863,15 @@ try {
                     'id' => $offerIdOut,
                     'sellerCoId' => $targetCid,
                     'sellerName' => (string)($sellerCo['name'] ?? $targetCid),
+                    'itemId' => $targetItemId,
                     'itemName' => $targetItemName,
                     'category' => $targetItemCat,
                     'qty' => $sellQty,
                     'price' => $price,
-                    'driveUrl' => $driveUrl,
-                    'obs' => 'Propuesta de excedente I+D (DOC_7 adjunto)',
-                    'notes' => 'Propuesta de excedente I+D (DOC_7 adjunto)',
+                    'driveUrl' => '',
+                    'sellReason' => $sellReason,
+                    'obs' => $sellReason,
+                    'notes' => $sellReason,
                     'status' => 'PENDIENTE_FINANZAS',
                     'sourceOrderKey' => $itemKey,
                     'date' => date('d/m/Y'),
@@ -8887,7 +8937,7 @@ try {
                 'Precio propuesto no competitivo o alejado del mercado',
                 'Margen de amortización insuficiente para la tesorería',
                 'Estrategia de tesorería: conviene conservar la pieza en inventario',
-                'Informe técnico o memoria de excedentes incompleta'
+                'Motivo de desinversión no justificado para esta fase'
             ];
             $newStatusB2b = ($decision === 'APPROVE') ? 'EN_VENTA' : 'RECHAZADO_FINANZAS';
             if ($decision === 'REJECT') {
@@ -8902,11 +8952,11 @@ try {
                 $counterRaw = $inner['counterPrice'] ?? null;
                 $offerQtyRej = max(1, (int)($offerRef['qty'] ?? 1));
                 $minCounterPrice = max(0.10, round(0.01 * $offerQtyRej, 2));
-                if (!is_numeric($counterRaw) || !is_finite((float)$counterRaw) || round((float)$counterRaw, 2) < $minCounterPrice || round((float)$counterRaw, 2) > 1000000.0) {
+                if (!is_numeric($counterRaw) || !is_finite((float)$counterRaw) || round((float)$counterRaw, 2) < $minCounterPrice || round((float)$counterRaw, 2) > 999.99) {
                     unset($offerRef);
                     rollbackQuietly($pdo);
                     http_response_code(400);
-                    echo json_encode(['error' => 'INVALID_PRICE', 'message' => 'Introduce un precio sugerido válido de al menos ' . number_format($minCounterPrice, 2, '.', '') . ' €v.'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'INVALID_PRICE', 'message' => 'Introduce un precio sugerido válido entre ' . number_format($minCounterPrice, 2, ',', '') . ' y 999,99 €v.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $counterPrice = round((float)$counterRaw, 2);
@@ -9122,17 +9172,11 @@ try {
         } elseif ($action === 'REQUEST_B2B_PURCHASE') {
             $buyerCoId = $isCoord ? trim((string)($inner['coId'] ?? $inner['companyId'] ?? ($auth['coId'] ?? ''))) : (string)($auth['coId'] ?? '');
             $offerId = trim((string)($inner['offerId'] ?? ''));
-            $driveUrl = trim((string)($inner['driveUrl'] ?? ''));
+            $driveUrl = '';
             if ($buyerCoId === '' || !isValidCompanyId($buyerCoId) || !isValidEntityIdServer($offerId)) {
                 rollbackQuietly($pdo);
                 http_response_code(400);
                 echo json_encode(['error' => 'INVALID_B2B_PURCHASE_PARAMS', 'message' => 'Datos inválidos para solicitar la compra B2B.'], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) {
-                rollbackQuietly($pdo);
-                http_response_code(400);
-                echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Debes adjuntar una Orden de Adquisición (DOC_9) válida en Google Drive.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
             $buyerCo = $loadFreshCo($buyerCoId);
@@ -9215,12 +9259,15 @@ try {
                 'id' => $newB2bOrderId,
                 'type' => 'B2B_BUY_REQUEST',
                 'offerId' => $offerId,
+                'itemId' => (string)($offerFound['itemId'] ?? ''),
+                'sellReason' => (string)($offerFound['sellReason'] ?? $offerFound['obs'] ?? ''),
                 'sellerCoId' => $sellerCoId,
                 'sellerName' => (string)($offerFound['sellerName'] ?? $sellerCoId),
                 'sellerDriveUrl' => (string)($offerFound['driveUrl'] ?? ''),
                 'driveUrl' => $driveUrl,
                 'items' => [[
                     'id' => 'B2B-ITEM',
+                    'catalogItemId' => (string)($offerFound['itemId'] ?? ''),
                     'name' => '[B2B] ' . ($offerFound['itemName'] ?? 'Componente'),
                     'qty' => $offerQty,
                     'price' => $unitPriceB2b,

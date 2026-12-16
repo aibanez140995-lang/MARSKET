@@ -489,6 +489,10 @@ Object.assign(ui, {
                             <p class="text-slate-200 uppercase text-xs break-words">
                                 Vendedor: <strong class="text-mars-cyan">${this.escapeHTML(c.sellerName)}</strong> ➔ Comprador: <strong class="text-mars-yellow">${this.escapeHTML(c.buyerName)}</strong>
                             </p>
+                            ${(() => {
+                                const sellReason = c.sellReason || (state.data.b2bMarket || []).find(o => o && o.id === c.offerId)?.sellReason || '';
+                                return sellReason ? `<p class="text-[11px] text-slate-300 font-sans mt-1">Motivo vendedor: <em>${this.escapeHTML(sellReason)}</em></p>` : '';
+                            })()}
                             <div class="mt-2 flex flex-wrap gap-2">
                                 ${c.buyerDriveUrl ? `
                                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(c.buyerDriveUrl) : encodeURI(c.buyerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 DOC_9 Adquisición (Comprador) ↗</span></a>
@@ -537,7 +541,10 @@ Object.assign(ui, {
                                         <td class="p-2.5 font-bold text-white">${this.escapeHTML(c.itemName || '')} (x${c.qty || 1})</td>
                                         <td class="p-2.5 text-slate-200">${this.escapeHTML(c.sellerName || '')} ➔ ${this.escapeHTML(c.buyerName || '')}</td>
                                         <td class="p-2.5 font-mono text-mars-green">${Number(c.price || 0).toFixed(2)} €v</td>
-                                        <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span></td>
+                                        <td class="p-2.5 font-mono text-[10px]">
+                                            <span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span>
+                                            ${(st === 'RECHAZADO' && c.rejectionReason) ? `<span class="block text-[10px] text-red-300 font-sans mt-1 whitespace-normal max-w-[220px]">${this.escapeHTML(c.rejectionReason)}</span>` : ''}
+                                        </td>
                                         <td class="p-2.5"><div class="flex items-center gap-1.5">${bSafe ? `<a href="${bSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">📄 DOC_9 ↗</a>` : ''}${sSafe ? `<a href="${sSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-[11px] bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-mono">📄 Venta ↗</a>` : ''}</div></td>
                                     </tr>`;
                                 }).join('')}
@@ -5256,21 +5263,26 @@ Object.assign(ui, {
         if (!state.user || !state.user.role.startsWith('COORD')) return;
         const c = (state.data.b2bContracts || []).find(x => x.id === contractId);
         if (!c) return;
-        const reasons = [
-            'Documentación Drive de compra/venta ilegible o sin permisos públicos',
-            'Desviación de precio o tasación de componente no justificada',
-            'Material incompatible con las especificaciones técnicas de seguridad',
-            'Solicitud duplicada o fuera del calendario operativo'
-        ];
+        const reasons = (typeof B2B_CUSTOMS_DENIAL_REASONS_DEF !== 'undefined' && Array.isArray(B2B_CUSTOMS_DENIAL_REASONS_DEF))
+            ? B2B_CUSTOMS_DENIAL_REASONS_DEF
+            : [
+                'Posible práctica antimonopolio o acaparamiento de mercado',
+                'Precio desproporcionado o fuera de valor de mercado (especulación)',
+                'Indicios de colusión o traspaso de fondos encubierto entre startups',
+                'Material incompatible o inadecuado por criterios técnicos o de seguridad',
+                'Operación irregular, duplicada o fuera del calendario operativo',
+                'No se acredita disponibilidad real o buen estado físico de la pieza'
+            ];
         const optionsHtml = reasons.map(r => `<option value="${this.escapeHTML(r)}">${this.escapeHTML(r)}</option>`).join('');
         const html = `
             <div class="space-y-3 font-mono text-xs">
                 <div class="bg-red-950/40 border border-red-500/40 p-3 rounded text-red-200">
                     <strong>Contrato B2B #${this.escapeHTML(c.id)}</strong><br>
-                    Pieza: ${this.escapeHTML(c.itemName)} · Importe a reembolsar: <strong>${Number(c.price || 0).toFixed(2)} €v</strong>
+                    ${this.escapeHTML(c.sellerName || '')} ➔ ${this.escapeHTML(c.buyerName || '')}<br>
+                    Pieza: ${this.escapeHTML(c.itemName)} (x${Number(c.qty) || 1}) · Importe a reembolsar: <strong>${Number(c.price || 0).toFixed(2)} €v</strong>
                 </div>
                 <div>
-                    <label for="deny-b2b-reason" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Motivo Tipificado de Rechazo</label>
+                    <label for="deny-b2b-reason" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Motivo Tipificado de Rechazo (Aduana Docente)</label>
                     <select id="deny-b2b-reason" class="w-full min-h-[44px] bg-black border border-slate-700 p-2 text-xs text-white outline-none focus:border-red-400">
                         ${optionsHtml}
                     </select>

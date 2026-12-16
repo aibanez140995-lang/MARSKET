@@ -2870,7 +2870,7 @@ const ui = {
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
                     <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Mercado 2.ª Mano y Pedidos)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
-                        <p>• <strong>Mercado Secundario B2B:</strong> Para comprar o vender componentes entre startups (con ficha técnica de compra en Drive y validación docente), usa <strong>[VENDER B2B]</strong> en <strong>Taller</strong> o la pestaña <strong>Mercado B2B</strong>.</p>
+                        <p>• <strong>Segunda mano (B2B):</strong> Dentro del propio <strong>SUPER-MARSKET</strong> verás debajo de cada artículo si otra empresa lo vende de 2.ª mano (o usa el filtro <em>♻️ Con 2.ª mano</em>). Para vender sobras sin documentos extra, usa <strong>[VENDER B2B]</strong> en <strong>Taller</strong>.</p>
                         <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, vuelve a añadir las piezas ajustadas en <strong>SUPER-MARSKET</strong> y reenvía.</p>
                     </div>
                 </details>`;
@@ -7194,16 +7194,36 @@ const ui = {
         this.showModal("🛢️ Monitor Índice Energético Brent", html, "", "max-w-xl");
     },
 
+    normalizeB2BItemName(name) {
+        return String(name || '')
+            .replace(/^(\[B2B\]\s*)+/i, '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim()
+            .toLowerCase();
+    },
+
+    findCatalogMatchForB2B(itemName, itemId, catalogList = null) {
+        const cat = Array.isArray(catalogList) ? catalogList : (Array.isArray(state.data?.catalog) ? state.data.catalog : []);
+        const rawId = String(itemId || '').trim();
+        const validId = (rawId && rawId.toUpperCase() !== 'B2B-ITEM') ? rawId : '';
+        if (validId) {
+            const byId = cat.find(c => c && String(c.id) === validId);
+            if (byId) return byId;
+        }
+        const nameNorm = this.normalizeB2BItemName(itemName);
+        if (!nameNorm) return null;
+        return cat.find(c => c && this.normalizeB2BItemName(c.name) === nameNorm) || null;
+    },
+
     renderB2BFairPriceBadge(itemName, itemId, offerPrice, qty = 1) {
-        const cat = Array.isArray(state.data?.catalog) ? state.data.catalog : [];
-        const nameLow = String(itemName || '').trim().toLowerCase();
-        const catMatch = cat.find(c =>
-            c && (
-                (itemId && String(c.id) === String(itemId)) ||
-                (nameLow && String(c.name || '').trim().toLowerCase() === nameLow)
-            )
-        );
-        const catPrice = Number(catMatch?.price || 0);
+        const catMatch = this.findCatalogMatchForB2B(itemName, itemId);
+        if (!catMatch) return '';
+        const co = (!state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const baseCatPrice = Number(catMatch.price || 0);
+        const catPrice = (typeof gamification !== 'undefined' && gamification.getEffectiveCatalogPrice)
+            ? gamification.getEffectiveCatalogPrice(catMatch, state.data?.config, co, co?.id || '')
+            : baseCatPrice;
         if (!Number.isFinite(catPrice) || catPrice <= 0) return '';
         const unitOffer = (Number(offerPrice) || 0) / Math.max(1, Number(qty) || 1);
         const diffPct = ((unitOffer - catPrice) / catPrice) * 100;
@@ -7285,9 +7305,9 @@ const ui = {
                 title: '⚙️ Departamento Técnico (I+D)',
                 mission: 'Diseñas el cohete, preparas la lista de piezas y registras los lanzamientos en el Banco de Vuelos.',
                 flows: [
-                    { title: 'Comprar piezas', text: 'Eliges en Tienda (B2C/B2B/I+D) → envías carrito a Finanzas → Operaciones recepciona y entra al Taller.' },
+                    { title: 'Comprar piezas', text: 'Eliges en Tienda (Catálogo · 2.ª mano · I+D) → envías carrito a Finanzas → Operaciones recepciona y entra al Taller.' },
                     { title: 'Hoja de Taller', text: 'Marcas piezas montadas → envías a Operaciones → documentan el montaje real y vuelven a ti.' },
-                    { title: 'I+D y 2.ª mano (B2B)', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden en B2B.' },
+                    { title: 'I+D y 2.ª mano (B2B)', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden rápido desde Taller sin Google Docs.' },
                     { title: 'Vuelos (desde Fase II)', text: 'Con piezas activas, registras altura, reactivos y vídeo en el Banco de Vuelos.' }
                 ]
             },
@@ -7424,7 +7444,7 @@ const ui = {
                 flows: [
                     { title: 'Comprar piezas', text: 'Eliges en SUPER-MARSKET → envías carrito a Finanzas → tras aprobar, Operaciones lo recepciona y entra en tu Taller/BOM.' },
                     { title: 'Hoja de Taller', text: 'Envías instrucciones a Operaciones → devuelven el montaje real → repetís hasta cerrar el prototipo.' },
-                    { title: 'I+D y B2B', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden en mercado B2B.' },
+                    { title: 'I+D y B2B', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden desde Taller y aparecen dentro del catálogo.' },
                     { title: 'Vuelos (desde Fase II)', text: 'Con BOM activo, registras altura, reactivos y vídeo en el Banco de Pruebas para validación de FyQ/MAT.' }
                 ]
             },

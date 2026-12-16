@@ -1231,9 +1231,23 @@ Object.assign(ui, {
         const qty = Number(item.qty) || 1;
         const unitCost = Number(item.price) || 0;
         const totalOrigCost = unitCost * qty;
-        const defaultPrice = (item.b2bSuggestedPrice && Number(item.b2bSuggestedPrice) > 0)
+        const defaultPriceRaw = (item.b2bSuggestedPrice && Number(item.b2bSuggestedPrice) > 0)
             ? Number(item.b2bSuggestedPrice)
             : totalOrigCost;
+        const defaultPrice = Math.min(999.99, Math.max(0.10, defaultPriceRaw));
+        const defaultPriceFmt = defaultPrice.toFixed(2);
+        const sellReasons = (typeof B2B_SELL_REASONS_DEF !== 'undefined' && Array.isArray(B2B_SELL_REASONS_DEF))
+            ? B2B_SELL_REASONS_DEF
+            : [
+                'Cambio de diseño del prototipo (ya no lo necesitamos)',
+                'Sobrante de unidades tras ajustar el BOM',
+                'Necesitamos liquidez (€v) para otras piezas o trámites',
+                'Sustituido por otro componente más eficiente',
+                'Pedido duplicado o exceso de compra',
+                'Material recuperado en buen estado tras pruebas'
+            ];
+        const currentSellReason = item.b2bSellReason || '';
+        const sellReasonOptionsHtml = sellReasons.map(r => `<option value="${this.escapeHTML(r)}"${currentSellReason === r ? ' selected' : ''}>${this.escapeHTML(r)}</option>`).join('');
 
         let rejectionNotice = '';
         if (item.b2bStatus === 'RECHAZADO_FINANZAS') {
@@ -1248,40 +1262,34 @@ Object.assign(ui, {
         const qtySelectorHtml = qty > 1 ? `
             <div>
                 <label for="b2b-sell-qty" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Unidades a Vender (de ${qty} disponibles)</label>
-                <input type="number" inputmode="numeric" id="b2b-sell-qty" value="${qty}" min="1" max="${qty}" step="1" oninput="const q = Math.max(1, Math.min(${qty}, parseInt(this.value,10) || 1)); const pEl = document.getElementById('b2b-sell-price'); if (pEl && !pEl.dataset.edited) pEl.value = (${unitCost.toFixed(4)} * q).toFixed(2); if (pEl && ui.validateB2BPrice) ui.validateB2BPrice(pEl); ui.updateSellB2BPreview(${unitCost.toFixed(4)});" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-sm text-white font-mono font-bold outline-none">
+                <input type="number" inputmode="numeric" id="b2b-sell-qty" value="${qty}" min="1" max="${qty}" step="1" oninput="const q = Math.max(1, Math.min(${qty}, parseInt(this.value,10) || 1)); const pEl = document.getElementById('b2b-sell-price'); if (pEl && !pEl.dataset.edited) pEl.value = Math.min(999.99, Math.max(0.10, ${unitCost.toFixed(4)} * q)).toFixed(2); if (pEl && ui.validateB2BPrice) ui.validateB2BPrice(pEl); ui.updateSellB2BPreview(${unitCost.toFixed(4)});" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-sm text-white font-mono font-bold outline-none">
                 <p class="text-[10px] text-slate-400 mt-1">Si vendes menos de ${qty} unidades, las restantes seguirán intactas en tu Taller y en tu BOM.</p>
             </div>` : '';
 
         const html = `
             ${rejectionNotice}
-            <p class="text-xs text-slate-200 mb-4 leading-relaxed">Vas a proponer internamente a Finanzas la venta de <strong>${this.escapeHTML(item.name)} (x${qty})</strong> en el Mercado Secundario B2B. El coste original de adquisición del lote fue de <span class="text-mars-cyan font-bold">${totalOrigCost.toFixed(2)} €v</span>${qty > 1 ? ` (${unitCost.toFixed(2)} €v c/u)` : ''}.</p>
+            <p class="text-xs text-slate-200 mb-4 leading-relaxed">Vas a proponer a Finanzas la venta rápida de <strong>${this.escapeHTML(item.name)} (x${qty})</strong> en 2.ª mano (sin documentos Drive). Coste original del lote: <span class="text-mars-cyan font-bold">${totalOrigCost.toFixed(2)} €v</span>${qty > 1 ? ` (${unitCost.toFixed(2)} €v c/u)` : ''}.</p>
             <div class="space-y-3">
                 ${qtySelectorHtml}
                 <div>
-                    <label for="b2b-sell-price" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Precio Total de Venta Propuesto (€v)</label>
-                    <input type="number" id="b2b-sell-price" value="${defaultPrice.toFixed(2)}" min="0.10" step="0.01" oninput="this.dataset.edited='1'; ui.updateSellB2BPreview(${unitCost.toFixed(4)}); ui.validateB2BPrice(this);" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-sm text-mars-green font-mono font-bold outline-none">
-                    <p id="b2b-sell-preview" class="text-[11px] text-slate-300 font-mono mt-1">Coste original (${qty} ud): <strong class="text-mars-cyan">${totalOrigCost.toFixed(2)} €v</strong> · Precio unitario B2B: <strong class="text-mars-green">${(defaultPrice / qty).toFixed(2)} €v/ud</strong></p>
+                    <label for="b2b-sell-reason" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">¿Por qué vendéis este material? *</label>
+                    <select id="b2b-sell-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
+                        ${sellReasonOptionsHtml}
+                    </select>
                 </div>
                 <div>
-                    <label for="b2b-drive-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Informe Técnico de Excedentes (Google Drive / Docs)</label>
-                    <div class="mb-2">
-                        ${this.renderDocTemplateBtn('DOC_7_B2B_DESINVERSION')}
+                    <label for="b2b-sell-price" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Precio Propuesto (000,00 €v) *</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" inputmode="decimal" min="0.10" max="999.99" step="0.01" id="b2b-sell-price" value="${defaultPriceFmt}" placeholder="000.00" onkeydown="if(['e','E','+','-'].includes(event.key)) event.preventDefault();" oninput="this.dataset.edited='1'; if (ui.sanitizeB2BPriceInput) ui.sanitizeB2BPriceInput(this); ui.updateSellB2BPreview(${unitCost.toFixed(4)}); ui.validateB2BPrice(this);" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-sm text-mars-green font-mono font-bold outline-none">
+                        <span class="px-3 py-2.5 min-h-[44px] flex items-center bg-slate-950 border border-slate-700 text-mars-yellow font-mono font-bold text-sm">€v</span>
                     </div>
-                    ${(() => {
-                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('b2b-drive-url', 'b2b-sell-perm-check') : { btn: '', checkbox: '' };
-                        return `
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="b2b-drive-url" value="${this.escapeHTML(item.b2bDriveUrl || '')}" placeholder="https://docs.google.com/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
-                            ${dt.btn || ''}
-                        </div>
-                        <div class="mt-2">${dt.checkbox || ''}</div>`;
-                    })()}
-                    <p class="text-xs text-slate-400 mt-1">Adjunta la memoria técnica en Google Drive justificando el excedente para autorización en Aduana Docente. No pegues la plantilla <code>/copy</code> sin copiar.</p>
+                    <p id="b2b-sell-preview" class="text-[11px] text-slate-300 font-mono mt-1">Coste original (${qty} ud): <strong class="text-mars-cyan">${totalOrigCost.toFixed(2)} €v</strong> · Precio unitario B2B: <strong class="text-mars-green">${(defaultPrice / qty).toFixed(2)} €v/ud</strong></p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Solo números y coma decimal (de 0,10 a 999,99 €v).</p>
                 </div>
             </div>
         `;
         const actions = `<button type="button" id="btn-confirm-b2b" onclick="ui.confirmSellB2B('${this.escapeJsArg(orderId)}', ${Number(itemIdx)})" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Proponer Venta a Finanzas</button>`;
-        this.showModal(item.b2bStatus === 'RECHAZADO_FINANZAS' ? "Reajustar Propuesta B2B" : "Proponer Venta B2B a Finanzas", html, actions);
+        this.showModal(item.b2bStatus === 'RECHAZADO_FINANZAS' ? "Reajustar Propuesta B2B" : "Proponer Venta 2.ª mano a Finanzas", html, actions);
     },
 
     async confirmSellB2B(orderId, itemIdx) {
@@ -1294,14 +1302,23 @@ Object.assign(ui, {
 
         const elPrice = document.getElementById('b2b-sell-price');
         const elQty = document.getElementById('b2b-sell-qty');
-        const elDriveUrl = document.getElementById('b2b-drive-url');
-        if (!elPrice) return;
+        const elReason = document.getElementById('b2b-sell-reason');
+        if (!elPrice || !elReason) return;
 
-        const priceRaw = parseFloat(String(elPrice.value).replace(',', '.'));
-        if (!Number.isFinite(priceRaw) || priceRaw < 0.10 || priceRaw > 1000000) {
-            return this.notify("Introduce un precio en €v válido entre 0.10 y 1.000.000.", "warning");
+        const priceNormStr = String(elPrice.value || '').trim().replace(',', '.');
+        const priceRaw = parseFloat(priceNormStr);
+        if (!/^\d{1,3}(\.\d{1,2})?$/.test(priceNormStr) || !Number.isFinite(priceRaw) || priceRaw < 0.10 || priceRaw > 999.99) {
+            return this.notify("Introduce un precio válido en formato 000,00 €v (entre 0,10 y 999,99 €v).", "warning");
         }
         const price = Math.round(priceRaw * 100) / 100;
+
+        const sellReasons = (typeof B2B_SELL_REASONS_DEF !== 'undefined' && Array.isArray(B2B_SELL_REASONS_DEF))
+            ? B2B_SELL_REASONS_DEF
+            : [];
+        const sellReason = String(elReason.value || '').trim();
+        if (!sellReason || (sellReasons.length > 0 && !sellReasons.includes(sellReason))) {
+            return this.notify("Selecciona un motivo de venta válido.", "warning");
+        }
 
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         if (!ord || !ord.items || !ord.items[itemIdx]) return;
@@ -1319,12 +1336,6 @@ Object.assign(ui, {
             return this.notify(`El precio mínimo del lote es de ${minLotPrice.toFixed(2)} €v (al menos 0.01 €v por unidad).`, "warning");
         }
 
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('b2b-sell-perm-check')) return;
-        const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elDriveUrl ? elDriveUrl.value : '', elDriveUrl, { required: true, label: 'el informe técnico de excedentes DOC_7' })
-            : { valid: Boolean(elDriveUrl && this.cleanInput(elDriveUrl.value) && (typeof GOOGLE_DRIVE_REGEX === 'undefined' || GOOGLE_DRIVE_REGEX.test(this.cleanInput(elDriveUrl.value)))), url: elDriveUrl ? this.cleanInput(elDriveUrl.value) : '' };
-        if (!urlCheck.valid) return;
-        const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock(`tech-sell-b2b-${orderId}-${itemIdx}`, 1500)) return;
 
         if (typeof state.executeB2BAction === 'function') {
@@ -1333,7 +1344,7 @@ Object.assign(ui, {
                 itemIdx: Number(itemIdx),
                 sellQty,
                 price,
-                driveUrl
+                sellReason
             });
             if (!res || !res.ok) {
                 this.render();
@@ -1407,8 +1418,12 @@ Object.assign(ui, {
         }
         targetItem.b2bStatus = 'PENDIENTE_FINANZAS';
         targetItem.b2bProposedPrice = price;
-        targetItem.b2bDriveUrl = driveUrl;
+        targetItem.b2bSellReason = sellReason;
+        targetItem.b2bDriveUrl = '';
         delete targetItem.b2bRejectReason;
+
+        const rawTargetItemId = String(targetItem.catalogItemId || targetItem.id || '').trim();
+        const targetItemId = (rawTargetItemId && rawTargetItemId.toUpperCase() !== 'B2B-ITEM') ? rawTargetItemId : '';
 
         let offer = existingOffer;
         if (!offer) {
@@ -1416,13 +1431,15 @@ Object.assign(ui, {
                 id: createdNewOfferId,
                 sellerCoId: state.user.coId,
                 sellerName: co.name,
+                itemId: targetItemId,
                 itemName: targetItem.name,
                 category: targetItem.category || 'Componente',
                 qty: sellQty,
                 price: price,
-                driveUrl: driveUrl,
-                obs: 'Propuesta de excedente I+D (DOC_7 adjunto)',
-                notes: 'Propuesta de excedente I+D (DOC_7 adjunto)',
+                driveUrl: '',
+                sellReason: sellReason,
+                obs: sellReason,
+                notes: sellReason,
                 status: 'PENDIENTE_FINANZAS',
                 sourceOrderKey: itemKey,
                 date: new Date().toLocaleDateString(),
@@ -1431,12 +1448,14 @@ Object.assign(ui, {
             };
             state.data.b2bMarket.unshift(offer);
         } else {
+            offer.itemId = targetItemId;
             offer.sourceOrderKey = itemKey;
             offer.qty = sellQty;
             offer.price = price;
-            offer.driveUrl = driveUrl;
-            offer.obs = 'Propuesta de excedente I+D (DOC_7 adjunto)';
-            offer.notes = 'Propuesta de excedente I+D (DOC_7 adjunto)';
+            offer.driveUrl = '';
+            offer.sellReason = sellReason;
+            offer.obs = sellReason;
+            offer.notes = sellReason;
             offer.status = 'PENDIENTE_FINANZAS';
             offer.rejectReason = null;
             offer.updatedAt = Date.now();
