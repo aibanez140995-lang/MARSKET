@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.30) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.31) ---
 
-const APP_VERSION = "2.1.30";
+const APP_VERSION = "2.1.31";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1554,8 +1554,16 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.30
+// Changelog Oficial de Producción v2.1.31
 const APP_CHANGELOG = [
+    {
+      version: "2.1.31",
+      date: "2026-12-16",
+      title: "Aviso preciso de plazos y retrasos en Evaluación Docente",
+      highlights: [
+        { type: "EVALUACIÓN Y PLAZOS", text: "El aviso ⏰ Retraso aparece únicamente cuando ya ha vencido la fecha límite real de un entregable (respetando fechas modificadas manualmente). Si todavía está en plazo pero quedan 3 días o menos, muestra ⏳ Cierra en Xd." }
+      ]
+    },
     {
       version: "2.1.30",
       date: "2026-12-15",

@@ -617,6 +617,72 @@ Object.assign(ui, {
         return { ...defaults };
     },
 
+    getEvalDeadlineBadgeHtml(co, activeSubject, selCrit = 'ALL', nowOverride = null) {
+        if (!co || !activeSubject || activeSubject === 'ING') return '';
+        const defs = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF : [];
+        const subjectDefs = defs.filter(d => d && d.subject === activeSubject);
+        if (subjectDefs.length === 0) return '';
+
+        const scopedDefs = subjectDefs.filter(d => {
+            if (selCrit !== 'ALL') {
+                const crit = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(d.key) : null;
+                return Boolean(crit && crit.critId === selCrit);
+            }
+            const phase = typeof this.getDeliverablePhase === 'function' ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+            return typeof this.isPhaseUnlocked === 'function' ? this.isPhaseUnlocked(phase, co) : true;
+        });
+        if (scopedDefs.length === 0) return '';
+
+        const docs = co.deliverables || {};
+        const nowTs = Number.isFinite(Number(nowOverride)) && nowOverride !== null ? Number(nowOverride) : Date.now();
+        const fmtDeadline = (ts) => {
+            try {
+                return new Date(ts).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' });
+            } catch (e) {
+                return '';
+            }
+        };
+
+        const pendingWithDeadlines = [];
+        scopedDefs.forEach(d => {
+            const doc = docs[d.key];
+            const isDocDelivered = Boolean(doc && (doc.status === 'DELIVERED_TO_TEACHER' || (typeof doc === 'string' && doc.trim().length > 0)));
+            if (isDocDelivered) return;
+            if (activeSubject === 'LEN' && d.key !== 'investorDossier' && typeof this.getCompanyCriterionEvalState === 'function') {
+                const crit = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(d.key) : null;
+                if (crit) {
+                    const st = this.getCompanyCriterionEvalState(co, 'LEN', crit.critId);
+                    if (st && ['PENDING', 'RESUBMITTED', 'GRADED'].includes(st.bucket)) return;
+                }
+            }
+            const dlTs = typeof this.getDeliverableDeadlineTs === 'function' ? this.getDeliverableDeadlineTs(d) : NaN;
+            if (!Number.isFinite(dlTs) || dlTs >= 9000000000000) return;
+            pendingWithDeadlines.push({ def: d, dlTs });
+        });
+
+        if (pendingWithDeadlines.length === 0) return '';
+
+        const overdueItems = pendingWithDeadlines.filter(item => nowTs > item.dlTs).sort((a, b) => a.dlTs - b.dlTs);
+        if (overdueItems.length > 0) {
+            const first = overdueItems[0];
+            const titleText = `Plazo vencido (${fmtDeadline(first.dlTs)}): ${first.def.shortName || first.def.name}`;
+            return `<span class="text-[10px] font-mono bg-red-950/70 text-red-300 border border-red-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="${this.escapeAttr(titleText)}">⏰ Retraso</span>`;
+        }
+
+        const soonItems = pendingWithDeadlines
+            .map(item => ({ ...item, daysLeft: Math.ceil((item.dlTs - nowTs) / (1000 * 60 * 60 * 24)) }))
+            .filter(item => item.daysLeft >= 0 && item.daysLeft <= 3)
+            .sort((a, b) => a.dlTs - b.dlTs);
+        if (soonItems.length > 0) {
+            const next = soonItems[0];
+            const titleText = `En plazo hasta el ${fmtDeadline(next.dlTs)}: ${next.def.shortName || next.def.name}`;
+            const label = next.daysLeft <= 1 ? '⏳ Cierra hoy/mañana' : `⏳ Cierra en ${next.daysLeft}d`;
+            return `<span class="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="${this.escapeAttr(titleText)}">${label}</span>`;
+        }
+
+        return '';
+    },
+
     renderAdminEval() {
         this.evalClassFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
         const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
@@ -1784,10 +1850,7 @@ Object.assign(ui, {
                     : '';
             }
 
-            const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(co) : { isTeacherBottleneck: false };
-            const bottleneckBadge = phaseClock.isTeacherBottleneck
-                ? `<span class="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
-                : '';
+            const bottleneckBadge = this.getEvalDeadlineBadgeHtml(co, activeSubject, selCrit);
 
             const cardBorderCls = isSelected
                 ? 'bg-slate-900 border-2 border-mars-cyan ring-2 ring-mars-cyan/30 shadow-[0_0_12px_rgba(0,240,255,0.25)]'

@@ -1600,7 +1600,7 @@ const ui = {
     /**
      * Calcula de forma centralizada la telemetria temporal y estado de riesgo de la fase activa.
      */
-    getPhaseClockMetrics(co = null) {
+    getPhaseClockMetrics(co = null, nowOverride = null) {
         const phaseInfo = this.getCurrentPhaseInfo ? this.getCurrentPhaseInfo() : { key: 'I', name: 'Fase I: Preparación, Identidad y Presupuesto Inicial', deadline: '15/12/2026 23:59' };
         const pDefsSource = typeof PROJECT_PHASES_DEF !== 'undefined' ? PROJECT_PHASES_DEF : {};
         const phaseConfig = pDefsSource[phaseInfo.key] || {};
@@ -1627,7 +1627,16 @@ const ui = {
                 : new Date('2026-12-15T23:59:59').getTime();
         }
 
-        const nowTs = Date.now();
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const phaseDefs = defs.filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === phaseInfo.key);
+        phaseDefs.forEach(d => {
+            const dlTs = this.getDeliverableDeadlineTs ? this.getDeliverableDeadlineTs(d) : NaN;
+            if (Number.isFinite(dlTs) && dlTs < 9000000000000 && dlTs > phaseEndDate) {
+                phaseEndDate = dlTs;
+            }
+        });
+
+        const nowTs = Number.isFinite(Number(nowOverride)) && nowOverride !== null ? Number(nowOverride) : Date.now();
         const totalPhaseDuration = Math.max(1, phaseEndDate - phaseStartDate);
         const elapsedPhaseTime = Math.max(0, Math.min(totalPhaseDuration, nowTs - phaseStartDate));
         const timeProgressPct = Math.min(100, Math.max(0, Math.round((elapsedPhaseTime / totalPhaseDuration) * 100)));
@@ -1635,15 +1644,18 @@ const ui = {
         const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
         const isDeadlinePassed = nowTs > phaseEndDate;
 
-        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-        const phaseDefs = defs.filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : (d.phase || 'I')) === phaseInfo.key);
         const phaseTotalCount = phaseDefs.length;
 
         const docs = co?.deliverables || {};
+        const isDeliveredDoc = (doc) => Boolean(doc && (doc.status === 'DELIVERED_TO_TEACHER' || (typeof doc === 'string' && doc.length > 0)));
         const phaseDeliveredCount = co
+            ? phaseDefs.filter(d => isDeliveredDoc(docs[d.key])).length
+            : 0;
+        const overdueCount = co
             ? phaseDefs.filter(d => {
-                const doc = docs[d.key];
-                return doc && (doc.status === 'DELIVERED_TO_TEACHER' || (typeof doc === 'string' && doc.length > 0));
+                if (isDeliveredDoc(docs[d.key])) return false;
+                const dlTs = this.getDeliverableDeadlineTs ? this.getDeliverableDeadlineTs(d) : NaN;
+                return Number.isFinite(dlTs) && dlTs < 9000000000000 && nowTs > dlTs;
             }).length
             : 0;
         const phaseCeoCount = co
@@ -1656,9 +1668,10 @@ const ui = {
         const pendingDeliverablesCount = Math.max(0, phaseTotalCount - phaseDeliveredCount);
 
         const inCriticalWindow = daysRemaining <= 3;
+        const isOverdue = Boolean(co && overdueCount > 0);
         const isDanger = Boolean(co && inCriticalWindow && phaseTotalCount > 0 && pendingDeliverablesCount > 0);
         const isAllDoneSafe = Boolean(co && inCriticalWindow && phaseTotalCount > 0 && pendingDeliverablesCount === 0);
-        const isTeacherBottleneck = Boolean(co && inCriticalWindow && phaseTotalCount > 0 && (phaseDeliveredCount / phaseTotalCount) < 0.5);
+        const isTeacherBottleneck = Boolean(co && (isOverdue || (inCriticalWindow && phaseTotalCount > 0 && (phaseDeliveredCount / phaseTotalCount) < 0.5)));
 
         return {
             phaseInfo,
@@ -1672,6 +1685,8 @@ const ui = {
             phaseDefs,
             phaseTotalCount,
             phaseDeliveredCount,
+            overdueCount,
+            isOverdue,
             phaseCeoCount,
             phaseReturnedCount,
             pendingDeliverablesCount,

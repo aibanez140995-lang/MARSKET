@@ -669,10 +669,12 @@ Object.assign(ui, {
                                         ? `<span class="bg-red-950 text-red-400 border border-red-500/50 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap">⚠️ &lt;300€v</span>`
                                         : '';
 
-                                    const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(c) : { isTeacherBottleneck: false };
-                                    const bottleneckBadge = phaseClock.isTeacherBottleneck
-                                        ? `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Cuello de botella Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏰ Retraso</span>`
-                                        : '';
+                                    const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(c) : { isOverdue: false, isTeacherBottleneck: false };
+                                    const bottleneckBadge = phaseClock.isOverdue
+                                        ? `<span class="bg-red-950/70 text-red-300 border border-red-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Plazo vencido en Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.overdueCount} entrega(s) fuera de plazo">⏰ Retraso</span>`
+                                        : (phaseClock.isTeacherBottleneck
+                                            ? `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏳ Cierra en ${phaseClock.daysRemaining}d</span>`
+                                            : '');
 
                                     return `
                                     <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
