@@ -94,7 +94,8 @@ test('Candados: Hoja de Taller bloqueada antes de Fase III salvo SUBMITTED_TO_CE
     // Fase II manual desbloquea isPhaseUnlocked('II')
     assert.equal(state.isPhaseUnlocked('II', co), true);
 
-    // Licencia AESA (DOC_14) requiere preliminaryReport en DELIVERED_TO_TEACHER con driveUrl
+    // Licencia AESA (DOC_14) requiere preliminaryReport en DELIVERED_TO_TEACHER con driveUrl y 1.ª compra válida
+    co.orders = [{ id: 'O1', status: 'EJECUTADO' }];
     co.deliverables.preliminaryReport = { status: 'SUBMITTED_TO_CEO', driveUrl: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQr/edit' };
     assert.equal(state.isLaunchLicenseUnlocked(co), false);
 

@@ -585,11 +585,12 @@ test('T2-10: SQLite purga company_state/bitacora_ia_urls/orbita_reads/moderation
 
 test('T2-10b [S1-ALTO-11]: admin/reset-test-company purga news propias en state/news_views, limpia b2bContracts cerrados y rota authUpdatedAt', () => {
     const php = read('api/index.php');
-    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 26000);
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 40000);
     assert.equal(resetBlock.includes("\$currentState['b2bContracts'] = array_values(array_filter(\$currentState['b2bContracts']"), true);
     assert.equal(resetBlock.includes("DELETE FROM news_views WHERE article_id = :aid"), true);
     assert.equal(resetBlock.includes("\$currentState['deletedNewsIds']"), true);
-    assert.equal(resetBlock.includes("\$coT['authUpdatedAt'] = \$now;"), true);
+    assert.equal(resetBlock.includes("buildSeededTestCompanyPayloadServer("), true);
+    assert.equal(php.includes("\$coT['authUpdatedAt'] = \$now;"), true);
 });
 test('T2-10c [S1-ALTO-11]: admin/reset aísla cada DELETE opcional en try/catch propio para no omitir moderation_alerts', () => {
     const php = read('api/index.php');

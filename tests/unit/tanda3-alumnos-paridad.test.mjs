@@ -136,7 +136,7 @@ test('T3-02: Ventanas de contratos (config.contractWindows) y prórroga individu
     const overrideBlock = extractBlock(phpIndex, "case 'SET_CONTRACT_WINDOW_OVERRIDE':", 1800);
     assert.equal(overrideBlock.includes('!$isCoord'), true);
     assert.equal(overrideBlock.includes("'COORD_ONLY'"), true);
-    const signWinBlock = extractBlock(phpIndex, 'function checkContractSignWindowServer(', 1600);
+    const signWinBlock = extractBlock(phpIndex, 'function checkContractSignWindowServer(', 3200);
     assert.equal(signWinBlock.includes('contractWindowOverrides'), true);
     assert.equal(signWinBlock.includes('bypassBudget'), true);
 });
@@ -473,7 +473,7 @@ test('T3-06b [S2-MED-02]: computeAllCardMetricsServer calcula $tierPub sobre bar
 // ---------------------------------------------------------------------------
 test('T3-07: Auto-escalado ⚡ Elevado por plazo (< 24 h en SUBMITTED_TO_CEO con Drive válido) y preservación LWW/UI', () => {
     const phpIndex = read('api/index.php');
-    const autoFn = extractBlock(phpIndex, 'function autoEscalateCompanyDeliverablesServer(', 4200);
+    const autoFn = extractBlock(phpIndex, 'function autoEscalateCompanyDeliverablesServer(', 6000);
     assert.equal(autoFn.includes("!== 'SUBMITTED_TO_CEO'"), true);
     assert.equal(autoFn.includes('isValidDriveUrlServer($driveUrl)'), true);
     assert.equal(autoFn.includes('isDeliverableUnlockedServer($docKey, $co, $config, $nowMs)'), true);

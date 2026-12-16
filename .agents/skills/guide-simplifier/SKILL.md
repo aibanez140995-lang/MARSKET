@@ -36,11 +36,16 @@ Cualquier alumno que entra con su PIN debe resolver estas 4 dudas en menos de 10
 
 ---
 
+## 🗺️ Interfaz Actual de Entrada y Guía del Alumno (`v2.1.34`)
+- **Portada `🏠 Inicio` (`Startup HQ`):** Al iniciar sesión, el alumno aterriza en su tarjeta viva de startup, el panel `⚡ Tu Turno Hoy` (con `📡 Estado del equipo` en solo lectura) y sus herramientas de puesto en 1 clic.
+- **HUD limpio de 1 fila + menú `⚙️`:** Barra superior compacta con Escudo/Startup/Puesto/Fase, Saldo `€v`, `🤖 IA` y botón `⚙️` (que agrupa Modo Calma, Zoom, Chuleta, Novedades, Sugerir, Nube y Salir).
+- **Guía = Chuleta (`font-sans`):** Al abrir la Guía rápida, el alumno ve directamente su Chuleta de 3 minutos en tipografía legible (`getStudentCheatSheetData`), con botón de descarga **PDF A4** y los demás puestos plegados en `<details>`.
+
 ## 🧭 Mapa de Roles en MARS-KET OS
-- **CEO (Dirección General)**: Valida entregables en el Dossier, autoriza campañas de Marketing, convoca mociones y comunica sanciones.
-- **TÉCNICO (I+D y Propulsión)**: Compra piezas en SUPER-MARSKET, registra ensayos de lanzamiento (en mm) y sube informes de `FYQ`.
+- **CEO (Dirección General)**: Valida entregables en el Dossier, autoriza campañas de Marketing y solicitudes de Marca, convoca mociones y comunica sanciones.
+- **TÉCNICO (I+D y Propulsión)**: Compra piezas en `1. Tienda (B2C · B2B · I+D)`, marca piezas en `2. Taller`, registra ensayos de lanzamiento (en mm) en `3. Banco de Vuelos` y sube informes de `FYQ`.
 - **FINANZAS (Tesorería)**: Autoriza o deniega compras en la Bóveda, audita el Libro Mayor y vigila el balance presupuestario.
-- **MARKETING (Identidad y Marca)**: Propone el eslogan (DOC_11), contrata paquetes de campaña y publica acciones publicitarias (DOC_12).
+- **MARKETING (Identidad y Marca)**: Entrega `1A / 1B. Marca` con el Google Doc (que incluye Eslogan y Escudo dentro y sincroniza automáticamente para la Carta Oficial), o solicita cambios tipificados (`✏️ Eslogan` / `🛡️ Escudo`) en `🎨 Marketing → Identidad` (abierto en Fases I–IV), contrata campañas y publica acciones (`DOC_12`).
 - **OPERACIONES_IA (Taller y Ética)**: Recepciona piezas físicas, confecciona la Hoja de Taller (BOM), audita prompts en la Bitácora de IA y sube los entregables de `MAT`.
 - **AUXILIAR (Observador / Calidad)**: Audita permisos de Google Drive (**«Fomento centros de enseñanza (Lector)»**), vota en asambleas y apoya al departamento asignado en paridad operativa (`getEffectiveRole()`).
 

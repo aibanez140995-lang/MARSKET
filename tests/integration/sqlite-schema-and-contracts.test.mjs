@@ -177,7 +177,11 @@ test('Contratos Tanda 6 en servidor: UPDATE_CART, UPDATE_BOM, MARK_MEDALS_SEEN y
         assert.equal(phpIndex.includes(act), true, `Falta ${act} en api/index.php`);
     }
     assert.equal(phpIndex.includes("mergeMedalsSeenByRoleServer"), true, 'Debe existir mergeMedalsSeenByRoleServer');
-    assert.equal(phpIndex.includes("\$coT['medalsSeenByRole'] = new \\stdClass();"), true, 'resetTestCompany debe limpiar medalsSeenByRole');
+    assert.equal(
+        phpIndex.includes("\$coT['medalsSeenByRole'] = [];") || phpIndex.includes("\$coT['medalsSeenByRole'] = new \\stdClass();"),
+        true,
+        'resetTestCompany debe limpiar medalsSeenByRole'
+    );
     assert.equal(phpIndex.includes("if (!\$isCoord && (!\$isStudentOfCompany || \$effectiveRole !== 'CEO' || isset(\$inner['cart']) || isset(\$inner['bom'])))"), true, 'GENERIC_PATCH debe restringir cart/bom a COORD_*');
 });
 

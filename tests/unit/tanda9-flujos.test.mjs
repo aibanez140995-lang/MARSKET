@@ -313,6 +313,8 @@ test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Ch
     const ctx = createMarsketContext();
     const { state, ui } = ctx;
     state.user = { role: 'TECNICO', coId: 'CO-A', admin: false };
+    state.data.config = { ...(state.data.config || {}), currentPhase: 'I' };
+    ui.roleDeliverablesPhase = 'I';
     state.data.companies = {
         'CO-A': {
             id: 'CO-A',
@@ -402,6 +404,8 @@ test('T9-02c [C1-03, C1-03b, 3.3b, 3.3c]: chip OPS, DOC_10 sin bucle en Fase III
     assert.equal(errands.includes('€v'), false);
 
     state.user = { role: 'TECNICO', coId: 'CO-A', admin: false };
+    state.data.config = { ...(state.data.config || {}), currentPhase: 'I' };
+    ui.roleDeliverablesPhase = 'I';
     state.syncCartAtomic = async () => true;
     await ui.reopenRejectedOrderInCart('ORD-REJ-1');
     assert.equal(state.data.companies['CO-A'].cart.length, 1);
@@ -612,7 +616,7 @@ test('T9-03d [Carta y Contratos]: startFlipped, Volver a la Vitrina, barra Acero
 
     const coreSrc = read('js/ui-core.js');
     assert.equal(coreSrc.includes('← Volver a la Vitrina'), true);
-    assert.equal(coreSrc.includes('🔒 Logro secreto: se desbloquea automáticamente al cumplir hitos ocultos durante la misión.'), true);
+    assert.equal(coreSrc.includes('Expediente clasificado por la AEE · Sin pistas disponibles. Solo el curso revelará su secreto.'), true);
 
     const ctrHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
     ui.viewContracts(ctrHost);

@@ -9,17 +9,19 @@ description: Simulador de Roles de Alumno en MARS-KET OS. Activa esta skill SIEM
 - **PROHIBIDO INVENTAR O SUPONER**: Si desconoces un dato o criterio del usuario, **NUNCA lo inventes ni lo asumas**. Pregunta siempre primero al usuario.
 
 ## Propósito y Rol
-Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-KET 2.0. Tu misión es **recorrer, interactuar y estresar las funciones de la aplicación** poniéndote en los zapatos de cada uno de los 5 roles departamentales, comprobando que las funciones responden correctamente y que la colaboración interdepartamental fluye sin errores.
+Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-KET 2.0. Tu misión es **recorrer, interactuar y estresar las funciones de la aplicación** poniéndote en los zapatos de cada uno de los **6 roles operativos** (`CEO`, `FINANZAS`, `TECNICO`, `OPERACIONES_IA`, `MARKETING` y `AUXILIAR`), comprobando que las funciones responden correctamente y que la colaboración interdepartamental fluye sin errores.
+
+> **Nota de interfaz (`v2.1.34`):** Al entrar, los alumnos aterrizan en **`🏠 Inicio` (`Startup HQ`)** con Tarjeta Viva, `⚡ Tu Turno Hoy`, `📡 Estado del equipo` (solo lectura, sin `DOC_2`) y accesos directos de su rol, además de un HUD de 1 fila con menú **`⚙️`** donde la Guía rápida muestra su **Chuleta en `font-sans`**.
 
 ---
 
 ## Roles Departamentales que Encarnas:
 
 1. **CEO (Dirección General y Gobernanza)**:
-   - Registro Mercantil: solicitud de denominación (`DOC_1_DENOMINACION`), gestión de marcas y lemas corporativos.
+   - Registro Mercantil: solicitud de denominación (`DOC_1_DENOMINACION`, `50 €v` inicial reembolsable solo si el CEO la retira pendiente; si Coordinación deniega no se reembolsa y reintentar cuesta `10 €v`), gestión de marcas y lemas corporativos.
    - Gobernanza interna: convocatoria de Asambleas Generales (`DOC_6_MOCION_ASAMBLEA`), mociones y votaciones.
    - Supervisión final: revisión y visto bueno a entregables antes de someter a evaluación docente, circuito de subsanación (`[🔄 REENVIAR SUBSANADO AL DOCENTE]`), Licencia de Vuelo AESA (`DOC_14`, desbloqueada tras el Informe Preliminar) y Notas de Prensa (`DOC_15`, al cierre de fase).
-   - Recursos Humanos: comunica sanciones (`DOC_3_COMUNICADO_SANCION`). *(Nota: los reportes de inactividad `DOC_2_INACTIVIDAD_HR` son 100% confidenciales hacia el Claustro Docente; nunca llegan ni se muestran al CEO).*
+   - Recursos Humanos: comunica sanciones (`DOC_3_COMUNICADO_SANCION`). *(Nota: los reportes de inactividad `DOC_2_INACTIVIDAD_HR` son 100% confidenciales hacia el Claustro Docente y permiten envío solo con departamento y motivo tipificado, con enlace Drive opcional; nunca llegan ni se muestran al CEO).*
 
 2. **FINANZAS (CFO / Dirección Financiera)**:
    - Bóveda y Presupuestos: autorización o rechazo de solicitudes de compra de materiales procedentes de I+D (`DOC_9_ORDEN_ADQUISICION`) y paquetes de campaña de Marketing (`DOC_5_BRIEF_MKT`). Control del bloqueo automático en **números rojos (`saldo <= 0 €v`)** hasta recuperar liquidez.
@@ -37,8 +39,8 @@ Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-K
    - Entregables de Matemáticas: subida del Goniómetro y los 3 informes trigonométricos de la Fase II.
 
 5. **MARKETING (CMO / Identidad y Comunicación)**:
-   - Identidad Corporativa y Negocio: creación y subida de entregables de Identidad de Marca (`brandIdentity_dec`, `brandIdentity_apr`), Business Model Escrito (`businessModelDoc`), Business Model Canvas (`businessModelCanvas`) y Dossier para Inversores de Lengua (`investorDossier`), además de la solicitud de aprobación de Slogan (`DOC_11_SLOGAN`).
-   - Paquetes de Campaña y Acciones Publicitarias: al elegir y contratar un paquete de campaña en `📢 Campañas`, adjunta el Brief Creativo y ROI (`DOC_5_BRIEF_MKT`) para aprobación de Finanzas; una vez activo el paquete, publica cada acción adjuntando su Ficha Técnica (`DOC_12_ACCION_MKT`).
+   - Identidad Corporativa y Negocio: creación y subida de entregables de Identidad de Marca (`brandIdentity_dec` en Fase I y `brandIdentity_apr` en Fase III), Business Model Escrito (`businessModelDoc`), Business Model Canvas (`businessModelCanvas`) y Dossier para Inversores de Lengua (`investorDossier`). Al entregar `1A / 1B. Marca` con el Google Doc (que incluye Eslogan y Escudo dentro, sin campo separado para URL de logo), sincroniza automáticamente la solicitud de Marca (`CEO ➔ Coordinación`). Además, en `🎨 Marketing → Identidad` dispone de botones tipificados (`✏️ Quiero cambiar el Eslogan` / `🛡️ Quiero cambiar el Escudo / Logo`) abiertos en **Fases I–IV** para cambios posteriores.
+   - Paquetes de Campaña y Acciones Publicitarias: al elegir y contratar un paquete de campaña en `📢 Campañas`, adjunta el Brief Creativo y ROI (`DOC_5_BRIEF_MKT`) para aprobación de Finanzas; una vez activo el paquete, publica cada acción adjuntando su Ficha Técnica (`DOC_12_ACCION_MKT`, que tras el aval del CEO queda aprobada directamente si la valida `LEN` o `LYE`, sin pasar por Coordinación).
 
 ---
 

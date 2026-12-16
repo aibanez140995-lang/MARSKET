@@ -167,7 +167,11 @@ test('G-05 y X-03: renderizado completo de viewDashboard, viewRoleDeliverables y
     const { ui, state, document } = ctx;
     state.user = { role: 'CEO', coId: 'CO-A01', admin: false };
     state.data = {
-        config: { currentPhase: 'I', featureFlags: { league: 'all', cards: 'all' } },
+        config: {
+            currentPhase: 'I',
+            phaseSchedule: { I: { start: '2026-09-01', end: '2099-12-31' } },
+            featureFlags: { league: 'all', cards: 'all' }
+        },
         companies: {
             'CO-A01': {
                 id: 'CO-A01',
@@ -206,6 +210,8 @@ test('G-05 y X-03: renderizado completo de viewDashboard, viewRoleDeliverables y
     assert.equal((container.children[0]?.innerHTML || '').length > 0, true);
 
     container.children = [];
+    ui.contractsSubTab = 'contracts';
+    ui.contractsPhaseTab = 'I';
     ui.viewContracts(container);
     const ctrHtml = container.children[0]?.innerHTML || '';
     assert.equal(ctrHtml.includes('Tractor:'), true);
