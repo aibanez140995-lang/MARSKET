@@ -2,6 +2,14 @@
 // --- MÓDULO GOBERNANZA Y MARCA: MOCIONES, HR, REGISTRO MERCANTIL Y PAQUETES MARKETING (v1.1.28) ---
 
 Object.assign(ui, {
+    brandChangeType: 'AMBOS',
+
+    selectBrandChangeType(type) {
+        const norm = String(type || '').toUpperCase();
+        this.brandChangeType = ['SLOGAN', 'LOGO', 'AMBOS'].includes(norm) ? norm : 'AMBOS';
+        this.render();
+    },
+
     modalCreateAuxRole() {
         if (!state.user) return;
         if (state.user.role !== 'CEO' && !state.user.admin) {
@@ -1886,7 +1894,7 @@ Object.assign(ui, {
                     })()}
 
                     <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                        <span class="text-cyan-200 font-sans">ℹ️ Aquí registráis vuestro <strong>Eslogan y Escudo</strong> en la app y en la Carta Oficial (+2 pts IGE). El trabajo con nota de LyE (<strong>1A / 1B. Marca</strong>) se entrega aparte en <strong>Entregables</strong>.</span>
+                        <span class="text-cyan-200 font-sans">ℹ️ Al entregar <strong>1A / 1B. Marca</strong> en <strong>Entregables</strong> (incluyendo vuestro Eslogan y Escudo dentro del Google Doc), contará automáticamente para la Carta Oficial. Este panel queda abierto en <strong>todas las fases</strong> si necesitáis cambiar alguno después.</span>
                         <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
                     </div>
 
@@ -1945,12 +1953,26 @@ Object.assign(ui, {
                                     Solo el <strong>Departamento de Marketing</strong> puede formular y enviar propuestas de Escudo y Eslogan al CEO.
                                 </div>`;
                             }
+                            const activeBrandType = ['SLOGAN', 'LOGO', 'AMBOS'].includes(String(this.brandChangeType || '').toUpperCase())
+                                ? String(this.brandChangeType).toUpperCase()
+                                : ((co.slogan || co.logo) ? 'SLOGAN' : 'AMBOS');
+                            const activeBrandTypeLabel = activeBrandType === 'SLOGAN'
+                                ? '✏️ Solicitud: Cambio de Eslogan'
+                                : (activeBrandType === 'LOGO' ? '🛡️ Solicitud: Cambio de Escudo / Logo' : '🎨 Solicitud: Eslogan y Escudo');
                             return `
+                            <div class="mb-3 space-y-2">
+                                <span class="text-[11px] text-slate-300 font-sans block">¿Qué quieres modificar o enviar? Elige una opción y pega abajo vuestro Google Doc (con el eslogan y/o el escudo dentro):</span>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <button type="button" data-change-type="SLOGAN" onclick="ui.selectBrandChangeType('SLOGAN')" class="min-h-[44px] px-3 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'SLOGAN' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">✏️ Quiero cambiar el Eslogan</button>
+                                    <button type="button" data-change-type="LOGO" onclick="ui.selectBrandChangeType('LOGO')" class="min-h-[44px] px-3 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'LOGO' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🛡️ Quiero cambiar el Escudo / Logo</button>
+                                </div>
+                                <div class="text-[11px] font-mono text-mars-yellow">${activeBrandTypeLabel} · Abierto en Fases I–IV</div>
+                            </div>
                             <div class="mb-2">
                                 ${doc11Btn}
                             </div>
                             <div>
-                                <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Paso 1: Enlace a la Propuesta de Eslogan en Google Docs (Obligatorio)</label>
+                                <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace al Google Doc con vuestro Eslogan / Escudo (Obligatorio)</label>
                                 ${(() => {
                                     const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('brand-slogan-drive-url', 'brand-slogan-perm-check') : { btn: '', checkbox: '' };
                                     return `
@@ -1961,34 +1983,9 @@ Object.assign(ui, {
                                     <div class="mt-2">${dt.checkbox || ''}</div>`;
                                 })()}
                             </div>
-                            <div>
-                                <label for="company-logo-drive" class="text-xs text-slate-300 uppercase font-bold block mb-1.5">Paso 2: Enlace al Escudo / Logo Corporativo (Opcional · Imagen en Google Drive)</label>
-                                ${(() => {
-                                    const currentLogoVal = String((co.brandApproval && co.brandApproval.pendingLogo) ? co.brandApproval.pendingLogo : (co.logo || '')).trim();
-                                    const isCdmonLogo = /^\/?api\/media\//i.test(currentLogoVal);
-                                    const inputLogoVal = isCdmonLogo ? '' : currentLogoVal;
-                                    return `
-                                    <div class="flex flex-col sm:flex-row gap-2">
-                                        <input type="url" id="company-logo-drive" value="${this.escapeHTML(inputLogoVal)}" placeholder="https://drive.google.com/file/d/..." oninput="ui.checkLogoDriveInputLive(this)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan">
-                                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('company-logo-drive') : ''}
-                                    </div>
-                                    <p id="company-logo-live-warning" class="hidden mt-1.5 p-2 bg-amber-950/70 border border-amber-500/60 text-amber-200 text-xs font-sans rounded"></p>
-                                    <div id="company-logo-live-preview" class="hidden mt-2 p-2.5 bg-slate-950 border border-slate-700 rounded flex items-center gap-3"></div>
-                                    ${isCdmonLogo ? `<p class="text-xs text-emerald-300 mt-1 font-sans">✓ Escudo oficial ya cargado en servidor. Déjalo vacío para conservarlo o pega un enlace de imagen en Google Drive si deseas sustituirlo.</p>` : ''}`;
-                                })()}
-                                <details class="mt-2 bg-black/50 border border-slate-800 rounded text-xs">
-                                    <summary class="min-h-[44px] px-3 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none text-cyan-300 hover:text-white font-sans font-semibold">
-                                        <span>🖼️ ¿Cómo sacar el enlace de imagen del escudo en Google Drive? (3 pasos)</span>
-                                        <span class="shrink-0 text-mars-cyan">▾</span>
-                                    </summary>
-                                    <ol class="px-4 pb-2.5 pt-1 border-t border-slate-800/80 list-decimal list-inside space-y-1 text-slate-300 font-sans">
-                                        <li>Sube tu escudo (<code class="text-white">.png</code>, <code class="text-white">.jpg</code> o <code class="text-white">.webp</code>) a Google Drive.</li>
-                                        <li>Haz clic derecho ➔ <strong>Compartir</strong> y elige <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
-                                        <li>Pulsa <strong>Copiar enlace</strong> (<code class="text-mars-cyan">drive.google.com/file/d/...</code>) y pégalo arriba.</li>
-                                    </ol>
-                                </details>
-                            </div>
-                            <button type="button" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📤 1. Presentar Propuesta al CEO ]</button>`;
+                            <button type="button" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📤 1. Presentar Propuesta al CEO ]</button>
+                            <div id="company-logo-live-warning" class="hidden"></div>
+                            <div id="company-logo-live-preview" class="hidden"></div>`;
                         })()}
                     </div>
                 </div>
@@ -2704,31 +2701,17 @@ Object.assign(ui, {
         }
 
         const elDrive = document.getElementById('brand-slogan-drive-url');
-        const elLogo = document.getElementById('company-logo-drive');
 
         const sloganCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la propuesta de Slogan (DOC_11)' })
+            ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la propuesta de Marca (DOC_11)' })
             : { valid: Boolean(elDrive && this.cleanInput(elDrive.value)), url: elDrive ? this.cleanInput(elDrive.value) : '' };
         if (!sloganCheck.valid) return;
         const driveUrl = sloganCheck.url;
+        const logoUrl = '';
+        const changeType = ['SLOGAN', 'LOGO', 'AMBOS'].includes(String(this.brandChangeType || '').toUpperCase())
+            ? String(this.brandChangeType).toUpperCase()
+            : ((co.slogan || co.logo) ? 'SLOGAN' : 'AMBOS');
 
-        const rawLogoVal = elLogo ? this.cleanInput(elLogo.value) : '';
-        let logoUrl = '';
-        if (rawLogoVal) {
-            if (/^\/?api\/media\//i.test(rawLogoVal)) {
-                logoUrl = rawLogoVal;
-            } else {
-                const logoCheck = this.validateStudentDriveUrl
-                    ? this.validateStudentDriveUrl(rawLogoVal, elLogo, { required: false, label: 'el logotipo en Google Drive' })
-                    : { valid: true, url: rawLogoVal };
-                if (!logoCheck.valid) return;
-                logoUrl = logoCheck.url;
-                if (logoUrl && (/docs\.google\.com\//i.test(logoUrl) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(logoUrl))) {
-                    if (this.highlightInvalidField && elLogo) this.highlightInvalidField('', elLogo);
-                    return this.notify("El logotipo debe ser un enlace directo a un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.", "error");
-                }
-            }
-        }
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('brand-slogan-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('submit-brand-' + state.user.coId, 1500)) return;
         if (typeof state.executeAction !== 'function') {
@@ -2738,7 +2721,8 @@ Object.assign(ui, {
         const res = await state.executeAction('SUBMIT_BRAND_PROPOSAL', {
             coId: state.user.coId,
             driveUrl,
-            logoUrl
+            logoUrl,
+            changeType
         });
         if (!res || !(res.success || res.ok)) {
             this.render();

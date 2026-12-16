@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.33
+// Versión: v2.1.34
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -813,6 +813,45 @@ function getDeliverableOwnerMapServer(): array {
     ];
 }
 
+function syncBrandApprovalFromDeliverableServer(array &$co, string $cid, string $rawKey, string $driveUrl, string $targetBrandStatus, int $nowMs): void {
+    if ($rawKey !== 'brandIdentity_dec' && $rawKey !== 'brandIdentity_apr') {
+        return;
+    }
+    $cleanUrl = trim($driveUrl);
+    if ($cleanUrl === '') {
+        return;
+    }
+    $existingBrand = is_array($co['brandApproval'] ?? null) ? $co['brandApproval'] : [];
+    $existingStatus = strtoupper(trim((string)($existingBrand['status'] ?? '')));
+    // No degradar a PENDIENTE_CEO si ya fue avalado hacia Coordinación por otra vía más reciente
+    if ($targetBrandStatus === 'PENDIENTE_CEO' && $existingStatus === 'PENDIENTE' && (string)($existingBrand['sourceDeliverable'] ?? '') !== $rawKey) {
+        return;
+    }
+    $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($existingBrand['updatedAt'] ?? 0));
+    $brandTs = max($nowMs, $prevBrandTs + 1);
+    $coCodeBrand = (string)($co['code'] ?? $cid);
+    $expIdBrand = trim((string)($existingBrand['expId'] ?? ''));
+    if ($expIdBrand === '') {
+        $expIdBrand = 'PROP-SLOGAN-' . $coCodeBrand . '-001';
+    }
+    $co['brandApproval'] = [
+        'expId' => $expIdBrand,
+        'status' => $targetBrandStatus,
+        'concept' => 'Identidad Corporativa (Escudo y Eslogan)',
+        'changeType' => 'AMBOS',
+        'sourceDeliverable' => $rawKey,
+        'pendingLogo' => $existingBrand['pendingLogo'] ?? ($co['logo'] ?? null),
+        'pendingSlogan' => '',
+        'driveUrl' => $cleanUrl,
+        'date' => $brandTs,
+        'updatedAt' => $brandTs,
+        'withdrawnByMkt' => false,
+        'feedback' => '',
+        'returnDriveUrl' => ''
+    ];
+    $co['brandUpdatedAt'] = $brandTs;
+}
+
 function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $nowMs, string $coId = ''): array {
     if (empty($co['deliverables']) || !is_array($co['deliverables'])) {
         return [];
@@ -850,6 +889,12 @@ function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $n
         }
         unset($doc['returnReasonId'], $doc['returnReason'], $doc['returnDriveUrl'], $doc['returnByTeacher'], $doc['returnByTeacherRole'], $doc['wasTeacherReturned']);
         $co['deliverables'][$docKey] = $doc;
+        if ($docKey === 'brandIdentity_dec' || $docKey === 'brandIdentity_apr') {
+            $curBSt = strtoupper(trim((string)($co['brandApproval']['status'] ?? '')));
+            if ($curBSt === '' || $curBSt === 'PENDIENTE_CEO' || $curBSt === 'DEVUELTO_CEO') {
+                syncBrandApprovalFromDeliverableServer($co, $coId !== '' ? $coId : (string)($co['id'] ?? ''), $docKey, $driveUrl, 'PENDIENTE', $effMs);
+            }
+        }
         $escalatedKeys[] = $docKey;
 
         // Notificaciones deduplicadas al CEO y al departamento propietario
@@ -10690,6 +10735,10 @@ try {
                     }
                 }
                 $co['deliverables'][$rawKey] = $newDelivObj;
+                if ($rawKey === 'brandIdentity_dec' || $rawKey === 'brandIdentity_apr') {
+                    $targetBrandSt = ($status === 'DELIVERED_TO_TEACHER') ? 'PENDIENTE' : 'PENDIENTE_CEO';
+                    syncBrandApprovalFromDeliverableServer($co, (string)$cid, $rawKey, $driveUrl, $targetBrandSt, $now);
+                }
                 syncCompanyLenDeliverablesServer($co, (string)$cid);
                 break;
 
@@ -10755,6 +10804,10 @@ try {
                         $currentDoc['resubmittedAfterTeacherReturn'] = true;
                         $currentDoc['resubmittedAt'] = $monoIso;
                     }
+                    if ($rawKey === 'brandIdentity_dec' || $rawKey === 'brandIdentity_apr') {
+                        $brandDocUrl = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
+                        syncBrandApprovalFromDeliverableServer($co, (string)$cid, $rawKey, $brandDocUrl, 'PENDIENTE', $now);
+                    }
                     if ($rawKey === 'hoja_taller_fyq' && is_array($inner['history'] ?? null)) {
                         $histById = [];
                         foreach ((is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : []) as $ev) {
@@ -10787,6 +10840,10 @@ try {
                         $currentDoc['resubmittedAt'] = $monoIso;
                         $currentDoc['updatedAt'] = $monoIso;
                         unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
+                    }
+                    if ($rawKey === 'brandIdentity_dec' || $rawKey === 'brandIdentity_apr') {
+                        $brandDocUrlResub = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
+                        syncBrandApprovalFromDeliverableServer($co, (string)$cid, $rawKey, $brandDocUrlResub, 'PENDIENTE', $now);
                     }
                     if ($rawKey === 'hoja_taller_fyq' && is_array($inner['history'] ?? null)) {
                         $histById = [];
@@ -11103,6 +11160,11 @@ try {
                         }
                     }
                 }
+                $rawChangeType = strtoupper(trim((string)($inner['changeType'] ?? 'AMBOS')));
+                $changeType = in_array($rawChangeType, ['SLOGAN', 'LOGO', 'AMBOS'], true) ? $rawChangeType : 'AMBOS';
+                $conceptLabel = $changeType === 'SLOGAN'
+                    ? 'Cambio de Eslogan'
+                    : ($changeType === 'LOGO' ? 'Cambio de Escudo / Logo' : 'Identidad Corporativa (Escudo y Eslogan)');
                 $prevBrandTs = max((int)($co['brandUpdatedAt'] ?? 0), (int)($co['brandApproval']['updatedAt'] ?? 0));
                 $brandTs = max($now, $prevBrandTs + 1);
                 $coCodeBrand = (string)($co['code'] ?? $cid);
@@ -11116,7 +11178,8 @@ try {
                 $co['brandApproval'] = [
                     'expId' => $expIdBrand,
                     'status' => 'PENDIENTE_CEO',
-                    'concept' => (string)($co['brandApproval']['concept'] ?? 'Identidad Corporativa'),
+                    'concept' => $conceptLabel,
+                    'changeType' => $changeType,
                     'pendingLogo' => $pendingLogoFinal,
                     'pendingSlogan' => '',
                     'driveUrl' => $driveUrl,
@@ -11131,7 +11194,7 @@ try {
                 pushCompanyNotificationServer(
                     $co,
                     'CEO',
-                    "{$actorLabelBrand} ha presentado la propuesta de Slogan Corporativo ({$expIdBrand}) para aval y elevación a Coordinación.",
+                    "{$actorLabelBrand} ha presentado una solicitud de {$conceptLabel} ({$expIdBrand}) para aval y elevación a Coordinación.",
                     'info',
                     $now,
                     ['view' => 'dashboard', 'anchorId' => 'ceo-slogan-approval-panel-dash']

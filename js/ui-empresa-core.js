@@ -2687,6 +2687,10 @@ Object.assign(ui, {
                 <p class="font-bold text-white uppercase text-sm">${this.escapeHTML(def.name)}</p>
                 <p class="text-slate-400 mt-1">${this.escapeHTML(def.desc)}</p>
             </div>
+            ${(docKey === 'brandIdentity_dec' || docKey === 'brandIdentity_apr') ? `
+            <div class="bg-cyan-950/35 border border-mars-cyan/50 p-3 rounded text-xs font-sans text-cyan-100">
+                🎨 <strong>Escudo y Eslogan incluidos:</strong> incluye vuestro Eslogan y Escudo dentro de este Google Doc. Al entregarlo contará automáticamente como vuestro Escudo y Eslogan oficial (tras revisión de CEO y Coordinación).
+            </div>` : ''}
             ${(tplBtnHtml || modalRubricHref || modalHasStruct) ? `
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
                 ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
@@ -5018,5 +5022,289 @@ Object.assign(ui, {
         } else {
             this.notify("❌ " + (res?.error || "Error al suscribir contrato"), "error");
         }
+    },
+
+    getStudentHomeTools(co, effectiveRole) {
+        const isAux = (state.user?.role === 'AUXILIAR');
+        const auxDept = co?.auxRoleDept || '';
+        const roleKey = (effectiveRole === 'OPERACIONES') ? 'OPERACIONES_IA' : String(effectiveRole || 'CEO').toUpperCase();
+        const phaseInfo = (typeof this.getCurrentPhaseInfo === 'function') ? this.getCurrentPhaseInfo() : { key: 'I' };
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const phaseDocs = defs.filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : d.phase) === phaseInfo.key);
+        const phaseDone = phaseDocs.filter(d => {
+            const st = String(co?.deliverables?.[d.key]?.status || '').toUpperCase();
+            return ['DELIVERED_TO_TEACHER', 'DOCENTE_REVIEW_DELIVERABLE', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(st);
+        }).length;
+
+        const toolsByRole = {
+            CEO: () => {
+                const pendingVisados = defs.filter(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO').length
+                    + (co?.marketingCampaigns || []).reduce((acc, c) => acc + (c?.executedActions || []).filter(a => a && a.status === 'PENDIENTE_CEO').length, 0)
+                    + (co?.brandApproval?.status === 'PENDIENTE_CEO' ? 1 : 0);
+                const hasLicense = Boolean(co?.launchLicense || co?.deliverables?.aesa_license?.status === 'APROBADO');
+                const items = [
+                    { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard'); setTimeout(() => document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth', block:'start'}), 60);" },
+                    { id: 'dash', icon: '🎖️', title: 'Sala de Mando y Radar', desc: 'Control general y radar de fase', badge: `${phaseDone}/${phaseDocs.length} hitos`, action: "ui.navigate('dashboard')" },
+                    { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: 'Licencia de lanzamiento', badge: hasLicense ? '✓ Activo' : '50 €v', action: "ui.modalLaunchLicense()" }
+                ];
+                if (!isAux) {
+                    items.push({ id: 'aux', icon: '👥', title: 'Gestionar Auxiliar', desc: auxDept ? `Vinculado a ${auxDept.replace('_', ' ')}` : 'Asignar departamento al 6.º socio', badge: auxDept ? 'Activo' : 'Opcional', action: "ui.modalCreateAuxRole()" });
+                }
+                return items;
+            },
+            TECNICO: () => {
+                const cartN = (co?.cart || []).length;
+                const bomN = (co?.inventory || []).filter(i => i && i.inBom).length;
+                const flightsN = (co?.flightTests || []).filter(f => f && f.verified).length;
+                return [
+                    { id: 'market', icon: '🛒', title: '1. Tienda (B2C · B2B · I+D)', desc: 'Catálogo oficial, 2.ª mano y especiales', badge: cartN > 0 ? `${cartN} carrito` : 'Paso 1', action: "ui.engineeringSubTab='market'; ui.navigate('engineering')" },
+                    { id: 'workshop', icon: '🔧', title: '2. Taller (Piezas)', desc: 'Montaje del cohete y Hoja de Taller', badge: `${bomN} en cohete`, action: "ui.engineeringSubTab='tech_workshop'; ui.navigate('engineering')" },
+                    { id: 'tech', icon: '🧪', title: '3. Banco de Vuelos', desc: 'Ensayos de altura y eficiencia E', badge: flightsN > 0 ? `${flightsN} vuelos` : 'Fase II', action: "ui.engineeringSubTab='tech'; ui.navigate('engineering')" }
+                ];
+            },
+            FINANZAS: () => {
+                const pendFin = (co?.orders || []).filter(o => o && o.status === 'PENDIENTE_FINANZAS').length
+                    + (co?.marketingCampaigns || []).filter(c => c && c.status === 'PENDIENTE_FINANZAS').length;
+                const ecoPend = defs.filter(d => d.role === 'FINANZAS' && (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : d.phase) === phaseInfo.key && !this.isDeliverableLocked(d.key, co) && !['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(String(co?.deliverables?.[d.key]?.status || '').toUpperCase())).length;
+                return [
+                    { id: 'approvals', icon: '✅', title: 'Bandeja de Aprobación', desc: 'Autoriza o deniega compras del equipo', badge: pendFin > 0 ? `${pendFin} pend.` : 'Al día', action: "ui.navigate('finance')" },
+                    { id: 'ledger', icon: '📊', title: 'Movimientos (€v)', desc: 'Control de saldo y exportaciones Sheets', badge: `${Number(co?.balance || 0).toFixed(0)} €v`, action: "ui.navigate('finance')" },
+                    { id: 'eco', icon: '📑', title: 'Presupuestos Economía', desc: 'Entregables de Economía sin fórmulas', badge: ecoPend > 0 ? `${ecoPend} pend.` : 'Al día', action: "ui.roleDeliverablesScope='MINE'; ui.navigate('role_deliverables')" }
+                ];
+            },
+            MARKETING: () => {
+                const brandSt = co?.brandApproval?.status || '';
+                const brandBadge = (co?.slogan || co?.logo) ? 'Oficial' : (brandSt === 'PENDIENTE_CEO' || brandSt === 'PENDIENTE' ? 'En trámite' : 'Pendiente');
+                const activeCamps = (co?.marketingCampaigns || []).filter(c => c && c.status === 'ACTIVO').length;
+                return [
+                    { id: 'brand', icon: '🏷️', title: 'Identidad (Escudo y Eslogan)', desc: 'Cambios de eslogan o escudo en Fases I–IV', badge: brandBadge, action: "ui.mktSubTab='brand'; ui.navigate('brand')" },
+                    { id: 'campaigns', icon: '📢', title: 'Campañas y Anuncios', desc: 'Packs de difusión y acciones de Lengua', badge: `${activeCamps} activas`, action: "ui.mktSubTab='campaigns'; ui.navigate('brand')" }
+                ];
+            },
+            OPERACIONES_IA: () => {
+                const approvedOrders = (co?.orders || []).filter(o => o && o.type !== 'MARKETING' && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE')).length;
+                const pendingAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
+                return [
+                    { id: 'cart', icon: '📦', title: 'Taller y Recepción', desc: 'Registra compras reales y Hoja de Taller', badge: approvedOrders > 0 ? `${approvedOrders} por recibir` : 'Al día', action: "ui.opsSubTab='cart'; ui.navigate('cart')" },
+                    { id: 'ailog', icon: '🤖', title: 'Bitácora IA', desc: 'Revisa fichas de uso de IA del equipo', badge: pendingAi > 0 ? `${pendingAi} nuevas` : 'Al día', action: "ui.opsSubTab='ailog'; ui.navigate('cart')" }
+                ];
+            }
+        };
+
+        if (isAux && !auxDept) {
+            return [
+                { id: 'dash', icon: '🎖️', title: 'Sala de Mando', desc: 'Vista general de tu startup', badge: `${phaseDone}/${phaseDocs.length}`, action: "ui.navigate('dashboard')" },
+                { id: 'deliv', icon: '📤', title: 'Entregables', desc: 'Revisa entregas y permisos Drive', badge: 'Equipo', action: "ui.navigate('role_deliverables')" },
+                { id: 'vote', icon: '⚖️', title: 'Asamblea y Voto', desc: 'Tu voto independiente de 6.º socio', badge: 'Propio', action: "ui.navigate('resolutions')" },
+                { id: 'orb', icon: '📰', title: 'Órbita.', desc: 'Periódico digital de MARS-KET', badge: 'Lectura', action: "ui.navigate('news')" }
+            ];
+        }
+
+        const baseTools = (toolsByRole[roleKey] || toolsByRole.CEO)();
+        if (isAux && auxDept) {
+            const marked = baseTools.map(t => ({ ...t, badge: t.badge ? `Paridad · ${t.badge}` : 'Paridad' }));
+            marked.push({ id: 'vote', icon: '⚖️', title: 'Mi Voto en Asamblea', desc: 'Voto propio de 6.º socio', badge: 'Independiente', action: "ui.navigate('resolutions')" });
+            return marked;
+        }
+        return baseTools;
+    },
+
+    openTeamPulseReadOnlyModal(coId) {
+        const targetId = coId || state.user?.coId;
+        const co = targetId ? state.data?.companies?.[targetId] : null;
+        if (!co || typeof this.getCeoDeptPulseData !== 'function') return;
+        const pulse = this.getCeoDeptPulseData(co);
+        const rows = [
+            { code: 'TÉC', name: 'Ingeniería (I+D)', data: pulse.TEC },
+            { code: 'FIN', name: 'Finanzas', data: pulse.FIN },
+            { code: 'MKT', name: 'Marketing', data: pulse.MKT },
+            { code: 'OPS', name: 'Operaciones e IA', data: pulse.OPS }
+        ];
+        const html = `
+        <div class="space-y-3 text-xs font-sans">
+            <p class="text-slate-300">Estado en tiempo real de cada departamento de <strong>${this.escapeHTML(co.name || targetId)}</strong> (solo lectura, sin nombres personales):</p>
+            <div class="space-y-2">
+                ${rows.map(r => {
+                    const cnt = Number(r.data?.count || 0);
+                    const items = Array.isArray(r.data?.items) ? r.data.items.slice(0, 3) : [];
+                    return `
+                    <div class="bg-slate-950 border ${cnt > 0 ? 'border-amber-500/50' : 'border-slate-800'} rounded-lg p-3 space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-white">${this.escapeHTML(r.name)}</span>
+                            <span class="px-2 py-0.5 rounded font-mono text-[11px] ${cnt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-500/40' : 'bg-emerald-950/50 text-emerald-300 border border-emerald-500/40'}">${cnt > 0 ? `⏳ ${cnt} pendiente(s)` : '✓ Al día'}</span>
+                        </div>
+                        ${items.length > 0 ? `<ul class="list-disc list-inside text-[11px] text-slate-300 space-y-0.5">${items.map(it => `<li>${this.escapeHTML(it.label || it.text || String(it))}</li>`).join('')}</ul>` : ''}
+                    </div>`;
+                }).join('')}
+                ${co.auxRoleDept ? `<div class="bg-cyan-950/30 border border-mars-cyan/40 rounded-lg p-2.5 text-[11px] text-cyan-200">🤝 <strong>Socio Auxiliar:</strong> apoyando actualmente a <strong>${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong>.</div>` : ''}
+            </div>
+        </div>`;
+        this.showModal('📡 Estado del Equipo', html, '');
+    },
+
+    viewStudentHome(el) {
+        if (!el || !state.user || !state.user.coId) return;
+        const co = state.data?.companies?.[state.user.coId];
+        if (!co) return auth.logout();
+
+        const effectiveRole = this.getEffectiveRole(co);
+        const isAux = state.user.role === 'AUXILIAR';
+        const roleLabelMap = {
+            CEO: 'CEO · Dirección',
+            TECNICO: 'Técnico · I+D',
+            FINANZAS: 'Finanzas · ECO',
+            MARKETING: 'Marketing · Marca',
+            OPERACIONES_IA: 'Operaciones e IA',
+            OPERACIONES: 'Operaciones e IA'
+        };
+        const roleLabel = isAux
+            ? (co.auxRoleDept ? `Auxiliar ➔ ${co.auxRoleDept.replace('_', ' ')}` : 'Socio Auxiliar')
+            : (roleLabelMap[effectiveRole] || effectiveRole);
+
+        const hasGami = typeof gamification !== 'undefined' && typeof gamification.isFeatureEnabled === 'function';
+        const leagueOn = hasGami && gamification.isFeatureEnabled('league', state.data?.config, co, co.id);
+        const cardsOn = hasGami && gamification.isFeatureEnabled('cards', state.data?.config, co, co.id);
+        const medalsOn = hasGami && gamification.isFeatureEnabled('medals', state.data?.config, co, co.id);
+
+        const cm = co.cardMetrics || {};
+        const igeVal = Number(cm.ige ?? cm.igePublic ?? 0);
+        const tierMeta = (typeof gamification !== 'undefined' && gamification.getTierMeta) ? gamification.getTierMeta(cm.tier ?? cm.tierPublic ?? 1) : { label: 'ACERO' };
+        const mCount = Number(cm.medalsCount ?? co.medalsCount ?? 0);
+        const mTotal = Number(cm.activeMedalsTotal ?? 0);
+
+        let classRank = null;
+        const myClass = String(co.classGroup || 'A').toUpperCase();
+        if (leagueOn) {
+            const viewerIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany && gamification.isTestCompany(co, co.id);
+            const sorted = Object.entries(state.data?.companies || {})
+                .filter(([cid, item]) => {
+                    if (!item) return false;
+                    const itemIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany && gamification.isTestCompany(item, cid);
+                    if (viewerIsTest) return itemIsTest;
+                    if (itemIsTest) return false;
+                    return String(item.classGroup || 'A').toUpperCase() === myClass;
+                })
+                .map(([cid, item]) => ({
+                    cid,
+                    ige: Number(item.cardMetrics?.igePublic ?? item.cardMetrics?.ige ?? 0),
+                    bestE: Number(item.cardMetrics?.bestE || 0),
+                    maxH: Number(item.cardMetrics?.maxHeightMm || 0),
+                    name: String(item.name || cid)
+                }))
+                .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || a.name.localeCompare(b.name, 'es'));
+            const idx = sorted.findIndex(x => x.cid === co.id);
+            if (idx >= 0) classRank = idx + 1;
+        }
+
+        const phaseInfo = (typeof this.getCurrentPhaseInfo === 'function') ? this.getCurrentPhaseInfo() : { key: 'I' };
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const phaseDocs = defs.filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : d.phase) === phaseInfo.key);
+        const phaseDone = phaseDocs.filter(d => ['DELIVERED_TO_TEACHER', 'DOCENTE_REVIEW_DELIVERABLE', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(String(co.deliverables?.[d.key]?.status || '').toUpperCase())).length;
+
+        const subjs = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const gradedVals = subjs.map(s => Number(co.grades?.[s]?.score)).filter(n => Number.isFinite(n));
+        const avgStr = gradedVals.length > 0 ? (gradedVals.reduce((a, b) => a + b, 0) / gradedVals.length).toFixed(1).replace('.', ',') : null;
+
+        const stat1 = cardsOn
+            ? { val: igeVal.toFixed(0), label: 'IGE', cls: 'text-mars-cyan' }
+            : { val: `${Number(co.balance || 0).toFixed(0)} €v`, label: 'Saldo', cls: Number(co.balance || 0) <= 0 ? 'text-mars-magenta' : 'text-mars-green' };
+        const stat2 = (medalsOn && mTotal > 0)
+            ? { val: `${mCount}/${mTotal}`, label: 'Medallas', cls: 'text-mars-yellow' }
+            : (cardsOn ? { val: 'Próx.', label: 'Medallas', cls: 'text-slate-300' } : { val: `${phaseDone}/${phaseDocs.length}`, label: `Hitos F-${phaseInfo.key}`, cls: 'text-mars-yellow' });
+        const stat3 = avgStr
+            ? { val: avgStr, label: 'Media', cls: 'text-mars-green' }
+            : { val: `${phaseDone}/${phaseDocs.length}`, label: `Fase ${phaseInfo.key}`, cls: 'text-mars-green' };
+
+        const step = this.getStudentNextStep(co);
+        const tools = this.getStudentHomeTools(co, effectiveRole);
+        const canOpenCard = cardsOn || medalsOn;
+        const headerSubtitle = [
+            cardsOn ? `Carta ${tierMeta.label}` : `Clase ${myClass}`,
+            (leagueOn && classRank) ? `#${classRank} Clase ${myClass}` : ''
+        ].filter(Boolean).join(' · ');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'space-y-4 sm:space-y-5 animate-in';
+        wrapper.innerHTML = `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
+                <!-- TARJETA VIVA DE STARTUP -->
+                <section class="lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[11px] font-bold text-mars-pink-soft uppercase tracking-wider truncate">${this.escapeHTML(headerSubtitle)}</div>
+                            <h2 class="text-base sm:text-lg font-orbitron font-black text-white uppercase truncate">${this.escapeHTML(co.name || co.id)}</h2>
+                            <div class="text-xs text-slate-300 font-sans truncate">Puesto: <strong class="text-mars-cyan">${this.escapeHTML(roleLabel)}</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
+                            <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat1.cls}">${this.escapeHTML(stat1.val)}</div>
+                            <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat1.label)}</div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
+                            <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat2.cls}">${this.escapeHTML(stat2.val)}</div>
+                            <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat2.label)}</div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
+                            <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat3.cls}">${this.escapeHTML(stat3.val)}</div>
+                            <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat3.label)}</div>
+                        </div>
+                    </div>
+
+                    ${canOpenCard ? `
+                    <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] w-full rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-100 hover:text-mars-cyan text-xs font-bold uppercase tracking-wide transition-colors">
+                        🃏 Ver Carta y Medallas
+                    </button>` : `
+                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-100 hover:text-mars-cyan text-xs font-bold uppercase tracking-wide transition-colors">
+                        📤 Ver Progreso de Entregas
+                    </button>`}
+                </section>
+
+                <!-- PANEL TU TURNO HOY -->
+                <section class="lg:col-span-7 bg-mars-card border border-mars-cyan/45 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 glow-cyan">
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-mars-cyan uppercase tracking-wider">⚡ Tu Turno Hoy · ${this.escapeHTML(step.missionLabel || 'Misión Activa')}</span>
+                            ${step.dlBadge ? `<span class="px-2 py-0.5 rounded font-mono font-bold text-[11px] ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : `<span class="text-[11px] font-mono text-slate-400">Fase ${this.escapeHTML(phaseInfo.key)}</span>`}
+                        </div>
+                        <h3 class="text-base sm:text-xl font-bold text-white leading-snug font-sans">${step.missionValue}</h3>
+                        ${step.tip ? `<p class="text-xs text-slate-300 font-sans leading-relaxed">💡 ${this.escapeHTML(step.tip)}</p>` : ''}
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MINE')}'; ui.navigate('${this.escapeJsArg(step.directActionView || 'role_deliverables')}'${step.marketTab ? `, { marketTab: '${this.escapeJsArg(step.marketTab)}' }` : ''});" class="min-h-[44px] flex-1 px-4 py-2.5 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wide transition-colors">
+                            ${step.directActionLabel || 'Ir a la tarea ➔'}
+                        </button>
+                        <button type="button" onclick="ui.openTeamPulseReadOnlyModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-white text-xs font-bold transition-colors shrink-0">
+                            📡 Estado del equipo
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- HERRAMIENTAS DEL PUESTO -->
+            <section class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Tus herramientas de ${this.escapeHTML(roleLabel)}</h3>
+                    ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? 'Paridad operativa + voto propio' : 'Apoyo general + voto propio'}</span>` : ''}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(Math.max(tools.length, 2), 4)} gap-2.5">
+                    ${tools.map(t => `
+                    <button type="button" onclick="${t.action}" class="min-h-[64px] bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
+                        <div class="flex items-center justify-between gap-2 w-full">
+                            <span class="text-lg leading-none">${t.icon}</span>
+                            ${t.badge ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 group-hover:border-mars-cyan/60">${this.escapeHTML(t.badge)}</span>` : ''}
+                        </div>
+                        <div>
+                            <div class="text-xs sm:text-sm font-bold text-white group-hover:text-mars-cyan transition-colors">${this.escapeHTML(t.title)}</div>
+                            <div class="text-[11px] text-slate-400 font-sans leading-snug mt-0.5">${this.escapeHTML(t.desc)}</div>
+                        </div>
+                    </button>`).join('')}
+                </div>
+            </section>
+        `;
+        el.appendChild(wrapper);
     }
 });

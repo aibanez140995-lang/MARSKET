@@ -3565,6 +3565,86 @@ const ui = {
 
     modalChangelog() {
         if (state.user && state.user.isVip) return;
+        if (state.user && !state.user.admin) {
+            const co = state.data?.companies?.[state.user.coId] || null;
+            const rawEff = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : state.user.role;
+            let initialRole = defaultRole || rawEff || 'CEO';
+            if (initialRole === 'OPERACIONES') initialRole = 'OPERACIONES_IA';
+            if (initialRole === 'SECRETARIO' || initialRole === 'DOCENTE') initialRole = 'CEO';
+            if (state.user.role === 'AUXILIAR' && (!co || !co.auxRoleDept) && !defaultRole) initialRole = 'AUXILIAR';
+
+            const sheet = this.getStudentCheatSheetData(initialRole, co);
+            const otherRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].filter(rk => rk !== initialRole);
+
+            const delivsHtml = sheet.phaseDeliverables.length > 0
+                ? `<div class="space-y-1.5">${sheet.phaseDeliverables.map(d => `
+                    <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white truncate">${this.escapeHTML(d.name)}</div>
+                            <div class="text-[11px] text-slate-400">${this.escapeHTML(d.subject)} · Fase ${this.escapeHTML(d.phase)}</div>
+                        </div>
+                        <span class="font-mono text-[11px] text-mars-yellow shrink-0">${this.escapeHTML(d.deadline)}</span>
+                    </div>`).join('')}</div>`
+                : `<p class="text-xs text-slate-400 italic">En esta fase no tienes entregables propios; coordínate con tu equipo.</p>`;
+
+            const othersHtml = otherRoles.map(rk => {
+                const os = this.getStudentCheatSheetData(rk, co);
+                return `
+                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                    <div class="font-bold text-xs text-mars-cyan">${this.escapeHTML(os.title)}</div>
+                    <p class="text-[11px] text-slate-300">${this.escapeHTML(os.mission)}</p>
+                </div>`;
+            }).join('');
+
+            const studentHtml = `
+            <div class="space-y-4 font-sans text-xs text-slate-200 leading-relaxed">
+                <div class="bg-mars-cyan/10 border border-mars-cyan/50 rounded-xl p-3.5 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-extrabold text-white">${this.escapeHTML(sheet.title)}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-mars-cyan/40 text-mars-cyan font-mono text-[11px]">${this.escapeHTML(sheet.phaseName)}</span>
+                    </div>
+                    <p class="text-slate-200">${this.escapeHTML(sheet.mission)}</p>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus flujos clave paso a paso</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${sheet.flows.map(f => `
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                            <div class="font-bold text-white">${this.escapeHTML(f.title)}</div>
+                            <p class="text-[11px] text-slate-300">${this.escapeHTML(f.text)}</p>
+                        </div>`).join('')}
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus entregas hasta esta fase</div>
+                    ${delivsHtml}
+                </div>
+
+                <div class="bg-amber-950/35 border border-amber-500/40 rounded-lg p-2.5 text-[11px] text-amber-100">
+                    🔐 <strong>Permisos Google Drive:</strong> comparte siempre como <strong>«Fomento centros de enseñanza (Lector)»</strong> y sin nombres reales de alumnos.
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="ui.printStudentRoleCheatSheetPDF()" class="min-h-[44px] flex-1 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-extrabold text-xs uppercase transition-colors">
+                        📄 Descargar Chuleta en PDF A4
+                    </button>
+                </div>
+
+                <details class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+                    <summary class="min-h-[44px] cursor-pointer flex items-center justify-between font-bold text-slate-300 select-none">
+                        <span>Ver chuleta de otros puestos (${otherRoles.length})</span>
+                        <span class="text-mars-cyan">▾</span>
+                    </summary>
+                    <div class="mt-2.5 space-y-2 border-t border-slate-800 pt-2.5">
+                        ${othersHtml}
+                    </div>
+                </details>
+            </div>`;
+            this.showModal("📋 Mi Chuleta y Guía Rápida", studentHtml, "");
+            return;
+        }
         const logs = typeof APP_CHANGELOG !== 'undefined' ? APP_CHANGELOG : [];
         const activeAnn = this.getActivePhaseAnnouncementForUser ? this.getActivePhaseAnnouncementForUser() : null;
         let html = `<div class="space-y-4 font-mono text-xs">`;
@@ -3667,6 +3747,86 @@ const ui = {
 
     showGuide(defaultRole = null) {
         if (state.user && state.user.isVip) return;
+        if (state.user && !state.user.admin) {
+            const co = state.data?.companies?.[state.user.coId] || null;
+            const rawEff = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : state.user.role;
+            let initialRole = defaultRole || rawEff || 'CEO';
+            if (initialRole === 'OPERACIONES') initialRole = 'OPERACIONES_IA';
+            if (initialRole === 'SECRETARIO' || initialRole === 'DOCENTE') initialRole = 'CEO';
+            if (state.user.role === 'AUXILIAR' && (!co || !co.auxRoleDept) && !defaultRole) initialRole = 'AUXILIAR';
+
+            const sheet = this.getStudentCheatSheetData(initialRole, co);
+            const otherRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].filter(rk => rk !== initialRole);
+
+            const delivsHtml = sheet.phaseDeliverables.length > 0
+                ? `<div class="space-y-1.5">${sheet.phaseDeliverables.map(d => `
+                    <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white truncate">${this.escapeHTML(d.name)}</div>
+                            <div class="text-[11px] text-slate-400">${this.escapeHTML(d.subject)} · Fase ${this.escapeHTML(d.phase)}</div>
+                        </div>
+                        <span class="font-mono text-[11px] text-mars-yellow shrink-0">${this.escapeHTML(d.deadline)}</span>
+                    </div>`).join('')}</div>`
+                : `<p class="text-xs text-slate-400 italic">En esta fase no tienes entregables propios; coordínate con tu equipo.</p>`;
+
+            const othersHtml = otherRoles.map(rk => {
+                const os = this.getStudentCheatSheetData(rk, co);
+                return `
+                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                    <div class="font-bold text-xs text-mars-cyan">${this.escapeHTML(os.title)}</div>
+                    <p class="text-[11px] text-slate-300">${this.escapeHTML(os.mission)}</p>
+                </div>`;
+            }).join('');
+
+            const studentHtml = `
+            <div class="space-y-4 font-sans text-xs text-slate-200 leading-relaxed">
+                <div class="bg-mars-cyan/10 border border-mars-cyan/50 rounded-xl p-3.5 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-extrabold text-white">${this.escapeHTML(sheet.title)}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-mars-cyan/40 text-mars-cyan font-mono text-[11px]">${this.escapeHTML(sheet.phaseName)}</span>
+                    </div>
+                    <p class="text-slate-200">${this.escapeHTML(sheet.mission)}</p>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus flujos clave paso a paso</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${sheet.flows.map(f => `
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                            <div class="font-bold text-white">${this.escapeHTML(f.title)}</div>
+                            <p class="text-[11px] text-slate-300">${this.escapeHTML(f.text)}</p>
+                        </div>`).join('')}
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus entregas hasta esta fase</div>
+                    ${delivsHtml}
+                </div>
+
+                <div class="bg-amber-950/35 border border-amber-500/40 rounded-lg p-2.5 text-[11px] text-amber-100">
+                    🔐 <strong>Permisos Google Drive:</strong> comparte siempre como <strong>«Fomento centros de enseñanza (Lector)»</strong> y sin nombres reales de alumnos.
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="ui.printStudentRoleCheatSheetPDF()" class="min-h-[44px] flex-1 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-extrabold text-xs uppercase transition-colors">
+                        📄 Descargar Chuleta en PDF A4
+                    </button>
+                </div>
+
+                <details class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+                    <summary class="min-h-[44px] cursor-pointer flex items-center justify-between font-bold text-slate-300 select-none">
+                        <span>Ver chuleta de otros puestos (${otherRoles.length})</span>
+                        <span class="text-mars-cyan">▾</span>
+                    </summary>
+                    <div class="mt-2.5 space-y-2 border-t border-slate-800 pt-2.5">
+                        ${othersHtml}
+                    </div>
+                </details>
+            </div>`;
+            this.showModal("📋 Mi Chuleta y Guía Rápida", studentHtml, "");
+            return;
+        }
         const currentVer = typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1.1.44';
         let initialRole = defaultRole;
         if (!initialRole) {
@@ -3884,6 +4044,86 @@ const ui = {
 
     handleHudSuggClick() {
         if (state.user && state.user.isVip) return;
+        if (state.user && !state.user.admin) {
+            const co = state.data?.companies?.[state.user.coId] || null;
+            const rawEff = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : state.user.role;
+            let initialRole = defaultRole || rawEff || 'CEO';
+            if (initialRole === 'OPERACIONES') initialRole = 'OPERACIONES_IA';
+            if (initialRole === 'SECRETARIO' || initialRole === 'DOCENTE') initialRole = 'CEO';
+            if (state.user.role === 'AUXILIAR' && (!co || !co.auxRoleDept) && !defaultRole) initialRole = 'AUXILIAR';
+
+            const sheet = this.getStudentCheatSheetData(initialRole, co);
+            const otherRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].filter(rk => rk !== initialRole);
+
+            const delivsHtml = sheet.phaseDeliverables.length > 0
+                ? `<div class="space-y-1.5">${sheet.phaseDeliverables.map(d => `
+                    <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white truncate">${this.escapeHTML(d.name)}</div>
+                            <div class="text-[11px] text-slate-400">${this.escapeHTML(d.subject)} · Fase ${this.escapeHTML(d.phase)}</div>
+                        </div>
+                        <span class="font-mono text-[11px] text-mars-yellow shrink-0">${this.escapeHTML(d.deadline)}</span>
+                    </div>`).join('')}</div>`
+                : `<p class="text-xs text-slate-400 italic">En esta fase no tienes entregables propios; coordínate con tu equipo.</p>`;
+
+            const othersHtml = otherRoles.map(rk => {
+                const os = this.getStudentCheatSheetData(rk, co);
+                return `
+                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                    <div class="font-bold text-xs text-mars-cyan">${this.escapeHTML(os.title)}</div>
+                    <p class="text-[11px] text-slate-300">${this.escapeHTML(os.mission)}</p>
+                </div>`;
+            }).join('');
+
+            const studentHtml = `
+            <div class="space-y-4 font-sans text-xs text-slate-200 leading-relaxed">
+                <div class="bg-mars-cyan/10 border border-mars-cyan/50 rounded-xl p-3.5 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-extrabold text-white">${this.escapeHTML(sheet.title)}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-mars-cyan/40 text-mars-cyan font-mono text-[11px]">${this.escapeHTML(sheet.phaseName)}</span>
+                    </div>
+                    <p class="text-slate-200">${this.escapeHTML(sheet.mission)}</p>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus flujos clave paso a paso</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${sheet.flows.map(f => `
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                            <div class="font-bold text-white">${this.escapeHTML(f.title)}</div>
+                            <p class="text-[11px] text-slate-300">${this.escapeHTML(f.text)}</p>
+                        </div>`).join('')}
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus entregas hasta esta fase</div>
+                    ${delivsHtml}
+                </div>
+
+                <div class="bg-amber-950/35 border border-amber-500/40 rounded-lg p-2.5 text-[11px] text-amber-100">
+                    🔐 <strong>Permisos Google Drive:</strong> comparte siempre como <strong>«Fomento centros de enseñanza (Lector)»</strong> y sin nombres reales de alumnos.
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="ui.printStudentRoleCheatSheetPDF()" class="min-h-[44px] flex-1 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-extrabold text-xs uppercase transition-colors">
+                        📄 Descargar Chuleta en PDF A4
+                    </button>
+                </div>
+
+                <details class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+                    <summary class="min-h-[44px] cursor-pointer flex items-center justify-between font-bold text-slate-300 select-none">
+                        <span>Ver chuleta de otros puestos (${otherRoles.length})</span>
+                        <span class="text-mars-cyan">▾</span>
+                    </summary>
+                    <div class="mt-2.5 space-y-2 border-t border-slate-800 pt-2.5">
+                        ${othersHtml}
+                    </div>
+                </details>
+            </div>`;
+            this.showModal("📋 Mi Chuleta y Guía Rápida", studentHtml, "");
+            return;
+        }
         if (state.user && state.user.admin && state.user.role && String(state.user.role).startsWith('COORD')) {
             this.current = 'admin';
             this.adminMode = 'coord';
@@ -4873,11 +5113,25 @@ const ui = {
         const tacticalRow = document.getElementById('hud-tactical-row');
         const sandboxBadgeEl = document.getElementById('hud-sandbox-badge');
         const btnIaEl = document.getElementById('hud-btn-ia');
+        const hudHeaderEl = document.getElementById('hud-header');
+        const brandBlockEl = document.getElementById('hud-brand-block');
+        const studentChipEl = document.getElementById('hud-student-chip');
+        const btnGearEl = document.getElementById('hud-btn-gear');
+        const btnCalmEl = document.getElementById('hud-btn-calm');
+        const btnZoomEl = document.getElementById('hud-btn-zoom');
+        const gearPopoverEl = document.getElementById('hud-student-gear-popover');
         
         const mobileMoreBtn = document.getElementById('hud-btn-mobile-more');
         const vipExitBtn = document.getElementById('hud-btn-vip-exit');
         const phaseBadgeEl = document.getElementById('hud-phase-badge');
         if (state.user.isVip) {
+            if (hudHeaderEl) delete hudHeaderEl.dataset.hudMode;
+            if (brandBlockEl) { brandBlockEl.classList.remove('hidden'); brandBlockEl.classList.add('flex'); }
+            if (studentChipEl) { studentChipEl.classList.add('hidden'); studentChipEl.classList.remove('flex'); }
+            if (btnGearEl) { btnGearEl.classList.add('hidden'); btnGearEl.classList.remove('flex'); }
+            if (gearPopoverEl) gearPopoverEl.classList.add('hidden');
+            if (btnCalmEl) { btnCalmEl.classList.remove('hidden'); btnCalmEl.classList.add('flex'); }
+            if (btnZoomEl) { btnZoomEl.classList.remove('hidden'); btnZoomEl.classList.add('flex'); }
             if(tacticalRow) tacticalRow.classList.remove('hidden');
             if(phaseBadgeEl) phaseBadgeEl.classList.add('hidden');
             if(sandboxBadgeEl) {
@@ -4898,6 +5152,13 @@ const ui = {
                 miniLogo.innerHTML = '';
             }
         } else if (state.user.admin) {
+            if (hudHeaderEl) delete hudHeaderEl.dataset.hudMode;
+            if (brandBlockEl) { brandBlockEl.classList.remove('hidden'); brandBlockEl.classList.add('flex'); }
+            if (studentChipEl) { studentChipEl.classList.add('hidden'); studentChipEl.classList.remove('flex'); }
+            if (btnGearEl) { btnGearEl.classList.add('hidden'); btnGearEl.classList.remove('flex'); }
+            if (gearPopoverEl) gearPopoverEl.classList.add('hidden');
+            if (btnCalmEl) { btnCalmEl.classList.remove('hidden'); btnCalmEl.classList.add('flex'); }
+            if (btnZoomEl) { btnZoomEl.classList.remove('hidden'); btnZoomEl.classList.add('flex'); }
             if(cloudEl) cloudEl.classList.remove('hidden');
             if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
             if(vipExitBtn) { vipExitBtn.classList.add('hidden'); vipExitBtn.classList.remove('flex'); }
@@ -4920,11 +5181,17 @@ const ui = {
             const leagueNavTab = document.getElementById('nav-tab-league');
             if(leagueNavTab) leagueNavTab.classList.add('hidden');
         } else {
-            if(cloudEl) cloudEl.classList.remove('hidden');
-            if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
+            if (hudHeaderEl) hudHeaderEl.dataset.hudMode = 'student';
+            if (brandBlockEl) { brandBlockEl.classList.add('hidden'); brandBlockEl.classList.remove('flex'); }
+            if (studentChipEl) { studentChipEl.classList.remove('hidden'); studentChipEl.classList.add('flex'); }
+            if (btnGearEl) { btnGearEl.classList.remove('hidden'); btnGearEl.classList.add('flex'); }
+            if (btnCalmEl) { btnCalmEl.classList.add('hidden'); btnCalmEl.classList.remove('flex'); }
+            if (btnZoomEl) { btnZoomEl.classList.add('hidden'); btnZoomEl.classList.remove('flex'); }
+            if(cloudEl) cloudEl.classList.add('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
             if(vipExitBtn) { vipExitBtn.classList.add('hidden'); vipExitBtn.classList.remove('flex'); }
             const co = state.data.companies[state.user.coId];
-            if(tacticalRow) tacticalRow.classList.remove('hidden');
+            if(tacticalRow) tacticalRow.classList.add('hidden');
             if(btnIaEl) btnIaEl.classList.remove('hidden');
             if(co && balEl) {
                 balEl.classList.remove('hidden');
@@ -5007,6 +5274,34 @@ const ui = {
             if (leagueNavTab) {
                 const canOpenLeague = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
                 leagueNavTab.classList.toggle('hidden', !canOpenLeague);
+            }
+            if (studentChipEl && co) {
+                const effRoleChip = this.getEffectiveRole(co);
+                const roleChipLabel = (state.user.role === 'AUXILIAR' && co.auxRoleDept)
+                    ? `AUX (${effRoleChip.replace('_', ' ')})`
+                    : (state.user.role === 'AUXILIAR' ? 'AUXILIAR' : state.user.role.replace('_', ' '));
+                const hasApprovedLogo = Boolean(typeof co.logo === 'string' && co.logo.trim());
+                const chipLogoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
+                const canOpenCardChip = typeof gamification !== 'undefined' && (
+                    gamification.isFeatureEnabled('cards', state.data?.config, co, state.user.coId) ||
+                    gamification.isFeatureEnabled('medals', state.data?.config, co, state.user.coId)
+                );
+                const phMetaChip = this.getPhaseClockMetrics(co);
+                const testPill = (co.isTestCompany || co.classGroup === 'TEST')
+                    ? `<span class="hidden md:inline px-1.5 py-0.5 rounded bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft text-[10px] font-mono font-bold">TEST</span>`
+                    : '';
+                studentChipEl.innerHTML = `
+                    <button type="button" ${canOpenCardChip ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" title="Ver Mi Carta y Medallas"` : `onclick="ui.navigate('home')" title="Ir a Inicio"`} class="min-h-[44px] px-2 py-1 rounded bg-slate-900/90 border border-slate-700 hover:border-mars-cyan flex items-center gap-2 min-w-0 transition-colors">
+                        <img src="${chipLogoSrc}" alt="Escudo ${this.escapeAttr(co.name || '')}" width="28" height="28" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 rounded object-cover border border-mars-cyan/50 shrink-0 bg-black">
+                        <span class="min-w-0 text-left">
+                            <span class="block text-xs font-orbitron font-black text-white uppercase truncate max-w-[120px] sm:max-w-[200px]">${this.escapeHTML(co.name || co.id)}</span>
+                            <span class="block text-[10px] font-mono text-mars-cyan truncate">${this.escapeHTML(roleChipLabel)} · FASE ${this.escapeHTML(phMetaChip.phaseInfo.key)}</span>
+                        </span>
+                    </button>
+                    ${testPill}`;
+            }
+            if (typeof this.syncStudentGearPopover === 'function') {
+                this.syncStudentGearPopover();
             }
         }
 
@@ -5101,6 +5396,78 @@ const ui = {
         }
 
         this.updateBadges();
+    },
+
+    _ensureStudentGearMenuListeners() {
+        if (this._studentGearMenuListenersBound || typeof document === 'undefined') return;
+        this._studentGearMenuListenersBound = true;
+        document.addEventListener('click', (ev) => {
+            const pop = document.getElementById('hud-student-gear-popover');
+            const btn = document.getElementById('hud-btn-gear');
+            if (!pop || pop.classList.contains('hidden')) return;
+            const t = ev && ev.target;
+            if ((pop.contains && pop.contains(t)) || (btn && btn.contains && btn.contains(t))) return;
+            this.closeStudentGearMenu();
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev && ev.key === 'Escape') this.closeStudentGearMenu();
+        });
+    },
+
+    syncStudentGearPopover() {
+        const pop = document.getElementById('hud-student-gear-popover');
+        if (!pop || !state.user || state.user.admin || state.user.isVip) return;
+        const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.34';
+        const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
+        const zoomMap = { normal: '100%', large: '110%', xlarge: '120%' };
+        const zoomVal = (typeof localStorage !== 'undefined' && zoomMap[localStorage.getItem('marsket_text_zoom')]) || '100%';
+        const cloudTxt = state.isSyncing ? '☁️ Guardando...' : (state._hasUnsyncedChanges ? '⚠️ Sin subir' : (state.isCloudOnline ? '☁️ Guardado' : '☁️ Sin red'));
+        const cloudCls = state._hasUnsyncedChanges ? 'text-amber-300' : (state.isCloudOnline ? 'text-mars-green' : 'text-mars-yellow');
+        pop.innerHTML = `
+            <div class="px-2.5 py-1.5 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono">
+                <span class="${cloudCls} font-bold">${cloudTxt}</span>
+                <span class="text-slate-400">${this.escapeHTML(ver)}</span>
+            </div>
+            <button type="button" role="menuitem" onclick="ui.toggleFocusMode(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
+                <span>🌙 Modo Calma</span>
+                <span class="text-[11px] font-bold ${isCalm ? 'text-mars-cyan' : 'text-slate-400'}">${isCalm ? 'ON' : 'OFF'}</span>
+            </button>
+            <button type="button" role="menuitem" onclick="ui.toggleTextZoom(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
+                <span>🔠 Tamaño de texto</span>
+                <span class="text-[11px] font-mono text-slate-300">${zoomVal}</span>
+            </button>
+            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.showGuide();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-mars-cyan font-bold">
+                <span>📋 Mi Chuleta (Guía)</span>
+            </button>
+            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.modalChangelog();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
+                <span>🚀 Novedades</span>
+            </button>
+            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.handleHudSuggClick();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
+                <span>💡 Sugerir mejora</span>
+            </button>
+            <div class="border-t border-slate-800 pt-1">
+                <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); auth.logout();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-mars-magenta/15 text-mars-magenta font-bold text-left flex items-center gap-2">
+                    <span>🚪 Cerrar sesión</span>
+                </button>
+            </div>`;
+    },
+
+    toggleStudentGearMenu() {
+        this._ensureStudentGearMenuListeners();
+        this.syncStudentGearPopover();
+        const pop = document.getElementById('hud-student-gear-popover');
+        const btn = document.getElementById('hud-btn-gear');
+        if (!pop) return;
+        const willOpen = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !willOpen);
+        if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    },
+
+    closeStudentGearMenu() {
+        const pop = document.getElementById('hud-student-gear-popover');
+        const btn = document.getElementById('hud-btn-gear');
+        if (pop) pop.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
     },
 
     toggleHudMobileMenu() {
@@ -5278,13 +5645,13 @@ const ui = {
         const co = !state.user.admin ? state.data.companies[state.user.coId] : null;
 
         const roleAllowedMap = {
-            'CEO': ['dashboard', 'contracts', 'orders', 'resolutions', 'finance', 'dossier', 'role_deliverables', 'news', 'market', 'ailog'],
-            'TECNICO': ['engineering', 'tech', 'tech_workshop', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'cart', 'ailog'],
-            'FINANZAS': ['finance', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'ailog'],
-            'MARKETING': ['brand', 'campaigns', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'ailog'],
-            'OPERACIONES_IA': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
-            'OPERACIONES': ['cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
-            'AUXILIAR': ['dashboard', 'engineering', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'finance', 'tech', 'tech_workshop', 'brand', 'campaigns', 'cart', 'ailog', 'market']
+            'CEO': ['home', 'dashboard', 'contracts', 'orders', 'resolutions', 'finance', 'dossier', 'role_deliverables', 'news', 'market', 'ailog'],
+            'TECNICO': ['home', 'engineering', 'tech', 'tech_workshop', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'cart', 'ailog'],
+            'FINANZAS': ['home', 'finance', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'ailog'],
+            'MARKETING': ['home', 'brand', 'campaigns', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'ailog'],
+            'OPERACIONES_IA': ['home', 'cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
+            'OPERACIONES': ['home', 'cart', 'ailog', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'market', 'tech_workshop'],
+            'AUXILIAR': ['home', 'dashboard', 'engineering', 'contracts', 'dossier', 'orders', 'resolutions', 'role_deliverables', 'news', 'finance', 'tech', 'tech_workshop', 'brand', 'campaigns', 'cart', 'ailog', 'market']
         };
 
         let currentAllowed = [];
@@ -5341,7 +5708,7 @@ const ui = {
             }
         }
         
-        const compass = (!state.user.admin && !state.user.isVip && co) ? this.renderNextStepCompass(co) : '';
+        const compass = (!state.user.admin && !state.user.isVip && co && this.current !== 'home') ? this.renderNextStepCompass(co) : '';
         const bankruptBanner = (!state.user.admin && !state.user.isVip && co && typeof this.renderBankruptcyAlertBanner === 'function')
             ? this.renderBankruptcyAlertBanner(co)
             : '';
@@ -5350,6 +5717,7 @@ const ui = {
         
         try {
             switch(this.current) {
+                case 'home': vp.innerHTML = topContext; this.viewStudentHome(vp); break;
                 case 'dashboard': vp.innerHTML = topContext; this.viewDashboard(vp); break;
                 case 'contracts': vp.innerHTML = topContext; this.viewContracts(vp); break;
                 case 'role_deliverables': vp.innerHTML = topContext; this.viewRoleDeliverables(vp); break;
@@ -6882,6 +7250,125 @@ const ui = {
         const btn = document.getElementById('nav-btn-student-more');
         if (pop) pop.classList.add('hidden');
         if (btn) btn.setAttribute('aria-expanded', 'false');
+    },
+
+    getStudentCheatSheetData(roleKey, co = null) {
+        const normKey = (roleKey === 'OPERACIONES') ? 'OPERACIONES_IA' : String(roleKey || 'CEO').toUpperCase();
+        const phInfo = (typeof this.getCurrentPhaseInfo === 'function') ? this.getCurrentPhaseInfo() : { key: 'I', name: 'Fase I' };
+        const phSched = (typeof this.getOfficialPhaseSchedule === 'function') ? this.getOfficialPhaseSchedule() : {};
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const dSched = state.data?.config?.deliverableSchedule || {};
+        const legacyDl = state.data?.config?.deadlines || {};
+        const fmtIso = (iso) => {
+            if (!iso) return '--';
+            const s = String(iso).slice(0, 10);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                const [y, m, d] = s.split('-');
+                return `${d}/${m}/${y}`;
+            }
+            return s;
+        };
+
+        const auxDept = co?.auxRoleDept || '';
+        const roleMeta = {
+            CEO: {
+                title: '🎖️ Dirección General (CEO)',
+                mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos.',
+                flows: [
+                    { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando → Enviar al profesor (o Devolver).' },
+                    { title: 'Contratos y Marca', text: 'Firmas contratos en Startup y das el visto bueno al eslogan/escudo de Marketing.' },
+                    { title: 'Subsanar y seguir al equipo', text: 'Si un profe devuelve algo, usas Reenviar subsanado; con Estado del equipo ves quién está parado.' },
+                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa.' }
+                ]
+            },
+            TECNICO: {
+                title: '⚙️ Departamento Técnico (I+D)',
+                mission: 'Diseñas el cohete, preparas la lista de piezas y registras los lanzamientos en el Banco de Vuelos.',
+                flows: [
+                    { title: 'Comprar piezas', text: 'Eliges en Tienda (B2C/B2B/I+D) → envías carrito a Finanzas → Operaciones recepciona y entra al Taller.' },
+                    { title: 'Hoja de Taller', text: 'Marcas piezas montadas → envías a Operaciones → documentan el montaje real y vuelven a ti.' },
+                    { title: 'I+D y 2.ª mano (B2B)', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden en B2B.' },
+                    { title: 'Vuelos (desde Fase II)', text: 'Con piezas activas, registras altura, reactivos y vídeo en el Banco de Vuelos.' }
+                ]
+            },
+            FINANZAS: {
+                title: '💰 Dirección Financiera (Finanzas)',
+                mission: 'Controlas la tesorería, apruebas compras de materiales/campañas y elaboras los documentos de Economía.',
+                flows: [
+                    { title: 'Aprobar gastos', text: 'Revisas pedidos de Técnico, ofertas B2B y campañas de Marketing → Aprobar (si hay saldo > 0 €v) o Denegar.' },
+                    { title: 'Control de saldo', text: 'Si bajáis a ≤ 0 €v, se bloquean compras y trámites hasta ingresar fondos (patrocinios, contratos o B2B).' },
+                    { title: 'Informes ECO', text: 'Exportas las tablas en blanco, montas tus fórmulas en Sheets y subes el enlace al CEO.' },
+                    { title: 'Ingresos', text: 'Coordinas patrocinios con Marketing y vigilas el cumplimiento de los contratos.' }
+                ]
+            },
+            MARKETING: {
+                title: '🎨 Marketing e Identidad',
+                mission: 'Creas la marca (eslogan y escudo), diseñas las campañas publicitarias y el Dossier para inversores.',
+                flows: [
+                    { title: 'Identidad (todas las fases)', text: 'Al entregar 1A/1B Marca en Entregables ya cuenta como Escudo y Eslogan; en Marketing puedes pedir cambios cuando quieras.' },
+                    { title: 'Campañas (Fases II–IV)', text: 'Contratas campaña → paga Finanzas → subes acciones con Drive → revisa CEO → aprueba LEN/LYE.' },
+                    { title: 'Patrocinios', text: 'Registras el patrocinador con justificante → Coordinación valida y entra el dinero (€v).' },
+                    { title: 'Entregables', text: 'Subes tus documentos comerciales desde 📤 Entregables para revisión del CEO.' }
+                ]
+            },
+            OPERACIONES_IA: {
+                title: '📦 Operaciones y Uso Ético de IA',
+                mission: 'Gestionas las compras reales de material, la Hoja de Taller junto al Técnico y la Bitácora de IA.',
+                flows: [
+                    { title: 'Recepción en Taller', text: 'Cuando Finanzas aprueba una compra del Técnico, anotas el coste real (€ de tienda) y confirmas para pasarlo al Taller.' },
+                    { title: 'Hoja de Taller', text: 'Recibes la hoja del Técnico, documentas el montaje real y se la devuelves.' },
+                    { title: 'Bitácora IA', text: 'Validas cada uso de IA del equipo (con enlace Drive) para las entregas 4A/4B.' },
+                    { title: 'Goniómetro y Entregables', text: 'Coordinas mediciones con Técnico (Fase II) y envías tus entregables al CEO.' }
+                ]
+            },
+            AUXILIAR: {
+                title: auxDept ? `🤝 Socio Auxiliar (Paridad con ${auxDept.replace('_', ' ')})` : '🤝 Socio Auxiliar (Apoyo General)',
+                mission: auxDept
+                    ? `Trabajas en paridad operativa con ${auxDept.replace('_', ' ')} y conservas tu voto propio en Asamblea.`
+                    : 'Apoyas al equipo auditando permisos de Google Drive y participas con tu voto propio en la Asamblea.',
+                flows: [
+                    { title: 'Paridad de departamento', text: auxDept ? `Tienes los mismos botones que ${auxDept.replace('_', ' ')} para avanzar tareas.` : 'El CEO puede asignarte a un departamento cuando haga falta refuerzo.' },
+                    { title: 'Permisos Drive', text: 'Comprueba que todos los enlaces del equipo están en «Fomento centros de enseñanza (Lector)».' },
+                    { title: 'Voto independiente', text: 'En ⋯ Más → Trámites y Asamblea tu voto cuenta como 1 socio más.' },
+                    { title: 'Entregables', text: 'Puedes revisar el avance del equipo en 📤 Entregables.' }
+                ]
+            }
+        };
+
+        const phaseOrder = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const activePhaseNum = phaseOrder[phInfo.key] || 1;
+        const effectiveRoleForDocs = (normKey === 'AUXILIAR' && auxDept) ? (auxDept === 'OPERACIONES' ? 'OPERACIONES_IA' : auxDept) : normKey;
+        const roleDefs = defs.filter(d => {
+            const roleMatch = (effectiveRoleForDocs === 'OPERACIONES_IA') ? (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') : (d.role === effectiveRoleForDocs);
+            if (!roleMatch) return false;
+            const dPh = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+            return (phaseOrder[dPh] || 9) <= activePhaseNum;
+        }).sort((a, b) => {
+            const pa = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(a.key) : a.phase] || 9;
+            const pb = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(b.key) : b.phase] || 9;
+            return pa - pb;
+        }).map(d => {
+            const ph = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+            const dlRaw = dSched[d.key]?.deadline || legacyDl[d.key] || d.defaultDate || phSched[ph]?.end || '';
+            return {
+                key: d.key,
+                phase: ph,
+                isCurrent: ph === phInfo.key,
+                name: d.name || d.shortName,
+                subject: d.subject || '',
+                deadline: fmtIso(dlRaw)
+            };
+        });
+
+        const meta = roleMeta[normKey] || roleMeta.CEO;
+        return {
+            title: meta.title,
+            mission: meta.mission,
+            flows: meta.flows,
+            phaseKey: phInfo.key,
+            phaseName: phInfo.name || ('Fase ' + phInfo.key),
+            phaseDeliverables: roleDefs
+        };
     },
 
     printStudentRoleCheatSheetPDF(roleOrAll = null) {

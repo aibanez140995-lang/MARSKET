@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.33) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.34) ---
 
-const APP_VERSION = "2.1.33";
+const APP_VERSION = "2.1.34";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1554,8 +1554,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.33
+// Changelog Oficial de Producción v2.1.34
 const APP_CHANGELOG = [
+    {
+      version: "2.1.34",
+      date: "2026-12-16",
+      title: "Nueva portada Startup HQ, barra superior limpia y Marca unificada",
+      highlights: [
+        { type: "PORTADA STARTUP HQ", text: "Al entrar como alumno verás tu tarjeta de startup (escudo, medallas, Liga e IGE), lo que te toca hacer hoy, el estado de tu equipo y tus herramientas en 1 clic." },
+        { type: "BARRA SUPERIOR LIMPIA", text: "La barra superior del alumnado se simplifica a 1 fila con saldo, IA y un menú único (⚙️) que agrupa Modo Calma, tamaño de texto, tu Chuleta rápida, Novedades y Salir." },
+        { type: "GUÍA = CHULETA", text: "La Guía rápida de cada puesto ahora muestra directamente tu Chuleta de 3 minutos y permite descargarla en PDF A4." },
+        { type: "MARCA Y ESLOGAN", text: "Al entregar 1A o 1B. Marca con tu Google Doc (incluyendo escudo y eslogan dentro), ya cuenta automáticamente para la Carta Oficial, y puedes pedir cambios de eslogan o escudo en cualquier fase." }
+      ]
+    },
     {
       version: "2.1.33",
       date: "2026-12-16",

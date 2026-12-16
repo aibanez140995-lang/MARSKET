@@ -160,19 +160,13 @@ const auth = (function() {
                 const coLogin = state.data?.companies?.[userObj.coId];
                 const auxDept = coLogin?.auxRoleDept;
                 const effLoginRole = (userObj.role === 'AUXILIAR' && auxDept) ? auxDept : userObj.role;
-                if (userObj.role === 'AUXILIAR') {
-                    ui.current = landingByRole[auxDept] || 'dashboard';
-                    if (!auxDept) {
-                        ui.roleDeliverablesScope = 'ALL';
-                    }
-                } else {
-                    ui.current = landingByRole[userObj.role] || 'dashboard';
+                if (userObj.role === 'AUXILIAR' && !auxDept) {
+                    ui.roleDeliverablesScope = 'ALL';
                 }
-                if (ui.current === 'engineering') {
-                    ui.engineeringSubTab = (typeof ui.getDefaultEngineeringSubTab === 'function')
-                        ? ui.getDefaultEngineeringSubTab(coLogin)
-                        : 'tech_workshop';
-                }
+                ui.current = 'home';
+                ui.engineeringSubTab = (typeof ui.getDefaultEngineeringSubTab === 'function')
+                    ? ui.getDefaultEngineeringSubTab(coLogin)
+                    : 'tech_workshop';
                 ui.ordersDeptFilter = (effLoginRole === 'TECNICO') ? 'TECNICO' : 'ALL';
                 ui.currentSubView = null;
             }
@@ -663,6 +657,7 @@ const auth = (function() {
 
             const isCeoNav = (role === 'CEO') || (role === 'AUXILIAR' && auxDept === 'CEO');
             const tabDefs = {
+                'home': { id: 'home', label: '🏠 Inicio' },
                 'dashboard': { id: 'dashboard', label: '🎖️ Sala de Mando', badge: 'badge-dashboard' },
                 'contracts': { id: 'contracts', label: '🚀 Mi Startup y Contratos' },
                 'orders': { id: 'orders', label: '📡 Seguimiento de Órdenes', badge: 'badge-orders' },
@@ -693,7 +688,7 @@ const auth = (function() {
 
             const effNavRole = (role === 'AUXILIAR') ? (auxDept || 'AUXILIAR') : role;
             const primaryTid = rolePrimaryTab[effNavRole] || 'dashboard';
-            const primaryTabIds = [primaryTid, 'role_deliverables', 'contracts'];
+            const primaryTabIds = ['home', primaryTid, 'role_deliverables', 'contracts'];
 
             const primaryHtml = primaryTabIds.map(tid => {
                 const t = tabDefs[tid];
