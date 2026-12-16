@@ -1,6 +1,6 @@
 <?php
 // api/gamification.php
-// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 40 Medallas de MARS-KET OS (v2.0.120)
+// Motor de Gamificación, Liga IGE, Índice Brent, Verificación Científica y 45 Medallas de MARS-KET OS (v2.1.36)
 
 declare(strict_types=1);
 
@@ -92,15 +92,20 @@ function getAchievementCatalogServer(): array {
         'TEC_01' => ['name' => 'Cero Peso Muerto', 'desc' => 'Registrar un lanzamiento validado con desviación estequiométrica <= ±10 % (NaHCO3, ml de ácido y % concentración).', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'TEC_02' => ['name' => 'Cazador de Chollos B2B', 'desc' => 'Comprar material excedente en el Mercado Secundario a un precio inferior al del catálogo oficial.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'TEC_03' => ['name' => 'Laboratorio Secreto', 'desc' => 'Desbloquear y homologar un componente exclusivo de I+D aprobado por Coordinación.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'TEC_04' => ['name' => 'Plano Maestro', 'desc' => 'Aprobar el Informe Técnico Preliminar con nota >= 7,5 sin devoluciones y obtener la Licencia de Lanzamiento AESA aprobada.', 'dept' => 'TEC', 'roleBonusDept' => 'TEC', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'FIN_01' => ['name' => 'Tiburón del Brent y Ofertas', 'desc' => 'Aprobar una compra ahorrando respecto al máximo histórico del Brent (≥ 10 % en modo ±15 % o ≥ 15 % en modo completo).', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'brent'],
         'FIN_02' => ['name' => 'Dividendo Estelar', 'desc' => 'Repartir dividendos en €v al cierre de fase estando en el Top 3 de la Liga.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => true, 'stealable' => false, 'requiresFeature' => 'league'],
+        'FIN_03' => ['name' => 'Cuentas Claras', 'desc' => 'Aprobar 2 entregables seguidos de Economía con nota >= 7,5 sin haber pasado por devolución ni subsanación.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'FIN_04' => ['name' => 'Reserva Estratégica', 'desc' => 'Alcanzar Fase III o superior con al menos 2 vuelos verificados y un colchón de liquidez >= 1.200 €v.', 'dept' => 'FIN', 'roleBonusDept' => 'FIN', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'OPS_01' => ['name' => 'Francotirador Trigonométrico', 'desc' => 'Lograr una desviación < 5 % entre las dos mediciones angulares (h1 y h2) con validación docente.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
-        'OPS_02' => ['name' => 'Cadena de Montaje', 'desc' => 'Completar 5 órdenes seguidas aprobadas y ensambladas en taller sin cuellos de botella ni rechazos.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'OPS_02' => ['name' => 'Cadena de Montaje', 'desc' => 'Completar 5 órdenes seguidas aprobadas y ensambladas en taller sin cuellos de botella ni rechazos.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, stealable => false, 'requiresFeature' => null],
         'OPS_03' => ['name' => '¿Eres humano o IA?', 'desc' => 'Registrar 7 usos válidos en la Bitácora IA por un mismo rol en una fase, o alcanzar 15 en todo el equipo.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'OPS_04' => ['name' => 'Diario de Hangar', 'desc' => 'Registrar al menos 3 entradas de montaje en la Hoja de Taller (DOC_10) y completar al menos 1 vuelo verificado.', 'dept' => 'OPS', 'roleBonusDept' => 'OPS', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'MKT_01' => ['name' => 'Ronda de Financiación', 'desc' => 'Captar y validar en la app un patrocinio oficial de nivel PLATA u ORO.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'MKT_02' => ['name' => 'Impacto Supernova', 'desc' => 'Adquirir una campaña publicitaria y publicar una de sus acciones en el periódico digital Órbita.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'MKT_03' => ['name' => 'Imán de Inversores', 'desc' => 'Situarse entre las 3 startups más votadas en la quiniela «Favorito del Público» durante el Roadshow Final.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => 'quiniela'],
         'MKT_04' => ['name' => 'Portada en Órbita.', 'desc' => 'Conseguir la primera noticia publicada de la startup en el periódico digital Órbita.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
+        'MKT_05' => ['name' => 'Identidad Estelar', 'desc' => 'Entregar la Identidad de Marca de diciembre y contar con logotipo y eslogan oficiales asignados por Coordinación.', 'dept' => 'MKT', 'roleBonusDept' => 'MKT', 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'GLB_01' => ['name' => 'Primer Encendido', 'desc' => 'Validar el primer lanzamiento de prueba con vídeo adjunto en Fase II.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'GLB_02' => ['name' => 'Salto de Troposfera (10 m)', 'desc' => 'Alcanzar una altura verificada igual o superior a 10.000 mm.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'GLB_03' => ['name' => 'Vuelo Estratosférico (20 m)', 'desc' => 'Alcanzar una altura verificada igual o superior a 20.000 mm.', 'dept' => 'GLB', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
@@ -1298,6 +1303,119 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         }
     }
 
+    // 7c. Medallas de rol retroactivas (MKT_05, TEC_04, OPS_04, FIN_03, FIN_04)
+    $phaseOrderMap = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5];
+    $curPhaseOrd = $phaseOrderMap[$curPhase] ?? 1;
+    $verifiedFlightsTotal = 0;
+    foreach ($flights as $ftTot) {
+        if (is_array($ftTot) && !empty($ftTot['verified'])) {
+            $verifiedFlightsTotal++;
+        }
+    }
+
+    // MKT_05: Identidad Estelar (entrega 1A. Marca de diciembre + logo y eslogan oficiales asignados)
+    if (isset($active['MKT_05']) && !isset($co['achievements']['MKT_05'])) {
+        $brandDecDv = $co['deliverables']['brandIdentity_dec'] ?? null;
+        $hasBrandDecDelivered = is_array($brandDecDv)
+            && !empty($brandDecDv['driveUrl'])
+            && isValidDriveUrlServer((string)$brandDecDv['driveUrl'])
+            && (($brandDecDv['status'] ?? '') === 'DELIVERED_TO_TEACHER');
+        $hasOfficialLogo = trim((string)($co['logo'] ?? '')) !== '';
+        $hasOfficialSlogan = trim((string)($co['slogan'] ?? '')) !== '';
+        $brandAppStatus = strtoupper(trim((string)($co['brandApproval']['status'] ?? '')));
+        if ($hasBrandDecDelivered && $hasOfficialLogo && $hasOfficialSlogan && $brandAppStatus !== 'RECHAZADO') {
+            $tryGrant('MKT_05', $curPhase);
+        }
+    }
+
+    // TEC_04: Plano Maestro (Informe Técnico Preliminar >= 7,5 sin devoluciones + Licencia AESA aprobada)
+    if (isset($active['TEC_04']) && !isset($co['achievements']['TEC_04'])) {
+        $prelimDv = $co['deliverables']['preliminaryReport'] ?? null;
+        $prelimScore = $co['grades']['FYQ']['scores']['c1'] ?? null;
+        $prelimClean = is_array($prelimDv)
+            && !empty($prelimDv['driveUrl'])
+            && isValidDriveUrlServer((string)$prelimDv['driveUrl'])
+            && ((int)($prelimDv['returnCount'] ?? 0) === 0 && empty($prelimDv['returnByTeacher']));
+        $aesaSt = strtoupper(trim((string)($co['launchLicense']['status'] ?? '')));
+        if ($prelimClean
+            && $prelimScore !== null
+            && $prelimScore !== ''
+            && is_numeric($prelimScore)
+            && (float)$prelimScore >= 7.5
+            && in_array($aesaSt, ['APROBADA', 'APROBADO'], true)
+        ) {
+            $tryGrant('TEC_04', $curPhase, ['prelimScore' => (float)$prelimScore]);
+        }
+    }
+
+    // OPS_04: Diario de Hangar (>= 3 entradas en Hoja de Taller DOC_10 + >= 1 vuelo verificado)
+    if (isset($active['OPS_04']) && !isset($co['achievements']['OPS_04'])) {
+        $hojaDvOps = $co['deliverables']['hoja_taller_fyq'] ?? null;
+        $hojaHistCountOps = is_array($hojaDvOps['history'] ?? null) ? count($hojaDvOps['history']) : 0;
+        if ($hojaHistCountOps >= 3 && $verifiedFlightsTotal >= 1) {
+            $tryGrant('OPS_04', $curPhase, [
+                'workshopEntries' => $hojaHistCountOps,
+                'verifiedFlights' => $verifiedFlightsTotal
+            ]);
+        }
+    }
+
+    // FIN_03: Cuentas Claras (2 entregables seguidos de Economía >= 7,5 sin devoluciones)
+    if (isset($active['FIN_03']) && !isset($co['achievements']['FIN_03'])) {
+        $ecoSeq = ['budgetInitial' => 'c2', 'budgetPostProto' => 'c4', 'balanceSheet' => 'c3', 'incomeStatement' => 'c5'];
+        $ecoScores = is_array($co['grades']['ECO']['scores'] ?? null) ? $co['grades']['ECO']['scores'] : [];
+        $ecoStreak = 0;
+        $ecoMaxStreak = 0;
+        foreach ($ecoSeq as $ecoDk => $ecoCrit) {
+            $ecoDv = $co['deliverables'][$ecoDk] ?? null;
+            if (!is_array($ecoDv) || empty($ecoDv['driveUrl']) || !isValidDriveUrlServer((string)$ecoDv['driveUrl'])) {
+                continue;
+            }
+            $ecoSc = $ecoScores[$ecoCrit] ?? null;
+            if ($ecoSc === null || $ecoSc === '' || !is_numeric($ecoSc)) {
+                continue;
+            }
+            $ecoClean = ((int)($ecoDv['returnCount'] ?? 0) === 0 && empty($ecoDv['returnByTeacher']));
+            if ($ecoClean && (float)$ecoSc >= 7.5) {
+                $ecoStreak++;
+                if ($ecoStreak > $ecoMaxStreak) $ecoMaxStreak = $ecoStreak;
+            } else {
+                $ecoStreak = 0;
+            }
+        }
+        if ($ecoMaxStreak >= 2) {
+            $tryGrant('FIN_03', $curPhase, ['cleanEcoStreak' => $ecoMaxStreak]);
+        }
+    }
+
+    // FIN_04: Reserva Estratégica (Fase III+ con >= 2 vuelos verificados y liquidez >= 1.200 €v)
+    if (isset($active['FIN_04']) && !isset($co['achievements']['FIN_04']) && $curPhaseOrd >= 3 && $verifiedFlightsTotal >= 2) {
+        if (function_exists('recalculateCompanyBalanceServer')) {
+            $coBalance = recalculateCompanyBalanceServer($co);
+        } else {
+            $initBal = (isset($co['initialBalance']) && is_numeric($co['initialBalance'])) ? (float)$co['initialBalance'] : 2400.0;
+            $delTxSet = array_flip(array_map('strval', is_array($co['deletedLedgerTxIds'] ?? null) ? $co['deletedLedgerTxIds'] : []));
+            $seenTxIds = [];
+            $deltaSum = 0.0;
+            foreach ((is_array($co['ledger'] ?? null) ? $co['ledger'] : []) as $txRow) {
+                if (!is_array($txRow)) continue;
+                $txId = (string)($txRow['id'] ?? $txRow['tx_id'] ?? '');
+                if ($txId !== '') {
+                    if (isset($delTxSet[$txId]) || isset($seenTxIds[$txId])) continue;
+                    $seenTxIds[$txId] = true;
+                }
+                $deltaSum += (float)($txRow['delta'] ?? 0);
+            }
+            $coBalance = round($initBal + $deltaSum, 2);
+        }
+        if ($coBalance >= 1200.0) {
+            $tryGrant('FIN_04', $curPhase, [
+                'balanceEurV' => round($coBalance, 2),
+                'verifiedFlights' => $verifiedFlightsTotal
+            ]);
+        }
+    }
+
     // 8. Sinergia Departamental GLB_11 (los 5 departamentos con >= 1 medalla individual)
     if (isset($active['GLB_11']) && !isset($co['achievements']['GLB_11'])) {
         $deptsHit = [];
@@ -1311,8 +1429,6 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     }
 
     // 9. Puntualidad Suiza CEO_01 (repetible por fase II/III/IV) y Línea de Vida GLB_10
-    $phaseOrderMap = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5];
-    $curPhaseOrd = $phaseOrderMap[$curPhase] ?? 1;
     $phaseDocsMap = getDeliverablesPhaseMapServer($state);
     $nonRevokedSanctions = 0;
     $revSancIds = array_flip(is_array($co['revokedSanctionIds'] ?? null) ? array_map('strval', $co['revokedSanctionIds']) : []);

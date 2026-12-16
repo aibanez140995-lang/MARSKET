@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgTEC4" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="cyanTEC4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgTEC4)" stroke="url(#cyanTEC4)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#06b6d4" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#cbd5e1" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Plano azul técnico -->
+  <rect x="136" y="152" width="240" height="208" rx="14" fill="#082f49" stroke="#67e8f9" stroke-width="7"/>
+  <line x1="136" y1="204" x2="376" y2="204" stroke="#06b6d4" stroke-width="2" opacity="0.45"/>
+  <line x1="136" y1="256" x2="376" y2="256" stroke="#06b6d4" stroke-width="2" opacity="0.45"/>
+  <line x1="136" y1="308" x2="376" y2="308" stroke="#06b6d4" stroke-width="2" opacity="0.45"/>
+  <line x1="256" y1="152" x2="256" y2="360" stroke="#06b6d4" stroke-width="2" opacity="0.45"/>
+
+  <!-- Silueta de cohete en el plano -->
+  <path d="M256 174 C278 202 284 242 284 294 H228 C228 242 234 202 256 174 Z" fill="#0b1220" stroke="#cffafe" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="228,266 198,308 228,294" fill="url(#cyanTEC4)"/>
+  <polygon points="284,266 314,308 284,294" fill="url(#cyanTEC4)"/>
+  <circle cx="256" cy="236" r="10" fill="#67e8f9"/>
+
+  <!-- Sello de autorización AESA -->
+  <circle cx="338" cy="316" r="34" fill="#0b1220" stroke="#fbbf24" stroke-width="6"/>
+  <polyline points="322,316 333,327 355,303" stroke="#67e8f9" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

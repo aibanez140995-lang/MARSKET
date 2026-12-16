@@ -40,6 +40,8 @@ const filesToUpload = [
     'assets/medals/EXC_05.webp',
     'assets/medals/FIN_01.svg',
     'assets/medals/FIN_02.svg',
+    'assets/medals/FIN_03.svg',
+    'assets/medals/FIN_04.svg',
     'assets/medals/GLB_01.svg',
     'assets/medals/GLB_02.svg',
     'assets/medals/GLB_03.svg',
@@ -57,9 +59,11 @@ const filesToUpload = [
     'assets/medals/MKT_02.svg',
     'assets/medals/MKT_03.svg',
     'assets/medals/MKT_04.svg',
+    'assets/medals/MKT_05.svg',
     'assets/medals/OPS_01.svg',
     'assets/medals/OPS_02.svg',
     'assets/medals/OPS_03.svg',
+    'assets/medals/OPS_04.svg',
     'assets/medals/SEC_01.webp',
     'assets/medals/SEC_02.webp',
     'assets/medals/SEC_03.webp',
@@ -70,6 +74,7 @@ const filesToUpload = [
     'assets/medals/TEC_01.svg',
     'assets/medals/TEC_02.svg',
     'assets/medals/TEC_03.svg',
+    'assets/medals/TEC_04.svg',
 
     // API & Data
     'api/db.php',

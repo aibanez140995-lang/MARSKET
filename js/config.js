@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.35) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.36) ---
 
-const APP_VERSION = "2.1.35";
+const APP_VERSION = "2.1.36";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -33,7 +33,7 @@ const DEFAULT_LEAGUE_WEIGHTS = Object.freeze({
 });
 
 const ACHIEVEMENTS_DEF = Object.freeze([
-    // 1. Medallas por Rol (16 logros — 4 CEO, 3 TEC, 2 FIN, 3 OPS, 4 MKT; descripciones exactas servidas por backend al desbloquear)
+    // 1. Medallas por Rol (21 logros — 4 CEO, 4 TEC, 4 FIN, 4 OPS, 5 MKT; descripciones exactas servidas por backend al desbloquear)
     { code: 'CEO_01', dept: 'CEO', roleBonusDept: 'CEO', category: 'ROL', name: 'Puntualidad Suiza', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'El reloj del control de misión nunca espera; algunos siempre llegan antes del silencio.', icon: 'assets/medals/CEO_01.svg', repeatable: true, stealable: false, requiresFeature: null },
     { code: 'CEO_02', dept: 'CEO', roleBonusDept: 'CEO', category: 'ROL', name: 'Desbloqueo Ejecutivo (HR)', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Cuando una pieza invisible chirría dentro de la cabina, solo quien sabe escuchar evita que se pare el motor.', icon: 'assets/medals/CEO_02.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'CEO_03', dept: 'CEO', roleBonusDept: 'CEO', category: 'ROL', name: 'Sello de Calidad', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'El mejor filtro no está al final del viaje, sino en la puerta de salida.', icon: 'assets/medals/CEO_03.svg', repeatable: false, stealable: false, requiresFeature: null },
@@ -41,15 +41,20 @@ const ACHIEVEMENTS_DEF = Object.freeze([
     { code: 'TEC_01', dept: 'TEC', roleBonusDept: 'TEC', category: 'ROL', name: 'Cero Peso Muerto', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'En órbita, cada gramo que no empuja estorba.', icon: 'assets/medals/TEC_01.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'TEC_02', dept: 'TEC', roleBonusDept: 'TEC', category: 'ROL', name: 'Cazador de Chollos B2B', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Lo que sobra en otro hangar puede ser el corazón de tu nave.', icon: 'assets/medals/TEC_02.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'TEC_03', dept: 'TEC', roleBonusDept: 'TEC', category: 'ROL', name: 'Laboratorio Secreto', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Los mejores ingenieros miran más allá de la lista oficial.', icon: 'assets/medals/TEC_03.svg', repeatable: false, stealable: false, requiresFeature: null },
+    { code: 'TEC_04', dept: 'TEC', roleBonusDept: 'TEC', category: 'ROL', name: 'Plano Maestro', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Antes de pedir permiso para cruzar el cielo, el boceto de la nave debe brillar sin tachones.', icon: 'assets/medals/TEC_04.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'FIN_01', dept: 'FIN', roleBonusDept: 'FIN', category: 'ROL', name: 'Tiburón del Brent y Ofertas', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Las mareas suben y bajan; el estratega espera a que baje el agua antes de zarpar.', icon: 'assets/medals/FIN_01.svg', repeatable: false, stealable: false, requiresFeature: 'brent' },
     { code: 'FIN_02', dept: 'FIN', roleBonusDept: 'FIN', category: 'ROL', name: 'Dividendo Estelar', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'A veces, mirar desde lo alto hace llover combustible en la caja.', icon: 'assets/medals/FIN_02.svg', repeatable: true, stealable: false, requiresFeature: 'league' },
+    { code: 'FIN_03', dept: 'FIN', roleBonusDept: 'FIN', category: 'ROL', name: 'Cuentas Claras', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Dos travesías seguidas con la brújula contable sin manchas ni correcciones demuestran quién manda en la caja.', icon: 'assets/medals/FIN_03.svg', repeatable: false, stealable: false, requiresFeature: null },
+    { code: 'FIN_04', dept: 'FIN', roleBonusDept: 'FIN', category: 'ROL', name: 'Reserva Estratégica', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Quien guarda oxígeno de sobra tras cruzar la tormenta puede mirar al siguiente tramo sin vértigo.', icon: 'assets/medals/FIN_04.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'OPS_01', dept: 'OPS', roleBonusDept: 'OPS', category: 'ROL', name: 'Francotirador Trigonométrico', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Dos ojos bien calibrados ven la misma estrella desde esquinas distintas.', icon: 'assets/medals/OPS_01.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'OPS_02', dept: 'OPS', roleBonusDept: 'OPS', category: 'ROL', name: 'Cadena de Montaje', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Del muelle al taller sin polvo en las estanterías: el ritmo es media victoria.', icon: 'assets/medals/OPS_02.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'OPS_03', dept: 'OPS', roleBonusDept: 'OPS', category: 'ROL', name: '¿Eres humano o IA?', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Una máquina responde rápido, pero solo una mente crítica sabe si dice la verdad.', icon: 'assets/medals/OPS_03.svg', repeatable: false, stealable: false, requiresFeature: null },
+    { code: 'OPS_04', dept: 'OPS', roleBonusDept: 'OPS', category: 'ROL', name: 'Diario de Hangar', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Cada ajuste que pasa de mano en mano entre planos y tornillos prepara el despegue perfecto.', icon: 'assets/medals/OPS_04.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'MKT_01', dept: 'MKT', roleBonusDept: 'MKT', category: 'ROL', name: 'Ronda de Financiación', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Un buen relato convence a terceros de apostar por tu bandera.', icon: 'assets/medals/MKT_01.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'MKT_02', dept: 'MKT', roleBonusDept: 'MKT', category: 'ROL', name: 'Impacto Supernova', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'No basta con encender una chispa: hay que hacer que se vea desde otra galaxia.', icon: 'assets/medals/MKT_02.svg', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'MKT_03', dept: 'MKT', roleBonusDept: 'MKT', category: 'ROL', name: 'Imán de Inversores', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Antes del último despegue, las gradas ya tienen a su favorito.', icon: 'assets/medals/MKT_03.svg', repeatable: false, stealable: false, requiresFeature: 'quiniela' },
     { code: 'MKT_04', dept: 'MKT', roleBonusDept: 'MKT', category: 'ROL', name: 'Portada en Órbita.', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Quien sabe contar su historia acaba impreso en tinta negra.', icon: 'assets/medals/MKT_04.svg', repeatable: false, stealable: false, requiresFeature: null },
+    { code: 'MKT_05', dept: 'MKT', roleBonusDept: 'MKT', category: 'ROL', name: 'Identidad Estelar', desc: 'Logro de departamento desbloqueable en el simulador.', hint: 'Primero se lanza el lema al cosmos; luego, la Agencia estampa el escudo definitivo en el fuselaje.', icon: 'assets/medals/MKT_05.svg', repeatable: false, stealable: false, requiresFeature: null },
 
     // 2. Logros Globales de Ecosistema y Fases (13 logros de equipo)
     { code: 'GLB_01', dept: 'GLB', roleBonusDept: null, category: 'GLOBAL', name: 'Primer Encendido', desc: 'Logro global desbloqueable durante la misión.', hint: 'La teoría pesa cero hasta que despega del suelo por primera vez.', icon: 'assets/medals/GLB_01.svg', repeatable: false, stealable: false, requiresFeature: null },
@@ -1572,8 +1577,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.35
+// Changelog Oficial de Producción v2.1.36
 const APP_CHANGELOG = [
+    {
+      version: "2.1.36",
+      date: "2026-12-16",
+      title: "5 nuevas medallas departamentales con efecto retroactivo",
+      highlights: [
+        { type: "FINANZAS", text: "Se añaden dos nuevos logros en la Vitrina de Medallas: «Cuentas Claras» (dos entregas seguidas de Economía sin devoluciones y con buena nota) y «Reserva Estratégica» (mantener un buen colchón de liquidez en fases avanzadas)." },
+        { type: "TÉCNICO Y OPERACIONES", text: "Llegan «Plano Maestro» (para Técnico, al combinar un gran Informe Preliminar con la Licencia AESA aprobada) y «Diario de Hangar» (para Operaciones, al registrar el montaje en la Hoja de Taller junto con vuelos verificados)." },
+        { type: "MARKETING", text: "Nueva medalla «Identidad Estelar» para reconocer a los equipos que entregan su identidad de marca de diciembre y ya lucen logotipo y eslogan oficiales." },
+        { type: "EFECTO RETROACTIVO", text: "Si tu startup ya cumplía los requisitos de cualquiera de estas 5 medallas, se desbloquearán automáticamente." }
+      ]
+    },
     {
       version: "2.1.35",
       date: "2026-12-16",

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgMKT5" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="pinkMKT5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#9d174d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#bgMKT5)" stroke="url(#pinkMKT5)" stroke-width="14"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#ec4899" stroke-width="3" stroke-dasharray="10 7" opacity="0.85"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fde047" stroke-width="1.5" opacity="0.35"/>
+
+  <!-- Escudo oficial de identidad estelar -->
+  <path d="M256 134 L348 168 V248 C348 308 306 352 256 376 C206 352 164 308 164 248 V168 Z" fill="#0b1220" stroke="#e2e8f0" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M256 156 L326 182 V246 C326 294 294 330 256 350 C218 330 186 294 186 246 V182 Z" fill="url(#pinkMKT5)" opacity="0.28"/>
+
+  <!-- Estrella central -->
+  <polygon points="256,184 272,222 314,225 282,252 292,292 256,270 220,292 230,252 198,225 240,222" fill="#fde047" stroke="#f472b6" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Cinta de eslogan / tagline -->
+  <rect x="136" y="294" width="240" height="40" rx="10" fill="url(#pinkMKT5)" stroke="#fdf2f8" stroke-width="4"/>
+  <line x1="176" y1="314" x2="336" y2="314" stroke="#fdf2f8" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.35
+// Versión: v2.1.36
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -6118,14 +6118,8 @@ try {
                                         $lDel['status'] = 'SUBMITTED_TO_CEO';
                                     }
                                     if ($dKey === 'hoja_taller_fyq') {
-                                        $hMerged = [];
-                                        foreach ((is_array($sDel['history'] ?? null) ? $sDel['history'] : []) as $hEv) {
-                                            if (is_array($hEv) && !empty($hEv['id'])) $hMerged[(string)$hEv['id']] = $hEv;
-                                        }
-                                        foreach ((is_array($lDel['history'] ?? null) ? $lDel['history'] : []) as $hEv) {
-                                            if (is_array($hEv) && !empty($hEv['id'])) $hMerged[(string)$hEv['id']] = $hEv;
-                                        }
-                                        $lDel['history'] = array_values($hMerged);
+                                        // Historial de Hoja de Taller es de solo lectura en POST /api/state (se genera exclusivamente en servidor)
+                                        $lDel['history'] = ($sDel && is_array($sDel['history'] ?? null)) ? $sDel['history'] : [];
                                     }
                                     $cleanDelivsStu[$dKey] = $lDel;
                                 }
@@ -10733,15 +10727,15 @@ try {
                 if ($rawKey === 'hoja_taller_fyq') {
                     $returnReasonId = $inner['returnReasonId'] ?? null;
                     $returnReason = $inner['returnReason'] ?? null;
-                    if (is_array($inner['history'] ?? null)) {
-                        $histById = [];
-                        foreach ($existingHistory as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        foreach ($inner['history'] as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        $existingHistory = array_values($histById);
+                    $prevUrlClean = trim((string)($existingDoc['driveUrl'] ?? ''));
+                    if ($status !== $existingStUpper || $driveUrl !== $prevUrlClean || empty($existingHistory)) {
+                        $existingHistory[] = [
+                            'id' => 'hoja_' . $now . '_' . count($existingHistory),
+                            'by' => $isAdminOverride ? 'ADMIN' : $effectiveRole,
+                            'status' => $status,
+                            'driveUrl' => $driveUrl,
+                            'at' => $now
+                        ];
                     }
                     if (!empty($inner['lastWorkshopCheckAt'])) {
                         $lastWorkshopCheckAt = (string)$inner['lastWorkshopCheckAt'];
@@ -10855,15 +10849,16 @@ try {
                         $brandDocUrl = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
                         syncBrandApprovalFromDeliverableServer($co, (string)$cid, $rawKey, $brandDocUrl, 'PENDIENTE', $now);
                     }
-                    if ($rawKey === 'hoja_taller_fyq' && is_array($inner['history'] ?? null)) {
-                        $histById = [];
-                        foreach ((is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : []) as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        foreach ($inner['history'] as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        $currentDoc['history'] = array_values($histById);
+                    if ($rawKey === 'hoja_taller_fyq') {
+                        $curHistApprove = is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : [];
+                        $curHistApprove[] = [
+                            'id' => 'hoja_' . $now . '_' . count($curHistApprove),
+                            'by' => 'CEO',
+                            'status' => 'DELIVERED_TO_TEACHER',
+                            'driveUrl' => (string)($currentDoc['driveUrl'] ?? ''),
+                            'at' => $now
+                        ];
+                        $currentDoc['history'] = $curHistApprove;
                     }
                 } elseif ($subAction === 'RESUBMIT_TO_TEACHER') {
                     $newUrl = trim((string)($inner['driveUrl'] ?? ''));
@@ -10892,15 +10887,16 @@ try {
                         $brandDocUrlResub = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
                         syncBrandApprovalFromDeliverableServer($co, (string)$cid, $rawKey, $brandDocUrlResub, 'PENDIENTE', $now);
                     }
-                    if ($rawKey === 'hoja_taller_fyq' && is_array($inner['history'] ?? null)) {
-                        $histById = [];
-                        foreach ((is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : []) as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        foreach ($inner['history'] as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        $currentDoc['history'] = array_values($histById);
+                    if ($rawKey === 'hoja_taller_fyq') {
+                        $curHistResub = is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : [];
+                        $curHistResub[] = [
+                            'id' => 'hoja_' . $now . '_' . count($curHistResub),
+                            'by' => 'CEO',
+                            'status' => 'DELIVERED_TO_TEACHER',
+                            'driveUrl' => (string)($currentDoc['driveUrl'] ?? ''),
+                            'at' => $now
+                        ];
+                        $currentDoc['history'] = $curHistResub;
                     }
                 } elseif ($subAction === 'RETURN') {
                     $reasonId = trim((string)($inner['reasonId'] ?? ''));
@@ -10940,15 +10936,16 @@ try {
                         }
                         $currentDoc['updatedAt'] = $monoIso;
                     }
-                    if ($rawKey === 'hoja_taller_fyq' && is_array($inner['history'] ?? null)) {
-                        $histById = [];
-                        foreach ((is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : []) as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        foreach ($inner['history'] as $ev) {
-                            if (is_array($ev) && !empty($ev['id'])) $histById[(string)$ev['id']] = $ev;
-                        }
-                        $currentDoc['history'] = array_values($histById);
+                    if ($rawKey === 'hoja_taller_fyq') {
+                        $curHistRet = is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : [];
+                        $curHistRet[] = [
+                            'id' => 'hoja_' . $now . '_' . count($curHistRet),
+                            'by' => 'CEO',
+                            'status' => 'CEO_REVISION',
+                            'driveUrl' => (string)($currentDoc['driveUrl'] ?? ''),
+                            'at' => $now
+                        ];
+                        $currentDoc['history'] = $curHistRet;
                     }
                 } else {
                     rollbackQuietly($pdo);

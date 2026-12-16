@@ -138,7 +138,7 @@ test('v2.1.32 — Vitrina de medallas bloqueadas muestra pista en clave sin reve
     vm.runInContext(code, context);
     const { ACHIEVEMENTS_DEF, ui } = context.__res;
 
-    assert.equal(ACHIEVEMENTS_DEF.length, 40);
+    assert.equal(ACHIEVEMENTS_DEF.length, 45);
     ACHIEVEMENTS_DEF.forEach(def => {
         assert.equal(typeof def.hint, 'string', `${def.code} debe tener hint string`);
         assert.ok(def.hint.trim().length >= 10, `${def.code} debe tener hint útil`);
