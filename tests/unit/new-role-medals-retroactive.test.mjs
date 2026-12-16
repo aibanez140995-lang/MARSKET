@@ -106,3 +106,20 @@ test('v2.1.36 [Seguridad OPS_04]: hoja_taller_fyq.history es de solo lectura en 
     assert.equal(apiIdx.includes("foreach ((is_array(\$lDel['history']"), false, 'POST /api/state no debe fusionar history del cliente');
     assert.equal(apiIdx.includes("is_array(\$inner['history']"), false, 'SUBMIT/CEO_REVIEW no deben aceptar inner.history del cliente');
 });
+
+test('Hotfix PHP: api/*.php no contiene claves de array sin comillas (causa de HTTP 500 en PHP 8)', () => {
+    const phpFiles = ['api/gamification.php', 'api/index.php', 'api/db.php', 'api/contracts.php'].filter(f => fs.existsSync(f));
+    const offenders = [];
+    for (const f of phpFiles) {
+        const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+        lines.forEach((line, idx) => {
+            if (/^\s*\/\//.test(line) || /^\s*\*/.test(line)) return;
+            if (/\bfn\s*\(/.test(line)) return;
+            const m = line.match(/(?:^|[,\[(\s])([a-zA-Z_][a-zA-Z0-9_]*)\s*=>/);
+            if (m && !m[1].startsWith('CURLOPT_')) {
+                offenders.push(`${f}:${idx + 1} (${m[1]} =>)`);
+            }
+        });
+    }
+    assert.deepEqual(offenders, [], `Claves PHP sin comillas detectadas: ${offenders.join(', ')}`);
+});
