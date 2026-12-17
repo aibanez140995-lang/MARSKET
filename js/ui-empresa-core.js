@@ -5082,7 +5082,7 @@ Object.assign(ui, {
                 const activeCamps = (co?.marketingCampaigns || []).filter(c => c && c.status === 'ACTIVO').length;
                 return [
                     { id: 'brand', icon: '🏷️', title: 'Identidad (Escudo y Eslogan)', desc: 'Cambios de eslogan o escudo en Fases I–IV', badge: brandBadge, action: "ui.mktSubTab='brand'; ui.navigate('brand')" },
-                    { id: 'campaigns', icon: '📢', title: 'Campañas y Anuncios', desc: 'Packs de difusión y acciones de Lengua', badge: `${activeCamps} activas`, action: "ui.mktSubTab='campaigns'; ui.navigate('brand')" }
+                    { id: 'campaigns', icon: '📢', title: 'Campañas y Anuncios', desc: 'Packs de difusión y acciones de Lengua', badge: `${activeCamps} activas`, action: "ui.navigate('campaigns')" }
                 ];
             },
             OPERACIONES_IA: () => {
@@ -5090,7 +5090,7 @@ Object.assign(ui, {
                 const pendingAi = (co?.aiPrompts || []).filter(p => p && p.status === 'PENDIENTE_VALIDACION').length;
                 return [
                     { id: 'cart', icon: '📦', title: 'Taller y Recepción', desc: 'Registra compras reales y Hoja de Taller', badge: approvedOrders > 0 ? `${approvedOrders} por recibir` : 'Al día', action: "ui.opsSubTab='cart'; ui.navigate('cart')" },
-                    { id: 'ailog', icon: '🤖', title: 'Bitácora IA', desc: 'Revisa fichas de uso de IA del equipo', badge: pendingAi > 0 ? `${pendingAi} nuevas` : 'Al día', action: "ui.opsSubTab='ailog'; ui.navigate('cart')" }
+                    { id: 'ailog', icon: '🤖', title: 'Bitácora IA', desc: 'Revisa fichas de uso de IA del equipo', badge: pendingAi > 0 ? `${pendingAi} nuevas` : 'Al día', action: "ui.navigate('ailog')" }
                 ];
             }
         };

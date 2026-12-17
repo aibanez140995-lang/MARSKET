@@ -702,13 +702,12 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <p class="text-slate-200 italic mb-1 break-words"><strong class="text-mars-cyan">Campaña:</strong> "${this.escapeHTML(campTitle)}"</p>
+                            ${camp.requestReason ? `<p class="text-xs text-slate-200 bg-slate-950/70 border border-slate-800 px-2.5 py-2 rounded mb-2 break-words"><strong class="text-mars-cyan uppercase">Motivo MKT:</strong> ${this.escapeHTML(camp.requestReason)}</p>` : ''}
                             ${(cst === 'DENEGADO' || cst === 'RECHAZADO') && camp.rejectReason ? `<p class="text-red-300 font-sans text-xs bg-red-950/30 border border-mars-magenta/40 p-2 rounded my-1.5"><strong>Motivo Finanzas:</strong> ${this.escapeHTML(camp.rejectReason)}</p>` : ''}
-                            <div class="hidden sm:block mb-2">
-                                ${(() => { const safeCampUrl = (camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl)) ? this.sanitizeDriveUrl(camp.driveUrl) : ''; return safeCampUrl
-                                    ? `<a href="${safeCampUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                                    : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`; })()}
-                            </div>
-                            <button type="button" onclick="ui.inspectMktCampDrawer('${this.escapeJsArg(camp.id)}')" class="sm:hidden w-full min-h-[44px] mb-2 bg-slate-950 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3">[ 🔍 VER JUSTIFICACIÓN ROI ]</button>
+                            ${(() => { const safeCampUrl = (camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl) && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(camp.driveUrl) : ''; return safeCampUrl
+                                ? `<div class="hidden sm:block mb-2"><a href="${safeCampUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a></div>
+                                   <button type="button" onclick="ui.inspectMktCampDrawer('${this.escapeJsArg(camp.id)}')" class="sm:hidden w-full min-h-[44px] mb-2 bg-slate-950 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3">[ 🔍 VER JUSTIFICACIÓN ]</button>`
+                                : ''; })()}
                             ${(isFinanzas && cst === 'PENDIENTE_FINANZAS') ? `
                             <div class="flex flex-col sm:flex-row gap-2 mt-3 pt-2 border-t border-slate-800">
                                 ${(this.isCompanyBankrupt && this.isCompanyBankrupt(co))
@@ -1219,12 +1218,14 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         const camp = (co?.marketingCampaigns || []).find(c => String(c.id) === String(campId));
         if (!camp || camp.status !== 'PENDIENTE_FINANZAS') return;
-        const reasons = [
-            "Saldo insuficiente o reservado para materiales críticos de I+D",
-            "El paquete supera el límite recomendable para esta fase",
-            "El Brief Creativo y Justificación ROI requiere revisión",
-            "Conviene esperar a ingresar contrato comercial o patrocinio"
-        ];
+        const reasons = (typeof MKT_PACK_REJECT_REASONS_DEF !== 'undefined' && Array.isArray(MKT_PACK_REJECT_REASONS_DEF))
+            ? MKT_PACK_REJECT_REASONS_DEF
+            : [
+                "Saldo insuficiente o reservado para materiales críticos de I+D",
+                "El paquete supera el límite recomendable para esta fase",
+                "El motivo o tipo de pack elegido no encaja ahora con el plan",
+                "Conviene esperar a ingresar contrato comercial o patrocinio"
+            ];
         const html = `
             <div class="space-y-3 font-sans text-xs">
                 <p class="text-slate-300 leading-relaxed">Vas a denegar el paquete <strong>${this.escapeHTML(camp.packageName || 'Marketing')}</strong> (${Number(camp.price || 0).toFixed(2)} €v). Selecciona el motivo tipificado:</p>
@@ -1241,7 +1242,10 @@ Object.assign(ui, {
     async confirmRejectMktCamp(campId) {
         if (this.acquireActionLock && !this.acquireActionLock('fin-reject-mkt-' + campId, 1500)) return;
         const el = document.getElementById('reject-mkt-camp-reason');
-        const reason = el ? this.cleanInput(el.value) : 'Prioridad presupuestaria de la empresa';
+        const fallbackReason = (typeof MKT_PACK_REJECT_REASONS_DEF !== 'undefined' && MKT_PACK_REJECT_REASONS_DEF[0])
+            ? MKT_PACK_REJECT_REASONS_DEF[0]
+            : 'Saldo insuficiente o reservado para materiales críticos de I+D';
+        const reason = el ? this.cleanInput(el.value) : fallbackReason;
         const ok = await this.rejectMktCamp(campId, reason);
         if (ok) this.closeModal();
     },
@@ -1851,7 +1855,7 @@ Object.assign(ui, {
                         const freeAfterMkt = this._round2(freeBalFin - cPrice);
                         const cTitle = camp.title || camp.packageName || camp.type || 'Campaña';
                         const cActions = Number(camp.totalActions || camp.actionsTotal || 0);
-                        const safeMktDrive = camp.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(camp.driveUrl) : encodeURI(camp.driveUrl).replace(/"/g, '&quot;')) : '';
+                        const safeMktDrive = (camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl) && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(camp.driveUrl) : '';
                         return `
                         <div class="bg-black/70 border border-amber-500/50 p-3.5 rounded flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <div class="min-w-0 flex-1">
@@ -1862,6 +1866,7 @@ Object.assign(ui, {
                                     ${cActions > 0 ? `<span class="text-[11px] font-mono text-mars-cyan">${cActions} acciones</span>` : ''}
                                 </div>
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(cTitle)}</h4>
+                                ${camp.requestReason ? `<p class="text-xs text-slate-200 mt-1 break-words"><strong class="text-mars-cyan">Motivo:</strong> ${this.escapeHTML(camp.requestReason)}</p>` : ''}
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                                     <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${cPrice.toFixed(2)} €v</span>
                                     <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterMkt <= 0 ? 'bg-red-950/60 border-mars-magenta/60 text-red-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterMkt.toFixed(2)} €v</span>

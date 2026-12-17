@@ -150,12 +150,16 @@ test('Tanda 13 [T13-BUG-02]: Modal de Carta Oficial usa max-w-xl, reserva vertic
 });
 
 test('Tanda 13 v2.1.37: Versionado coherente y archivos modificados sin UTF-8 BOM', () => {
+    const cfgSrc = fs.readFileSync('js/config.js', 'utf8');
+    const verMatch = cfgSrc.match(/const APP_VERSION\s*=\s*["']([^"']+)["']/);
+    assert.ok(verMatch && verMatch[1], 'APP_VERSION debe existir en js/config.js');
+    const curVer = verMatch[1];
     const versionFiles = ['js/config.js', 'index.html', 'sw.js', '.htaccess', 'api/index.php'];
     for (const f of versionFiles) {
         const raw = fs.readFileSync(f);
         assert.equal(raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf, false, `${f} tiene UTF-8 BOM`);
         const txt = raw.toString('utf8');
-        assert.ok(txt.includes('2.1.37'), `${f} debe contener la versión 2.1.37`);
+        assert.ok(txt.includes(curVer), `${f} debe contener la versión ${curVer}`);
     }
     const editedJs = ['js/ui-core.js', 'js/ui-docente-core.js', 'js/ui-docente-management.js', 'docs/BUGS_Y_MEJORAS_PENDIENTES.md'];
     for (const f of editedJs) {

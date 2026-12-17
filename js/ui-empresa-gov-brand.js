@@ -1400,6 +1400,7 @@ Object.assign(ui, {
         const effRole = this.getEffectiveRole(co);
         const isMktUser = Boolean(state.user && (effRole === 'MARKETING' || state.user.admin || state.user.isCoordinator || (state.user.role && String(state.user.role).startsWith('COORD'))));
         const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
+        const hasPendingMktPack = co.marketingCampaigns.some(c => c && c.status === 'PENDIENTE_FINANZAS');
 
         const freeBalMktView = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         const packagesGridHtml = mktPackages.map(pkg => {
@@ -1429,7 +1430,9 @@ Object.assign(ui, {
                     ${isMktUser 
                         ? (isBankrupt
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
-                            : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`)
+                            : (hasPendingMktPack
+                                ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-amber-500/40 text-amber-200 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">⏳ Esperando a Finanzas</button>`
+                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`))
                         : `<span class="min-h-[44px] inline-flex items-center justify-center bg-slate-900 text-slate-400 px-3.5 py-2 text-xs font-bold uppercase border border-slate-700 cursor-not-allowed">Solo Marketing</span>`
                     }
                 </div>
@@ -1445,11 +1448,9 @@ Object.assign(ui, {
                         <span class="text-mars-cyan font-bold uppercase text-xs break-words">${this.escapeHTML(c.title)}</span>
                         <span class="text-xs text-slate-300">${this.escapeHTML(c.date)}</span>
                     </div>
-                    <div class="mb-2">
-                        ${(() => { const safeCampUrl1 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl)) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl1
-                            ? `<a href="${safeCampUrl1}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                            : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`; })()}
-                    </div>
+                    ${(() => { const safeCampUrl1 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl) && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl1
+                        ? `<div class="mb-2"><a href="${safeCampUrl1}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a></div>`
+                        : ''; })()}
                     ${(() => { const safeCreatUrl = this.sanitizeDriveUrl(c.url); return safeCreatUrl ? `<a href="${safeCreatUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-xs text-mars-yellow hover:underline">🔗 Ver Creatividad</a>` : ''; })()}
                 </div>`;
             }
@@ -1552,11 +1553,10 @@ Object.assign(ui, {
                         <span class="block text-xs text-slate-300">${this.escapeHTML(c.date)}</span>
                     </div>
                 </div>
-                <div class="mb-3">
-                    ${(() => { const safeCampUrl2 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl)) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl2
-                        ? `<a href="${safeCampUrl2}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                        : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`; })()}
-                </div>
+                ${c.requestReason ? `<p class="text-xs text-slate-200 bg-slate-950/70 border border-slate-800 px-2.5 py-2 rounded mb-3 break-words"><strong class="text-mars-cyan uppercase">Motivo elegido:</strong> ${this.escapeHTML(c.requestReason)}</p>` : ''}
+                ${(() => { const safeCampUrl2 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl) && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl2
+                    ? `<div class="mb-3"><a href="${safeCampUrl2}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a></div>`
+                    : ''; })()}
                 ${status === 'PENDIENTE_FINANZAS' ? `
                 <details class="bg-slate-950/80 border border-slate-800 p-2.5 mt-2 rounded text-xs">
                     <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Finanzas aún no ha aprobado? Qué adelantar hoy</summary>
@@ -1568,11 +1568,13 @@ Object.assign(ui, {
                 </details>` : ''}
                 ${(status === 'DENEGADO' || status === 'RECHAZADO') ? `
                 <div class="bg-red-950/40 border border-red-500/50 p-3 mt-2 rounded text-xs space-y-2">
-                    <p class="text-red-200 font-sans"><strong class="text-mars-magenta uppercase">Motivo de Finanzas:</strong> "${this.escapeHTML(c.rejectReason || 'Ajustar presupuesto o justificación ROI antes de volver a solicitar.')}"</p>
+                    <p class="text-red-200 font-sans"><strong class="text-mars-magenta uppercase">Motivo de Finanzas:</strong> "${this.escapeHTML(c.rejectReason || 'Ajustar presupuesto o tipo de pack antes de volver a solicitar.')}"</p>
                     ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
                         (this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
-                            : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Volver a Solicitar Pack ]</button>`
+                            : (hasPendingMktPack
+                                ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-amber-500/40 text-amber-200 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">⏳ Esperando a Finanzas</button>`
+                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Volver a Solicitar Pack ]</button>`)
                     ) : ''}
                 </div>` : ''}
                 ${status === 'ACTIVO' ? `
@@ -1608,9 +1610,9 @@ Object.assign(ui, {
                             </p>
                             ${this.renderDocTemplateBtn ? `<div class="mb-2">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial de Acción (Adelantar Borrador)')}</div>` : ''}
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
-                                <div><strong>1.</strong> Contrata paquete</div>
-                                <div><strong>2.</strong> Finanzas audita</div>
-                                <div><strong>3.</strong> Publica acción</div>
+                                <div><strong>1.</strong> Pide el pack (sin Docs)</div>
+                                <div><strong>2.</strong> Finanzas aprueba</div>
+                                <div><strong>3.</strong> Publica cada acción (con Docs)</div>
                             </div>
                         </div>` : ''}
                         ${campaignsHtml}
@@ -1619,7 +1621,7 @@ Object.assign(ui, {
         const packagesShowcaseHtml = hasActiveOrPendingCamp
             ? `<details class="bg-black/50 border border-slate-800 rounded p-3 my-4">
                 <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-orbitron font-bold text-mars-yellow uppercase hover:text-white">
-                    <span>➕ Ver catálogo de Paquetes Publicitarios (${mktPackages.length} niveles)</span>
+                    <span>➕ Ver catálogo de Paquetes Publicitarios (${mktPackages.length} niveles)${hasPendingMktPack ? ' · (1 pendiente)' : ''}</span>
                     <span class="text-mars-cyan shrink-0">▼ Ver</span>
                 </summary>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-800">
@@ -2117,18 +2119,63 @@ Object.assign(ui, {
         return this.modalRequestMktPackage(pkgId);
     },
 
+    updateMktRequestModalPreview() {
+        const elTier = document.getElementById('campaign-tier');
+        if (!elTier) return;
+        const mktPackages = typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : [];
+        const pkg = mktPackages.find(x => x.id === elTier.value);
+        if (!pkg) return;
+
+        const sEl = document.getElementById('campaign-price-display');
+        const dEl = document.getElementById('campaign-pkg-desc');
+        const aEl = document.getElementById('campaign-after-display');
+        const wEl = document.getElementById('campaign-lowbal-warning');
+        if (sEl) sEl.textContent = pkg.price + ' €v';
+        if (dEl) dEl.textContent = pkg.desc || '';
+        if (aEl) {
+            const fb = Number(aEl.getAttribute('data-free') || 0);
+            const aft = fb - Number(pkg.price || 0);
+            aEl.textContent = aft.toFixed(2) + ' €v';
+            aEl.className = 'font-mono font-bold whitespace-nowrap ' + (aft <= 0 ? 'text-red-300' : 'text-mars-green');
+            if (wEl) wEl.classList.toggle('hidden', aft > 0);
+        }
+
+        const elReason = document.getElementById('campaign-reason');
+        const elPrintNote = document.getElementById('campaign-print-note');
+        const printOnlyReason = (typeof MKT_PRINT_ONLY_REASON !== 'undefined')
+            ? MKT_PRINT_ONLY_REASON
+            : 'Publicar un anuncio en la edición impresa de «Órbita.»';
+        const isSat = pkg.id === 'MK-SAT';
+        if (elReason) {
+            const printOpt = Array.from(elReason.options || []).find(o => o.value === printOnlyReason);
+            if (printOpt) {
+                printOpt.hidden = isSat;
+                printOpt.disabled = isSat;
+            }
+            if (isSat && elReason.value === printOnlyReason) {
+                elReason.value = '';
+            }
+        }
+        if (elPrintNote) elPrintNote.classList.toggle('hidden', !isSat);
+    },
+
     modalRequestMktPackage(pkgId = null) {
         if (!state.user) return;
-        if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
+        const isCoord = Boolean(state.user.isCoordinator || String(state.user.role || '').startsWith('COORD'));
+        if (this.getEffectiveRole() !== 'MARKETING' && !isCoord) {
             return this.notify("Solo el Departamento de Marketing puede contratar paquetes publicitarios.", "warning");
         }
         const coCheck = state.data.companies?.[state.user.coId];
         if (coCheck && this.isCompanyBankrupt && this.isCompanyBankrupt(coCheck)) {
             return this.notifyBankruptcyLock();
         }
+        if (!isCoord && coCheck && (coCheck.marketingCampaigns || []).some(c => c && c.status === 'PENDIENTE_FINANZAS')) {
+            return this.notify("⏳ Ya tenéis un paquete publicitario pendiente de autorización en Finanzas. Esperad a que Finanzas lo apruebe o deniegue antes de solicitar otro.", "warning");
+        }
         const mktPackages = typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : [];
         const selectedId = pkgId || mktPackages[0]?.id;
         const selectedPkg = mktPackages.find(p => p.id === selectedId) || mktPackages[0];
+        const isInitialSat = selectedPkg?.id === 'MK-SAT';
 
         const optionsHtml = mktPackages.map(p => `
             <option value="${this.escapeHTML(p.id)}" data-price="${p.price}" ${p.id === selectedId ? 'selected' : ''}>
@@ -2136,7 +2183,25 @@ Object.assign(ui, {
             </option>
         `).join('');
 
-        const doc5Btn = ui.renderDocTemplateBtn ? ui.renderDocTemplateBtn('DOC_5_BRIEF_MKT', '📄 Modelo Oficial Brief Creativo MKT') : '';
+        const printOnlyReason = (typeof MKT_PRINT_ONLY_REASON !== 'undefined')
+            ? MKT_PRINT_ONLY_REASON
+            : 'Publicar un anuncio en la edición impresa de «Órbita.»';
+        const reasonsList = (typeof MKT_PACK_REQUEST_REASONS_DEF !== 'undefined' && Array.isArray(MKT_PACK_REQUEST_REASONS_DEF))
+            ? MKT_PACK_REQUEST_REASONS_DEF
+            : [
+                'Dar a conocer nuestra marca y producto en MARS-KET',
+                'Cumplir un contrato comercial o patrocinio',
+                printOnlyReason,
+                'Subir puntuación en Marca y Comunicación (IGE)',
+                'Lanzar nuestra primera campaña y sumar acciones',
+                'Optimizar el precio por acción (€v/acción) del pack',
+                'Reforzar la visibilidad antes de cerrar fase o la final',
+                'Promocionar la startup tras el prototipo o los vuelos'
+            ];
+        const reasonOptionsHtml = reasonsList.map(r => {
+            const hideOpt = isInitialSat && r === printOnlyReason;
+            return `<option value="${this.escapeHTML(r)}"${hideOpt ? ' hidden disabled' : ''}>${this.escapeHTML(r)}</option>`;
+        }).join('');
 
         const coObj = state.data.companies?.[state.user.coId];
         const freeBalMkt = (coObj && typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(coObj) : Number(coObj?.balance || 0);
@@ -2144,12 +2209,9 @@ Object.assign(ui, {
 
         const html = `
             <div class="space-y-3">
-                <div class="mb-2">
-                    ${doc5Btn}
-                </div>
                 <div>
                     <label for="campaign-tier" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Elige tu Pack de Publicidad</label>
-                    <select id="campaign-tier" onchange="const p = (typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : []).find(x => x.id === this.value); const sEl = document.getElementById('campaign-price-display'); const aEl = document.getElementById('campaign-after-display'); const dEl = document.getElementById('campaign-pkg-desc'); const wEl = document.getElementById('campaign-lowbal-warning'); if(sEl && p) sEl.textContent = p.price + ' €v'; if(dEl && p) dEl.textContent = p.desc || ''; if(aEl && p){ const fb = Number(aEl.getAttribute('data-free') || 0); const aft = fb - Number(p.price || 0); aEl.textContent = aft.toFixed(2) + ' €v'; aEl.className = 'font-mono font-bold ' + (aft <= 0 ? 'text-red-300' : 'text-mars-green'); if(wEl) wEl.classList.toggle('hidden', aft > 0); }" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow">
+                    <select id="campaign-tier" onchange="ui.updateMktRequestModalPreview()" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow">
                         ${optionsHtml}
                     </select>
                     <p id="campaign-pkg-desc" class="text-xs text-slate-300 font-sans mt-1.5">${selectedPkg ? this.escapeHTML(selectedPkg.desc) : ''}</p>
@@ -2162,23 +2224,20 @@ Object.assign(ui, {
                         </div>
                         <span id="campaign-price-display" class="text-cyan-400 font-mono font-bold text-base sm:text-lg whitespace-nowrap">${selectedPkg ? selectedPkg.price : 0} €v</span>
                     </div>
-                    <div class="flex justify-between items-center text-xs font-mono border-t border-slate-800 pt-1.5">
+                    <div class="flex justify-between items-center gap-2 text-xs font-mono border-t border-slate-800 pt-1.5">
                         <span class="text-slate-300">Saldo libre estimado tras aprobación (${freeBalMkt.toFixed(2)} €v):</span>
-                        <span id="campaign-after-display" data-free="${freeBalMkt.toFixed(2)}" class="font-mono font-bold ${initAfter <= 0 ? 'text-red-300' : 'text-mars-green'}">${initAfter.toFixed(2)} €v</span>
+                        <span id="campaign-after-display" data-free="${freeBalMkt.toFixed(2)}" class="font-mono font-bold whitespace-nowrap ${initAfter <= 0 ? 'text-red-300' : 'text-mars-green'}">${initAfter.toFixed(2)} €v</span>
                     </div>
                     <p id="campaign-lowbal-warning" class="${initAfter <= 0 ? '' : 'hidden'} text-xs text-red-300 font-sans pt-1">⚠️ Con este pack quedaríais en ≤ 0 €v (Números Rojos) o sin saldo libre suficiente.</p>
                 </div>
                 <div>
-                    <label for="campaign-drive-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Plan de Campaña y Por Qué Merece la Pena (Google Drive)</label>
-                    ${(() => {
-                        const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('campaign-drive-url', 'campaign-perm-check') : { btn: '', checkbox: '' };
-                        return `
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="campaign-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-black border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono" required>
-                            ${dt.btn || ''}
-                        </div>
-                        <div class="mt-2">${dt.checkbox || ''}</div>`;
-                    })()}
+                    <label for="campaign-reason" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">Motivo principal de la solicitud *</label>
+                    <select id="campaign-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan" required>
+                        <option value="" disabled selected>— Elige el motivo principal —</option>
+                        ${reasonOptionsHtml}
+                    </select>
+                    <p id="campaign-print-note" class="${isInitialSat ? '' : 'hidden'} text-xs text-amber-300 font-sans mt-1.5">El Pack Satélite es 100 % online; el anuncio en papel solo entra en Prensa, Híbrido o Supernova.</p>
+                    <p class="text-xs text-slate-300 font-sans bg-slate-900/70 border border-slate-800 p-2.5 rounded mt-2">ℹ️ Sin Google Docs para pedir el pack. El enlace de Drive solo se pedirá después, al publicar cada acción.</p>
                 </div>
             </div>
         `;
@@ -2188,7 +2247,8 @@ Object.assign(ui, {
 
     async confirmRequestMktPackage(pkgId = null) {
         if (!state.user) return;
-        if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
+        const isCoord = Boolean(state.user.isCoordinator || String(state.user.role || '').startsWith('COORD'));
+        if (this.getEffectiveRole() !== 'MARKETING' && !isCoord) {
             return this.notify("Solo el Departamento de Marketing puede solicitar paquetes publicitarios.", "warning");
         }
         const coCheck = state.data.companies?.[state.user.coId];
@@ -2197,26 +2257,44 @@ Object.assign(ui, {
         }
         const mktPackages = typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : [];
         const elTier = document.getElementById('campaign-tier');
-        const elUrl = document.getElementById('campaign-drive-url');
+        const elReason = document.getElementById('campaign-reason');
 
         const finalPkgId = (elTier ? elTier.value : pkgId) || mktPackages[0]?.id;
         const pkg = mktPackages.find(p => p.id === finalPkgId);
         if (!pkg) return this.notify("Paquete publicitario no encontrado.", "error");
 
         const budget = pkg.price;
-        const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl ? elUrl.value : '', elUrl, { required: true, label: 'el Brief Creativo (DOC_5)' })
-            : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
-        if (!urlCheck.valid) return;
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('campaign-perm-check')) return;
-        const driveUrl = urlCheck.url;
+        const printOnlyReason = (typeof MKT_PRINT_ONLY_REASON !== 'undefined')
+            ? MKT_PRINT_ONLY_REASON
+            : 'Publicar un anuncio en la edición impresa de «Órbita.»';
+        const reasonsList = (typeof MKT_PACK_REQUEST_REASONS_DEF !== 'undefined' && Array.isArray(MKT_PACK_REQUEST_REASONS_DEF))
+            ? MKT_PACK_REQUEST_REASONS_DEF
+            : [
+                'Dar a conocer nuestra marca y producto en MARS-KET',
+                'Cumplir un contrato comercial o patrocinio',
+                printOnlyReason,
+                'Subir puntuación en Marca y Comunicación (IGE)',
+                'Lanzar nuestra primera campaña y sumar acciones',
+                'Optimizar el precio por acción (€v/acción) del pack',
+                'Reforzar la visibilidad antes de cerrar fase o la final',
+                'Promocionar la startup tras el prototipo o los vuelos'
+            ];
+        const requestReason = elReason ? String(elReason.value || '').trim() : '';
+        if (!requestReason || !reasonsList.includes(requestReason)) {
+            if (elReason) elReason.focus();
+            return this.notify("⚠️ Elige el motivo principal para solicitar este paquete.", "warning");
+        }
+        if (pkg.id === 'MK-SAT' && requestReason === printOnlyReason) {
+            if (elReason) elReason.focus();
+            return this.notify("⚠️ El Pack Satélite es 100 % online y no incluye anuncio en «Órbita.» impresa.", "warning");
+        }
 
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
-        if ((co.marketingCampaigns || []).some(c => c && c.status === 'PENDIENTE_FINANZAS')) {
+        if (!isCoord && (co.marketingCampaigns || []).some(c => c && c.status === 'PENDIENTE_FINANZAS')) {
             return this.notify("⏳ Ya tenéis un paquete publicitario pendiente de autorización en Finanzas. Esperad a que Finanzas lo apruebe o deniegue antes de solicitar otro.", "warning");
         }
         const freeBalMkt = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
@@ -2235,7 +2313,8 @@ Object.assign(ui, {
             totalActions: pkg.actions,
             executedActions: [],
             title: `Campaña ${pkg.name} (${pkg.type})`,
-            driveUrl: driveUrl,
+            requestReason: requestReason,
+            driveUrl: '',
             status: 'PENDIENTE_FINANZAS',
             date: new Date().toLocaleString(),
             timestamp: nowMktTs,
@@ -2244,7 +2323,7 @@ Object.assign(ui, {
 
         let res = null;
         try {
-            res = await state.executeAction('UPDATE_MARKETING', { campaign: newCamp, driveUrl: driveUrl });
+            res = await state.executeAction('UPDATE_MARKETING', { campaign: newCamp, requestReason: requestReason });
         } catch(e) {}
         if (!res || (!res.ok && !res.success)) {
             return this.notify("❌ " + (res?.error || res?.message || "No se pudo enviar la solicitud a Finanzas."), "error");
@@ -2258,7 +2337,7 @@ Object.assign(ui, {
         coFresh.updatedAt = Math.max(Number(coFresh.updatedAt) || 0, nowMktTs);
         const effMktPack = this.getEffectiveRole(coFresh);
         const actorLabelPack = (state.user.role !== effMktPack) ? `${state.user.role} (${effMktPack})` : 'Marketing';
-        ui.pushNotification(state.user.coId, 'FINANZAS', `${actorLabelPack} solicita aprobar el paquete "${pkg.name}" por ${budget} €v.`, 'warning', { view: 'finance' });
+        ui.pushNotification(state.user.coId, 'FINANZAS', `${actorLabelPack} solicita aprobar el paquete "${pkg.name}" por ${budget} €v. Motivo: ${requestReason}.`, 'warning', { view: 'finance' });
         state.saveLocalOnly();
         this.closeModal();
         this.notify(`✅ Solicitud del ${pkg.name} enviada a Finanzas para su aprobación.`, "success");

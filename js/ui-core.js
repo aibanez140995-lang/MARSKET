@@ -6573,7 +6573,7 @@ const ui = {
                             ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(ord.driveUrl) : encodeURI(ord.driveUrl).replace(/"/g, '&quot;'))
                             : '';
                         return safeOrdHref
-                            ? `<a href="${safeOrdHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>${isMkt ? 'Abrir Brief / Dossier ROI en Docs ↗' : 'Abrir Informe Técnico en Docs ↗'}</span></a>`
+                            ? `<a href="${safeOrdHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>${isMkt ? 'Abrir documento de Marketing en Docs ↗' : 'Abrir Informe Técnico en Docs ↗'}</span></a>`
                             : `<span class="text-xs text-slate-300 font-mono">${isMkt ? 'Sin documento Drive adjunto' : ((ord.type !== 'B2B_BUY_REQUEST' && !ord.offerId) ? 'Pedido directo a Finanzas (sin documento adjunto)' : '[Documento de orden no adjuntado]')}</span>`;
                     })()}
                     ${(state.user && state.user.admin && ord.realStore) ? `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio Real: ${this.escapeHTML(ord.realStore)} | Coste Físico: ${Number(ord.realCost || 0).toFixed(2)} €</p>` : (ord.realStore ? `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio: ${this.escapeHTML(ord.realStore)}</p>` : '')}
@@ -6614,18 +6614,22 @@ const ui = {
         const camp = (co?.marketingCampaigns || []).find(c => String(c.id) === String(campId));
         if (!camp) return;
         const pkg = camp.packageName || camp.type || 'Campaña Publicitaria';
+        const safeCampHref = (camp.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(camp.driveUrl) && this.sanitizeDriveUrl)
+            ? this.sanitizeDriveUrl(camp.driveUrl)
+            : '';
         const body = `
             <div class="space-y-3">
                 <p class="text-white font-bold uppercase text-xs">${this.escapeHTML(camp.title || camp.type || 'Acción Comercial')}</p>
-                <div class="bg-slate-900 border border-slate-800 p-3">
-                    <p class="text-mars-yellow font-bold uppercase text-xs mb-1">Dossier / Justificación ROI</p>
-                    ${(camp.driveUrl && GOOGLE_DRIVE_REGEX.test(camp.driveUrl) && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(camp.driveUrl)))
-                        ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(camp.driveUrl) : encodeURI(camp.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
-                        : `<span class="text-xs text-slate-300 font-mono">Sin documento Drive adjunto</span>`
+                <div class="bg-slate-900 border border-slate-800 p-3 space-y-2">
+                    <p class="text-mars-yellow font-bold uppercase text-xs">Motivo y Justificación</p>
+                    ${camp.requestReason ? `<p class="text-xs text-slate-200 break-words">${this.escapeHTML(camp.requestReason)}</p>` : ''}
+                    ${safeCampHref
+                        ? `<a href="${safeCampHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Abrir Dossier ROI en Docs ↗</span></a>`
+                        : (!camp.requestReason ? `<span class="text-xs text-slate-300 font-mono">Sin motivo registrado</span>` : '')
                     }
                 </div>
             </div>`;
-        this.openDrawer(`JUSTIFICACIÓN ROI // ${pkg}`, body);
+        this.openDrawer(`MOTIVO DE COMPRA // ${pkg}`, body);
     },
 
     showModal(title, body, actions, maxWidthClass = 'max-w-lg') {

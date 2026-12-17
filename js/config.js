@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.37) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.38) ---
 
-const APP_VERSION = "2.1.37";
+const APP_VERSION = "2.1.38";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1008,6 +1008,26 @@ const B2B_CUSTOMS_DENIAL_REASONS_DEF = Object.freeze([
   "No se acredita disponibilidad real o buen estado físico de la pieza"
 ]);
 
+const MKT_PRINT_ONLY_REASON = "Publicar un anuncio en la edición impresa de «Órbita.»";
+
+const MKT_PACK_REQUEST_REASONS_DEF = Object.freeze([
+  "Dar a conocer nuestra marca y producto en MARS-KET",
+  "Cumplir un contrato comercial o patrocinio",
+  MKT_PRINT_ONLY_REASON,
+  "Subir puntuación en Marca y Comunicación (IGE)",
+  "Lanzar nuestra primera campaña y sumar acciones",
+  "Optimizar el precio por acción (€v/acción) del pack",
+  "Reforzar la visibilidad antes de cerrar fase o la final",
+  "Promocionar la startup tras el prototipo o los vuelos"
+]);
+
+const MKT_PACK_REJECT_REASONS_DEF = Object.freeze([
+  "Saldo insuficiente o reservado para materiales críticos de I+D",
+  "El paquete supera el límite recomendable para esta fase",
+  "El motivo o tipo de pack elegido no encaja ahora con el plan",
+  "Conviene esperar a ingresar contrato comercial o patrocinio"
+]);
+
 const AUTHORIZED_AI_PROVIDERS = [
   "Google Gemini", "OpenAI ChatGPT", "Anthropic Claude", "Microsoft Copilot", "Perplexity AI", "DeepSeek", "Otro autorizado por Coordinación"
 ];
@@ -1577,8 +1597,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.37
+// Changelog Oficial de Producción v2.1.38
 const APP_CHANGELOG = [
+    {
+      version: "2.1.38",
+      date: "2026-12-17",
+      title: "Solicitud rápida de packs de Marketing sin documento previo y accesos corregidos",
+      highlights: [
+        { type: "MARKETING", text: "Para pedir un paquete de publicidad a Finanzas ya no hace falta crear ni adjuntar ningún documento de Google Drive: basta con elegir el motivo principal entre 8 opciones oficiales. El enlace de Drive solo se pedirá después, al entregar cada acción publicitaria." },
+        { type: "FINANZAS", text: "El motivo elegido por Marketing se muestra directamente en la bandeja y en el aviso de Finanzas (también en móvil), junto con opciones actualizadas si se deniega la solicitud. Los paquetes antiguos conservan su enlace anterior." },
+        { type: "NAVEGACIÓN", text: "Corregidos los accesos directos «Campañas y Anuncios» (en la portada de Marketing) y «Bitácora IA» (en la portada de Operaciones) para abrir directamente su pestaña." }
+      ]
+    },
     {
       version: "2.1.37",
       date: "2026-12-17",

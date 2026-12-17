@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.37
+// Versión: v2.1.38
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -10319,8 +10319,8 @@ try {
                         break;
                     }
                 }
+                $pkgNameLbl = $mktPacksApp[$pkgKey]['name'];
                 if (!$hasMktTx) {
-                    $pkgNameLbl = (string)($co['marketingCampaigns'][$mktIdx]['packageName'] ?? $mktPacksApp[$pkgKey]['name']);
                     array_unshift($co['ledger'], [
                         'id' => $mktTxId,
                         'tx_id' => $mktTxId,
@@ -10333,7 +10333,6 @@ try {
                     ]);
                 }
                 $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
-                $pkgNameLbl = (string)($co['marketingCampaigns'][$mktIdx]['packageName'] ?? $mktPacksApp[$pkgKey]['name']);
                 array_unshift($co['notifications'], [
                     'id' => 'N-' . $now . '-MKTA-' . mt_rand(10, 99),
                     'role' => 'MARKETING',
@@ -10370,13 +10369,36 @@ try {
                     echo json_encode(['error' => 'CAMPAIGN_NOT_PENDING', 'message' => 'La campaña no existe o ya fue tramitada.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                $rejMktReason = trim((string)($inner['reason'] ?? 'Prioridad presupuestaria de la empresa'));
-                if ($rejMktReason === '') $rejMktReason = 'Prioridad presupuestaria de la empresa';
+                $MKT_REJECT_REASONS_ALLOWED = [
+                    'Saldo insuficiente o reservado para materiales críticos de I+D',
+                    'El paquete supera el límite recomendable para esta fase',
+                    'El motivo o tipo de pack elegido no encaja ahora con el plan',
+                    'Conviene esperar a ingresar contrato comercial o patrocinio'
+                ];
+                $rejMktReason = trim((string)($inner['reason'] ?? ''));
+                if (!$isCoord) {
+                    if (!in_array($rejMktReason, $MKT_REJECT_REASONS_ALLOWED, true)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_REJECT_REASON', 'message' => 'Debes seleccionar un motivo de denegación tipificado válido.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                } else {
+                    if ($rejMktReason === '') $rejMktReason = $MKT_REJECT_REASONS_ALLOWED[0];
+                    $rejMktReason = mb_substr($rejMktReason, 0, 240, 'UTF-8');
+                }
                 $co['marketingCampaigns'][$mktRejIdx]['status'] = 'DENEGADO';
                 $co['marketingCampaigns'][$mktRejIdx]['rejectReason'] = $rejMktReason;
                 $co['marketingCampaigns'][$mktRejIdx]['rejectedAt'] = $now;
                 $co['marketingCampaigns'][$mktRejIdx]['updatedAt'] = $now;
-                $pkgNameRej = (string)($co['marketingCampaigns'][$mktRejIdx]['packageName'] ?? 'Marketing');
+                $mktRejNames = [
+                    'MK-SAT' => 'Pack Satélite',
+                    'MK-TRA' => 'Prensa Tradicional',
+                    'MK-HYB' => 'Despegue Híbrido',
+                    'MK-SUP' => 'Cobertura Supernova'
+                ];
+                $rejPkgKey = (string)($co['marketingCampaigns'][$mktRejIdx]['packageId'] ?? '');
+                $pkgNameRej = $mktRejNames[$rejPkgKey] ?? 'Marketing';
                 $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
                 array_unshift($co['notifications'], [
                     'id' => 'N-' . $now . '-MKTR-' . mt_rand(10, 99),
@@ -10397,100 +10419,99 @@ try {
                 $actorMkt = strtoupper(trim((string)($auth['role'] ?? '')));
                 $isMktTeacher = $isCoord || in_array($actorMkt, ['LEN', 'LYE'], true);
                 $mktPackages = [
-                    'MK-SAT' => ['price' => 200, 'actions' => 3],
-                    'MK-TRA' => ['price' => 300, 'actions' => 3],
-                    'MK-HYB' => ['price' => 375, 'actions' => 4],
-                    'MK-SUP' => ['price' => 550, 'actions' => 6]
+                    'MK-SAT' => ['name' => 'Pack Satélite', 'tier' => '100% Online', 'price' => 200, 'actions' => 3],
+                    'MK-TRA' => ['name' => 'Prensa Tradicional', 'tier' => '100% Físico', 'price' => 300, 'actions' => 3],
+                    'MK-HYB' => ['name' => 'Despegue Híbrido', 'tier' => 'Mixto Básico', 'price' => 375, 'actions' => 4],
+                    'MK-SUP' => ['name' => 'Cobertura Supernova', 'tier' => 'Premium', 'price' => 550, 'actions' => 6]
+                ];
+                $mktPrintOnlyReason = 'Publicar un anuncio en la edición impresa de «Órbita.»';
+                $MKT_PACK_REASONS_ALLOWED = [
+                    'Dar a conocer nuestra marca y producto en MARS-KET',
+                    'Cumplir un contrato comercial o patrocinio',
+                    $mktPrintOnlyReason,
+                    'Subir puntuación en Marca y Comunicación (IGE)',
+                    'Lanzar nuestra primera campaña y sumar acciones',
+                    'Optimizar el precio por acción (€v/acción) del pack',
+                    'Reforzar la visibilidad antes de cerrar fase o la final',
+                    'Promocionar la startup tras el prototipo o los vuelos'
                 ];
                 if (!empty($inner['campaign'])) {
                     if ($effectiveRole !== 'MARKETING' && !$isCoord) {
-                        rollbackQuietly($pdo);
-                        http_response_code(403);
-                        echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo Marketing puede solicitar paquetes publicitarios.'], JSON_UNESCAPED_UNICODE);
-                        exit;
+                        rollbackQuietly($pdo); http_response_code(403);
+                        echo json_encode(['error' => 'FORBIDDEN_ROLE', 'message' => 'Solo Marketing puede solicitar paquetes publicitarios.'], JSON_UNESCAPED_UNICODE); exit;
+                    }
+                    if (!is_array($inner['campaign'])) {
+                        rollbackQuietly($pdo); http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_CAMPAIGN_PAYLOAD', 'message' => 'Datos de campaña no válidos.'], JSON_UNESCAPED_UNICODE); exit;
                     }
                     $curBal = $calcBalance($co['ledger']);
                     if ($curBal <= 0) {
-                        rollbackQuietly($pdo);
-                        http_response_code(400);
-                        echo json_encode([
-                            'error' => 'INSUFFICIENT_FUNDS',
-                            'message' => 'Empresa bloqueada en números rojos (saldo <= 0 €v).',
-                            'currentBalance' => $curBal
-                        ]);
-                        exit;
+                        rollbackQuietly($pdo); http_response_code(400);
+                        echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Empresa bloqueada en números rojos (saldo <= 0 €v).', 'currentBalance' => $curBal]); exit;
                     }
                     $camp = $inner['campaign'];
                     $pkgIdIn = (string)($camp['packageId'] ?? '');
                     if (!isset($mktPackages[$pkgIdIn])) {
-                        rollbackQuietly($pdo);
-                        http_response_code(400);
-                        echo json_encode(['error' => 'INVALID_MARKETING_PACKAGE', 'message' => 'Paquete de marketing no válido.'], JSON_UNESCAPED_UNICODE);
-                        exit;
+                        rollbackQuietly($pdo); http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_MARKETING_PACKAGE', 'message' => 'Paquete de marketing no válido.'], JSON_UNESCAPED_UNICODE); exit;
                     }
-                    $camp['price'] = $mktPackages[$pkgIdIn]['price'];
-                    $camp['totalActions'] = $mktPackages[$pkgIdIn]['actions'];
-                    $campDriveUrl = trim((string)($camp['driveUrl'] ?? ($inner['driveUrl'] ?? '')));
-                    if ($campDriveUrl === '' || !isValidDriveUrlServer($campDriveUrl)) {
-                        rollbackQuietly($pdo);
-                        http_response_code(400);
-                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'Se requiere un enlace válido de Google Drive (DOC_5).'], JSON_UNESCAPED_UNICODE);
-                        exit;
-                    }
-                    $camp['driveUrl'] = $campDriveUrl;
-                    $campIdStr = (string)($camp['id'] ?? '');
+                    $pkgMeta = $mktPackages[$pkgIdIn];
+                    $campIdStr = trim((string)($camp['id'] ?? ''));
                     if ($campIdStr !== '' && !isValidEntityIdServer($campIdStr)) {
-                        rollbackQuietly($pdo);
-                        http_response_code(400);
-                        echo json_encode(['error' => 'INVALID_CAMPAIGN_ID', 'message' => 'Identificador de campaña no válido.'], JSON_UNESCAPED_UNICODE);
-                        exit;
+                        rollbackQuietly($pdo); http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_CAMPAIGN_ID', 'message' => 'Identificador de campaña no válido.'], JSON_UNESCAPED_UNICODE); exit;
                     }
                     $foundCampIdx = -1;
                     if ($campIdStr !== '') {
-                        foreach ($co['marketingCampaigns'] as $cIdx => $existingCamp) {
-                            if ((string)($existingCamp['id'] ?? '') === $campIdStr) {
-                                $foundCampIdx = $cIdx;
-                                break;
-                            }
+                        foreach ($co['marketingCampaigns'] as $cIdx => $exC) {
+                            if ((string)($exC['id'] ?? '') === $campIdStr) { $foundCampIdx = $cIdx; break; }
                         }
                     }
                     if ($foundCampIdx >= 0) {
-                        if ($isCoord) {
-                            $co['marketingCampaigns'][$foundCampIdx] = array_merge($co['marketingCampaigns'][$foundCampIdx], $camp);
-                        } else {
-                            $prevC = $co['marketingCampaigns'][$foundCampIdx];
-                            foreach (['status', 'price', 'cost', 'totalActions', 'packageId', 'approvedAt', 'rejectedAt', 'executedActions'] as $lockedCKey) {
-                                if (array_key_exists($lockedCKey, $prevC)) $camp[$lockedCKey] = $prevC[$lockedCKey];
-                                else unset($camp[$lockedCKey]);
-                            }
-                            $co['marketingCampaigns'][$foundCampIdx] = array_merge($prevC, $camp);
-                        }
-                    } else {
                         if (!$isCoord) {
-                            $pendingMktCount = 0;
-                            foreach ($co['marketingCampaigns'] as $existingCampPend) {
-                                if (is_array($existingCampPend) && ($existingCampPend['status'] ?? '') === 'PENDIENTE_FINANZAS') {
-                                    $pendingMktCount++;
-                                }
-                            }
-                            if ($pendingMktCount >= 1) {
-                                rollbackQuietly($pdo);
-                                http_response_code(409);
-                                echo json_encode(['error' => 'MAX_PENDING_CAMPAIGNS', 'message' => 'Ya tenéis un paquete publicitario pendiente de revisión en Finanzas.'], JSON_UNESCAPED_UNICODE);
-                                exit;
-                            }
-                            $freeBalCreateMkt = round($curBal - computeCommittedB2CServer($co), 2);
-                            $reqMktPrice = (float)$camp['price'];
-                            if ($curBal < $reqMktPrice || $freeBalCreateMkt < $reqMktPrice) {
-                                rollbackQuietly($pdo);
-                                http_response_code(400);
-                                echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalCreateMkt, 2, '.', '') . ' €v libres tras descontar pedidos de taller) para contratar este paquete.'], JSON_UNESCAPED_UNICODE);
-                                exit;
-                            }
-                            $camp['status'] = 'PENDIENTE_FINANZAS';
-                            $camp['executedActions'] = [];
-                            unset($camp['approvedAt'], $camp['rejectedAt']);
+                            rollbackQuietly($pdo); http_response_code(409);
+                            echo json_encode(['error' => 'CAMPAIGN_IMMUTABLE', 'message' => 'Una solicitud ya enviada no se puede modificar.'], JSON_UNESCAPED_UNICODE); exit;
                         }
+                        $prevC = $co['marketingCampaigns'][$foundCampIdx];
+                        $camp['price'] = $pkgMeta['price'];
+                        $camp['totalActions'] = $pkgMeta['actions'];
+                        if (!array_key_exists('driveUrl', $camp) && array_key_exists('driveUrl', $prevC)) $camp['driveUrl'] = $prevC['driveUrl'];
+                        if (!array_key_exists('requestReason', $camp) && array_key_exists('requestReason', $prevC)) $camp['requestReason'] = $prevC['requestReason'];
+                        $co['marketingCampaigns'][$foundCampIdx] = array_merge($prevC, $camp);
+                    } elseif (!$isCoord) {
+                        $reqReason = trim((string)($inner['requestReason'] ?? ($camp['requestReason'] ?? '')));
+                        if (!in_array($reqReason, $MKT_PACK_REASONS_ALLOWED, true) || ($pkgIdIn === 'MK-SAT' && $reqReason === $mktPrintOnlyReason)) {
+                            rollbackQuietly($pdo); http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_MARKETING_REASON', 'message' => 'Motivo principal no válido para este paquete.'], JSON_UNESCAPED_UNICODE); exit;
+                        }
+                        $pendingMktCount = 0;
+                        foreach ($co['marketingCampaigns'] as $exCPend) {
+                            if (is_array($exCPend) && ($exCPend['status'] ?? '') === 'PENDIENTE_FINANZAS') $pendingMktCount++;
+                        }
+                        if ($pendingMktCount >= 1) {
+                            rollbackQuietly($pdo); http_response_code(409);
+                            echo json_encode(['error' => 'MAX_PENDING_CAMPAIGNS', 'message' => 'Ya tenéis un paquete pendiente en Finanzas.'], JSON_UNESCAPED_UNICODE); exit;
+                        }
+                        $freeBalCreateMkt = round($curBal - computeCommittedB2CServer($co), 2);
+                        if ($curBal < (float)$pkgMeta['price'] || $freeBalCreateMkt < (float)$pkgMeta['price']) {
+                            rollbackQuietly($pdo); http_response_code(400);
+                            echo json_encode(['error' => 'INSUFFICIENT_FUNDS', 'message' => 'Saldo libre insuficiente (' . number_format($freeBalCreateMkt, 2, '.', '') . ' €v libres).'], JSON_UNESCAPED_UNICODE); exit;
+                        }
+                        if ($campIdStr === '') $campIdStr = 'MKT-' . $now . '-' . mt_rand(10, 99);
+                        array_unshift($co['marketingCampaigns'], [
+                            'id' => $campIdStr, 'packageId' => $pkgIdIn, 'packageName' => $pkgMeta['name'], 'packageTier' => $pkgMeta['tier'],
+                            'price' => (float)$pkgMeta['price'], 'totalActions' => (int)$pkgMeta['actions'], 'executedActions' => [],
+                            'title' => 'Campaña ' . $pkgMeta['name'] . ' (' . $pkgMeta['tier'] . ')', 'requestReason' => $reqReason,
+                            'driveUrl' => '', 'status' => 'PENDIENTE_FINANZAS', 'date' => date('d/m/Y, H:i:s'), 'timestamp' => $now, 'updatedAt' => $now
+                        ]);
+                    } else {
+                        if ($campIdStr === '') $camp['id'] = 'MKT-' . $now . '-' . mt_rand(10, 99);
+                        $camp['packageName'] = $pkgMeta['name']; $camp['packageTier'] = $pkgMeta['tier'];
+                        $camp['price'] = (float)$pkgMeta['price']; $camp['totalActions'] = (int)$pkgMeta['actions'];
+                        $coordDriveIn = trim((string)($camp['driveUrl'] ?? ($inner['driveUrl'] ?? '')));
+                        $camp['driveUrl'] = ($coordDriveIn !== '' && isValidDriveUrlServer($coordDriveIn)) ? $coordDriveIn : '';
+                        $coordReasonIn = trim((string)($inner['requestReason'] ?? ($camp['requestReason'] ?? '')));
+                        $camp['requestReason'] = $coordReasonIn !== '' ? mb_substr($coordReasonIn, 0, 240, 'UTF-8') : '';
                         array_unshift($co['marketingCampaigns'], $camp);
                     }
                 }
