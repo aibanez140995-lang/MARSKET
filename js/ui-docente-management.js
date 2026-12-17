@@ -2768,6 +2768,7 @@ Object.assign(ui, {
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         ${isCoord ? `<button type="button" onclick="ui.modalManagePhases()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🎛️ Control Rápido de Fases (I-IV) ]</button>` : ''}
+                        ${isCoord ? `<button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-black uppercase transition-all">📄 Informe de Fase</button>` : ''}
                         <button type="button" onclick="ui.saveAllDeliverableSchedules()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 💾 Guardar Cronograma ]</button>
                         <span class="min-h-[44px] inline-flex items-center bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase font-mono">📄 ${templatesCount}/${defs.length} con Plantilla</span>
                         <span class="min-h-[44px] inline-flex items-center bg-mars-cyan/10 border border-mars-cyan text-mars-cyan px-3 py-1 text-xs font-black uppercase font-mono">${defs.length} Entregables</span>
@@ -3305,6 +3306,304 @@ Object.assign(ui, {
         if (pct >= 50) return { bg: '#e0f2fe', fg: '#0369a1', pct, label: 'Medio-alto (50–74%)' };
         if (pct >= 25) return { bg: '#fef3c7', fg: '#b45309', pct, label: 'Medio-bajo (25–49%)' };
         return { bg: '#ffedd5', fg: '#c2410c', pct, label: 'Bajo (1–24%)' };
+    },
+
+    _isCoordUser() {
+        return Boolean(state.user?.admin && String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+    },
+
+    _resolveDeliverablePhaseReportStatus(co, def) {
+        const key = String(def?.key || '');
+        const lenPrFallbackPh = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' }[key];
+        const rawDoc = co?.deliverables?.[key];
+        const rawUrl = typeof rawDoc === 'string'
+            ? rawDoc.trim()
+            : String(rawDoc?.driveUrl || rawDoc?.url || '').trim();
+        const isDriveUrl = (u) => {
+            if (!u) return false;
+            if (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX instanceof RegExp) {
+                return GOOGLE_DRIVE_REGEX.test(u);
+            }
+            if (this.sanitizeDriveUrl) {
+                const s = this.sanitizeDriveUrl(u);
+                return Boolean(s && /^https:\/\/(docs|drive)\.google\.com\//i.test(s));
+            }
+            return /^https:\/\/(docs|drive)\.google\.com\//i.test(u);
+        };
+        const validUrl = isDriveUrl(rawUrl);
+
+        if (!rawUrl && lenPrFallbackPh) {
+            const pr = co?.pressReleases?.[lenPrFallbackPh];
+            const prUrl = String(pr?.driveUrl || '').trim();
+            if (pr && isDriveUrl(prUrl)) {
+                const prStatus = String(pr.status || '').trim().toUpperCase();
+                if (prStatus === 'RETURNED' || prStatus === 'RETURNED_BY_TEACHER') {
+                    return { missing: true, code: 'RETURNED', label: '↩️ Devuelto / Subsanar', badgeBg: '#fee2e2', badgeFg: '#991b1b' };
+                }
+                return { missing: false, code: 'DELIVERED', label: '✅ Entregado' };
+            }
+        }
+
+        if (!rawDoc || !validUrl) {
+            return { missing: true, code: 'NOT_DELIVERED', label: '⚪ Sin entregar', badgeBg: '#f1f5f9', badgeFg: '#334155' };
+        }
+        if (typeof rawDoc === 'string') {
+            return { missing: false, code: 'DELIVERED', label: '✅ Entregado' };
+        }
+
+        const st = String(rawDoc.status || 'DELIVERED_TO_TEACHER').trim().toUpperCase();
+        if (rawDoc.returnByTeacher === true || st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED' || st === 'RETURNED_BY_TEACHER') {
+            return { missing: true, code: 'RETURNED', label: '↩️ Devuelto / Subsanar', badgeBg: '#fee2e2', badgeFg: '#991b1b' };
+        }
+        if (st === 'DRAFT_TECNICO') {
+            return { missing: true, code: 'DRAFT', label: '⚪ Sin entregar (borrador)', badgeBg: '#f1f5f9', badgeFg: '#334155' };
+        }
+        if (st === 'EN_TALLER_OPERARIO') {
+            return { missing: true, code: 'WORKSHOP', label: '🔧 En taller', badgeBg: '#ffedd5', badgeFg: '#9a3412' };
+        }
+        if (st === 'SUBMITTED_TO_CEO' || st === 'PENDIENTE_CEO' || st === 'PENDIENTE_REVISION_CEO') {
+            return { missing: true, code: 'CEO', label: '⏳ En manos del CEO', badgeBg: '#fef3c7', badgeFg: '#92400e' };
+        }
+        if (st === 'DELIVERED_TO_TEACHER') {
+            return { missing: false, code: 'DELIVERED', label: '✅ Entregado' };
+        }
+        return { missing: false, code: 'DELIVERED', label: '✅ Entregado' };
+    },
+
+    buildPhaseDeliverablesReportData(phaseId, classFilter = 'ALL', onlyMissing = false) {
+        const upPhase = String(phaseId || '').trim().toUpperCase();
+        const phase = ['I', 'II', 'III', 'IV'].includes(upPhase) ? upPhase : 'I';
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const schedule = state.data?.config?.deliverableSchedule || {};
+        const phaseDefs = defs.filter(d => {
+            const dPhase = this.getDeliverablePhase
+                ? this.getDeliverablePhase(d.key)
+                : (schedule[d.key]?.phase || d.phase || 'I');
+            return String(dPhase || 'I').toUpperCase() === phase;
+        });
+
+        const allCos = state.data?.companies || {};
+        const cids = Object.keys(allCos)
+            .filter(cid => this.matchesClassFilter(allCos[cid], classFilter))
+            .sort((a, b) => {
+                const ca = allCos[a];
+                const cb = allCos[b];
+                const clsA = String(ca.classGroup || 'A').toUpperCase();
+                const clsB = String(cb.classGroup || 'A').toUpperCase();
+                if (clsA !== clsB) {
+                    if (clsA === 'TEST') return 1;
+                    if (clsB === 'TEST') return -1;
+                    return clsA.localeCompare(clsB, 'es');
+                }
+                return String(ca.name || a).localeCompare(String(cb.name || b), 'es');
+            });
+
+        const groupMap = new Map();
+        let okCompanies = 0;
+        let missingCompanies = 0;
+
+        cids.forEach(cid => {
+            const co = allCos[cid];
+            const cls = String(co.classGroup || 'A').toUpperCase();
+            if (!groupMap.has(cls)) {
+                groupMap.set(cls, { classGroup: cls, totalCompanies: 0, okCompanies: 0, missingCompanies: 0, rows: [] });
+            }
+            const grp = groupMap.get(cls);
+            grp.totalCompanies += 1;
+
+            const missing = [];
+            phaseDefs.forEach(def => {
+                const st = this._resolveDeliverablePhaseReportStatus(co, def);
+                if (st.missing) {
+                    missing.push({
+                        key: def.key,
+                        subject: def.subject || '',
+                        name: def.name || def.key,
+                        shortName: def.shortName || def.name || def.key,
+                        role: def.role || '',
+                        status: st
+                    });
+                }
+            });
+
+            if (missing.length === 0) {
+                okCompanies += 1;
+                grp.okCompanies += 1;
+            } else {
+                missingCompanies += 1;
+                grp.missingCompanies += 1;
+            }
+
+            if (!onlyMissing || missing.length > 0) {
+                grp.rows.push({
+                    cid,
+                    name: co.name || cid,
+                    classGroup: cls,
+                    missing,
+                    deliveredCount: phaseDefs.length - missing.length
+                });
+            }
+        });
+
+        const groups = Array.from(groupMap.values()).filter(g => g.rows.length > 0);
+        return {
+            phase,
+            classFilter,
+            onlyMissing: Boolean(onlyMissing),
+            totalCompanies: cids.length,
+            okCompanies,
+            missingCompanies,
+            totalDeliverables: phaseDefs.length,
+            phaseDefs,
+            groups
+        };
+    },
+
+    modalPhaseDeliverablesReport() {
+        if (!this._isCoordUser()) {
+            return this.notify('Solo Coordinación puede generar este informe.', 'error');
+        }
+        const curPhRaw = String(state.data?.config?.currentPhase || '').trim().toUpperCase();
+        const defPhase = ['I', 'II', 'III', 'IV'].includes(curPhRaw) ? curPhRaw : 'I';
+        const defClass = String(this.currentClassFilter || 'ALL').toUpperCase();
+
+        const baseClasses = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const extraClasses = new Set();
+        Object.values(state.data?.companies || {}).forEach(co => {
+            const c = String(co?.classGroup || '').trim().toUpperCase();
+            if (c && c !== 'TEST' && !baseClasses.includes(c)) extraClasses.add(c);
+        });
+        const classOpts = [
+            { value: 'ALL', label: 'Todas las clases (A–F, sin TEST)' },
+            ...baseClasses.concat(Array.from(extraClasses).sort()).map(c => ({ value: c, label: `Clase ${c}` })),
+            { value: 'TEST', label: 'TEST (Empresas de prueba)' }
+        ];
+
+        const html = `
+        <div class="space-y-3 text-xs font-sans text-slate-200">
+            <p class="text-slate-300 leading-relaxed">Genera un informe PDF (A4, fondo blanco) agrupado por clase con las empresas y los entregables que aún les faltan en la fase seleccionada.</p>
+            <div>
+                <label for="phase-report-phase" class="block text-[11px] font-bold uppercase text-mars-cyan mb-1">Fase del proyecto</label>
+                <select id="phase-report-phase" class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-xs font-bold rounded outline-none focus:border-mars-cyan">
+                    ${['I', 'II', 'III', 'IV'].map(p => `<option value="${p}" ${defPhase === p ? 'selected' : ''}>Fase ${p}</option>`).join('')}
+                </select>
+            </div>
+            <div>
+                <label for="phase-report-class" class="block text-[11px] font-bold uppercase text-mars-cyan mb-1">Filtro de clases</label>
+                <select id="phase-report-class" class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-xs font-bold rounded outline-none focus:border-mars-cyan">
+                    ${classOpts.map(o => `<option value="${this.escapeAttr(o.value)}" ${defClass === o.value ? 'selected' : ''}>${this.escapeHTML(o.label)}</option>`).join('')}
+                </select>
+            </div>
+            <label class="min-h-[44px] flex items-center gap-2.5 px-3 py-2 bg-slate-900/80 border border-slate-700 rounded cursor-pointer select-none">
+                <input type="checkbox" id="phase-report-only-missing" class="w-4 h-4 accent-mars-cyan">
+                <span class="text-xs text-slate-200 font-semibold">Ocultar empresas al día (mostrar solo con faltas)</span>
+            </label>
+            <p class="text-[11px] text-slate-400 leading-snug">ℹ️ Cuenta como pendiente todo entregable no enviado aún al docente (sin entregar, en CEO, en taller o devuelto para subsanar). Los ya entregados pendientes de calificar cuentan como al día.</p>
+        </div>`;
+
+        const actions = `<button type="button" onclick="ui.exportPhaseDeliverablesReportPDF(document.getElementById('phase-report-phase')?.value, document.getElementById('phase-report-class')?.value, Boolean(document.getElementById('phase-report-only-missing')?.checked))" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded hover:bg-white transition-colors">📄 Abrir Informe PDF (A4)</button>`;
+        this.showModal('📄 Informe de Fase — Entregables', html, actions, 'max-w-md');
+    },
+
+    exportPhaseDeliverablesReportPDF(phaseId, classFilter = 'ALL', onlyMissing = false) {
+        if (!this._isCoordUser()) {
+            return this.notify('Solo Coordinación puede generar este informe.', 'error');
+        }
+        const rep = this.buildPhaseDeliverablesReportData(phaseId, classFilter, onlyMissing);
+        if (rep.totalCompanies === 0) {
+            return this.notify('No hay empresas en el filtro actual para exportar.', 'warning');
+        }
+        if (rep.totalDeliverables === 0) {
+            return this.notify('No hay entregables asignados a esa fase.', 'warning');
+        }
+
+        const scopeLabel = rep.classFilter === 'ALL'
+            ? 'Todas las Clases (A–F, sin TEST)'
+            : (rep.classFilter === 'TEST' ? 'Empresas TEST' : `Clase ${rep.classFilter}`);
+        const nowStr = new Date().toLocaleString('es-ES');
+
+        const sectionsHtml = (rep.onlyMissing && rep.groups.length === 0)
+            ? `<div style="padding:14px;border:1px solid #86efac;background:#f0fdf4;color:#166534;font-weight:700;border-radius:4px;margin-top:10px;">🎉 Todas las empresas del filtro seleccionado están al día en la Fase ${this.escapeHTML(rep.phase)}.</div>`
+            : rep.groups.map(grp => {
+                const rowsHtml = grp.rows.map(r => {
+                    const statusBadge = r.missing.length === 0
+                        ? `<span style="display:inline-block;padding:2px 6px;border-radius:3px;background:#dcfce7;color:#166534;font-weight:800;font-size:10px;">✅ Al día</span>`
+                        : `<span style="display:inline-block;padding:2px 6px;border-radius:3px;background:#fee2e2;color:#991b1b;font-weight:800;font-size:10px;">${r.missing.length}/${rep.totalDeliverables} faltan</span>`;
+                    const missingHtml = r.missing.length === 0
+                        ? `<span style="color:#166534;font-weight:600;">Todos los entregables de la fase enviados al docente.</span>`
+                        : `<ul style="margin:0;padding-left:14px;list-style:disc;">${r.missing.map(m => `
+                            <li style="margin:2px 0;">
+                                <strong>[${this.escapeHTML(m.subject)}]</strong> ${this.escapeHTML(m.shortName)}
+                                <span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:3px;background:${this.escapeAttr(m.status.badgeBg)};color:${this.escapeAttr(m.status.badgeFg)};font-size:9.5px;font-weight:700;">${this.escapeHTML(m.status.label)}</span>
+                            </li>`).join('')}</ul>`;
+                    return `
+                    <tr style="break-inside:avoid;">
+                        <td style="font-weight:700;vertical-align:top;width:24%;">${this.escapeHTML(r.name)}</td>
+                        <td style="text-align:center;vertical-align:top;width:15%;white-space:nowrap;">${statusBadge}</td>
+                        <td style="vertical-align:top;">${missingHtml}</td>
+                    </tr>`;
+                }).join('');
+
+                return `
+                <h2 style="margin:14px 0 6px 0;font-size:12.5px;text-transform:uppercase;letter-spacing:0.04em;color:#0f172a;border-bottom:2px solid #0f172a;padding-bottom:3px;">
+                    Clase ${this.escapeHTML(grp.classGroup)} — ${grp.totalCompanies} empresas · ${grp.okCompanies} al día · ${grp.missingCompanies} con pendientes
+                </h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;width:24%;">Startup</th>
+                            <th style="text-align:center;width:15%;">Estado</th>
+                            <th style="text-align:left;">Entregables pendientes en Fase ${this.escapeHTML(rep.phase)}</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>`;
+            }).join('');
+
+        const docHtml = `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Informe de Fase ${this.escapeHTML(rep.phase)} — ${this.escapeHTML(scopeLabel)}</title>
+    <style>
+        @page { size: A4 portrait; margin: 12mm; }
+        body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 16px; font-size: 11px; }
+        .no-print { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: #0f172a; color: #ffffff; margin-bottom: 14px; border-radius: 4px; }
+        .btn-print { background: #22c55e; color: #000; border: 0; padding: 8px 14px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 11px; }
+        h1 { margin: 0 0 4px 0; font-size: 17px; text-transform: uppercase; letter-spacing: 0.04em; }
+        .meta { color: #475569; font-size: 10px; margin-bottom: 10px; }
+        .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; font-size: 9.5px; font-weight: 700; }
+        .legend span { padding: 2px 7px; border: 1px solid #cbd5e1; border-radius: 3px; }
+        table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-bottom: 10px; }
+        th, td { border: 1px solid #cbd5e1; padding: 5px 6px; }
+        th { background: #f1f5f9; text-transform: uppercase; font-size: 9.5px; }
+        @media print { body { padding: 0; } .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <span>Informe PDF Fase ${this.escapeHTML(rep.phase)} (${this.escapeHTML(scopeLabel)}) · Fondo blanco ahorro de tinta</span>
+        <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+    </div>
+    <h1>MARS-KET OS · Informe de Entregables — Fase ${this.escapeHTML(rep.phase)} (${this.escapeHTML(scopeLabel)})</h1>
+    <div class="meta">
+        Emitido: ${this.escapeHTML(nowStr)} · Empresas analizadas: <strong>${rep.totalCompanies}</strong> · Al día: <strong style="color:#166534;">${rep.okCompanies}</strong> · Con pendientes: <strong style="color:#991b1b;">${rep.missingCompanies}</strong> · Entregables de la fase: <strong>${rep.totalDeliverables}</strong>${rep.onlyMissing ? ' · Filtro: solo empresas con faltas' : ''}
+    </div>
+    <div class="legend">
+        <span style="background:#dcfce7;color:#166534;">✅ Al día</span>
+        <span style="background:#f1f5f9;color:#334155;">⚪ Sin entregar</span>
+        <span style="background:#fef3c7;color:#92400e;">⏳ En manos del CEO</span>
+        <span style="background:#ffedd5;color:#9a3412;">🔧 En taller</span>
+        <span style="background:#fee2e2;color:#991b1b;">↩️ Devuelto / Subsanar</span>
+    </div>
+    ${sectionsHtml}
+</body>
+</html>`;
+        const win = window.open('', '_blank');
+        if (!win) return this.notify('El navegador bloqueó la ventana del PDF. Permite ventanas emergentes.', 'warning');
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
     },
 
     exportLoginsReportPDF() {

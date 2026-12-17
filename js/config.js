@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.36) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.37) ---
 
-const APP_VERSION = "2.1.36";
+const APP_VERSION = "2.1.37";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1577,8 +1577,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.36
+// Changelog Oficial de Producción v2.1.37
 const APP_CHANGELOG = [
+    {
+      version: "2.1.37",
+      date: "2026-12-17",
+      title: "Carta Oficial sin recortes e Informe de Fase por clase",
+      highlights: [
+        { type: "CARTA OFICIAL", text: "Mejorado el ajuste de la ventana de la Carta Oficial para que se vea completo el progreso de nivel sin recortes y adaptado el tamaño del eslogan (hasta en dos líneas) para que se lea entero." },
+        { type: "COORDINACIÓN", text: "Nuevo botón «Informe de Fase» en Fases y Plazos y en Resumen Hoy para generar un PDF por clase (A–F) con las empresas y los entregables que aún les faltan." }
+      ]
+    },
     {
       version: "2.1.36",
       date: "2026-12-16",

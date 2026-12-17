@@ -6,6 +6,14 @@
 
 ---
 
+## Tanda 13 — Completada ✅ (`v2.1.37` · 2026-12-17)
+
+### 💡 Mejoras y Correcciones Resueltas
+- [x] `[T13-MEJ-01]` *(v2.1.37)* **Informe de Fase: Entregables Pendientes por Clase (Coordinación):** Añadido botón `📄 Informe de Fase` en *Fases y Plazos* y *Resumen Hoy* (`js/ui-docente-management.js`, `js/ui-docente-core.js`) con modal selector (Fase `I–IV`, filtro de clase `A–F`/`TEST`, opción «Ocultar empresas al día») y exportación PDF A4 en fondo blanco agrupada por clase.
+- [x] `[T13-BUG-02]` *(v2.1.37)* **Modal de Carta Oficial — Corte de «Progreso de Carta» y truncado de eslogan:** Ampliado el modal a `max-w-xl` con reserva vertical precisa (`tierReserve`/`chromeReserve`) y `bannerWidthExpr` en `openCompanyCardModal`, y ajustado el eslogan en `_buildCompanyCardFaceHtml` (`clamp` dinámico según longitud y hasta 2 líneas centradas) (`js/ui-core.js`).
+
+---
+
 ## Tanda 12 — Completada ✅ (`v2.1.28` · 2026-12-15)
 
 ### 🐛 Bugs y Mejoras Resueltas

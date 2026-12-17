@@ -1066,6 +1066,7 @@ Object.assign(ui, {
                 <button type="button" onclick="ui.selectCoordTab('dossier')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">📁 Dossiers</button>
                 <button type="button" onclick="ui.selectCoordTab('catalog')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">🛒 Catálogo B2C</button>
                 <button type="button" onclick="ui.selectCoordTab('settings')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">⏳ Fases y Plazos</button>
+                <button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/50 hover:border-mars-cyan text-xs font-bold text-mars-cyan hover:text-white rounded-sm">📄 Informe de Fase</button>
             </div>
         </div>`;
     },

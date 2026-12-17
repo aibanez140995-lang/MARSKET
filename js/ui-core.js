@@ -6819,6 +6819,12 @@ const ui = {
             const bestEStr = Number(cm.bestE || 0) > 0 ? Number(cm.bestE).toFixed(2) : '--';
             const maxHm = Number(cm.maxHeightMm || 0);
             const maxHStr = maxHm > 0 ? (maxHm / 1000).toFixed(2) + ' m' : '--';
+            const sloganLen = sloganText.length;
+            const sloganFontSize = sloganLen <= 32
+                ? 'clamp(6.5px,2.6cqw,10.5px)'
+                : (sloganLen <= 48
+                    ? 'clamp(6px,2.2cqw,9px)'
+                    : (sloganLen <= 68 ? 'clamp(5.5px,1.9cqw,8px)' : 'clamp(5px,1.65cqw,7px)'));
 
             return `
             <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
@@ -6833,8 +6839,8 @@ const ui = {
                     <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);font-variant-numeric:tabular-nums;">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
                     <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
-                <div style="position:absolute;top:39.2%;left:16.5%;right:16.5%;height:4.2%;display:flex;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-size:clamp(9px,2.6cqw,10.5px);font-style:italic;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">«${this.escapeHTML(sloganText)}»</span>
+                <div style="position:absolute;top:38.8%;left:16.2%;right:16.2%;height:5.0%;padding:0 1.4cqw;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;">
+                    <span title="${this.escapeAttr(sloganText)}" style="font-size:${sloganFontSize};line-height:1.12;font-style:italic;color:#cbd5e1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:break-word;">«${this.escapeHTML(sloganText)}»</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
                     <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
@@ -6988,34 +6994,39 @@ const ui = {
             }
         }
 
-        const bannerCount = (blocked ? 1 : 0) + (radarList.length > 0 ? 1 : 0) + (tierProgressHtml ? 1 : 0);
-        const cardWidthExpr = `min(360px, 100%, max(168px, calc((90dvh - ${224 + bannerCount * 44}px) * 0.75)))`;
+        const isCoordUser = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const curTierNum = Number(co.cardMetrics?.tier || 1);
+        const tierReserve = tierProgressHtml ? (curTierNum < 4 ? 82 : 42) : 0;
+        const blockedReserve = blocked ? 42 : 0;
+        const radarReserve = radarList.length > 0 ? 38 : 0;
+        const chromeReserve = (canSeeBack && isCoordUser) ? 235 : 220;
+        const cardWidthExpr = `min(360px, 100%, max(168px, calc((90dvh - ${chromeReserve + tierReserve + blockedReserve + radarReserve}px) * 0.75)))`;
+        const bannerWidthExpr = 'min(460px, 100%)';
 
         const html = `
-        <div class="space-y-1.5">
+        <div class="space-y-1.5 pb-1">
             <div id="company-card-stage" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
                 <div id="company-card-front" class="${this._cardModalFlipped ? 'hidden' : ''}">${frontHtml}</div>
                 ${canSeeBack ? `<div id="company-card-back" class="${this._cardModalFlipped ? '' : 'hidden'}">${backHtml}</div>` : ''}
             </div>
-            ${tierProgressHtml ? `<div style="width: ${cardWidthExpr};" class="mx-auto">${tierProgressHtml}</div>` : ''}
+            ${tierProgressHtml ? `<div style="width: ${bannerWidthExpr};" class="mx-auto">${tierProgressHtml}</div>` : ''}
             ${blocked ? `
-            <div style="width: ${cardWidthExpr};" class="mx-auto px-2.5 py-1.5 bg-amber-950/50 border border-amber-500/50 rounded text-[11px] leading-tight text-amber-200 font-mono text-center">
+            <div style="width: ${bannerWidthExpr};" class="mx-auto px-2.5 py-1.5 bg-amber-950/50 border border-amber-500/50 rounded text-[11px] leading-tight text-amber-200 font-mono text-center">
                 🔒 <strong>${this.escapeHTML(blocked.targetTier)}</strong> retenido: sube <strong>${this.escapeHTML(blocked.depts.join(', '))}</strong> a <strong>&gt;= ${blocked.requiredBar}</strong>
             </div>` : ''}
             ${radarList.length > 0 ? `
-            <div style="width: ${cardWidthExpr};" class="mx-auto px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 rounded text-[11px] leading-tight text-cyan-200 font-mono text-center">
+            <div style="width: ${bannerWidthExpr};" class="mx-auto px-2.5 py-1 bg-cyan-950/40 border border-cyan-500/40 rounded text-[11px] leading-tight text-cyan-200 font-mono text-center">
                 📡 Medalla cerca de desbloquear: <strong>${this.escapeHTML([...new Set(radarList.map(r => r.dept))].join(', '))}</strong>
             </div>` : ''}
         </div>`;
 
-        const isCoordUser = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
         const actions = canSeeBack
             ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
                ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
                <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
             : '';
 
-        this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-lg');
+        this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-xl');
     },
 
     toggleCompanyCardFlip() {
