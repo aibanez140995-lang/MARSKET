@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.40
+// Versión: v2.1.41
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -870,6 +870,11 @@ function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $n
         $dlMs = parseMadridDeadlineMsServer($schedDl);
         if ($dlMs <= 0) continue;
         if (($dlMs - $nowMs) >= 86400000) continue;
+        $submittedToCeoMs = parseMsTimestamp($doc['submittedToCeoAt'] ?? ($doc['updatedAt'] ?? 0));
+        if ($submittedToCeoMs > 0) {
+            $graceUntilMs = min($submittedToCeoMs + 10800000, $dlMs);
+            if ($nowMs < $graceUntilMs) continue;
+        }
 
         $prevMs = parseMsTimestamp($doc['updatedAt'] ?? 0);
         $effMs = max($nowMs, $prevMs + 1);
@@ -918,8 +923,8 @@ function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $n
             }
             if (!$alreadyExists) {
                 $msg = $tRole === 'CEO'
-                    ? "⚡ Auto-escalado por plazo (< 24 h): «{$label}» se ha elevado automáticamente al profesorado al tener enlace Drive válido."
-                    : "⚡ Auto-escalado por plazo (< 24 h): tu entregable «{$label}» se ha elevado automáticamente al profesorado.";
+                    ? "⚡ Auto-escalado por plazo (< 24 h, tras margen CEO): «{$label}» se ha elevado automáticamente al profesorado al tener enlace Drive válido."
+                    : "⚡ Auto-escalado por plazo (< 24 h, tras margen CEO): tu entregable «{$label}» se ha elevado automáticamente al profesorado.";
                 array_unshift($co['notifications'], [
                     'id' => $notifId,
                     'role' => $tRole,
@@ -960,6 +965,11 @@ function maybeAutoEscalateDeliverablesServer(PDO $pdo, array &$decoded, ?int $no
             if (!isDeliverableUnlockedServer($dk, $coCheck, $cfgCheck, $nowCheck)) continue;
             $dlMs = parseMadridDeadlineMsServer($cfgCheck['deliverableSchedule'][$dk]['deadline'] ?? ($cfgCheck['deadlines'][$dk] ?? ($def['defaultDate'] ?? '')));
             if ($dlMs > 0 && ($dlMs - $nowCheck) < 86400000) {
+                $subCeoMs = parseMsTimestamp($d['submittedToCeoAt'] ?? ($d['updatedAt'] ?? 0));
+                if ($subCeoMs > 0) {
+                    $graceMs = min($subCeoMs + 10800000, $dlMs);
+                    if ($nowCheck < $graceMs) continue;
+                }
                 $hasCandidate = true;
                 break 2;
             }
@@ -6152,9 +6162,9 @@ try {
                                     }
                                     if (array_key_exists('items', $sOrdMatch)) $iOrd['items'] = $sOrdMatch['items'];
                                     else unset($iOrd['items']);
-                                    if (in_array((string)($sOrdMatch['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO', 'RECHAZADO'], true)) {
+                                    if (in_array(strtoupper(trim((string)($sOrdMatch['status'] ?? ''))), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO', 'RECHAZADO'], true)) {
                                         $iOrd['status'] = $sOrdMatch['status'];
-                                    } elseif (in_array((string)($iOrd['status'] ?? ''), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO'], true)) {
+                                    } elseif (in_array(strtoupper(trim((string)($iOrd['status'] ?? ''))), ['APROBADO_FINANZAS', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'ENTREGADO'], true)) {
                                         $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
                                     }
                                     $cleanOrders[] = $iOrd;
@@ -6163,16 +6173,30 @@ try {
                                 } elseif (($iOrd['type'] ?? '') === 'B2B_BUY_REQUEST') {
                                     $seenOrderIds[$oid] = true;
                                     if ($sOrdMatch) {
-                                        if (in_array((string)($sOrdMatch['status'] ?? ''), ['PENDIENTE_DOCENTE', 'APROBADO_DOCENTE', 'EJECUTADO', 'DENEGADO_DOCENTE', 'CANCELADO_OTRA_EMPRESA', 'RECHAZADO'], true)) {
+                                        if (in_array(strtoupper(trim((string)($sOrdMatch['status'] ?? ''))), ['PENDIENTE_DOCENTE', 'APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'DENEGADO_DOCENTE', 'CANCELADO_OTRA_EMPRESA', 'RECHAZADO'], true)) {
                                             $iOrd = $sOrdMatch;
-                                        } elseif (in_array((string)($iOrd['status'] ?? ''), ['APROBADO_DOCENTE', 'EJECUTADO', 'PENDIENTE_DOCENTE'], true)) {
-                                            $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
+                                        } else {
+                                            if (in_array(strtoupper(trim((string)($iOrd['status'] ?? ''))), ['APROBADO_DOCENTE', 'PARCIAL_EJECUTADO', 'EJECUTADO', 'PENDIENTE_DOCENTE'], true)) {
+                                                $iOrd['status'] = $sOrdMatch['status'] ?? 'PENDIENTE_FINANZAS';
+                                            }
+                                            foreach (['partialExecuted', 'lastPartialAt', 'executedAt', 'approvedAt'] as $b2bProtKey) {
+                                                if (array_key_exists($b2bProtKey, $sOrdMatch)) $iOrd[$b2bProtKey] = $sOrdMatch[$b2bProtKey];
+                                                else unset($iOrd[$b2bProtKey]);
+                                            }
+                                            if (isset($sOrdMatch['items'])) {
+                                                $iOrd['items'] = $sOrdMatch['items'];
+                                            } elseif (isset($iOrd['items']) && is_array($iOrd['items'])) {
+                                                foreach ($iOrd['items'] as &$b2bExIt) {
+                                                    if (is_array($b2bExIt)) unset($b2bExIt['executed'], $b2bExIt['executedAt'], $b2bExIt['realEur']);
+                                                }
+                                                unset($b2bExIt);
+                                            }
                                         }
-                                        if (isset($sOrdMatch['items'])) $iOrd['items'] = $sOrdMatch['items'];
                                     } else {
                                         $b2bBuyUrl = trim((string)($iOrd['driveUrl'] ?? ''));
                                         if ($b2bBuyUrl !== '' && !isValidDriveUrlServer($b2bBuyUrl)) continue;
                                         $iOrd['status'] = 'PENDIENTE_FINANZAS';
+                                        unset($iOrd['partialExecuted'], $iOrd['lastPartialAt'], $iOrd['executedAt'], $iOrd['approvedAt']);
                                         if (isset($iOrd['items']) && is_array($iOrd['items'])) {
                                             foreach ($iOrd['items'] as &$b2bIt) {
                                                 if (is_array($b2bIt)) unset($b2bIt['executed'], $b2bIt['executedAt'], $b2bIt['realEur']);
@@ -6222,7 +6246,8 @@ try {
                                 $sLockedReturn = $sDel && !empty($sDel['returnByTeacher']) && empty($lDel['resubmittedAfterTeacherReturn']) && empty($lDel['wasTeacherReturned']);
                                 $sLockedAutoEsc = $sDel && !empty($sDel['autoEscalatedByDeadline']) && $sDelStUpper === 'DELIVERED_TO_TEACHER';
                                 $lStDRaw = strtoupper(trim((string)($lDel['status'] ?? '')));
-                                if ($sDel && ($sLockedReturn || $sLockedAutoEsc || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT))) {
+                                $sLockedCeoQueue = $sDel && $sDelStUpper === 'SUBMITTED_TO_CEO' && !in_array($lStDRaw, ['SUBMITTED_TO_CEO', 'DELIVERED_TO_TEACHER'], true);
+                                if ($sDel && ($sLockedReturn || $sLockedAutoEsc || $sLockedCeoQueue || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT))) {
                                     $cleanDelivsStu[$dKey] = $sDel;
                                 } else {
                                     $allowedStudentDelivStatuses = ['PENDING', 'DRAFT_TECNICO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'SUBMITTED_TO_CEO', 'CEO_REVISION', 'RETURNED_BY_CEO', 'DELIVERED_TO_TEACHER'];
@@ -6262,6 +6287,18 @@ try {
                                 }
                                 if ($sDel && is_array($cleanDelivsStu[$dKey] ?? null)) {
                                     $cleanDelivsStu[$dKey]['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($cleanDelivsStu[$dKey]['returnCount'] ?? 0));
+                                }
+                                if (is_array($cleanDelivsStu[$dKey] ?? null)) {
+                                    $finalDelivSt = strtoupper(trim((string)($cleanDelivsStu[$dKey]['status'] ?? '')));
+                                    if ($finalDelivSt === 'SUBMITTED_TO_CEO') {
+                                        if ($sDel && strtoupper(trim((string)($sDel['status'] ?? ''))) === 'SUBMITTED_TO_CEO' && !empty($sDel['submittedToCeoAt'])) {
+                                            $cleanDelivsStu[$dKey]['submittedToCeoAt'] = $sDel['submittedToCeoAt'];
+                                        } else {
+                                            $cleanDelivsStu[$dKey]['submittedToCeoAt'] = isoMsNow($srvNowStudentMs);
+                                        }
+                                    } else {
+                                        unset($cleanDelivsStu[$dKey]['submittedToCeoAt']);
+                                    }
                                 }
                             }
                         }
@@ -10934,6 +10971,13 @@ try {
                 } elseif ($status === 'DELIVERED_TO_TEACHER') {
                     $newDelivObj['firstDeliveredAt'] = $monoDelivIso;
                 }
+                if ($status === 'SUBMITTED_TO_CEO') {
+                    if ($existingStUpper === 'SUBMITTED_TO_CEO' && !empty($existingDoc['submittedToCeoAt'])) {
+                        $newDelivObj['submittedToCeoAt'] = $existingDoc['submittedToCeoAt'];
+                    } else {
+                        $newDelivObj['submittedToCeoAt'] = $monoDelivIso;
+                    }
+                }
                 if ($status === 'DELIVERED_TO_TEACHER' && (!empty($inner['resubmittedAfterTeacherReturn']) || $prevTeacherReturned)) {
                     $newDelivObj['resubmittedAfterTeacherReturn'] = true;
                     $newDelivObj['resubmittedAt'] = !empty($inner['resubmittedAt']) ? (string)$inner['resubmittedAt'] : $monoDelivIso;
@@ -11013,7 +11057,7 @@ try {
                         if (empty($currentDoc['firstDeliveredAt'])) {
                             $currentDoc['firstDeliveredAt'] = $monoIso;
                         }
-                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
+                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt']);
                         $currentDoc['updatedAt'] = $monoIso;
                     }
                     if ($cameFromTeacher) {
@@ -11056,7 +11100,7 @@ try {
                         $currentDoc['resubmittedAfterTeacherReturn'] = true;
                         $currentDoc['resubmittedAt'] = $monoIso;
                         $currentDoc['updatedAt'] = $monoIso;
-                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
+                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt']);
                     }
                     if ($rawKey === 'brandIdentity_dec' || $rawKey === 'brandIdentity_apr') {
                         $brandDocUrlResub = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
@@ -11102,7 +11146,7 @@ try {
                         if ($retDriveUrl) {
                             $currentDoc['returnDriveUrl'] = $retDriveUrl;
                         }
-                        unset($currentDoc['returnByTeacher'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt']);
+                        unset($currentDoc['returnByTeacher'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt']);
                         if ($cameFromTeacherRet) {
                             $currentDoc['wasTeacherReturned'] = true;
                             $currentDoc['returnByTeacherRole'] = $savedTeacherRetRole !== '' ? $savedTeacherRetRole : 'DOCENTE';
@@ -13375,9 +13419,15 @@ try {
                 foreach (($co['orders'] ?? []) as $ordAesa) {
                     if (!is_array($ordAesa)) continue;
                     $ordAesaSt = strtoupper(trim((string)($ordAesa['status'] ?? '')));
-                    if (in_array($ordAesaSt, ['EJECUTADO', 'PARCIAL_EJECUTADO'], true)) {
+                    if (in_array($ordAesaSt, ['EJECUTADO', 'PARCIAL_EJECUTADO'], true) || !empty($ordAesa['partialExecuted'])) {
                         $hasCompletedPurchaseAesa = true;
                         break;
+                    }
+                    foreach (($ordAesa['items'] ?? []) as $itAesa) {
+                        if (is_array($itAesa) && !empty($itAesa['executed'])) {
+                            $hasCompletedPurchaseAesa = true;
+                            break 2;
+                        }
                     }
                 }
                 if (empty($co['unlockAllContracts'])) {

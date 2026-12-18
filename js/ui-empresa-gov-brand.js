@@ -606,7 +606,9 @@ Object.assign(ui, {
                     const isAesaUnlocked = this.isLaunchLicenseUnlocked ? this.isLaunchLicenseUnlocked(co) : isAdminOrMaster;
                     const prelimObj = co.deliverables?.['preliminaryReport'];
                     const hasPrelimDone = isAdminOrMaster || (typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(prelimObj && ((prelimObj.status === 'DELIVERED_TO_TEACHER' && prelimObj.driveUrl) || (typeof prelimObj === 'string' && prelimObj.length > 0))));
-                    const hasPurchaseDone = isAdminOrMaster || (typeof state.hasCompletedPurchase === 'function' ? state.hasCompletedPurchase(co) : Boolean(Array.isArray(co.orders) && co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()))));
+                    const hasPurchaseDone = isAdminOrMaster || (typeof state.hasCompletedPurchase === 'function' ? state.hasCompletedPurchase(co) : Boolean(Array.isArray(co.orders) && co.orders.some(o => o && (['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()) || o.partialExecuted === true || (Array.isArray(o.items) && o.items.some(it => it && it.executed === true))))));
+                    const hasApprovedPendingOps = !hasPurchaseDone && Boolean(Array.isArray(co.orders) && co.orders.some(o => o && o.type !== 'MARKETING' && ['APROBADO_FINANZAS', 'APROBADO_DOCENTE'].includes(String(o.status || '').toUpperCase())));
+                    const hasPendingFinOrder = !hasPurchaseDone && !hasApprovedPendingOps && Boolean(Array.isArray(co.orders) && co.orders.some(o => o && o.type !== 'MARKETING' && String(o.status || '').toUpperCase() === 'PENDIENTE_FINANZAS'));
                     const isPrelimPendingCeo = !hasPrelimDone && Boolean(prelimObj && prelimObj.status === 'SUBMITTED_TO_CEO' && prelimObj.driveUrl);
                     const effRoleRes = this.getEffectiveRole(co);
                     const isCeoRes = effRoleRes === 'CEO';
@@ -638,17 +640,37 @@ Object.assign(ui, {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
                         aesaMsg = `Requisitos completados. El CEO ya puede tramitar DOC_14 (${feeToPay} €v) para su aprobación final por Coordinación.`;
                     } else if (hasPrelimDone && !hasPurchaseDone) {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">🛒 FALTA 1ª COMPRA</span>';
-                        aesaMsg = 'Informe Preliminar entregado, pero falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones).';
+                        if (hasApprovedPendingOps) {
+                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">📦 1ª COMPRA EN OPERACIONES</span>';
+                            aesaMsg = 'Informe Preliminar entregado y compra aprobada por Finanzas. Falta que Operaciones registre la recepción física en Taller.';
+                        } else if (hasPendingFinOrder) {
+                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">💰 1ª COMPRA EN FINANZAS</span>';
+                            aesaMsg = 'Informe Preliminar entregado y pedido enviado. Falta que Finanzas lo apruebe y Operaciones registre la recepción física.';
+                        } else {
+                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">🛒 FALTA 1ª COMPRA</span>';
+                            aesaMsg = 'Informe Preliminar entregado, pero falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones).';
+                        }
                     } else if (isPrelimPendingCeo) {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO PRELIMINAR CEO</span>';
                         aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para avanzar hacia la Licencia AESA.';
                     }
 
+                    const purchaseStepCls = hasPurchaseDone
+                        ? 'bg-emerald-950/40 border-mars-green/50 text-mars-green'
+                        : ((hasApprovedPendingOps || hasPendingFinOrder)
+                            ? 'bg-amber-950/40 border-amber-400/50 text-amber-300'
+                            : 'bg-slate-900/80 border-mars-pink/40 text-mars-pink-soft');
+                    const purchaseStepText = hasPurchaseDone
+                        ? '✅ 2. 1ª compra comprada por Operaciones'
+                        : (hasApprovedPendingOps
+                            ? '📦 2. 1ª compra aprobada · falta recepción en Operaciones'
+                            : (hasPendingFinOrder
+                                ? '💰 2. 1ª compra enviada · pendiente de Finanzas y Operaciones'
+                                : '🛒 2. 1ª compra comprada por Operaciones'));
                     const aesaChecklistHtml = (!isAesaUnlocked && aesaSt !== 'APROBADA' && aesaSt !== 'PENDIENTE_DOCENTE') ? `
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-2.5 text-[11px] font-mono">
                             <div class="px-2.5 py-1.5 rounded border ${hasPrelimDone ? 'bg-emerald-950/40 border-mars-green/50 text-mars-green' : 'bg-slate-900/80 border-slate-800 text-slate-300'}">${hasPrelimDone ? '✅' : '⏳'} 1. Preliminar entregado al docente</div>
-                            <div class="px-2.5 py-1.5 rounded border ${hasPurchaseDone ? 'bg-emerald-950/40 border-mars-green/50 text-mars-green' : 'bg-slate-900/80 border-mars-pink/40 text-mars-pink-soft'}">${hasPurchaseDone ? '✅' : '🛒'} 2. 1ª compra comprada por Operaciones</div>
+                            <div class="px-2.5 py-1.5 rounded border ${purchaseStepCls}">${purchaseStepText}</div>
                         </div>` : '';
 
                     const isCollapsedPhaseIAesa = (curPhaseRes === 'I' && !isAdminOrMaster && !isAesaUnlocked && !isPrelimPendingCeo && aesaSt === 'SIN_SOLICITAR');

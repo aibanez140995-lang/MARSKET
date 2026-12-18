@@ -2161,7 +2161,7 @@ Object.assign(ui, {
                 const pdfUrl = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(rawUrl) : '';
                 const badgeCls = returned ? 'text-red-300 border-red-500/50 bg-red-950/40' : (ceoPending ? 'text-amber-300 border-amber-500/40 bg-amber-950/30' : (autoEscalated ? 'text-amber-300 border-amber-400 bg-amber-950/60' : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30'));
                 const docIconTxt = returned ? '↩️' : (ceoPending ? '⏳' : (autoEscalated ? '⚡ Plazo ·' : '🔗'));
-                const docTitleAttr = autoEscalated ? ' title="Elevado automáticamente al quedar menos de 24 h"' : '';
+                const docTitleAttr = autoEscalated ? ' title="Elevado automáticamente por plazo (< 24 h y tras margen CEO)"' : '';
                 return `<td class="py-1.5 px-2 text-center"><div class="inline-flex items-center gap-1"><a href="${encodeURI(rawUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer"${docTitleAttr} class="px-2 py-1 rounded border text-[11px] font-mono font-bold ${badgeCls}">${docIconTxt} Doc ↗</a>${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px] font-mono">PDF</a>` : ''}</div></td>`;
             }).join('');
             return `

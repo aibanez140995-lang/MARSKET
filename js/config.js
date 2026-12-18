@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.40) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.41) ---
 
-const APP_VERSION = "2.1.40";
+const APP_VERSION = "2.1.41";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.40
+// Changelog Oficial de Producción v2.1.41
 const APP_CHANGELOG = [
+    {
+      version: "2.1.41",
+      date: "2026-12-18",
+      title: "Saldo libre claro para el CEO, acceso directo a Contratos y margen de 3 h en visado automático",
+      highlights: [
+        { type: "TESORERÍA Y 1.ª COMPRA", text: "En la Sala de Mando, la barra superior y el Inicio, el CEO ve ahora el saldo libre real cuando Finanzas ya ha aprobado una compra pendiente de que Operaciones la registre en Taller, junto con el aviso claro de en qué paso está la primera compra (pendiente de Finanzas, pendiente de Operaciones o ya recibida aunque sea parcialmente)." },
+        { type: "ACCESO A CONTRATOS", text: "Añadido acceso directo a Contratos Comerciales tanto en la cabecera de la Sala de Mando como en las herramientas principales del CEO en Inicio, con distribución equilibrada en móvil, tablet y ordenador." },
+        { type: "VISADO AUTOMÁTICO", text: "Cuando un departamento entrega un documento con enlace Drive cuando faltan menos de 24 horas para el cierre, el sistema respeta ahora un margen de 3 horas (con tope en la fecha límite) antes de elevarlo automáticamente al profesorado." }
+      ]
+    },
     {
       version: "2.1.40",
       date: "2026-12-18",

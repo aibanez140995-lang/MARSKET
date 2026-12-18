@@ -7122,7 +7122,11 @@ const state = {
             co = this.data.companies?.[this.user.coId];
         }
         if (!co || !Array.isArray(co.orders)) return false;
-        return co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()));
+        return co.orders.some(o => o && (
+            ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase())
+            || o.partialExecuted === true
+            || (Array.isArray(o.items) && o.items.some(it => it && it.executed === true))
+        ));
     },
 
     isLaunchLicenseUnlocked(co) {

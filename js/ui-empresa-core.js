@@ -1266,7 +1266,9 @@ Object.assign(ui, {
             const license = co.launchLicense;
             const isMasterOrAdmin = Boolean(state.user?.admin || co.unlockAllContracts === true);
             const hasPrelimDelivered = isMasterOrAdmin || (typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(co.deliverables?.preliminaryReport && ((co.deliverables.preliminaryReport.status === 'DELIVERED_TO_TEACHER' && co.deliverables.preliminaryReport.driveUrl) || (typeof co.deliverables.preliminaryReport === 'string' && co.deliverables.preliminaryReport.length > 0))));
-            const hasPurchaseDone = isMasterOrAdmin || (typeof state.hasCompletedPurchase === 'function' ? state.hasCompletedPurchase(co) : Boolean(Array.isArray(co.orders) && co.orders.some(o => o && ['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()))));
+            const hasPurchaseDone = isMasterOrAdmin || (typeof state.hasCompletedPurchase === 'function' ? state.hasCompletedPurchase(co) : Boolean(Array.isArray(co.orders) && co.orders.some(o => o && (['EJECUTADO', 'PARCIAL_EJECUTADO'].includes(String(o.status || '').toUpperCase()) || o.partialExecuted === true || (Array.isArray(o.items) && o.items.some(it => it && it.executed === true))))));
+            const hasApprovedPendingOps = !hasPurchaseDone && Boolean(Array.isArray(co.orders) && co.orders.some(o => o && o.type !== 'MARKETING' && ['APROBADO_FINANZAS', 'APROBADO_DOCENTE'].includes(String(o.status || '').toUpperCase())));
+            const hasPendingFinOrder = !hasPurchaseDone && !hasApprovedPendingOps && Boolean(Array.isArray(co.orders) && co.orders.some(o => o && o.type !== 'MARKETING' && String(o.status || '').toUpperCase() === 'PENDIENTE_FINANZAS'));
             const isAesaUnlocked = isMasterOrAdmin || (hasPrelimDelivered && hasPurchaseDone);
             const prelimItem = co.deliverables?.['preliminaryReport'];
             const isPrelimPendingCeo = !hasPrelimDelivered && Boolean(prelimItem && prelimItem.status === 'SUBMITTED_TO_CEO' && prelimItem.driveUrl);
@@ -1295,7 +1297,13 @@ Object.assign(ui, {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">VISAR PRELIMINAR</span>';
                 aesaActionBtn = `<button type="button" onclick="document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] w-full bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">↑ Visar Preliminar Arriba</button>`;
             } else if (hasPrelimDelivered && !hasPurchaseDone) {
-                aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">FALTA 1ª COMPRA</span>';
+                if (hasApprovedPendingOps) {
+                    aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ PEND. OPERACIONES</span>';
+                } else if (hasPendingFinOrder) {
+                    aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ PEND. FINANZAS</span>';
+                } else {
+                    aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">FALTA 1ª COMPRA</span>';
+                }
             }
 
             const signedActiveContract = co.contracts?.[curPhaseKey];
@@ -1682,7 +1690,7 @@ Object.assign(ui, {
 
             <!-- CABECERA DE SALA DE MANDO -->
             <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-cyan">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-mars-border pb-4">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-mars-border pb-4">
                     <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
                         ${this.renderCompanyLogoHtml(co, 'w-16 h-16 sm:w-20 sm:h-20')}
                         <div class="min-w-0">
@@ -1698,19 +1706,40 @@ Object.assign(ui, {
                             <p class="text-xs text-slate-300 uppercase mt-0.5">Control Ejecutivo, Supervisión de Hitos y Trazabilidad de Misión Aeroespacial.</p>
                         </div>
                     </div>
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                        ${(isCEO && state.user.role !== 'AUXILIAR') ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all sm:whitespace-nowrap text-center">[ 👥 Gestionar Auxiliar ]</button>` : ''}
-                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] sm:whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Entregables & Dossier'} ]</button>
-                    </div>
+                    ${(() => {
+                        const showAuxBtn = Boolean(isCEO && state.user.role !== 'AUXILIAR');
+                        return `
+                    <div class="grid grid-cols-1 ${showAuxBtn ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto shrink-0">
+                        <button type="button" onclick="ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-slate-900 border border-mars-yellow text-mars-yellow px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap text-center">[ 🤝 Contratos ]</button>
+                        ${showAuxBtn ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-slate-900 border border-mars-cyan text-mars-cyan px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all whitespace-nowrap text-center">[ 👥 Gestionar Auxiliar ]</button>` : ''}
+                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Entregables & Dossier'} ]</button>
+                    </div>`;
+                    })()}
                 </div>
 
                 <!-- KPIs RÁPIDOS -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5">
+                    ${(() => {
+                        const rawBal = Number(co.balance || 0);
+                        const committedB2C = typeof state.getCommittedB2CBalance === 'function' ? state.getCommittedB2CBalance(co) : 0;
+                        const freeBal = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : rawBal;
+                        if (committedB2C > 0) {
+                            const freeCls = freeBal <= 0 ? 'text-mars-magenta' : 'text-mars-cyan';
+                            return `
+                    <button type="button" onclick="ui.modalCeoLedgerPreview()" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-cyan/70 transition-all min-h-[44px]">
+                        <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Tesorería Libre</span>
+                        <p class="text-base sm:text-xl font-orbitron font-black ${freeCls} whitespace-nowrap tabular-nums">${freeBal.toFixed(2)} €v</p>
+                        <span class="text-[10px] text-amber-300 font-mono leading-tight mt-0.5">Caja: ${rawBal.toFixed(2)} €v · Reservado: -${committedB2C.toFixed(2)} €v (pend. Ops)</span>
+                        <span class="text-[10px] text-mars-cyan font-mono mt-0.5">🔍 Ver movimientos ↗</span>
+                    </button>`;
+                        }
+                        return `
                     <button type="button" onclick="ui.modalCeoLedgerPreview()" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-green/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Tesorería Virtual</span>
-                        <p class="text-base sm:text-xl font-orbitron font-black text-mars-green whitespace-nowrap tabular-nums">${Number(co.balance).toFixed(2)} €v</p>
+                        <p class="text-base sm:text-xl font-orbitron font-black ${rawBal <= 0 ? 'text-mars-magenta' : 'text-mars-green'} whitespace-nowrap tabular-nums">${rawBal.toFixed(2)} €v</p>
                         <span class="text-[10px] text-mars-cyan font-mono mt-0.5">🔍 Ver movimientos ↗</span>
-                    </button>
+                    </button>`;
+                    })()}
                     <div class="bg-black/50 p-3 sm:p-4 border border-slate-800">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Coste Neto Operativo</span>
                         <p class="text-base sm:text-xl font-orbitron font-black text-mars-cyan whitespace-nowrap tabular-nums">${netOpCosts.toFixed(2)} €v</p>
@@ -5072,9 +5101,15 @@ Object.assign(ui, {
                     + (co?.marketingCampaigns || []).reduce((acc, c) => acc + (c?.executedActions || []).filter(a => a && a.status === 'PENDIENTE_CEO').length, 0)
                     + (co?.brandApproval?.status === 'PENDIENTE_CEO' ? 1 : 0);
                 const hasLicense = Boolean(co?.launchLicense || co?.deliverables?.aesa_license?.status === 'APROBADO');
+                const signedCtr = co?.contracts?.[phaseInfo.key];
+                const isCtrOpen = typeof state.isContractSelectionWindowOpen === 'function' ? state.isContractSelectionWindowOpen(phaseInfo.key, co) : false;
+                const ctrHomeBadge = signedCtr?.contractId
+                    ? (signedCtr.status === 'CUMPLIDO' ? '✓ Cumplido' : (signedCtr.status === 'NO_CUMPLIDO' ? 'No cumplido' : 'En curso'))
+                    : (isCtrOpen ? 'Abierta' : `Fase ${phaseInfo.key}`);
                 const items = [
                     { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard'); setTimeout(() => document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth', block:'start'}), 60);" },
                     { id: 'dash', icon: '🎖️', title: 'Sala de Mando y Radar', desc: 'Control general y radar de fase', badge: `${phaseDone}/${phaseDocs.length} hitos`, action: "ui.navigate('dashboard')" },
+                    { id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, action: "ui.contractsSubTab='contracts'; ui.navigate('contracts')" },
                     { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: 'Licencia de lanzamiento', badge: hasLicense ? '✓ Activo' : '50 €v', action: "ui.modalLaunchLicense()" }
                 ];
                 if (!isAux) {
@@ -5239,9 +5274,13 @@ Object.assign(ui, {
         const gradedVals = subjs.map(s => Number(co.grades?.[s]?.score)).filter(n => Number.isFinite(n));
         const avgStr = gradedVals.length > 0 ? (gradedVals.reduce((a, b) => a + b, 0) / gradedVals.length).toFixed(1).replace('.', ',') : null;
 
+        const committedHome = typeof state.getCommittedB2CBalance === 'function' ? state.getCommittedB2CBalance(co) : 0;
+        const freeBalHome = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        const freeRoundedHome = Math.round(freeBalHome);
+        const freeValHome = freeRoundedHome === 0 ? 0 : freeRoundedHome;
         const stat1 = cardsOn
             ? { val: igeVal.toFixed(0), label: 'IGE', cls: 'text-mars-cyan' }
-            : { val: `${Number(co.balance || 0).toFixed(0)} €v`, label: 'Saldo', cls: Number(co.balance || 0) <= 0 ? 'text-mars-magenta' : 'text-mars-green' };
+            : { val: `${freeValHome} €v`, label: committedHome > 0 ? 'Saldo libre' : 'Saldo', cls: freeBalHome <= 0 ? 'text-mars-magenta' : 'text-mars-green' };
         const stat2 = (medalsOn && mTotal > 0)
             ? { val: `${mCount}/${mTotal}`, label: 'Medallas', cls: 'text-mars-yellow' }
             : (cardsOn ? { val: 'Próx.', label: 'Medallas', cls: 'text-slate-300' } : { val: `${phaseDone}/${phaseDocs.length}`, label: `Hitos F-${phaseInfo.key}`, cls: 'text-mars-yellow' });
@@ -5324,9 +5363,9 @@ Object.assign(ui, {
                     <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Tus herramientas de ${this.escapeHTML(roleLabel)}</h3>
                     ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? 'Paridad operativa + voto propio' : 'Apoyo general + voto propio'}</span>` : ''}
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(Math.max(tools.length, 2), 4)} gap-2.5">
-                    ${tools.map(t => `
-                    <button type="button" onclick="${t.action}" class="min-h-[64px] bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
+                <div class="${tools.length <= 2 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2' : (tools.length === 3 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : (tools.length === 4 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'))} gap-2.5">
+                    ${tools.map((t, idx) => `
+                    <button type="button" onclick="${t.action}" class="min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
                         <div class="flex items-center justify-between gap-2 w-full">
                             <span class="text-lg leading-none">${t.icon}</span>
                             ${t.badge ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 group-hover:border-mars-cyan/60">${this.escapeHTML(t.badge)}</span>` : ''}

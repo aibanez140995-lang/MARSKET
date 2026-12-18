@@ -4287,7 +4287,7 @@ const ui = {
                 missionValue = `⏰ Visar: ${this.escapeHTML(urgentSubmittedCeoDef.shortName || urgentSubmittedCeoDef.name)}`;
                 directActionView = 'dashboard';
                 directActionLabel = '⚡ Visar Ahora ➔';
-                tip = 'Tu equipo ya subió el Drive. Revísalo y pulsa Visar; si faltan < 24 h se elevará solo al profe.';
+                tip = 'Tu equipo ya subió el Drive. Revísalo y pulsa Visar; si faltan < 24 h se elevará solo tras 3 h de margen (o al cierre).';
             } else if (ownUrgentCeoDef) {
                 const ownDl = getDlDateFor(ownUrgentCeoDef);
                 dlBadge = ownDl ? this.getDeadlineStatus(ownDl) : null;
@@ -4374,7 +4374,7 @@ const ui = {
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
-                tip = 'Al enviarlo pasará al CEO para visado; si faltan < 24 h del cierre, se elevará automático.';
+                tip = 'Al enviarlo pasará al CEO para visado; si faltan < 24 h del cierre, se elevará automático tras 3 h de margen (o al cierre).';
             } else if (returnedHoja) {
                 if (!isUrgentDeliverable) dlBadge = null;
                 missionLabel = 'Hoja de Taller devuelta';
@@ -4428,7 +4428,7 @@ const ui = {
                         ? 'Avisa a Finanzas para que apruebe tu pedido pendiente.'
                         : (waitingOpsOrders || waitingOpsHoja
                             ? 'Avisa a Operaciones e IA para que recepcione el pedido o revise la Hoja de Taller.'
-                            : 'Avisa al CEO para que vise tu entregable (se auto-eleva si faltan < 24 h).');
+                            : 'Avisa al CEO para que vise tu entregable (se auto-eleva si faltan < 24 h tras 3 h de margen).');
                 }
             }
         } else if (effectiveRole === 'OPERACIONES_IA') {
@@ -4488,7 +4488,7 @@ const ui = {
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoDoc.shortName || waitingCeoDoc.name)}`;
                     directActionView = 'ailog';
                     directActionLabel = '⚡ Adelantar IA ➔';
-                    tip = 'Avisa al CEO para que revise tu entregable (se auto-eleva si faltan < 24 h).';
+                    tip = 'Avisa al CEO para que revise tu entregable (se auto-eleva si faltan < 24 h tras 3 h de margen).';
                 } else if (waitingOrders || waitingTechHoja) {
                     dlBadge = null;
                     missionLabel = 'Esperando al equipo';
@@ -5225,12 +5225,23 @@ const ui = {
             if(co && balEl) {
                 balEl.classList.remove('hidden');
                 const balVal = Number(co.balance) || 0;
+                const committedHud = typeof state.getCommittedB2CBalance === 'function' ? state.getCommittedB2CBalance(co) : 0;
+                const freeHud = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : balVal;
                 if (balVal <= 0) {
                     balEl.className = 'text-red-300 font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap tabular-nums bg-red-950/80 border border-red-500 px-2 py-1 rounded-sm shadow-[0_0_12px_rgba(255,0,0,0.4)] shrink-0';
                     balEl.innerHTML = `${balVal.toFixed(2)} €v <span class="sm:hidden">🔒</span><span class="hidden sm:inline">(BLOQUEADO)</span>`;
+                    balEl.removeAttribute('title');
+                } else if (committedHud > 0) {
+                    const lowFreeHud = freeHud <= 0;
+                    balEl.className = lowFreeHud
+                        ? 'text-red-300 font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap tabular-nums bg-red-950/80 border border-red-500 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(255,0,0,0.3)] shrink-0'
+                        : 'text-mars-cyan font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap tabular-nums bg-mars-cyan/10 border border-mars-cyan/40 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.2)] shrink-0';
+                    balEl.innerHTML = `${freeHud.toFixed(2)} €v <span class="hidden sm:inline text-mars-yellow text-[10px]">(libre)</span>`;
+                    balEl.title = `Saldo libre: ${freeHud.toFixed(2)} €v · En caja: ${balVal.toFixed(2)} €v · Reservado pendiente de Operaciones: ${committedHud.toFixed(2)} €v`;
                 } else {
                     balEl.className = 'text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap tabular-nums bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shadow-[0_0_10px_rgba(0,255,150,0.2)] shrink-0';
                     balEl.innerText = `${balVal.toFixed(2)} €v`;
+                    balEl.removeAttribute('title');
                 }
             }
             if(co && infoEl) {
