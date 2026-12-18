@@ -4785,6 +4785,20 @@ const ui = {
             else { elOrders.classList.add('hidden'); }
         }
 
+        const elContracts = document.getElementById('badge-contracts');
+        if (elContracts) {
+            const openPhases = (typeof state.getOpenContractWindowPhases === 'function')
+                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+                : [];
+            const unsignedOpenCount = openPhases.filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId)).length;
+            if (unsignedOpenCount > 0) {
+                elContracts.innerText = unsignedOpenCount;
+                elContracts.classList.remove('hidden');
+            } else {
+                elContracts.classList.add('hidden');
+            }
+        }
+
         const elStudentMoreBadge = document.getElementById('badge-student-more');
         if (elStudentMoreBadge) {
             const newsBadgeEl = document.getElementById('badge-news');

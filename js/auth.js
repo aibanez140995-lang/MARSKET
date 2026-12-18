@@ -659,7 +659,7 @@ const auth = (function() {
             const tabDefs = {
                 'home': { id: 'home', label: '🏠 Inicio' },
                 'dashboard': { id: 'dashboard', label: '🎖️ Sala de Mando', badge: 'badge-dashboard' },
-                'contracts': { id: 'contracts', label: '🚀 Mi Startup y Contratos' },
+                'contracts': { id: 'contracts', label: '🚀 Mi Startup y Contratos', badge: 'badge-contracts' },
                 'orders': { id: 'orders', label: '📡 Seguimiento de Órdenes', badge: 'badge-orders' },
                 'role_deliverables': { id: 'role_deliverables', label: isCeoNav ? '📋 Supervisión Entregas' : '📤 Entregables', badge: 'badge-deliverables' },
                 'finance': { id: 'finance', label: '💰 Finanzas & ECO', badge: 'badge-finance' },

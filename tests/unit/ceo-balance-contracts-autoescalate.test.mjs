@@ -160,10 +160,22 @@ test('V2141-02: Licencia AESA distingue PEND. FINANZAS, PEND. OPERACIONES y rece
     assert.equal(aesaPhp.includes("['executed']"), true);
 });
 
-test('V2141-03: Acceso directo del CEO a Contratos en Sala de Mando y Startup HQ sin botones descolgados y clases Tailwind compiladas', () => {
-    const { ui, state } = setupCeoContext();
+test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y globo rojo sin cambiar versión', () => {
+    const { ctx, ui, state } = setupCeoContext();
+    const pastIso = new Date(Date.now() - 86400000 * 5).toISOString().slice(0, 16);
+    const pastEndIso = new Date(Date.now() - 86400000 * 2).toISOString().slice(0, 16);
+    const openStartIso = new Date(Date.now() - 3600000).toISOString().slice(0, 16);
+    const openEndIso = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
 
-    // Cabecera CEO (3 botones -> sm:grid-cols-3 lg:flex)
+    // 1) Todas las ventanas cerradas -> CEO ve Auxiliar en 4.ª tarjeta y botón 🤝 Contratos sin globo rojo
+    state.data.config.contractWindows = {
+        I: { openDate: pastIso, closeDate: pastEndIso },
+        II: { openDate: pastIso, closeDate: pastEndIso },
+        III: { openDate: pastIso, closeDate: pastEndIso },
+        IV: { openDate: pastIso, closeDate: pastEndIso }
+    };
+    assert.deepEqual(Array.from(state.getOpenContractWindowPhases(state.data.companies.astra)), []);
+
     const dashCeo = makeFakeElement('vp');
     ui.viewDashboard(dashCeo);
     const ceoHtml = dashCeo.children.map(c => c.innerHTML).join('\n');
@@ -181,9 +193,7 @@ test('V2141-03: Acceso directo del CEO a Contratos en Sala de Mando y Startup HQ
     assert.equal(auxHtml.includes('[ 🤝 Contratos ]'), true);
     assert.equal(auxHtml.includes('sm:grid-cols-2'), true);
 
-    // Startup HQ tools CEO: 4 tarjetas simétricas (Auxiliar si ventana cerrada, Contratos si ventana abierta incluso tras firmar)
     state.user = { admin: false, coId: 'astra', role: 'CEO' };
-    state.isContractSelectionWindowOpen = () => false;
     const toolsClosed = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
     assert.equal(toolsClosed.length, 4);
     assert.equal(toolsClosed.some(t => t.id === 'aux'), true);
@@ -195,30 +205,69 @@ test('V2141-03: Acceso directo del CEO a Contratos en Sala de Mando y Startup HQ
     assert.equal(homeClosedHtml.includes('lg:grid-cols-4'), true);
     assert.equal(homeClosedHtml.includes('🤝 Contratos'), true);
 
-    // Ventana abierta (incluso con contrato firmado): Contratos ocupa la 4.ª tarjeta y Auxiliar pasa a la cabecera
-    state.isContractSelectionWindowOpen = () => true;
-    state.data.companies.astra.contracts = { I: { contractId: 'F1-C01', status: 'EN_CURSO', title: 'Contrato 1', company: 'AEE', reward: 100 } };
-    const toolsOpen = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
-    assert.equal(toolsOpen.length, 4);
-    assert.equal(toolsOpen.some(t => t.id === 'contracts'), true);
-    assert.equal(toolsOpen.some(t => t.id === 'aux'), false);
+    // 2) Ventana Fase I abierta por fecha SIN Presupuesto Inicial entregado -> muestra Contratos ("Falta Presupuesto") + globo rojo 1
+    state.data.config.contractWindows.I = { openDate: openStartIso, closeDate: openEndIso };
+    delete state.data.companies.astra.deliverables.budgetInitial;
+    assert.deepEqual(Array.from(state.getOpenContractWindowPhases(state.data.companies.astra)), ['I']);
+    const toolsPhase1NoBudget = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
+    const ctrCard1 = toolsPhase1NoBudget.find(t => t.id === 'contracts');
+    assert.ok(ctrCard1);
+    assert.equal(ctrCard1.badge, 'Falta Presupuesto');
+    assert.equal(ctrCard1.alertCount, 1);
+
+    // 3) Ventana Fase II abierta mientras currentPhase = 'I' -> detecta F-II, muestra "Abierta · F-II" y globo rojo 1 en Inicio, Sala de Mando y #badge-contracts
+    state.data.config.contractWindows.I = { openDate: pastIso, closeDate: pastEndIso };
+    state.data.config.contractWindows.II = { openDate: openStartIso, closeDate: openEndIso };
+    assert.deepEqual(Array.from(state.getOpenContractWindowPhases(state.data.companies.astra)), ['II']);
+    const toolsOpenF2 = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
+    assert.equal(toolsOpenF2.length, 4);
+    const ctrCard2 = toolsOpenF2.find(t => t.id === 'contracts');
+    assert.ok(ctrCard2);
+    assert.equal(ctrCard2.badge, 'Abierta · F-II');
+    assert.equal(ctrCard2.alertCount, 1);
+    assert.equal(toolsOpenF2.some(t => t.id === 'aux'), false);
 
     const homeOpenVp = makeFakeElement('vp');
     ui.viewStudentHome(homeOpenVp);
     const homeOpenHtml = homeOpenVp.children.map(c => c.innerHTML).join('\n');
     assert.equal(homeOpenHtml.includes('lg:grid-cols-4'), true);
     assert.equal(homeOpenHtml.includes('👥 Auxiliar'), true);
+    assert.equal(homeOpenHtml.includes('bg-red-500 text-white'), true);
 
-    // Rol no-CEO (FINANZAS) también tiene acceso rápido a Contratos desde Inicio
+    const dashOpenVp = makeFakeElement('vp');
+    ui.viewDashboard(dashOpenVp);
+    const dashOpenHtml = dashOpenVp.children.map(c => c.innerHTML).join('\n');
+    assert.equal(dashOpenHtml.includes('bg-red-500 text-white'), true);
+
+    const badgeContractsEl = makeFakeElement('badge-contracts');
+    badgeContractsEl.classList.add('hidden');
+    ctx.document.getElementById = (id) => (id === 'badge-contracts' ? badgeContractsEl : null);
+    ui.updateBadges();
+    assert.equal(badgeContractsEl.innerText, 1);
+    assert.equal(badgeContractsEl.classList.contains('hidden'), false);
+
+    // 4) Tras firmar el contrato de Fase II con ventana abierta -> mantiene tarjeta Contratos ("En curso") y desaparece el globo rojo
+    state.data.companies.astra.contracts = { II: { contractId: 'F2-C01', status: 'EN_CURSO', title: 'Contrato 2', company: 'AEE', reward: 150 } };
+    const toolsSigned = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
+    const ctrCardSigned = toolsSigned.find(t => t.id === 'contracts');
+    assert.ok(ctrCardSigned);
+    assert.equal(ctrCardSigned.badge, 'En curso');
+    assert.equal(ctrCardSigned.alertCount, 0);
+    ui.updateBadges();
+    assert.equal(badgeContractsEl.classList.contains('hidden'), true);
+
+    // Rol no-CEO (FINANZAS) también tiene acceso rápido a Contratos desde Inicio con globo rojo si hay ventana abierta sin firmar
     state.user = { admin: false, coId: 'astra', role: 'FINANZAS' };
+    state.data.companies.astra.contracts = {};
     const homeFinVp = makeFakeElement('vp');
     ui.viewStudentHome(homeFinVp);
     const homeFinHtml = homeFinVp.children.map(c => c.innerHTML).join('\n');
     assert.equal(homeFinHtml.includes('🤝 Contratos'), true);
+    assert.equal(homeFinHtml.includes('bg-red-500 text-white'), true);
 
     // Todas las clases responsive usadas deben existir en css/tailwind.css
     const css = read('css/tailwind.css');
-    for (const cls of ['sm\\:grid-cols-2', 'sm\\:grid-cols-3', 'sm\\:col-span-2', 'lg\\:col-span-1', 'lg\\:grid-cols-4', 'lg\\:flex', 'lg\\:flex-row']) {
+    for (const cls of ['sm\\:grid-cols-2', 'sm\\:grid-cols-3', 'sm\\:col-span-2', 'lg\\:col-span-1', 'lg\\:grid-cols-4', 'lg\\:flex', 'lg\\:flex-row', 'bg-red-500']) {
         assert.equal(css.includes(cls), true, `Falta clase compilada en css/tailwind.css: ${cls}`);
     }
 });

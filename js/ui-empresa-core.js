@@ -1708,9 +1708,15 @@ Object.assign(ui, {
                     </div>
                     ${(() => {
                         const showAuxBtn = Boolean(isCEO && state.user.role !== 'AUXILIAR');
+                        const openCtrDashPhases = (typeof state.getOpenContractWindowPhases === 'function')
+                            ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+                            : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(phaseInfo.key, co)) ? [phaseInfo.key] : []);
+                        const unsignedDashPhases = openCtrDashPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+                        const targetDashCtrPhase = unsignedDashPhases.includes(phaseInfo.key) ? phaseInfo.key : (unsignedDashPhases[0] || (openCtrDashPhases.includes(phaseInfo.key) ? phaseInfo.key : (openCtrDashPhases[0] || phaseInfo.key)));
+                        const dashCtrCount = unsignedDashPhases.length;
                         return `
                     <div class="grid grid-cols-1 ${showAuxBtn ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto shrink-0">
-                        <button type="button" onclick="ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-slate-900 border border-mars-yellow text-mars-yellow px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap text-center">[ 🤝 Contratos ]</button>
+                        <button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetDashCtrPhase)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 bg-slate-900 border border-mars-yellow text-mars-yellow px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap text-center">[ 🤝 Contratos ]${dashCtrCount > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${dashCtrCount}</span>` : ''}</button>
                         ${showAuxBtn ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-slate-900 border border-mars-cyan text-mars-cyan px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all whitespace-nowrap text-center">[ 👥 Gestionar Auxiliar ]</button>` : ''}
                         <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Entregables & Dossier'} ]</button>
                     </div>`;
@@ -5147,18 +5153,24 @@ Object.assign(ui, {
                     + (co?.marketingCampaigns || []).reduce((acc, c) => acc + (c?.executedActions || []).filter(a => a && a.status === 'PENDIENTE_CEO').length, 0)
                     + (co?.brandApproval?.status === 'PENDIENTE_CEO' ? 1 : 0);
                 const hasLicense = Boolean(co?.launchLicense || co?.deliverables?.aesa_license?.status === 'APROBADO');
-                const signedCtr = co?.contracts?.[phaseInfo.key];
-                const isCtrOpen = typeof state.isContractSelectionWindowOpen === 'function' ? state.isContractSelectionWindowOpen(phaseInfo.key, co) : false;
+                const openCtrPhases = (typeof state.getOpenContractWindowPhases === 'function')
+                    ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+                    : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(phaseInfo.key, co)) ? [phaseInfo.key] : []);
+                const isCtrOpen = openCtrPhases.length > 0;
+                const unsignedCtrPhases = openCtrPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+                const targetCtrPhase = unsignedCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (unsignedCtrPhases[0] || (openCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (openCtrPhases[0] || phaseInfo.key)));
+                const signedCtr = co?.contracts?.[targetCtrPhase];
+                const needsBudgetI = (targetCtrPhase === 'I' && !signedCtr?.contractId && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co) && !(state.getContractWindow && state.getContractWindow('I')?.bypassBudget));
                 const ctrHomeBadge = signedCtr?.contractId
                     ? (signedCtr.status === 'CUMPLIDO' ? '✓ Cumplido' : (signedCtr.status === 'NO_CUMPLIDO' ? 'No cumplido' : 'En curso'))
-                    : (isCtrOpen ? 'Abierta' : `Fase ${phaseInfo.key}`);
+                    : (needsBudgetI ? 'Falta Presupuesto' : (isCtrOpen ? `Abierta · F-${targetCtrPhase}` : `Fase ${targetCtrPhase}`));
                 const items = [
                     { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard'); setTimeout(() => document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth', block:'start'}), 60);" },
                     { id: 'dash', icon: '🎖️', title: 'Sala de Mando y Radar', desc: 'Control general y radar de fase', badge: `${phaseDone}/${phaseDocs.length} hitos`, action: "ui.navigate('dashboard')" },
                     { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: 'Licencia de lanzamiento', badge: hasLicense ? '✓ Activo' : '50 €v', action: "ui.modalLaunchLicense()" }
                 ];
                 if (isCtrOpen) {
-                    items.push({ id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, action: "ui.contractsSubTab='contracts'; ui.navigate('contracts')" });
+                    items.push({ id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')` });
                 } else if (!isAux) {
                     items.push({ id: 'aux', icon: '👥', title: 'Gestionar Auxiliar', desc: auxDept ? `Vinculado a ${auxDept.replace('_', ' ')}` : 'Asignar departamento al 6.º socio', badge: auxDept ? 'Activo' : 'Opcional', action: "ui.modalCreateAuxRole()" });
                 }
@@ -5407,9 +5419,15 @@ Object.assign(ui, {
             <!-- HERRAMIENTAS DEL PUESTO -->
             ${(() => {
                 const hasContractsCard = tools.some(t => t && t.id === 'contracts');
-                const isCtrOpenHome = typeof state.isContractSelectionWindowOpen === 'function' ? state.isContractSelectionWindowOpen(phaseInfo.key, co) : false;
+                const openCtrPhasesHome = (typeof state.getOpenContractWindowPhases === 'function')
+                    ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+                    : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(phaseInfo.key, co)) ? [phaseInfo.key] : []);
+                const unsignedCtrHome = openCtrPhasesHome.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+                const isCtrOpenHome = openCtrPhasesHome.length > 0;
+                const unsignedCtrCountHome = unsignedCtrHome.length;
+                const targetCtrPhaseHome = unsignedCtrHome.includes(phaseInfo.key) ? phaseInfo.key : (unsignedCtrHome[0] || (openCtrPhasesHome.includes(phaseInfo.key) ? phaseInfo.key : (openCtrPhasesHome[0] || phaseInfo.key)));
                 const quickRightBtn = !hasContractsCard
-                    ? `<button type="button" onclick="ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border ${isCtrOpenHome ? 'border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black' : 'border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow'} text-xs font-bold uppercase transition-colors whitespace-nowrap">${isCtrOpenHome ? '🤝 Contratos · Abierta' : '🤝 Contratos'}</button>`
+                    ? `<button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhaseHome)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border ${isCtrOpenHome ? 'border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black' : 'border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow'} text-xs font-bold uppercase transition-colors whitespace-nowrap">${isCtrOpenHome ? '🤝 Contratos · Abierta' : '🤝 Contratos'}${unsignedCtrCountHome > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${unsignedCtrCountHome}</span>` : ''}</button>`
                     : ((effectiveRole === 'CEO' && !isAux)
                         ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan text-xs font-bold uppercase transition-colors whitespace-nowrap">👥 Auxiliar</button>`
                         : '');
@@ -5428,7 +5446,10 @@ Object.assign(ui, {
                     <button type="button" onclick="${t.action}" class="min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
                         <div class="flex items-center justify-between gap-2 w-full">
                             <span class="text-lg leading-none">${t.icon}</span>
-                            ${t.badge ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 group-hover:border-mars-cyan/60">${this.escapeHTML(t.badge)}</span>` : ''}
+                            <span class="inline-flex items-center gap-1.5">
+                                ${t.badge ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 group-hover:border-mars-cyan/60">${this.escapeHTML(t.badge)}</span>` : ''}
+                                ${t.alertCount > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${t.alertCount}</span>` : ''}
+                            </span>
                         </div>
                         <div>
                             <div class="text-xs sm:text-sm font-bold text-white group-hover:text-mars-cyan transition-colors">${this.escapeHTML(t.title)}</div>

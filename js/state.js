@@ -6986,6 +6986,36 @@ const state = {
         return true;
     },
 
+    getOpenContractWindowPhases(co, opts = {}) {
+        if (!co) return [];
+        const ignoreBudgetGate = opts.ignoreBudgetGate !== false;
+        const phases = ['I', 'II', 'III', 'IV'];
+        if (co.unlockAllContracts === true) {
+            return phases.slice();
+        }
+        const simPh = String(co?.simulatedPhase || '').trim().toUpperCase();
+        if (co?.isTestCompany && ['I', 'II', 'III', 'IV'].includes(simPh)) {
+            return [simPh];
+        }
+        const now = Date.now();
+        const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
+            ? co.contractWindowOverrides
+            : null;
+        return phases.filter(phase => {
+            if (!ignoreBudgetGate) {
+                return this.isContractSelectionWindowOpen(phase, co);
+            }
+            const win = this.getContractWindow(phase);
+            const start = win && win.selectionStart ? new Date(win.selectionStart).getTime() : NaN;
+            const end = win && win.selectionEnd ? new Date(win.selectionEnd).getTime() : NaN;
+            const isWithinDates = !isNaN(start) && !isNaN(end) && now >= start && now <= end;
+            const ov = cwo && cwo[phase];
+            const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+            const hasActiveOverride = Boolean(ov && ovUntil > now);
+            return isWithinDates || hasActiveOverride;
+        });
+    },
+
     syncCompanyLenDeliverables(co, cid = '') {
         if (!co || typeof co !== 'object') return;
         co.deliverables = (co.deliverables && typeof co.deliverables === 'object') ? co.deliverables : {};
