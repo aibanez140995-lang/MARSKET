@@ -1714,9 +1714,10 @@ Object.assign(ui, {
                         const unsignedDashPhases = openCtrDashPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
                         const targetDashCtrPhase = unsignedDashPhases.includes(phaseInfo.key) ? phaseInfo.key : (unsignedDashPhases[0] || (openCtrDashPhases.includes(phaseInfo.key) ? phaseInfo.key : (openCtrDashPhases[0] || phaseInfo.key)));
                         const dashCtrCount = unsignedDashPhases.length;
+                        const isDashCtrUrgent = unsignedDashPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
                         return `
                     <div class="grid grid-cols-1 ${showAuxBtn ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto shrink-0">
-                        <button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetDashCtrPhase)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 bg-slate-900 border border-mars-yellow text-mars-yellow px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap text-center">[ 🤝 Contratos ]${dashCtrCount > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${dashCtrCount}</span>` : ''}</button>
+                        <button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetDashCtrPhase)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center gap-1.5 bg-slate-900 border border-mars-yellow text-mars-yellow px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-all whitespace-nowrap text-center">[ 🤝 Contratos ]${dashCtrCount > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0 ${isDashCtrUrgent ? 'animate-pulse' : ''}">${dashCtrCount}</span>` : ''}</button>
                         ${showAuxBtn ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-slate-900 border border-mars-cyan text-mars-cyan px-3.5 py-2 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all whitespace-nowrap text-center">[ 👥 Gestionar Auxiliar ]</button>` : ''}
                         <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] w-full lg:w-auto inline-flex items-center justify-center bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] whitespace-nowrap text-center">[ 📤 ${isCEO ? 'Supervisión Entregas' : 'Entregables & Dossier'} ]</button>
                     </div>`;
@@ -4355,9 +4356,16 @@ Object.assign(ui, {
         const unlockedPhases = allPhases.filter(ph => this.isContractPhaseUnlocked(ph, co));
         const hasAnyUnlocked = unlockedPhases.length > 0;
 
+        const openCtrPhasesView = (typeof state.getOpenContractWindowPhases === 'function')
+            ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+            : [];
+        const unsignedOpenPhasesView = openCtrPhasesView.filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+        const hasUrgentUnsignedView = unsignedOpenPhasesView.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
+
         let currentPhaseTab = this.contractsPhaseTab;
         if (!currentPhaseTab || !unlockedPhases.includes(currentPhaseTab)) {
-            currentPhaseTab = hasAnyUnlocked ? unlockedPhases[unlockedPhases.length - 1] : 'I';
+            const firstUnsigned = unsignedOpenPhasesView.find(ph => unlockedPhases.includes(ph));
+            currentPhaseTab = firstUnsigned || (hasAnyUnlocked ? unlockedPhases[unlockedPhases.length - 1] : 'I');
         }
         this.contractsPhaseTab = currentPhaseTab;
 
@@ -4518,8 +4526,9 @@ Object.assign(ui, {
         const wrapper = document.createElement('div');
         const subTabsHtml = `
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3">
-            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
-                🤝 Contratos
+            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="relative min-h-[44px] ${unsignedOpenPhasesView.length > 0 ? 'pl-2 sm:pl-4 pr-7' : 'px-2 sm:px-4'} py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
+                <span>🤝 Contratos</span>
+                ${unsignedOpenPhasesView.length > 0 ? `<span class="absolute top-1.5 right-1 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shadow-sm ${hasUrgentUnsignedView ? 'animate-pulse' : ''}">${unsignedOpenPhasesView.length}</span>` : ''}
             </button>
             <button type="button" onclick="ui.setContractsSubTab('sponsors')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'sponsors' ? 'bg-amber-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400'}">
                 <span class="sm:hidden">🥇 Sponsors</span>
@@ -4758,14 +4767,44 @@ Object.assign(ui, {
                                         : 'background-color: rgba(99, 102, 241, 0.2) !important; border: 1px solid #818cf8 !important; color: #c7d2fe !important;'));
                             const icon = isTabCompleted ? '✓' : (isTabFailed ? '✗' : '⏳');
                             badge = `<span style="${badgeStyle}" class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">${icon} ${this.escapeHTML(cSigned.company)}</span>`;
+                        } else if (unsignedOpenPhasesView.includes(ph)) {
+                            const isPhUrgent = typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co);
+                            badge = `<span class="ml-1.5 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0 ${isPhUrgent ? 'animate-pulse' : ''}">1</span>`;
                         }
                         return `
-                        <button type="button" onclick="ui.setContractsPhaseTab('${ph}')" class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase transition-all flex items-center ${isTab ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-800'}">
+                        <button type="button" onclick="ui.setContractsPhaseTab('${ph}')" class="relative min-h-[44px] px-4 py-2 text-xs font-bold uppercase transition-all flex items-center ${isTab ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-800'}">
                             <span>Fase ${ph}</span>
                             ${badge}
                         </button>`;
                     }).join('')}
                 </div>
+
+                ${(() => {
+                    if (state.user?.admin || signedForTab || !unsignedOpenPhasesView.includes(currentPhaseTab)) return '';
+                    const nowGuideMs = Date.now();
+                    const winEndGuide = win && win.selectionEnd ? new Date(win.selectionEnd).getTime() : NaN;
+                    const cwoGuide = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides)) ? co.contractWindowOverrides : null;
+                    const ovGuide = cwoGuide && cwoGuide[currentPhaseTab];
+                    const ovGuideMs = ovGuide ? (typeof state._parseSafeTs === 'function' ? state._parseSafeTs(ovGuide.until) : Number(ovGuide.until)) : 0;
+                    const effEndGuideMs = Math.max(!isNaN(winEndGuide) ? winEndGuide : 0, ovGuideMs > nowGuideMs ? ovGuideMs : 0);
+                    const guideEndLabel = effEndGuideMs > 0
+                        ? new Date(effEndGuideMs).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                        : 'el cierre de ventana';
+                    const hasGlobalBypassG = Boolean(win && win.bypassBudget);
+                    const hasAnyBypassG = Boolean(hasGlobalBypassG || (ovGuideMs > nowGuideMs && ovGuide?.bypassBudget));
+                    const isGuideBudgetMissing = (currentPhaseTab === 'I' && !this.isBudgetInitialDelivered(co) && !co.unlockAllContracts && !hasAnyBypassG);
+                    const isCeoRoleGuide = this.getEffectiveRole(co) === 'CEO';
+                    const guideText = isGuideBudgetMissing
+                        ? `Ventana abierta (Fase I) · Falta entregar el Presupuesto inicial antes de poder firmar (límite ${this.escapeHTML(guideEndLabel)}).`
+                        : (isCeoRoleGuide
+                            ? `Ventana abierta (Fase ${this.escapeHTML(currentPhaseTab)}) · Elegid y firmad 1 contrato antes del ${this.escapeHTML(guideEndLabel)}.`
+                            : `Contrato Fase ${this.escapeHTML(currentPhaseTab)} pendiente de firma · Avisa al CEO para firmarlo antes del ${this.escapeHTML(guideEndLabel)}.`);
+                    return `
+                    <div role="status" class="bg-red-950/60 border border-red-500/70 text-red-100 rounded-lg px-3.5 py-2.5 text-xs font-sans flex items-center gap-2">
+                        <span class="shrink-0 font-bold">🔴</span>
+                        <span>${guideText}</span>
+                    </div>`;
+                })()}
 
                 <!-- Estado de la Ventana Temporal de Selección -->
                 ${(() => {
@@ -5158,6 +5197,7 @@ Object.assign(ui, {
                     : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(phaseInfo.key, co)) ? [phaseInfo.key] : []);
                 const isCtrOpen = openCtrPhases.length > 0;
                 const unsignedCtrPhases = openCtrPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+                const isCtrUrgent = unsignedCtrPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
                 const targetCtrPhase = unsignedCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (unsignedCtrPhases[0] || (openCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (openCtrPhases[0] || phaseInfo.key)));
                 const signedCtr = co?.contracts?.[targetCtrPhase];
                 const needsBudgetI = (targetCtrPhase === 'I' && !signedCtr?.contractId && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co) && !(state.getContractWindow && state.getContractWindow('I')?.bypassBudget));
@@ -5170,7 +5210,7 @@ Object.assign(ui, {
                     { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: 'Licencia de lanzamiento', badge: hasLicense ? '✓ Activo' : '50 €v', action: "ui.modalLaunchLicense()" }
                 ];
                 if (isCtrOpen) {
-                    items.push({ id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')` });
+                    items.push({ id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, alertUrgent: isCtrUrgent, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')` });
                 } else if (!isAux) {
                     items.push({ id: 'aux', icon: '👥', title: 'Gestionar Auxiliar', desc: auxDept ? `Vinculado a ${auxDept.replace('_', ' ')}` : 'Asignar departamento al 6.º socio', badge: auxDept ? 'Activo' : 'Opcional', action: "ui.modalCreateAuxRole()" });
                 }
@@ -5425,9 +5465,10 @@ Object.assign(ui, {
                 const unsignedCtrHome = openCtrPhasesHome.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
                 const isCtrOpenHome = openCtrPhasesHome.length > 0;
                 const unsignedCtrCountHome = unsignedCtrHome.length;
+                const isCtrUrgentHome = unsignedCtrHome.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
                 const targetCtrPhaseHome = unsignedCtrHome.includes(phaseInfo.key) ? phaseInfo.key : (unsignedCtrHome[0] || (openCtrPhasesHome.includes(phaseInfo.key) ? phaseInfo.key : (openCtrPhasesHome[0] || phaseInfo.key)));
                 const quickRightBtn = !hasContractsCard
-                    ? `<button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhaseHome)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border ${isCtrOpenHome ? 'border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black' : 'border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow'} text-xs font-bold uppercase transition-colors whitespace-nowrap">${isCtrOpenHome ? '🤝 Contratos · Abierta' : '🤝 Contratos'}${unsignedCtrCountHome > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${unsignedCtrCountHome}</span>` : ''}</button>`
+                    ? `<button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhaseHome)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border ${isCtrOpenHome ? 'border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black' : 'border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow'} text-xs font-bold uppercase transition-colors whitespace-nowrap">${isCtrOpenHome ? '🤝 Contratos · Abierta' : '🤝 Contratos'}${unsignedCtrCountHome > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0 ${isCtrUrgentHome ? 'animate-pulse' : ''}">${unsignedCtrCountHome}</span>` : ''}</button>`
                     : ((effectiveRole === 'CEO' && !isAux)
                         ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan text-xs font-bold uppercase transition-colors whitespace-nowrap">👥 Auxiliar</button>`
                         : '');
@@ -5448,7 +5489,7 @@ Object.assign(ui, {
                             <span class="text-lg leading-none">${t.icon}</span>
                             <span class="inline-flex items-center gap-1.5">
                                 ${t.badge ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 group-hover:border-mars-cyan/60">${this.escapeHTML(t.badge)}</span>` : ''}
-                                ${t.alertCount > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${t.alertCount}</span>` : ''}
+                                ${t.alertCount > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0 ${t.alertUrgent ? 'animate-pulse' : ''}">${t.alertCount}</span>` : ''}
                             </span>
                         </div>
                         <div>

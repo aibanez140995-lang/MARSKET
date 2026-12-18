@@ -4790,12 +4790,15 @@ const ui = {
             const openPhases = (typeof state.getOpenContractWindowPhases === 'function')
                 ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
                 : [];
-            const unsignedOpenCount = openPhases.filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId)).length;
-            if (unsignedOpenCount > 0) {
-                elContracts.innerText = unsignedOpenCount;
+            const unsignedPhases = openPhases.filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+            const isAnyUrgent = unsignedPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
+            if (unsignedPhases.length > 0) {
+                elContracts.innerText = unsignedPhases.length;
                 elContracts.classList.remove('hidden');
+                elContracts.classList.toggle('animate-pulse', isAnyUrgent);
             } else {
                 elContracts.classList.add('hidden');
+                elContracts.classList.remove('animate-pulse');
             }
         }
 

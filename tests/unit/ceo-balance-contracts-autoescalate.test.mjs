@@ -364,3 +364,71 @@ test('V2141-04: Margen de 3 h para el CEO en visado automático y blindaje anti-
     assert.equal(shouldAutoEscalate(dlMs - 0.5 * H, dlMs - 1 * H), false);
     assert.equal(shouldAutoEscalate(dlMs, dlMs - 1 * H), true);
 });
+
+test('V2144-01: Opción B — globo flotante en #badge-contracts, pulso <= 48h, auto-apertura fase, franja guía y desaparición al firmar', () => {
+    const authSrc = read('js/auth.js');
+    assert.equal(authSrc.includes('absolute top-1.5 right-1'), true);
+    assert.equal(authSrc.includes('bg-red-500 text-white'), true);
+    assert.equal(authSrc.includes('ui.contractsPhaseTab=null'), true);
+
+    const { ctx, ui, state } = setupCeoContext();
+    const pastIso = new Date(Date.now() - 86400000 * 5).toISOString().slice(0, 16);
+    const pastEndIso = new Date(Date.now() - 86400000 * 2).toISOString().slice(0, 16);
+    const openStartIso = new Date(Date.now() - 3600000).toISOString().slice(0, 16);
+    const end72hIso = new Date(Date.now() + 72 * 3600000).toISOString().slice(0, 16);
+    const end12hIso = new Date(Date.now() + 12 * 3600000).toISOString().slice(0, 16);
+
+    // 1) Ventana > 48h (72h): globo visible SIN animate-pulse
+    state.data.config.contractWindows = {
+        I: { openDate: pastIso, closeDate: pastEndIso },
+        II: { openDate: openStartIso, closeDate: end72hIso },
+        III: { openDate: pastIso, closeDate: pastEndIso },
+        IV: { openDate: pastIso, closeDate: pastEndIso }
+    };
+    const badgeEl = makeFakeElement('badge-contracts');
+    badgeEl.classList.add('hidden');
+    ctx.document.getElementById = (id) => (id === 'badge-contracts' ? badgeEl : null);
+    ui.updateBadges();
+    assert.equal(badgeEl.classList.contains('hidden'), false);
+    assert.equal(badgeEl.classList.contains('animate-pulse'), false);
+
+    // 2) Ventana <= 48h (12h): globo visible CON animate-pulse
+    state.data.config.contractWindows.II.closeDate = end12hIso;
+    ui.updateBadges();
+    assert.equal(badgeEl.classList.contains('hidden'), false);
+    assert.equal(badgeEl.classList.contains('animate-pulse'), true);
+
+    // 3) viewContracts auto-selecciona Fase II, muestra globo en subpestaña y fase, y franja guía para CEO vs TECNICO
+    ui.contractsSubTab = 'contracts';
+    ui.contractsPhaseTab = null;
+    ui.isContractPhaseUnlocked = (ph) => ph === 'I' || ph === 'II';
+    const vpCeo = makeFakeElement('vp');
+    ui.viewContracts(vpCeo);
+    const ceoHtml = vpCeo.children.map(c => c.innerHTML).join('\n');
+    assert.equal(ui.contractsPhaseTab, 'II');
+    assert.equal(ceoHtml.includes('absolute top-1.5 right-1'), true);
+    assert.equal(ceoHtml.includes('Elegid y firmad 1 contrato antes del'), true);
+
+    state.user = { admin: false, coId: 'astra', role: 'TECNICO' };
+    const vpTec = makeFakeElement('vp');
+    ui.viewContracts(vpTec);
+    const tecHtml = vpTec.children.map(c => c.innerHTML).join('\n');
+    assert.equal(tecHtml.includes('Avisa al CEO para firmarlo antes del'), true);
+
+    // 4) Al firmar, desaparecen globo y franja guía
+    state.data.companies.astra.contracts = { II: { contractId: 'F2-C01', status: 'EN_CURSO', title: 'Contrato 2', company: 'AEE', reward: 150 } };
+    ui.updateBadges();
+    assert.equal(badgeEl.classList.contains('hidden'), true);
+    assert.equal(badgeEl.classList.contains('animate-pulse'), false);
+    const vpSigned = makeFakeElement('vp');
+    ui.viewContracts(vpSigned);
+    const signedHtml = vpSigned.children.map(c => c.innerHTML).join('\n');
+    assert.equal(signedHtml.includes('Elegid y firmad 1 contrato'), false);
+    assert.equal(signedHtml.includes('Avisa al CEO para firmarlo'), false);
+
+    // Clases Tailwind compiladas
+    const css = read('css/tailwind.css');
+    for (const cls of ['top-1\\.5', 'right-1', 'pr-7', 'pl-3\\.5', 'sm\\:pl-4', 'pl-2', 'bg-red-500', 'bg-red-950\\/60', 'border-red-500\\/70', 'text-red-100', 'animate-pulse']) {
+        assert.equal(css.includes(cls), true, `Falta clase compilada en css/tailwind.css: ${cls}`);
+    }
+});

@@ -693,11 +693,16 @@ const auth = (function() {
             const primaryHtml = primaryTabIds.map(tid => {
                 const t = tabDefs[tid];
                 if (!t) return '';
-                const resetLeaguePrefix = (t.id === 'contracts') ? "ui.contractsSubTab='contracts'; " : '';
+                const resetLeaguePrefix = (t.id === 'contracts') ? "ui.contractsSubTab='contracts'; ui.contractsPhaseTab=null; " : '';
+                const badgeHtml = t.badge
+                    ? (t.id === 'contracts'
+                        ? `<span id="${t.badge}" aria-label="Contratos pendientes de firmar" class="hidden absolute top-1.5 right-1 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shadow-sm">0</span>`
+                        : `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>`)
+                    : '';
                 return `
-                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ${resetLeaguePrefix}ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5">
+                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ${resetLeaguePrefix}ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] ${t.id === 'contracts' ? 'pl-3.5 sm:pl-4 pr-7' : 'px-3.5 sm:px-4'} py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5">
                     ${t.label}
-                    ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>` : ''}
+                    ${badgeHtml}
                 </button>`;
             }).join('');
 

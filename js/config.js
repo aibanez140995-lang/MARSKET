@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.43) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.44) ---
 
-const APP_VERSION = "2.1.43";
+const APP_VERSION = "2.1.44";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.43
+// Changelog Oficial de Producción v2.1.44
 const APP_CHANGELOG = [
+    {
+      version: "2.1.44",
+      date: "2026-12-18",
+      title: "Ruta guiada con globos rojos flotantes para que no se pase ningún contrato",
+      highlights: [
+        { type: "AVISO EN BARRA Y CONTRATOS", text: "Añadido un globo rojo flotante en la esquina superior de «🚀 Mi Startup y Contratos», en la subpestaña «🤝 Contratos» y en cada pestaña de fase abierta sin firmar (con pulso suave cuando faltan 48 horas o menos para el cierre)." },
+        { type: "GUÍA PASO A PASO", text: "Al entrar en Contratos se abre directamente la fase que falta por firmar con una franja guía para el CEO (y aviso para que el resto de socios se lo recuerde al CEO en clase). Todo desaparece automáticamente al firmar." }
+      ]
+    },
     {
       version: "2.1.43",
       date: "2026-12-18",

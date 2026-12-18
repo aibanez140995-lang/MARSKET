@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.43
+// Versión: v2.1.44
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');

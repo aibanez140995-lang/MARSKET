@@ -7016,6 +7016,19 @@ const state = {
         });
     },
 
+    isContractWindowUrgent(phase, co, nowMs = Date.now()) {
+        if (!co || !phase || co.unlockAllContracts === true) return false;
+        const win = this.getContractWindow(phase);
+        const winEnd = win && win.selectionEnd ? new Date(win.selectionEnd).getTime() : NaN;
+        const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
+            ? co.contractWindowOverrides
+            : null;
+        const ov = cwo && cwo[phase];
+        const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
+        const effectiveEnd = Math.max(!isNaN(winEnd) ? winEnd : 0, ovUntil > nowMs ? ovUntil : 0);
+        return effectiveEnd > nowMs && (effectiveEnd - nowMs) <= 48 * 3600 * 1000;
+    },
+
     syncCompanyLenDeliverables(co, cid = '') {
         if (!co || typeof co !== 'object') return;
         co.deliverables = (co.deliverables && typeof co.deliverables === 'object') ? co.deliverables : {};
