@@ -161,3 +161,30 @@ test('Entregables Propuesta B: agrupa en Tu turno ahora, Esperando a otros y Ent
     const vpCrono = makeEl('vpCrono');
     ui.viewRoleDeliverables(vpCrono);
 });
+
+test('Entregables CEO: entregables propios del CEO (Nota de prensa) aparecen en Tu turno ahora con título real y botón de envío', () => {
+    const { context, makeEl } = loadDeliverablesContext();
+    const { ui, state } = context;
+
+    delete state.data.companies.CO_1.deliverables.lenPressRelease;
+    state.user = { admin: false, role: 'CEO', coId: 'CO_1' };
+    ui.roleDeliverablesPhase = 'I';
+    ui.roleDeliverablesScope = 'MY_ROLE';
+    ui.roleDeliverablesStatus = 'ALL';
+    ui.roleDeliverablesSection = 'deliverables';
+
+    const vp = makeEl('vpCeoOwn');
+    ui.viewRoleDeliverables(vp);
+
+    assert.ok(vp.innerHTML.includes('🔴 Tu turno ahora (1)'));
+    assert.ok(!vp.innerHTML.includes('⏳ Esperando a otros'));
+    assert.ok(vp.innerHTML.includes('Nota de prensa'));
+    assert.ok(vp.innerHTML.includes('Subir enlace Drive (al docente)'));
+
+    // En vista Empresa (ALL) las tarjetas compactas muestran su nombre real (no vacío antes de ·)
+    ui.roleDeliverablesScope = 'ALL';
+    const vpAll = makeEl('vpCeoAll');
+    ui.viewRoleDeliverables(vpAll);
+    assert.ok(vpAll.innerHTML.includes('Presupuesto inicial'));
+    assert.ok(!vpAll.innerHTML.includes('truncate"> <span'));
+});

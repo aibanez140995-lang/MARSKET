@@ -2195,7 +2195,7 @@ Object.assign(ui, {
             const isSubmittedCeo = (st === 'SUBMITTED_TO_CEO');
             const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO');
             const isTeacherReturn = Boolean(docObj?.returnByTeacher);
-            if (isCEO) return isSubmittedCeo || (isReturned && isTeacherReturn);
+            if (isCEO) return isSubmittedCeo || (isReturned && isTeacherReturn) || def.role === 'CEO';
 
             const isOwnDepartment = (effectiveRole === def.role) || (def.role === 'OPERACIONES_IA' && effectiveRole === 'OPERACIONES') || (def.key === 'hoja_taller_fyq' && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES' || effectiveRole === 'TECNICO'));
             return isOwnDepartment && !isSubmittedCeo;
@@ -2441,7 +2441,7 @@ Object.assign(ui, {
                 </div>
 
                 <div>
-                    <h4 class="text-white font-orbitron font-bold text-sm sm:text-base">${this.escapeHTML(def.title)}</h4>
+                    <h4 class="text-white font-orbitron font-bold text-sm sm:text-base">${this.escapeHTML(def.name || def.title || def.shortName || def.key)}</h4>
                     ${scope === 'ALL' ? `<span class="text-xs text-mars-yellow font-mono mt-0.5 block">Responsable: <strong>${this.escapeHTML(def.role.replace('_',' '))}</strong></span>` : ''}
                 </div>
 
@@ -2476,7 +2476,7 @@ Object.assign(ui, {
                 return `
                 <details class="bg-mars-card border border-mars-border border-l-4 ${leftAccent} rounded-lg overflow-hidden">
                     <summary class="min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-slate-900/60">
-                        <span class="text-xs sm:text-sm font-bold text-white truncate">${this.escapeHTML(def.title)} <span class="text-xs font-normal text-slate-400">· ${this.escapeHTML(def.subject)}</span></span>
+                        <span class="text-xs sm:text-sm font-bold text-white truncate">${this.escapeHTML(def.name || def.title || def.shortName || def.key)} <span class="text-xs font-normal text-slate-400">· ${this.escapeHTML(def.subject)}</span></span>
                         <span class="flex items-center gap-1.5 shrink-0">${statusBadge}<span class="text-slate-400 text-xs">▾</span></span>
                     </summary>
                     <div class="p-4 pt-3 border-t border-slate-800 space-y-3">

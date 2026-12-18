@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.41) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.42) ---
 
-const APP_VERSION = "2.1.41";
+const APP_VERSION = "2.1.42";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.41
+// Changelog Oficial de Producción v2.1.42
 const APP_CHANGELOG = [
+    {
+      version: "2.1.42",
+      date: "2026-12-18",
+      title: "Entregables propios del CEO en «Tu turno ahora» y título visible en todas las tarjetas",
+      highlights: [
+        { type: "ENTREGABLES CEO", text: "Corregido el fallo por el que los entregables propios del CEO (como la Nota de prensa) aparecían en «Esperando a otros» en lugar de «Tu turno ahora»." },
+        { type: "TARJETAS DE ENTREGA", text: "Todas las tarjetas y filas plegadas de Entregables muestran ahora su nombre oficial completo junto a la asignatura." }
+      ]
+    },
     {
       version: "2.1.41",
       date: "2026-12-18",
