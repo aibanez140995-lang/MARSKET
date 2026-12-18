@@ -466,29 +466,65 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 mt-1">Así se calificará este entregable. Revisa los niveles de exigencia antes de enviar tu enlace.</p>
                </div>`;
 
+        let lastSection = '';
         const itemsHtml = rubric.items.map(item => {
+            let sectionHtml = '';
+            if (item.section && item.section !== lastSection) {
+                lastSection = item.section;
+                sectionHtml = `<div class="text-[11px] font-mono font-black uppercase tracking-wider px-2.5 py-1.5 rounded bg-slate-800/90 text-mars-cyan border border-slate-700">${this.escapeHTML(item.section)}</div>`;
+            }
+
             const bdItem = breakdown?.items?.[item.id] || null;
+            const isPointsMode = Boolean(!item.isBonus && (item.inputMode === 'points' || (Array.isArray(item.customLevels) && item.customLevels.length > 0)));
+            const maxPts = item.isBonus
+                ? Number(item.bonusMaxPts || 1)
+                : (Number(item.weightPct || 0) > 0
+                    ? Math.round((Number(item.weightPct) * 10 + Number.EPSILON)) / 100
+                    : Number(item.maxPoints || 0));
             const weightLabel = item.isBonus
                 ? `⭐ EXTRA +${Number(item.bonusMaxPts || 1)} pt`
-                : `${Number(item.weightPct || 0)}% · máx. ${(Number(item.weightPct || 0) / 10).toFixed(2).replace('.', ',')} pt`;
+                : `${Number(item.weightPct || 0)}% · máx. ${maxPts.toFixed(2).replace('.', ',')} pt`;
+            const achievedText = bdItem
+                ? (item.isBonus
+                    ? `+${Number(bdItem.score || 0).toFixed(2).replace('.', ',')} pt`
+                    : (isPointsMode
+                        ? `${(Math.round(((Number(bdItem.score || 0) / 10) * maxPts + Number.EPSILON) * 100) / 100).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`
+                        : `${Number(bdItem.score || 0).toFixed(2).replace('.', ',')} / 10`))
+                : '';
             const achievedPill = bdItem
-                ? `<span class="text-xs font-mono font-black px-2.5 py-1 rounded bg-mars-cyan text-black">${item.isBonus ? `+${Number(bdItem.score || 0).toFixed(2).replace('.', ',')} pt` : `${Number(bdItem.score || 0).toFixed(2).replace('.', ',')} / 10`}</span>`
+                ? `<span class="text-xs font-mono font-black px-2.5 py-1 rounded bg-mars-cyan text-black">${achievedText}</span>`
                 : '';
 
+            const hasCustomLevels = isPointsMode && Array.isArray(item.customLevels) && item.customLevels.length > 0;
             const lv = item.levels || {};
-            const levelsGridHtml = levelMeta.map(m => {
-                const isHit = bdItem && bdItem.level === m.key;
-                return `
-                <div class="p-2.5 rounded border text-[11px] font-sans ${isHit ? 'border-mars-cyan bg-cyan-950/50 text-white shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'border-slate-800 bg-black/50 text-slate-300'}">
-                    <div class="flex items-center justify-between gap-1 mb-1">
-                        <span class="font-mono font-black uppercase text-[10px] ${isHit ? 'text-mars-cyan' : 'text-slate-400'}">${m.label}</span>
-                        ${isHit ? '<span class="text-[10px] font-mono font-black text-emerald-300 uppercase">✓ Tu nivel</span>' : ''}
-                    </div>
-                    <p class="leading-snug">${this.escapeHTML(lv[m.key] || 'Sin descripción')}</p>
-                </div>`;
-            }).join('');
+            const bodyContentHtml = hasCustomLevels
+                ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${item.customLevels.map(cl => {
+                    const isHit = bdItem && bdItem.level === cl.key;
+                    return `
+                    <div class="p-2.5 rounded border text-[11px] font-sans ${isHit ? 'border-mars-cyan bg-cyan-950/50 text-white shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'border-slate-800 bg-black/50 text-slate-300'}">
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <span class="font-mono font-black uppercase text-[10px] ${isHit ? 'text-mars-cyan' : 'text-slate-400'}">${this.escapeHTML(cl.label)} (${String(cl.pts).replace('.', ',')} pt)</span>
+                            ${isHit ? '<span class="text-[10px] font-mono font-black text-emerald-300 uppercase">✓ Tu nivel</span>' : ''}
+                        </div>
+                        <p class="leading-snug">${this.escapeHTML(cl.desc || 'Sin descripción')}</p>
+                    </div>`;
+                }).join('')}</div>`
+                : (isPointsMode && item.description
+                    ? `<p class="p-2.5 rounded border border-slate-800 bg-black/50 text-[11px] font-sans text-slate-200 leading-snug">${this.escapeHTML(item.description)}</p>`
+                    : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${levelMeta.map(m => {
+                        const isHit = bdItem && bdItem.level === m.key;
+                        return `
+                        <div class="p-2.5 rounded border text-[11px] font-sans ${isHit ? 'border-mars-cyan bg-cyan-950/50 text-white shadow-[0_0_8px_rgba(0,240,255,0.2)]' : 'border-slate-800 bg-black/50 text-slate-300'}">
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <span class="font-mono font-black uppercase text-[10px] ${isHit ? 'text-mars-cyan' : 'text-slate-400'}">${m.label}</span>
+                                ${isHit ? '<span class="text-[10px] font-mono font-black text-emerald-300 uppercase">✓ Tu nivel</span>' : ''}
+                            </div>
+                            <p class="leading-snug">${this.escapeHTML(lv[m.key] || 'Sin descripción')}</p>
+                        </div>`;
+                    }).join('')}</div>`);
 
             return `
+            ${sectionHtml}
             <div class="p-3 bg-slate-900/70 border border-slate-800 rounded space-y-2.5">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="min-w-0">
@@ -497,11 +533,26 @@ Object.assign(ui, {
                     </div>
                     ${achievedPill}
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${levelsGridHtml}</div>
+                ${bodyContentHtml}
             </div>`;
         }).join('');
 
-        return `<div class="space-y-3 font-sans">${bannerHtml}<div class="space-y-2.5">${itemsHtml}</div></div>`;
+        const globalScaleHtml = Array.isArray(rubric.globalScale) && rubric.globalScale.length > 0 ? `
+            <div class="p-3 rounded border border-slate-800 bg-slate-950/90 space-y-2">
+                <div class="text-[10px] font-mono font-bold uppercase text-slate-400">📊 Escala de valoración global</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-sans">
+                    ${rubric.globalScale.map(s => {
+                        const hit = hasScore && Number(critScore) >= Number(s.min) && Number(critScore) <= Number(s.max);
+                        return `
+                        <div class="px-2.5 py-1.5 rounded border ${hit ? 'border-mars-cyan bg-cyan-950/40 text-white font-semibold' : 'border-slate-800 bg-black/50 text-slate-300'}">
+                            <span class="font-mono font-black ${hit ? 'text-mars-cyan' : 'text-slate-200'}">${this.escapeHTML(s.label)}:</span>
+                            <span> ${this.escapeHTML(s.text)}</span>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>` : '';
+
+        return `<div class="space-y-3 font-sans">${bannerHtml}<div class="space-y-2.5">${itemsHtml}</div>${globalScaleHtml}</div>`;
     },
 
     openStudentRubricModal(targetCoId, subject, critId) {

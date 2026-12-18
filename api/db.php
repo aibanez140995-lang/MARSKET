@@ -346,6 +346,7 @@ function seedInitialState(PDO $pdo): void {
         'catalog' => getOfficialCatalogDefinition(),
         'config' => [
             'nextOrderId' => 1000,
+            'welcomeModalMode' => 'always',
             'featureFlags' => [
                 'medals' => 'off',
                 'cards' => 'off',

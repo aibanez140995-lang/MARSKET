@@ -2168,6 +2168,13 @@ Object.assign(ui, {
         const medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.medalsMinPhase || 'II').toUpperCase())
             ? String(state.data.config.medalsMinPhase).toUpperCase()
             : 'II';
+        const rawWelcomeMode = String(state.data?.config?.welcomeModalMode || 'always').trim().toLowerCase();
+        const welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'always';
+        const welcomeModes = [
+            { id: 'always', label: '🟢 Sí', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' },
+            { id: 'once', label: '1️⃣ Solo una vez', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
+            { id: 'off', label: '🔴 No', activeCls: 'bg-red-950/70 border-mars-magenta/60 text-red-300 font-black' }
+        ];
         return `
         <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
@@ -2216,6 +2223,18 @@ Object.assign(ui, {
                         ${medalsPhaseBlock}
                     </div>`;
                 }).join('')}
+            </div>
+            <div class="mt-4 bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5">
+                <div>
+                    <h4 class="text-xs font-orbitron font-bold text-white uppercase">👋 Mensaje de inicio de sesión</h4>
+                    <p class="text-[11px] text-slate-300 mt-0.5">Controla si el aviso de bienvenida aparece automáticamente al entrar (alumnado y docentes). Siempre puede abrirse manualmente desde la Guía.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    ${welcomeModes.map(m => {
+                        const isSel = welcomeModalMode === m.id;
+                        return `<button type="button" onclick="ui.setWelcomeModalMode('${m.id}')" class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${m.label}</button>`;
+                    }).join('')}
+                </div>
             </div>
         </div>`;
     },
@@ -2287,6 +2306,39 @@ Object.assign(ui, {
             state.saveLocalOnly();
             this.render();
             this.notify(`❌ ${res?.error || 'No se pudo guardar la vigencia de medallas.'}`, "error");
+        }
+    },
+
+    async setWelcomeModalMode(mode) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const m = String(mode || '').trim().toLowerCase();
+        if (!['always', 'once', 'off'].includes(m)) return;
+        if (this.acquireActionLock && !this.acquireActionLock('welcome-modal-mode', 800)) return;
+        const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
+            ? gamification.getFeatureFlags(state.data.config)
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+        state.data.config = state.data.config || {};
+        const prevMode = state.data.config.welcomeModalMode;
+        const prevWmUpd = state.data.config.welcomeModalModeUpdatedAt;
+        const prevCfgUpd = state.data.config.updatedAt;
+        state.data.config.welcomeModalMode = m;
+        state.data.config.welcomeModalModeUpdatedAt = Date.now();
+        state.data.config.updatedAt = Date.now();
+        this.render();
+        const res = typeof state.saveFeatureFlags === 'function'
+            ? await state.saveFeatureFlags(current, { welcomeModalMode: m })
+            : { ok: false };
+        if (res && res.ok) {
+            const labelMap = { always: 'Sí (siempre)', once: 'Mostrar solo una vez', off: 'No' };
+            this.notify(`👋 Mensaje de inicio de sesión: ${labelMap[m] || m}.`, "success");
+            this.render();
+        } else {
+            state.data.config.welcomeModalMode = prevMode;
+            state.data.config.welcomeModalModeUpdatedAt = prevWmUpd;
+            state.data.config.updatedAt = prevCfgUpd;
+            state.saveLocalOnly();
+            this.render();
+            this.notify(`❌ ${res?.error || 'No se pudo guardar el modo del mensaje de inicio.'}`, "error");
         }
     },
 

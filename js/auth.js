@@ -777,6 +777,7 @@ const auth = (function() {
                 const savedTextZoom = localStorage.getItem('marsket_text_zoom');
                 const savedPhaseAnns = {};
                 const savedSeenMedals = {};
+                const savedSeenWelcome = {};
                 for (let i = 0; i < localStorage.length; i++) {
                     const lk = localStorage.key(i);
                     if (!lk) continue;
@@ -784,6 +785,8 @@ const auth = (function() {
                         savedPhaseAnns[lk] = localStorage.getItem(lk);
                     } else if (lk.startsWith('marsket_seen_medals_')) {
                         savedSeenMedals[lk] = localStorage.getItem(lk);
+                    } else if (lk.startsWith('marsket_seen_welcome_')) {
+                        savedSeenWelcome[lk] = localStorage.getItem(lk);
                     }
                 }
                 localStorage.clear();
@@ -796,6 +799,9 @@ const auth = (function() {
                 });
                 Object.keys(savedSeenMedals).forEach(lk => {
                     if (savedSeenMedals[lk] !== null) localStorage.setItem(lk, savedSeenMedals[lk]);
+                });
+                Object.keys(savedSeenWelcome).forEach(lk => {
+                    if (savedSeenWelcome[lk] !== null) localStorage.setItem(lk, savedSeenWelcome[lk]);
                 });
             } catch(e) {}
             if (typeof state !== 'undefined') {

@@ -2584,8 +2584,8 @@ const ui = {
         return html;
     },
 
-    showWelcomeModal() {
-        return this.showOnboarding();
+    showWelcomeModal(force = false) {
+        return this.showOnboarding(force);
     },
 
     getOnboardingContent(role) {
@@ -3046,14 +3046,44 @@ const ui = {
         </div>`;
     },
 
-    showOnboarding() {
-        if (state.user?.isVip) return;
-        const todayStr = new Date().toISOString().split('T')[0];
-        let hideToday = false;
+    getWelcomeModalMode() {
+        const raw = String(state.data?.config?.welcomeModalMode || 'always').trim().toLowerCase();
+        return ['always', 'once', 'off'].includes(raw) ? raw : 'always';
+    },
+
+    _getSeenWelcomeKey() {
+        if (!state.user || state.user.isVip) return '';
+        if (state.user.admin) {
+            return `marsket_seen_welcome_teacher_${String(state.user.role || 'DOCENTE').trim().toUpperCase()}`;
+        }
+        const coId = String(state.user.coId || 'co').trim();
+        const role = String(state.user.role || 'role').trim().toUpperCase();
+        const co = state.data?.companies?.[coId] || null;
+        const resetStamp = Number(co?.resetAt || 0);
+        return `marsket_seen_welcome_${coId}_${role}_${resetStamp}`;
+    },
+
+    _markWelcomeSeenIfOnce() {
+        if (this.getWelcomeModalMode() !== 'once') return;
         try {
-            hideToday = typeof localStorage !== 'undefined' && localStorage.getItem('marsket_hide_welcome_date') === todayStr;
-        } catch(e) {}
-        if (sessionStorage.getItem('hideWelcome') || hideToday) {
+            const seenKey = this._getSeenWelcomeKey();
+            if (seenKey && typeof localStorage !== 'undefined') {
+                localStorage.setItem(seenKey, '1');
+            }
+        } catch (e) {}
+    },
+
+    showOnboarding(force = false) {
+        if (state.user?.isVip) return;
+        const mode = this.getWelcomeModalMode();
+        let alreadySeen = false;
+        if (mode === 'once') {
+            try {
+                const seenKey = this._getSeenWelcomeKey();
+                alreadySeen = Boolean(seenKey && typeof localStorage !== 'undefined' && localStorage.getItem(seenKey) === '1');
+            } catch (e) {}
+        }
+        if (!force && (mode === 'off' || (mode === 'once' && alreadySeen))) {
             setTimeout(() => {
                 if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
                 if (typeof this.maybeShowMedalUnlockModal === 'function') this.maybeShowMedalUnlockModal();
@@ -3222,6 +3252,7 @@ const ui = {
         if(elOverlay) {
             const wasHidden = elOverlay.classList.contains('hidden');
             elOverlay.classList.remove('hidden');
+            this._markWelcomeSeenIfOnce();
             if (wasHidden && typeof this.pushLayer === 'function') {
                 this.pushLayer('onboarding', (skipHist) => this.closeOnboarding(skipHist));
             }
@@ -3233,15 +3264,7 @@ const ui = {
     },
 
     closeOnboarding(skipHistory = false) {
-        const elSkip = document.getElementById('skip-onboarding');
-        if(elSkip && elSkip.checked) {
-            sessionStorage.setItem('hideWelcome', 'true');
-            try {
-                if (typeof localStorage !== 'undefined') {
-                    localStorage.setItem('marsket_hide_welcome_date', new Date().toISOString().split('T')[0]);
-                }
-            } catch(e) {}
-        }
+        this._markWelcomeSeenIfOnce();
         const elOverlay = document.getElementById('onboarding-overlay');
         if(elOverlay) elOverlay.classList.add('hidden');
         if (typeof this.closeLayer === 'function') this.closeLayer('onboarding', skipHistory);
@@ -3907,7 +3930,7 @@ const ui = {
             </div>
 
             <div class="pt-2 flex flex-wrap gap-2 justify-between">
-                <button type="button" onclick="ui.closeModal(); sessionStorage.removeItem('hideWelcome'); try { localStorage.removeItem('marsket_hide_welcome_date'); } catch(e){} ui.showWelcomeModal();" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all">
+                <button type="button" onclick="ui.closeModal(); ui.showWelcomeModal(true);" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-black px-4 py-2 text-xs uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all">
                     🚀 Abrir Asistente de Bienvenida (Tour)
                 </button>
             </div>

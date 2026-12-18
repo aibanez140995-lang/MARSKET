@@ -79,6 +79,7 @@ const DEFAULT_STATE = {
         catalogBaselineVersion: 1131,
         deadlines: typeof DEFAULT_DEADLINES !== 'undefined' ? DEFAULT_DEADLINES : {},
         deliverableSchedule: {},
+        welcomeModalMode: 'always',
         featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off' },
         leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
         guidelines: { techReportDocUrl: "", techReportNotes: "Guía oficial redactada por FYQ." },
@@ -1289,6 +1290,8 @@ const state = {
         }
         const rawMedalsMinPh = String(d.config.medalsMinPhase || 'II').toUpperCase();
         d.config.medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(rawMedalsMinPh) ? rawMedalsMinPh : 'II';
+        const rawWelcomeMode = String(d.config.welcomeModalMode || 'always').trim().toLowerCase();
+        d.config.welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'always';
         const rawCurPh = String(d.config.currentPhase || '').trim().toUpperCase();
         if (['I', 'II', 'III', 'IV', 'V'].includes(rawCurPh)) {
             d.config.currentPhase = rawCurPh;
@@ -2614,6 +2617,15 @@ const state = {
             } else if (serverData.config?.featureFlags) {
                 merged.config.featureFlags = JSON.parse(JSON.stringify(serverData.config.featureFlags));
                 if (serverFfTime > 0) merged.config.featureFlagsUpdatedAt = serverFfTime;
+            }
+            const localWmTime = Number(localData.config?.welcomeModalModeUpdatedAt) || 0;
+            const serverWmTime = Number(serverData.config?.welcomeModalModeUpdatedAt) || 0;
+            if (isCoordMerge && localWmTime > serverWmTime && localData.config?.welcomeModalMode) {
+                merged.config.welcomeModalMode = localData.config.welcomeModalMode;
+                merged.config.welcomeModalModeUpdatedAt = localWmTime;
+            } else if (serverData.config?.welcomeModalMode) {
+                merged.config.welcomeModalMode = serverData.config.welcomeModalMode;
+                if (serverWmTime > 0) merged.config.welcomeModalModeUpdatedAt = serverWmTime;
             }
             if (isCoordMerge && localCfgTime > serverCfgTime && localData.config.leagueWeights) {
                 merged.config.leagueWeights = JSON.parse(JSON.stringify(localData.config.leagueWeights));
@@ -5852,6 +5864,7 @@ const state = {
                             const savedTextZoom = localStorage.getItem('marsket_text_zoom');
                             const savedPhaseAnns = {};
                             const savedSeenMedals = {};
+                            const savedSeenWelcome = {};
                             for (let i = 0; i < localStorage.length; i++) {
                                 const lk = localStorage.key(i);
                                 if (!lk) continue;
@@ -5859,6 +5872,8 @@ const state = {
                                     savedPhaseAnns[lk] = localStorage.getItem(lk);
                                 } else if (lk.startsWith('marsket_seen_medals_')) {
                                     savedSeenMedals[lk] = localStorage.getItem(lk);
+                                } else if (lk.startsWith('marsket_seen_welcome_')) {
+                                    savedSeenWelcome[lk] = localStorage.getItem(lk);
                                 }
                             }
                             
@@ -5874,6 +5889,9 @@ const state = {
                             });
                             Object.keys(savedSeenMedals).forEach(lk => {
                                 if (savedSeenMedals[lk] !== null) localStorage.setItem(lk, savedSeenMedals[lk]);
+                            });
+                            Object.keys(savedSeenWelcome).forEach(lk => {
+                                if (savedSeenWelcome[lk] !== null) localStorage.setItem(lk, savedSeenWelcome[lk]);
                             });
                             localStorage.setItem('marsket_reset_epoch', serverEpoch.toString());
                         } catch (e) {}
@@ -6751,6 +6769,7 @@ const state = {
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
             const bodyPayload = { featureFlags };
             if (opts && opts.medalsMinPhase) bodyPayload.medalsMinPhase = String(opts.medalsMinPhase).toUpperCase();
+            if (opts && opts.welcomeModalMode) bodyPayload.welcomeModalMode = String(opts.welcomeModalMode).toLowerCase();
             if (opts && opts.recalculate) bodyPayload.recalculate = true;
             const res = await fetch('/api/config/feature-flags', {
                 method: 'POST',
@@ -6762,9 +6781,11 @@ const state = {
                 this.data.config = this.data.config || {};
                 if (json.featureFlags) this.data.config.featureFlags = json.featureFlags;
                 if (json.medalsMinPhase) this.data.config.medalsMinPhase = json.medalsMinPhase;
+                if (json.welcomeModalMode) this.data.config.welcomeModalMode = json.welcomeModalMode;
                 if (json.configUpdatedAt) {
                     this.data.config.updatedAt = Number(json.configUpdatedAt);
                     this.data.config.featureFlagsUpdatedAt = Number(json.configUpdatedAt);
+                    if (opts && opts.welcomeModalMode) this.data.config.welcomeModalModeUpdatedAt = Number(json.configUpdatedAt);
                 }
                 this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
                 this.isCloudOnline = true;

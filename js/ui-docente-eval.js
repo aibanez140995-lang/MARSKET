@@ -4407,6 +4407,50 @@ Object.assign(ui, {
         return null;
     },
 
+    _isPointsRubricItem(item) {
+        return Boolean(item && !item.isBonus && (item.inputMode === 'points' || (Array.isArray(item.customLevels) && item.customLevels.length > 0)));
+    },
+
+    _getRubricItemMaxPoints(item) {
+        if (item?.isBonus) return Number(item.bonusMaxPts || 1);
+        const w = Number(item?.weightPct || 0);
+        if (w > 0) return Math.round((w * 10 + Number.EPSILON)) / 100;
+        const mp = Number(item?.maxPoints || 0);
+        return mp > 0 ? mp : 0;
+    },
+
+    _rubricScoreToDisplayPts(item, score10) {
+        const maxPts = this._getRubricItemMaxPoints(item);
+        if (!(maxPts > 0)) return 0;
+        const clamped10 = Math.min(10, Math.max(0, Number(score10) || 0));
+        return Math.round(((clamped10 / 10) * maxPts + Number.EPSILON) * 100) / 100;
+    },
+
+    _rubricDisplayPtsToScore10(item, pts) {
+        const maxPts = this._getRubricItemMaxPoints(item);
+        if (!(maxPts > 0)) return 0;
+        const clampedPts = Math.min(maxPts, Math.max(0, Number(pts) || 0));
+        return Math.min(10, Math.max(0, Math.round(((clampedPts / maxPts) * 10 + Number.EPSILON) * 10000) / 10000));
+    },
+
+    _renderRubricGlobalScaleHtml(rubric, totalScore, hasScore) {
+        if (!Array.isArray(rubric?.globalScale) || rubric.globalScale.length === 0) return '';
+        return `
+        <div class="p-3 rounded border border-slate-800 bg-slate-950/90 space-y-2">
+            <div class="text-[10px] font-mono font-bold uppercase text-slate-400">📊 Escala de valoración global</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-sans">
+                ${rubric.globalScale.map(s => {
+                    const active = hasScore && Number(totalScore) >= Number(s.min) && Number(totalScore) <= Number(s.max);
+                    return `
+                    <div class="px-2.5 py-1.5 rounded border transition-colors ${active ? 'border-mars-cyan bg-cyan-950/40 text-white font-semibold' : 'border-slate-800 bg-black/50 text-slate-400'}">
+                        <span class="font-mono font-black ${active ? 'text-mars-cyan' : 'text-slate-200'}">${this.escapeHTML(s.label)}:</span>
+                        <span> ${this.escapeHTML(s.text)}</span>
+                    </div>`;
+                }).join('')}
+            </div>
+        </div>`;
+    },
+
     computeStructuredRubricGrade(rubricDef, selectionsMap) {
         if (!rubricDef || !Array.isArray(rubricDef.items) || rubricDef.items.length === 0) {
             return { baseScore: 0, bonusScore: 0, totalScore: 0, hasAnyScore: false, totalBaseCount: 0, scoredBaseCount: 0, ungradedBaseCount: 0 };
@@ -4639,11 +4683,39 @@ Object.assign(ui, {
             const maxB = Number(item.bonusMaxPts || 1);
             const bonusMap = { l1: 0, l2: Math.round(maxB * 50) / 100, l3: Math.round(maxB * 75) / 100, l4: maxB };
             suggestedScore = bonusMap[levelKey] ?? 0;
+        } else if (Array.isArray(item.customLevels) && item.customLevels.length > 0) {
+            const customHit = item.customLevels.find(l => l.key === levelKey);
+            if (!customHit) return;
+            suggestedScore = this._rubricDisplayPtsToScore10(item, customHit.pts);
         } else {
             const midMap = { l1: 3.5, l2: 6.0, l3: 8.0, l4: 9.5 };
             suggestedScore = midMap[levelKey] ?? 0;
         }
         st.draftItems[itemId] = { level: levelKey, score: suggestedScore };
+        this.renderRubricGraderOverlay();
+    },
+
+    selectRubricQuickPoints(itemId, pts) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        const rubric = this.getStructuredRubric(st.subject, st.critId);
+        const item = rubric?.items?.find(i => i.id === itemId);
+        if (!item) return;
+
+        const targetPts = Number(pts);
+        if (!Number.isFinite(targetPts)) return;
+        const cur = st.draftItems[itemId];
+        if (cur && cur.score !== '' && cur.score !== null && cur.score !== undefined) {
+            const curPts = this._rubricScoreToDisplayPts(item, Number(cur.score));
+            if (Math.abs(curPts - targetPts) < 0.001) {
+                st.draftItems[itemId] = { level: null, score: '' };
+                this.renderRubricGraderOverlay();
+                return;
+            }
+        }
+
+        const score10 = this._rubricDisplayPtsToScore10(item, targetPts);
+        st.draftItems[itemId] = { level: null, score: score10 };
         this.renderRubricGraderOverlay();
     },
 
@@ -4672,6 +4744,16 @@ Object.assign(ui, {
                 const clamped = Math.min(maxB, Math.max(0, num));
                 const lvl = clamped === 0 ? 'l1' : (clamped < maxB * 0.65 ? 'l2' : (clamped < maxB * 0.9 ? 'l3' : 'l4'));
                 st.draftItems[itemId] = { level: lvl, score: clamped };
+            } else if (this._isPointsRubricItem(item)) {
+                const maxPts = this._getRubricItemMaxPoints(item);
+                const clampedPts = Math.min(maxPts, Math.max(0, num));
+                const score10 = this._rubricDisplayPtsToScore10(item, clampedPts);
+                let matchedLvl = null;
+                if (Array.isArray(item.customLevels)) {
+                    const hit = item.customLevels.find(l => Math.abs(Number(l.pts) - clampedPts) < 0.001);
+                    if (hit) matchedLvl = hit.key;
+                }
+                st.draftItems[itemId] = { level: matchedLvl, score: score10 };
             } else {
                 const clamped = Math.min(10, Math.max(0, num));
                 const lvl = clamped < 5 ? 'l1' : (clamped < 7 ? 'l2' : (clamped < 9 ? 'l3' : 'l4'));
@@ -4683,20 +4765,25 @@ Object.assign(ui, {
         const contribEl = document.getElementById(`rubric-contrib-${itemId}`);
         if (contribEl) {
             const sc = st.draftItems[itemId]?.score;
-            const maxPts = item.isBonus ? Number(item.bonusMaxPts || 1) : (Number(item.weightPct || 0) / 10);
+            const maxPts = this._getRubricItemMaxPoints(item);
             if (sc === '' || sc === null || sc === undefined) {
-                contribEl.textContent = `máx. ${item.isBonus ? '+' : ''}${maxPts.toFixed(2).replace('.', ',')} pt`;
+                contribEl.textContent = this._isPointsRubricItem(item)
+                    ? 'Sin evaluar'
+                    : `máx. ${item.isBonus ? '+' : ''}${maxPts.toFixed(2).replace('.', ',')} pt`;
             } else if (item.isBonus) {
                 contribEl.textContent = `+${Number(sc).toFixed(2).replace('.', ',')} pt`;
+            } else if (this._isPointsRubricItem(item)) {
+                const dispPts = this._rubricScoreToDisplayPts(item, Number(sc));
+                contribEl.textContent = `${dispPts.toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`;
             } else {
                 contribEl.textContent = `+${(Number(sc) * (Number(item.weightPct || 0) / 100)).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`;
             }
         }
         const calc = this.computeStructuredRubricGrade(rubric, st.draftItems);
         const penPts = Number(st.pendingPenaltyPts || 0);
+        const effScore = calc.hasAnyScore ? Math.max(0, Math.round((calc.totalScore + penPts + Number.EPSILON) * 100) / 100) : null;
         const totalEl = document.getElementById('rubric-grader-live-total');
         if (totalEl) {
-            const effScore = calc.hasAnyScore ? Math.max(0, Math.round((calc.totalScore + penPts + Number.EPSILON) * 100) / 100) : null;
             totalEl.textContent = effScore !== null ? `${effScore.toFixed(2).replace('.', ',')} / 10` : '-- / 10';
         }
         const subEl = document.getElementById('rubric-grader-live-sub');
@@ -4705,6 +4792,10 @@ Object.assign(ui, {
             subEl.textContent = (calc.bonusScore > 0
                 ? `Base ${calc.baseScore.toFixed(2).replace('.', ',')} + Extra ${calc.bonusScore.toFixed(2).replace('.', ',')} (tope 10)`
                 : `Base ${calc.baseScore.toFixed(2).replace('.', ',')}`) + penNote;
+        }
+        const scaleEl = document.getElementById('rubric-grader-live-scale');
+        if (scaleEl) {
+            scaleEl.innerHTML = this._renderRubricGlobalScaleHtml(rubric, effScore ?? 0, effScore !== null);
         }
     },
 
@@ -5077,16 +5168,41 @@ Object.assign(ui, {
 
         let rubricBodyHtml = '';
         if (rubric) {
+            let lastSection = '';
+            const customLevelStyle = {
+                l1: { cls: 'border-mars-magenta/60 text-red-300 bg-red-950/40', activeCls: 'border-mars-magenta/60 bg-mars-magenta text-black' },
+                l2: { cls: 'border-amber-500/60 text-amber-300 bg-amber-950/40', activeCls: 'border-amber-400 bg-amber-400 text-black' },
+                l3: { cls: 'border-cyan-500/60 text-cyan-300 bg-cyan-950/40', activeCls: 'border-cyan-400 bg-mars-cyan text-black' },
+                l4: { cls: 'border-emerald-500/60 text-emerald-300 bg-emerald-950/40', activeCls: 'border-emerald-400 bg-mars-green text-black' }
+            };
             rubricBodyHtml = rubric.items.map((item, idx) => {
+                let sectionHtml = '';
+                if (item.section && item.section !== lastSection) {
+                    lastSection = item.section;
+                    sectionHtml = `
+                        <div class="pt-1 first:pt-0">
+                            <div class="text-[11px] font-mono font-black uppercase tracking-wider px-2.5 py-1.5 rounded bg-slate-800/90 text-mars-cyan border border-slate-700">${this.escapeHTML(item.section)}</div>
+                        </div>`;
+                }
+
                 const cur = st.draftItems[item.id] || { level: null, score: '' };
                 const isDescOpen = st.openDescId === item.id;
-                const maxPts = item.isBonus ? Number(item.bonusMaxPts || 1) : (Number(item.weightPct || 0) / 10);
+                const isPointsMode = this._isPointsRubricItem(item);
+                const maxPts = this._getRubricItemMaxPoints(item);
                 const hasItemScore = cur.score !== '' && cur.score !== null && cur.score !== undefined && Number.isFinite(Number(cur.score));
+                const displayVal = hasItemScore
+                    ? (isPointsMode ? this._rubricScoreToDisplayPts(item, Number(cur.score)) : cur.score)
+                    : '';
                 const contribText = !hasItemScore
-                    ? `máx. ${item.isBonus ? '+' : ''}${maxPts.toFixed(2).replace('.', ',')} pt`
+                    ? (isPointsMode ? 'Sin evaluar' : `máx. ${item.isBonus ? '+' : ''}${maxPts.toFixed(2).replace('.', ',')} pt`)
                     : (item.isBonus
                         ? `+${Number(cur.score).toFixed(2).replace('.', ',')} pt`
-                        : `+${(Number(cur.score) * (Number(item.weightPct || 0) / 100)).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`);
+                        : (isPointsMode
+                            ? `${Number(displayVal).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`
+                            : `+${(Number(cur.score) * (Number(item.weightPct || 0) / 100)).toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt`));
+
+                const hasCustomLevels = isPointsMode && Array.isArray(item.customLevels) && item.customLevels.length > 0;
+                const hasQuickPoints = isPointsMode && !hasCustomLevels && Array.isArray(item.quickPoints) && item.quickPoints.length > 0;
 
                 const pillsHtml = item.isBonus
                     ? [
@@ -5097,13 +5213,34 @@ Object.assign(ui, {
                         const active = cur.level === b.lvl;
                         return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${b.lvl}')" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-yellow bg-mars-yellow text-black' : 'border-amber-500/50 bg-amber-950/30 text-amber-200 hover:border-mars-yellow'}">${b.label}</button>`;
                     }).join('')
-                    : levelMeta.map(m => {
-                        const active = cur.level === m.key;
-                        return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${m.key}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
-                    }).join('');
+                    : (hasCustomLevels
+                        ? item.customLevels.map(lv => {
+                            const active = cur.level === lv.key;
+                            const stCls = customLevelStyle[lv.key] || customLevelStyle.l2;
+                            return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${this.escapeJsArg(lv.key)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? stCls.activeCls : `${stCls.cls} hover:border-white`}">${this.escapeHTML(lv.label)} · ${String(lv.pts).replace('.', ',')}</button>`;
+                        }).join('')
+                        : (hasQuickPoints
+                            ? item.quickPoints.map(p => {
+                                const active = hasItemScore && Math.abs(Number(displayVal) - Number(p)) < 0.001;
+                                return `<button type="button" onclick="ui.selectRubricQuickPoints('${this.escapeJsArg(item.id)}', ${Number(p)})" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? 'border-mars-cyan bg-mars-cyan text-black' : 'border-slate-600 bg-black text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${String(p).replace('.', ',')}</button>`;
+                            }).join('')
+                            : levelMeta.map(m => {
+                                const active = cur.level === m.key;
+                                return `<button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${m.key}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 border rounded text-xs font-mono font-black transition-colors ${active ? m.activeCls : `${m.cls} hover:border-white`}">${m.label}</button>`;
+                            }).join('')));
 
                 const lv = item.levels || {};
-                const activeDrawerHtml = isDescOpen ? `
+                const activeDrawerHtml = isDescOpen ? (hasCustomLevels ? `
+                    <div class="mt-2.5 pt-2.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] font-sans">
+                        ${item.customLevels.map(cl => {
+                            const sel = cur.level === cl.key;
+                            return `
+                            <button type="button" onclick="ui.selectRubricLevel('${this.escapeJsArg(item.id)}', '${this.escapeJsArg(cl.key)}')" class="text-left p-2 rounded border transition-colors ${sel ? 'border-mars-cyan bg-cyan-950/40 text-white' : 'border-slate-800 bg-black/50 text-slate-300 hover:border-slate-600'}">
+                                <span class="font-mono font-black uppercase text-[10px] block mb-0.5 ${sel ? 'text-mars-cyan' : 'text-slate-400'}">${this.escapeHTML(cl.label)} (${String(cl.pts).replace('.', ',')} pt)</span>
+                                <span class="leading-snug block">${this.escapeHTML(cl.desc || 'Sin descripción')}</span>
+                            </button>`;
+                        }).join('')}
+                    </div>` : `
                     <div class="mt-2.5 pt-2.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-sans">
                         ${levelMeta.map(m => {
                             const sel = cur.level === m.key;
@@ -5114,30 +5251,39 @@ Object.assign(ui, {
                                 <span class="leading-snug block">${this.escapeHTML(txt)}</span>
                             </button>`;
                         }).join('')}
-                    </div>` : '';
+                    </div>`) : '';
+
+                const showLevelsBtn = !isPointsMode || hasCustomLevels;
+                const weightPillText = item.isBonus
+                    ? `⭐ BONUS +${Number(item.bonusMaxPts || 1)} pt`
+                    : (isPointsMode
+                        ? `${Number(item.weightPct || 0)}% · máx. ${maxPts.toFixed(2).replace('.', ',')} pt`
+                        : `${Number(item.weightPct || 0)}%`);
 
                 return `
+                ${sectionHtml}
                 <div class="p-3 rounded border transition-colors ${isDescOpen ? 'border-mars-cyan bg-slate-900/95' : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'}">
                     <div class="flex items-start justify-between gap-2 mb-2">
                         <div class="min-w-0 flex-1">
                             <div class="text-xs font-bold text-white uppercase leading-snug break-words">${this.escapeHTML(item.title)}</div>
                             <div class="flex items-center gap-2 mt-1 flex-wrap">
-                                <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${item.isBonus ? `⭐ BONUS +${Number(item.bonusMaxPts || 1)} pt` : `${Number(item.weightPct || 0)}%`}</span>
+                                <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded ${item.isBonus ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50' : 'bg-slate-800 text-mars-cyan border border-slate-700'}">${weightPillText}</span>
                                 <span id="rubric-contrib-${this.escapeAttr(item.id)}" class="text-[11px] font-mono font-bold text-emerald-300">${this.escapeHTML(contribText)}</span>
                             </div>
+                            ${isPointsMode && !hasCustomLevels && item.description ? `<p class="mt-2 p-2 rounded bg-black/50 border border-slate-800 text-[11px] font-sans text-slate-200 leading-snug">${this.escapeHTML(item.description)}</p>` : ''}
                         </div>
-                        <button type="button" onclick="ui.toggleRubricItemDesc('${this.escapeJsArg(item.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-1 rounded border text-[10px] font-mono font-bold uppercase shrink-0 transition-colors ${isDescOpen ? 'border-mars-cyan bg-cyan-950/60 text-mars-cyan' : 'border-slate-700 bg-black text-slate-300 hover:border-mars-cyan hover:text-mars-cyan'}" title="Ver descripciones de los 4 niveles (0-5, 5-7, 7-9, 9-10)">
+                        ${showLevelsBtn ? `<button type="button" onclick="ui.toggleRubricItemDesc('${this.escapeJsArg(item.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-1 rounded border text-[10px] font-mono font-bold uppercase shrink-0 transition-colors ${isDescOpen ? 'border-mars-cyan bg-cyan-950/60 text-mars-cyan' : 'border-slate-700 bg-black text-slate-300 hover:border-mars-cyan hover:text-mars-cyan'}" title="Ver descripciones de los niveles">
                             ${isDescOpen ? '▲ Ocultar' : 'ℹ️ Niveles'}
-                        </button>
+                        </button>` : ''}
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         ${pillsHtml}
                         ${hasItemScore ? `<button type="button" onclick="ui.clearRubricItemScore('${this.escapeJsArg(item.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-1 border border-slate-700 bg-black text-slate-300 hover:border-mars-magenta/60 hover:text-red-300 rounded text-xs font-mono font-bold" title="Dejar este subcriterio sin evaluar">✕</button>` : ''}
-                        <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${item.isBonus ? Number(item.bonusMaxPts || 1) : 10}" step="0.01" value="${cur.score !== '' && cur.score !== undefined ? cur.score : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[44px] lg:min-h-[36px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10'}">
+                        <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${isPointsMode ? maxPts : (item.isBonus ? Number(item.bonusMaxPts || 1) : 10)}" step="${isPointsMode ? '0.05' : '0.01'}" value="${displayVal !== '' && displayVal !== undefined ? displayVal : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[44px] lg:min-h-[36px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${isPointsMode ? `0–${String(maxPts).replace('.', ',')}` : (item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10')}">
                     </div>
                     ${activeDrawerHtml}
                 </div>`;
-            }).join('');
+            }).join('') + `<div id="rubric-grader-live-scale">${this._renderRubricGlobalScaleHtml(rubric, effectiveTotalNum ?? 0, effectiveTotalNum !== null)}</div>`;
         } else {
             rubricBodyHtml = `
             <div class="p-5 bg-slate-900/80 border border-slate-700 rounded space-y-4">
@@ -5302,6 +5448,7 @@ Object.assign(ui, {
             critId,
             title: existing?.title || `Rúbrica — ${critName}`,
             version: Number(existing?.version || 1),
+            globalScale: Array.isArray(existing?.globalScale) ? JSON.parse(JSON.stringify(existing.globalScale)) : undefined,
             items: itemsCopy
         };
         this._renderRubricEditorModalBody();
@@ -5325,17 +5472,26 @@ Object.assign(ui, {
                         <span class="text-[10px] font-mono px-2 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 rounded font-bold">⭐ BONUS +</span>
                         <input type="number" min="0.5" max="10" step="0.5" value="${Number(it.bonusMaxPts || 1)}" oninput="ui._rubricEditorState.items[${idx}].bonusMaxPts=parseFloat(this.value)||1" class="min-h-[44px] w-20 bg-black border border-amber-500/60 text-center text-amber-300 font-mono font-bold text-xs rounded" title="Puntos extra máximos">
                     ` : `
-                        <input type="number" min="0" max="100" step="1" value="${Number(it.weightPct || 0)}" oninput="ui._rubricEditorState.items[${idx}].weightPct=parseFloat(this.value)||0; ui._updateRubricEditorSum();" class="min-h-[44px] w-20 bg-black border border-slate-700 text-center text-mars-cyan font-mono font-bold text-xs rounded" title="% sobre 100">
+                        <input type="number" min="0" max="100" step="0.5" value="${Number(it.weightPct || 0)}" oninput="ui._rubricEditorState.items[${idx}].weightPct=parseFloat(this.value)||0; ui._updateRubricEditorSum();" class="min-h-[44px] w-20 bg-black border border-slate-700 text-center text-mars-cyan font-mono font-bold text-xs rounded" title="% sobre 100">
                         <span class="text-xs font-mono text-slate-400 font-bold">%</span>
                     `}
                     <button type="button" onclick="ui.removeRubricEditorRow(${idx})" class="min-h-[44px] px-2.5 bg-red-950/50 border border-red-500/60 text-red-300 hover:bg-red-800 text-xs font-bold rounded" title="Eliminar fila">🗑️</button>
                 </div>
+                ${Array.isArray(it.customLevels) && it.customLevels.length > 0 ? `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    ${it.customLevels.map((cl, ci) => `
+                        <input type="text" value="${this.escapeAttr(cl.desc || '')}" oninput="const it=ui._rubricEditorState.items[${idx}]; it.customLevels[${ci}].desc=this.value; it.levels=it.levels||{}; it.levels['${this.escapeJsArg(cl.key)}']=this.value;" class="min-h-[38px] bg-black border border-slate-700 text-slate-200 text-[11px] px-2 rounded" placeholder="${this.escapeAttr(`${cl.label || cl.key} (${String(cl.pts ?? '').replace('.', ',')} pt)`)}">
+                    `).join('')}
+                </div>` : (it.inputMode === 'points' ? `
+                <div>
+                    <textarea rows="2" oninput="ui._rubricEditorState.items[${idx}].description=this.value" class="w-full bg-black border border-slate-700 text-slate-200 text-[11px] p-2 rounded outline-none focus:border-mars-cyan" placeholder="Descripción específica del bloque...">${this.escapeHTML(it.description || '')}</textarea>
+                </div>` : `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
                     <input type="text" value="${this.escapeAttr(it.levels?.l1 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l1=this.value" class="min-h-[38px] bg-black border border-mars-magenta/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 0–5">
                     <input type="text" value="${this.escapeAttr(it.levels?.l2 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l2=this.value" class="min-h-[38px] bg-black border border-amber-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 5–7">
                     <input type="text" value="${this.escapeAttr(it.levels?.l3 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l3=this.value" class="min-h-[38px] bg-black border border-cyan-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 7–9">
                     <input type="text" value="${this.escapeAttr(it.levels?.l4 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l4=this.value" class="min-h-[38px] bg-black border border-emerald-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 9–10">
-                </div>
+                </div>`)}
             </div>`).join('');
 
         const body = `
@@ -5416,6 +5572,7 @@ Object.assign(ui, {
         const preset = STRUCTURED_RUBRICS_PRESETS[`${ed.subject}:${ed.critId}`];
         if (!preset) return;
         ed.items = JSON.parse(JSON.stringify(preset.items));
+        ed.globalScale = Array.isArray(preset.globalScale) ? JSON.parse(JSON.stringify(preset.globalScale)) : undefined;
         this._renderRubricEditorModalBody();
     },
 
@@ -5586,15 +5743,26 @@ Object.assign(ui, {
                 const itSnap = snap?.items?.[item.id] || null;
                 const lvlKey = itSnap?.level || null;
                 const itScore = (itSnap && itSnap.score !== undefined && itSnap.score !== null && itSnap.score !== '') ? Number(itSnap.score) : null;
-                const desc = lvlKey ? (item.levels?.[lvlKey] || '') : '';
+                const isPts = this._isPointsRubricItem(item);
+                const maxPts = this._getRubricItemMaxPoints(item);
+                const customHit = (isPts && Array.isArray(item.customLevels) && lvlKey)
+                    ? item.customLevels.find(cl => cl.key === lvlKey)
+                    : null;
+                const desc = customHit
+                    ? (customHit.desc || '')
+                    : (isPts ? (item.description || '') : (lvlKey ? (item.levels?.[lvlKey] || '') : ''));
+                const displayPts = (isPts && itScore !== null) ? this._rubricScoreToDisplayPts(item, itScore) : null;
                 rows.push({
                     title: item.title || 'Criterio',
                     weightLabel: item.isBonus ? `+${Number(item.bonusMaxPts || 1)} pt` : `${Number(item.weightPct || 0)}%`,
                     isBonus: Boolean(item.isBonus),
                     levelKey: lvlKey,
-                    levelLabel: item.isBonus ? (lvlKey ? 'Bonus' : '—') : (lvlKey ? (levelLabels[lvlKey] || lvlKey) : 'Manual'),
+                    levelLabel: item.isBonus
+                        ? (lvlKey ? 'Bonus' : '—')
+                        : (customHit ? customHit.label : (isPts ? 'Puntos' : (lvlKey ? (levelLabels[lvlKey] || lvlKey) : 'Manual'))),
                     desc,
-                    score: itScore
+                    score: itScore,
+                    displayScoreText: (isPts && displayPts !== null) ? `${displayPts.toFixed(2).replace('.', ',')} / ${maxPts.toFixed(2).replace('.', ',')} pt` : null
                 });
             });
         } else if (snap && snap.items && typeof snap.items === 'object') {
@@ -5626,6 +5794,7 @@ Object.assign(ui, {
             grader,
             dateStr,
             rubricVersion: snap?.rubricVersion || rubric?.version || null,
+            globalScale: Array.isArray(rubric?.globalScale) ? rubric.globalScale : null,
             rows
         };
     },
@@ -5650,7 +5819,7 @@ Object.assign(ui, {
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-bold text-white">${this.escapeHTML(r.title)} <span class="text-[11px] font-mono text-mars-cyan">(${this.escapeHTML(r.weightLabel)})</span></span>
                         <span class="px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${lvlBadgeCls(r.levelKey, r.isBonus)}">
-                            ${this.escapeHTML(r.levelLabel)} · ${r.score !== null ? (r.isBonus ? `+${r.score.toFixed(2)} pt` : r.score.toFixed(2)) : '—'}
+                            ${this.escapeHTML(r.levelLabel)} · ${r.displayScoreText ? this.escapeHTML(r.displayScoreText) : (r.score !== null ? (r.isBonus ? `+${r.score.toFixed(2)} pt` : r.score.toFixed(2)) : '—')}
                         </span>
                     </div>
                     ${r.desc ? `<p class="text-[11px] text-slate-300 leading-snug">${this.escapeHTML(r.desc)}</p>` : ''}
@@ -5674,6 +5843,7 @@ Object.assign(ui, {
                 <div class="text-[10px] font-mono font-bold uppercase text-mars-cyan mb-1">Observaciones docentes</div>
                 <div class="text-xs text-slate-200 whitespace-pre-wrap">${d.feedback ? this.escapeHTML(d.feedback) : '<span class="text-slate-500 italic">Sin observaciones registradas.</span>'}</div>
             </div>
+            ${Array.isArray(d.globalScale) && d.globalScale.length > 0 ? `<div class="p-2.5 bg-slate-950 border border-slate-800 rounded text-[11px] font-sans text-slate-300"><strong class="text-mars-cyan font-mono uppercase text-[10px]">Escala de valoración global:</strong> ${d.globalScale.map(s => `<span class="font-mono text-white">${this.escapeHTML(s.label)}</span>: ${this.escapeHTML(s.text)}`).join(' · ')}</div>` : ''}
         </div>`;
 
         const actions = `
@@ -5703,7 +5873,7 @@ Object.assign(ui, {
                     </td>
                     <td style="text-align:center;font-family:monospace;">${this.escapeHTML(r.weightLabel)}</td>
                     <td style="text-align:center;">${this.escapeHTML(r.levelLabel)}</td>
-                    <td style="text-align:right;font-weight:700;font-family:monospace;">${r.score !== null ? (r.isBonus ? `+${r.score.toFixed(2)}` : r.score.toFixed(2)) : '—'}</td>
+                    <td style="text-align:right;font-weight:700;font-family:monospace;">${r.displayScoreText ? this.escapeHTML(r.displayScoreText) : (r.score !== null ? (r.isBonus ? `+${r.score.toFixed(2)}` : r.score.toFixed(2)) : '—')}</td>
                 </tr>`).join('')
             : `<tr>
                     <td><strong>${this.escapeHTML(d.critObj.name)}</strong><br><span style="color:#475569;font-size:9.5pt;">Evaluación numérica directa sin desglose de rúbrica estructurada.</span></td>
@@ -5779,6 +5949,7 @@ Object.assign(ui, {
     <div class="obs">
       <strong>Observaciones del docente:</strong> ${d.feedback ? this.escapeHTML(d.feedback) : 'Sin observaciones adicionales.'}
     </div>
+    ${Array.isArray(d.globalScale) && d.globalScale.length > 0 ? `<div class="obs" style="margin-top:8px;"><strong>Escala de valoración global:</strong> ${d.globalScale.map(s => `${this.escapeHTML(s.label)}: ${this.escapeHTML(s.text)}`).join(' | ')}</div>` : ''}
   </div>
   <script>window.addEventListener('load', () => { setTimeout(() => { try { window.print(); } catch(_) {} }, 250); });</script>
 </body>
@@ -5797,6 +5968,7 @@ Object.assign(ui, {
             return this.notify('No se detectaron filas válidas (usa tabulador o ";" entre columnas).', 'warning');
         }
         ed.items = parsed;
+        ed.globalScale = undefined;
         this._renderRubricEditorModalBody();
         this.notify(`✅ Cargadas ${parsed.length} fila(s) en el editor. Revisa y pulsa Guardar.`, 'success');
     },
@@ -5816,6 +5988,25 @@ Object.assign(ui, {
         }
         if (this.acquireActionLock && !this.acquireActionLock('save-rubric-editor', 2000)) return;
 
+        const normalizedItems = JSON.parse(JSON.stringify(ed.items)).map(it => {
+            if (!it.isBonus && it.inputMode === 'points') {
+                const oldMax = Number(it.maxPoints || 0);
+                const newMax = Math.round((Number(it.weightPct || 0) * 10 + Number.EPSILON)) / 100;
+                it.maxPoints = newMax;
+                if (oldMax > 0 && Math.abs(newMax - oldMax) > 0.001) {
+                    if (Array.isArray(it.customLevels)) {
+                        it.customLevels.forEach(cl => {
+                            cl.pts = Math.round(((Number(cl.pts || 0) / oldMax) * newMax + Number.EPSILON) * 100) / 100;
+                        });
+                    }
+                    if (Array.isArray(it.quickPoints)) {
+                        delete it.quickPoints;
+                    }
+                }
+            }
+            return it;
+        });
+
         const rKey = `${ed.subject}:${ed.critId}`;
         const prev = state.data?.config?.structuredRubrics?.[rKey];
         const nextVersion = prev ? (Number(prev.version || 1) + 1) : 1;
@@ -5825,7 +6016,8 @@ Object.assign(ui, {
             critId: ed.critId,
             version: nextVersion,
             title: ed.title,
-            items: JSON.parse(JSON.stringify(ed.items))
+            ...(Array.isArray(ed.globalScale) ? { globalScale: JSON.parse(JSON.stringify(ed.globalScale)) } : {}),
+            items: normalizedItems
         };
 
         state.pausePolling = true;
@@ -5870,7 +6062,8 @@ Object.assign(ui, {
                     title: ed.title,
                     updatedAt: now,
                     updatedBy: state.user?.role || 'DOCENTE',
-                    items: JSON.parse(JSON.stringify(ed.items))
+                    ...(Array.isArray(ed.globalScale) ? { globalScale: JSON.parse(JSON.stringify(ed.globalScale)) } : {}),
+                    items: normalizedItems
                 };
                 state.data.config.updatedAt = now;
                 state.saveLocalOnly();

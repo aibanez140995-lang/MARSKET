@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.39) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.40) ---
 
-const APP_VERSION = "2.1.39";
+const APP_VERSION = "2.1.40";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1101,6 +1101,132 @@ const RUBRIC_CONFIG = {
     ] }
 };
 
+const LEN_GENRE_GLOBAL_SCALE = Object.freeze([
+    Object.freeze({ min: 9, max: 10, label: '9 – 10 pts', text: 'Listo para publicar / difundir sin cambios' }),
+    Object.freeze({ min: 7, max: 8.99, label: '7 – 8,5 pts', text: 'Buen trabajo; pequeños ajustes de estilo' }),
+    Object.freeze({ min: 5, max: 6.99, label: '5 – 6,5 pts', text: 'Aprobado justo; revisar estructura o tono' }),
+    Object.freeze({ min: 0, max: 4.99, label: '< 5 pts', text: 'Rehacer siguiendo la plantilla del género' })
+]);
+
+const LEN_GENRE_COMMON_ITEMS = [
+    {
+        id: "c_struct",
+        section: "PARTE 1 · CRITERIOS COMUNES (HASTA 5 PT)",
+        title: "1. Estructura y orden",
+        weightPct: 12.5,
+        isBonus: false,
+        inputMode: "points",
+        maxPoints: 1.25,
+        customLevels: [
+            { key: "l1", label: "Mejorable", pts: 0.25, desc: "Texto en bloque, sin jerarquía clara o faltan partes esenciales del formato." },
+            { key: "l2", label: "Bien", pts: 0.75, desc: "Mantiene el orden general, aunque algún párrafo es demasiado largo o desordenado." },
+            { key: "l4", label: "Excelente", pts: 1.25, desc: "Estructura clara, lógica y visualmente limpia (párrafos breves de 3-4 líneas)." }
+        ],
+        levels: {
+            l1: "Texto en bloque, sin jerarquía clara o faltan partes esenciales del formato.",
+            l2: "Mantiene el orden general, aunque algún párrafo es demasiado largo o desordenado.",
+            l3: "",
+            l4: "Estructura clara, lógica y visualmente limpia (párrafos breves de 3-4 líneas)."
+        }
+    },
+    {
+        id: "c_clarity",
+        section: "PARTE 1 · CRITERIOS COMUNES (HASTA 5 PT)",
+        title: "2. Claridad y estilo",
+        weightPct: 12.5,
+        isBonus: false,
+        inputMode: "points",
+        maxPoints: 1.25,
+        customLevels: [
+            { key: "l1", label: "Mejorable", pts: 0.25, desc: "Redacción confusa, ambigua o con un tono totalmente erróneo para el género." },
+            { key: "l2", label: "Bien", pts: 0.75, desc: "Se entiende bien, pero abusa de jerga técnica sin explicar o pierde el tono adecuado en algún tramo." },
+            { key: "l4", label: "Excelente", pts: 1.25, desc: "Redacción fluida, directa y perfectamente adaptada al público y al tono del formato." }
+        ],
+        levels: {
+            l1: "Redacción confusa, ambigua o con un tono totalmente erróneo para el género.",
+            l2: "Se entiende bien, pero abusa de jerga técnica sin explicar o pierde el tono adecuado en algún tramo.",
+            l3: "",
+            l4: "Redacción fluida, directa y perfectamente adaptada al público y al tono del formato."
+        }
+    },
+    {
+        id: "c_headline",
+        section: "PARTE 1 · CRITERIOS COMUNES (HASTA 5 PT)",
+        title: "3. Titular / Gancho",
+        weightPct: 12.5,
+        isBonus: false,
+        inputMode: "points",
+        maxPoints: 1.25,
+        customLevels: [
+            { key: "l1", label: "Mejorable", pts: 0.25, desc: "No refleja el contenido, es demasiado extenso o carece de interés." },
+            { key: "l2", label: "Bien", pts: 0.75, desc: "Cumple su función informativa o comercial, pero es algo largo o poco llamativo." },
+            { key: "l4", label: "Excelente", pts: 1.25, desc: "Breve, atractivo y resume la idea principal con fuerza (usa verbos de acción o gancho claro)." }
+        ],
+        levels: {
+            l1: "No refleja el contenido, es demasiado extenso o carece de interés.",
+            l2: "Cumple su función informativa o comercial, pero es algo largo o poco llamativo.",
+            l3: "",
+            l4: "Breve, atractivo y resume la idea principal con fuerza (usa verbos de acción o gancho claro)."
+        }
+    },
+    {
+        id: "c_ortho",
+        section: "PARTE 1 · CRITERIOS COMUNES (HASTA 5 PT)",
+        title: "4. Ortografía y gramática",
+        weightPct: 12.5,
+        isBonus: false,
+        inputMode: "points",
+        maxPoints: 1.25,
+        customLevels: [
+            { key: "l1", label: "Mejorable", pts: 0.25, desc: "Presenta múltiples faltas de ortografía, errores gramaticales o mala puntuación." },
+            { key: "l2", label: "Bien", pts: 0.75, desc: "Contiene 1 o 2 errores leves de puntuación o tildes que no impiden la lectura." },
+            { key: "l4", label: "Excelente", pts: 1.25, desc: "Sin faltas de ortografía, puntuación impecable y uso correcto de comillas o recursos gráficos." }
+        ],
+        levels: {
+            l1: "Presenta múltiples faltas de ortografía, errores gramaticales o mala puntuación.",
+            l2: "Contiene 1 o 2 errores leves de puntuación o tildes que no impiden la lectura.",
+            l3: "",
+            l4: "Sin faltas de ortografía, puntuación impecable y uso correcto de comillas o recursos gráficos."
+        }
+    }
+];
+
+function buildLenGenreRubricPreset(title, formatUpper, blockATitle, blockADesc, blockBTitle, blockBDesc) {
+    const part2Section = `PARTE 2 · CRITERIOS ESPECÍFICOS: ${formatUpper} (HASTA 5 PT)`;
+    return {
+        version: 1,
+        title,
+        globalScale: LEN_GENRE_GLOBAL_SCALE.map(s => ({ ...s })),
+        items: [
+            ...JSON.parse(JSON.stringify(LEN_GENRE_COMMON_ITEMS)),
+            {
+                id: "b_a",
+                section: part2Section,
+                title: blockATitle,
+                weightPct: 25,
+                isBonus: false,
+                inputMode: "points",
+                maxPoints: 2.5,
+                description: blockADesc,
+                quickPoints: [0, 0.5, 1, 1.5, 2, 2.5],
+                levels: { l1: "", l2: "", l3: "", l4: "" }
+            },
+            {
+                id: "b_b",
+                section: part2Section,
+                title: blockBTitle,
+                weightPct: 25,
+                isBonus: false,
+                inputMode: "points",
+                maxPoints: 2.5,
+                description: blockBDesc,
+                quickPoints: [0, 0.5, 1, 1.5, 2, 2.5],
+                levels: { l1: "", l2: "", l3: "", l4: "" }
+            }
+        ]
+    };
+}
+
 // Rúbricas Estructuradas Oficiales por Defecto (4 tramos 0-5, 5-7, 7-9, 9-10 + soporte Bonus)
 const STRUCTURED_RUBRICS_PRESETS = {
     "ECO:c2": {
@@ -1169,7 +1295,39 @@ const STRUCTURED_RUBRICS_PRESETS = {
                 }
             }
         ]
-    }
+    },
+    "LEN:c3": buildLenGenreRubricPreset(
+        "Rúbrica — Nota de prensa (LEN)",
+        "NOTA DE PRENSA",
+        "Bloque A: Objetividad y 3.ª persona",
+        "Mantiene un tono periodístico e impersonal sin caer en el autobombo ni usar adjetivos publicitarios («único», «espectacular»).",
+        "Bloque B: Pirámide invertida y cierre",
+        "Incluye encabezado, titular (máx. 10-12 palabras), Lead con las 6W, citas entrecomilladas, boilerplate y contacto."
+    ),
+    "LEN:c4": buildLenGenreRubricPreset(
+        "Rúbrica — Anuncio publicitario (LEN)",
+        "ANUNCIO PUBLICITARIO",
+        "Bloque A: Persuasión y beneficio",
+        "Conecta con el público objetivo, destaca el valor o solución del producto/servicio y despierta interés o emoción.",
+        "Bloque B: Elementos comerciales",
+        "Incluye un eslogan memorable, identidad de marca clara y una llamada a la acción (Call to Action) directa."
+    ),
+    "LEN:c5": buildLenGenreRubricPreset(
+        "Rúbrica — Reportaje (LEN)",
+        "REPORTAJE",
+        "Bloque A: Profundidad e investigación",
+        "Explora el tema más allá de la noticia puntual, aportando contexto, causas, consecuencias y enfoque humano.",
+        "Bloque B: Riqueza narrativa y fuentes",
+        "Combina narración atractiva con datos contrastados y testimonios de varias fuentes (expertos o protagonistas)."
+    ),
+    "LEN:c6": buildLenGenreRubricPreset(
+        "Rúbrica — Noticia (LEN)",
+        "NOTICIA",
+        "Bloque A: Veracidad e imparcialidad",
+        "Relata hechos actuales y verificables con total neutralidad, sin opiniones del autor ni juicios de valor.",
+        "Bloque B: Jerarquía informativa",
+        "Responde a las 6W en la entradilla y ordena los datos de mayor a menor relevancia, apoyándose en datos o fuentes."
+    )
 };
 
 // Definición Oficial de las 5 Fases del Proyecto MARS-KET
@@ -1597,8 +1755,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.39
+// Changelog Oficial de Producción v2.1.40
 const APP_CHANGELOG = [
+    {
+      version: "2.1.40",
+      date: "2026-12-18",
+      title: "Control del mensaje de bienvenida y rúbricas oficiales de Lengua Castellana",
+      highlights: [
+        { type: "BIENVENIDA", text: "Nuevo selector en Módulos Activos (Coordinación) para elegir si el mensaje inicial al entrar aparece siempre, solo una vez por usuario o permanece desactivado. Arreglado además el fallo por el que volvía a salir tras cerrar sesión (y sigue pudiendo abrirse en cualquier momento desde la Guía)." },
+        { type: "LENGUA (2,5 %)", text: "Incorporadas las cuatro rúbricas oficiales de géneros periodísticos y publicitarios (Nota de prensa, Anuncio publicitario, Reportaje y Noticia), con 5 puntos en criterios comunes (1,25 por criterio), 5 puntos en criterios específicos del formato (2,5 por bloque) y la escala de valoración global." },
+        { type: "VISOR Y ALUMNADO", text: "El profesorado puede puntuar directamente con botones rápidos o casilla numérica en el visor y descargar el informe en PDF con los puntos reales; el alumnado ve sus resultados y niveles en su ficha." }
+      ]
+    },
     {
       version: "2.1.39",
       date: "2026-12-18",

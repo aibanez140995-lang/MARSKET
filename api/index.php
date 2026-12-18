@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.39
+// Versión: v2.1.40
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -2667,6 +2667,97 @@ function ensureTestCompaniesInState(array &$state): bool {
     return $changed;
 }
 
+if (!function_exists('sanitizeStructuredRubricExtrasServer')) {
+    function sanitizeStructuredRubricExtrasServer(array $it, callable $safeSlice, float $wPct = 0.0): array {
+        $extras = [];
+        if (isset($it['section']) && is_string($it['section']) && trim($it['section']) !== '') {
+            $extras['section'] = $safeSlice(trim($it['section']), 120);
+        }
+        $isPoints = isset($it['inputMode']) && is_string($it['inputMode']) && strtolower(trim($it['inputMode'])) === 'points';
+        if ($isPoints) {
+            $extras['inputMode'] = 'points';
+        }
+        $syncedMax = 0.0;
+        if ($isPoints && $wPct > 0.0) {
+            $syncedMax = round($wPct / 10.0, 2);
+            $extras['maxPoints'] = $syncedMax;
+        } elseif (isset($it['maxPoints']) && is_numeric($it['maxPoints'])) {
+            $mpFloat = (float)$it['maxPoints'];
+            if (is_finite($mpFloat)) {
+                $mp = round(max(0.0, min(10.0, $mpFloat)), 2);
+                if ($mp > 0.0) {
+                    $syncedMax = $mp;
+                    $extras['maxPoints'] = $mp;
+                }
+            }
+        }
+        if (isset($it['description']) && is_string($it['description']) && trim($it['description']) !== '') {
+            $extras['description'] = $safeSlice(trim($it['description']), 500);
+        }
+        $capPts = $syncedMax > 0.0 ? $syncedMax : 10.0;
+        if (isset($it['quickPoints']) && is_array($it['quickPoints'])) {
+            $qp = [];
+            foreach (array_slice($it['quickPoints'], 0, 10) as $p) {
+                if (is_numeric($p)) {
+                    $pf = (float)$p;
+                    if (is_finite($pf)) $qp[] = round(max(0.0, min($capPts, $pf)), 2);
+                }
+            }
+            if (!empty($qp)) $extras['quickPoints'] = $qp;
+        }
+        if (isset($it['customLevels']) && is_array($it['customLevels'])) {
+            $cl = [];
+            foreach (array_slice($it['customLevels'], 0, 6) as $lvl) {
+                if (!is_array($lvl)) continue;
+                $rawK = is_string($lvl['key'] ?? null) ? $lvl['key'] : '';
+                $k = substr(preg_replace('/[^a-zA-Z0-9_-]/', '', $rawK), 0, 16);
+                $lbl = is_string($lvl['label'] ?? null) ? $safeSlice(trim($lvl['label']), 40) : '';
+                if ($k === '' || $lbl === '') continue;
+                $ptsRaw = (isset($lvl['pts']) && is_numeric($lvl['pts'])) ? (float)$lvl['pts'] : 0.0;
+                $ptsVal = is_finite($ptsRaw) ? round(max(0.0, min($capPts, $ptsRaw)), 2) : 0.0;
+                $descStr = is_string($lvl['desc'] ?? null) ? $safeSlice(trim($lvl['desc']), 400) : '';
+                $cl[] = [
+                    'key' => $k,
+                    'label' => $lbl,
+                    'pts' => $ptsVal,
+                    'desc' => $descStr,
+                ];
+            }
+            if (!empty($cl)) $extras['customLevels'] = $cl;
+        }
+        return $extras;
+    }
+}
+
+if (!function_exists('sanitizeStructuredRubricScaleServer')) {
+    function sanitizeStructuredRubricScaleServer($rawScale, callable $safeSlice): ?array {
+        if (!is_array($rawScale)) return null;
+        $out = [];
+        foreach (array_slice($rawScale, 0, 6) as $band) {
+            if (!is_array($band)) continue;
+            $lbl = is_string($band['label'] ?? null) ? $safeSlice(trim($band['label']), 40) : '';
+            $txt = is_string($band['text'] ?? null) ? $safeSlice(trim($band['text']), 180) : '';
+            if ($lbl === '' && $txt === '') continue;
+            $minRaw = (isset($band['min']) && is_numeric($band['min'])) ? (float)$band['min'] : 0.0;
+            $maxRaw = (isset($band['max']) && is_numeric($band['max'])) ? (float)$band['max'] : 10.0;
+            $minVal = is_finite($minRaw) ? round(max(0.0, min(10.0, $minRaw)), 2) : 0.0;
+            $maxVal = is_finite($maxRaw) ? round(max(0.0, min(10.0, $maxRaw)), 2) : 10.0;
+            if ($minVal > $maxVal) {
+                $tmp = $minVal;
+                $minVal = $maxVal;
+                $maxVal = $tmp;
+            }
+            $out[] = [
+                'min' => $minVal,
+                'max' => $maxVal,
+                'label' => $lbl,
+                'text' => $txt,
+            ];
+        }
+        return !empty($out) ? $out : null;
+    }
+}
+
 // 5. Despacho Atómico de Endpoints
 try {
     $pdo = getDatabaseConnection();
@@ -2849,7 +2940,7 @@ try {
             $wPct = $isBonus ? 0.0 : max(0.0, min(100.0, (float)($it['weightPct'] ?? 0)));
             if (!$isBonus) $baseSum += $wPct;
             $lv = is_array($it['levels'] ?? null) ? $it['levels'] : [];
-            $cleanItems[] = [
+            $cleanItems[] = array_merge([
                 'id' => substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($it['id'] ?? ('it_' . ($idx + 1)))), 0, 32) ?: ('it_' . ($idx + 1)),
                 'title' => $itTitle,
                 'weightPct' => $wPct,
@@ -2861,7 +2952,7 @@ try {
                     'l3' => $safeSlice(trim((string)($lv['l3'] ?? '')), 400),
                     'l4' => $safeSlice(trim((string)($lv['l4'] ?? '')), 400)
                 ]
-            ];
+            ], sanitizeStructuredRubricExtrasServer($it, $safeSlice, $wPct));
         }
         if (abs($baseSum - 100.0) > 0.05) {
             http_response_code(400);
@@ -2893,6 +2984,10 @@ try {
             'updatedBy' => substr($teacherRoleUpper ?: 'DOCENTE', 0, 32),
             'items' => $cleanItems
         ];
+        $cleanScale = sanitizeStructuredRubricScaleServer($body['globalScale'] ?? null, $safeSlice);
+        if ($cleanScale !== null) {
+            $savedRubric['globalScale'] = $cleanScale;
+        }
         $currentState['config']['structuredRubrics'][$rKey] = $savedRubric;
         $currentState['config']['updatedAt'] = $nowMs;
         $currentState['sharedUpdatedAt'] = $nowMs;
@@ -3388,6 +3483,22 @@ try {
             $currentState['config']['medalsMinPhase'] = 'II';
         }
         $nextMedalsMinPhase = getMedalsMinPhaseServer($currentState);
+        $validWelcomeModes = ['always', 'once', 'off'];
+        if (array_key_exists('welcomeModalMode', $body)) {
+            $rawWelcomeMode = is_string($body['welcomeModalMode'] ?? null) ? strtolower(trim($body['welcomeModalMode'])) : '';
+            if (!in_array($rawWelcomeMode, $validWelcomeModes, true)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_WELCOME_MODAL_MODE', 'message' => 'Modo de mensaje de inicio no válido (always, once, off).'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['welcomeModalMode'] = $rawWelcomeMode;
+            $currentState['config']['welcomeModalModeUpdatedAt'] = $nowMs;
+        } else {
+            $currWm = strtolower(trim((string)($currentState['config']['welcomeModalMode'] ?? 'always')));
+            $currentState['config']['welcomeModalMode'] = in_array($currWm, $validWelcomeModes, true) ? $currWm : 'always';
+        }
+        $nextWelcomeModalMode = $currentState['config']['welcomeModalMode'];
         $currentState['config']['featureFlags'] = $cleanFlags;
         $currentState['config']['featureFlagsUpdatedAt'] = $nowMs;
         $currentState['config']['updatedAt'] = $nowMs;
@@ -3495,6 +3606,7 @@ try {
             'ok' => true,
             'featureFlags' => $cleanFlags,
             'medalsMinPhase' => $nextMedalsMinPhase,
+            'welcomeModalMode' => $nextWelcomeModalMode,
             'recalculatedCompanies' => $recalculatedCompanies,
             'unlockedTotal' => $unlockedTotal,
             'version' => $currentState['version'],
@@ -4194,6 +4306,24 @@ try {
             }
             $currentState['config']['medalsMinPhase'] = $rawMinPhCfg;
             $currentState['config']['medalsMinPhaseUpdatedAt'] = $nowMs;
+        }
+
+        if (array_key_exists('welcomeModalMode', $patch)) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede cambiar el modo del mensaje de inicio.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $rawWmCfg = is_string($patch['welcomeModalMode'] ?? null) ? strtolower(trim($patch['welcomeModalMode'])) : '';
+            if (!in_array($rawWmCfg, ['always', 'once', 'off'], true)) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_WELCOME_MODAL_MODE', 'message' => 'Modo de mensaje de inicio no válido (always, once, off).'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $currentState['config']['welcomeModalMode'] = $rawWmCfg;
+            $currentState['config']['welcomeModalModeUpdatedAt'] = $nowMs;
         }
 
         $currentState['config']['updatedAt'] = $nowMs;
@@ -6641,6 +6771,10 @@ try {
                     else unset($incCfg['medalsMinPhase']);
                     if (array_key_exists('medalsMinPhaseUpdatedAt', $currCfg)) $incCfg['medalsMinPhaseUpdatedAt'] = $currCfg['medalsMinPhaseUpdatedAt'];
                     else unset($incCfg['medalsMinPhaseUpdatedAt']);
+                    if (array_key_exists('welcomeModalMode', $currCfg)) $incCfg['welcomeModalMode'] = $currCfg['welcomeModalMode'];
+                    else unset($incCfg['welcomeModalMode']);
+                    if (array_key_exists('welcomeModalModeUpdatedAt', $currCfg)) $incCfg['welcomeModalModeUpdatedAt'] = $currCfg['welcomeModalModeUpdatedAt'];
+                    else unset($incCfg['welcomeModalModeUpdatedAt']);
                 } else {
                     $srvFfUpd = (int)($currCfg['featureFlagsUpdatedAt'] ?? 0);
                     $incFfUpd = (int)($incCfg['featureFlagsUpdatedAt'] ?? 0);
@@ -6674,6 +6808,20 @@ try {
                         if (array_key_exists('medalsMinPhase', $currCfg)) $incCfg['medalsMinPhase'] = $currCfg['medalsMinPhase'];
                         else unset($incCfg['medalsMinPhase']);
                         $incCfg['medalsMinPhaseUpdatedAt'] = $srvMpUpd;
+                    }
+                    $srvWmUpd = (int)($currCfg['welcomeModalModeUpdatedAt'] ?? 0);
+                    $incWmUpd = (int)($incCfg['welcomeModalModeUpdatedAt'] ?? 0);
+                    if ($srvWmUpd > 0 && $incWmUpd < $srvWmUpd) {
+                        if (array_key_exists('welcomeModalMode', $currCfg)) $incCfg['welcomeModalMode'] = $currCfg['welcomeModalMode'];
+                        else unset($incCfg['welcomeModalMode']);
+                        $incCfg['welcomeModalModeUpdatedAt'] = $srvWmUpd;
+                    } else {
+                        $validWm = ['always', 'once', 'off'];
+                        $fallbackWm = is_string($currCfg['welcomeModalMode'] ?? null) ? strtolower(trim($currCfg['welcomeModalMode'])) : 'always';
+                        $fallbackWm = in_array($fallbackWm, $validWm, true) ? $fallbackWm : 'always';
+                        $candWm = is_string($incCfg['welcomeModalMode'] ?? null) ? strtolower(trim($incCfg['welcomeModalMode'])) : $fallbackWm;
+                        $incCfg['welcomeModalMode'] = in_array($candWm, $validWm, true) ? $candWm : $fallbackWm;
+                        if ($incWmUpd > 0) $incCfg['welcomeModalModeUpdatedAt'] = $incWmUpd;
                     }
                 }
 
@@ -6740,10 +6888,11 @@ try {
                         foreach ($rawItems as $idx => $it) {
                             if (!is_array($it)) continue;
                             $lv = is_array($it['levels'] ?? null) ? $it['levels'] : [];
-                            $cleanItems[] = [
+                            $wPctMerge = max(0, min(100, (float)($it['weightPct'] ?? 0)));
+                            $cleanItems[] = array_merge([
                                 'id' => substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($it['id'] ?? ('it_' . ($idx + 1)))), 0, 32) ?: ('it_' . ($idx + 1)),
                                 'title' => $safeSlice(trim((string)($it['title'] ?? '')), 120),
-                                'weightPct' => max(0, min(100, (float)($it['weightPct'] ?? 0))),
+                                'weightPct' => $wPctMerge,
                                 'isBonus' => !empty($it['isBonus']),
                                 'bonusMaxPts' => max(0, min(10, (float)($it['bonusMaxPts'] ?? 1))),
                                 'levels' => [
@@ -6752,15 +6901,20 @@ try {
                                     'l3' => $safeSlice(trim((string)($lv['l3'] ?? '')), 400),
                                     'l4' => $safeSlice(trim((string)($lv['l4'] ?? '')), 400),
                                 ]
-                            ];
+                            ], sanitizeStructuredRubricExtrasServer($it, $safeSlice, $wPctMerge));
                         }
-                        $mergedRubrics[$rKey] = [
+                        $mergedRubricEntry = [
                             'version' => max(1, (int)($iRub['version'] ?? 1)),
                             'title' => $safeSlice(trim((string)($iRub['title'] ?? '')), 140),
                             'updatedAt' => $iRubUpd > 0 ? $iRubUpd : (int)(microtime(true) * 1000),
                             'updatedBy' => substr(trim((string)($iRub['updatedBy'] ?? $teacherRoleUpper)), 0, 32),
                             'items' => $cleanItems
                         ];
+                        $mergedScale = sanitizeStructuredRubricScaleServer($iRub['globalScale'] ?? null, $safeSlice);
+                        if ($mergedScale !== null) {
+                            $mergedRubricEntry['globalScale'] = $mergedScale;
+                        }
+                        $mergedRubrics[$rKey] = $mergedRubricEntry;
                     }
                 }
                 $incCfg['structuredRubrics'] = $mergedRubrics;
