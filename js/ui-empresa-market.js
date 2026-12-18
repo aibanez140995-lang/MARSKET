@@ -90,15 +90,6 @@ Object.assign(ui, {
                 <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-3.5 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
                     <span>📦 Vender sobras ➔ Taller</span>
                 </button>
-                ${isBankrupt ? `
-                    <button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-4 py-2 font-black uppercase text-xs tracking-wider cursor-not-allowed whitespace-nowrap flex items-center justify-center gap-1.5">
-                        <span>🔒 I+D Bloqueado (Saldo ≤ 0 €v)</span>
-                    </button>
-                ` : `
-                    <button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
-                        <span>📡 + Solicitar Material I+D</span>
-                    </button>
-                `}
             </div>` : ''}
         </div>`;
         wrapper.innerHTML = tabsHtml;
@@ -157,13 +148,13 @@ Object.assign(ui, {
         const filteredCategories = (activeCat === 'ALL' || isB2BFilter) ? categories : categories.filter(c => c === activeCat);
 
         const b2bFilterPillHtml = activeB2BOffers.length > 0 ? `
-            <button type="button" onclick="ui.setCatalogCategory('__B2B__')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isB2BFilter ? 'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.45)]' : 'bg-amber-950/60 text-mars-yellow hover:bg-mars-yellow hover:text-black border border-mars-yellow/60'}">
+            <button type="button" onclick="ui.setCatalogCategory('__B2B__')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isB2BFilter ? 'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.45)]' : 'bg-amber-950/60 text-mars-yellow hover:bg-mars-yellow hover:text-black border border-mars-yellow/60'}">
                 ♻️ Con 2.ª mano (${activeB2BOffers.length})
             </button>` : '';
 
         const pillsHtml = `
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-4 text-[11px] sm:text-xs" role="tablist" aria-label="Filtrar por categoría">
-            <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+        <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center gap-1.5 sm:gap-2 pb-1 sm:pb-0 mb-4 text-[11px] sm:text-xs" role="tablist" aria-label="Filtrar por categoría">
+            <button type="button" onclick="ui.setCatalogCategory('ALL')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                 ✨ Todas (${visibleItems.length})
             </button>
             ${b2bFilterPillHtml}
@@ -171,7 +162,7 @@ Object.assign(ui, {
                 const count = visibleItems.filter(i => i.category === cat).length;
                 const isSelected = activeCat === cat;
                 return `
-                <button type="button" onclick="ui.setCatalogCategory('${this.escapeJsArg(cat)}')" class="min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isSelected ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                <button type="button" onclick="ui.setCatalogCategory('${this.escapeJsArg(cat)}')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isSelected ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                     ${this.escapeHTML(cat)} (${count})
                 </button>
                 `;
@@ -268,7 +259,7 @@ Object.assign(ui, {
                     <div>
                         <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="font-mono text-slate-300 text-xs">${this.escapeHTML(item.id)}</span>
+                                <span class="font-mono text-slate-500 text-[11px]">${this.escapeHTML(item.id)}</span>
                                 <span data-catalog-cart-badge="${this.escapeHTML(item.id)}" class="${inCartQty > 0 ? '' : 'hidden '}px-1.5 py-0.5 text-[10px] font-mono font-black bg-mars-cyan/20 border border-mars-cyan text-mars-cyan rounded">En carrito: x${inCartQty}</span>
                             </div>
                             <div class="text-right shrink-0">
@@ -284,7 +275,7 @@ Object.assign(ui, {
                         <h4 class="text-white font-bold text-xs sm:text-sm uppercase mb-2 leading-snug break-words">${this.escapeHTML(item.name)}</h4>
                         <div class="flex flex-wrap justify-between gap-1 text-xs text-slate-300 uppercase mb-3">
                             <span>Medida: <span class="text-white font-bold">${this.escapeHTML(item.unit)}</span></span>
-                            <span>Org: <span class="text-white font-bold">${this.escapeHTML(item.origin || '--')}</span></span>
+                            <span>Origen: <span class="text-white font-bold">${this.escapeHTML(item.origin || '--')}</span></span>
                         </div>
                     </div>
                     <div>
@@ -326,7 +317,7 @@ Object.assign(ui, {
 
         const emptySearchHtml = `
         <div id="catalog-empty-search" class="hidden terminal-border bg-slate-950 border-dashed border-mars-magenta/50 p-5 text-center space-y-3 mb-4">
-            <p class="text-sm font-orbitron text-mars-yellow uppercase">🔍 Sin coincidencias en el Catálogo B2C</p>
+            <p class="text-sm font-orbitron text-mars-yellow uppercase">🔍 Sin coincidencias en el Catálogo</p>
             <p class="text-xs text-slate-300 font-sans">No hemos encontrado ese material en el catálogo oficial. Si lo necesitáis para vuestro prototipo, el Dpto. Técnico (o su Auxiliar vinculado) puede solicitarlo como Material Especial I+D.</p>
             ${canBuy && !isBankrupt ? `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-black text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">+ Solicitar Material I+D</button>` : ''}
         </div>`;

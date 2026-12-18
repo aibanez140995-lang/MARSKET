@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.38) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.39) ---
 
-const APP_VERSION = "2.1.38";
+const APP_VERSION = "2.1.39";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1597,8 +1597,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.38
+// Changelog Oficial de Producción v2.1.39
 const APP_CHANGELOG = [
+    {
+      version: "2.1.39",
+      date: "2026-12-18",
+      title: "Pantallas más claras para el alumnado: Banco de Pruebas, Taller y Entregables",
+      highlights: [
+        { type: "BANCO DE PRUEBAS", text: "Nuevo diseño más limpio a ancho completo con tres marcadores principales (Mejor E, Altura Récord y Verificados), un único botón para registrar vuelos y una ventana guiada en tres bloques con opción de repetir el último ensayo." },
+        { type: "TALLER", text: "Separado en dos pestañas claras: «Piezas y Cohete» (con lenguaje sencillo «En cohete» y «En caja», coste directo y menú compacto para separar o vender sobrantes) y «Hoja de Taller» (que se abre automáticamente si Operaciones o el CEO la devuelven)." },
+        { type: "ENTREGABLES", text: "Nueva bandeja organizada por prioridad en todos los roles: «Tu turno ahora» arriba, «Esperando a otros» en filas compactas desplegables y «Entregadas al profesorado» plegado, con cabecera y botones más directos." },
+        { type: "SUPERMARS-KET", text: "Pequeños ajustes de limpieza: eliminado el botón duplicado de material especial fuera de su pestaña, categorías en tira deslizable en móvil y tarjetas de producto más claras." }
+      ]
+    },
     {
       version: "2.1.38",
       date: "2026-12-17",

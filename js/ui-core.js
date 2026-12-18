@@ -2476,6 +2476,9 @@ const ui = {
         }
         if (target.dept || target.deptFilter) this.ordersDeptFilter = target.dept || target.deptFilter;
         if (target.filter) this.ordersFilterTab = target.filter;
+        if (target.view === 'tech_workshop' && target.anchorId === 'tech-hoja-taller-panel') {
+            this.workshopTab = 'hoja';
+        }
 
         if (target.view) {
             this.navigate(target.view, target);
@@ -4630,6 +4633,9 @@ const ui = {
         if (view === 'market' && co && Array.isArray(co.cart) && co.cart.length > 0 && typeof this.modalCheckout === 'function') {
             this.modalCheckout();
             return;
+        }
+        if (view === 'tech_workshop' && anchorId === 'tech-hoja-taller-panel' && typeof this.setWorkshopTab === 'function') {
+            this.setWorkshopTab('hoja');
         }
         const targetEl = (anchorId ? document.getElementById(anchorId) : null)
             || document.querySelector('#viewport .terminal-border, #viewport h2, #viewport h3');
