@@ -181,22 +181,85 @@ test('V2141-03: Acceso directo del CEO a Contratos en Sala de Mando y Startup HQ
     assert.equal(auxHtml.includes('[ 🤝 Contratos ]'), true);
     assert.equal(auxHtml.includes('sm:grid-cols-2'), true);
 
-    // Startup HQ tools CEO (5 tarjetas -> lg:grid-cols-5 y última impar sm:col-span-2 lg:col-span-1)
+    // Startup HQ tools CEO: 4 tarjetas simétricas (Auxiliar si ventana cerrada, Contratos si ventana abierta incluso tras firmar)
     state.user = { admin: false, coId: 'astra', role: 'CEO' };
-    const tools = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
-    assert.equal(tools.length, 5);
-    assert.equal(tools.some(t => t.id === 'contracts'), true);
+    state.isContractSelectionWindowOpen = () => false;
+    const toolsClosed = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
+    assert.equal(toolsClosed.length, 4);
+    assert.equal(toolsClosed.some(t => t.id === 'aux'), true);
+    assert.equal(toolsClosed.some(t => t.id === 'contracts'), false);
 
-    const homeVp = makeFakeElement('vp');
-    ui.viewStudentHome(homeVp);
-    const homeHtml = homeVp.children.map(c => c.innerHTML).join('\n');
-    assert.equal(homeHtml.includes('lg:grid-cols-5'), true);
-    assert.equal(homeHtml.includes('sm:col-span-2 lg:col-span-1'), true);
+    const homeClosedVp = makeFakeElement('vp');
+    ui.viewStudentHome(homeClosedVp);
+    const homeClosedHtml = homeClosedVp.children.map(c => c.innerHTML).join('\n');
+    assert.equal(homeClosedHtml.includes('lg:grid-cols-4'), true);
+    assert.equal(homeClosedHtml.includes('🤝 Contratos'), true);
+
+    // Ventana abierta (incluso con contrato firmado): Contratos ocupa la 4.ª tarjeta y Auxiliar pasa a la cabecera
+    state.isContractSelectionWindowOpen = () => true;
+    state.data.companies.astra.contracts = { I: { contractId: 'F1-C01', status: 'EN_CURSO', title: 'Contrato 1', company: 'AEE', reward: 100 } };
+    const toolsOpen = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
+    assert.equal(toolsOpen.length, 4);
+    assert.equal(toolsOpen.some(t => t.id === 'contracts'), true);
+    assert.equal(toolsOpen.some(t => t.id === 'aux'), false);
+
+    const homeOpenVp = makeFakeElement('vp');
+    ui.viewStudentHome(homeOpenVp);
+    const homeOpenHtml = homeOpenVp.children.map(c => c.innerHTML).join('\n');
+    assert.equal(homeOpenHtml.includes('lg:grid-cols-4'), true);
+    assert.equal(homeOpenHtml.includes('👥 Auxiliar'), true);
+
+    // Rol no-CEO (FINANZAS) también tiene acceso rápido a Contratos desde Inicio
+    state.user = { admin: false, coId: 'astra', role: 'FINANZAS' };
+    const homeFinVp = makeFakeElement('vp');
+    ui.viewStudentHome(homeFinVp);
+    const homeFinHtml = homeFinVp.children.map(c => c.innerHTML).join('\n');
+    assert.equal(homeFinHtml.includes('🤝 Contratos'), true);
 
     // Todas las clases responsive usadas deben existir en css/tailwind.css
     const css = read('css/tailwind.css');
-    for (const cls of ['sm\\:grid-cols-2', 'sm\\:grid-cols-3', 'sm\\:col-span-2', 'lg\\:col-span-1', 'lg\\:grid-cols-5', 'lg\\:flex', 'lg\\:flex-row']) {
+    for (const cls of ['sm\\:grid-cols-2', 'sm\\:grid-cols-3', 'sm\\:col-span-2', 'lg\\:col-span-1', 'lg\\:grid-cols-4', 'lg\\:flex', 'lg\\:flex-row']) {
         assert.equal(css.includes(cls), true, `Falta clase compilada en css/tailwind.css: ${cls}`);
+    }
+});
+
+test('V2143-01: getCeoDeptPulseData y openTeamPulseReadOnlyModal incluyen entregables abiertos sin enviar por departamento', () => {
+    const { ctx, ui, state, co } = setupCeoContext({
+        deliverables: {
+            preliminaryReport: { status: 'DELIVERED_TO_TEACHER', driveUrl: 'https://docs.google.com/document/d/1Prelim/edit' },
+            budgetInitial: { status: 'SUBMITTED_TO_CEO', driveUrl: 'https://docs.google.com/spreadsheets/d/1Eco/edit' }
+        }
+    });
+    // Fase I desbloqueada; budgetInitial ya está en SUBMITTED_TO_CEO (no cuenta como pendiente del dpto), preliminaryReport ya entregado
+    // Otros entregables abiertos de Fase I (MKT / OPS) deben aparecer como pendientes
+    ui.isPhaseUnlocked = (p) => p === 'I';
+    ui.isDeliverableLocked = (k) => !['preliminaryReport', 'budgetInitial', 'brandIdentity_dec', 'lenPressRelease', 'mathBudgetCheck', 'opsPlan'].includes(k);
+
+    const pulse1 = ui.getCeoDeptPulseData(co);
+    assert.equal(pulse1.TEC.count, 0);
+    assert.equal(pulse1.FIN.count, 0);
+    assert.equal(pulse1.MKT.count >= 1, true);
+    assert.equal(pulse1.MKT.items.some(it => it.label.includes('Entregable MKT pendiente:')), true);
+
+    // Fase III: hoja_taller_fyq sin iniciar debe ir a TEC, no a OPS
+    ui.isPhaseUnlocked = (p) => p === 'I' || p === 'III';
+    ui.isDeliverableLocked = (k) => k !== 'hoja_taller_fyq';
+    const pulse3 = ui.getCeoDeptPulseData(co);
+    assert.equal(pulse3.TEC.items.some(it => it.label.includes('Hoja de Taller')), true);
+    assert.equal(pulse3.OPS.items.some(it => it.label.includes('Hoja de Taller')), false);
+
+    // Modal openTeamPulseReadOnlyModal muestra "... y X pendiente(s) más" si hay > 3 ítems
+    ui.isDeliverableLocked = () => false;
+    co.cart = [{ id: 'X1', qty: 1 }];
+    co.deliverables = {};
+    let modalHtml = '';
+    ui.showModal = (_t, html) => { modalHtml = html; };
+    ui.openTeamPulseReadOnlyModal('astra');
+    assert.equal(modalHtml.includes('pendiente(s)'), true);
+    assert.equal(modalHtml.includes('Al día'), false);
+    const pulseAll = ui.getCeoDeptPulseData(co);
+    if (pulseAll.TEC.count > 3 || pulseAll.FIN.count > 3 || pulseAll.MKT.count > 3 || pulseAll.OPS.count > 3) {
+        assert.equal(modalHtml.includes('pendiente(s) más'), true);
     }
 });
 

@@ -1930,6 +1930,52 @@ Object.assign(ui, {
             });
         });
 
+        // Entregables abiertos y aún sin enviar de fases/fechas desbloqueadas
+        const isPendingOpenDeliverable = (d) => {
+            if (!d || !d.key) return false;
+            const phase = typeof this.getDeliverablePhase === 'function' ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
+            if (typeof this.isPhaseUnlocked === 'function' && !this.isPhaseUnlocked(phase, co)) return false;
+            if (typeof this.isDeliverableLocked === 'function' && this.isDeliverableLocked(d.key, co)) return false;
+            const st = String(docs[d.key]?.status || '').toUpperCase();
+            return !['SUBMITTED_TO_CEO', 'DELIVERED_TO_TEACHER', 'DOCENTE_REVIEW_DELIVERABLE', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED', 'CEO_REVISION', 'DEVUELTO_A_TECNICO', 'EN_TALLER_OPERARIO'].includes(st);
+        };
+        defs.filter(isPendingOpenDeliverable).forEach(d => {
+            const labelName = d.shortName || d.name || d.key;
+            if (d.key === 'hoja_taller_fyq') {
+                tecItems.push({
+                    label: `Entregable pendiente: ${labelName}`,
+                    hint: 'Avisa al Técnico para enviar la Hoja de Taller a Operaciones.',
+                    target: 'deliverables'
+                });
+                return;
+            }
+            if (d.role === 'TECNICO') {
+                tecItems.push({
+                    label: `Entregable pendiente: ${labelName}`,
+                    hint: 'Avisa al Técnico para subir el enlace Drive del documento.',
+                    target: 'deliverables'
+                });
+            } else if (d.role === 'FINANZAS') {
+                finItems.push({
+                    label: `Entregable ECO pendiente: ${labelName}`,
+                    hint: 'Avisa a Finanzas para subir el enlace Drive de Economía.',
+                    target: 'deliverables'
+                });
+            } else if (d.role === 'MARKETING') {
+                mktItems.push({
+                    label: `Entregable MKT pendiente: ${labelName}`,
+                    hint: 'Avisa a Marketing para subir el enlace Drive del documento.',
+                    target: 'deliverables'
+                });
+            } else if (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') {
+                opsItems.push({
+                    label: `Entregable OPS pendiente: ${labelName}`,
+                    hint: 'Avisa a Operaciones para subir el enlace Drive del documento.',
+                    target: 'deliverables'
+                });
+            }
+        });
+
         return {
             TEC: { title: '⚙️ Departamento Técnico (I+D)', ordersDept: 'TECNICO', count: tecItems.length, items: tecItems },
             FIN: { title: '💰 Departamento de Finanzas (ECO)', ordersDept: 'ALL', count: finItems.length, items: finItems },
@@ -5109,10 +5155,11 @@ Object.assign(ui, {
                 const items = [
                     { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard'); setTimeout(() => document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth', block:'start'}), 60);" },
                     { id: 'dash', icon: '🎖️', title: 'Sala de Mando y Radar', desc: 'Control general y radar de fase', badge: `${phaseDone}/${phaseDocs.length} hitos`, action: "ui.navigate('dashboard')" },
-                    { id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, action: "ui.contractsSubTab='contracts'; ui.navigate('contracts')" },
                     { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: 'Licencia de lanzamiento', badge: hasLicense ? '✓ Activo' : '50 €v', action: "ui.modalLaunchLicense()" }
                 ];
-                if (!isAux) {
+                if (isCtrOpen) {
+                    items.push({ id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue la licitación de fase', badge: ctrHomeBadge, action: "ui.contractsSubTab='contracts'; ui.navigate('contracts')" });
+                } else if (!isAux) {
                     items.push({ id: 'aux', icon: '👥', title: 'Gestionar Auxiliar', desc: auxDept ? `Vinculado a ${auxDept.replace('_', ' ')}` : 'Asignar departamento al 6.º socio', badge: auxDept ? 'Activo' : 'Opcional', action: "ui.modalCreateAuxRole()" });
                 }
                 return items;
@@ -5202,7 +5249,7 @@ Object.assign(ui, {
                             <span class="font-bold text-white">${this.escapeHTML(r.name)}</span>
                             <span class="px-2 py-0.5 rounded font-mono text-[11px] ${cnt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-500/40' : 'bg-emerald-950/50 text-emerald-300 border border-emerald-500/40'}">${cnt > 0 ? `⏳ ${cnt} pendiente(s)` : '✓ Al día'}</span>
                         </div>
-                        ${items.length > 0 ? `<ul class="list-disc list-inside text-[11px] text-slate-300 space-y-0.5">${items.map(it => `<li>${this.escapeHTML(it.label || it.text || String(it))}</li>`).join('')}</ul>` : ''}
+                        ${items.length > 0 ? `<ul class="list-disc list-inside text-[11px] text-slate-300 space-y-0.5">${items.map(it => `<li>${this.escapeHTML(it.label || it.text || String(it))}</li>`).join('')}${cnt > 3 ? `<li class="text-amber-300 font-semibold list-none pt-0.5">… y ${cnt - 3} pendiente(s) más</li>` : ''}</ul>` : ''}
                     </div>`;
                 }).join('')}
                 ${co.auxRoleDept ? `<div class="bg-cyan-950/30 border border-mars-cyan/40 rounded-lg p-2.5 text-[11px] text-cyan-200">🤝 <strong>Socio Auxiliar:</strong> apoyando actualmente a <strong>${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong>.</div>` : ''}
@@ -5358,11 +5405,24 @@ Object.assign(ui, {
             </div>
 
             <!-- HERRAMIENTAS DEL PUESTO -->
+            ${(() => {
+                const hasContractsCard = tools.some(t => t && t.id === 'contracts');
+                const isCtrOpenHome = typeof state.isContractSelectionWindowOpen === 'function' ? state.isContractSelectionWindowOpen(phaseInfo.key, co) : false;
+                const quickRightBtn = !hasContractsCard
+                    ? `<button type="button" onclick="ui.contractsSubTab='contracts'; ui.navigate('contracts')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border ${isCtrOpenHome ? 'border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black' : 'border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow'} text-xs font-bold uppercase transition-colors whitespace-nowrap">${isCtrOpenHome ? '🤝 Contratos · Abierta' : '🤝 Contratos'}</button>`
+                    : ((effectiveRole === 'CEO' && !isAux)
+                        ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan text-xs font-bold uppercase transition-colors whitespace-nowrap">👥 Auxiliar</button>`
+                        : '');
+                return `
             <section class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Tus herramientas de ${this.escapeHTML(roleLabel)}</h3>
-                    ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? 'Paridad operativa + voto propio' : 'Apoyo general + voto propio'}</span>` : ''}
-                </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? 'Paridad operativa + voto propio' : 'Apoyo general + voto propio'}</span>` : ''}
+                        ${quickRightBtn}
+                    </div>
+                </div>`;
+            })()}
                 <div class="${tools.length <= 2 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2' : (tools.length === 3 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : (tools.length === 4 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'))} gap-2.5">
                     ${tools.map((t, idx) => `
                     <button type="button" onclick="${t.action}" class="min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">

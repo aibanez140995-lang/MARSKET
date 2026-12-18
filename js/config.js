@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.42) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.43) ---
 
-const APP_VERSION = "2.1.42";
+const APP_VERSION = "2.1.43";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.42
+// Changelog Oficial de Producción v2.1.43
 const APP_CHANGELOG = [
+    {
+      version: "2.1.43",
+      date: "2026-12-18",
+      title: "Estado del equipo con entregables pendientes e intercambio Contratos / Auxiliar en Inicio",
+      highlights: [
+        { type: "ESTADO DEL EQUIPO", text: "El resumen departamental que ve el CEO incluye ahora los entregables abiertos de cada departamento que todavía faltan por enviar (no solo las devoluciones), evitando que aparezcan «Al día» antes de entregar." },
+        { type: "CONTRATOS EN INICIO", text: "Cuando la ventana de contratos está abierta, «Tus herramientas de CEO» prioriza Contratos Comerciales en lugar de Auxiliar (incluso tras firmar), y se añade un botón rápido en la cabecera de herramientas de Inicio para ir a Contratos o a Auxiliar." }
+      ]
+    },
     {
       version: "2.1.42",
       date: "2026-12-18",
