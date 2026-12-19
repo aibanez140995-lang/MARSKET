@@ -600,7 +600,7 @@ function phpBrandCoefficients() {
     return { php, coefs: [...brandLine[1].matchAll(/\(\s*([0-9.]+)\s*\/\s*15\.0\s*\)/g)].map((m) => Number(m[1])) };
 }
 
-test('T1-08 Bloque Marca del IGE: 7 + 3,5 + 2,5 + 2 = 15 con los mismos divisores en PHP y JS', () => {
+test('T1-08 Bloque Marca del IGE: coeficientes PHP intactos (7 + 3,5 + 2,5 + 2 = 15) y ocultos en la vista de Marketing', () => {
     const { php, coefs } = phpBrandCoefficients();
     assert.deepEqual(coefs, [7, 3.5, 2.5, 2], 'Coeficientes PHP del bloque Marca');
     assert.equal(coefs.reduce((s, c) => s + c, 0), 15);
@@ -608,41 +608,17 @@ test('T1-08 Bloque Marca del IGE: 7 + 3,5 + 2,5 + 2 = 15 con los mismos divisore
     assert.match(php, /\$orbitaReadsRatio\s*=\s*min\(1\.0,\s*\$readsCnt\s*\/\s*10\.0\)/, 'PHP: 10 lecturas = 100 %');
     assert.match(php, /\$mktBrandReady\s*=\s*\(!empty\(trim\(\(string\)\(\$co\['slogan'\][^;]+0\.5[^;]+\$co\['logo'\][^;]+0\.5/, 'PHP: identidad = 0,5 eslogan + 0,5 logo');
 
-    const js = read('js/ui-empresa-gov-brand.js');
-    assert.match(js, /actPts = Math\.round\(7\.0 \*/, 'JS: acciones sobre 7');
-    assert.match(js, /pressPts = Math\.round\(3\.5 \* Math\.min\(1, prCnt \/ 2\)/, 'JS: prensa sobre 3,5 con tope en 2');
-    assert.match(js, /readsPts = Math\.round\(2\.5 \* Math\.min\(1, rdCnt \/ 10\)/, 'JS: lecturas sobre 2,5 con tope en 10');
-    assert.match(js, /idPts = \(\(String\(co\.slogan \|\| ''\)\.trim\(\) \? 1 : 0\) \+ \(String\(co\.logo \|\| ''\)\.trim\(\) \? 1 : 0\)\)/, 'JS: identidad 1 + 1 (.trim)');
-});
-
-test('T1-08 Bloque Marca del IGE: el panel de Marketing pinta los puntos del servidor y el cálculo local coincide con la fórmula PHP', () => {
-    // a) Con resumen del servidor: se muestran tal cual
-    {
-        const { ctx } = createCtx({ role: 'MARKETING', coId: 'CO-A01', admin: false });
-        ctx.state.data.companies['CO-A01'].cardMetrics = { brandSummary: { actionsPts: 5.6, pressPts: 3.5, readsPts: 1.0, identityPts: 2.0, totalPts: 12.1 } };
-        const c = mkEl();
-        ctx.ui.viewBrand(c);
-        const html = collectHtml(c);
-        assert.equal(html.includes('Bloque Marca del IGE: 12.1 / 15 pts'), true);
-        assert.equal(html.includes('5.6 / 7'), true);
-    }
-    // b) Sin resumen del servidor: acciones 8/10 · prensa 2 publicadas · lecturas 4/10 · eslogan + logo
-    {
-        const { ctx } = createCtx({ role: 'MARKETING', coId: 'CO-A01', admin: false });
-        const co = ctx.state.data.companies['CO-A01'];
-        co.cardMetrics = { orbitaReads: 4 };
-        co.logo = 'https://marsket.example/api/media/logo.png';
-        co.slogan = 'Volamos alto';
-        co.pressReleases = { I: { status: 'PUBLISHED' }, II: { status: 'PUBLISHED' }, III: { status: 'PENDING_REVIEW' } };
-        co.marketingCampaigns = [{ id: 'MK-1', executedActions: [{ id: 'a', teacherScore: 8 }, { id: 'b', teacherScore: 'x' }] }];
-        const c = mkEl();
-        ctx.ui.viewBrand(c);
-        const html = collectHtml(c);
-        // Total con los coeficientes leídos del propio PHP: 15 × Σ (coef/15 × ratio)
-        const { coefs } = phpBrandCoefficients();
-        const ratios = [0.8, Math.min(1, 2 / 2), Math.min(1, 4 / 10), 0.5 + 0.5];
-        const phpTotal = Math.round(15 * coefs.reduce((s, cf, i) => s + (cf / 15) * ratios[i], 0) * 10) / 10;
-        assert.equal(phpTotal, 12.1);
-        assert.equal(html.includes(`Bloque Marca del IGE: ${phpTotal.toFixed(1)} / 15 pts`), true, 'el total local debe coincidir con la fórmula PHP');
-    }
+    // En v2.1.48 el docente pidió ocultar el desglose del IGE y el radar anónimo en Marketing (viewBrand)
+    const { ctx } = createCtx({ role: 'MARKETING', coId: 'CO-A01', admin: false });
+    ctx.state.data.companies['CO-A01'].cardMetrics = { brandSummary: { actionsPts: 5.6, pressPts: 3.5, readsPts: 1.0, identityPts: 2.0, totalPts: 12.1 } };
+    ctx.state.data.config = { featureFlags: { cards: 'all', league: 'all', medals: 'all' } };
+    const c = mkEl();
+    ctx.ui.viewBrand(c);
+    const html = collectHtml(c);
+    assert.equal(html.includes('Bloque Marca del IGE'), false, 'viewBrand no debe exponer el cálculo del bloque Marca');
+    assert.equal(html.includes('/ 15 pts'), false);
+    assert.equal(html.includes('5.6 / 7'), false);
+    assert.equal(html.includes('Radar Anónimo de Mercado'), false, 'viewBrand no debe mostrar el radar anónimo');
+    assert.equal(html.includes('Ver Clasificación'), true);
+    assert.equal(html.includes('Ver Mi Carta Oficial'), true);
 });

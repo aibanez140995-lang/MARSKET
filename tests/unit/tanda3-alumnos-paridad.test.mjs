@@ -684,12 +684,15 @@ test('REG-S2-05 [S2-ALTO-05]: confirmBuyB2B usa prefijo/acción atómica que imp
     assert.equal(mktJs.includes("state.executeB2BAction('REQUEST_B2B_PURCHASE'"), true);
     assert.equal(mktJs.includes('getFreeVirtualBalance'), true);
 });
-test('REG-S2-06 [S2-MED-01]: viewBrand muestra srvBs.totalPts sin desajuste de 0,1 pt por suma de redondeados y su fallback local incluye state.data.news publicados y .trim()', () => {
+test('REG-S2-06 [S2-MED-01]: PHP mantiene brandSummary con totalPts y trim mientras viewBrand oculta el desglose IGE y el radar anónimo a Marketing', () => {
+    const phpGamif = read('api/gamification.php');
+    assert.equal(phpGamif.includes("'totalPts'"), true);
+    assert.equal(phpGamif.includes('brandSummary'), true);
+    assert.equal(phpGamif.includes("trim((string)(\$co['slogan']"), true);
+
     const govJs = read('js/ui-empresa-gov-brand.js');
-    assert.equal(govJs.includes('srvBs.totalPts !== undefined && srvBs.totalPts !== null'), true);
-    assert.equal(govJs.includes('Number(srvBs.totalPts)'), true);
-    assert.equal(govJs.includes('String(co.slogan || \'\').trim()'), true);
-    assert.equal(govJs.includes('state.data?.news'), true);
+    assert.equal(govJs.includes('Bloque Marca del IGE'), false);
+    assert.equal(govJs.includes('Radar Anónimo de Mercado'), false);
 });
 test('REG-S2-07 [S2-MED-04]: renderDocBadge, inspectDeliverableDrawer y renderCronogramaSection distinguen DRAFT_TECNICO, EN_TALLER_OPERARIO y DEVUELTO_A_TECNICO sin marcarlos como entregados al docente', () => {
     const ctx = createMarsketContext();

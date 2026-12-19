@@ -2982,7 +2982,7 @@ const ui = {
                 roleDesc = 'Construir la identidad corporativa (Logo y Eslogan), contratar packs de publicidad, publicar creatividades en Órbita. y entregar tus documentos de Liderazgo y Lengua.';
                 checklist3Min = `
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
-                    <li>[ ] <strong>1. Logo y Eslogan:</strong> En <strong>[🎨 Marketing] ➔ [🏷️ Identidad]</strong>, sube tu Eslogan (Docs) y Escudo (imagen Drive) al CEO. Aprobarlos suma hasta <strong>+2 pts</strong> en el bloque Marca (IGE). <em>El trabajo con nota 1A. Marca se entrega aparte en Entregables.</em></li>
+                    <li>[ ] <strong>1. Logo y Eslogan:</strong> En <strong>[🎨 Marketing] ➔ [🏷️ Identidad]</strong>, sube tu Eslogan y Logo en Google Docs al CEO. <em>El trabajo con nota 1A. Marca se entrega aparte en Entregables.</em></li>
                     <li>[ ] <strong>2. Contrata packs y publica:</strong> En <strong>[🎨 Marketing] ➔ [📢 Campañas]</strong>, elige un pack con visto bueno de Finanzas y publica tus acciones promocionales para que el CEO las valide.</li>
                     <li>[ ] <strong>3. Entregas de nota:</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega tus hitos de Liderazgo (<em>1A/1B Marca</em>, <em>Business Model</em>, <em>Canvas</em>) y Lengua (<em>Anuncio publicitario</em> en Fase II y <em>Dossier de Inversores</em> en Fase IV).</li>
                 </ul>`;
@@ -2992,7 +2992,7 @@ const ui = {
                     <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Subsanación y Logotipo)</summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Subsanación CEO:</strong> Si el CEO devuelve una acción con observaciones, corrige el documento en Drive y pulsa <strong>[✏️ Subsanar Enlace y Reenviar al CEO]</strong>.</p>
-                        <p>• <strong>Logotipo:</strong> El enlace del escudo debe ser un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.</p>
+                        <p>• <strong>Logotipo:</strong> El enlace del logo debe ser un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.</p>
                     </div>
                 </details>`;
                 roleButtons = `
@@ -4474,8 +4474,8 @@ const ui = {
                 tip = 'Sube tu enlace Drive y avisa al CEO para que lo vise a tiempo.';
             } else if (returnedBrand) {
                 dlBadge = null;
-                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Escudo devueltos');
-                missionValue = 'Corrige el Eslogan o Escudo y vuelve a enviarlo.';
+                missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Logo devueltos');
+                missionValue = 'Corrige el Eslogan o Logo y vuelve a enviarlo.';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Subsanar Marca ➔';
                 tip = 'Revisa el motivo de devolución en Marca y vuelve a enviarlo al CEO.';
@@ -4496,10 +4496,10 @@ const ui = {
             } else if (isMissingBrand) {
                 dlBadge = null;
                 missionLabel = 'Identidad de Marca';
-                missionValue = '🎨 Envía el Eslogan y Escudo al CEO';
+                missionValue = '🎨 Envía el Eslogan y Logo al CEO';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Ir a Marketing ➔';
-                tip = 'Aprobar Logo y Eslogan suma hasta 2 puntos extra en la puntuación de tu Carta (IGE).';
+                tip = 'Tener el Logo y Eslogan aprobados activa vuestra identidad oficial en la Carta y en «Órbita.».';
             } else if (nextPending) {
                 missionLabel = `Entregable Marketing (${nextPending.subject || 'LYE'})`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
@@ -4519,7 +4519,7 @@ const ui = {
                             : (waitingCoordActions
                                 ? '⏳ Turno del Profesorado en tu acción publicitaria · Revisa tus campañas'
                                 : (waitingCoordBrand
-                                    ? '⏳ Turno de Coordinación Docente en Eslogan y Escudo · Prepara tu próxima campaña'
+                                    ? '⏳ Turno de Coordinación Docente en Eslogan y Logo · Prepara tu próxima campaña'
                                     : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña')));
                     directActionView = 'campaigns';
                     directActionLabel = '⚡ Ir a Campañas ➔';
@@ -4864,9 +4864,6 @@ const ui = {
                 (c.executedActions || []).forEach(a => {
                     if (a && a.status === 'RECHAZADO_CEO') pendingCampaigns++;
                 });
-                if (c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0)) {
-                    pendingCampaigns++;
-                }
                 if (c.status === 'DENEGADO') {
                     const hasNewerAttempt = camps.slice(0, idx).some(newer => newer && (newer.status === 'PENDIENTE_FINANZAS' || newer.status === 'ACTIVO'));
                     if (!hasNewerAttempt) pendingCampaigns++;
@@ -5282,8 +5279,8 @@ const ui = {
                     ? `<span class="hidden md:inline px-1.5 py-0.5 rounded bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft text-[10px] font-mono font-bold">TEST</span>`
                     : '';
                 studentChipEl.innerHTML = `
-                    <button type="button" ${canOpenCardChip ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" title="Ver Mi Carta y Medallas"` : `onclick="ui.navigate('home')" title="Ir a Inicio"`} class="min-h-[44px] px-1.5 sm:px-2 py-1 rounded bg-slate-900/90 border border-slate-700 hover:border-mars-cyan flex items-center gap-1.5 sm:gap-2 min-w-0 transition-colors">
-                        <img src="${chipLogoSrc}" alt="Escudo ${this.escapeAttr(co.name || '')}" width="28" height="28" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 rounded object-cover border border-mars-cyan/50 shrink-0 bg-black">
+                    <button type="button" ${canOpenCardChip ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" title="Ver Mi Carta y Medallas"` : `onclick="ui.navigate('home')" title="Ir a Inicio"`} class="min-h-[44px] px-1.5 sm:px-2 py-1 rounded bg-slate-900/90 border border-slate-700 hover:border-mars-cyan flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-hidden transition-colors">
+                        <img src="${chipLogoSrc}" alt="Logo ${this.escapeAttr(co.name || '')}" width="28" height="28" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 rounded object-cover border border-mars-cyan/50 shrink-0 bg-black">
                         <span class="min-w-0 text-left">
                             <span class="block text-xs font-orbitron font-black text-white uppercase truncate max-w-[82px] sm:max-w-[200px]">${this.escapeHTML(co.name || co.id)}</span>
                             <span class="block text-[10px] font-mono text-mars-cyan truncate">${this.escapeHTML(roleChipLabel)} · FASE ${this.escapeHTML(phMetaChip.phaseInfo.key)}</span>
@@ -7316,7 +7313,7 @@ const ui = {
                 mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos.',
                 flows: [
                     { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando → Enviar al profesor (o Devolver).' },
-                    { title: 'Contratos y Marca', text: 'Firmas contratos en Startup y das el visto bueno al eslogan/escudo de Marketing.' },
+                    { title: 'Contratos y Marca', text: 'Firmas contratos en Startup y das el visto bueno al eslogan/logo de Marketing.' },
                     { title: 'Subsanar y seguir al equipo', text: 'Si un profe devuelve algo, usas Reenviar subsanado; con Estado del equipo ves quién está parado.' },
                     { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa.' }
                 ]
@@ -7343,9 +7340,9 @@ const ui = {
             },
             MARKETING: {
                 title: '🎨 Marketing e Identidad',
-                mission: 'Creas la marca (eslogan y escudo), diseñas las campañas publicitarias y el Dossier para inversores.',
+                mission: 'Creas la marca (eslogan y logo), diseñas las campañas publicitarias y el Dossier para inversores.',
                 flows: [
-                    { title: 'Identidad (todas las fases)', text: 'Al entregar 1A/1B Marca en Entregables ya cuenta como Escudo y Eslogan; en Marketing puedes pedir cambios cuando quieras.' },
+                    { title: 'Identidad (todas las fases)', text: 'Al entregar 1A/1B Marca en Entregables ya cuenta como Logo y Eslogan; en Marketing puedes pedir cambios cuando quieras.' },
                     { title: 'Campañas (Fases II–IV)', text: 'Contratas campaña → paga Finanzas → subes acciones con Drive → revisa CEO → aprueba LEN/LYE.' },
                     { title: 'Patrocinios', text: 'Registras el patrocinador con justificante → Coordinación valida y entra el dinero (€v).' },
                     { title: 'Entregables', text: 'Subes tus documentos comerciales desde 📤 Entregables para revisión del CEO.' }

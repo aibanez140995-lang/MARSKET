@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.47) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.48) ---
 
-const APP_VERSION = "2.1.47";
+const APP_VERSION = "2.1.48";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.47
+// Changelog Oficial de Producción v2.1.48
 const APP_CHANGELOG = [
+    {
+      version: "2.1.48",
+      date: "2026-12-19",
+      title: "Sala de Mando (CEO) y Marketing mucho más claros y directos",
+      highlights: [
+        { type: "SALA DE MANDO (CEO)", text: "Diseño en 3 zonas limpias: cabecera sin botones repetidos (queda el acceso directo a Auxiliar), 3 indicadores principales (Saldo, Gasto neto e Hitos de la fase), bandeja «Por revisar hoy» con las plantillas plegadas para centrar la mirada en aprobar o pedir cambios, pulso de fase con nombres de equipo claros y 2 tarjetas equilibradas (Permiso de Vuelo AESA y Prensa CEO con los comunicados dentro)." },
+        { type: "MARKETING · IDENTIDAD", text: "Ahora se usa siempre la palabra «Logo» (en lugar de «Escudo») en toda la zona de marca, avisos, inicio y guía del rol. El formulario de Eslogan y Logo pasa al frente junto a la vista previa actual, y los datos del cohete y costes quedan a mano a la derecha junto a los botones de Clasificación y Carta (cuando están activos)." },
+        { type: "MARKETING · CAMPAÑAS", text: "Los 4 paquetes de campaña se ven ahora en una cuadrícula equilibrada 2×2. Si no hay saldo libre suficiente para un paquete, el botón lo avisa antes de abrir el formulario. Las acciones enviadas son más compactas con una sola etiqueta de turno (1/3, 2/3 o aprobada), y el aviso rojo de Campañas solo se enciende cuando hay algo devuelto o denegado que requiere corregir." },
+        { type: "PRIVACIDAD Y CLARIDAD", text: "En la pantalla de Marca ya no se muestra el desglose numérico del cálculo interno ni el radar anónimo del aula, para que Marketing se centre en crear la identidad, las campañas y los anuncios del equipo." }
+      ]
+    },
     {
       version: "2.1.47",
       date: "2026-12-19",

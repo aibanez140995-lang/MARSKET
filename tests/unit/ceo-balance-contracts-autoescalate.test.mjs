@@ -98,7 +98,7 @@ test('V2141-01: Sala de Mando, HUD y Startup HQ muestran Saldo Libre y Reservado
     const dashVp = makeFakeElement('viewport');
     ui.viewDashboard(dashVp);
     const dashHtml = dashVp.children.map(c => c.innerHTML).join('\n');
-    assert.equal(dashHtml.includes('Tesorería Libre'), true);
+    assert.equal(dashHtml.includes('Saldo libre'), true);
     assert.equal(dashHtml.includes('2080.00 €v'), true);
     assert.equal(dashHtml.includes('Caja: 2400.00 €v'), true);
     assert.equal(dashHtml.includes('Reservado: -320.00 €v (pend. Ops)'), true);
@@ -179,19 +179,19 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     const dashCeo = makeFakeElement('vp');
     ui.viewDashboard(dashCeo);
     const ceoHtml = dashCeo.children.map(c => c.innerHTML).join('\n');
-    assert.equal(ceoHtml.includes("ui.contractsSubTab='contracts'; ui.navigate('contracts')"), true);
-    assert.equal(ceoHtml.includes('[ 🤝 Contratos ]'), true);
-    assert.equal(ceoHtml.includes('sm:grid-cols-3'), true);
-    assert.equal(ceoHtml.includes('lg:flex lg:flex-row'), true);
+    // En v2.1.48 la cabecera de Sala de Mando elimina Contratos/Supervisión duplicados y deja solo Auxiliar
+    assert.equal(ceoHtml.includes('[ 🤝 Contratos ]'), false);
+    assert.equal(ceoHtml.includes('ui.modalCreateAuxRole()'), true);
+    assert.equal(ceoHtml.includes('👥 Auxiliar'), true);
 
-    // Cabecera Auxiliar (2 botones -> sm:grid-cols-2 lg:flex)
+    // Cabecera Auxiliar (no ve botón de gestionar Auxiliar)
     state.user = { admin: false, coId: 'astra', role: 'AUXILIAR' };
     state.data.companies.astra.auxRoleDept = 'CEO';
     const dashAux = makeFakeElement('vp');
     ui.viewDashboard(dashAux);
     const auxHtml = dashAux.children.map(c => c.innerHTML).join('\n');
-    assert.equal(auxHtml.includes('[ 🤝 Contratos ]'), true);
-    assert.equal(auxHtml.includes('sm:grid-cols-2'), true);
+    assert.equal(auxHtml.includes('[ 🤝 Contratos ]'), false);
+    assert.equal(auxHtml.includes('ui.modalCreateAuxRole()'), false);
 
     state.user = { admin: false, coId: 'astra', role: 'CEO' };
     const toolsClosed = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
@@ -237,7 +237,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     const dashOpenVp = makeFakeElement('vp');
     ui.viewDashboard(dashOpenVp);
     const dashOpenHtml = dashOpenVp.children.map(c => c.innerHTML).join('\n');
-    assert.equal(dashOpenHtml.includes('bg-red-500 text-white'), true);
+    assert.equal(dashOpenHtml.includes('ui.modalCreateAuxRole()'), true);
 
     const badgeContractsEl = makeFakeElement('badge-contracts');
     badgeContractsEl.classList.add('hidden');

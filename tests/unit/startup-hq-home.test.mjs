@@ -119,7 +119,7 @@ test('viewStudentHome renderiza los 6 roles con herramientas reales, min-h-[44px
         { role: 'CEO', must: ['Bandeja de Visados', 'Sala de Mando', 'Permiso de Vuelo'] },
         { role: 'TECNICO', must: ['1. Tienda (Catálogo · 2.ª mano · I+D)', '2. Taller (Piezas)', '3. Banco de Vuelos'] },
         { role: 'FINANZAS', must: ['Bandeja de Aprobación', 'Movimientos (€v)', 'Presupuestos Economía'] },
-        { role: 'MARKETING', must: ['Identidad (Escudo y Eslogan)', 'Campañas y Anuncios'] },
+        { role: 'MARKETING', must: ['Identidad (Logo y Eslogan)', 'Campañas y Anuncios'] },
         { role: 'OPERACIONES_IA', must: ['Taller y Recepción', 'Bitácora IA'] },
         { role: 'AUXILIAR', auxRoleDept: 'TECNICO', must: ['Apoyando a TECNICO', 'Mi Voto en Asamblea', '1. Tienda (Catálogo · 2.ª mano · I+D)'] },
         { role: 'AUXILIAR', auxRoleDept: '', must: ['Panel Auxiliar', 'Asamblea y Voto', 'Órbita.'] }
@@ -178,13 +178,13 @@ test('Marketing elimina #company-logo-drive, ofrece botones SLOGAN/LOGO y sincro
     assert.ok(vp.innerHTML.includes('data-change-type="AMBOS"'));
     assert.ok(vp.innerHTML.includes('data-change-type="SLOGAN"'));
     assert.ok(vp.innerHTML.includes('data-change-type="LOGO"'));
-    assert.ok(vp.innerHTML.includes('Eslogan y Escudo'));
+    assert.ok(vp.innerHTML.includes('Eslogan y Logo'));
     assert.ok(vp.innerHTML.includes('Solo Eslogan'));
-    assert.ok(vp.innerHTML.includes('Solo Escudo'));
+    assert.ok(vp.innerHTML.includes('Solo Logo'));
 
     context.ui.modalSubmitRoleDeliverable('brandIdentity_dec');
     assert.equal(modals.length, 1);
-    assert.ok(modals[0].body.includes('Escudo y Eslogan incluidos'));
+    assert.ok(modals[0].body.includes('Logo y Eslogan incluidos'));
 
     const phpSrc = fs.readFileSync('api/index.php', 'utf8');
     assert.match(phpSrc, /function syncBrandApprovalFromDeliverableServer/);

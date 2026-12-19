@@ -272,7 +272,7 @@ Object.assign(ui, {
                     <span class="text-xs bg-mars-yellow text-black font-black px-2.5 py-1 uppercase">Paso 2: Aval de Dirección General Requerido</span>
                     <span class="text-xs text-slate-300 font-mono">${this.escapeHTML(co.brandApproval.expId || '')}</span>
                 </div>
-                <h4 class="text-white font-orbitron font-bold text-sm uppercase mb-1">Propuesta de Identidad (Eslogan / Escudo) recibida de Marketing</h4>
+                <h4 class="text-white font-orbitron font-bold text-sm uppercase mb-1">Propuesta de Identidad (Eslogan / Logo) recibida de Marketing</h4>
                 <p class="text-xs text-slate-300 mb-2">Enfoque: <strong class="text-mars-cyan">${this.escapeHTML(co.brandApproval.concept || 'General')}</strong></p>
                 <div class="mb-3">
                     ${(() => { const safeBrandUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandUrl ? `<a href="${safeBrandUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>` : ''; })()}
@@ -1468,7 +1468,9 @@ Object.assign(ui, {
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
                             : (hasPendingMktPack
                                 ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-amber-500/40 text-amber-200 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">⏳ Esperando a Finanzas</button>`
-                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`))
+                                : (afterFree < 0
+                                    ? `<button type="button" onclick="ui.notify('Necesitas ${Math.ceil(Math.abs(afterFree))} €v libres más para contratar este paquete. Consigue liquidez con contratos, patrocinios o elige un pack más económico.', 'warning')" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-red-200 px-3.5 py-2 text-xs font-bold uppercase hover:border-red-400 transition-colors">🔒 Faltan ${Math.ceil(Math.abs(afterFree))} €v libres</button>`
+                                    : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`)))
                         : `<span class="min-h-[44px] inline-flex items-center justify-center bg-slate-900 text-slate-400 px-3.5 py-2 text-xs font-bold uppercase border border-slate-700 cursor-not-allowed">Solo Marketing</span>`
                     }
                 </div>
@@ -1512,43 +1514,44 @@ Object.assign(ui, {
 
                 let statusBadge = '';
                 if (actStatus === 'PENDIENTE_CEO') {
-                    statusBadge = `<span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[⏳ PENDIENTE DE APROBACIÓN CEO]</span>`;
+                    statusBadge = `<span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/40 px-2 py-0.5 text-xs font-bold rounded">1/3 · Esperando al CEO</span>`;
                 } else if (actStatus === 'APROBADO_DOCENTE') {
                     const gradedByLbl = act.gradedBy ? ` (${this.escapeHTML(act.gradedBy)})` : '';
-                    statusBadge = `<span class="bg-mars-green/25 text-mars-green border border-mars-green px-2 py-0.5 text-xs font-black uppercase tracking-wider">[✅ APROBADA POR CLAUSTRO${gradedByLbl}]</span>`;
+                    statusBadge = `<span class="bg-mars-green/25 text-mars-green border border-mars-green px-2 py-0.5 text-xs font-bold rounded">✅ Aprobada${gradedByLbl}</span>`;
                 } else if (actStatus === 'VALIDADO_CEO') {
-                    statusBadge = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/60 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[⏳ VISADA CEO · PENDIENTE EVALUACIÓN DOCENTE]</span>`;
+                    statusBadge = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/60 px-2 py-0.5 text-xs font-bold rounded">2/3 · Revisando profe (LEN/LYE)</span>`;
                 } else if (actStatus === 'RECHAZADO_CEO') {
-                    statusBadge = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta/40 px-2 py-0.5 text-xs font-black uppercase tracking-wider">[❌ DEVUELTA POR CEO]</span>`;
+                    statusBadge = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta/40 px-2 py-0.5 text-xs font-bold rounded">🔴 Devuelta por el CEO</span>`;
                 }
 
                 const actScoreChip = (act.teacherScore !== undefined && act.teacherScore !== null && Number.isFinite(Number(act.teacherScore)))
-                    ? `<span class="bg-emerald-950/60 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 text-xs font-mono font-bold">⭐ ${Number(act.teacherScore)}/10</span>`
+                    ? `<span class="bg-emerald-950/60 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 text-xs font-mono font-bold rounded">⭐ ${Number(act.teacherScore)}/10</span>`
                     : '';
                 const actOrbitaChip = act.publishedInOrbita
-                    ? `<span class="bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 px-2 py-0.5 text-xs font-mono font-bold">📰 En Órbita.</span>`
+                    ? `<span class="bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 px-2 py-0.5 text-xs font-mono font-bold rounded">📰 En Órbita.</span>`
                     : '';
 
                 let actionControls = '';
                 if (actStatus === 'PENDIENTE_CEO' && isCEO) {
                     actionControls = `
                         <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-                            <button type="button" onclick="ui.decideMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}', true)" class="min-h-[44px] bg-mars-green text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm">[✓ APROBAR ACCIÓN]</button>
-                            <button type="button" onclick="ui.modalRejectMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-3 py-1.5 text-xs font-black uppercase hover:bg-white hover:text-black transition-all shadow-sm">[↩ DEVOLVER]</button>
+                            <button type="button" onclick="ui.decideMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}', true)" class="min-h-[44px] bg-mars-green text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm rounded-sm">✓ Aprobar</button>
+                            <button type="button" onclick="ui.modalRejectMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-3 py-1.5 text-xs font-black uppercase hover:bg-white hover:text-black transition-all shadow-sm rounded-sm">↩ Devolver</button>
                         </div>
                     `;
                 } else if (actStatus === 'RECHAZADO_CEO' && isMarketing) {
                     actionControls = `
                         <div class="shrink-0">
-                            <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-yellow text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm">[✏️ Subsanar Enlace y Reenviar al CEO]</button>
+                            <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-yellow text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm rounded-sm">✏️ Corregir y reenviar</button>
                         </div>
                     `;
                 }
 
+                const cleanActDesc = String(act.desc || '').trim();
+                const showActDesc = Boolean(cleanActDesc && cleanActDesc !== String(act.title || '').trim() && !/^Acción oficial de marketing:/i.test(cleanActDesc));
+
                 return `
-                <div class="bg-slate-900/90 border border-slate-800 p-3 text-xs flex flex-col gap-2">
-                    ${ui.renderWorkflowTracker(['Creatividad MKT', 'CEO (Valida)', 'Evaluación Docente'], actStatus === 'APROBADO_DOCENTE' ? 3 : (actStatus === 'VALIDADO_CEO' ? 2 : (actStatus === 'PENDIENTE_CEO' ? 1 : 0)))}
-                    <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-2">
+                <div class="bg-slate-900/90 border border-slate-800 p-3 rounded text-xs flex flex-col md:flex-row md:justify-between md:items-center gap-2">
                     <div class="overflow-hidden min-w-0 space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-mars-cyan font-bold uppercase break-words">#${idx + 1}: ${this.escapeHTML(act.title)}</span>
@@ -1556,17 +1559,16 @@ Object.assign(ui, {
                             ${actScoreChip}
                             ${actOrbitaChip}
                         </div>
-                        <span class="text-slate-300 italic block break-words">"${this.escapeHTML(act.desc)}"</span>
+                        ${showActDesc ? `<span class="text-slate-300 italic block break-words">"${this.escapeHTML(cleanActDesc)}"</span>` : ''}
                         ${act.date ? `<span class="text-[11px] text-slate-400 block font-mono">Fecha: ${this.escapeHTML(act.date)}</span>` : ''}
                         ${actStatus === 'RECHAZADO_CEO' ? `
                             <div class="text-[11px] text-mars-magenta font-mono">Motivo devolución CEO: "${this.escapeHTML(actFeedback || 'Revisión requerida por CEO')}"</div>
                             ${(() => { const safeActRetUrl = this.sanitizeDriveUrl(act.returnDriveUrl); return safeActRetUrl ? `<div class="mt-1"><a href="${safeActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold mt-1"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''; })()}
-                        ` : (actFeedback ? `<div class="text-[11px] text-mars-magenta font-mono">Motivo devolución CEO: "${this.escapeHTML(actFeedback)}"</div>` : '')}
+                        ` : ''}
                     </div>
-                        <div class="flex items-center gap-2 flex-wrap shrink-0">
-                            ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(actUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 text-xs font-bold uppercase hover:bg-cyan-900/50">Abrir en Drive ↗</a>` : ''}
-                            ${actionControls}
-                        </div>
+                    <div class="flex items-center gap-2 flex-wrap shrink-0">
+                        ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(actUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 text-xs font-bold uppercase hover:bg-cyan-900/50 rounded-sm">Abrir en Drive ↗</a>` : ''}
+                        ${actionControls}
                     </div>
                 </div>`;
             }).join('');
@@ -1636,7 +1638,7 @@ Object.assign(ui, {
                 <div class="${hasCampaigns ? 'mb-6 pb-6 border-b' : 'border-t pt-4'} border-mars-border">
                     <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider mb-3 border-b border-mars-border pb-1.5">Mis Paquetes y Acciones Ejecutadas</h3>
                     <div>
-                        ${(!co.marketingCampaigns || !co.marketingCampaigns.some(c => c.status === 'ACTIVO')) ? `
+                        ${!hasActiveOrPendingCamp ? `
                         <div class="bg-mars-yellow/10 border-l-4 border-l-mars-yellow border border-mars-yellow/30 p-3.5 mb-3 text-xs font-mono">
                             <div class="flex items-center gap-2 mb-1">
                                 <span class="text-mars-yellow font-bold uppercase">⚡ Circuito Oficial de Acciones Publicitarias:</span>
@@ -1660,11 +1662,11 @@ Object.assign(ui, {
                     <span>➕ Ver catálogo de Paquetes Publicitarios (${mktPackages.length} niveles)${hasPendingMktPack ? ' · (1 pendiente)' : ''}</span>
                     <span class="text-mars-cyan shrink-0">▼ Ver</span>
                 </summary>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-800">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-800">
                     ${packagesGridHtml}
                 </div>
                </details>`
-            : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-4">
+            : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4">
                     ${packagesGridHtml}
                </div>`;
 
@@ -1682,7 +1684,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-4 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <span class="text-cyan-200 font-sans">💡 Los <strong>Paquetes de Campaña</strong> invierten <code class="text-mars-yellow font-mono">€v</code> para sumar puntos de Marca (IGE). El <strong>Anuncio publicitario</strong> obligatorio de Lengua (Fase II) es <strong>gratuito (0 €v)</strong> y se entrega en Entregables.</span>
+                    <span class="text-cyan-200 font-sans">💡 Los <strong>Paquetes de Campaña</strong> invierten <code class="text-mars-yellow font-mono">€v</code> para impulsar vuestra visibilidad y presencia de marca. El <strong>Anuncio publicitario</strong> obligatorio de Lengua (Fase II) es <strong>gratuito (0 €v)</strong> y se entrega en Entregables.</span>
                     <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
                 </div>
                 ${hasCampaigns ? (activeCampaignsSectionHtml + packagesShowcaseHtml) : (packagesShowcaseHtml + activeCampaignsSectionHtml)}
@@ -1769,7 +1771,7 @@ Object.assign(ui, {
                             const rawPendLogo = String(co.brandApproval?.pendingLogo || '').trim();
                             if (!rawPendLogo || !/^(\/?api\/media\/|https?:\/\/)/i.test(rawPendLogo)) return '';
                             const logoPreviewSrc = this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(rawPendLogo) : rawPendLogo;
-                            return `<div class="mt-2.5 flex items-center gap-3 p-2 bg-black/50 border border-slate-700 rounded w-fit"><img src="${this.escapeAttr(logoPreviewSrc)}" alt="Escudo propuesto" width="44" height="44" onerror="this.style.display='none';" class="w-11 h-11 object-contain bg-white rounded border border-slate-600 p-0.5 shrink-0"><div class="text-[11px] font-sans text-slate-200"><strong class="text-mars-cyan block uppercase">Escudo propuesto por Marketing</strong><span>Comprueba que se ve nítido antes de avalarlo.</span></div></div>`;
+                            return `<div class="mt-2.5 flex items-center gap-3 p-2 bg-black/50 border border-slate-700 rounded w-fit"><img src="${this.escapeAttr(logoPreviewSrc)}" alt="Logo propuesto" width="44" height="44" onerror="this.style.display='none';" class="w-11 h-11 object-contain bg-white rounded border border-slate-600 p-0.5 shrink-0"><div class="text-[11px] font-sans text-slate-200"><strong class="text-mars-cyan block uppercase">Logo propuesto por Marketing</strong><span>Comprueba que se ve nítido antes de avalarlo.</span></div></div>`;
                         })()}
                     </div>
                     <div class="flex flex-wrap gap-2 pt-1">
@@ -1825,7 +1827,7 @@ Object.assign(ui, {
                 ${brandTrackerHtml}
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <span class="text-mars-cyan font-bold uppercase">🎨 Identidad Corporativa Pendiente de Propuesta</span>
-                    <span class="text-slate-300 font-sans">Envía tu Eslogan y Escudo abajo para visado del CEO y Coordinación.</span>
+                    <span class="text-slate-300 font-sans">Envía tu Eslogan y Logo abajo para revisión del CEO y Coordinación.</span>
                 </div>
             </div>`;
         } else {
@@ -1839,110 +1841,79 @@ Object.assign(ui, {
             </div>`;
         }
 
+        const canShowBrandCardBtn = Boolean(
+            state.user?.admin ||
+            state.user?.isCoordinator ||
+            ((typeof gamification !== 'undefined' && gamification.isFeatureEnabled) &&
+                (gamification.isFeatureEnabled('cards', state.data?.config, co, co.id || state.user?.coId) ||
+                 gamification.isFeatureEnabled('medals', state.data?.config, co, co.id || state.user?.coId)))
+        );
+        const canShowBrandLeagueBtn = Boolean(
+            typeof gamification !== 'undefined' && gamification.isFeatureEnabled &&
+            gamification.isFeatureEnabled('league', state.data?.config, co, co.id || state.user?.coId)
+        );
+        const activeMktInvBrand = (co.marketingCampaigns || []).filter(c => c.status === 'ACTIVO').reduce((s, c) => s + (Number(c.price || c.cost) || 0), 0);
+        const rocketDataInnerHtml = `
+            <div class="space-y-3">
+                <div class="bg-black p-3 border border-mars-border grid grid-cols-2 gap-2">
+                    <div>
+                        <span class="text-[11px] text-mars-cyan uppercase font-bold block">Inversión I+D Ejecutada</span>
+                        <span class="text-mars-cyan font-mono font-bold text-sm sm:text-base">${totalDevCost.toFixed(2)} €v</span>
+                    </div>
+                    <div class="text-right border-l border-slate-800 pl-2">
+                        <span class="text-[11px] text-mars-yellow uppercase font-bold block">Inversión Marketing</span>
+                        <span class="text-mars-yellow font-mono font-bold text-sm sm:text-base">${activeMktInvBrand.toFixed(2)} €v</span>
+                    </div>
+                </div>
+                <div class="bg-black p-3 border border-slate-800 space-y-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-300 uppercase">Coste Operativo Bruto:</span>
+                        <span class="text-white font-mono font-bold">${grossCosts.toFixed(2)} €v</span>
+                    </div>
+                    ${(sponsorAmt > 0 && sponsorTierLabel) ? `
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-mars-yellow uppercase font-bold">Reducción Patrocinio ${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `(${this.escapeHTML(sponsorTierLabel)})`}:</span>
+                        <span class="text-mars-yellow font-mono font-bold">-${sponsorAmt.toFixed(2)} €v</span>
+                    </div>` : ''}
+                    <div class="flex justify-between items-center text-xs border-t border-slate-800 pt-1.5">
+                        <span class="text-mars-green font-bold uppercase">Coste Operativo Neto:</span>
+                        <span class="text-mars-green font-mono font-bold text-sm">${netOpCosts.toFixed(2)} €v</span>
+                    </div>
+                </div>
+                ${bestFlightHtml}
+                <div class="bg-slate-900/90 border border-amber-500/40 p-3 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                    <div class="min-w-0">
+                        <span class="text-amber-300 font-bold uppercase block">🏆 Objetivo Estratégico & Patrocinios</span>
+                        <span class="text-xs text-slate-300 font-sans">Aporta al Premio «Mejor Estrategia de Marketing» en Fase V y consulta patrocinios desde Fase I.</span>
+                    </div>
+                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'sponsors' })" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-black border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded transition-all">🤝 Patrocinios ➔</button>
+                </div>
+            </div>`;
+
+        const brandQuickLinksHtml = (canShowBrandLeagueBtn || canShowBrandCardBtn) ? `
+            <div class="flex flex-wrap items-center gap-2">
+                ${canShowBrandLeagueBtn ? `<button type="button" onclick="ui.openStudentLeagueView()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🏆 Ver Clasificación</button>` : ''}
+                ${canShowBrandCardBtn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>` : ''}
+            </div>` : '';
+
         wrapper.innerHTML = `
         <div class="space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-6 space-y-6 w-full overflow-x-clip">
-                <!-- Bloque Oficial Registro Mercantil // Aprobación Eslogan y Escudo -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-7 space-y-6 w-full overflow-x-clip">
+                <!-- Bloque Oficial Registro Mercantil // Aprobación Eslogan y Logo -->
                 <div id="brand-slogan-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan w-full">
                     <div class="border-b border-mars-border pb-3 mb-4 flex items-center gap-3.5 min-w-0">
                         ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-                                <span class="text-[11px] font-mono text-mars-cyan tracking-wider uppercase">Identidad de Marca · Eslogan y Escudo</span>
+                                <span class="text-[11px] font-mono text-mars-cyan tracking-wider uppercase font-bold">🏷️ Eslogan y Logo</span>
                                 <span class="text-[11px] font-bold px-2 py-0.5 uppercase ${estadoActual==='APROBADO'?'bg-mars-green/20 text-mars-green border border-mars-green':(estadoActual==='SIN_PROPUESTA'?'bg-slate-800 text-mars-cyan border border-mars-cyan/50':'bg-mars-yellow/20 text-mars-yellow border border-mars-yellow')}">${this.escapeHTML(estadoBadgeLabel)}</span>
                             </div>
-                            <h2 class="font-orbitron text-white text-xs sm:text-sm font-bold uppercase break-words">Solicitud de Identidad · Ref.: ${this.escapeHTML(expId)} · ${this.escapeHTML(co.name)}</h2>
+                            <h2 class="font-orbitron text-white text-sm sm:text-base font-bold uppercase break-words">${this.escapeHTML(co.name)}</h2>
                         </div>
                     </div>
 
                     ${unifiedBrandStatusHtml}
-
-                    ${(() => {
-                        const srvBs = co.cardMetrics?.brandSummary;
-                        let actPts = 0, pressPts = 0, readsPts = 0, idPts = 0, totBrandPts = 0;
-                        if (srvBs) {
-                            actPts = Number(srvBs.actionsPts || 0);
-                            pressPts = Number(srvBs.pressPts || 0);
-                            readsPts = Number(srvBs.readsPts || 0);
-                            idPts = Number(srvBs.identityPts || 0);
-                            totBrandPts = (srvBs.totalPts !== undefined && srvBs.totalPts !== null)
-                                ? Number(srvBs.totalPts)
-                                : Math.round((actPts + pressPts + readsPts + idPts) * 10) / 10;
-                        } else {
-                            let sSum = 0, sCnt = 0;
-                            (co.marketingCampaigns || []).forEach(mc => {
-                                (mc.executedActions || []).forEach(a => {
-                                    const aSt = String(a?.status || 'VALIDADO_CEO').toUpperCase();
-                                    if (a && ['VALIDADO_CEO', 'APROBADO_DOCENTE'].includes(aSt) && a.teacherScore !== undefined && a.teacherScore !== null && Number.isFinite(Number(a.teacherScore))) {
-                                        sSum += Math.max(0, Math.min(10, Number(a.teacherScore)));
-                                        sCnt++;
-                                    }
-                                });
-                            });
-                            const rawAct = 7.0 * (sCnt > 0 ? (sSum / sCnt) / 10 : 0);
-                            const cidCur = co.id || state.user?.coId;
-                            let prCnt = (state.data?.news || []).filter(n => n && String(n.status || 'PUBLISHED').toUpperCase() === 'PUBLISHED' && String(n.companyId || n.coId || '').trim() === String(cidCur || '')).length;
-                            if (prCnt === 0) {
-                                prCnt = Object.values(co.pressReleases || {}).filter(p => p && p.status === 'PUBLISHED').length;
-                            }
-                            const rawPress = 3.5 * Math.min(1, prCnt / 2);
-                            const rdCnt = Number(co.cardMetrics?.orbitaReads || 0);
-                            const rawReads = 2.5 * Math.min(1, rdCnt / 10);
-                            idPts = ((String(co.slogan || '').trim() ? 1 : 0) + (String(co.logo || '').trim() ? 1 : 0));
-                            actPts = Math.round(7.0 * (sCnt > 0 ? (sSum / sCnt) / 10 : 0) * 10) / 10;
-                            pressPts = Math.round(3.5 * Math.min(1, prCnt / 2) * 10) / 10;
-                            readsPts = Math.round(2.5 * Math.min(1, rdCnt / 10) * 10) / 10;
-                            totBrandPts = Math.round((rawAct + rawPress + rawReads + idPts) * 10) / 10;
-                        }
-                        const canShowBrandCardBtn = Boolean(
-                            state.user?.admin ||
-                            state.user?.isCoordinator ||
-                            ((typeof gamification !== 'undefined' && gamification.isFeatureEnabled) &&
-                                (gamification.isFeatureEnabled('cards', state.data?.config, co, co.id || state.user?.coId) ||
-                                 gamification.isFeatureEnabled('medals', state.data?.config, co, co.id || state.user?.coId)))
-                        );
-                        const canShowBrandLeagueBtn = Boolean(
-                            typeof gamification !== 'undefined' && gamification.isFeatureEnabled &&
-                            gamification.isFeatureEnabled('league', state.data?.config, co, co.id || state.user?.coId)
-                        );
-                        return `
-                        <div class="bg-slate-950/90 border border-mars-cyan/35 p-3 mb-3 rounded space-y-2 text-xs">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="font-mono font-bold text-mars-cyan uppercase">⭐ Bloque Marca del IGE: ${totBrandPts.toFixed(1)} / 15 pts</span>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    ${canShowBrandLeagueBtn ? `<button type="button" onclick="ui.openStudentLeagueView()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🏆 Ver Clasificación</button>` : ''}
-                                    ${canShowBrandCardBtn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>` : ''}
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px]">
-                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Acciones</span><strong class="text-mars-yellow">${actPts.toFixed(1)} / 7</strong></div>
-                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Prensa</span><strong class="text-mars-cyan">${pressPts.toFixed(1)} / 3.5</strong></div>
-                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Lecturas Órbita.</span><strong class="text-emerald-300">${readsPts.toFixed(1)} / 2.5</strong></div>
-                                <div class="bg-black/60 border border-slate-800 px-2 py-1.5 rounded"><span class="text-slate-400 block">Logo y Eslogan</span><strong class="text-white">${idPts.toFixed(1)} / 2</strong></div>
-                            </div>
-                        </div>`;
-                    })()}
-
-                    <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                        <span class="text-cyan-200 font-sans">ℹ️ Al entregar <strong>1A / 1B. Marca</strong> en <strong>Entregables</strong> (incluyendo vuestro Eslogan y Escudo dentro del Google Doc), contará automáticamente para la Carta Oficial. Este panel queda abierto en <strong>todas las fases</strong> si necesitáis cambiar alguno después.</span>
-                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
-                    </div>
-
-                    <!-- Instrucciones del Flujo de Trámite Oficial (Plegable) -->
-                    <details class="bg-black/60 border border-slate-800 mb-4 text-xs text-slate-300 rounded">
-                        <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-mars-yellow font-bold uppercase tracking-wider text-xs flex items-center justify-between select-none">
-                            <span>📋 Cómo funciona el trámite de Eslogan y Escudo</span>
-                            <span class="text-mars-cyan">▼ Ver</span>
-                        </summary>
-                        <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-800/80">
-                            <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
-                                <li><strong class="text-white">Marketing ➔ CEO:</strong> Marketing formula el eslogan en Google Docs y lo presenta al CEO.</li>
-                                <li><strong class="text-white">CEO ➔ Coordinación:</strong> El CEO revisa, avala la propuesta y la eleva a Coordinación Docente.</li>
-                                <li><strong class="text-white">Coordinación Docente:</strong> Aprueba e inscribe el eslogan y escudo oficiales en la app.</li>
-                            </ol>
-                        </div>
-                    </details>
 
                     ${(() => {
                         const pendingLogoRaw = String(co.brandApproval?.pendingLogo || '').trim();
@@ -1955,7 +1926,7 @@ Object.assign(ui, {
                             <div class="flex items-center gap-3 min-w-0 flex-1">
                                 ${logoSrc ? `<img src="${this.escapeAttr(logoSrc)}" alt="Logo ${this.escapeAttr(co.name || '')}" onerror="this.style.display='none'; const fb = this.nextElementSibling; if (fb) fb.classList.remove('hidden');" class="w-12 h-12 rounded border border-mars-cyan/50 bg-black object-cover shrink-0"><div class="hidden px-2.5 py-1.5 bg-amber-950/70 border border-amber-500/60 text-amber-200 text-[11px] rounded font-sans">⚠️ No se puede cargar el logo: revisa que sea un archivo de imagen y tenga permiso «Fomento centros de enseñanza (Lector)».</div>` : ''}
                                 <div class="min-w-0">
-                                    <span class="text-mars-green font-bold uppercase block mb-0.5">${showingPendingLogo ? '🖼️ Vista previa de nuevo Escudo (en trámite)' : (co.slogan ? '✓ Eslogan Corporativo Oficial Activo:' : '🖼️ Vista previa de Logo:')}</span>
+                                    <span class="text-mars-green font-bold uppercase block mb-0.5">${showingPendingLogo ? '🖼️ Vista previa de nuevo Logo (en trámite)' : (co.slogan ? '✓ Eslogan Corporativo Oficial Activo:' : '🖼️ Vista previa de Logo:')}</span>
                                     ${co.slogan ? `<p class="text-white font-orbitron font-bold italic text-sm break-words">"${this.escapeHTML(co.slogan)}"</p>` : `<p class="text-slate-300 font-mono text-[11px]">Pendiente de eslogan oficial</p>`}
                                 </div>
                             </div>
@@ -1963,9 +1934,14 @@ Object.assign(ui, {
                         </div>`;
                     })()}
 
-                    <!-- Paso 1 y 2: Formulación de Propuesta (Marketing) -->
+                    <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-4 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <span class="text-cyan-200 font-sans">ℹ️ Al entregar <strong>1A / 1B. Marca</strong> en <strong>Entregables</strong> (con vuestro Eslogan y Logo dentro del Google Doc) queda listo para la Carta Oficial. Usa el formulario de abajo para proponer o cambiar vuestro Eslogan o Logo en cualquier fase.</span>
+                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
+                    </div>
+
+                    <!-- Formulario de Propuesta (Marketing) -->
                     <div class="bg-slate-950 p-4 border border-slate-800 space-y-3">
-                        <span class="text-xs text-mars-cyan font-bold uppercase block">Formulación de Propuesta (Dpto. Marketing)</span>
+                        <span class="text-xs text-mars-cyan font-bold uppercase block">Enviar o actualizar propuesta</span>
                         ${(() => {
                             const isMktBrand = this.getEffectiveRole(co) === 'MARKETING' || Boolean(state.user?.admin);
                             if (isBrandLockedInReview) {
@@ -1974,14 +1950,14 @@ Object.assign(ui, {
                                     <p>🔒 Propuesta actualmente en trámite (<strong>${this.escapeHTML(estadoBadgeLabel)}</strong>). Para evitar sobrescrituras accidentales, el envío está bloqueado mientras se revisa.</p>
                                     ${(() => { const safeSentBrandUrl = this.sanitizeDriveUrl(co.brandApproval?.driveUrl); return safeSentBrandUrl ? `<a href="${safeSentBrandUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 rounded font-mono"><span>📄 Ver Propuesta Enviada ↗</span></a>` : ''; })()}
                                     ${(estadoActual === 'PENDIENTE_CEO' && isMktBrand) ? `
-                                        <button type="button" onclick="ui.withdrawBrandProposalByMkt()" class="min-h-[44px] w-full bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-bold uppercase transition-all">[ ✏️ Retirar del CEO para Editar ]</button>
+                                        <button type="button" onclick="ui.withdrawBrandProposalByMkt()" class="min-h-[44px] w-full bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-bold uppercase transition-all">✏️ Retirar del CEO para editar</button>
                                     ` : ''}
                                 </div>`;
                             }
                             if (!isMktBrand) {
                                 return `
                                 <div class="bg-black/60 border border-slate-800 p-3 rounded text-xs text-slate-300 font-sans">
-                                    Solo el <strong>Departamento de Marketing</strong> puede formular y enviar propuestas de Escudo y Eslogan al CEO.
+                                    Solo el <strong>Departamento de Marketing</strong> puede presentar propuestas de Eslogan y Logo al CEO.
                                 </div>`;
                             }
                             const activeBrandType = ['SLOGAN', 'LOGO', 'AMBOS'].includes(String(this.brandChangeType || '').toUpperCase())
@@ -1989,14 +1965,14 @@ Object.assign(ui, {
                                 : ((co.slogan || co.logo) ? 'SLOGAN' : 'AMBOS');
                             const activeBrandTypeLabel = activeBrandType === 'SLOGAN'
                                 ? '✏️ Solicitud: Cambio de Eslogan'
-                                : (activeBrandType === 'LOGO' ? '🛡️ Solicitud: Cambio de Escudo / Logo' : '🎨 Solicitud: Eslogan y Escudo');
+                                : (activeBrandType === 'LOGO' ? '🖼️ Solicitud: Cambio de Logo' : '🎨 Solicitud: Eslogan y Logo');
                             return `
                             <div class="mb-3 space-y-2">
-                                <span class="text-[11px] text-slate-300 font-sans block">¿Qué quieres modificar o enviar? Elige una opción y pega abajo vuestro Google Doc (con el eslogan y/o el escudo dentro):</span>
+                                <span class="text-[11px] text-slate-300 font-sans block">¿Qué quieres modificar o enviar? Elige una opción y pega abajo vuestro Google Doc (con el eslogan y/o el logo dentro):</span>
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    <button type="button" data-change-type="AMBOS" aria-pressed="${activeBrandType === 'AMBOS'}" onclick="ui.selectBrandChangeType('AMBOS')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'AMBOS' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🎨 Eslogan y Escudo</button>
+                                    <button type="button" data-change-type="AMBOS" aria-pressed="${activeBrandType === 'AMBOS'}" onclick="ui.selectBrandChangeType('AMBOS')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'AMBOS' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🎨 Eslogan y Logo</button>
                                     <button type="button" data-change-type="SLOGAN" aria-pressed="${activeBrandType === 'SLOGAN'}" onclick="ui.selectBrandChangeType('SLOGAN')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'SLOGAN' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">✏️ Solo Eslogan</button>
-                                    <button type="button" data-change-type="LOGO" aria-pressed="${activeBrandType === 'LOGO'}" onclick="ui.selectBrandChangeType('LOGO')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'LOGO' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🛡️ Solo Escudo</button>
+                                    <button type="button" data-change-type="LOGO" aria-pressed="${activeBrandType === 'LOGO'}" onclick="ui.selectBrandChangeType('LOGO')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'LOGO' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🖼️ Solo Logo</button>
                                 </div>
                                 <div class="text-[11px] font-mono text-mars-yellow">${activeBrandTypeLabel} · Abierto en Fases I–IV</div>
                             </div>
@@ -2004,7 +1980,7 @@ Object.assign(ui, {
                                 ${doc11Btn}
                             </div>
                             <div>
-                                <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace al Google Doc con vuestro Eslogan / Escudo (Obligatorio)</label>
+                                <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace al Google Doc con vuestro Eslogan / Logo (Obligatorio)</label>
                                 ${(() => {
                                     const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('brand-slogan-drive-url', 'brand-slogan-perm-check') : { btn: '', checkbox: '' };
                                     const brandDraftVal = (this._brandDraftCoId === co.id && typeof this._brandDraftUrl === 'string') ? this._brandDraftUrl : (co.brandApproval?.driveUrl || '');
@@ -2016,7 +1992,7 @@ Object.assign(ui, {
                                     <div class="mt-2">${dt.checkbox || ''}</div>`;
                                 })()}
                             </div>
-                            <button type="button" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📤 1. Presentar Propuesta al CEO ]</button>
+                            <button type="button" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📤 Enviar propuesta al CEO</button>
                             <div id="company-logo-live-warning" class="hidden"></div>
                             <div id="company-logo-live-preview" class="hidden"></div>`;
                         })()}
@@ -2024,122 +2000,75 @@ Object.assign(ui, {
                 </div>
             </div>
 
-            <!-- Columna Derecha: Campañas Publicitarias y Difusión B2C + KPIs Técnicos -->
-            <div class="lg:col-span-6 space-y-6 w-full">
-                <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
-                    ${(this.isMarketingHubRole && this.isMarketingHubRole(co)) ? `
-                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3 border-b border-mars-border pb-2.5">
-                        <div>
-                            <span class="text-xs font-bold uppercase text-mars-cyan bg-cyan-950/40 border border-mars-cyan/40 px-2.5 py-1 tracking-wider">[INTELIGENCIA DE MERCADO]</span>
-                            <h2 class="font-orbitron text-white text-base uppercase tracking-tighter mt-2">Radar del Aula y Datos del Prototipo</h2>
-                        </div>
-                        <span class="text-xs bg-black text-mars-cyan border border-mars-cyan/50 px-2.5 py-1 font-bold font-mono">Solo Lectura</span>
-                    </div>` : `
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
-                        <div>
-                            <span class="text-xs font-bold uppercase text-mars-yellow bg-mars-yellow/10 border border-mars-yellow/40 px-2.5 py-1 tracking-wider">[DIFUSIÓN Y MEDIOS]</span>
-                            <h2 class="font-orbitron text-white text-base uppercase tracking-tighter mt-2">Campañas Publicitarias y Difusión</h2>
-                        </div>
-                        <span class="text-xs bg-black text-mars-yellow border border-mars-yellow px-2.5 py-1 font-bold font-mono">B2C • Escolar</span>
+            <!-- Columna Derecha: Accesos rápidos + Datos del cohete y costes (sin desglose IGE ni Radar Anónimo) -->
+            <div class="lg:col-span-5 space-y-6 w-full">
+                ${(this.isMarketingHubRole && this.isMarketingHubRole(co)) ? `
+                    ${brandQuickLinksHtml ? `
+                    <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-yellow space-y-3">
+                        <span class="text-xs font-orbitron font-bold text-mars-yellow uppercase block">🃏 Tu Marca en la Liga</span>
+                        ${brandQuickLinksHtml}
+                    </div>` : ''}
+                    <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full space-y-3">
+                        <h2 class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter">📊 Datos del cohete y costes para tus anuncios</h2>
+                        ${rocketDataInnerHtml}
                     </div>
-                    <p class="text-xs text-slate-300 mb-4 leading-relaxed">
-                        Contrata paquetes de marketing para promocionar tu prototipo ante la comunidad educativa, ganar tracción comercial y maximizar el impacto público del proyecto.
-                    </p>
-                    ${(() => {
-                        const activeCamps = (co.marketingCampaigns || []).filter(c => c.status === 'ACTIVO');
-                        const pendingCamps = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS');
-                        const validatedActions = activeCamps.reduce((sum, c) => sum + (c.executedActions || []).filter(a => a && (a.status === 'VALIDADO_CEO' || a.status === 'APROBADO_DOCENTE')).length, 0);
-                        const coordApprovedActions = activeCamps.reduce((sum, c) => sum + (c.executedActions || []).filter(a => a && a.status === 'APROBADO_DOCENTE').length, 0);
-                        const activeMktSpend = activeCamps.reduce((sum, c) => sum + (Number(c.price || c.cost) || 0), 0);
-                        return `
-                        <div class="space-y-2.5 mb-5">
-                            <div class="bg-black/60 border border-slate-800 p-3 rounded flex justify-between items-center gap-2 text-xs">
-                                <span class="text-slate-300">Campañas Activas / Contratadas</span>
-                                <span class="text-mars-yellow font-mono font-bold">${activeCamps.length} (${activeMktSpend.toFixed(2)} €v)</span>
+                ` : `
+                    <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
+                            <div>
+                                <span class="text-xs font-bold uppercase text-mars-yellow bg-mars-yellow/10 border border-mars-yellow/40 px-2.5 py-1 tracking-wider">[DIFUSIÓN Y MEDIOS]</span>
+                                <h2 class="font-orbitron text-white text-base uppercase tracking-tighter mt-2">Campañas Publicitarias y Difusión</h2>
                             </div>
-                            <div class="bg-black/60 border border-slate-800 p-3 rounded flex justify-between items-center gap-2 text-xs">
-                                <span class="text-slate-300">Acciones de campaña aprobadas</span>
-                                <span class="text-mars-green font-mono font-bold">${validatedActions}${coordApprovedActions > 0 ? ` (${coordApprovedActions} coord.)` : ''}</span>
-                            </div>
-                            <div class="bg-black/60 border border-slate-800 p-3 rounded flex justify-between items-center gap-2 text-xs">
-                                <span class="text-slate-300">Solicitudes en Revisión de Finanzas</span>
-                                <span class="text-amber-400 font-mono font-bold">${pendingCamps.length}</span>
-                            </div>
-                        </div>`;
-                    })()}
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
-                            isBrandBankrupt
-                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1.5"><span>🔒 Bloqueado (Saldo ≤ 0 €v)</span></button>`
-                                : `<button type="button" onclick="ui.modalRequestMktPackage()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.3)] flex items-center justify-center gap-1.5"><span>+ Contratar Paquete</span></button>`
-                        ) : `<span class="min-h-[44px] bg-slate-900/60 border border-slate-800 text-slate-400 px-3 py-2 text-xs font-mono flex items-center justify-center">Solo Dpto. Marketing</span>`}
-                        <button type="button" onclick="ui.navigate('campaigns')" class="min-h-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center gap-1.5">
-                            <span>📡 Ver Mis Campañas ➔</span>
-                        </button>
-                    </div>`}
-                    ${(() => {
-                        const myCls = co.classGroup || '';
-                        const peers = Object.values(state.data?.companies || {}).filter(c => c && c.classGroup && c.classGroup !== 'TEST' && !c.isTestCompany && (!myCls || c.classGroup === myCls));
-                        if (peers.length === 0) return '';
-                        const activeCount = peers.reduce((s, c) => s + (c.marketingCampaigns || []).filter(m => m.status === 'ACTIVO').length, 0);
-                        const avgSpend = peers.reduce((s, c) => s + (c.marketingCampaigns || []).filter(m => m.status === 'ACTIVO').reduce((a, m) => a + Number(m.price || m.cost || 0), 0), 0) / peers.length;
-                        return `
-                        <div class="mt-4 pt-3 border-t border-slate-800 bg-black/40 p-3 rounded text-xs">
-                            <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase block mb-1.5">📡 Radar Anónimo de Mercado (${this.escapeHTML(myCls || 'Aula')})</span>
-                            <div class="flex flex-wrap justify-between gap-2 text-[11px] font-mono text-slate-300">
-                                <span>Empresas clase: <strong class="text-white">${peers.length}</strong></span>
-                                <span>Campañas activas: <strong class="text-mars-yellow">${activeCount}</strong></span>
-                                <span>Inversión media: <strong class="text-mars-green">${avgSpend.toFixed(1)} €v</strong></span>
-                            </div>
-                        </div>`;
-                    })()}
-                </div>
-
-                <details class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full">
-                    <summary class="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 select-none">
-                        <span class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter">📊 Datos del cohete y costes para tus anuncios</span>
-                        <span class="text-xs font-mono text-mars-cyan">▼ Ver</span>
-                    </summary>
-                    <div class="space-y-3 mt-3 pt-3 border-t border-slate-800">
+                            <span class="text-xs bg-black text-mars-yellow border border-mars-yellow px-2.5 py-1 font-bold font-mono">B2C • Escolar</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+                            Contrata paquetes de marketing para promocionar tu prototipo ante la comunidad educativa, ganar tracción comercial y maximizar el impacto público del proyecto.
+                        </p>
                         ${(() => {
-                            const activeMktInv = (co.marketingCampaigns || []).filter(c => c.status === 'ACTIVO').reduce((s, c) => s + (Number(c.price || c.cost) || 0), 0);
+                            const activeCamps = (co.marketingCampaigns || []).filter(c => c.status === 'ACTIVO');
+                            const pendingCamps = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS');
+                            const validatedActions = activeCamps.reduce((sum, c) => sum + (c.executedActions || []).filter(a => a && (a.status === 'VALIDADO_CEO' || a.status === 'APROBADO_DOCENTE')).length, 0);
+                            const coordApprovedActions = activeCamps.reduce((sum, c) => sum + (c.executedActions || []).filter(a => a && a.status === 'APROBADO_DOCENTE').length, 0);
+                            const activeMktSpend = activeCamps.reduce((sum, c) => sum + (Number(c.price || c.cost) || 0), 0);
                             return `
-                            <div class="bg-black p-3 border border-mars-border grid grid-cols-2 gap-2">
-                                <div>
-                                    <span class="text-[11px] text-mars-cyan uppercase font-bold block">Inversión I+D Ejecutada</span>
-                                    <span class="text-mars-cyan font-mono font-bold text-sm sm:text-base">${totalDevCost.toFixed(2)} €v</span>
+                            <div class="space-y-2.5 mb-5">
+                                <div class="bg-black/60 border border-slate-800 p-3 rounded flex justify-between items-center gap-2 text-xs">
+                                    <span class="text-slate-300">Campañas Activas / Contratadas</span>
+                                    <span class="text-mars-yellow font-mono font-bold">${activeCamps.length} (${activeMktSpend.toFixed(2)} €v)</span>
                                 </div>
-                                <div class="text-right border-l border-slate-800 pl-2">
-                                    <span class="text-[11px] text-mars-yellow uppercase font-bold block">Inversión Marketing</span>
-                                    <span class="text-mars-yellow font-mono font-bold text-sm sm:text-base">${activeMktInv.toFixed(2)} €v</span>
+                                <div class="bg-black/60 border border-slate-800 p-3 rounded flex justify-between items-center gap-2 text-xs">
+                                    <span class="text-slate-300">Acciones de campaña aprobadas</span>
+                                    <span class="text-mars-green font-mono font-bold">${validatedActions}${coordApprovedActions > 0 ? ` (${coordApprovedActions} aprobadas por profe)` : ''}</span>
+                                </div>
+                                <div class="bg-black/60 border border-slate-800 p-3 rounded flex justify-between items-center gap-2 text-xs">
+                                    <span class="text-slate-300">Solicitudes en Revisión de Finanzas</span>
+                                    <span class="text-amber-400 font-mono font-bold">${pendingCamps.length}</span>
                                 </div>
                             </div>`;
                         })()}
-                        <div class="bg-black p-3 border border-slate-800 space-y-1.5">
-                            <div class="flex justify-between items-center text-xs">
-                                <span class="text-slate-300 uppercase">Coste Operativo Bruto:</span>
-                                <span class="text-white font-mono font-bold">${grossCosts.toFixed(2)} €v</span>
-                            </div>
-                            ${(sponsorAmt > 0 && sponsorTierLabel) ? `
-                            <div class="flex justify-between items-center text-xs">
-                                <span class="text-mars-yellow uppercase font-bold">Reducción Patrocinio ${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `(${this.escapeHTML(sponsorTierLabel)})`}:</span>
-                                <span class="text-mars-yellow font-mono font-bold">-${sponsorAmt.toFixed(2)} €v</span>
-                            </div>` : ''}
-                            <div class="flex justify-between items-center text-xs border-t border-slate-800 pt-1.5">
-                                <span class="text-mars-green font-bold uppercase">Coste Operativo Neto:</span>
-                                <span class="text-mars-green font-mono font-bold text-sm">${netOpCosts.toFixed(2)} €v</span>
-                            </div>
-                        </div>
-                        ${bestFlightHtml}
-                        <div class="bg-slate-900/90 border border-amber-500/40 p-3 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
-                            <div class="min-w-0">
-                                <span class="text-amber-300 font-bold uppercase block">🏆 Objetivo Estratégico & Patrocinios</span>
-                                <span class="text-xs text-slate-300 font-sans">Aporta al Premio «Mejor Estrategia de Marketing» en Fase V y consulta patrocinios desde Fase I.</span>
-                            </div>
-                            <button type="button" onclick="ui.navigate('contracts', { subTab: 'sponsors' })" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-black border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded transition-all">🤝 Patrocinios ➔</button>
+                        ${brandQuickLinksHtml ? `<div class="mb-4">${brandQuickLinksHtml}</div>` : ''}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
+                                isBrandBankrupt
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1.5"><span>🔒 Bloqueado (Saldo ≤ 0 €v)</span></button>`
+                                    : `<button type="button" onclick="ui.modalRequestMktPackage()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.3)] flex items-center justify-center gap-1.5"><span>+ Contratar Paquete</span></button>`
+                            ) : `<span class="min-h-[44px] bg-slate-900/60 border border-slate-800 text-slate-400 px-3 py-2 text-xs font-mono flex items-center justify-center">Solo Dpto. Marketing</span>`}
+                            <button type="button" onclick="ui.navigate('campaigns')" class="min-h-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center gap-1.5">
+                                <span>📡 Ver Mis Campañas ➔</span>
+                            </button>
                         </div>
                     </div>
-                </details>
+
+                    <details class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full">
+                        <summary class="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 select-none">
+                            <span class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter">📊 Datos del cohete y costes para tus anuncios</span>
+                            <span class="text-xs font-mono text-mars-cyan">▼ Ver</span>
+                        </summary>
+                        <div class="mt-3 pt-3 border-t border-slate-800">
+                            ${rocketDataInnerHtml}
+                        </div>
+                    </details>
+                `}
             </div>
         </div>
         </div>`;
@@ -2728,7 +2657,7 @@ Object.assign(ui, {
             return;
         }
         if (/docs\.google\.com\//i.test(val) || /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(val)) {
-            warnEl.textContent = '⚠️ Has pegado un Google Doc o una carpeta. El escudo debe ser un archivo de imagen (.png, .jpg, .webp) en Drive con enlace tipo drive.google.com/file/d/...';
+            warnEl.textContent = '⚠️ Has pegado un Google Doc o una carpeta. El logo debe ser un archivo de imagen (.png, .jpg, .webp) en Drive con enlace tipo drive.google.com/file/d/...';
             warnEl.classList.remove('hidden');
             clearPrev();
             return;
@@ -2737,7 +2666,7 @@ Object.assign(ui, {
             ? GOOGLE_DRIVE_REGEX.test(val)
             : /^https:\/\/(drive|docs)\.google\.com\//i.test(val);
         if (!isDriveOk) {
-            warnEl.textContent = '⚠️ El escudo debe ser un enlace válido de archivo de imagen alojado en Google Drive (drive.google.com/file/d/...).';
+            warnEl.textContent = '⚠️ El logo debe ser un enlace válido de archivo de imagen alojado en Google Drive (drive.google.com/file/d/...).';
             warnEl.classList.remove('hidden');
             clearPrev();
             return;
@@ -2751,15 +2680,15 @@ Object.assign(ui, {
             const img = document.createElement('img');
             img.width = 48;
             img.height = 48;
-            img.alt = 'Vista previa del escudo';
+            img.alt = 'Vista previa del logo';
             img.className = 'w-12 h-12 object-contain bg-white rounded border border-slate-600 p-0.5 shrink-0';
             const msg = document.createElement('span');
             msg.className = 'text-xs font-sans text-slate-300';
-            msg.textContent = '⏳ Comprobando permisos y vista previa del escudo...';
+            msg.textContent = '⏳ Comprobando permisos y vista previa del logo...';
             img.onload = () => {
                 prevEl.className = 'mt-2 p-2.5 bg-emerald-950/40 border border-emerald-500/60 rounded flex items-center gap-3';
                 msg.className = 'text-xs font-sans text-emerald-200 font-bold';
-                msg.textContent = '✅ Escudo visible correctamente (permisos de Drive verificados).';
+                msg.textContent = '✅ Logo visible correctamente (permisos de Drive verificados).';
             };
             img.onerror = () => {
                 img.style.display = 'none';
@@ -2786,7 +2715,7 @@ Object.assign(ui, {
         if (!skipConfirm && typeof this.confirmAction === 'function') {
             return this.confirmAction(
                 '↩️ Retirar Propuesta de Marca',
-                '¿Seguro que quieres retirar la propuesta de Eslogan/Escudo de la bandeja del CEO para editarla?',
+                '¿Seguro que quieres retirar la propuesta de Eslogan/Logo de la bandeja del CEO para editarla?',
                 () => this.withdrawBrandProposalByMkt(true),
                 'Sí, Retirar para Editar',
                 false
@@ -2902,7 +2831,7 @@ Object.assign(ui, {
 
         const html = `
             <div class="space-y-3">
-                <p class="text-xs text-slate-300 leading-relaxed">Selecciona el motivo tipificado para devolver la propuesta de Slogan Corporativo (DOC_11) a Marketing. Conforme a la política Zero-Text y blindaje RGPD no se admite texto libre.</p>
+                <p class="text-xs text-slate-300 leading-relaxed">Selecciona el motivo tipificado para devolver la propuesta de Eslogan y Logo (DOC_11) a Marketing. Conforme a la política Zero-Text y blindaje RGPD no se admite texto libre.</p>
                 <div>
                     <label for="ceo-brand-return-reason" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado de Devolución</label>
                     <select id="ceo-brand-return-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
@@ -2915,11 +2844,12 @@ Object.assign(ui, {
                         <input type="url" id="ceo-brand-return-drive-url" placeholder="https://docs.google.com/document/d/..." class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/60 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-white">
                         ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ceo-brand-return-drive-url') : ''}
                     </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Con acceso «Fomento centros de enseñanza (Lector)».</p>
                 </div>
             </div>
         `;
         const actions = `<button type="button" onclick="ui.confirmReturnBrandProposalToMkt('${this.escapeJsArg(targetCid)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Confirmar Devolución</button>`;
-        this.showModal("Supervisión CEO: Devolver Propuesta de Slogan", html, actions);
+        this.showModal("Supervisión CEO: Devolver Propuesta de Eslogan y Logo", html, actions);
     },
 
     async confirmReturnBrandProposalToMkt(cid) {
