@@ -6,6 +6,16 @@
 
 ---
 
+## Tanda 14 — Pendiente 📝
+
+### 🐛 Bugs
+- [x] `[T14-BUG-01]` *(v2.1.47)* **Chip `⚠️ CIERRE INMINENTE` apagado e ilegible (`js/ui-core.js:1872`):** Sustituido `bg-amber-500/20 text-black` por `bg-amber-400 text-black` (contraste `12.58:1` AAA).
+
+### 💡 Mejoras
+- [ ] `[T14-MEJ-02]` **Aviso visible y tarea de firma de contratos para el CEO (`js/ui-core.js`, `js/ui-empresa-core.js`, `js/auth.js`):** Hoy el aviso de contrato abierto queda enterrado en 4.º lugar de `getStudentNextStep` (`js/ui-core.js:4286`) y solo sale botón en la `Bandeja de Visados` cuando está vacía (`js/ui-empresa-core.js:1014`). Cuando `isContractSelectionWindowOpen(fase, co)` esté abierta y `!co?.contracts?.[fase]?.contractId`: (1) mostrar un aviso/banner vivo arriba solo para el CEO con botón directo `⚡ Elegir Contrato ➔` (y cierre de ventana si existe) que desaparezca automáticamente al firmar; (2) mostrarlo como tarea fija en la `Bandeja de Visados` / tarjeta de herramientas de `Startup HQ` aunque haya otros visados pendientes; (3) añadir contador `1` (`badge`) en la pestaña `🚀 Mi Startup y Contratos` mientras siga sin firmar.
+
+---
+
 ## Tanda 13 — Completada ✅ (`v2.1.37` · 2026-12-17)
 
 ### 💡 Mejoras y Correcciones Resueltas

@@ -98,7 +98,7 @@ test('getOfficialPhaseSchedule y getCurrentPhaseInfo leen config.phaseSchedule y
     assert.equal(fallbackSched.I.end, '2026-12-15');
 });
 
-test('auth.buildNav(false): 3 pestañas fijas (incl. Mi Startup y Contratos) y Órbita en #student-nav-more-popover', () => {
+test('auth.buildNav(false): 3 pestañas fijas (incl. 🤝 Contratos), sin chuleta duplicada en ⋯ Más y Panel Auxiliar', () => {
     const { sandbox, elements } = buildStudentNavHarness({ role: 'TECNICO' });
     sandbox.auth.buildNav(false);
 
@@ -106,7 +106,8 @@ test('auth.buildNav(false): 3 pestañas fijas (incl. Mi Startup y Contratos) y �
     assert.match(navHtml, /data-tab-id="engineering"/);
     assert.match(navHtml, /data-tab-id="role_deliverables"/);
     assert.match(navHtml, /data-tab-id="contracts"/);
-    assert.match(navHtml, /Mi Startup y Contratos/);
+    assert.match(navHtml, /🤝 Contratos/);
+    assert.doesNotMatch(navHtml, /Mi Startup y Contratos/);
     assert.match(navHtml, /id="nav-btn-student-more"/);
     assert.doesNotMatch(navHtml, /data-tab-id="news"/);
 
@@ -115,7 +116,17 @@ test('auth.buildNav(false): 3 pestañas fijas (incl. Mi Startup y Contratos) y �
     assert.match(popHtml, /Órbita\./);
     assert.match(popHtml, /data-student-more-tab="orders"/);
     assert.match(popHtml, /data-student-more-tab="resolutions"/);
-    assert.match(popHtml, /Mi Chuleta de Rol/);
+    assert.doesNotMatch(popHtml, /Mi Chuleta de Rol/);
+    assert.doesNotMatch(popHtml, /id="badge-news"/);
+
+    const auxH = buildStudentNavHarness({ role: 'AUXILIAR', auxRoleDept: '' });
+    auxH.sandbox.auth.buildNav(false);
+    assert.match(auxH.elements['nav-container'].innerHTML, /Panel Auxiliar/);
+
+    const uiCoreSrc = fs.readFileSync('js/ui-core.js', 'utf8');
+    const showGuideIdx = uiCoreSrc.indexOf('showGuide(defaultRole = null)');
+    assert.ok(showGuideIdx > 0, 'Debe existir ui.showGuide');
+    assert.match(uiCoreSrc.slice(showGuideIdx, showGuideIdx + 8000), /printStudentRoleCheatSheetPDF/);
 });
 
 test('printStudentRoleCheatSheetPDF: alumno solo imprime su propio rol (1 pág.) y Coordinación imprime 5', () => {

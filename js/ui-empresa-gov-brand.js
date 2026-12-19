@@ -3,8 +3,15 @@
 
 Object.assign(ui, {
     brandChangeType: 'AMBOS',
+    _brandDraftUrl: null,
+    _brandDraftCoId: null,
 
     selectBrandChangeType(type) {
+        const elDrive = document.getElementById('brand-slogan-drive-url');
+        if (elDrive && state.user?.coId) {
+            this._brandDraftUrl = elDrive.value;
+            this._brandDraftCoId = state.user.coId;
+        }
         const norm = String(type || '').toUpperCase();
         this.brandChangeType = ['SLOGAN', 'LOGO', 'AMBOS'].includes(norm) ? norm : 'AMBOS';
         this.render();
@@ -433,7 +440,7 @@ Object.assign(ui, {
         const isUnassignedAuxRes = (state.user.role === 'AUXILIAR' && !co.auxRoleDept);
         const auxResPillHtml = isAssignedAuxRes ? `
             <div class="bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">
-                🤝 Operas en paridad con <strong>${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Aquí en Asamblea tu voto cuenta como <strong>6º socio independiente</strong>.
+                🤝 Apoyando a <strong>${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Aquí en Asamblea tu voto cuenta como <strong>6º socio independiente</strong>.
             </div>` : (isUnassignedAuxRes ? `
             <div class="bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">
                 🤝 Actúas como <strong>Socio Auxiliar · Apoyo General</strong> · Aquí en Asamblea tu voto cuenta como <strong>6.º socio independiente</strong>.
@@ -2000,9 +2007,10 @@ Object.assign(ui, {
                                 <label for="brand-slogan-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace al Google Doc con vuestro Eslogan / Escudo (Obligatorio)</label>
                                 ${(() => {
                                     const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('brand-slogan-drive-url', 'brand-slogan-perm-check') : { btn: '', checkbox: '' };
+                                    const brandDraftVal = (this._brandDraftCoId === co.id && typeof this._brandDraftUrl === 'string') ? this._brandDraftUrl : (co.brandApproval?.driveUrl || '');
                                     return `
                                     <div class="flex flex-col sm:flex-row gap-2">
-                                        <input type="url" id="brand-slogan-drive-url" value="${this.escapeHTML(co.brandApproval?.driveUrl || '')}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow/60 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow" required>
+                                        <input type="url" id="brand-slogan-drive-url" value="${this.escapeHTML(brandDraftVal)}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow/60 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow" required>
                                         ${dt.btn || ''}
                                     </div>
                                     <div class="mt-2">${dt.checkbox || ''}</div>`;
@@ -2840,6 +2848,8 @@ Object.assign(ui, {
             co.brandApproval.pendingLogo = null;
             if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
         }
+        this._brandDraftUrl = null;
+        this._brandDraftCoId = null;
         this.render();
         this.notify("✅ Propuesta presentada al CEO exitosamente. En espera de su aval.", "success");
     },

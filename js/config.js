@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.46) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.47) ---
 
-const APP_VERSION = "2.1.46";
+const APP_VERSION = "2.1.47";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.46
+// Changelog Oficial de Producción v2.1.47
 const APP_CHANGELOG = [
+    {
+      version: "2.1.47",
+      date: "2026-12-19",
+      title: "Barra superior más limpia, mejor apoyo al Auxiliar y 6 correcciones rápidas",
+      highlights: [
+        { type: "MENÚ Y MÓVIL", text: "La pestaña de contratos ahora se llama «🤝 Contratos» para dejar más aire en móvil. Se ha quitado la chuleta repetida del menú «⋯ Más» (sigue disponible con su descarga en PDF dentro de ⚙️ Menú → guía del rol), y el encabezado del alumno queda en una sola fila en móviles pequeños con el icono 🃏 para ver que al pulsarlo se abre la Carta." },
+        { type: "INICIO Y BRÚJULA", text: "En móvil, la tarjeta «Tu Turno Hoy» aparece ahora lo primero en Inicio para saber qué hacer sin deslizar, y al pulsar «Ir a la tarea» en CEO o Finanzas te lleva directamente a la bandeja de pendientes. Cuando ya estás en la pestaña correcta, la brújula superior ocupa solo una línea." },
+        { type: "ROL AUXILIAR", text: "Textos más claros para el 6.º socio (sin la palabra «paridad»), acceso propio «Panel Auxiliar» cuando aún no tiene departamento, botón rápido de «Voto pendiente» si hay votaciones abiertas y aviso visible también en Entregables." },
+        { type: "FALLOS CORREGIDOS", text: "Mejor contraste en el aviso de «Cierre inminente» y en los botones rosa al pasar el ratón; aviso activo cuando el profe devuelve la Hoja de Taller; el CEO ya no ve el botón de retirar anuncios de 2.ª mano que solo gestiona Finanzas; y cambiar de opción en Marketing (Eslogan/Escudo) ya no borra el enlace que estabas pegando." }
+      ]
+    },
     {
       version: "2.1.46",
       date: "2026-12-19",

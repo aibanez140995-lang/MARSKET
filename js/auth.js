@@ -656,10 +656,11 @@ const auth = (function() {
             }
 
             const isCeoNav = (role === 'CEO') || (role === 'AUXILIAR' && auxDept === 'CEO');
+            const isUnassignedAuxNav = (role === 'AUXILIAR' && !auxDept);
             const tabDefs = {
                 'home': { id: 'home', label: '🏠 Inicio' },
-                'dashboard': { id: 'dashboard', label: '🎖️ Sala de Mando', badge: 'badge-dashboard' },
-                'contracts': { id: 'contracts', label: '🚀 Mi Startup y Contratos', badge: 'badge-contracts' },
+                'dashboard': { id: 'dashboard', label: isUnassignedAuxNav ? '🤝 Panel Auxiliar' : '🎖️ Sala de Mando', badge: 'badge-dashboard' },
+                'contracts': { id: 'contracts', label: '🤝 Contratos', badge: 'badge-contracts' },
                 'orders': { id: 'orders', label: '📡 Seguimiento de Órdenes', badge: 'badge-orders' },
                 'role_deliverables': { id: 'role_deliverables', label: isCeoNav ? '📋 Supervisión Entregas' : '📤 Entregables', badge: 'badge-deliverables' },
                 'finance': { id: 'finance', label: '💰 Finanzas & ECO', badge: 'badge-finance' },
@@ -673,7 +674,7 @@ const auth = (function() {
                 'ailog': { id: 'ailog', label: '🤖 Bitácora IA', badge: 'badge-ailog' },
                 'dossier': { id: 'dossier', label: '📋 Dossier', badge: 'badge-dossier' },
                 'resolutions': { id: 'resolutions', label: '⚖️ Trámites y Asamblea', badge: 'badge-resolutions' },
-                'news': { id: 'news', label: '📰 Órbita.', badge: 'badge-news' }
+                'news': { id: 'news', label: '📰 Órbita.' }
             };
 
             const rolePrimaryTab = {
@@ -733,11 +734,7 @@ const auth = (function() {
                         <span>${t.label}</span>
                         ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-[10px] font-black px-2 py-0.5 rounded-full">0</span>` : ''}
                     </button>`;
-                }).join('') + `
-                    <div class="border-t border-slate-800 my-1"></div>
-                    <button type="button" role="menuitem" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); if(ui.printStudentRoleCheatSheetPDF) ui.printStudentRoleCheatSheetPDF();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
-                        <span>📄 Mi Chuleta de Rol (PDF A4)</span>
-                    </button>`;
+                }).join('');
             }
         },
 
@@ -750,6 +747,10 @@ const auth = (function() {
             _lastNavSignature = null;
             const popoverOut = document.getElementById('student-nav-more-popover');
             if (popoverOut) popoverOut.classList.add('hidden');
+            if (typeof ui !== 'undefined') {
+                ui._brandDraftUrl = null;
+                ui._brandDraftCoId = null;
+            }
             state.user = null;
             state.currentUser = null;
             state.pin = '';

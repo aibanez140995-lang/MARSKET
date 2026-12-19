@@ -203,7 +203,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     ui.viewStudentHome(homeClosedVp);
     const homeClosedHtml = homeClosedVp.children.map(c => c.innerHTML).join('\n');
     assert.equal(homeClosedHtml.includes('lg:grid-cols-4'), true);
-    assert.equal(homeClosedHtml.includes('🤝 Contratos'), true);
+    assert.equal(homeClosedHtml.includes('🤝 Contratos'), false);
 
     // 2) Ventana Fase I abierta por fecha SIN Presupuesto Inicial entregado -> muestra Contratos ("Falta Presupuesto") + globo rojo 1
     state.data.config.contractWindows.I = { openDate: openStartIso, closeDate: openEndIso };
@@ -256,14 +256,16 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     ui.updateBadges();
     assert.equal(badgeContractsEl.classList.contains('hidden'), true);
 
-    // Rol no-CEO (FINANZAS) también tiene acceso rápido a Contratos desde Inicio con globo rojo si hay ventana abierta sin firmar
+    // Rol no-CEO (FINANZAS): ya no duplica el botón Contratos en Inicio (vive fijo en la barra superior con #badge-contracts)
     state.user = { admin: false, coId: 'astra', role: 'FINANZAS' };
     state.data.companies.astra.contracts = {};
     const homeFinVp = makeFakeElement('vp');
     ui.viewStudentHome(homeFinVp);
     const homeFinHtml = homeFinVp.children.map(c => c.innerHTML).join('\n');
-    assert.equal(homeFinHtml.includes('🤝 Contratos'), true);
-    assert.equal(homeFinHtml.includes('bg-red-500 text-white'), true);
+    assert.equal(homeFinHtml.includes('🤝 Contratos'), false);
+    ui.updateBadges();
+    assert.equal(badgeContractsEl.innerText, 1);
+    assert.equal(badgeContractsEl.classList.contains('hidden'), false);
 
     // Todas las clases responsive usadas deben existir en css/tailwind.css
     const css = read('css/tailwind.css');

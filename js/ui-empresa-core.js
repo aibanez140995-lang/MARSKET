@@ -618,7 +618,7 @@ Object.assign(ui, {
                 const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
                 const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
                 const rBtn = hasStruct
-                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] inline-flex items-center px-3 py-1 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                    ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] inline-flex items-center px-3 py-1 text-[10px] font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
                     : '';
                 return `
                 <div class="flex justify-between items-center text-xs uppercase w-full border-b border-slate-800/60 pb-1.5 gap-2">
@@ -845,7 +845,7 @@ Object.assign(ui, {
                                 const hasStruct = cInfo && typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(cInfo.subject, cInfo.critId));
                                 if (!hasStruct) return '';
                                 const hasBd = Boolean(co.grades?.[cInfo.subject]?.rubricBreakdowns?.[cInfo.critId]);
-                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(cInfo.subject)}', '${this.escapeJsArg(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
+                                return `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(cInfo.subject)}', '${this.escapeJsArg(cInfo.critId)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`;
                             })()}
                             ${ceoDirectActions}
                             <button type="button" onclick="ui.inspectDeliverableDrawer('${this.escapeJsArg(targetCoId)}', '${this.escapeJsArg(def.key)}')" class="min-h-[44px] flex-1 sm:flex-initial bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black uppercase text-xs px-3 py-2 transition-all">
@@ -1377,7 +1377,7 @@ Object.assign(ui, {
                             </div>
                             <p class="text-[11px] text-slate-400 font-sans">Nota F-I (${this.escapeHTML(openLabelShort)}), Reportaje F-III y Noticia F-IV. <em>F-II Anuncio lo entrega Marketing.</em></p>
                         </div>
-                        <button type="button" onclick="const d=document.getElementById('ceo-press-compact-details'); if(d){ d.open = !d.open; d.scrollIntoView({behavior:'smooth', block:'nearest'}); }" class="min-h-[44px] w-full bg-slate-900 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">
+                        <button type="button" onclick="const d=document.getElementById('ceo-press-compact-details'); if(d){ d.open = !d.open; d.scrollIntoView({behavior:'smooth', block:'nearest'}); }" class="min-h-[44px] w-full bg-slate-900 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-white font-black uppercase text-xs px-3 py-2 rounded transition-colors">
                             ${hasReturnedPr ? '⚠️ Subsanar Comunicado ▾' : (hasReadyPr ? '+ Redactar Comunicado ▾' : 'Ver Comunicados CEO ▾')}
                         </button>
                     </div>
@@ -1606,7 +1606,7 @@ Object.assign(ui, {
                                 : `<span style="background-color: #ef4444 !important; color: #ffffff !important; font-weight: 900 !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">↩️ ${this.escapeHTML(shortDeptName)}</span>`;
                         } else if (isDelivered) {
                             badgeHtml = urg.tone === 'DELIVERED_LATE'
-                                ? '<span style="background-color: rgba(244, 63, 94, 0.18) !important; border: 1px solid #fb7185 !important; color: #fecdd3 !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">⚠️ Fuera de plazo</span>'
+                                ? '<span style="background-color: rgba(255, 0, 85, 0.2) !important; border: 1px solid #ff0055 !important; color: #fecaca !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">⚠️ Fuera de plazo</span>'
                                 : '<span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">🏛️ En Claustro</span>';
                         }
                         const showUrgLine = (urg.tone === 'OVERDUE' || urg.tone === 'URGENT' || urg.tone === 'SOON' || urg.tone === 'DELIVERED_LATE') && urg.label;
@@ -1639,7 +1639,7 @@ Object.assign(ui, {
             const auxReq = co.auxRoleRequest;
             const reqText = (auxReq && auxReq.status === 'PENDIENTE')
                 ? `⏳ El CEO ya ha solicitado vincularte a <strong>${this.escapeHTML(auxReq.dept)}</strong> (pendiente de autorización docente).`
-                : 'Aún no tienes un departamento asignado. Pide al CEO que solicite tu vinculación desde su Sala de Mando (botón «Gestionar Auxiliar»).';
+                : 'Aún no tienes un departamento asignado. Pide al CEO que solicite tu vinculación desde su Sala de Mando o en Trámites (botón «Gestionar Auxiliar»).';
             auxWelcomeCardHtml = `
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-yellow space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
@@ -1649,11 +1649,9 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <p class="text-xs text-slate-200 font-sans leading-relaxed">${reqText}</p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables');" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all rounded-sm">🔍 1. Auditar Drive del Equipo ➔</button>
-                    <button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Trámites ➔</button>
-                    <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] bg-slate-900 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">📰 3. Leer Órbita.</button>
-                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🤖 4. Registrar Uso de IA</button>
+                    <button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Asamblea ➔</button>
                 </div>
                 <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
                     <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-amber-300 font-bold select-none">
@@ -1670,10 +1668,10 @@ Object.assign(ui, {
         }
 
         const isAssignedAuxDash = (state.user.role === 'AUXILIAR' && Boolean(co.auxRoleDept));
-        const auxLandingByDept = { 'FINANZAS': 'finance', 'TECNICO': 'tech_workshop', 'OPERACIONES_IA': 'cart', 'OPERACIONES': 'cart', 'MARKETING': 'brand', 'CEO': 'dashboard' };
+        const auxLandingByDept = { 'FINANZAS': 'finance', 'TECNICO': 'engineering', 'OPERACIONES_IA': 'cart', 'OPERACIONES': 'cart', 'MARKETING': 'brand', 'CEO': 'dashboard' };
         const auxAssignedPillHtml = isAssignedAuxDash ? `
             <div class="bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2.5 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="text-cyan-200 font-sans">🤝 <strong>Socio Auxiliar vinculado a ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Tienes paridad operativa en ese departamento (tu voto en Trámites es propio).</span>
+                <span class="text-cyan-200 font-sans">🤝 <strong>Apoyando a ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))}</strong> · Mismos permisos en este departamento + tu voto propio en Asamblea.</span>
                 ${co.auxRoleDept !== 'CEO' ? `<button type="button" onclick="ui.navigate('${auxLandingByDept[co.auxRoleDept] || 'dashboard'}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black font-black uppercase text-xs rounded-sm hover:bg-white transition-colors">Ir a mi panel de ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))} ➔</button>` : ''}
             </div>` : '';
 
@@ -1693,14 +1691,14 @@ Object.assign(ui, {
                         <div class="min-w-0">
                             <div class="flex items-center gap-2.5 mb-1.5 flex-wrap">
                                 <span class="px-2.5 py-0.5 text-xs font-black uppercase bg-mars-cyan/20 border border-mars-cyan text-mars-cyan">
-                                    ${isCEO ? 'DIRECCIÓN GENERAL // SALA DE MANDO' : 'SOCIO AUXILIAR · APOYO GENERAL'}
+                                    ${isCEO ? 'DIRECCIÓN GENERAL // SALA DE MANDO' : '🤝 PANEL AUXILIAR · APOYO GENERAL'}
                                 </span>
                                 <span class="text-xs text-slate-400 font-mono">[CLASE ${this.escapeHTML(co.classGroup || 'A')}]</span>
                             </div>
                             <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight">
                                 ${this.escapeHTML(co.name)}
                             </h2>
-                            <p class="text-xs text-slate-300 uppercase mt-0.5">Control Ejecutivo, Supervisión de Hitos y Trazabilidad de Misión Aeroespacial.</p>
+                            <p class="text-xs text-slate-300 uppercase mt-0.5">${isCEO ? 'Control Ejecutivo, Supervisión de Hitos y Trazabilidad de Misión Aeroespacial.' : 'Apoyo al equipo, auditoría de enlaces Drive y seguimiento de fase.'}</p>
                         </div>
                     </div>
                     ${(() => {
@@ -2335,7 +2333,7 @@ Object.assign(ui, {
             const safeRubricHref = (cardRubricHref && /^https:\/\//i.test(String(cardRubricHref).trim())) ? encodeURI(String(cardRubricHref).trim()).replace(/"/g, '&quot;') : '';
             const rubricQuickBtnHtml = (cardHasStruct || safeRubricHref) ? `
                 ${cardHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(cardCritInfo.subject)}', '${this.escapeJsArg(cardCritInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-bold rounded transition-colors ${cardHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${cardHasBd ? '📊 Desglose de Nota' : '📋 Rúbrica'}</button>` : ''}
-                ${(!cardHasStruct && safeRubricHref) ? `<a href="${safeRubricHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black text-xs font-bold rounded transition-colors">📋 Rúbrica ↗</a>` : ''}
+                ${(!cardHasStruct && safeRubricHref) ? `<a href="${safeRubricHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-bold rounded transition-colors">📋 Rúbrica ↗</a>` : ''}
             ` : '';
 
             const isTeacherReturn = !!docObj?.returnByTeacher;
@@ -2565,6 +2563,7 @@ Object.assign(ui, {
         const wrapper = document.createElement('div');
         wrapper.className = 'space-y-4';
         wrapper.innerHTML = `
+            ${this.renderAuxParityPill ? this.renderAuxParityPill(co) : ''}
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan rounded-lg space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base sm:text-lg font-orbitron font-black text-white uppercase tracking-tight">
@@ -2793,7 +2792,7 @@ Object.assign(ui, {
             <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
                 ${tplBtnHtml ? `<span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial del Entregable:</span>${tplBtnHtml}` : ''}
                 ${modalHasStruct ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(modalCritInfo.subject)}', '${this.escapeJsArg(modalCritInfo.critId)}')" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 border text-xs font-mono font-bold uppercase rounded transition-colors ${modalHasBd ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${modalHasBd ? '📊 Ver Desglose de Nota' : '📋 Ver Rúbrica Interactiva'}</button>` : ''}
-                ${(() => { const safeModalRubric = this.sanitizeDriveUrl(modalRubricHref); return safeModalRubric ? `<a href="${safeModalRubric}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink/30 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''; })()}
+                ${(() => { const safeModalRubric = this.sanitizeDriveUrl(modalRubricHref); return safeModalRubric ? `<a href="${safeModalRubric}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold uppercase rounded transition-colors">📋 Ver Rúbrica de Evaluación ↗</a>` : ''; })()}
             </div>
             ` : ''}
 
@@ -4212,7 +4211,7 @@ Object.assign(ui, {
                     <span class="text-[11px] font-orbitron font-bold uppercase tracking-wider text-slate-300">
                         Tu Misión Fase ${this.escapeHTML(curPhase)} (${this.escapeHTML(targetRole.replace('_', ' '))})
                     </span>
-                    ${isAuxInParity ? `<span class="text-[10px] font-mono px-2 py-0.5 bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded">🤝 Paridad Auxiliar (tu voto en Trámites es propio)</span>` : ''}
+                    ${isAuxInParity ? `<span class="text-[10px] font-mono px-2 py-0.5 bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded">🤝 Apoyo Auxiliar · Voto propio en Asamblea</span>` : ''}
                 </div>
                 <div class="flex items-center gap-2.5 flex-wrap">
                     ${countdownChipHtml}
@@ -5282,7 +5281,7 @@ Object.assign(ui, {
 
         if (isAux && !auxDept) {
             return [
-                { id: 'dash', icon: '🎖️', title: 'Sala de Mando', desc: 'Vista general de tu startup', badge: `${phaseDone}/${phaseDocs.length}`, action: "ui.navigate('dashboard')" },
+                { id: 'dash', icon: '🤝', title: 'Panel Auxiliar', desc: 'Estado de tu rol y pulso del equipo', badge: `${phaseDone}/${phaseDocs.length}`, action: "ui.navigate('dashboard')" },
                 { id: 'deliv', icon: '📤', title: 'Entregables', desc: 'Revisa entregas y permisos Drive', badge: 'Equipo', action: "ui.navigate('role_deliverables')" },
                 { id: 'vote', icon: '⚖️', title: 'Asamblea y Voto', desc: 'Tu voto independiente de 6.º socio', badge: 'Propio', action: "ui.navigate('resolutions')" },
                 { id: 'orb', icon: '📰', title: 'Órbita.', desc: 'Periódico digital de MARS-KET', badge: 'Lectura', action: "ui.navigate('news')" }
@@ -5291,8 +5290,8 @@ Object.assign(ui, {
 
         const baseTools = (toolsByRole[roleKey] || toolsByRole.CEO)();
         if (isAux && auxDept) {
-            const marked = baseTools.map(t => ({ ...t, badge: t.badge ? `Paridad · ${t.badge}` : 'Paridad' }));
-            marked.push({ id: 'vote', icon: '⚖️', title: 'Mi Voto en Asamblea', desc: 'Voto propio de 6.º socio', badge: 'Independiente', action: "ui.navigate('resolutions')" });
+            const marked = baseTools.slice();
+            marked.push({ id: 'vote', icon: '⚖️', title: 'Mi Voto en Asamblea', desc: 'Voto propio de 6.º socio', badge: 'Propio', action: "ui.navigate('resolutions')" });
             return marked;
         }
         return baseTools;
@@ -5403,7 +5402,7 @@ Object.assign(ui, {
         const freeRoundedHome = Math.round(freeBalHome);
         const freeValHome = freeRoundedHome === 0 ? 0 : freeRoundedHome;
         const stat1 = cardsOn
-            ? { val: igeVal.toFixed(0), label: 'IGE', cls: 'text-mars-cyan' }
+            ? { val: igeVal.toFixed(0), label: 'IGE (0–100)', cls: 'text-mars-cyan' }
             : { val: `${freeValHome} €v`, label: committedHome > 0 ? 'Saldo libre' : 'Saldo', cls: freeBalHome <= 0 ? 'text-mars-magenta' : 'text-mars-green' };
         const stat2 = (medalsOn && mTotal > 0)
             ? { val: `${mCount}/${mTotal}`, label: 'Medallas', cls: 'text-mars-yellow' }
@@ -5427,7 +5426,7 @@ Object.assign(ui, {
         wrapper.innerHTML = `
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
                 <!-- TARJETA VIVA DE STARTUP -->
-                <section class="lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <section class="order-2 lg:order-1 lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
                     <div class="flex items-center gap-3 min-w-0">
                         ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
                         <div class="min-w-0 flex-1">
@@ -5438,7 +5437,7 @@ Object.assign(ui, {
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1"${cardsOn ? ' title="Índice Global de Empresa (0–100)"' : ''}>
                             <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat1.cls}">${this.escapeHTML(stat1.val)}</div>
                             <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat1.label)}</div>
                         </div>
@@ -5462,7 +5461,7 @@ Object.assign(ui, {
                 </section>
 
                 <!-- PANEL TU TURNO HOY -->
-                <section class="lg:col-span-7 bg-mars-card border border-mars-cyan/45 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 glow-cyan">
+                <section class="order-1 lg:order-2 lg:col-span-7 bg-mars-card border border-mars-cyan/45 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 glow-cyan">
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span class="font-bold text-mars-cyan uppercase tracking-wider">⚡ Tu Turno Hoy · ${this.escapeHTML(step.missionLabel || 'Misión Activa')}</span>
@@ -5494,24 +5493,15 @@ Object.assign(ui, {
             <!-- HERRAMIENTAS DEL PUESTO -->
             ${(() => {
                 const hasContractsCard = tools.some(t => t && t.id === 'contracts');
-                const openCtrPhasesHome = (typeof state.getOpenContractWindowPhases === 'function')
-                    ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
-                    : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(phaseInfo.key, co)) ? [phaseInfo.key] : []);
-                const unsignedCtrHome = openCtrPhasesHome.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
-                const isCtrOpenHome = openCtrPhasesHome.length > 0;
-                const unsignedCtrCountHome = unsignedCtrHome.length;
-                const targetCtrPhaseHome = unsignedCtrHome.includes(phaseInfo.key) ? phaseInfo.key : (unsignedCtrHome[0] || (openCtrPhasesHome.includes(phaseInfo.key) ? phaseInfo.key : (openCtrPhasesHome[0] || phaseInfo.key)));
-                const quickRightBtn = !hasContractsCard
-                    ? `<button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhaseHome)}'; ui.contractsSubTab='contracts'; ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border ${isCtrOpenHome ? 'border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black' : 'border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow'} text-xs font-bold uppercase transition-colors whitespace-nowrap">${isCtrOpenHome ? '🤝 Contratos · Abierta' : '🤝 Contratos'}${unsignedCtrCountHome > 0 ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${unsignedCtrCountHome}</span>` : ''}</button>`
-                    : ((effectiveRole === 'CEO' && !isAux)
-                        ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan text-xs font-bold uppercase transition-colors whitespace-nowrap">👥 Auxiliar</button>`
-                        : '');
+                const quickRightBtn = (hasContractsCard && effectiveRole === 'CEO' && !isAux)
+                    ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan text-xs font-bold uppercase transition-colors whitespace-nowrap">👥 Auxiliar</button>`
+                    : '';
                 return `
             <section class="space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Tus herramientas de ${this.escapeHTML(roleLabel)}</h3>
                     <div class="flex flex-wrap items-center gap-2">
-                        ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? 'Paridad operativa + voto propio' : 'Apoyo general + voto propio'}</span>` : ''}
+                        ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? `Apoyando a ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))} · mismos permisos + voto propio` : 'Apoyo general + voto propio'}</span>` : ''}
                         ${quickRightBtn}
                     </div>
                 </div>`;

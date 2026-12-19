@@ -121,8 +121,8 @@ test('viewStudentHome renderiza los 6 roles con herramientas reales, min-h-[44px
         { role: 'FINANZAS', must: ['Bandeja de Aprobación', 'Movimientos (€v)', 'Presupuestos Economía'] },
         { role: 'MARKETING', must: ['Identidad (Escudo y Eslogan)', 'Campañas y Anuncios'] },
         { role: 'OPERACIONES_IA', must: ['Taller y Recepción', 'Bitácora IA'] },
-        { role: 'AUXILIAR', auxRoleDept: 'TECNICO', must: ['Paridad', 'Mi Voto en Asamblea', '1. Tienda (Catálogo · 2.ª mano · I+D)'] },
-        { role: 'AUXILIAR', auxRoleDept: '', must: ['Sala de Mando', 'Asamblea y Voto', 'Órbita.'] }
+        { role: 'AUXILIAR', auxRoleDept: 'TECNICO', must: ['Apoyando a TECNICO', 'Mi Voto en Asamblea', '1. Tienda (Catálogo · 2.ª mano · I+D)'] },
+        { role: 'AUXILIAR', auxRoleDept: '', must: ['Panel Auxiliar', 'Asamblea y Voto', 'Órbita.'] }
     ];
 
     for (const cfg of expectedByRole) {

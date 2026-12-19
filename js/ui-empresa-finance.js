@@ -1679,11 +1679,7 @@ Object.assign(ui, {
         const pendingMktPacks = (co.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS');
         const totalPendingFinCount = pendingOrdersList.length + pendingB2BSales.length + pendingMktPacks.length;
 
-        const isAssignedAuxFin = (state.user.role === 'AUXILIAR' && co.auxRoleDept === 'FINANZAS');
-        const auxFinPillHtml = isAssignedAuxFin ? `
-            <div class="mb-4 bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">
-                🤝 <strong>Actuando como Socio Auxiliar en Finanzas</strong> · Tienes paridad operativa para autorizar presupuestos (tu voto en Trámites es propio).
-            </div>` : '';
+        const auxFinPillHtml = this.renderAuxParityPill ? this.renderAuxParityPill(co) : '';
 
         const defsFin = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const curPhaseFin = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
@@ -1774,7 +1770,7 @@ Object.assign(ui, {
                 : `<span class="text-[10px] font-mono text-slate-400 uppercase">Requieren Acción Financiera</span>`;
 
             pendingAuthorizationsHtml = `
-            <div class="terminal-border p-4 sm:p-5 mb-6 border-t-4 border-t-mars-yellow bg-slate-900 shadow-md">
+            <div id="finance-pending-inbox" class="terminal-border p-4 sm:p-5 mb-6 border-t-4 border-t-mars-yellow bg-slate-900 shadow-md">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 border-b border-slate-800 pb-2">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-mars-yellow"></span>
@@ -2082,9 +2078,9 @@ Object.assign(ui, {
                                 <p class="text-white font-bold text-xs uppercase">${this.escapeHTML(off.itemName)} (x${Number(off.qty) || 1}) · <span class="text-mars-green font-mono">${Number(off.price || 0).toFixed(2)} €v</span></p>
                                 <p class="text-[11px] text-slate-300 font-sans mt-0.5">Motivo: ${this.escapeHTML(off.sellReason || off.obs || 'Excedente de taller')}</p>
                             </div>
-                            <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(off.id)}')" class="min-h-[44px] shrink-0 bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-3.5 py-2 text-xs font-bold uppercase rounded transition-all w-full sm:w-auto">
+                            ${isFinanzas ? `<button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(off.id)}')" class="min-h-[44px] shrink-0 bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-3.5 py-2 text-xs font-bold uppercase rounded transition-all w-full sm:w-auto">
                                 🗑️ Retirar Oferta
-                            </button>
+                            </button>` : `<span class="text-[11px] font-mono text-slate-400 shrink-0">Gestión: Finanzas</span>`}
                         </div>`).join('')}
                     </div>
                 </div>`;
