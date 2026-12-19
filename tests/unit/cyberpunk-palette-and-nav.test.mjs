@@ -46,7 +46,7 @@ describe('Paleta Cyberpunk 80-15-5 (mars-pink #ff2a85) y Barra Layout 2', () => 
             'js/ui-empresa-ops.js', 'js/ui-empresa-gov-brand.js', 'js/ui-empresa-market.js', 'js/ui-orbita.js',
             'js/ui-docente-eval.js', 'js/ui-docente-management.js', 'js/ui-docente-core.js', 'js/ui-docente-contest.js', 'js/ui-core.js'
         ];
-        const strayRe = /\b(?:bg|text|border|from|to|via|ring|hover:bg|hover:text|hover:border)-(?:indigo|purple|orange)-[0-9]+(?:\/[0-9]+)?\b/g;
+        const strayRe = /\b(?:bg|text|border|border-[tblr]|from|to|via|ring|hover:bg|hover:text|hover:border)-(?:indigo|purple|orange|rose)-[0-9]+(?:\/[0-9]+)?\b/g;
         for (const f of uiFiles) {
             const matches = read(f).match(strayRe) || [];
             assert.equal(matches.length, 0, `Quedan clases sueltas en ${f}: ${matches.join(', ')}`);

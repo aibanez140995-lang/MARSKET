@@ -50,26 +50,34 @@ Object.assign(ui, {
         const pendingOrdersMktCount = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'APROBADO_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_DOCENTE').length;
         const brentPillMkt = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const stickyMarketBarHtml = co ? `
-        <div class="sticky sticky-below-hud z-20 mb-3 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 shadow-md">
-            <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
-                <span class="px-2 py-1 rounded-sm border ${freeBalMkt <= 0 ? 'bg-red-950/70 border-red-500 text-red-300 font-bold' : 'bg-mars-green/10 border-mars-green/40 text-mars-green font-bold'}">
-                    Saldo libre: ${freeBalMkt.toFixed(2)} €v
+        <div class="sticky sticky-below-hud z-20 mb-2 bg-[#07090E]/95 backdrop-blur border border-mars-cyan/40 px-2 py-1.5 sm:px-3 sm:py-2 rounded-sm flex items-center justify-between gap-2 shadow-md">
+            <div class="flex items-center gap-1.5 min-w-0 text-[11px] sm:text-xs font-mono">
+                <span class="px-2 py-1 rounded-sm border whitespace-nowrap tabular-nums ${freeBalMkt <= 0 ? 'bg-red-950/70 border-red-500 text-red-300 font-bold' : 'bg-mars-green/10 border-mars-green/40 text-mars-green font-bold'}">
+                    <span class="hidden sm:inline">Saldo: </span>${freeBalMkt.toFixed(2)} €v
                 </span>
-                ${brentPillMkt}
-                ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">💡 Conseguir fondos ➔</button>` : ''}
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-1.5 font-bold uppercase text-xs rounded-sm transition-all whitespace-nowrap">
-                    📡 Mis Órdenes (${pendingOrdersMktCount})
-                </button>
+            <div class="flex items-center gap-1.5 shrink-0">
                 ${canBuy ? `
-                <button type="button" id="btn-cart-toggle" onclick="ui.modalCheckout()" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-1.5 font-black uppercase text-xs rounded-sm shadow-[0_0_12px_rgba(0,240,255,0.35)] hover:bg-white transition-all whitespace-nowrap">
-                    🛒 Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)
-                </button>` : ''}
+                <button type="button" id="btn-cart-toggle" onclick="ui.modalCheckout()" class="min-h-[44px] bg-mars-cyan text-black px-2.5 sm:px-3.5 py-1.5 font-black uppercase text-[11px] sm:text-xs rounded-sm shadow-[0_0_12px_rgba(0,240,255,0.35)] hover:bg-white transition-all whitespace-nowrap">
+                    <span class="sm:hidden">🛒 ${cartArrMkt.length} (${cartTotalEurV.toFixed(0)}€)</span><span class="hidden sm:inline">🛒 Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)</span>
+                </button>` : `
+                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-2.5 sm:px-3 py-1.5 font-bold uppercase text-[11px] sm:text-xs rounded-sm transition-all whitespace-nowrap">
+                    📡 Mis Órdenes (${pendingOrdersMktCount})
+                </button>`}
             </div>
-            <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > 0 && cartTotalEurV > freeBalMkt) ? '' : 'hidden '}w-full text-[11px] font-sans text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">
-                ⚠️ Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.
+        </div>
+        <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > 0 && cartTotalEurV > freeBalMkt) ? '' : 'hidden '}mb-2 w-full text-[11px] font-sans text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">
+            ⚠️ Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.
+        </div>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap" title="Precio ajustado automáticamente según la cotización de la energía">
+                ${brentPillMkt}
+                ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">💡 Conseguir fondos ➔</button>` : ''}
             </div>
+            ${canBuy ? `
+            <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-1.5 font-bold uppercase text-xs rounded-sm transition-all whitespace-nowrap">
+                📡 Mis Órdenes (${pendingOrdersMktCount})
+            </button>` : ''}
         </div>` : '';
 
         const myHistSpec = Array.isArray(co?.specialItemRequests) ? co.specialItemRequests : [];
@@ -79,7 +87,7 @@ Object.assign(ui, {
 
         let tabsHtml = `
         ${stickyMarketBarHtml}
-        ${canBuy ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
+        ${(canBuy && (co?.orders || []).length === 0) ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
             <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 2 : 1} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
                 <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo</span><span class="hidden sm:inline">🚀 Catálogo (Oficial y 2.ª mano)</span></button>
@@ -87,7 +95,7 @@ Object.assign(ui, {
             </div>
             ${canBuy ? `
             <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-3.5 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
+                <button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-3.5 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
                     <span>📦 Vender sobras ➔ Taller</span>
                 </button>
             </div>` : ''}
@@ -488,64 +496,7 @@ Object.assign(ui, {
     },
 
     renderB2BMarket() {
-        const myCo = (!state.user?.admin && state.user?.coId) ? (state.data.companies[state.user.coId] || null) : null;
-        const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(myCo));
-        const effRole = this.getEffectiveRole(myCo);
-        const canSell = effRole === 'TECNICO' && !state.user?.admin;
-        const canBuy = canSell;
-        const b2b = (state.data.b2bMarket || []).filter(i => i && (!i.status || i.status === 'EN_VENTA'));
-
-        let offersHtml = '';
-        if (b2b.length === 0) {
-            offersHtml = `<div class="terminal-border border-dashed p-8 text-center text-slate-300 italic text-xs">El mercado de segunda mano está vacío.</div>`;
-        } else {
-            offersHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">` + b2b.map(item => {
-                const btn = this._renderB2BOfferActionHtml(item, myCo, effRole, isBankrupt);
-                const itemObs = item.sellReason || item.obs || item.notes || 'Excedente de taller';
-                const offerQty = Math.max(1, Number(item.qty) || 1);
-                const offerPrice = Number(item.price) || 0;
-                const offerUnitPrice = offerPrice / offerQty;
-                const fairPriceBadge = (typeof this.renderB2BFairPriceBadge === 'function')
-                    ? this.renderB2BFairPriceBadge(item.itemName, item.itemId, offerPrice, offerQty)
-                    : '';
-
-                return `
-                <div class="bg-slate-900 border border-mars-yellow/50 p-4 flex flex-col justify-between hover:border-mars-yellow transition-all">
-                    <div>
-                        <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
-                            <span class="text-mars-yellow font-bold text-xs uppercase bg-mars-yellow/10 px-2 py-0.5 break-words">${this.escapeHTML(item.sellerName)}</span>
-                            <div class="text-right shrink-0">
-                                <span class="text-mars-green font-mono font-bold text-base block">${offerPrice.toFixed(2)} €v</span>
-                                ${offerQty > 1 ? `<span class="text-[11px] text-slate-400 font-mono block">(${offerUnitPrice.toFixed(2)} €v/ud)</span>` : ''}
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-                            <h4 class="text-white font-bold text-xs sm:text-sm uppercase break-words">${this.escapeHTML(item.itemName)} (x${offerQty})</h4>
-                            ${fairPriceBadge}
-                        </div>
-                        <p class="text-slate-300 text-xs mb-3 min-h-[2.5rem] break-words">Motivo: ${this.escapeHTML(itemObs)}</p>
-                    </div>
-                    ${btn}
-                </div>`;
-            }).join('') + `</div>`;
-        }
-
-        const readOnlyB2BBanner = (!canBuy && !state.user?.admin && effRole !== 'FINANZAS')
-            ? `<div class="mb-4 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans">🔒 <strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede solicitar compras B2B.</div>`
-            : '';
-
-        return `
-        <div class="terminal-border bg-mars-card p-4 sm:p-6 mb-6 border-t-4 border-t-mars-yellow">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
-                <div>
-                    <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Mercado Secundario (B2B)</h2>
-                    <p class="text-xs text-slate-300 uppercase mt-1">Compra y venta entre startups. Toda transacción requiere validación en la Aduana Docente.</p>
-                </div>
-                ${canSell ? `<button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded-sm transition-colors">📦 ¿Vender excedentes? ➔ Ir al Taller</button>` : ''}
-            </div>
-            ${readOnlyB2BBanner}
-            ${offersHtml}
-        </div>`;
+        return this.renderCatalog();
     },
 
     _persistCartChange(co) {
@@ -812,8 +763,9 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         const freeBal = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co?.balance || 0);
         if (Number(co?.balance || 0) < Number(offer.price || 0)) return this.notify("Fondos insuficientes para esta operación.", "error");
-        const lowFreeWarnHtml = (freeBal < Number(offer.price || 0))
-            ? `<div class="p-2.5 bg-amber-950/50 border border-amber-500 text-amber-200 text-xs font-sans mb-3 rounded">⚠️ Aviso: Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Si Finanzas aprueba esta compra podríais entrar en Números Rojos.</div>`
+        const lowFreeBlocked = freeBal < Number(offer.price || 0);
+        const lowFreeWarnHtml = lowFreeBlocked
+            ? `<div class="p-2.5 bg-red-950/60 border border-mars-magenta text-red-200 text-xs font-sans mb-3 rounded">⛔ Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Necesitas <strong>${Number(offer.price || 0).toFixed(2)} €v</strong> libres para solicitar esta compra de 2.ª mano.</div>`
             : '';
 
         const offerQty = Math.max(1, Number(offer.qty) || 1);
@@ -862,12 +814,14 @@ Object.assign(ui, {
                 </a>
             </div>` : ''}
             <div class="bg-amber-950/40 border border-amber-500/50 p-3 rounded text-xs text-amber-200 mb-2 space-y-1">
-                <p class="font-bold uppercase tracking-wide">⚡ Compra Directa B2B (sin documentos Drive):</p>
+                <p class="font-bold uppercase tracking-wide">⚡ Compra Directa de 2.ª mano (B2B, sin documentos Drive):</p>
                 <p>1. <strong>Técnico Solicita:</strong> Envía el lote directo a Finanzas.<br>2. <strong>Finanzas Autoriza:</strong> Bloquea la pieza y retiene saldo.<br>3. <strong>Aduana Docente:</strong> Valida la compraventa.<br>4. <strong>Operaciones:</strong> Recepciona el material en Taller.</p>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">[ 🤝 Pedir lote directo a Finanzas ]</button>`;
-        this.showModal("Solicitar Compra B2B a Finanzas", html, actions);
+        const actions = lowFreeBlocked
+            ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-6 py-2.5 text-xs font-black uppercase cursor-not-allowed w-full sm:w-auto">🔒 Saldo libre insuficiente (${freeBal.toFixed(2)} €v)</button>`
+            : `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">[ 🤝 Pedir lote directo a Finanzas ]</button>`;
+        this.showModal("Solicitar Compra de 2.ª mano (B2B) a Finanzas", html, actions);
     },
 
     async confirmBuyB2B(offerId) {

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.45
+// Versión: v2.1.46
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -12703,8 +12703,8 @@ try {
                     exit;
                 }
                 $aiNotifMsg = "🚫 Ficha de Bitácora IA anulada por el profesorado (" . $invReason . "). No computa en contratos ni medallas.";
-                pushCompanyNotificationServer($co, 'OPERACIONES_IA', $aiNotifMsg, 'warning', $now, ['view' => 'ai_log']);
-                pushCompanyNotificationServer($co, 'CEO', $aiNotifMsg, 'warning', $now, ['view' => 'ai_log']);
+                pushCompanyNotificationServer($co, 'OPERACIONES_IA', $aiNotifMsg, 'warning', $now, ['view' => 'ailog']);
+                pushCompanyNotificationServer($co, 'CEO', $aiNotifMsg, 'warning', $now, ['view' => 'ailog']);
                 break;
 
             case 'ISSUE_SANCTION':

@@ -258,7 +258,7 @@ test('MKT-04: viewCampaigns y Finanzas muestran motivo escapado, ocultan "Sin do
     mkt.context.ui.viewCampaigns(vpMkt);
     assert.equal(vpMkt.innerHTML.includes('Subir puntuación en &lt;Marca&gt; &amp; IGE'), true);
     assert.equal(vpMkt.innerHTML.includes('Sin documento Drive adjunto'), false);
-    assert.equal(vpMkt.innerHTML.includes('Abrir Dossier ROI en Docs'), true);
+    assert.equal(vpMkt.innerHTML.includes('Ver propuesta de campaña en Docs'), true);
     assert.equal(vpMkt.innerHTML.includes('Esperando a Finanzas'), true);
 
     const fin = loadMktHarness({ role: 'FINANZAS', campaigns });

@@ -214,7 +214,7 @@ test('G-05 y X-03: renderizado completo de viewDashboard, viewRoleDeliverables y
     ui.contractsPhaseTab = 'I';
     ui.viewContracts(container);
     const ctrHtml = container.children[0]?.innerHTML || '';
-    assert.equal(ctrHtml.includes('Tractor:'), true);
+    assert.equal(ctrHtml.includes('Lidera:'), true);
     assert.equal(ctrHtml.includes('Pendiente de patrocinio ORO o PLATA'), true);
 
     document.createElement = origCreate;

@@ -2810,7 +2810,7 @@ Object.assign(ui, {
                     <span class="text-[10px] text-slate-400 uppercase font-mono block">Cumplidos</span>
                     <strong class="text-xl font-orbitron text-emerald-400">${totalCompleted}</strong>
                 </div>
-                <div class="terminal-border bg-mars-card p-3 border-t-2 border-t-rose-500 text-center">
+                <div class="terminal-border bg-mars-card p-3 border-t-2 border-t-mars-magenta text-center">
                     <span class="text-[10px] text-slate-400 uppercase font-mono block">Penalizados</span>
                     <strong class="text-xl font-orbitron text-red-300">${totalFailed}</strong>
                 </div>

@@ -168,7 +168,7 @@ Object.assign(ui, {
                 ${mobileVideoBtn ? `<div class="pt-1">${mobileVideoBtn}</div>` : ''}
                 ${editDelMobile}
             </div>`;
-        }).join('') || `<div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Pruebas sin Ensayos</p><p class="text-[11px] text-slate-400">Introduce los reactivos y la altura arriba para registrar el primer vuelo de tu prototipo.</p></div>`;
+        }).join('') || `<div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Vuelos sin Ensayos</p><p class="text-[11px] text-slate-400">${!Boolean(state.user?.admin || (co.launchLicense && co.launchLicense.status === 'APROBADA')) ? '🔒 Necesitas el Permiso de Vuelo (AESA) aprobado para registrar vuelos.' : (!Boolean(state.user?.admin || (state.calculateBomCost ? state.calculateBomCost(co) : 0) > 0) ? '🔧 Marca primero las piezas de tu cohete en «2. Taller» para activar el Banco de Vuelos.' : 'Pulsa el botón «+ REGISTRAR VUELO» para anotar el primer lanzamiento de tu prototipo.')}</p></div>`;
 
         const activePhaseRaw = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
         const activeFlightPhase = (activePhaseRaw && activePhaseRaw !== 'ALL') ? String(activePhaseRaw).toUpperCase() : 'II';
@@ -180,31 +180,6 @@ Object.assign(ui, {
                 <span class="font-bold text-white">${verifiedInPhaseCount} / ${flightQuota.max} verificados (mín. ${flightQuota.min})</span>
                </div>`
             : '';
-
-        const flightMiniKpisHtml = `
-        ${quotaChipHtml}
-        <div class="grid grid-cols-3 gap-2 mb-3">
-            <div class="bg-black/70 border border-mars-yellow/40 p-2.5 rounded text-center">
-                <span class="text-[10px] font-mono text-slate-400 uppercase block">🏆 Mejor E</span>
-                <span class="font-orbitron font-black text-sm sm:text-base text-mars-yellow">${co.flightTests.length > 0 ? bestE.toFixed(2) : '--'}</span>
-            </div>
-            <div class="bg-black/70 border border-mars-green/40 p-2.5 rounded text-center">
-                <span class="text-[10px] font-mono text-slate-400 uppercase block">🚀 Altura Récord</span>
-                <span class="font-orbitron font-black text-sm sm:text-base text-mars-green">${co.flightTests.length > 0 ? `${maxHeightMm.toFixed(0)} mm` : '--'}</span>
-            </div>
-            <div class="bg-black/70 border border-mars-cyan/40 p-2.5 rounded text-center">
-                <span class="text-[10px] font-mono text-slate-400 uppercase block">🧪 Ratio Óptimo</span>
-                <span class="font-mono font-bold text-xs sm:text-sm text-mars-cyan">${this.escapeHTML(bestRatioLabel)}</span>
-            </div>
-        </div>
-        ${co.flightTests.length > 1 ? `
-        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
-            <span class="text-[11px] font-mono text-slate-400 uppercase">${co.flightTests.length} ensayos registrados</span>
-            <div class="inline-flex rounded border border-slate-700 overflow-hidden text-xs font-mono">
-                <button type="button" onclick="ui.flightSortMode='recent'; ui.render()" class="min-h-[44px] px-3 py-1.5 font-bold ${sortMode === 'recent' ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-300 hover:text-white'}">📅 Recientes</button>
-                <button type="button" onclick="ui.flightSortMode='best_e'; ui.render()" class="min-h-[44px] px-3 py-1.5 font-bold ${sortMode === 'best_e' ? 'bg-mars-yellow text-black' : 'bg-slate-900 text-slate-300 hover:text-white'}">🏆 Mejor E</button>
-            </div>
-        </div>` : ''}`;
 
         let ftHtml = sortedFlights.map(f => {
             const { h_mm, naVal, vinVal, costVal, effVal, ratioTxt } = getFlightMetrics(f);
@@ -242,7 +217,7 @@ Object.assign(ui, {
                 <td class="py-2.5 pr-3">${videoCellHtml}</td>
                 <td class="py-2.5">${actionsCellHtml}</td>
             </tr>`;
-        }).join('') || `<tr><td colspan="8" class="p-4"><div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Pruebas sin Ensayos</p><p class="text-[11px] text-slate-400">Introduce los reactivos y la altura arriba para registrar el primer vuelo de tu prototipo.</p></div></td></tr>`;
+        }).join('') || `<tr><td colspan="8" class="p-4"><div class="terminal-border bg-slate-950 p-4 text-center border-dashed border-mars-yellow/40"><p class="text-xs text-mars-yellow font-bold uppercase mb-1">🚀 Banco de Vuelos sin Ensayos</p><p class="text-[11px] text-slate-400">${!Boolean(state.user?.admin || (co.launchLicense && co.launchLicense.status === 'APROBADA')) ? '🔒 Necesitas el Permiso de Vuelo (AESA) aprobado para registrar vuelos.' : (!Boolean(state.user?.admin || (state.calculateBomCost ? state.calculateBomCost(co) : 0) > 0) ? '🔧 Marca primero las piezas de tu cohete en «2. Taller» para activar el Banco de Vuelos.' : 'Pulsa el botón «+ REGISTRAR VUELO» para anotar el primer lanzamiento de tu prototipo.')}</p></div></td></tr>`;
 
         // --- Contadores de Órdenes I+D (Técnico) ---
         const techOrders = co.orders || [];
@@ -353,7 +328,7 @@ Object.assign(ui, {
         const bomMissingBannerHtml = (canFlyNow && !hasBomMounted)
             ? `<div class="bg-red-950/40 border border-mars-magenta/60 p-3 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <span class="text-red-300">🔧 <strong>Monta tu cohete antes de volar:</strong> Elige tus piezas en Taller para fijar el coste base del prototipo.</span>
-                <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black font-black uppercase text-xs rounded hover:bg-white transition-colors shrink-0">🔧 Ir a Taller ➔</button>
+                <button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black font-black uppercase text-xs rounded hover:bg-white transition-colors shrink-0">🔧 Ir a Taller ➔</button>
                </div>`
             : '';
 
@@ -361,15 +336,15 @@ Object.assign(ui, {
             ? (canFlyNow
                 ? (hasBomMounted
                     ? `<button type="button" onclick="ui.modalNewFlightTest()" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-mars-cyan hover:bg-white text-black font-black text-sm uppercase tracking-wider shadow-[0_0_12px_rgba(0,240,255,0.35)] transition-colors">+ REGISTRAR VUELO</button>`
-                    : `<button type="button" onclick="ui.navigate('tech_workshop')" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-amber-500/50 text-amber-300 hover:bg-amber-950/40 font-black text-xs sm:text-sm uppercase tracking-wider transition-colors">🔒 Monta tu cohete primero en Taller</button>`)
-                : `<button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Licencia de Lanzamiento AESA tramitada por el CEO y aprobada por Coordinación.', 'error')" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-black text-xs sm:text-sm uppercase tracking-wider cursor-not-allowed">🔒 Vuelos bloqueados (requiere Licencia AESA)</button>`)
+                    : `<button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-amber-500/50 text-amber-300 hover:bg-amber-950/40 font-black text-xs sm:text-sm uppercase tracking-wider transition-colors">🔒 Monta tu cohete primero en Taller</button>`)
+                : `<button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Permiso de Vuelo (AESA) tramitado por el CEO y aprobado por Coordinación.', 'error')" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-black text-xs sm:text-sm uppercase tracking-wider cursor-not-allowed">🔒 Vuelos bloqueados (requiere Permiso de Vuelo AESA)</button>`)
             : `<div class="bg-slate-950 border border-slate-800 px-3 py-2.5 rounded-lg text-xs font-mono text-slate-300">🔒 Solo el Dpto. Técnico puede registrar vuelos.</div>`;
 
         wrapper.innerHTML = `
         <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Banco de Pruebas · Fase ${this.escapeHTML(activeFlightPhase)}</h2>
+                    <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Banco de Vuelos · Fase ${this.escapeHTML(activeFlightPhase)}</h2>
                     <p class="text-xs text-slate-300 font-mono">La eficiencia <strong class="text-mars-cyan">E = Altura / Coste</strong> se calcula automáticamente al guardar.</p>
                 </div>
             </div>
@@ -648,7 +623,7 @@ Object.assign(ui, {
                         : '';
                     const isMenuOpen = this.workshopMenuOpenId === item.itemKey;
                     statusAction = canEditWorkshop
-                        ? `<button type="button" onclick="ui.toggleWorkshopItemMenu('${this.escapeJsArg(item.itemKey)}')" aria-label="Más opciones de ${this.escapeAttr(item.name)}" aria-expanded="${isMenuOpen}" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-800 border ${isMenuOpen ? 'border-mars-cyan text-mars-cyan' : 'border-slate-700 text-slate-200'} hover:border-mars-cyan hover:text-mars-cyan text-sm font-bold rounded transition-colors">⋯</button>`
+                        ? `<button type="button" onclick="ui.toggleWorkshopItemMenu('${this.escapeJsArg(item.itemKey)}')" aria-label="Más opciones de ${this.escapeAttr(item.name)}" aria-expanded="${isMenuOpen}" class="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center bg-slate-800 border ${isMenuOpen ? 'border-mars-cyan text-mars-cyan' : 'border-slate-700 text-slate-200'} hover:border-mars-cyan hover:text-mars-cyan text-xs font-bold rounded transition-colors whitespace-nowrap">⋯ Opciones</button>`
                         : `<span class="text-xs font-mono text-slate-400">Solo Técnico</span>`;
                     item._splitBtnHtml = splitBtn;
                     item._isMenuOpen = isMenuOpen;
@@ -901,7 +876,7 @@ Object.assign(ui, {
                         <p class="text-xs text-slate-300">Marca las piezas de tu cohete o gestiona la Hoja de Taller con Operaciones.</p>
                     </div>
                 </div>
-                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">🧪 Ir a Banco de Pruebas ➔</button>
+                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">🧪 Ir a Banco de Vuelos ➔</button>
             </div>
 
             <div role="tablist" aria-label="Secciones del Taller" class="grid grid-cols-2 gap-2">
@@ -932,7 +907,9 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.workshopFilter='b2b'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors ${wf === 'b2b' ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-mars-yellow/10 border-mars-yellow text-mars-yellow hover:bg-mars-yellow/20'}">🤝 En venta (${b2bCount})</button>
                 </div>` : ''}
 
-                <div id="tech-bom-scroll-list" class="max-h-[480px] overflow-y-auto pr-1">
+                <p class="text-xs text-slate-300 font-sans">Marca ✓ las piezas del cohete · Pulsa <strong>«⋯ Opciones»</strong> para separar o vender sobras.</p>
+
+                <div id="tech-bom-scroll-list" class="sm:max-h-[480px] sm:overflow-y-auto pr-1">
                     ${bomHtml}
                 </div>
 
@@ -1682,7 +1659,7 @@ Object.assign(ui, {
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label for="edit-ft-nahco3" class="text-slate-300 uppercase font-bold block mb-1">NaHCO3 (g)</label>
+                        <label for="edit-ft-nahco3" class="text-slate-300 uppercase font-bold block mb-1">Bicarbonato (g)</label>
                         <input type="number" id="edit-ft-nahco3" inputmode="decimal" min="0.1" step="0.1" value="${naVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                     <div>
@@ -1703,15 +1680,26 @@ Object.assign(ui, {
                         <label for="edit-ft-acid-conc" class="text-slate-300 uppercase font-bold block mb-1">% Ácido</label>
                         <input type="number" id="edit-ft-acid-conc" inputmode="decimal" min="0.5" max="100" step="0.1" value="${Number(f.acidConcPct || 5)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
-                    <div>
-                        <label for="edit-ft-trig-h1" class="text-slate-300 uppercase font-bold block mb-1">Trig h1 (mm)</label>
-                        <input type="number" id="edit-ft-trig-h1" inputmode="numeric" min="1" step="1" value="${f.trigH1Mm ? Number(f.trigH1Mm).toFixed(0) : ''}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-pink/60">
-                    </div>
-                    <div class="col-span-2">
-                        <label for="edit-ft-trig-h2" class="text-slate-300 uppercase font-bold block mb-1">Trig h2 (mm)</label>
-                        <input type="number" id="edit-ft-trig-h2" inputmode="numeric" min="1" step="1" value="${f.trigH2Mm ? Number(f.trigH2Mm).toFixed(0) : ''}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-pink/60">
-                    </div>
                 </div>
+                <details class="bg-slate-950 border border-slate-800 rounded">
+                    <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between text-xs font-mono text-mars-pink-soft hover:text-white select-none">
+                        <span>📐 Mediciones h1 / h2 (opcional)</span>
+                        <span>▼</span>
+                    </summary>
+                    <div class="p-3 pt-1 space-y-2">
+                        <p class="text-[11px] font-sans text-slate-400">Dos mediciones de altura del mismo vuelo en mm, opcional.</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="edit-ft-trig-h1" class="text-slate-300 uppercase font-bold block mb-1">h1 (mm)</label>
+                                <input type="number" id="edit-ft-trig-h1" inputmode="numeric" min="1" step="1" value="${f.trigH1Mm ? Number(f.trigH1Mm).toFixed(0) : ''}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-pink/60">
+                            </div>
+                            <div>
+                                <label for="edit-ft-trig-h2" class="text-slate-300 uppercase font-bold block mb-1">h2 (mm)</label>
+                                <input type="number" id="edit-ft-trig-h2" inputmode="numeric" min="1" step="1" value="${f.trigH2Mm ? Number(f.trigH2Mm).toFixed(0) : ''}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="Opcional" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-pink/60">
+                            </div>
+                        </div>
+                    </div>
+                </details>
             </div>`;
         const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">💾 Guardar Cambios</button>`;
         this.showModal("Editar Ensayo de Vuelo", html, actions);
@@ -2091,6 +2079,9 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) {
             return this.notify("Solo el Departamento Técnico (I+D) puede solicitar material especial.", "warning");
+        }
+        if (!state.user.admin && this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
+            return this.notifyBankruptcyLock();
         }
         const html = `
             <div class="space-y-4 font-mono">

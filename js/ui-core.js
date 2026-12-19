@@ -763,9 +763,22 @@ const ui = {
         return hasTechOrders ? 'tech_workshop' : 'market';
     },
 
+    renderAuxParityPill(co) {
+        if (!state.user || state.user.admin || state.user.isVip) return '';
+        if (state.user.role !== 'AUXILIAR' || !co?.auxRoleDept) return '';
+        const deptLabel = String(co.auxRoleDept).replace(/_/g, ' ');
+        return `<div class="mb-3 bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans">🤝 Operas en paridad con <strong>${this.escapeHTML(deptLabel)}</strong> · Tu voto en Asamblea es propio (6.º socio).</div>`;
+    },
+
     viewEngineering(vp) {
         if (!vp || !state.user) return;
         const co = state.data?.companies?.[state.user.coId];
+        const auxPillEng = this.renderAuxParityPill(co);
+        if (auxPillEng) {
+            const auxDivEng = document.createElement('div');
+            auxDivEng.innerHTML = auxPillEng;
+            vp.appendChild(auxDivEng);
+        }
         const fallbackSub = this.getDefaultEngineeringSubTab(co);
         const activeSub = ['market', 'tech_workshop', 'tech'].includes(this.engineeringSubTab)
             ? this.engineeringSubTab
@@ -795,36 +808,14 @@ const ui = {
                 <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase shrink-0">👇 Añade piezas al carrito abajo</span>`}
             `;
             vp.appendChild(firstBuyBanner);
-
-            try {
-                const seenKey = 'marsket_tech_first_purchase_seen_' + String(co?.id || 'co');
-                if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem(seenKey)) {
-                    sessionStorage.setItem(seenKey, '1');
-                    setTimeout(() => {
-                        const modalEl = document.getElementById('modal-overlay');
-                        if (modalEl && !modalEl.classList.contains('hidden')) return;
-                        this.showModal(
-                            '🛒 Primera Compra Pendiente',
-                            `<div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
-                                <p>Antes de pasar a construir el prototipo o solicitar la <strong>Licencia de Lanzamiento AESA</strong>, tu equipo necesita realizar su <strong>primera compra de materiales</strong>.</p>
-                                <div class="p-3 bg-mars-pink/15 border border-mars-pink/50 rounded text-xs text-slate-200 space-y-1">
-                                    <p><strong>1.</strong> Elige los materiales en el <strong>SUPER-MARSKET</strong> y envía el pedido.</p>
-                                    <p><strong>2.</strong> <strong>Finanzas</strong> lo aprueba y <strong>Operaciones</strong> registra la compra real.</p>
-                                </div>
-                            </div>`,
-                            `<button type="button" onclick="ui.closeModal(); ui.setEngineeringSubTab('market');" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black hover:bg-white font-orbitron font-black text-xs uppercase rounded">🛒 Ir al SUPER-MARSKET ahora ➔</button>`
-                        );
-                    }, 150);
-                }
-            } catch (_e) {}
         }
 
         const curEngPhase = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         const isPhase1Eng = curEngPhase === 'I';
         const subTabs = [
             { id: 'market', labelMobile: '1. 🛒 Tienda', labelDesktop: '1. 🛒 SUPER-MARSKET', badgeId: 'badge-market' },
-            { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller y BOM', badgeId: 'badge-workshop' },
-            { id: 'tech', labelMobile: isPhase1Eng ? '3. 🧪 I+D (F2)' : '3. 🧪 I+D', labelDesktop: isPhase1Eng ? '3. 🧪 Banco I+D (Próximo · Fase II)' : '3. 🧪 Banco I+D', badgeId: null }
+            { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller (Piezas)', badgeId: 'badge-workshop' },
+            { id: 'tech', labelMobile: isPhase1Eng ? '3. 🧪 Vuelos (F2)' : '3. 🧪 Vuelos', labelDesktop: isPhase1Eng ? '3. 🧪 Banco de Vuelos (Próximo · Fase II)' : '3. 🧪 Banco de Vuelos', badgeId: null }
         ];
 
         const bar = document.createElement('div');
@@ -858,6 +849,13 @@ const ui = {
 
     viewOpsHub(vp) {
         if (!vp || !state.user) return;
+        const coOps = state.data?.companies?.[state.user.coId];
+        const auxPillOps = this.renderAuxParityPill(coOps);
+        if (auxPillOps) {
+            const auxDivOps = document.createElement('div');
+            auxDivOps.innerHTML = auxPillOps;
+            vp.appendChild(auxDivOps);
+        }
         const activeSub = ['cart', 'ailog'].includes(this.opsSubTab) ? this.opsSubTab : 'cart';
         this.opsSubTab = activeSub;
 
@@ -899,6 +897,13 @@ const ui = {
 
     viewMarketingHub(vp) {
         if (!vp || !state.user) return;
+        const coMkt = state.data?.companies?.[state.user.coId];
+        const auxPillMkt = this.renderAuxParityPill(coMkt);
+        if (auxPillMkt) {
+            const auxDivMkt = document.createElement('div');
+            auxDivMkt.innerHTML = auxPillMkt;
+            vp.appendChild(auxDivMkt);
+        }
         const activeSub = ['brand', 'campaigns'].includes(this.mktSubTab) ? this.mktSubTab : 'brand';
         this.mktSubTab = activeSub;
 
@@ -939,6 +944,17 @@ const ui = {
     },
 
     navigate(view, opts = null) {
+        const prevView = this.current;
+        const prevSub = this.engineeringSubTab || '';
+        const prevOpsSub = this.opsSubTab || '';
+        const prevMktSub = this.mktSubTab || '';
+        const prevCtrSub = this.contractsSubTab || '';
+        const prevDelivSec = this.roleDeliverablesSection || 'deliverables';
+        const markScrollReset = (nextView, nextSubChanged = false) => {
+            if (prevView !== nextView || nextSubChanged) {
+                this._resetScrollOnNextRender = true;
+            }
+        };
         if (view !== 'news' && !state.user?.isVip) {
             if (this._orbitaReadTimer) {
                 clearTimeout(this._orbitaReadTimer);
@@ -947,15 +963,18 @@ const ui = {
             this.activeFullArticleReader = null;
         }
         if (state.user?.isVip) {
+            markScrollReset('news');
             this.current = 'news';
             this.currentSubView = null;
             this.render();
             return;
         }
         if (!state.user?.admin && view === 'dossier') {
+            const nextSec = (opts && (opts.section || (opts.subTab === 'docs' ? 'deliverables' : (opts.subTab === 'eval' ? 'grades' : null)))) || 'grades';
+            markScrollReset('role_deliverables', nextSec !== prevDelivSec);
             this.current = 'role_deliverables';
             this.currentSubView = null;
-            this.roleDeliverablesSection = (opts && (opts.section || (opts.subTab === 'docs' ? 'deliverables' : (opts.subTab === 'eval' ? 'grades' : null)))) || 'grades';
+            this.roleDeliverablesSection = nextSec;
             this.render();
             return;
         }
@@ -971,8 +990,19 @@ const ui = {
                 this.engineeringSubTab = view;
             }
             if (this.engineeringSubTab === 'market' && opts && opts.marketTab) {
-                this.marketTab = String(opts.marketTab).toUpperCase();
+                const reqMktTab = String(opts.marketTab).toUpperCase();
+                if (reqMktTab === 'B2B') {
+                    this.marketTab = 'B2C';
+                    const hasActiveB2B = (state.data?.b2bMarket || []).some(o => o && (!o.status || o.status === 'EN_VENTA'));
+                    this.catalogCategoryFilter = hasActiveB2B ? '__B2B__' : 'ALL';
+                } else {
+                    this.marketTab = reqMktTab;
+                }
             }
+            if (this.engineeringSubTab === 'tech_workshop' && opts && (opts.workshopTab === 'pieces' || opts.workshopTab === 'hoja')) {
+                this.workshopTab = opts.workshopTab;
+            }
+            markScrollReset('engineering', prevSub !== this.engineeringSubTab);
             this.current = 'engineering';
             this.currentSubView = null;
             this.render();
@@ -980,6 +1010,7 @@ const ui = {
         }
         if (this.isOpsHubRole() && ['cart', 'ailog'].includes(view)) {
             this.opsSubTab = (view === 'cart' && opts?.subTab === 'ailog') ? 'ailog' : (view === 'ailog' ? 'ailog' : 'cart');
+            markScrollReset('cart', prevOpsSub !== this.opsSubTab);
             this.current = 'cart';
             this.currentSubView = null;
             this.render();
@@ -987,14 +1018,44 @@ const ui = {
         }
         if (this.isMarketingHubRole() && ['brand', 'campaigns'].includes(view)) {
             this.mktSubTab = (view === 'brand' && opts?.subTab === 'campaigns') ? 'campaigns' : (view === 'campaigns' ? 'campaigns' : 'brand');
+            markScrollReset('brand', prevMktSub !== this.mktSubTab);
             this.current = 'brand';
             this.currentSubView = null;
             this.render();
             return;
         }
-        if (view === 'role_deliverables' && opts && opts.section) {
-            this.roleDeliverablesSection = opts.section;
+        if (view === 'tech_workshop' && opts && (opts.workshopTab === 'pieces' || opts.workshopTab === 'hoja')) {
+            this.workshopTab = opts.workshopTab;
         }
+        if (view === 'market' && opts && opts.marketTab) {
+            const reqMktTab = String(opts.marketTab).toUpperCase();
+            if (reqMktTab === 'B2B') {
+                this.marketTab = 'B2C';
+                const hasActiveB2B = (state.data?.b2bMarket || []).some(o => o && (!o.status || o.status === 'EN_VENTA'));
+                this.catalogCategoryFilter = hasActiveB2B ? '__B2B__' : 'ALL';
+            } else {
+                this.marketTab = reqMktTab;
+            }
+        }
+        if (view === 'contracts') {
+            if (opts && opts.subTab) {
+                this.contractsSubTab = opts.subTab;
+            } else if (this.contractsSubTab === 'league') {
+                this.contractsSubTab = 'contracts';
+            }
+        }
+        if (view === 'role_deliverables') {
+            if (opts && opts.section) {
+                this.roleDeliverablesSection = opts.section;
+            } else if (this.current !== 'role_deliverables') {
+                this.roleDeliverablesSection = 'deliverables';
+            }
+        }
+        markScrollReset(
+            view,
+            (view === 'contracts' && prevCtrSub !== this.contractsSubTab)
+            || (view === 'role_deliverables' && prevDelivSec !== this.roleDeliverablesSection)
+        );
         this.current = view;
         this.currentSubView = null;
         this.render();
@@ -3338,7 +3399,7 @@ const ui = {
             FINANZAS: 'Finanzas y Economía',
             MARKETING: 'Marketing y Marca',
             OPERACIONES_IA: 'Operaciones e IA',
-            AUXILIAR: 'Auxiliar de Flota'
+            AUXILIAR: 'Socio Auxiliar'
         };
         const rawImgSrc = ann.imageUrl ? (this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(ann.imageUrl) : ann.imageUrl) : '';
         const imgSrc = /^(\/api\/media\/[a-f0-9]{16,40}\.(?:webp|jpg|jpeg|png|gif)|https:\/\/\S+|data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+)$/i.test(String(rawImgSrc || '').trim())
@@ -3591,86 +3652,6 @@ const ui = {
 
     modalChangelog() {
         if (state.user && state.user.isVip) return;
-        if (state.user && !state.user.admin) {
-            const co = state.data?.companies?.[state.user.coId] || null;
-            const rawEff = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : state.user.role;
-            let initialRole = defaultRole || rawEff || 'CEO';
-            if (initialRole === 'OPERACIONES') initialRole = 'OPERACIONES_IA';
-            if (initialRole === 'SECRETARIO' || initialRole === 'DOCENTE') initialRole = 'CEO';
-            if (state.user.role === 'AUXILIAR' && (!co || !co.auxRoleDept) && !defaultRole) initialRole = 'AUXILIAR';
-
-            const sheet = this.getStudentCheatSheetData(initialRole, co);
-            const otherRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].filter(rk => rk !== initialRole);
-
-            const delivsHtml = sheet.phaseDeliverables.length > 0
-                ? `<div class="space-y-1.5">${sheet.phaseDeliverables.map(d => `
-                    <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 text-xs">
-                        <div class="min-w-0">
-                            <div class="font-bold text-white truncate">${this.escapeHTML(d.name)}</div>
-                            <div class="text-[11px] text-slate-400">${this.escapeHTML(d.subject)} · Fase ${this.escapeHTML(d.phase)}</div>
-                        </div>
-                        <span class="font-mono text-[11px] text-mars-yellow shrink-0">${this.escapeHTML(d.deadline)}</span>
-                    </div>`).join('')}</div>`
-                : `<p class="text-xs text-slate-400 italic">En esta fase no tienes entregables propios; coordínate con tu equipo.</p>`;
-
-            const othersHtml = otherRoles.map(rk => {
-                const os = this.getStudentCheatSheetData(rk, co);
-                return `
-                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 space-y-1">
-                    <div class="font-bold text-xs text-mars-cyan">${this.escapeHTML(os.title)}</div>
-                    <p class="text-[11px] text-slate-300">${this.escapeHTML(os.mission)}</p>
-                </div>`;
-            }).join('');
-
-            const studentHtml = `
-            <div class="space-y-4 font-sans text-xs text-slate-200 leading-relaxed">
-                <div class="bg-mars-cyan/10 border border-mars-cyan/50 rounded-xl p-3.5 space-y-1.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-sm font-extrabold text-white">${this.escapeHTML(sheet.title)}</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-mars-cyan/40 text-mars-cyan font-mono text-[11px]">${this.escapeHTML(sheet.phaseName)}</span>
-                    </div>
-                    <p class="text-slate-200">${this.escapeHTML(sheet.mission)}</p>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus flujos clave paso a paso</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        ${sheet.flows.map(f => `
-                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
-                            <div class="font-bold text-white">${this.escapeHTML(f.title)}</div>
-                            <p class="text-[11px] text-slate-300">${this.escapeHTML(f.text)}</p>
-                        </div>`).join('')}
-                    </div>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus entregas hasta esta fase</div>
-                    ${delivsHtml}
-                </div>
-
-                <div class="bg-amber-950/35 border border-amber-500/40 rounded-lg p-2.5 text-[11px] text-amber-100">
-                    🔐 <strong>Permisos Google Drive:</strong> comparte siempre como <strong>«Fomento centros de enseñanza (Lector)»</strong> y sin nombres reales de alumnos.
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.printStudentRoleCheatSheetPDF()" class="min-h-[44px] flex-1 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-extrabold text-xs uppercase transition-colors">
-                        📄 Descargar Chuleta en PDF A4
-                    </button>
-                </div>
-
-                <details class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
-                    <summary class="min-h-[44px] cursor-pointer flex items-center justify-between font-bold text-slate-300 select-none">
-                        <span>Ver chuleta de otros puestos (${otherRoles.length})</span>
-                        <span class="text-mars-cyan">▾</span>
-                    </summary>
-                    <div class="mt-2.5 space-y-2 border-t border-slate-800 pt-2.5">
-                        ${othersHtml}
-                    </div>
-                </details>
-            </div>`;
-            this.showModal("📋 Mi Chuleta y Guía Rápida", studentHtml, "");
-            return;
-        }
         const logs = typeof APP_CHANGELOG !== 'undefined' ? APP_CHANGELOG : [];
         const activeAnn = this.getActivePhaseAnnouncementForUser ? this.getActivePhaseAnnouncementForUser() : null;
         let html = `<div class="space-y-4 font-mono text-xs">`;
@@ -4070,86 +4051,6 @@ const ui = {
 
     handleHudSuggClick() {
         if (state.user && state.user.isVip) return;
-        if (state.user && !state.user.admin) {
-            const co = state.data?.companies?.[state.user.coId] || null;
-            const rawEff = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : state.user.role;
-            let initialRole = defaultRole || rawEff || 'CEO';
-            if (initialRole === 'OPERACIONES') initialRole = 'OPERACIONES_IA';
-            if (initialRole === 'SECRETARIO' || initialRole === 'DOCENTE') initialRole = 'CEO';
-            if (state.user.role === 'AUXILIAR' && (!co || !co.auxRoleDept) && !defaultRole) initialRole = 'AUXILIAR';
-
-            const sheet = this.getStudentCheatSheetData(initialRole, co);
-            const otherRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'].filter(rk => rk !== initialRole);
-
-            const delivsHtml = sheet.phaseDeliverables.length > 0
-                ? `<div class="space-y-1.5">${sheet.phaseDeliverables.map(d => `
-                    <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 text-xs">
-                        <div class="min-w-0">
-                            <div class="font-bold text-white truncate">${this.escapeHTML(d.name)}</div>
-                            <div class="text-[11px] text-slate-400">${this.escapeHTML(d.subject)} · Fase ${this.escapeHTML(d.phase)}</div>
-                        </div>
-                        <span class="font-mono text-[11px] text-mars-yellow shrink-0">${this.escapeHTML(d.deadline)}</span>
-                    </div>`).join('')}</div>`
-                : `<p class="text-xs text-slate-400 italic">En esta fase no tienes entregables propios; coordínate con tu equipo.</p>`;
-
-            const othersHtml = otherRoles.map(rk => {
-                const os = this.getStudentCheatSheetData(rk, co);
-                return `
-                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 space-y-1">
-                    <div class="font-bold text-xs text-mars-cyan">${this.escapeHTML(os.title)}</div>
-                    <p class="text-[11px] text-slate-300">${this.escapeHTML(os.mission)}</p>
-                </div>`;
-            }).join('');
-
-            const studentHtml = `
-            <div class="space-y-4 font-sans text-xs text-slate-200 leading-relaxed">
-                <div class="bg-mars-cyan/10 border border-mars-cyan/50 rounded-xl p-3.5 space-y-1.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-sm font-extrabold text-white">${this.escapeHTML(sheet.title)}</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-mars-cyan/40 text-mars-cyan font-mono text-[11px]">${this.escapeHTML(sheet.phaseName)}</span>
-                    </div>
-                    <p class="text-slate-200">${this.escapeHTML(sheet.mission)}</p>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus flujos clave paso a paso</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        ${sheet.flows.map(f => `
-                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
-                            <div class="font-bold text-white">${this.escapeHTML(f.title)}</div>
-                            <p class="text-[11px] text-slate-300">${this.escapeHTML(f.text)}</p>
-                        </div>`).join('')}
-                    </div>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="font-bold text-mars-cyan uppercase tracking-wider text-[11px]">Tus entregas hasta esta fase</div>
-                    ${delivsHtml}
-                </div>
-
-                <div class="bg-amber-950/35 border border-amber-500/40 rounded-lg p-2.5 text-[11px] text-amber-100">
-                    🔐 <strong>Permisos Google Drive:</strong> comparte siempre como <strong>«Fomento centros de enseñanza (Lector)»</strong> y sin nombres reales de alumnos.
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.printStudentRoleCheatSheetPDF()" class="min-h-[44px] flex-1 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-extrabold text-xs uppercase transition-colors">
-                        📄 Descargar Chuleta en PDF A4
-                    </button>
-                </div>
-
-                <details class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
-                    <summary class="min-h-[44px] cursor-pointer flex items-center justify-between font-bold text-slate-300 select-none">
-                        <span>Ver chuleta de otros puestos (${otherRoles.length})</span>
-                        <span class="text-mars-cyan">▾</span>
-                    </summary>
-                    <div class="mt-2.5 space-y-2 border-t border-slate-800 pt-2.5">
-                        ${othersHtml}
-                    </div>
-                </details>
-            </div>`;
-            this.showModal("📋 Mi Chuleta y Guía Rápida", studentHtml, "");
-            return;
-        }
         if (state.user && state.user.admin && state.user.role && String(state.user.role).startsWith('COORD')) {
             this.current = 'admin';
             this.adminMode = 'coord';
@@ -4304,8 +4205,8 @@ const ui = {
                 directActionLabel = `⚡ Visar (${sum.totalVisados}) ➔`;
                 tip = 'Tienes envíos del equipo esperando tu visto bueno en la Bandeja Ejecutiva.';
             } else if (sum.aesaUnlockedPending) {
-                missionLabel = 'Licencia AESA desbloqueada';
-                missionValue = '🚀 Solicita la Licencia de Vuelo AESA';
+                missionLabel = 'Permiso de Vuelo (AESA) desbloqueado';
+                missionValue = '🚀 Solicita el Permiso de Vuelo (AESA)';
                 directActionView = 'resolutions';
                 directActionLabel = '⚡ Tramitar AESA ➔';
                 tip = 'Asegura con Finanzas que tenéis > 50 €v de saldo libre antes de tramitar la tasa.';
@@ -4420,7 +4321,7 @@ const ui = {
                     missionValue = waitingFinOrders
                         ? '⏳ Turno de Finanzas en tu orden · Prepara pruebas en Banco I+D'
                         : (waitingOpsOrders || waitingOpsHoja
-                            ? '⏳ Turno de Operaciones en Taller · Revisa el BOM o Banco I+D'
+                            ? '⏳ Turno de Operaciones en Taller · Revisa la lista de piezas (BOM) o Banco de Vuelos'
                             : '⏳ Turno del CEO en entregable I+D · Adelanta pruebas');
                     directActionView = (waitingFinOrders || waitingOpsOrders) ? 'orders' : 'tech_workshop';
                     directActionLabel = '⚡ Ver Estado ➔';
@@ -4513,7 +4414,7 @@ const ui = {
                 dlBadge = null;
                 if (pendingB2BSales > 0) {
                     missionLabel = 'Números Rojos · Recuperar caja';
-                    missionValue = `💰 Aprueba la venta B2B pendiente para recuperar liquidez`;
+                    missionValue = `💰 Aprueba la venta de 2.ª mano (B2B) pendiente para recuperar liquidez`;
                     directActionView = 'finance';
                     directActionLabel = '⚡ Ver Finanzas ➔';
                 } else {
@@ -4587,7 +4488,7 @@ const ui = {
                 missionValue = '🎨 Envía el Eslogan y Escudo al CEO';
                 directActionView = 'brand';
                 directActionLabel = '⚡ Ir a Marketing ➔';
-                tip = 'Aprobar Logo y Eslogan suma hasta 2 puntos extra en el bloque Marca del IGE.';
+                tip = 'Aprobar Logo y Eslogan suma hasta 2 puntos extra en la puntuación de tu Carta (IGE).';
             } else if (nextPending) {
                 missionLabel = `Entregable Marketing (${nextPending.subject || 'LYE'})`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
@@ -4672,10 +4573,19 @@ const ui = {
     renderNextStepCompass(co) {
         if (!co || !state.user || state.user.admin || state.user.isVip) return '';
         const step = this.getStudentNextStep(co);
-        const alreadyThere = (this.current === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab))
+        const alreadyThere = (this.current === step.directActionView
+                && (!step.marketTab || this.marketTab === step.marketTab)
+                && (step.directActionView !== 'contracts' || this.contractsSubTab !== 'league')
+                && (step.directActionView !== 'role_deliverables' || (this.roleDeliverablesSection || 'deliverables') === 'deliverables'))
             || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab))
             || (this.current === 'cart' && this.isOpsHubRole(co) && (this.opsSubTab || 'cart') === step.directActionView)
             || (this.current === 'brand' && this.isMarketingHubRole(co) && (this.mktSubTab || 'brand') === step.directActionView);
+        const navOptsParts = [];
+        if (step.marketTab) navOptsParts.push(`marketTab: '${this.escapeJsArg(step.marketTab)}'`);
+        if (step.directActionView === 'contracts') navOptsParts.push(`subTab: 'contracts'`);
+        if (step.directActionView === 'role_deliverables') navOptsParts.push(`section: 'deliverables'`);
+        const navOptsArg = navOptsParts.length > 0 ? `, { ${navOptsParts.join(', ')} }` : '';
+        const anchorScrollJs = step.anchorId ? ` setTimeout(() => document.getElementById('${this.escapeJsArg(step.anchorId)}')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);` : '';
         return `
         <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans">
@@ -4688,7 +4598,7 @@ const ui = {
             </div>
             ${alreadyThere
                 ? `<button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors">↓ Ir a la tarea</button>`
-                : `<button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.navigate('${step.directActionView}'${step.marketTab ? `, { marketTab: '${this.escapeJsArg(step.marketTab)}' }` : ''});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
+                : `<button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});${anchorScrollJs}" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>`
             }
         </div>`;
     },
@@ -5030,8 +4940,8 @@ const ui = {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal(); ui.navigate('contracts')" class="min-h-[44px] bg-mars-green text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🤝 Ir a Contratos</button>
-            ${effRole === 'TECNICO' ? `<button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop')" class="min-h-[44px] bg-mars-yellow text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🔧 Vender Excedentes B2B</button>` : ''}
+            <button type="button" onclick="ui.closeModal(); ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] bg-mars-green text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🤝 Ir a Contratos</button>
+            ${effRole === 'TECNICO' ? `<button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] bg-mars-yellow text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🔧 Vender Excedentes B2B</button>` : ''}
         `;
         return this.showModal('🚨 Cuenta en Números Rojos', html, actions);
     },
@@ -5050,8 +4960,8 @@ const ui = {
                     <span class="text-xs text-slate-100 font-sans">Gastos bloqueados hasta recuperar saldo &gt; 0 €v.</span>
                 </div>
                 <div class="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
-                    <button type="button" onclick="ui.navigate('contracts')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🤝 Ir a Contratos</button>
-                    ${showTechSellBtn ? `<button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-yellow text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🔧 Vender B2B</button>` : ''}
+                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🤝 Ir a Contratos</button>
+                    ${showTechSellBtn ? `<button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-yellow text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🔧 Vender B2B</button>` : ''}
                 </div>
             </div>
             <details class="mt-1.5 text-xs text-amber-200 font-sans">
@@ -5351,7 +5261,7 @@ const ui = {
                     <button type="button" ${canOpenCardChip ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" title="Ver Mi Carta y Medallas"` : `onclick="ui.navigate('home')" title="Ir a Inicio"`} class="min-h-[44px] px-2 py-1 rounded bg-slate-900/90 border border-slate-700 hover:border-mars-cyan flex items-center gap-2 min-w-0 transition-colors">
                         <img src="${chipLogoSrc}" alt="Escudo ${this.escapeAttr(co.name || '')}" width="28" height="28" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 rounded object-cover border border-mars-cyan/50 shrink-0 bg-black">
                         <span class="min-w-0 text-left">
-                            <span class="block text-xs font-orbitron font-black text-white uppercase truncate max-w-[120px] sm:max-w-[200px]">${this.escapeHTML(co.name || co.id)}</span>
+                            <span class="block text-xs font-orbitron font-black text-white uppercase truncate max-w-[96px] sm:max-w-[200px]">${this.escapeHTML(co.name || co.id)}</span>
                             <span class="block text-[10px] font-mono text-mars-cyan truncate">${this.escapeHTML(roleChipLabel)} · FASE ${this.escapeHTML(phMetaChip.phaseInfo.key)}</span>
                         </span>
                     </button>
@@ -5443,6 +5353,8 @@ const ui = {
             const isItemActive = btn.getAttribute('data-student-more-tab') === this.current;
             btn.classList.toggle('bg-mars-cyan', isItemActive);
             btn.classList.toggle('text-black', isItemActive);
+            btn.classList.toggle('text-slate-200', !isItemActive);
+            btn.classList.toggle('hover:text-white', !isItemActive);
         });
 
         const activeTabEl = document.querySelector(`.nav-tab[data-tab-id="${isLeagueTabActive ? 'league' : this.current}"]`);
@@ -5478,12 +5390,18 @@ const ui = {
         const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
         const zoomMap = { normal: '100%', large: '110%', xlarge: '120%' };
         const zoomVal = (typeof localStorage !== 'undefined' && zoomMap[localStorage.getItem('marsket_text_zoom')]) || '100%';
-        const cloudTxt = state.isSyncing ? '☁️ Guardando...' : (state._hasUnsyncedChanges ? '⚠️ Sin subir' : (state.isCloudOnline ? '☁️ Guardado' : '☁️ Sin red'));
+        const cloudTxt = state.isSyncing ? '☁️ Guardando...' : (state._hasUnsyncedChanges ? '⚠️ Sin subir (Reintentar)' : (state.isCloudOnline ? '☁️ Guardado' : '☁️ Sin red (Reintentar)'));
         const cloudCls = state._hasUnsyncedChanges ? 'text-amber-300' : (state.isCloudOnline ? 'text-mars-green' : 'text-mars-yellow');
+        const gearOfflineDot = document.getElementById('hud-gear-offline-dot');
+        if (gearOfflineDot) gearOfflineDot.classList.toggle('hidden', !state._hasUnsyncedChanges && Boolean(state.isCloudOnline));
+        const needsRetryCloud = (!state.isSyncing) && (Boolean(state._hasUnsyncedChanges) || !state.isCloudOnline);
+        const cloudStatusHtml = needsRetryCloud
+            ? `<button type="button" onclick="if(typeof state!=='undefined' && typeof state.pushToCloud==='function'){ state.pushToCloud(false); } ui.syncStudentGearPopover();" class="min-h-[44px] px-2 -ml-1 rounded hover:bg-slate-800 ${cloudCls} font-bold text-left">${cloudTxt}</button>`
+            : `<span class="${cloudCls} font-bold">${cloudTxt}</span>`;
         pop.innerHTML = `
-            <div class="px-2.5 py-1.5 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono">
-                <span class="${cloudCls} font-bold">${cloudTxt}</span>
-                <span class="text-slate-400">${this.escapeHTML(ver)}</span>
+            <div class="px-2.5 py-1.5 border-b border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
+                ${cloudStatusHtml}
+                <span class="text-slate-400 shrink-0">${this.escapeHTML(ver)}</span>
             </div>
             <button type="button" role="menuitem" onclick="ui.toggleFocusMode(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
                 <span>🌙 Modo Calma</span>
@@ -5813,10 +5731,20 @@ const ui = {
                 try { restoredEl.focus({ preventScroll: true }); } catch (e) {}
             }
         }
+        const resetScrollNow = Boolean(this._resetScrollOnNextRender);
+        this._resetScrollOnNextRender = false;
         if (typeof window !== 'undefined') {
             requestAnimationFrame(() => {
                 if (prevHeight > 0) {
                     vp.style.minHeight = '';
+                }
+                if (resetScrollNow) {
+                    try {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                    } catch (e) {
+                        try { window.scrollTo(0, 0); } catch (_e) {}
+                    }
+                    return;
                 }
                 if (savedInnerScrolls.length > 0) {
                     try {
@@ -5855,6 +5783,8 @@ const ui = {
         const activeSubj = this.cronogramaFilter || 'ALL';
         let filteredDefs = activeSubj === 'ALL' ? visibleDefs : visibleDefs.filter(d => d.subject === activeSubj);
         const deadlinesData = (state.data.config && state.data.config.deadlines) ? state.data.config.deadlines : {};
+        const schedData = (state.data.config && state.data.config.deliverableSchedule) ? state.data.config.deliverableSchedule : {};
+        const getEffDeadline = (d) => (schedData[d.key] && schedData[d.key].deadline) || deadlinesData[d.key] || d.defaultDate;
 
         const showAll = !!this.dossierShowAll;
         const now = Date.now();
@@ -5862,7 +5792,7 @@ const ui = {
 
         if (!showAll) {
             const reactiveDefs = filteredDefs.filter(d => {
-                const dateStr = deadlinesData[d.key] || d.defaultDate;
+                const dateStr = getEffDeadline(d);
                 const dTime = new Date(dateStr).getTime();
                 if (!isNaN(dTime) && dTime <= fifteenDaysAhead) return true;
                 const item = co?.deliverables?.[d.key];
@@ -5880,8 +5810,8 @@ const ui = {
             const pA = phaseOrder[this.getDeliverablePhase ? this.getDeliverablePhase(a.key) : (a.phase || 'I')] || 99;
             const pB = phaseOrder[this.getDeliverablePhase ? this.getDeliverablePhase(b.key) : (b.phase || 'I')] || 99;
             if (pA !== pB) return pA - pB;
-            const dateA = new Date(deadlinesData[a.key] || a.defaultDate).getTime() || 0;
-            const dateB = new Date(deadlinesData[b.key] || b.defaultDate).getTime() || 0;
+            const dateA = new Date(getEffDeadline(a)).getTime() || 0;
+            const dateB = new Date(getEffDeadline(b)).getTime() || 0;
             return dateA - dateB;
         });
 
@@ -5911,7 +5841,7 @@ const ui = {
         const deadlineCardsHtml = filteredDefs.length === 0
             ? `<div class="col-span-full p-6 bg-slate-900/40 border border-slate-800 text-center rounded"><p class="text-xs font-mono text-slate-400 uppercase">🔒 No hay entregables activos en esta fase. Se habilitarán según el cronograma oficial.</p></div>`
             : filteredDefs.map(d => {
-            const dateStr = deadlinesData[d.key] || d.defaultDate;
+            const dateStr = getEffDeadline(d);
             const item = co?.deliverables?.[d.key];
             const isDeliveredToTeacher = item && (item.status === 'DELIVERED_TO_TEACHER' || item.status === 'DOCENTE_REVIEW_DELIVERABLE' || item.status === 'REVIEWED' || item.status === 'ACCEPTED');
             const isPendingCeo = item && item.status === 'SUBMITTED_TO_CEO';
@@ -5991,12 +5921,6 @@ const ui = {
                 <div>
                     <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black">Cronograma Maestro Curricular</h3>
                     <p class="text-xs text-slate-300 uppercase mt-1">Hoja de ruta estratégica de entregables curriculares y plazos de entrega.</p>
-                </div>
-                <div class="flex flex-wrap gap-2 w-full sm:w-auto">
-                    <button type="button" onclick="ui.toggleDossierShowAll()" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase tracking-wider border transition-all ${showAll ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-slate-900 text-mars-cyan border-mars-cyan hover:bg-mars-cyan hover:text-black'}">
-                        ${showAll ? '🎯 ENFOCAR PRÓXIMOS 15 DÍAS' : `🌐 VER LAS 5 FASES (${visibleDefs.length})`}
-                    </button>
-                    ${(state.user && this.getEffectiveRole() === 'CEO' && state.user.role !== 'AUXILIAR') ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase tracking-wider hover:bg-mars-cyan hover:text-black transition-all shrink-0 w-full sm:w-auto">Gestionar Rol Observador</button>` : ''}
                 </div>
             </div>
 
@@ -7007,8 +6931,7 @@ const ui = {
         if (!leagueOn) {
             return this.notify("La Clasificación de la Liga Aeroespacial aún no está activa.", "info");
         }
-        this.contractsSubTab = 'league';
-        this.navigate('contracts');
+        this.navigate('contracts', { subTab: 'league' });
     },
 
     openCompanyCardModal(cid, allowBack = false, startFlipped = false) {
@@ -7468,15 +7391,17 @@ const ui = {
         if (typeof this.closeStudentNavMore === 'function') this.closeStudentNavMore();
 
         const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
-        const validRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA'];
+        const validRoles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
         const co = (!state.user.admin && state.user.coId) ? state.data?.companies?.[state.user.coId] : null;
 
         let rolesToPrint = [];
         if (isCoord) {
             const req = String(roleOrAll || 'ALL').toUpperCase();
-            rolesToPrint = req === 'ALL' ? validRoles : (validRoles.includes(req) ? [req] : validRoles);
+            rolesToPrint = req === 'ALL' ? ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA'] : (validRoles.includes(req) ? [req] : ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA']);
         } else if (state.user.admin) {
             return this.notify('Solo Coordinación puede imprimir el pack de chuletas de alumnos.', 'info');
+        } else if (state.user.role === 'AUXILIAR' && (!co || !co.auxRoleDept)) {
+            rolesToPrint = ['AUXILIAR'];
         } else {
             const rawEff = (typeof this.getEffectiveRole === 'function' && co) ? this.getEffectiveRole(co) : state.user.role;
             const normEff = (rawEff === 'OPERACIONES') ? 'OPERACIONES_IA' : String(rawEff || 'CEO').toUpperCase();
@@ -7534,7 +7459,7 @@ const ui = {
                 title: '🎨 Marketing e Identidad',
                 mission: 'Creas la marca (nombre, logo, eslogan), diseñas las campañas publicitarias, el Business Model y el Dossier para inversores.',
                 flows: [
-                    { title: 'Identidad (Fase I)', text: 'Subes logo y eslogan → los aprueba el CEO → aparecen en vuestra Carta Oficial y en Órbita.' },
+                    { title: 'Identidad (Fases I–IV)', text: 'Subes logo y eslogan → los aprueba el CEO → aparecen en vuestra Carta Oficial y en Órbita.' },
                     { title: 'Campañas (Fases II–IV)', text: 'Contratas campaña → paga Finanzas → subes acciones con Drive → visa CEO → aprueba LEN/LYE.' },
                     { title: 'Patrocinios', text: 'Registras el patrocinador con justificante → Coordinación valida y entra el dinero (€v).' },
                     { title: 'Entregables', text: 'Subes tus documentos comerciales desde 📤 Entregables para visado del CEO.' }
@@ -7548,6 +7473,16 @@ const ui = {
                     { title: 'Hoja de Taller', text: 'Recibes la hoja del Técnico, documentas el montaje real y se la devuelves.' },
                     { title: 'Bitácora IA', text: 'Registras cada uso de IA del equipo (con enlace Drive) para validación de LYE.' },
                     { title: 'Goniómetro y Entregables', text: 'Coordinas mediciones con Técnico (Fase II) y envías tus entregables al CEO.' }
+                ]
+            },
+            AUXILIAR: {
+                title: '🤝 Socio Auxiliar (Apoyo General / 6.º Socio)',
+                mission: 'Apoyas al equipo auditando permisos de Google Drive, cubriendo al departamento que te vincule el CEO y votando con voz propia en Asamblea.',
+                flows: [
+                    { title: 'Auditoría Drive', text: 'En 📤 Entregables compruebas que todos los enlaces del equipo abren con «Fomento centros de enseñanza (Lector)».' },
+                    { title: 'Vinculación a departamento', text: 'Cuando el CEO solicite tu vinculación y Coordinación la apruebe, operarás en paridad con ese puesto.' },
+                    { title: 'Voto independiente', text: 'En ⋯ Más → Trámites y Asamblea votas como 6.º socio propio (separado del departamento).' },
+                    { title: 'Buzón confidencial', text: 'Si algún bloque está parado por ausencia prolongada, puedes avisar confidencialmente al profesorado.' }
                 ]
             }
         };
@@ -7625,7 +7560,7 @@ const ui = {
                 <section class="cheat-box cheat-steps">
                     <h2>4. Tu rutina de 3 pasos en clase</h2>
                     <ol>
-                        <li><strong>Mira arriba «🧭 Tu Siguiente Paso»:</strong> te indica el entregable o tarea más urgente de esta fase.</li>
+                        <li><strong>Mira «🎯 Hoy te toca» en 🏠 Inicio:</strong> te indica el entregable o tarea más urgente de esta fase.</li>
                         <li><strong>Abre «📤 Entregables»:</strong> haz una copia de la plantilla oficial, trabájala en Google Drive y envíala con permiso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
                         <li><strong>Usa «🚀 Mi Startup y Contratos»</strong> para seguir tus retos/medallas, y <strong>«⋯ Más»</strong> para leer <em>Órbita.</em> o votar en Asamblea.</li>
                     </ol>

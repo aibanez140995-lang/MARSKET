@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.45) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.46) ---
 
-const APP_VERSION = "2.1.45";
+const APP_VERSION = "2.1.46";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -458,7 +458,7 @@ const OFFICIAL_DOC_TEMPLATES = Object.freeze({
     DOC_12_ACCION_MKT: {
         id: 'DOC_12_ACCION_MKT',
         title: 'FICHA TÉCNICA Y CONTROL DE ACCIÓN PUBLICITARIA',
-        flow: 'Marketing ➔ CEO ➔ Docente de Liderazgo y Coordinación',
+        flow: 'Marketing ➔ CEO ➔ Lengua (LEN) o Liderazgo (LYE)',
         copyUrl: 'https://docs.google.com/document/d/18ApF6IytTExv4wGGkID1W2w0W_iXAAgw5UxuLB41Mkc/copy'
     },
     DOC_13_SOLICITUD_ID: {
@@ -1755,8 +1755,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.45
+// Changelog Oficial de Producción v2.1.46
 const APP_CHANGELOG = [
+    {
+      version: "2.1.46",
+      date: "2026-12-19",
+      title: "Puesta a punto integral de todas las pestañas de alumno",
+      highlights: [
+        { type: "ERRORES CORREGIDOS", text: "Corregidos los fallos al abrir «Novedades» y «Sugerir mejora» desde el menú ⚙️, el error al consultar compras de 2.ª mano denegadas en Órdenes, y los avisos de fichas de IA anuladas para que abran directamente la Bitácora IA." },
+        { type: "INICIO Y NAVEGACIÓN", text: "En Inicio ya se muestran bien las piezas del cohete en Taller, la nota media real, el estado exacto del Permiso de Vuelo (AESA) y las ventas de 2.ª mano pendientes de Finanzas. Al cambiar de pestaña siempre se vuelve arriba y se abre la subpestaña correcta (sin quedarse atrapado en Liga o Notas)." },
+        { type: "ROL AUXILIAR Y FECHAS", text: "Si el 6.º socio (Auxiliar) tiene PIN pero aún no tiene departamento, el CEO ya puede solicitar su vinculación. El Auxiliar descarga ahora su propia chuleta en PDF, ve su franja de apoyo en Ingeniería, Operaciones y Marketing, y en Fechas se muestran siempre los plazos actualizados." },
+        { type: "MÓVIL Y LENGUAJE CLARO", text: "Más espacio en móvil en la Tienda, los filtros de Finanzas y la recepción de Taller; contadores en las pestañas de Órdenes; 3 botones claros en Marketing (Eslogan y Escudo, Solo Eslogan o Solo Escudo); y textos más sencillos en toda la app sin jerga innecesaria." }
+      ]
+    },
     {
       version: "2.1.45",
       date: "2026-12-19",

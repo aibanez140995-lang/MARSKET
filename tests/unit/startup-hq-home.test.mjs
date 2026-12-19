@@ -175,8 +175,12 @@ test('Marketing elimina #company-logo-drive, ofrece botones SLOGAN/LOGO y sincro
     const vp = makeEl('vp');
     context.ui.viewBrand(vp);
     assert.ok(!vp.innerHTML.includes('id="company-logo-drive"'), 'No debe existir hueco para enlace de logo');
-    assert.ok(vp.innerHTML.includes('Quiero cambiar el Eslogan'));
-    assert.ok(vp.innerHTML.includes('Quiero cambiar el Escudo / Logo'));
+    assert.ok(vp.innerHTML.includes('data-change-type="AMBOS"'));
+    assert.ok(vp.innerHTML.includes('data-change-type="SLOGAN"'));
+    assert.ok(vp.innerHTML.includes('data-change-type="LOGO"'));
+    assert.ok(vp.innerHTML.includes('Eslogan y Escudo'));
+    assert.ok(vp.innerHTML.includes('Solo Eslogan'));
+    assert.ok(vp.innerHTML.includes('Solo Escudo'));
 
     context.ui.modalSubmitRoleDeliverable('brandIdentity_dec');
     assert.equal(modals.length, 1);
