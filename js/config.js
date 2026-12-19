@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.44) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.45) ---
 
-const APP_VERSION = "2.1.44";
+const APP_VERSION = "2.1.45";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,16 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.44
+// Changelog Oficial de Producción v2.1.45
 const APP_CHANGELOG = [
+    {
+      version: "2.1.45",
+      date: "2026-12-19",
+      title: "Ajuste visual de la Carta Oficial en pantallas compactas",
+      highlights: [
+        { type: "CARTA OFICIAL", text: "Corregida la alineación del hexágono del IGE, la etiqueta de nivel («IGE · ACERO» y superiores) y los marcadores de Eficiencia E y Altura Récord para que no se partan en dos líneas ni se desplacen hacia arriba en portátiles, móviles o al usar el zoom de texto." }
+      ]
+    },
     {
       version: "2.1.44",
       date: "2026-12-18",

@@ -6869,11 +6869,11 @@ const ui = {
                     : { color: '#00f0ff' };
                 return `
                 <div style="display:flex;align-items:center;gap:1.6cqw;width:100%;height:18%;">
-                    <span style="width:8.5cqw;font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
+                    <span style="width:8.5cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);line-height:1;font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
                     <div style="flex:1;height:1.9cqw;min-height:4px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
                         <div style="width:${val}%;height:100%;background:${bMeta.color};border-radius:999px;"></div>
                     </div>
-                    <span style="width:5.8cqw;font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;color:${bMeta.color};text-align:right;font-variant-numeric:tabular-nums;">${val}</span>
+                    <span style="width:5.8cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);line-height:1;font-weight:900;color:${bMeta.color};text-align:right;font-variant-numeric:tabular-nums;">${val}</span>
                 </div>`;
             }).join('');
 
@@ -6888,7 +6888,7 @@ const ui = {
                     : (sloganLen <= 68 ? 'clamp(5.5px,1.9cqw,8px)' : 'clamp(5px,1.65cqw,7px)'));
 
             return `
-            <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
+            <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;line-height:1.1;letter-spacing:normal;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
                 <img src="${this.escapeAttr(bgImg)}" alt="Carta ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
                 <div style="position:absolute;top:10.1%;left:19%;right:19%;height:4.3%;display:flex;align-items:center;justify-content:center;text-align:center;">
                     <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.2cqw,13px);letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
@@ -6896,28 +6896,28 @@ const ui = {
                 <div style="position:absolute;top:17.6%;left:19%;width:25.8%;height:18.6%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(255,255,255,0.18);">
                     <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
                 </div>
-                <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(14px,6.2cqw,24px);line-height:1;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);font-variant-numeric:tabular-nums;">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
-                    <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);font-weight:800;letter-spacing:0.06em;color:${tierMeta.accentHex};text-transform:uppercase;margin-top:2px;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
+                <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.8cqw;line-height:1.05;text-align:center;">
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(11px,5.8cqw,24px);line-height:1;white-space:nowrap;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);font-variant-numeric:tabular-nums;">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
+                    <span style="font-family:monospace;font-size:clamp(5.5px,2.2cqw,9.5px);line-height:1.05;font-weight:800;letter-spacing:0.03em;white-space:nowrap;color:${tierMeta.accentHex};text-transform:uppercase;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
                 <div style="position:absolute;top:38.8%;left:16.2%;right:16.2%;height:5.0%;padding:0 1.4cqw;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;">
                     <span title="${this.escapeAttr(sloganText)}" style="font-size:${sloganFontSize};line-height:1.12;font-style:italic;color:#cbd5e1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:break-word;">«${this.escapeHTML(sloganText)}»</span>
                 </div>
-                <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#00f0ff;font-variant-numeric:tabular-nums;">${this.escapeHTML(bestEStr)}</span>
+                <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.9cqw;line-height:1.05;text-align:center;">
+                    <span style="font-family:monospace;font-size:clamp(6.5px,2.1cqw,10px);line-height:1.05;white-space:nowrap;text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.6cqw,14.5px);line-height:1.05;white-space:nowrap;color:#00f0ff;font-variant-numeric:tabular-nums;">${this.escapeHTML(bestEStr)}</span>
                 </div>
-                <div style="position:absolute;top:46.2%;left:51.7%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:monospace;font-size:clamp(9px,2.1cqw,10px);text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.7cqw,14.5px);color:#fbbf24;font-variant-numeric:tabular-nums;">${this.escapeHTML(maxHStr)}</span>
+                <div style="position:absolute;top:46.2%;left:51.7%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.9cqw;line-height:1.05;text-align:center;">
+                    <span style="font-family:monospace;font-size:clamp(6.5px,2.1cqw,10px);line-height:1.05;white-space:nowrap;text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.6cqw,14.5px);line-height:1.05;white-space:nowrap;color:#fbbf24;font-variant-numeric:tabular-nums;">${this.escapeHTML(maxHStr)}</span>
                 </div>
                 <div style="position:absolute;top:60.2%;left:17.5%;right:17.5%;height:23.6%;display:flex;flex-direction:column;justify-content:space-between;padding:1% 2%;">
                     ${barsHtml}
                 </div>
                 <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                    <span style="font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
+                    <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
                     <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
-                    <span style="font-family:monospace;font-size:clamp(9px,2.7cqw,10.5px);font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
+                    <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
                 </div>
             </div>`;
         }
@@ -6969,7 +6969,7 @@ const ui = {
         }).join('');
 
         return `
-        <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
+        <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;line-height:1.1;letter-spacing:normal;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
             <img src="${this.escapeAttr(bgImg)}" alt="Reverso ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
             <div style="position:absolute;top:10.4%;left:16.5%;right:16.5%;height:7.2%;display:flex;align-items:center;justify-content:center;gap:2cqw;">
                 <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:5.8cqw;height:5.8cqw;border-radius:4px;object-fit:cover;">
@@ -6993,9 +6993,9 @@ const ui = {
                 `}
             </div>
             <div style="position:absolute;top:81.8%;left:16.5%;right:16.5%;height:6.6%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:${showSoonVitrina ? '#00f0ff' : '#fbbf24'};">${showSoonVitrina ? '🏅 Próximamente' : `🏅 ${mCount}/${mTotal}`}</span>
+                <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:${showSoonVitrina ? '#00f0ff' : '#fbbf24'};">${showSoonVitrina ? '🏅 Próximamente' : `🏅 ${mCount}/${mTotal}`}</span>
                 <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
-                <span style="font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
+                <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
             </div>
         </div>`;
     },
