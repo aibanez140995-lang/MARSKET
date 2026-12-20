@@ -1,8 +1,8 @@
 # 📈 Especificación EGM: Bolsa de Fase III — IPO, Duelos Quincenales y Cartera Opcional
 
 > **Contexto Base del Elefante:** [MARS-KET OS Architecture & Constraints](../../.agents/skills/marsket-elephant/SKILL.md)  
-> **Documentos Relacionados:** [Salto a la Fase II](./salto_fase2_egm_draft.md) · [Catálogo Oficial de Logros (40)](./catalogo_logros_marsket_draft.md)  
-> **Estado:** `Diseño de Reglas Cerrado (Pendiente elegir Opción A vs B tras Fase II — 0 % código)`  
+> **Documentos Relacionados:** [Duelos Generales de Fase III](./duelos_generales_fase3_egm_draft.md) · [Salto a la Fase II](./salto_fase2_egm_draft.md) · [Catálogo Oficial de Logros](./catalogo_logros_marsket_draft.md)  
+> **Estado:** `Diseño de Reglas Cerrado (Duelos Generales separados; pendiente elegir Opción A vs B tras Fase II — 0 % código)`  
 > **Fecha:** `2026-12-06`
 
 ---
@@ -22,10 +22,10 @@
 - **0 % impacto en la nota LOMLOE:** La Bolsa es una herramienta de competición y aprendizaje económico; jamás suma ni resta decimales en el boletín de notas oficial.
 - **Muro de seguridad con el taller (`saldo €v`):** La cotización de la acción **nunca toca ni pone en riesgo el presupuesto del cohete**. Una mala sesión bursátil no impide comprar materiales ni construir en FyQ.
 - **Privacidad total de menores (RGPD / Zero-Text):** Cero campos de texto libre o comentarios entre alumnos; en público (*Órbita.*) solo aparecen nombres de startup, *ticker* (siglas) y cifras agregadas, nunca nombres personales ni notas académicas.
-- **3 Interruptores independientes en Coordinación (`3 estados`):** Cada bloque se activa o desactiva por separado con **3 posiciones**: **`🔴 Apagado`** · **`🧪 Solo TEST`** (`TEST-0000` / `TEST-1111`) · **`🟢 Activo (A–F)`**:
-  1. **Bolsa Base** (IPO + Cotización L/X/V + Duelos a 4).
-  2. **Eventos de Mercado AEE** (botones rápidos de noticias macro en Coordinación).
-  3. **Cartera de Inversión entre Startups** (Opción B, activable sobre la Bolsa Base si el Claustro decide dar el paso tras evaluar Fase II).
+- **Interruptores independientes en Coordinación (`3 estados`):** Cada bloque se activa o desactiva por separado con **3 posiciones**: **`🔴 Apagado`** · **`🧪 Solo TEST`** (`TEST-0000` / `TEST-1111`) · **`🟢 Activo (A–F)`**. Los **Duelos Generales (`duels`)** operan con su propio interruptor independiente (ver [Duelos Generales de Fase III](./duelos_generales_fase3_egm_draft.md)); la Bolsa añade sus 3 interruptores:
+  1. **Bolsa Base (`stockMarket`):** IPO + Cotización L/X/V (consume opcionalmente el puente de los Duelos Generales si `duels` está activo).
+  2. **Eventos de Mercado AEE (`marketEvents`):** botones rápidos de noticias macro en Coordinación.
+  3. **Cartera de Inversión entre Startups (`portfolio`):** Opción B, activable sobre la Bolsa Base si el Claustro decide dar el paso tras evaluar Fase II.
 
 ---
 
@@ -50,8 +50,8 @@ Para evitar que el alumnado entre de forma compulsiva todos los días y garantiz
 2. **Reputación y Entorno (`20 %`):**
    - Publicaciones en *Órbita.* (entregables de Lengua y campañas de Marketing valoradas por el docente generan impulsos suaves de `+1 %` a `+3 %`).
    - Influencia suave del **Índice Brent** y de los **Eventos de Mercado AEE** (si su interruptor está activo).
-3. **Duelos Bursátiles (`10 %` + bonos de corte):**
-   - Los premios porcentuales al cierre de cada ventana quincenal (`+10 %`, `+4 %`, `0 %`, `-3 %`).
+3. **Puente desde Duelos Generales (`10 %` + bonos de corte):**
+   - Si los Duelos Generales (`duels`) están activos, sus resultados de cierre de ventana se inyectan como impulso porcentual en la acción (**`+6 %` / `+2 %` / `0 %` / `-3 %`**), sin obligar a activar la Bolsa para disfrutar de los duelos.
 
 > **Cinturón de seguridad (Cortafuegos):** Ninguna acción puede variar más de **`±8 %`** en una misma sesión ni caer por debajo de **`2,00 €v`** por acción (evita "quiebras" a cero que desmotiven al equipo).
 
@@ -64,20 +64,19 @@ Para evitar que el alumnado entre de forma compulsiva todos los días y garantiz
 
 ---
 
-## 5. Duelos Bursátiles a 4 (3 Ventanas Quincenales con Ascensos y Descensos)
+## 5. Puente con Duelos Generales (32 Startups en 8 Divisiones de 4)
 
-- **3 ventanas cerradas de 15 días (sin saturar):**
-  - Los duelos arrancan el mismo día **`15`** (**`15-F`**, **`15-M`** y **`15-A`**) —no se publican antes de Fase III porque la mecánica se explica al iniciar la fase— y terminan **`15` días después**.
-  - Los otros `15` días entre ventanas son de **calma / cotización normal**, evitando fatiga en el aula.
-- **Emparejamiento por nivel:** Con **28 empresas** salen **7 grupos exactos de 4 startups de distintas clases (`A–F`)** con nivel similar (si alguna cohorte no fuese múltiplo de 4, se completa el grupo con un **«Índice AEE» virtual** usando la mediana de la promoción; excluye `TEST`).
-- **3 Hitos con objetivos distintos:**
-  1. **`15-F` · Apertura IPO:** mejor estreno y arranque bursátil de la quincena.
-  2. **`15-M` · Rally de Crecimiento:** mayor **`%` de revalorización** en los 15 días (premia a quien más remonta, no solo a quien ya iba primero).
-  3. **`15-A` · Pre-Roadshow:** mayor **capitalización total** antes de entrar en Fase IV.
-- **Impacto exclusivo en el valor de la acción (sin tocar `saldo €v` del taller):**
-  - **1.º:** **`+10 %`** + insignia **`Duelo Ganado`** en la Carta Coleccionable.
-  - **2.º:** **`+4 %`** · **3.º:** **`0 %`** · **4.º:** **`-3 %`** *(en grupos de 3: `+10 %` / `+4 %` / `-3 %`)*.
-- **Mecánica de Ascensos y Descensos:** Al cerrar cada ventana de 15 días, el **1.º asciende** a un grupo superior y el **4.º desciende** al inferior (manteniendo siempre empresas de clases distintas), generando emoción continua estilo divisiones deportivas.
+> **Separación oficial (`2026-12-20`):** Las reglas completas de emparejamiento, ventanas, puntuación híbrida (`ΔIGE + Bonus Temático`), desempates, ascensos/descensos, micro-primas AEE (`+50 / +25 / 0 / 0 €v`) e interfaz en la pestaña `Liga` viven ahora en su propia especificación independiente: **[Duelos Generales de Fase III](./duelos_generales_fase3_egm_draft.md)**.
+
+- **Cohorte real de 32 startups:** se forman **8 grupos exactos de 4 startups** (`División 1` a `División 8`, de distintas clases `A–F`). Si en otro curso no fuese múltiplo de 4, se completa el grupo con un **«Índice AEE» virtual** (mediana de la promoción; excluye `TEST`).
+- **3 ventanas quincenales flexibles:** `15-F`–`01-M` (*Desafío de Ingeniería y Taller*), `15-M`–`31-M` (*Desafío Comercial y de Gestión*) y `15-A`–`30-A` opcional (*Sprint Rumbo a la Final*, Fase IV).
+- **Efecto exclusivo en la Bolsa cuando `stockMarket` está activo:**
+  - **1.º:** **`+6 %`** en la acción *(además de la insignia `Duelo Ganado` y `+50 €v` de los Duelos Generales)*.
+  - **2.º:** **`+2 %`** en la acción *(además de `+25 €v`)*.
+  - **3.º:** **`0 %`**.
+  - **4.º:** **`-3 %`** en la acción *(los Duelos Generales nunca restan `€v` de la caja del taller)*.
+- **Idempotencia y cortafuegos del puente:** cada ajuste se registra con clave determinista **`DUEL_STOCK_<windowId>_<cid>`**, **no se aplica retroactivamente** si `stockMarket` estaba apagado al cerrar la ventana, y se suma en la sesión de cierre respetando el cortafuegos `±8 %` con aviso visual.
+- **Duelos Bursátiles específicos:** quedan reservados como posible evolución futura si el Claustro quiere añadir un segundo circuito exclusivamente financiero tras validar la Bolsa Base.
 
 ---
 
@@ -114,7 +113,7 @@ Al finalizar la Fase III, la Bolsa reparte un **dividendo final acotado** (p. ej
 > **Estrategia de desarrollo recomendada:** Implementar y validar primero la **Fase II** completa en producción (`TEST` ➔ `A–F`). Con el feedback real del aula, elegir **Opción A o B** y construir la **Fase III** conectándola sin fricciones a **4 puntos de extensión («enchufes»)** dejados preparados durante la Fase II:
 
 1. **Interruptores modulares (`config.featureFlags`):**
-   - La estructura `config.featureFlags` creada en Fase II (`medals`, `cards`, `league`, `brent` en `'off' | 'test' | 'all'`) se diseña extensible para añadir en Fase III `stockMarket`, `marketEvents` y `portfolio` con el mismo componente de Coordinación.
+   - La estructura `config.featureFlags` creada en Fase II (`medals`, `cards`, `league`, `brent` en `'off' | 'test' | 'all'`) se diseña extensible para añadir en Fase III `duels` (independiente), `stockMarket`, `marketEvents` y `portfolio` con el mismo componente de Coordinación.
 2. **Motor único y derivado de `IGE` (`computeCompanyCardMetricsServer`):**
    - El cálculo del `IGE (0–100)` vive en una función pura reutilizable en servidor; en Fase III, la Bolsa consume el `phase2FinalIge` congelado al cierre de Fase II para fijar el precio IPO sin recalcular retroactivamente.
 3. **Reloj compartido Lunes / Miércoles / Viernes (`Europe/Madrid`):**

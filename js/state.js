@@ -80,7 +80,8 @@ const DEFAULT_STATE = {
         deadlines: typeof DEFAULT_DEADLINES !== 'undefined' ? DEFAULT_DEADLINES : {},
         deliverableSchedule: {},
         welcomeModalMode: 'always',
-        featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off' },
+        featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' },
+        duelWindows: typeof DUEL_WINDOWS_DEFAULT !== 'undefined' ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w })) : [],
         leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
         guidelines: { techReportDocUrl: "", techReportNotes: "Guía oficial redactada por FYQ." },
         teachers: {
@@ -1276,18 +1277,70 @@ const state = {
         if (!d.config.contractWindows || typeof d.config.contractWindows !== 'object' || Array.isArray(d.config.contractWindows)) {
             d.config.contractWindows = {};
         }
+        const rawFlags = (d.config.featureFlags && typeof d.config.featureFlags === 'object' && !Array.isArray(d.config.featureFlags)) ? d.config.featureFlags : {};
         if (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function') {
             d.config.featureFlags = gamification.getFeatureFlags(d.config);
         } else {
-            const rawFlags = (d.config.featureFlags && typeof d.config.featureFlags === 'object' && !Array.isArray(d.config.featureFlags)) ? d.config.featureFlags : {};
             const validFlagModes = ['off', 'test', 'all'];
             d.config.featureFlags = {
                 medals: validFlagModes.includes(String(rawFlags.medals || '').toLowerCase()) ? String(rawFlags.medals).toLowerCase() : 'off',
                 cards: validFlagModes.includes(String(rawFlags.cards || '').toLowerCase()) ? String(rawFlags.cards).toLowerCase() : 'off',
                 league: validFlagModes.includes(String(rawFlags.league || '').toLowerCase()) ? String(rawFlags.league).toLowerCase() : 'off',
-                brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off'
+                brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off',
+                duels: validFlagModes.includes(String(rawFlags.duels || '').toLowerCase()) ? String(rawFlags.duels).toLowerCase() : 'off'
             };
         }
+        const defaultDuelWinList = (typeof DUEL_WINDOWS_DEFAULT !== 'undefined' && Array.isArray(DUEL_WINDOWS_DEFAULT))
+            ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w }))
+            : [
+                { id: 'w1', label: 'Ventana 1 · Desafío de Ingeniería y Taller', themeKey: 'engineering', opensAt: '2027-02-15T08:00', endsAt: '2027-03-01T23:59', optional: false, enabled: true },
+                { id: 'w2', label: 'Ventana 2 · Desafío Comercial y de Gestión', themeKey: 'commercial', opensAt: '2027-03-15T08:00', endsAt: '2027-03-31T23:59', optional: false, enabled: true },
+                { id: 'w3', label: 'Ventana 3 · Sprint Rumbo a la Final', themeKey: 'final_sprint', opensAt: '2027-04-15T08:00', endsAt: '2027-04-30T23:59', optional: true, enabled: false }
+            ];
+        const rawDuelWinArr = Array.isArray(d.config.duelWindows) ? d.config.duelWindows : [];
+        d.config.duelWindows = defaultDuelWinList.map(defW => {
+            const match = rawDuelWinArr.find(it => it && typeof it === 'object' && String(it.id || '') === defW.id);
+            if (!match) return { ...defW };
+            const opensAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(match.opensAt || '').trim()) ? String(match.opensAt).trim().slice(0, 16) : defW.opensAt;
+            const endsAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(match.endsAt || '').trim()) ? String(match.endsAt).trim().slice(0, 16) : defW.endsAt;
+            return {
+                id: defW.id,
+                label: defW.label,
+                themeKey: defW.themeKey,
+                opensAt,
+                endsAt,
+                optional: defW.optional,
+                enabled: defW.optional ? Boolean(match.enabled) : true
+            };
+        });
+        const normDuelScope = (rawScope) => {
+            const sc = (rawScope && typeof rawScope === 'object' && !Array.isArray(rawScope)) ? rawScope : {};
+            const out = {
+                activeWindowId: sc.activeWindowId ? String(sc.activeWindowId) : null,
+                windows: Array.isArray(sc.windows) ? sc.windows.filter(w => w && typeof w === 'object') : []
+            };
+            if (sc.holders && typeof sc.holders === 'object' && !Array.isArray(sc.holders)) {
+                out.holders = {
+                    crownName: sc.holders.crownName ? String(sc.holders.crownName) : null,
+                    throneName: sc.holders.throneName ? String(sc.holders.throneName) : null
+                };
+            }
+            return out;
+        };
+        const rawDuels = (d.duels && typeof d.duels === 'object' && !Array.isArray(d.duels)) ? d.duels : {};
+        const rawScopes = (rawDuels.scopes && typeof rawDuels.scopes === 'object' && !Array.isArray(rawDuels.scopes)) ? rawDuels.scopes : {};
+        d.duels = {
+            scopes: {
+                promo: normDuelScope(rawScopes.promo),
+                test: normDuelScope(rawScopes.test)
+            }
+        };
+        Object.keys(d.companies || {}).forEach(cid => {
+            const coItem = d.companies[cid];
+            if (coItem && typeof coItem === 'object') {
+                coItem.duelWins = Math.max(0, Math.floor(Number(coItem.duelWins) || 0));
+            }
+        });
         const rawMedalsMinPh = String(d.config.medalsMinPhase || 'II').toUpperCase();
         d.config.medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(rawMedalsMinPh) ? rawMedalsMinPh : 'II';
         const rawWelcomeMode = String(d.config.welcomeModalMode || 'always').trim().toLowerCase();
@@ -1896,6 +1949,9 @@ const state = {
             co.bomUpdatedAt = Number(co.bomUpdatedAt) || 0;
             co.brandUpdatedAt = Number(co.brandUpdatedAt) || 0;
             co.medalsSeenByRole = (co.medalsSeenByRole && typeof co.medalsSeenByRole === 'object' && !Array.isArray(co.medalsSeenByRole)) ? co.medalsSeenByRole : {};
+            if (Array.isArray(co.achievements)) {
+                co.achievements = {};
+            }
             co.sponsorAwarded = co.sponsorAwarded || null;
             co.marketingCampaigns = Array.isArray(co.marketingCampaigns) ? co.marketingCampaigns : [];
             const mktTariffAdjMap = {
@@ -2632,6 +2688,18 @@ const state = {
             } else if (serverData.config?.leagueWeights) {
                 merged.config.leagueWeights = JSON.parse(JSON.stringify(serverData.config.leagueWeights));
             }
+            const localDwTime = Number(localData.config?.duelWindowsUpdatedAt) || 0;
+            const serverDwTime = Number(serverData.config?.duelWindowsUpdatedAt) || 0;
+            if (isCoordMerge && localDwTime > serverDwTime && Array.isArray(localData.config?.duelWindows)) {
+                merged.config.duelWindows = JSON.parse(JSON.stringify(localData.config.duelWindows));
+                merged.config.duelWindowsUpdatedAt = localDwTime;
+            } else if (Array.isArray(serverData.config?.duelWindows)) {
+                merged.config.duelWindows = JSON.parse(JSON.stringify(serverData.config.duelWindows));
+                if (serverDwTime > 0) merged.config.duelWindowsUpdatedAt = serverDwTime;
+            }
+            if (serverData.duels && typeof serverData.duels === 'object') {
+                merged.duels = JSON.parse(JSON.stringify(serverData.duels));
+            }
             const localBrentTs = Number(localData.config.brent?.updatedAt) || 0;
             const serverBrentTs = Number(serverData.config?.brent?.updatedAt) || 0;
             if (isCoordMerge && localBrentTs > serverBrentTs && localData.config.brent) {
@@ -2891,6 +2959,10 @@ const state = {
                     if (sCo.dividendHistory?.phase2?.distributedAt && !merged.companies[k].dividendHistory?.phase2?.distributedAt) {
                         merged.companies[k].dividendHistory = JSON.parse(JSON.stringify(sCo.dividendHistory));
                     }
+                    // Contador oficial de duelos ganados siempre gobernado por servidor
+                    if (typeof sCo.duelWins !== 'undefined') {
+                        merged.companies[k].duelWins = Math.max(0, Math.floor(Number(sCo.duelWins) || 0));
+                    }
                     // Preservar asignación docente de patrocinio por LWW (sponsorUpdatedAt)
                     const sSpTs = Number(sCo.sponsorUpdatedAt || sCo.sponsorData?.updatedAt || this._parseSafeTs(sCo.sponsorData?.date) || 0);
                     const lSpTs = Number(lCo.sponsorUpdatedAt || lCo.sponsorData?.updatedAt || this._parseSafeTs(lCo.sponsorData?.date) || 0);
@@ -2997,7 +3069,7 @@ const state = {
                     }
                     merged.companies[k].balance = this.calculateBalance(merged.companies[k]);
                     if (!isTestResetPair) {
-                        if (sCo.achievements && typeof sCo.achievements === 'object') {
+                        if (sCo.achievements && typeof sCo.achievements === 'object' && !Array.isArray(sCo.achievements)) {
                             merged.companies[k].achievements = JSON.parse(JSON.stringify(sCo.achievements));
                         }
                         if (sCo.medalsCount !== undefined) merged.companies[k].medalsCount = Number(sCo.medalsCount) || 0;
@@ -6803,6 +6875,53 @@ const state = {
             this.isSyncing = false;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
         }
+    },
+
+    async _sendAdminDuelsAction(payload) {
+        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        if (!token) return { ok: false, error: 'NO_AUTH_TOKEN' };
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const res = await fetch('/api/admin/duels', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                body: JSON.stringify(payload || {})
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && (json.ok || json.success)) {
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                await this.fetchFromCloud(true).catch(() => {});
+                return { ok: true, data: json };
+            }
+            return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}`, code: json?.error || null };
+        } catch (err) {
+            return { ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
+    async saveDuelConfig(duelWindows) {
+        return await this._sendAdminDuelsAction({ action: 'UPDATE_DUEL_CONFIG', duelWindows });
+    },
+
+    async openDuelWindow(scope, slotId) {
+        return await this._sendAdminDuelsAction({ action: 'OPEN_DUEL_WINDOW', scope, slotId });
+    },
+
+    async closeDuelWindow(scope, windowId) {
+        return await this._sendAdminDuelsAction({ action: 'CLOSE_DUEL_WINDOW', scope, windowId });
+    },
+
+    async extendDuelWindow(scope, windowId, addHours) {
+        return await this._sendAdminDuelsAction({ action: 'EXTEND_DUEL_WINDOW', scope, windowId, addHours });
+    },
+
+    async resetTestDuels() {
+        return await this._sendAdminDuelsAction({ action: 'RESET_TEST_DUELS' });
     },
 
     async saveConfigPatch(patch) {

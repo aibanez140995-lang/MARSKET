@@ -1870,7 +1870,8 @@ Object.assign(ui, {
         );
         const canShowBrandLeagueBtn = Boolean(
             typeof gamification !== 'undefined' && gamification.isFeatureEnabled &&
-            gamification.isFeatureEnabled('league', state.data?.config, co, co.id || state.user?.coId)
+            (gamification.isFeatureEnabled('league', state.data?.config, co, co.id || state.user?.coId) ||
+             gamification.isFeatureEnabled('duels', state.data?.config, co, co.id || state.user?.coId))
         );
         const activeMktInvBrand = (co.marketingCampaigns || []).filter(c => c.status === 'ACTIVO').reduce((s, c) => s + (Number(c.price || c.cost) || 0), 0);
         const rocketDataInnerHtml = `

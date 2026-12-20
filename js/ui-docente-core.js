@@ -409,7 +409,7 @@ Object.assign(ui, {
             currentTab = 'gamif_contest';
         }
         if (currentTab === 'gamification' && isCoord) {
-            const subG = ['league', 'medals', 'brent', 'flags', 'dividends', 'contest'].includes(this.adminGamifSubTab)
+            const subG = ['league', 'medals', 'brent', 'flags', 'dividends', 'duels', 'contest'].includes(this.adminGamifSubTab)
                 ? this.adminGamifSubTab
                 : 'league';
             currentTab = `gamif_${subG}`;
@@ -417,7 +417,7 @@ Object.assign(ui, {
         }
         const coordOnlyTabs = [
             'home', 'finance_admin', 'contest', 'startups', 'gamification',
-            'gamif_league', 'gamif_medals', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_contest',
+            'gamif_league', 'gamif_medals', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_contest',
             'orbita', 'dossier', 'market',
             'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'
         ];
@@ -576,6 +576,21 @@ Object.assign(ui, {
                 ? this.coordOpenGroups
                 : { atencion: false, gamif: false, mundo: false, sistema: false };
 
+            const duelsPendingCount = (() => {
+                const scs = state.data?.duels?.scopes || {};
+                const wins = [
+                    ...(Array.isArray(scs.promo?.windows) ? scs.promo.windows : []),
+                    ...(Array.isArray(scs.test?.windows) ? scs.test.windows : [])
+                ];
+                return wins.filter(w => {
+                    if (!w || typeof w !== 'object') return false;
+                    const st = (typeof gamification !== 'undefined' && gamification.getDuelWindowEffectiveStatus)
+                        ? gamification.getDuelWindowEffectiveStatus(w)
+                        : String(w.effectiveStatus || w.status || '');
+                    return st === 'PENDING_SETTLEMENT';
+                }).length;
+            })();
+
             const coordPinnedItems = [
                 { id: 'home', icon: '🏠', label: 'Resumen Hoy', badge: 0, tone: 'neutral' },
                 { id: 'dash', icon: '🛃', label: 'Trámites', badge: customsPendingCount, tone: 'warning' },
@@ -600,13 +615,20 @@ Object.assign(ui, {
                 {
                     key: 'gamif',
                     title: '🎮 Gamificación',
-                    summaryBadge: 0,
+                    summaryBadge: duelsPendingCount,
                     items: [
                         { id: 'gamif_league', icon: '🏆', label: 'Liga & IGE', badge: 0, tone: 'neutral' },
                         { id: 'gamif_medals', icon: '🏅', label: 'Medallas', badge: 0, tone: 'neutral' },
                         { id: 'gamif_brent', icon: '⛽', label: 'Índice Brent', badge: 0, tone: 'neutral' },
                         { id: 'gamif_flags', icon: '🎛️', label: 'Módulos Activos', badge: 0, tone: 'neutral' },
                         { id: 'gamif_dividends', icon: '💸', label: 'Dividendos F2', badge: 0, tone: 'neutral' },
+                        {
+                            id: 'gamif_duels',
+                            icon: '⚔️',
+                            label: 'Duelos Fase III',
+                            badge: duelsPendingCount,
+                            tone: duelsPendingCount > 0 ? 'warning' : 'neutral'
+                        },
                         { id: 'gamif_contest', icon: '🏁', label: 'Gala Fase V', badge: 0, tone: 'neutral' }
                     ]
                 },
@@ -722,7 +744,7 @@ Object.assign(ui, {
                 return `${pinnedHtml}<div class="space-y-2 pt-1">${groupsHtml}</div>`;
             };
 
-            const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + pendingAuxAll + pendingCustomCount;
+            const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + pendingAuxAll + pendingCustomCount + duelsPendingCount;
 
             coordSidebarHtml = `
             <aside aria-label="Menú lateral de Coordinación" class="hidden lg:flex lg:flex-col sticky sticky-below-hud shrink-0 bg-mars-card border border-mars-border rounded-sm p-2.5 space-y-2.5 max-h-[calc(100vh-var(--hud-h,76px)-1.5rem)] overflow-y-auto transition-all duration-150 ${isCollapsed ? 'w-16' : 'w-64'}">
@@ -777,7 +799,7 @@ Object.assign(ui, {
             }
         }
 
-        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && this.adminGamifSubTab === 'contest');
+        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_duels', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && this.adminGamifSubTab === 'contest');
         const showRoadmap = isEvaluatorSubject && (currentTab === 'eval' || currentTab === 'dash');
         const roadmapHtml = showRoadmap ? this.renderTeacherRoadmapCard({ deliveredCount, customsPendingCount }) : '';
         if (!isCoord) {
@@ -935,6 +957,7 @@ Object.assign(ui, {
                 case 'gamif_brent': subContainer.innerHTML = typeof this.renderBrentAdminPanel === 'function' ? this.renderBrentAdminPanel() : ''; break;
                 case 'gamif_flags': subContainer.innerHTML = typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''; break;
                 case 'gamif_dividends': subContainer.innerHTML = typeof this.renderDividendsAdminPanel === 'function' ? this.renderDividendsAdminPanel() : ''; break;
+                case 'gamif_duels': subContainer.innerHTML = typeof this.renderDuelsAdminPanel === 'function' ? this.renderDuelsAdminPanel() : ''; break;
                 case 'gamif_contest': subContainer.innerHTML = typeof this.renderAdminContest === 'function' ? this.renderAdminContest() : ''; break;
                 case 'orbita':
                     subContainer.innerHTML = '';

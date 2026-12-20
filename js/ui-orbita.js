@@ -2334,6 +2334,94 @@ Object.assign(ui, {
         return Boolean(viewerCo && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, viewerCo, state.user.coId));
     },
 
+    isOrbitaDuelsVisible() {
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        if (isVipMode) {
+            return String(state.data?.config?.featureFlags?.duels || 'off') === 'all';
+        }
+        if (state.user?.admin) {
+            const flags = (typeof gamification !== 'undefined' && gamification.getFeatureFlags)
+                ? gamification.getFeatureFlags(state.data?.config)
+                : (state.data?.config?.featureFlags || {});
+            return String(flags?.duels || 'off') !== 'off';
+        }
+        const viewerCo = state.user?.coId ? state.data?.companies?.[state.user.coId] : null;
+        return Boolean(viewerCo && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, viewerCo, state.user.coId));
+    },
+
+    renderOrbitaDuelsBlock(lang = 'ES') {
+        if (!this.isOrbitaDuelsVisible()) return '';
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
+        const viewerIsTest = Boolean(!isVipMode && viewerCo && typeof gamification !== 'undefined' && gamification.isTestCompany && gamification.isTestCompany(viewerCo, state.user?.coId));
+        const scopeKey = viewerIsTest ? 'test' : 'promo';
+        const scopeObj = state.data?.duels?.scopes?.[scopeKey] || { windows: [] };
+        const settledWins = (Array.isArray(scopeObj.windows) ? scopeObj.windows : [])
+            .filter(w => w && String(w.status || '').toUpperCase() === 'SETTLED')
+            .sort((a, b) => Number(b.settledAt || 0) - Number(a.settledAt || 0));
+        if (settledWins.length === 0) return '';
+
+        const latest = settledWins[0];
+        const groups = Array.isArray(latest.groups) ? latest.groups : [];
+        const results = (latest.results && typeof latest.results === 'object') ? latest.results : {};
+        const nameLookup = {};
+        if (isVipMode && Array.isArray(state.data?.vipStartups)) {
+            state.data.vipStartups.forEach(vs => {
+                if (vs && vs.id) nameLookup[String(vs.id)] = String(vs.name || vs.id);
+            });
+        } else {
+            Object.entries(state.data?.companies || {}).forEach(([cid, coItem]) => {
+                if (!coItem) return;
+                const itemIsTest = (typeof gamification !== 'undefined' && gamification.isTestCompany)
+                    ? gamification.isTestCompany(coItem, cid)
+                    : Boolean(coItem.isTestCompany || cid === 'sandbox_master' || cid === 'sandbox_student' || String(coItem.classGroup || '').toUpperCase() === 'TEST');
+                if (viewerIsTest !== itemIsTest) return;
+                nameLookup[String(cid)] = String(coItem.name || cid);
+            });
+        }
+
+        const winnersHtml = groups.map(grp => {
+            const divNum = Number(grp.division || 1);
+            const members = Array.isArray(grp.memberIds) ? grp.memberIds.map(String) : [];
+            const champId = members.find(mid => {
+                if (mid === 'AEE_INDEX_VIRTUAL' || !results[mid] || Number(results[mid].rank) !== 1 || results[mid].retired) return false;
+                const isQual = results[mid].qualified !== undefined
+                    ? Boolean(results[mid].qualified)
+                    : (Number(results[mid].totalPts || 0) > 0 || Number(results[mid].bonusPts || 0) >= 1);
+                return isQual;
+            }) || null;
+            if (!champId) return '';
+            const champRes = results[champId] || {};
+            const champName = nameLookup[champId] || champId;
+            const ptsNum = Number(champRes.totalPts || 0);
+            const ptsStr = (typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge) ? gamification.formatSignedDeltaIge(ptsNum) : ptsNum.toFixed(1);
+            const upIcon = String(champRes.movement || '').toUpperCase() === 'UP' ? '⬆️' : '🏆';
+            return `
+            <div class="flex items-center justify-between gap-2 py-1.5 border-b border-stone-200 last:border-b-0 text-xs">
+                <div class="min-w-0 flex items-center gap-1.5">
+                    <span class="font-mono font-bold text-[#8B0000] shrink-0">D${divNum}</span>
+                    <span class="font-bold text-[#111111] truncate">${this.escapeHTML(champName)}</span>
+                </div>
+                <span class="font-mono text-stone-700 shrink-0 whitespace-nowrap">${upIcon} ${this.escapeHTML(ptsStr)} pt</span>
+            </div>`;
+        }).filter(Boolean).join('');
+
+        if (!winnersHtml) return '';
+        return `
+        <div class="bg-white border-2 border-[#111111] p-4 space-y-2.5">
+            <div class="border-b-2 border-[#111111] pb-2 flex items-start justify-between gap-2">
+                <div>
+                    <h2 class="font-orbita-serif font-black text-lg text-[#111111] uppercase tracking-tight">
+                        ⚔️ ${lang === 'EN' ? 'Duels · Division Winners' : 'Duelos · Campeones'}
+                    </h2>
+                    <span class="text-[10px] font-mono uppercase text-stone-500">${this.escapeHTML(latest.label || '')}</span>
+                </div>
+                <span class="px-1.5 py-0.5 bg-[#111111] text-white text-[10px] font-mono font-bold uppercase shrink-0">${lang === 'EN' ? 'Final' : 'Cierre'}</span>
+            </div>
+            <div>${winnersHtml}</div>
+        </div>`;
+    },
+
     buildOrbitaLeagueEntries(classFilter = 'ALL') {
         const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
         const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
@@ -3370,6 +3458,7 @@ Object.assign(ui, {
                             </div>
                         </div>
                         ${this.renderOrbitaPortadaLeagueBlock(lang)}
+                        ${this.renderOrbitaDuelsBlock(lang)}
                     </aside>
                 </div>
             ` : activeTab === 'quien' ? `

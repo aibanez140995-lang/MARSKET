@@ -3,7 +3,7 @@
 
 const gamification = {
     FEATURE_MODES: ['off', 'test', 'all'],
-    IMPLEMENTED_FEATURES: ['medals', 'cards', 'league', 'brent'],
+    IMPLEMENTED_FEATURES: ['medals', 'cards', 'league', 'brent', 'duels'],
 
     isTestCompany(co, cid = '') {
         if (!co && !cid) return false;
@@ -20,7 +20,7 @@ const gamification = {
     getFeatureFlags(config) {
         const defaults = (typeof FEATURE_FLAGS_DEFAULT !== 'undefined')
             ? FEATURE_FLAGS_DEFAULT
-            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' };
         const raw = (config && config.featureFlags && typeof config.featureFlags === 'object')
             ? config.featureFlags
             : {};
@@ -793,5 +793,110 @@ const gamification = {
                     reasonNote: ''
                 };
         }
+    },
+
+    getDuelScopeKeyForCompany(co, cid = '') {
+        return this.isTestCompany(co, cid) ? 'test' : 'promo';
+    },
+
+    parseDuelMadridMs(rawStr) {
+        const str = String(rawStr || '').trim();
+        if (!str) return NaN;
+        if (/(Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+            const parsed = Date.parse(str);
+            return Number.isFinite(parsed) ? parsed : NaN;
+        }
+        const m = str.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+        if (!m) {
+            const parsed = Date.parse(str);
+            return Number.isFinite(parsed) ? parsed : NaN;
+        }
+        const y = Number(m[1]);
+        const mo = Number(m[2]);
+        const d = Number(m[3]);
+        const hh = Number(m[4]);
+        const mm = Number(m[5]);
+        const ss = Number(m[6] || 0);
+        const targetUtcLike = Date.UTC(y, mo - 1, d, hh, mm, ss);
+        try {
+            const dtf = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Europe/Madrid',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23'
+            });
+            let guess = targetUtcLike;
+            for (let i = 0; i < 2; i++) {
+                const parts = {};
+                dtf.formatToParts(new Date(guess)).forEach(p => {
+                    if (p.type !== 'literal') parts[p.type] = Number(p.value);
+                });
+                const hVal = parts.hour === 24 ? 0 : parts.hour;
+                const madridAsUtc = Date.UTC(parts.year, (parts.month || 1) - 1, parts.day || 1, hVal || 0, parts.minute || 0, parts.second || 0);
+                guess += (targetUtcLike - madridAsUtc);
+            }
+            return Number.isFinite(guess) ? guess : NaN;
+        } catch (e) {
+            const parsed = Date.parse(str);
+            return Number.isFinite(parsed) ? parsed : NaN;
+        }
+    },
+
+    getDuelWindowEffectiveStatus(win, nowMs = Date.now()) {
+        if (!win || typeof win !== 'object') return 'SCHEDULED';
+        const raw = String(win.status || 'SCHEDULED').toUpperCase();
+        if (raw === 'OPEN') {
+            const endRaw = String(win.endsAt || '').trim();
+            const endMs = this.parseDuelMadridMs(endRaw);
+            if (Number.isFinite(endMs) && Number(nowMs) >= endMs) {
+                return 'PENDING_SETTLEMENT';
+            }
+        }
+        return raw;
+    },
+
+    getDuelDivisionLabel(divisionNum) {
+        const n = Math.max(1, Math.floor(Number(divisionNum) || 1));
+        return `División ${n}`;
+    },
+
+    formatSignedDeltaIge(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '0,0';
+        const rounded = Math.round(num * 10) / 10;
+        if (Object.is(rounded, -0) || rounded === 0) return '0,0';
+        const sign = rounded > 0 ? '+' : '-';
+        return `${sign}${Math.abs(rounded).toFixed(1).replace('.', ',')}`;
+    },
+
+    getDuelBonusNextStepHint(themeKey, breakdown) {
+        const key = String(themeKey || 'engineering').toLowerCase();
+        const b = (breakdown && typeof breakdown === 'object') ? breakdown : {};
+        if (key === 'engineering') {
+            const fPts = Number(b.flightsPts || 0);
+            const ePts = Number(b.efficiencyPts || 0);
+            if (fPts < 2) return 'Siguiente paso: +1 pt por cada vuelo verificado nuevo de Fase III (máx. +2 pt).';
+            if (ePts < 2) return 'Siguiente paso: +2 pt si mejoras tu mejor eficiencia E verificada un 10 % (o logras E ≥ 15 en tu primer vuelo).';
+            return 'Bonus temático completo (4/4 pt) en Ingeniería y Taller.';
+        }
+        if (key === 'commercial') {
+            const b2bPts = Number(b.b2bPts || 0);
+            const delPts = Number(b.deliverablesPts || 0);
+            if (b2bPts < 2) return 'Siguiente paso: +2 pt por una compra o venta B2B validada en Aduana (mín. 10 €v).';
+            if (delPts < 2) return 'Siguiente paso: +1 pt por entregable de Fase III enviado en plazo sin devolución (máx. +2 pt).';
+            return 'Bonus temático completo (4/4 pt) en Comercial y Gestión.';
+        }
+        if (key === 'final_sprint') {
+            const mktPts = Number(b.mktOrOrbitaPts || 0);
+            const delPts = Number(b.deliverablesPts || 0);
+            if (mktPts < 2) return 'Siguiente paso: +2 pt por acción de Marketing aprobada o publicación en Órbita.';
+            if (delPts < 2) return 'Siguiente paso: +1 pt por entregable de Fase IV enviado en plazo (máx. +2 pt).';
+            return 'Bonus temático completo (4/4 pt) en Sprint Rumbo a la Final.';
+        }
+        return 'Suma una acción verificada de la ventana para activar tu Bonus.';
     }
 };

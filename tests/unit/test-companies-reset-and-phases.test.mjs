@@ -21,10 +21,12 @@ describe('Empresas TEST por fase (TEST-2222/3333/4444) y hotfix reset stdClass',
         const rstBlock = apiPhp.slice(rstIdx, rstIdx + 20000);
         assert.match(rstBlock, /isBuiltinSandboxCid\(\$targetCid\)/);
         const recPos = rstBlock.indexOf('reconcileExclusiveMedalsServer(');
-        const finPos = rstBlock.indexOf('finalizeEmptyMapObjectsForJsonServer(');
+        const finDirectPos = rstBlock.indexOf('finalizeEmptyMapObjectsForJsonServer(');
+        const finStatePos = rstBlock.indexOf('finalizeStateMapsForJsonServer(');
+        const finPos = finDirectPos !== -1 ? finDirectPos : finStatePos;
         assert.notEqual(recPos, -1);
         assert.notEqual(finPos, -1);
-        assert.equal(recPos < finPos, true, 'finalizeEmptyMapObjectsForJsonServer debe ir DESPUÉS de reconcileExclusiveMedalsServer');
+        assert.equal(recPos < finPos, true, 'finalizeEmptyMapObjectsForJsonServer/finalizeStateMapsForJsonServer debe ir DESPUÉS de reconcileExclusiveMedalsServer');
 
         // POST /api/state debe proteger simulatedPhase tanto para alumnos como para no-coordinadores
         assert.match(apiPhp, /'unlockAllContracts',\s*'simulatedPhase',\s*'initialBalance'/);

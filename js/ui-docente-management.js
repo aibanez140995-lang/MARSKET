@@ -2140,12 +2140,14 @@ Object.assign(ui, {
     renderFeatureFlagsPanel() {
         const flags = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
-            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' };
+        const totalCatalogMedals = (typeof ACHIEVEMENTS_DEF !== 'undefined' && Array.isArray(ACHIEVEMENTS_DEF)) ? ACHIEVEMENTS_DEF.length : 47;
         const defs = [
-            { key: 'medals', icon: '🏅', title: '45 Medallas Ocultas', desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
+            { key: 'medals', icon: '🏅', title: `${totalCatalogMedals} Medallas Ocultas`, desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
             { key: 'cards', icon: '🃏', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
             { key: 'league', icon: '🏆', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
-            { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' }
+            { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' },
+            { key: 'duels', icon: '⚔️', title: 'Duelos Generales (Fase III)', desc: '8 divisiones de 4, puntuación ΔIGE + Bonus (0–4 pt) y 2 medallas robables.' }
         ];
         const testCo = state.data.companies?.sandbox_master || { id: 'sandbox_master', isTestCompany: true, classGroup: 'TEST' };
         const realCo = { id: 'astra', isTestCompany: false, classGroup: 'A' };
@@ -2180,11 +2182,11 @@ Object.assign(ui, {
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
                 <div>
                     <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold">🎛️ Interruptores de Salto a Fase II (Control por Módulo)</h3>
-                    <p class="text-xs text-slate-300 mt-0.5">Activa cada novedad primero en <strong>Solo TEST</strong> (<code>TEST-0000</code> / <code>TEST-1111</code>) antes de abrirla a las clases <strong>A–F</strong>. Catálogo base listo: <strong>${previewCatalogCount}/40</strong>.</p>
+                    <p class="text-xs text-slate-300 mt-0.5">Activa cada novedad primero en <strong>Solo TEST</strong> (<code>TEST-0000</code> / <code>TEST-1111</code>) antes de abrirla a las clases <strong>A–F</strong>. Catálogo base listo: <strong>${previewCatalogCount}/${totalCatalogMedals}</strong>.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 font-mono text-[11px]">
-                    <span class="px-2.5 py-1 bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded">🧪 N_activas TEST: <strong>${activeTestCount}/40</strong></span>
-                    <span class="px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded">🟢 N_activas A–F: <strong>${activeRealCount}/40</strong></span>
+                    <span class="px-2.5 py-1 bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded">🧪 N_activas TEST: <strong>${activeTestCount}/${totalCatalogMedals}</strong></span>
+                    <span class="px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded">🟢 N_activas A–F: <strong>${activeRealCount}/${totalCatalogMedals}</strong></span>
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2245,13 +2247,13 @@ Object.assign(ui, {
         if (!implList.includes(String(key))) {
             return this.notify("⏳ Este módulo se activará en el Bloque 3.", "info");
         }
-        const validKeys = ['medals', 'cards', 'league', 'brent'];
+        const validKeys = ['medals', 'cards', 'league', 'brent', 'duels'];
         const validModes = ['off', 'test', 'all'];
         if (!validKeys.includes(String(key)) || !validModes.includes(String(mode))) return;
         if (this.acquireActionLock && !this.acquireActionLock('ff-' + key, 800)) return;
         const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
-            : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' };
         state.data.config = state.data.config || {};
         const prevFlags = JSON.parse(JSON.stringify(state.data.config.featureFlags || current));
         const prevFfUpd = state.data.config.featureFlagsUpdatedAt;
@@ -2349,7 +2351,7 @@ Object.assign(ui, {
             ? gamification.getFeatureFlags(state.data.config)
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off' };
         if (current.medals === 'off') {
-            return this.notify("Enciende primero el interruptor «45 Medallas Ocultas» en Solo TEST o Activo (A–F).", "warning");
+            return this.notify("Enciende primero el interruptor «47 Medallas Ocultas» en Solo TEST o Activo (A–F).", "warning");
         }
         this._recalcMedalsBusy = true;
         try {
@@ -2508,6 +2510,345 @@ Object.assign(ui, {
 
     renderBrentAndDividendsAdminPanel() {
         return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">${this.renderBrentAdminPanel()}${this.renderDividendsAdminPanel()}</div>`;
+    },
+
+    setAdminDuelsScope(scope) {
+        this.adminDuelsScope = scope === 'test' ? 'test' : 'promo';
+        this.render();
+    },
+
+    renderDuelsAdminPanel() {
+        const scope = this.adminDuelsScope === 'test' ? 'test' : 'promo';
+        const isTestScope = scope === 'test';
+        const flags = (typeof gamification !== 'undefined' && gamification.getFeatureFlags)
+            ? gamification.getFeatureFlags(state.data?.config)
+            : (state.data?.config?.featureFlags || {});
+        const duelsMode = String(flags.duels || 'off').toLowerCase();
+        const scopeEnabled = isTestScope ? (duelsMode === 'test' || duelsMode === 'all') : (duelsMode === 'all');
+
+        const duelWindows = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+        const scopeObj = state.data?.duels?.scopes?.[scope] || { activeWindowId: null, windows: [] };
+        const windows = Array.isArray(scopeObj.windows) ? scopeObj.windows.filter(w => w && typeof w === 'object') : [];
+        const activeWin = windows.find(w => {
+            const st = String(w.status || '').toUpperCase();
+            return st === 'OPEN' || st === 'PENDING_SETTLEMENT';
+        }) || null;
+        const latestSettled = windows.filter(w => String(w.status || '').toUpperCase() === 'SETTLED')
+            .sort((a, b) => Number(b.settledAt || 0) - Number(a.settledAt || 0))[0] || null;
+        const tableWin = activeWin || latestSettled || null;
+        const rawClassFilter = String(this.currentClassFilter || 'ALL').toUpperCase();
+        const classFilter = (!isTestScope && rawClassFilter === 'TEST') ? 'ALL' : rawClassFilter;
+
+        const effStatus = activeWin
+            ? ((typeof gamification !== 'undefined' && gamification.getDuelWindowEffectiveStatus)
+                ? gamification.getDuelWindowEffectiveStatus(activeWin)
+                : String(activeWin.effectiveStatus || activeWin.status || 'OPEN'))
+            : null;
+        const pend = (activeWin && activeWin.pendingReview && typeof activeWin.pendingReview === 'object')
+            ? activeWin.pendingReview
+            : { pendingFlights: 0, pendingB2b: 0, pendingDeliverables: 0 };
+        const pendFlightsB2b = Number(pend.pendingFlights || 0) + Number(pend.pendingB2b || 0);
+        const pendDelivs = Number(pend.pendingDeliverables || 0);
+        const pendTotal = pendFlightsB2b + pendDelivs;
+
+        const existingSlotIds = new Set(windows.map(w => String(w.slotId || '').trim() || String(w.id || '').replace(/^duel_(promo|test)_/, '')));
+
+        let tableRowsHtml = '';
+        if (tableWin) {
+            const groups = Array.isArray(tableWin.groups) ? tableWin.groups : [];
+            const resultsMap = (tableWin.results && typeof tableWin.results === 'object') ? tableWin.results : {};
+            const vStats = (tableWin.virtualStats && typeof tableWin.virtualStats === 'object')
+                ? tableWin.virtualStats
+                : { deltaIge: 0, bonusPts: 0, totalPts: 0 };
+            const allRows = [];
+            groups.forEach(grp => {
+                const divNum = Number(grp.division || 1);
+                const groupRows = (Array.isArray(grp.memberIds) ? grp.memberIds : []).map(rawMid => {
+                    const mid = String(rawMid || '');
+                    const isVirtual = mid === 'AEE_INDEX_VIRTUAL';
+                    const coItem = isVirtual ? null : (state.data?.companies?.[mid] || null);
+                    const cls = isVirtual ? 'AEE' : String(coItem?.classGroup || 'A').toUpperCase();
+                    const rData = isVirtual ? null : (resultsMap[mid] || {});
+                    return {
+                        mid,
+                        divNum,
+                        rank: isVirtual ? 4 : Number(rData.rank || 4),
+                        name: isVirtual ? 'Índice AEE (Virtual)' : String(coItem?.name || mid),
+                        cls,
+                        coItem,
+                        deltaIge: isVirtual ? Number(vStats.deltaIge || 0) : Number(rData.deltaIge || 0),
+                        bonusPts: isVirtual ? Number(vStats.bonusPts || 0) : Number(rData.bonusPts || 0),
+                        totalPts: isVirtual ? Number(vStats.totalPts || 0) : Number(rData.totalPts || 0),
+                        movement: isVirtual ? 'STAY' : String(rData.movement || 'STAY').toUpperCase(),
+                        prizeEurV: isVirtual ? 0 : Number(rData.prizeEurV || 0),
+                        isVirtual,
+                        retired: Boolean(rData?.retired)
+                    };
+                });
+                const hasVirtual = groupRows.some(r => r.isVirtual);
+                if (hasVirtual) {
+                    groupRows.sort((a, b) => {
+                        if (a.retired !== b.retired) return a.retired ? 1 : -1;
+                        if (b.totalPts !== a.totalPts) return b.totalPts - a.totalPts;
+                        if (b.bonusPts !== a.bonusPts) return b.bonusPts - a.bonusPts;
+                        if (a.isVirtual !== b.isVirtual) return a.isVirtual ? 1 : -1;
+                        return a.rank - b.rank;
+                    });
+                    groupRows.forEach((r, idx) => {
+                        if (!r.retired) r.rank = idx + 1;
+                    });
+                } else {
+                    groupRows.sort((a, b) => (a.rank - b.rank) || (b.totalPts - a.totalPts));
+                }
+                groupRows.forEach(r => {
+                    if (!isTestScope && classFilter !== 'ALL' && r.cls !== classFilter) return;
+                    if (!isTestScope && !r.isVirtual && r.coItem && typeof gamification !== 'undefined' && gamification.isTestCompany && gamification.isTestCompany(r.coItem, r.mid)) return;
+                    allRows.push(r);
+                });
+            });
+            allRows.sort((a, b) => (a.divNum - b.divNum) || (a.rank - b.rank));
+            tableRowsHtml = allRows.length === 0
+                ? `<tr><td colspan="9" class="p-6 text-center text-xs font-mono text-slate-400">Sin equipos para el filtro de clase actual (${this.escapeHTML(classFilter)}).</td></tr>`
+                : allRows.map(r => {
+                    const moveIcon = r.movement === 'UP' ? '⬆️' : (r.movement === 'DOWN' ? '⬇️' : '➖');
+                    const dStr = (typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge) ? gamification.formatSignedDeltaIge(r.deltaIge) : r.deltaIge.toFixed(1);
+                    const tStr = r.retired ? '—' : ((typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge) ? gamification.formatSignedDeltaIge(r.totalPts) : r.totalPts.toFixed(1));
+                    return `
+                    <tr class="border-b border-slate-800/80 ${r.retired ? 'opacity-60' : 'hover:bg-slate-900/60'}">
+                        <td class="sticky left-0 bg-slate-950 z-10 p-2 font-bold text-white max-w-[170px] truncate">${this.escapeHTML(r.name)}</td>
+                        <td class="p-2 font-mono font-bold text-mars-cyan whitespace-nowrap">D${r.divNum}</td>
+                        <td class="p-2 font-orbitron font-bold text-slate-200 whitespace-nowrap">${r.retired ? '—' : `#${r.rank}`}</td>
+                        <td class="p-2 font-mono text-slate-300 whitespace-nowrap">${this.escapeHTML(r.cls)}</td>
+                        <td class="p-2 font-mono text-right tabular-nums whitespace-nowrap ${r.deltaIge > 0 ? 'text-mars-green' : (r.deltaIge < 0 ? 'text-mars-yellow' : 'text-slate-300')}">${r.retired ? '—' : this.escapeHTML(dStr)}</td>
+                        <td class="p-2 font-mono text-right tabular-nums text-mars-cyan whitespace-nowrap">${r.retired ? '—' : `+${r.bonusPts}/4`}</td>
+                        <td class="p-2 font-orbitron font-black text-right tabular-nums text-white whitespace-nowrap">${this.escapeHTML(tStr)}</td>
+                        <td class="p-2 text-center whitespace-nowrap">${moveIcon}</td>
+                        <td class="p-2 font-mono text-right tabular-nums text-mars-green whitespace-nowrap">${r.prizeEurV > 0 ? `+${r.prizeEurV} €v` : '0 €v'}</td>
+                    </tr>`;
+                }).join('');
+        }
+
+        return `
+        <div class="space-y-5">
+            <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-cyan space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3">
+                    <div>
+                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">⚔️ Duelos Generales de Fase III (8 Divisiones)</h3>
+                        <p class="text-xs text-slate-300 mt-0.5">Gestiona ventanas quincenales, cierre semiasistido y liquidación atómica de primas (+50 / +25 €v) y medallas robables.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="ui.setAdminDuelsScope('promo')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${!isTestScope ? 'bg-emerald-400 border-emerald-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🟢 Promoción (A–F)</button>
+                        <button type="button" onclick="ui.setAdminDuelsScope('test')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${isTestScope ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400'}">🧪 Pruebas (TEST)</button>
+                    </div>
+                </div>
+
+                ${!scopeEnabled ? `
+                <div class="bg-amber-950/40 border border-mars-yellow/60 rounded p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                    <span class="text-mars-yellow font-mono">El interruptor de Duelos está en <strong>${this.escapeHTML(duelsMode.toUpperCase())}</strong>. Actívalo para abrir ventanas en <strong>${isTestScope ? 'TEST' : 'A–F'}</strong>.</span>
+                    <button type="button" onclick="ui.navigateAdmin('gamif_flags')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold uppercase rounded whitespace-nowrap shrink-0">🎛️ Ir a Módulos Activos</button>
+                </div>` : ''}
+
+                <!-- Bloque de ventana activa / acciones -->
+                ${activeWin ? `
+                <div class="bg-black/50 border ${effStatus === 'PENDING_SETTLEMENT' ? 'border-mars-yellow' : 'border-mars-cyan/60'} rounded p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded ${effStatus === 'PENDING_SETTLEMENT' ? 'bg-amber-950/70 border border-mars-yellow text-mars-yellow' : 'bg-cyan-950/70 border border-mars-cyan text-mars-cyan'}">${effStatus === 'PENDING_SETTLEMENT' ? 'Pendiente de cierre' : 'En curso'}</span>
+                            <h4 class="font-orbitron font-bold text-white text-sm mt-1">${this.escapeHTML(activeWin.label || activeWin.id)}</h4>
+                            <p class="text-[11px] font-mono text-slate-400">Cierre previsto: ${this.escapeHTML(activeWin.endsAt || '—')}</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-1 text-xs font-mono rounded border ${pendTotal > 0 ? 'bg-amber-950/50 border-mars-yellow/70 text-mars-yellow' : 'bg-emerald-950/50 border-mars-green/60 text-mars-green'}">
+                                ${pendTotal > 0 ? `Pendiente de revisión: ${Number(pend.pendingFlights || 0)} vuelos · ${Number(pend.pendingB2b || 0)} aduanas B2B · ${Number(pend.pendingDeliverables || 0)} entregas` : '✅ Sin pendientes de revisión'}
+                            </span>
+                            ${pendFlightsB2b > 0 ? `<button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] px-2.5 py-1.5 bg-slate-900 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black text-[11px] font-mono font-bold uppercase rounded whitespace-nowrap shrink-0">🛃 Ir a Trámites</button>` : ''}
+                            ${pendDelivs > 0 ? `<button type="button" onclick="ui.navigateAdmin('eval')" class="min-h-[44px] px-2.5 py-1.5 bg-slate-900 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase rounded whitespace-nowrap shrink-0">📝 Ir a Evaluación</button>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="ui.extendAdminDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', 24)" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">+24 h</button>
+                        <button type="button" onclick="ui.extendAdminDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', 48)" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">+48 h</button>
+                        <button type="button" onclick="ui.confirmCloseDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', ${pendTotal})" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded ml-auto">🏁 Cerrar y Liquidar Ventana</button>
+                    </div>
+                </div>` : `
+                <div class="bg-black/40 border border-slate-800 rounded p-4 space-y-2">
+                    <div class="text-xs font-mono text-slate-300">No hay ninguna ventana abierta ahora mismo en <strong>${isTestScope ? 'TEST' : 'Promoción A–F'}</strong>.</div>
+                    <div class="flex flex-wrap gap-2">
+                        ${duelWindows.map(dw => {
+                            const used = existingSlotIds.has(String(dw.id));
+                            const disabled = !scopeEnabled || used || (dw.optional && !dw.enabled);
+                            const labelBtn = used ? `✓ ${dw.id.toUpperCase()} liquidada` : `▶️ Abrir ${dw.id.toUpperCase()}`;
+                            return `<button type="button" ${disabled ? 'disabled' : `onclick="ui.confirmOpenDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(dw.id)}')"`} class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${disabled ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed' : 'bg-mars-cyan text-black border-mars-cyan hover:bg-white'}">${this.escapeHTML(labelBtn)}</button>`;
+                        }).join('')}
+                        ${isTestScope ? `<button type="button" onclick="ui.confirmResetTestDuels()" class="min-h-[44px] px-3 py-2 bg-red-950/60 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-mono font-bold uppercase rounded ml-auto">🔄 Resetear Duelos TEST</button>` : ''}
+                    </div>
+                </div>`}
+
+                <!-- Calendario editable (3 ventanas) -->
+                <details class="bg-black/40 border border-slate-800 rounded text-xs" ${windows.length === 0 ? 'open' : ''}>
+                    <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between cursor-pointer text-mars-cyan font-mono font-bold select-none">
+                        <span>📅 Calendario de Ventanas (Europe/Madrid)</span>
+                        <span class="shrink-0">▾</span>
+                    </summary>
+                    <div class="px-3 pb-3 pt-2 border-t border-slate-800 space-y-3">
+                        ${duelWindows.map(dw => `
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end bg-slate-950/70 border border-slate-800 p-3 rounded">
+                            <div class="md:col-span-4">
+                                <div class="text-xs font-bold text-white">${this.escapeHTML(dw.label || dw.id)}</div>
+                                ${dw.optional ? `<label class="inline-flex items-center gap-2 mt-1 min-h-[44px] cursor-pointer text-[11px] font-mono text-mars-yellow"><input type="checkbox" id="duel-win-enabled-${this.escapeAttr(dw.id)}" ${dw.enabled ? 'checked' : ''} class="w-5 h-5"> Habilitar ventana opcional (Fase IV)</label>` : `<span class="text-[10px] font-mono text-slate-400">Ventana obligatoria</span>`}
+                            </div>
+                            <div class="md:col-span-4">
+                                <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Apertura</label>
+                                <input type="datetime-local" id="duel-win-open-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.opensAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
+                            </div>
+                            <div class="md:col-span-4">
+                                <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Cierre</label>
+                                <input type="datetime-local" id="duel-win-end-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.endsAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
+                            </div>
+                        </div>`).join('')}
+                        <div class="flex justify-end">
+                            <button type="button" onclick="ui.saveAdminDuelConfig()" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded">💾 Guardar Calendario</button>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            ${tableWin ? `
+            <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-slate-600 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="font-orbitron text-white text-xs sm:text-sm uppercase font-bold">Tabla de Divisiones · ${this.escapeHTML(tableWin.label || tableWin.id)}</h4>
+                    <span class="text-[10px] font-mono text-slate-400 uppercase">Filtro de clase: ${this.escapeHTML(classFilter)}</span>
+                </div>
+                ${!isTestScope ? `
+                <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1">
+                    ${['ALL', 'A', 'B', 'C', 'D', 'E', 'F'].map(clsKey => {
+                        const isSel = classFilter === clsKey;
+                        const clsLabel = clsKey === 'ALL' ? '🌐 Todas' : `Clase ${clsKey}`;
+                        return `<button type="button" onclick="ui.setClassFilter('${clsKey}')" class="min-h-[44px] px-3 py-1.5 text-[11px] font-mono font-bold uppercase rounded border shrink-0 whitespace-nowrap transition-colors ${isSel ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${clsLabel}</button>`;
+                    }).join('')}
+                </div>` : ''}
+                <p class="sm:hidden text-[11px] font-mono text-slate-400">↔ Desliza horizontalmente para ver todas las columnas</p>
+                <div class="table-responsive-container max-h-[560px] overflow-y-auto overflow-x-auto border border-slate-800 rounded">
+                    <table class="w-full text-left border-separate border-spacing-0 text-xs">
+                        <thead class="sticky top-0 bg-slate-900 text-slate-300 font-mono uppercase text-[10px] z-20">
+                            <tr>
+                                <th class="sticky top-0 left-0 bg-slate-900 z-30 p-2 border-b border-slate-700 max-w-[170px]">Startup</th>
+                                <th class="p-2 border-b border-slate-700 whitespace-nowrap">Div.</th>
+                                <th class="p-2 border-b border-slate-700 whitespace-nowrap">#</th>
+                                <th class="p-2 border-b border-slate-700 whitespace-nowrap">Clase</th>
+                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">ΔIGE</th>
+                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Bonus</th>
+                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Total</th>
+                                <th class="p-2 border-b border-slate-700 text-center whitespace-nowrap">Mov.</th>
+                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Prima</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tableRowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>` : ''}
+        </div>`;
+    },
+
+    async saveAdminDuelConfig() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('duels-save-cfg', 1000)) return;
+        const base = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+        const next = base.map(dw => {
+            const openEl = document.getElementById(`duel-win-open-${dw.id}`);
+            const endEl = document.getElementById(`duel-win-end-${dw.id}`);
+            const enEl = document.getElementById(`duel-win-enabled-${dw.id}`);
+            return {
+                id: dw.id,
+                opensAt: openEl ? String(openEl.value || dw.opensAt) : dw.opensAt,
+                endsAt: endEl ? String(endEl.value || dw.endsAt) : dw.endsAt,
+                enabled: dw.optional ? Boolean(enEl ? enEl.checked : dw.enabled) : true
+            };
+        });
+        const res = await state.saveDuelConfig(next);
+        if (res && res.ok) {
+            this.notify('✅ Calendario de Duelos guardado.', 'success');
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo guardar el calendario.'}`, 'error');
+        }
+    },
+
+    confirmOpenDuelWindow(scope, slotId) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const scopeLabel = scope === 'test' ? 'Pruebas (TEST)' : 'Promoción (A–F)';
+        this.confirmAction(
+            '⚔️ Abrir Ventana de Duelo',
+            `Se abrirá la ventana ${String(slotId).toUpperCase()} en ámbito ${scopeLabel} y se congelará la foto de salida (IGE y contadores).\n\n¿Deseas continuar?`,
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('duels-open', 1200)) return;
+                const res = await state.openDuelWindow(scope, slotId);
+                if (res && res.ok) {
+                    this.notify(`⚔️ Ventana ${String(slotId).toUpperCase()} abierta.`, 'success');
+                    this.render();
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo abrir la ventana.'}`, 'error');
+                }
+            },
+            'Abrir ventana',
+            false
+        );
+    },
+
+    async extendAdminDuelWindow(scope, windowId, addHours) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('duels-extend', 1000)) return;
+        const res = await state.extendDuelWindow(scope, windowId, Number(addHours) || 24);
+        if (res && res.ok) {
+            this.notify(`⏳ Ventana prorrogada +${Number(addHours) || 24} h.`, 'success');
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudo prorrogar la ventana.'}`, 'error');
+        }
+    },
+
+    confirmCloseDuelWindow(scope, windowId, pendingTotal = 0) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const scopeLabel = scope === 'test' ? 'Pruebas (TEST)' : 'Promoción (A–F)';
+        const warnPend = Number(pendingTotal) > 0
+            ? `\n\n⚠️ Quedan ${Number(pendingTotal)} elemento(s) pendientes de revisión. Conviene validarlos antes si corresponden a esta quincena.`
+            : '';
+        this.confirmAction(
+            '🏁 Cerrar y Liquidar Ventana',
+            `Se cerrará y liquidará la ventana en ${scopeLabel}: se abonarán las primas (+50 / +25 €v), se actualizarán las victorias permanentes y se reconciliarán las medallas robables.${warnPend}`,
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('duels-close', 1500)) return;
+                const res = await state.closeDuelWindow(scope, windowId);
+                if (res && res.ok) {
+                    this.notify('🏁 Ventana de Duelo cerrada y liquidada.', 'success');
+                    this.render();
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo liquidar la ventana.'}`, 'error');
+                }
+            },
+            'Cerrar y liquidar',
+            false
+        );
+    },
+
+    confirmResetTestDuels() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        this.confirmAction(
+            '🔄 Resetear Duelos TEST',
+            'Se purgarán todas las ventanas de Duelos del ámbito TEST, sus primas en el Libro Mayor de TEST y las medallas de duelo en empresas TEST.\n\nNo afecta a las clases A–F. ¿Continuar?',
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('duels-reset-test', 1500)) return;
+                const res = await state.resetTestDuels();
+                if (res && res.ok) {
+                    this.notify('🔄 Duelos TEST reseteados.', 'success');
+                    this.render();
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo resetear TEST.'}`, 'error');
+                }
+            },
+            'Resetear TEST',
+            true
+        );
     },
 
     _getCoordAuthHeaders() {

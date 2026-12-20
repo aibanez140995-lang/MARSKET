@@ -330,7 +330,7 @@ function runAudit() {
             }
         }
 
-        // 3c. PARIDAD DE 45 MEDALLAS (js/config.js <-> api/gamification.php <-> disco)
+        // 3c. PARIDAD DE 47 MEDALLAS (js/config.js <-> api/gamification.php <-> disco)
         const cfgContent = fileContents['js/config.js'] || '';
         const jsMedalIcons = [];
         const jsCodes = new Set();
@@ -364,7 +364,7 @@ function runAudit() {
             for (const c of phpCodes) {
                 if (!jsCodes.has(c)) report.brokenReferences.push(`MEDAL_DRIFT_JS_MISSING: ${c}`);
             }
-            if (jsCodes.size !== 45 || phpCodes.size !== 45) {
+            if (jsCodes.size !== 47 || phpCodes.size !== 47) {
                 report.brokenReferences.push(`MEDAL_COUNT_MISMATCH: JS=${jsCodes.size}, PHP=${phpCodes.size}`);
             }
         }

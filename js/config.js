@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.49) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.50) ---
 
-const APP_VERSION = "2.1.49";
+const APP_VERSION = "2.1.50";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -15,7 +15,53 @@ const FEATURE_FLAGS_DEFAULT = Object.freeze({
     medals: 'off',
     cards: 'off',
     league: 'off',
-    brent: 'off'
+    brent: 'off',
+    duels: 'off'
+});
+
+const DUEL_WINDOWS_DEFAULT = Object.freeze([
+    Object.freeze({
+        id: 'w1',
+        label: 'Ventana 1 · Desafío de Ingeniería y Taller',
+        themeKey: 'engineering',
+        opensAt: '2027-02-15T08:00',
+        endsAt: '2027-03-01T23:59',
+        optional: false,
+        enabled: true
+    }),
+    Object.freeze({
+        id: 'w2',
+        label: 'Ventana 2 · Desafío Comercial y de Gestión',
+        themeKey: 'commercial',
+        opensAt: '2027-03-15T08:00',
+        endsAt: '2027-03-31T23:59',
+        optional: false,
+        enabled: true
+    }),
+    Object.freeze({
+        id: 'w3',
+        label: 'Ventana 3 · Sprint Rumbo a la Final',
+        themeKey: 'final_sprint',
+        opensAt: '2027-04-15T08:00',
+        endsAt: '2027-04-30T23:59',
+        optional: true,
+        enabled: false
+    })
+]);
+
+const DUEL_REWARDS_DEF = Object.freeze({
+    prizeEurV: Object.freeze([50, 25, 0, 0]),
+    stockDeltaPct: Object.freeze([6, 2, 0, -3]),
+    movement: Object.freeze(['UP', 'STAY', 'STAY', 'DOWN'])
+});
+
+const DUEL_BONUS_RULES = Object.freeze({
+    maxBonusPts: 4,
+    minB2bPriceEurV: 10,
+    minEfficiencyDeltaPct: 10,
+    firstFlightMinE: 15,
+    f3DeliverableKeys: Object.freeze(['hoja_taller_fyq', 'flightDiary_f3', 'brandIdentity_apr', 'businessModelDoc', 'lenReportage', 'balanceSheet']),
+    f4DeliverableKeys: Object.freeze(['technicalReport', 'businessModelCanvas', 'decisionDiary_apr', 'investorDossier', 'lenNews', 'incomeStatement'])
 });
 
 const FLIGHT_QUOTAS_DEF = Object.freeze({
@@ -71,12 +117,14 @@ const ACHIEVEMENTS_DEF = Object.freeze([
     { code: 'GLB_12', dept: 'GLB', roleBonusDept: null, category: 'GLOBAL', name: 'Billete a la Final', desc: 'Logro global desbloqueable durante la misión.', hint: 'De cada hangar solo despega un elegido hacia la cita de mayo.', icon: 'assets/medals/GLB_12.webp', repeatable: false, stealable: false, requiresFeature: 'final' },
     { code: 'GLB_13', dept: 'GLB', roleBonusDept: null, category: 'GLOBAL', name: 'Leyenda MarsKet Gold', desc: 'Logro global desbloqueable durante la misión.', hint: 'Al final del mapa solo hay un trono dorado.', icon: 'assets/medals/GLB_13.webp', repeatable: false, stealable: false, requiresFeature: 'final' },
 
-    // 3. Logros Exclusivos y Competitivos (5 logros)
+    // 3. Logros Exclusivos y Competitivos (7 logros)
     { code: 'EXC_01', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Primer Contacto (First Flight)', desc: 'Logro competitivo de promoción.', hint: 'La huella del pionero solo se puede pisar una vez.', icon: 'assets/medals/EXC_01.webp', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'EXC_02', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Monopolio del Récord (King of the Hill)', desc: 'Logro competitivo robable de promoción.', hint: 'La corona más codiciada cambia de dueño en cuanto alguien apunta más alto.', icon: 'assets/medals/EXC_02.webp', repeatable: false, stealable: true, requiresFeature: null },
     { code: 'EXC_03', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Ingeniero de Reacción Exprés', desc: 'Logro competitivo de clase.', hint: 'En cada aula, una sola fórmula reina sobre las demás.', icon: 'assets/medals/EXC_03.webp', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'EXC_04', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Edición Especial (Portada n.º 1)', desc: 'Logro competitivo de promoción.', hint: 'Solo un titular merece abrir la primera página de toda la promoción.', icon: 'assets/medals/EXC_04.webp', repeatable: false, stealable: false, requiresFeature: null },
     { code: 'EXC_05', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Oro Olimpo', desc: 'Logro exclusivo de excelencia.', hint: 'Una cumbre reservada a quienes no bajan el nivel en ningún frente.', icon: 'assets/medals/EXC_05.webp', repeatable: false, stealable: false, requiresFeature: null },
+    { code: 'EXC_06', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Corona de los Duelos', desc: 'Logro competitivo robable de promoción.', hint: 'Quien encadena más victorias cara a cara hereda la corona de toda la flota.', icon: 'assets/medals/EXC_06.jpg', repeatable: false, stealable: true, requiresFeature: 'duels' },
+    { code: 'EXC_07', dept: 'EXC', roleBonusDept: null, category: 'EXCLUSIVO', name: 'Trono de División 1', desc: 'Logro competitivo robable de élite.', hint: 'Solo quien reina en la cima de la Primera División conserva este trono.', icon: 'assets/medals/EXC_07.jpg', repeatable: false, stealable: true, requiresFeature: 'duels' },
 
     // 4. Logros Secretos ??? (6 logros ocultos)
     { code: 'SEC_01', dept: 'SEC', roleBonusDept: null, category: 'SECRETO', name: '¿Qué hace este botón?', desc: 'Logro secreto (???) desbloqueable durante el curso.', hint: 'Expediente clasificado por la AEE · Sin pistas disponibles. Solo el curso revelará su secreto.', icon: 'assets/medals/SEC_01.webp', repeatable: false, stealable: false, requiresFeature: null },
@@ -1755,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.49
+// Changelog Oficial de Producción v2.1.50
 const APP_CHANGELOG = [
+    {
+      version: "2.1.50",
+      date: "2026-12-20",
+      title: "Duelos Generales de Fase III, dos nuevos trofeos y panel de Coordinación",
+      highlights: [
+        { type: "DUELOS GENERALES", text: "Nueva competición por grupos de 4 startups (División 1 a División 8) dentro de la pestaña Liga, con retos temáticos quincenales, ascensos y descensos y premios de patrocinio sin riesgo para la caja del taller." },
+        { type: "NUEVOS TROFEOS Y ÓRBITA.", text: "Dos nuevas medallas exclusivas robables («Corona de los Duelos» y «Trono de División 1»), contador permanente de victorias en el reverso de tu Carta Oficial y resumen automático de campeones en «Órbita.»." },
+        { type: "PANEL DE COORDINACIÓN", text: "Nuevo interruptor independiente y calendario flexible de ventanas de duelo con aviso automático de vuelos, aduanas y entregas pendientes antes de cerrar cada jornada." }
+      ]
+    },
     {
       version: "2.1.49",
       date: "2026-12-20",

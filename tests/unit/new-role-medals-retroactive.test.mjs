@@ -49,7 +49,7 @@ test('v2.1.36: ACHIEVEMENTS_DEF incluye las 5 nuevas medallas con pistas en clav
     vm.runInContext(configCode, context);
     const defs = context.__ACH;
 
-    assert.equal(defs.length, 45);
+    assert.equal(defs.length, 47); // 45 previas + EXC_06 (Corona de los Duelos) + EXC_07 (Trono de División 1)
     const gamifPhp = fs.readFileSync('api/gamification.php', 'utf8');
 
     for (const m of NEW_MEDALS) {

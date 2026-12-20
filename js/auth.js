@@ -708,10 +708,13 @@ const auth = (function() {
             }).join('');
 
             const coNav = state.user?.coId ? (state.data?.companies?.[state.user.coId] || null) : null;
-            const leagueTabOn = Boolean(coNav && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, coNav, state.user.coId));
+            const leagueOnlyOn = Boolean(coNav && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, coNav, state.user.coId));
+            const duelsOnlyOn = Boolean(coNav && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, coNav, state.user.coId));
+            const leagueTabOn = leagueOnlyOn || duelsOnlyOn;
+            const leagueTabLabel = leagueOnlyOn ? '🏆 Liga' : '⚔️ Duelos';
             const leagueTabHtml = `
                 <button type="button" role="tab" id="nav-tab-league" data-tab-id="league" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.openStudentLeagueView()" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${leagueTabOn ? '' : 'hidden'}">
-                    🏆 Liga
+                    ${leagueTabLabel}
                 </button>`;
 
             const moreBtnHtml = `
@@ -846,6 +849,9 @@ const auth = (function() {
                 ui.ordersDeptFilter = 'ALL';
                 ui.contractsSubTab = 'contracts';
                 ui.leagueScopeFilter = 'promo';
+                ui.leagueSubTab = 'ranking';
+                ui.duelsSelectedWindowId = null;
+                ui.adminDuelsScope = 'promo';
                 ui.ordersFilterTab = 'EN_PROCESO';
                 ui.ledgerFilter = 'ALL';
                 ui.roleDeliverablesScope = null;

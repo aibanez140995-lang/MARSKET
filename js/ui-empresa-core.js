@@ -4308,17 +4308,335 @@ Object.assign(ui, {
         this.render();
     },
 
+    setLeagueSubTab(subTab) {
+        this.leagueSubTab = subTab === 'duels' ? 'duels' : 'ranking';
+        this.render();
+    },
+
+    setDuelsSelectedWindow(windowId) {
+        this.duelsSelectedWindowId = windowId ? String(windowId) : null;
+        this.render();
+    },
+
+    renderStudentDuelsSection(co, viewerIsTest) {
+        const myCid = String(state.user?.coId || co?.id || '');
+        const scopeKey = (typeof gamification !== 'undefined' && gamification.getDuelScopeKeyForCompany)
+            ? gamification.getDuelScopeKeyForCompany(co, myCid)
+            : (viewerIsTest ? 'test' : 'promo');
+        const scopeObj = state.data?.duels?.scopes?.[scopeKey] || { activeWindowId: null, windows: [] };
+        const windows = Array.isArray(scopeObj.windows) ? scopeObj.windows.filter(w => w && typeof w === 'object') : [];
+        const myDuelWins = Math.max(0, Math.floor(Number(co?.duelWins || 0)));
+        const isAux = String(state.user?.role || '').toUpperCase() === 'AUXILIAR';
+        const fmtDateShort = (raw) => {
+            const s = String(raw || '').trim();
+            const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return s || '—';
+            return `${m[3]}/${m[2]}/${m[1]}`;
+        };
+
+        if (windows.length === 0) {
+            const cfgWins = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+            const activeCfgWins = cfgWins.filter(w => w && (!w.optional || w.enabled));
+            return `
+            <div id="student-duels-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <div>
+                        <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold">Torneo por Divisiones // Sin riesgo en caja</span>
+                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase">⚔️ Duelos Generales</h3>
+                    </div>
+                    <span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-mars-cyan/50 text-mars-cyan whitespace-nowrap">⚔️ ×${myDuelWins} · Permanente</span>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Próximamente arrancarán las ventanas de duelo en <strong>grupos de 4 startups</strong> (<strong>División 1</strong> a <strong>División 8</strong>).
+                    Puntúan la mejora real de tu <strong>IGE público</strong> más el <strong>Bonus Temático (0–4 pt)</strong>. Perder nunca resta dinero del taller.
+                </p>
+                ${isAux ? `<p class="text-[11px] font-mono text-mars-cyan bg-cyan-950/30 border border-mars-cyan/30 rounded px-3 py-2">🤝 Como rol Auxiliar, tus acciones suman y participan igual en el marcador de tu grupo.</p>` : ''}
+                ${activeCfgWins.length > 0 ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${activeCfgWins.map(cw => `
+                    <div class="bg-black/40 border border-slate-800 rounded p-3 space-y-1">
+                        <div class="text-xs font-bold text-white">${this.escapeHTML(cw.label || cw.id)}</div>
+                        <div class="text-[11px] font-mono text-slate-400">📅 ${this.escapeHTML(fmtDateShort(cw.opensAt))} – ${this.escapeHTML(fmtDateShort(cw.endsAt))}</div>
+                    </div>`).join('')}
+                </div>` : ''}
+            </div>`;
+        }
+
+        // Seleccionar ventana: elegida por usuario > activa > última liquidada
+        let selectedWin = null;
+        if (this.duelsSelectedWindowId) {
+            selectedWin = windows.find(w => String(w.id || '') === String(this.duelsSelectedWindowId)) || null;
+        }
+        if (!selectedWin && scopeObj.activeWindowId) {
+            selectedWin = windows.find(w => String(w.id || '') === String(scopeObj.activeWindowId)) || null;
+        }
+        if (!selectedWin) {
+            const settled = windows.filter(w => String(w.status || '').toUpperCase() === 'SETTLED')
+                .sort((a, b) => Number(b.settledAt || 0) - Number(a.settledAt || 0));
+            selectedWin = settled[0] || windows[windows.length - 1];
+        }
+
+        const effStatus = (typeof gamification !== 'undefined' && gamification.getDuelWindowEffectiveStatus)
+            ? gamification.getDuelWindowEffectiveStatus(selectedWin)
+            : String(selectedWin.effectiveStatus || selectedWin.status || 'SCHEDULED').toUpperCase();
+        const statusBadge = effStatus === 'SETTLED'
+            ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-emerald-950/70 border border-mars-green/60 text-mars-green whitespace-nowrap">Liquidada</span>`
+            : (effStatus === 'PENDING_SETTLEMENT'
+                ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-amber-950/70 border border-mars-yellow/70 text-mars-yellow whitespace-nowrap">Pendiente de cierre</span>`
+                : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan whitespace-nowrap">En curso</span>`);
+
+        const groups = Array.isArray(selectedWin.groups) ? selectedWin.groups : [];
+        const resultsMap = (selectedWin.results && typeof selectedWin.results === 'object') ? selectedWin.results : {};
+        const myGroup = groups.find(g => Array.isArray(g.memberIds) && g.memberIds.map(String).includes(myCid)) || groups[0] || null;
+        const myDivNum = myGroup ? Number(myGroup.division || 1) : 1;
+        const myDivLabel = (typeof gamification !== 'undefined' && gamification.getDuelDivisionLabel)
+            ? gamification.getDuelDivisionLabel(myDivNum)
+            : `División ${myDivNum}`;
+        const myRes = resultsMap[myCid] || null;
+        const myBonus = Math.max(0, Math.min(4, Math.floor(Number(myRes?.bonusPts || 0))));
+        const myBonusPct = Math.round((myBonus / 4) * 100);
+        const nextHint = (typeof gamification !== 'undefined' && gamification.getDuelBonusNextStepHint)
+            ? gamification.getDuelBonusNextStepHint(selectedWin.themeKey, myRes?.bonusBreakdown)
+            : 'Suma una acción verificada de la ventana para activar tu Bonus.';
+        const showInactiveWarn = (effStatus === 'OPEN' || effStatus === 'PENDING_SETTLEMENT')
+            && myRes
+            && Number(myRes.totalPts || 0) <= 0
+            && Number(myRes.bonusPts || 0) === 0;
+
+        const vStats = (selectedWin.virtualStats && typeof selectedWin.virtualStats === 'object')
+            ? selectedWin.virtualStats
+            : { deltaIge: 0, deltaIgeCause: 'NEUTRAL', bonusPts: 0, totalPts: 0 };
+
+        const buildGroupRowsHtml = (grp) => {
+            const members = Array.isArray(grp.memberIds) ? grp.memberIds : [];
+            const rows = members.map((rawMid) => {
+                const mid = String(rawMid || '');
+                const isVirtual = mid === 'AEE_INDEX_VIRTUAL';
+                const rCo = isVirtual ? null : (state.data?.companies?.[mid] || null);
+                const rData = isVirtual ? null : (resultsMap[mid] || null);
+                const rank = isVirtual ? 4 : Number(rData?.rank || 4);
+                const deltaIge = isVirtual ? Number(vStats.deltaIge || 0) : Number(rData?.deltaIge || 0);
+                const deltaCause = isVirtual ? String(vStats.deltaIgeCause || 'NEUTRAL').toUpperCase() : String(rData?.deltaIgeCause || 'NEUTRAL').toUpperCase();
+                const bonusPts = isVirtual ? Number(vStats.bonusPts || 0) : Number(rData?.bonusPts || 0);
+                const totalPts = isVirtual ? Number(vStats.totalPts || 0) : Number(rData?.totalPts || 0);
+                const movement = isVirtual ? 'STAY' : String(rData?.movement || 'STAY').toUpperCase();
+                const retired = Boolean(rData?.retired);
+                const isOwn = !isVirtual && mid === myCid;
+                const displayName = isVirtual ? 'Índice AEE (Virtual)' : String(rCo?.name || mid);
+                const clsLabel = isVirtual ? 'AEE' : String(rCo?.classGroup || 'A').toUpperCase();
+                return { mid, isVirtual, rCo, rank, deltaIge, deltaCause, bonusPts, totalPts, movement, retired, isOwn, displayName, clsLabel, tieBreakLabel: rData?.tieBreakLabel || null };
+            });
+            const hasVirtual = rows.some(r => r.isVirtual);
+            if (hasVirtual) {
+                rows.sort((a, b) => {
+                    if (a.retired !== b.retired) return a.retired ? 1 : -1;
+                    if (b.totalPts !== a.totalPts) return b.totalPts - a.totalPts;
+                    if (b.bonusPts !== a.bonusPts) return b.bonusPts - a.bonusPts;
+                    if (a.isVirtual !== b.isVirtual) return a.isVirtual ? 1 : -1;
+                    return a.rank - b.rank;
+                });
+                rows.forEach((r, idx) => {
+                    if (!r.retired) r.rank = idx + 1;
+                });
+            } else {
+                rows.sort((a, b) => (a.rank - b.rank) || (b.totalPts - a.totalPts));
+            }
+
+            return rows.map((row) => {
+                const moveHtml = row.movement === 'UP'
+                    ? `<span title="Asciende" class="text-mars-green font-bold">⬆️</span>`
+                    : (row.movement === 'DOWN'
+                        ? `<span title="Desciende" class="text-mars-magenta font-bold">⬇️</span>`
+                        : `<span title="Se mantiene" class="text-slate-400">➖</span>`);
+                const deltaStr = (typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge)
+                    ? gamification.formatSignedDeltaIge(row.deltaIge)
+                    : (row.deltaIge > 0 ? `+${row.deltaIge.toFixed(1)}` : row.deltaIge.toFixed(1));
+                const deltaColor = row.deltaIge > 0 ? 'text-mars-green' : (row.deltaIge < 0 ? (row.deltaCause === 'SANCTION' ? 'text-mars-magenta' : 'text-mars-yellow') : 'text-slate-300');
+                const causeChip = (row.deltaIge < 0 && !row.retired && !row.isVirtual)
+                    ? (row.deltaCause === 'SANCTION'
+                        ? `<span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/70 border border-mars-magenta/60 text-mars-magenta whitespace-nowrap">Sanción AEE</span>`
+                        : `<span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/70 border border-mars-yellow/60 text-mars-yellow whitespace-nowrap">Reajuste récords</span>`)
+                    : '';
+                const totalStr = row.retired ? '—' : ((typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge) ? gamification.formatSignedDeltaIge(row.totalPts) : row.totalPts.toFixed(1));
+                const avatarHtml = row.isVirtual
+                    ? `<div class="w-7 h-7 rounded bg-slate-900 border border-slate-600 flex items-center justify-center text-xs shrink-0">🤖</div>`
+                    : this.renderCompanyAvatarHtml(row.rCo || { name: row.displayName }, 'w-7 h-7 shrink-0');
+
+                return `
+                <div class="rounded border ${row.isOwn ? 'border-mars-cyan/70 bg-cyan-950/25' : 'border-slate-800 bg-black/45'} px-3 py-2.5 space-y-1">
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <span class="font-orbitron font-black text-xs w-5 text-center shrink-0 tabular-nums ${(!row.isVirtual && row.rank === 1) ? 'text-mars-yellow' : 'text-slate-300'}">${row.retired ? '—' : `#${row.rank}`}</span>
+                            <span class="text-xs shrink-0">${moveHtml}</span>
+                            ${avatarHtml}
+                            <div class="min-w-0 flex-1">
+                                <span class="font-bold text-xs text-white truncate block">${this.escapeHTML(row.displayName)}${row.isOwn ? ' <span class="text-[10px] font-mono text-mars-cyan">(Tú)</span>' : ''}${row.retired ? ' <span class="text-[10px] font-mono text-slate-400">(Retirada)</span>' : ''}</span>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="font-orbitron font-black text-sm text-white tabular-nums whitespace-nowrap">${this.escapeHTML(totalStr)}</span>
+                            <span class="block text-[9px] font-mono uppercase text-slate-400">${row.isVirtual ? 'referencia' : 'pt total'}</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 pl-7 text-[11px] font-mono">
+                        <span class="${deltaColor} tabular-nums whitespace-nowrap">ΔIGE ${this.escapeHTML(deltaStr)}</span>
+                        ${causeChip}
+                        <span class="text-mars-cyan tabular-nums whitespace-nowrap">Bonus +${row.bonusPts}/4</span>
+                        ${row.isVirtual
+                            ? `<span class="text-slate-400">· Mediana promoción</span>`
+                            : `<span class="text-slate-500">· Cls ${this.escapeHTML(row.clsLabel)}</span>
+                        ${row.tieBreakLabel ? `<span class="text-[10px] text-slate-400">· ${this.escapeHTML(row.tieBreakLabel)}</span>` : ''}`}
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        // Titulares de medallas robables del ámbito (SIN mostrar códigos EXC_06 / EXC_07 al alumnado)
+        const holdersObj = (scopeObj.holders && typeof scopeObj.holders === 'object') ? scopeObj.holders : null;
+        const findScopeHolderName = (medalCode) => {
+            if (holdersObj) {
+                if (medalCode === 'EXC_06' && Object.prototype.hasOwnProperty.call(holdersObj, 'crownName')) {
+                    return holdersObj.crownName ? String(holdersObj.crownName) : null;
+                }
+                if (medalCode === 'EXC_07' && Object.prototype.hasOwnProperty.call(holdersObj, 'throneName')) {
+                    return holdersObj.throneName ? String(holdersObj.throneName) : null;
+                }
+            }
+            const entries = Object.entries(state.data?.companies || {});
+            for (const [cid, item] of entries) {
+                if (!item) continue;
+                const isItemTest = (typeof gamification !== 'undefined' && gamification.isTestCompany)
+                    ? gamification.isTestCompany(item, cid)
+                    : Boolean(item.isTestCompany || cid === 'sandbox_master' || cid === 'sandbox_student' || String(item.classGroup || '').toUpperCase() === 'TEST');
+                if (isItemTest !== viewerIsTest) continue;
+                if (item.achievements && item.achievements[medalCode]) {
+                    return String(item.name || cid);
+                }
+            }
+            return null;
+        };
+        const crownHolder = findScopeHolderName('EXC_06');
+        const throneHolder = findScopeHolderName('EXC_07');
+
+        const otherGroups = myGroup ? groups.filter(g => Number(g.division) !== Number(myGroup.division)) : [];
+        const otherStartupsCount = otherGroups.reduce((acc, g) => acc + (Array.isArray(g.memberIds) ? g.memberIds.filter(m => String(m) !== 'AEE_INDEX_VIRTUAL').length : 0), 0);
+
+        return `
+        <div id="student-duels-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
+            <!-- Cabecera del grupo propio -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-orbitron font-bold uppercase bg-cyan-950/70 border border-mars-cyan text-mars-cyan rounded">${this.escapeHTML(myDivLabel)}</span>
+                        ${statusBadge}
+                    </div>
+                    <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase leading-tight">${this.escapeHTML(selectedWin.label || 'Duelo General')}</h3>
+                    <div class="text-[11px] font-mono text-slate-400">📅 ${this.escapeHTML(fmtDateShort(selectedWin.opensAt))} – ${this.escapeHTML(fmtDateShort(selectedWin.endsAt))}${effStatus === 'PENDING_SETTLEMENT' ? ' · Esperando cierre docente' : ''}</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span class="px-3 py-1.5 text-xs font-mono font-bold rounded bg-slate-900 border border-mars-cyan/50 text-mars-cyan whitespace-nowrap">⚔️ ×${myDuelWins} · Permanente</span>
+                </div>
+            </div>
+
+            ${windows.length > 1 ? `
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 pb-1">
+                ${windows.map(w => {
+                    const isSel = String(w.id || '') === String(selectedWin.id || '');
+                    const shortLbl = String(w.label || w.id).split('·')[0].trim();
+                    return `<button type="button" onclick="ui.setDuelsSelectedWindow('${this.escapeJsArg(w.id)}')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors ${isSel ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan'}">${this.escapeHTML(shortLbl)}</button>`;
+                }).join('')}
+            </div>` : ''}
+
+            ${isAux ? `<div class="text-[11px] font-mono text-mars-cyan bg-cyan-950/30 border border-mars-cyan/30 rounded px-3 py-2">🤝 Tu rol Auxiliar participa y suma exactamente igual en los duelos de tu equipo.</div>` : ''}
+
+            <!-- Mini-barra de Bonus Temático + 1 único siguiente paso -->
+            <div class="bg-black/45 border border-slate-800 rounded p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2 text-xs font-mono">
+                    <span class="text-slate-200 font-bold">Bonus Temático</span>
+                    <span class="text-mars-cyan font-black tabular-nums">${myBonus} / 4 pt</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900 border border-slate-700 rounded overflow-hidden">
+                    <div class="h-full bg-mars-cyan transition-all" style="width:${myBonusPct}%;"></div>
+                </div>
+                <p class="text-[11px] text-slate-300">${this.escapeHTML(nextHint)}</p>
+            </div>
+
+            ${showInactiveWarn ? `
+            <div class="bg-amber-950/40 border border-mars-yellow/60 rounded px-3 py-2 text-[11px] font-mono text-mars-yellow">
+                Suma al menos 1 acción verificada para poder cobrar prima o ascender.
+            </div>` : ''}
+
+            <!-- Tu grupo de 4 en filas-tarjeta de 2 líneas -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between text-[10px] font-mono uppercase text-slate-400 px-1">
+                    <span>Tu grupo (${this.escapeHTML(myDivLabel)})</span>
+                    <span>1.º +50 €v · 2.º +25 €v</span>
+                </div>
+                ${myGroup ? buildGroupRowsHtml(myGroup) : `<div class="text-xs text-slate-400 font-mono p-4 text-center border border-slate-800 rounded">Grupo pendiente de asignación.</div>`}
+            </div>
+
+            <details class="bg-black/40 border border-slate-800 rounded text-xs">
+                <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between cursor-pointer text-mars-cyan font-mono font-bold select-none">
+                    <span>? ¿Por qué puede bajar ΔIGE?</span>
+                    <span class="shrink-0">▾</span>
+                </summary>
+                <div class="px-3 pb-3 pt-1 border-t border-slate-800 text-[11px] text-slate-300 leading-relaxed space-y-1">
+                    <p>• <strong class="text-mars-yellow">Reajuste récords (ámbar):</strong> si otro equipo bate el récord global de altura o eficiencia, el reparto relativo se reajusta unas décimas aunque no hayáis cometido ningún error.</p>
+                    <p>• <strong class="text-mars-magenta">Sanción AEE (rojo):</strong> se activa si hubo una sanción AEE nueva durante esta ventana.</p>
+                </div>
+            </details>
+
+            <!-- Franja inferior separada: Medallas robables (nombres humanos, sin códigos técnicos) -->
+            <div class="border-t border-slate-800 pt-3 space-y-2">
+                <span class="text-[10px] font-mono uppercase text-mars-pink-soft font-bold block">En juego en la promoción (robables)</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="bg-black/45 border border-slate-800 rounded p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">👑 Corona de los Duelos</div>
+                            <div class="text-[10px] font-mono text-slate-400">Más victorias acumuladas</div>
+                        </div>
+                        <span class="text-[11px] font-mono ${crownHolder ? 'text-mars-yellow' : 'text-slate-400'} text-right shrink-0">${crownHolder ? this.escapeHTML(crownHolder) : 'Vacante'}</span>
+                    </div>
+                    <div class="bg-black/45 border border-slate-800 rounded p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">🏆 Trono de División 1</div>
+                            <div class="text-[10px] font-mono text-slate-400">Campeón vigente de élite</div>
+                        </div>
+                        <span class="text-[11px] font-mono ${throneHolder ? 'text-mars-yellow' : 'text-slate-400'} text-right shrink-0">${throneHolder ? this.escapeHTML(throneHolder) : 'Vacante'}</span>
+                    </div>
+                </div>
+            </div>
+
+            ${otherGroups.length > 0 ? `
+            <details class="bg-black/40 border border-slate-800 rounded text-xs">
+                <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between cursor-pointer text-slate-200 hover:text-mars-cyan font-mono font-bold select-none">
+                    <span>Ver los otros ${otherGroups.length} grupos (${otherStartupsCount} startups)</span>
+                    <span class="shrink-0">▾</span>
+                </summary>
+                <div class="px-3 pb-3 pt-2 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    ${otherGroups.map(og => `
+                    <div class="space-y-1.5">
+                        <div class="text-[11px] font-orbitron font-bold text-mars-cyan uppercase">${this.escapeHTML((typeof gamification !== 'undefined' && gamification.getDuelDivisionLabel) ? gamification.getDuelDivisionLabel(og.division) : `División ${og.division}`)}</div>
+                        ${buildGroupRowsHtml(og)}
+                    </div>`).join('')}
+                </div>
+            </details>` : ''}
+        </div>`;
+    },
+
     viewContracts(el) {
         if (!el || !state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
 
         const leagueOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId);
+        const duelsOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('duels', state.data?.config, co, state.user.coId);
         const cardsOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, co, state.user.coId);
         const medalsOn = typeof gamification !== 'undefined' && gamification.isFeatureEnabled('medals', state.data?.config, co, state.user.coId);
         if (!['contracts', 'sponsors', 'league'].includes(this.contractsSubTab)) this.contractsSubTab = 'contracts';
-        if (this.contractsSubTab === 'league' && !leagueOn) this.contractsSubTab = 'contracts';
+        if (this.contractsSubTab === 'league' && !leagueOn && !duelsOn) this.contractsSubTab = 'contracts';
         const activeSubTab = this.contractsSubTab;
+        const activeLeagueSubTab = (!leagueOn && duelsOn) ? 'duels' : ((leagueOn && !duelsOn) ? 'ranking' : (this.leagueSubTab === 'duels' ? 'duels' : 'ranking'));
         const leagueScope = this.leagueScopeFilter === 'class' ? 'class' : 'promo';
 
         const isCEO = this.getEffectiveRole(co) === 'CEO' || state.user.admin;
@@ -4563,8 +4881,17 @@ Object.assign(ui, {
         </div>`;
 
         let leagueTabHtml = '';
-        if (leagueOn && activeSubTab === 'league') {
+        if ((leagueOn || duelsOn) && activeSubTab === 'league') {
             const viewerIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany(co, state.user.coId);
+            const leagueSubSwitchHtml = (leagueOn && duelsOn) ? `
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 pb-1">
+                <button type="button" onclick="ui.setLeagueSubTab('ranking')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors ${activeLeagueSubTab === 'ranking' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">🏆 Liga IGE</button>
+                <button type="button" onclick="ui.setLeagueSubTab('duels')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors ${activeLeagueSubTab === 'duels' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">⚔️ Duelos</button>
+            </div>` : '';
+
+            if (activeLeagueSubTab === 'duels') {
+                leagueTabHtml = `${leagueSubSwitchHtml}${this.renderStudentDuelsSection(co, viewerIsTest)}`;
+            } else {
             const myClass = String(co.classGroup || 'A').toUpperCase();
             const entries = Object.entries(state.data.companies || {})
                 .filter(([cid, item]) => {
@@ -4590,7 +4917,7 @@ Object.assign(ui, {
                 })
                 .sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || (b.maxH - a.maxH) || String(a.item.name || a.cid).localeCompare(String(b.item.name || b.cid), 'es'));
 
-            leagueTabHtml = `
+            leagueTabHtml = `${leagueSubSwitchHtml}
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-emerald-400 space-y-4">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
@@ -4657,6 +4984,7 @@ Object.assign(ui, {
                     </div>
                 </details>
             </div>`;
+            }
         }
 
         wrapper.innerHTML = activeSubTab === 'league'

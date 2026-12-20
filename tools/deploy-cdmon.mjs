@@ -38,6 +38,8 @@ const filesToUpload = [
     'assets/medals/EXC_03.webp',
     'assets/medals/EXC_04.webp',
     'assets/medals/EXC_05.webp',
+    'assets/medals/EXC_06.jpg',
+    'assets/medals/EXC_07.jpg',
     'assets/medals/FIN_01.svg',
     'assets/medals/FIN_02.svg',
     'assets/medals/FIN_03.svg',

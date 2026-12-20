@@ -15,6 +15,9 @@ const ui = {
     ordersFilterTab: 'EN_PROCESO',
     ordersDeptFilter: 'ALL',
     ordersVisibleCount: 5,
+    leagueSubTab: 'ranking',
+    duelsSelectedWindowId: null,
+    adminDuelsScope: 'promo',
     currentSubView: null,
     _lastFocusedElement: null,
     _toastTimer: null,
@@ -1131,6 +1134,9 @@ const ui = {
                 this.contractsSubTab = opts.subTab;
             } else if (this.contractsSubTab === 'league') {
                 this.contractsSubTab = 'contracts';
+            }
+            if (opts && (opts.leagueSubTab === 'ranking' || opts.leagueSubTab === 'duels')) {
+                this.leagueSubTab = opts.leagueSubTab;
             }
         }
         if (view === 'resolutions') {
@@ -5416,8 +5422,13 @@ const ui = {
             }
             const leagueNavTab = document.getElementById('nav-tab-league');
             if (leagueNavTab) {
-                const canOpenLeague = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
+                const canOpenLeagueOnly = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
+                const canOpenDuelsOnly = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, state.user.coId));
+                const canOpenLeague = canOpenLeagueOnly || canOpenDuelsOnly;
                 leagueNavTab.classList.toggle('hidden', !canOpenLeague);
+                if (canOpenLeague) {
+                    leagueNavTab.textContent = canOpenLeagueOnly ? '🏆 Liga' : '⚔️ Duelos';
+                }
             }
             if (studentChipEl && co) {
                 const effRoleChip = this.getEffectiveRole(co);
@@ -7082,9 +7093,12 @@ const ui = {
                 <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(8px,3.2cqw,13px);text-transform:uppercase;letter-spacing:0.06em;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
             </div>
             <div style="position:absolute;top:22.2%;left:16.5%;right:16.5%;height:54.8%;display:flex;flex-direction:column;padding:1.5%;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5%;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5%;gap:1.5cqw;">
                     <span style="font-family:Orbitron,sans-serif;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
-                    <span style="font-family:monospace;font-size:clamp(6px,2.4cqw,9.5px);color:#94a3b8;">🔒 Privado</span>
+                    <div style="display:flex;align-items:center;gap:1.5cqw;">
+                        ${((typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, co.id)) || Number(co.duelWins || 0) > 0) ? `<span title="Victorias de duelo permanentes" style="font-family:monospace;font-size:clamp(6px,2.2cqw,9px);font-weight:800;color:#00f0ff;background:rgba(0,240,255,0.12);border:1px solid rgba(0,240,255,0.45);border-radius:999px;padding:0.4cqw 1.4cqw;white-space:nowrap;">⚔️ ×${Math.max(0, Math.floor(Number(co.duelWins || 0)))}</span>` : ''}
+                        <span style="font-family:monospace;font-size:clamp(6px,2.4cqw,9.5px);color:#94a3b8;">🔒 Privado</span>
+                    </div>
                 </div>
                 ${showSoonVitrina ? `
                 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8%;background:rgba(15,23,42,0.72);border:1px dashed rgba(0,240,255,0.45);border-radius:10px;gap:6px;">
@@ -7110,10 +7124,12 @@ const ui = {
         if (!state.user || state.user.admin || state.user.isVip) return;
         const co = state.data?.companies?.[state.user.coId] || null;
         const leagueOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
-        if (!leagueOn) {
+        const duelsOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, state.user.coId));
+        if (!leagueOn && !duelsOn) {
             return this.notify("La Clasificación de la Liga Aeroespacial aún no está activa.", "info");
         }
-        this.navigate('contracts', { subTab: 'league' });
+        const targetSub = (!leagueOn && duelsOn) ? 'duels' : (this.leagueSubTab === 'duels' && duelsOn ? 'duels' : 'ranking');
+        this.navigate('contracts', { subTab: 'league', leagueSubTab: targetSub });
     },
 
     openCompanyCardModal(cid, allowBack = false, startFlipped = false) {
