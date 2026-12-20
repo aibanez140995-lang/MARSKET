@@ -7266,10 +7266,92 @@ const ui = {
         const actions = canSeeBack
             ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
                ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
+               ${(!isCoordUser && co.cardMetrics) ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">📊 Mi IGE</button>` : ''}
                <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
             : '';
 
         this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-xl');
+    },
+
+    openStudentIgeBreakdownModal(cid) {
+        const co = this._resolveCardStartup(cid);
+        if (!co) return this.notify("Startup no disponible para ver el desglose IGE.", "warning");
+        const isOwnOrAdmin = Boolean(state.user?.admin || (state.user?.coId && String(state.user.coId) === String(co.id)));
+        if (!isOwnOrAdmin) return;
+
+        const cm = co.cardMetrics || {};
+        const lw = (state.data?.config?.leagueWeights && typeof state.data.config.leagueWeights === 'object')
+            ? state.data.config.leagueWeights
+            : (typeof DEFAULT_LEAGUE_WEIGHTS !== 'undefined' ? DEFAULT_LEAGUE_WEIGHTS : { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20 });
+        const wTech = Number(lw.tech ?? 25);
+        const wEcon = Number(lw.econ ?? 20);
+        const wAcad = Number(lw.academic ?? 20);
+        const wBrand = Number(lw.brand ?? 15);
+        const wCult = Number(lw.culture ?? 20);
+        const wSum = Math.max(1, wTech + wEcon + wAcad + wBrand + wCult);
+        const scaleW = 100 / wSum;
+
+        const summaryArr = Array.isArray(cm.blockSummary) ? cm.blockSummary : [];
+        const summaryMap = {};
+        summaryArr.forEach(item => {
+            if (item && item.key) summaryMap[item.key] = item;
+        });
+
+        const blockDefs = [
+            { key: 'tech', label: '🚀 Técnico', desc: 'Ingeniería, prototipo y banco de pruebas.', fallbackMax: Math.round(wTech * scaleW * 10) / 10 },
+            { key: 'econ', label: '💶 Económico', desc: 'Contratos, financiación y gestión económica.', fallbackMax: Math.round(wEcon * scaleW * 10) / 10 },
+            { key: 'acad', label: '📚 Académico', desc: 'Evaluación de las materias del proyecto (progresivo por fases).', fallbackMax: Math.round(wAcad * scaleW * 10) / 10 },
+            { key: 'brand', label: '📣 Marca', desc: 'Identidad, marketing y presencia en «Órbita.».', fallbackMax: Math.round(wBrand * scaleW * 10) / 10 },
+            { key: 'culture', label: '🏅 Cultura e Innovación', desc: 'Medallas, constancia y funcionamiento del equipo.', fallbackMax: Math.round(wCult * scaleW * 10) / 10 }
+        ];
+
+        const igeVal = Number(cm.ige ?? 0);
+        const penaltyVal = Number(cm.penaltyPts ?? 0);
+
+        const html = `
+        <div class="space-y-3 text-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-emerald-950/30 border border-emerald-500/50 rounded p-3">
+                <p class="text-[11px] text-slate-200 font-sans">El IGE crece de forma progresiva a lo largo de las 4 fases.</p>
+                <div class="text-base sm:text-lg font-orbitron font-black text-emerald-300 whitespace-nowrap">IGE: ${igeVal.toFixed(1)} / 100</div>
+            </div>
+
+            <div class="space-y-2">
+                ${blockDefs.map(def => {
+                    const entry = summaryMap[def.key] || null;
+                    const maxPts = entry && entry.maxPoints !== undefined ? Number(entry.maxPoints) : def.fallbackMax;
+                    const hasPts = Boolean(entry && entry.points !== undefined);
+                    const pts = hasPts ? Number(entry.points) : 0;
+                    const pct = (hasPts && maxPts > 0) ? Math.max(0, Math.min(100, Math.round((pts / maxPts) * 100))) : 0;
+                    const scoreLabel = hasPts ? `${pts.toFixed(1)} / ${maxPts.toFixed(1)} pt` : `-- / ${maxPts.toFixed(1)} pt`;
+                    return `
+                    <div class="bg-slate-950/80 border border-slate-800 rounded p-2.5 space-y-1.5">
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="font-bold text-white uppercase">${this.escapeHTML(def.label)}</span>
+                            <span class="font-mono font-black text-mars-cyan whitespace-nowrap">${this.escapeHTML(scoreLabel)}</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-900 rounded overflow-hidden">
+                            <div class="h-full bg-mars-cyan" style="width: ${pct}%;"></div>
+                        </div>
+                        <div class="text-[11px] font-sans text-slate-300">${this.escapeHTML(def.desc)}</div>
+                    </div>`;
+                }).join('')}
+            </div>
+
+            <div class="bg-slate-950/80 border border-mars-magenta/40 rounded p-2.5 flex justify-between items-center gap-2">
+                <div>
+                    <div class="font-bold text-red-300 uppercase">⚖️ Penalizaciones</div>
+                    <div class="text-[11px] font-sans text-slate-300">Sanciones AEE y contratos incumplidos.</div>
+                </div>
+                <span class="font-mono font-black text-red-300 whitespace-nowrap">-${penaltyVal.toFixed(1)} pt</span>
+            </div>
+
+            <p class="text-[11px] font-sans text-slate-300 bg-slate-950/70 border border-slate-800 rounded p-2.5">
+                Para subir de marco en tu Carta (<strong>Acero ➔ Cian ➔ Oro ➔ Élite</strong>) necesitas alcanzar el IGE objetivo y mantener equilibradas las 5 barras departamentales.
+            </p>
+        </div>`;
+
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a mi Carta</button>`;
+        this.showModal(`📊 Desglose IGE // ${co.name || co.id}`, html, actions, 'max-w-xl');
     },
 
     toggleCompanyCardFlip() {

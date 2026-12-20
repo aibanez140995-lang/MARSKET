@@ -2022,8 +2022,15 @@ Object.assign(ui, {
             if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}${Number(d.pendingVideoFlights || 0) > 0 ? ` (+${Number(d.pendingVideoFlights)} pend.)` : ''}${d.tecEarlyRatio !== undefined ? ` · Hitos ing.: ${Math.round(Number(d.tecEarlyRatio || 0) * 100)}%` : ''}`;
             if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 4}${Number(d.signedContracts || 0) > 0 ? ` (+${Number(d.signedContracts)} en curso)` : ''} · Sponsor: ${d.sponsorTier || 'Ninguno'}${Number(d.activeMktCampaigns || 0) > 0 ? ` · Campañas MKT: ${Number(d.activeMktCampaigns)}` : ''}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : (d.purchaseActivityFactor !== undefined && Number(d.purchaseActivityFactor) < 1 ? ` · Actividad compras: ${Math.round(Number(d.purchaseActivityFactor) * 100)}%` : '')}`;
             if (b.key === 'acad') {
-                const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => `${k}: ${Number(v).toFixed(1)}`).join(' · ');
-                return `Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;
+                const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => {
+                    const covVal = d.coverageBySubject && d.coverageBySubject[k] !== undefined
+                        ? ` (${Math.round(Number(d.coverageBySubject[k]) * 100)}%)`
+                        : '';
+                    return `${k}: ${Number(v).toFixed(1)}${covVal}`;
+                }).join(' · ');
+                const covPrefix = d.coveragePct !== undefined ? `Cobertura Acta: ${Number(d.coveragePct).toFixed(1)}% · ` : '';
+                const avgPrefix = (d.avg10 !== undefined && Number(d.evaluatedSubjects || 0) > 0) ? `Media eval.: ${Number(d.avg10).toFixed(1)}/10 · ` : '';
+                return `${covPrefix}${avgPrefix}Materias evaluadas: ${d.evaluatedSubjects || 0}${subEntries ? ` (${subEntries})` : ''}`;
             }
             if (b.key === 'brand') return `${Number(d.activeMktCampaigns || 0) > 0 ? `Campañas: ${Number(d.activeMktCampaigns)} · ` : ''}Acciones MKT: ${Math.round(Number(d.mktActionRatio || 0) * 100)}% · Identidad (Logo/Eslogan): ${Math.round(Number(d.brandReadyRatio || 0) * 100)}% · Notas prensa pub.: ${d.prPubCount || 0} · Lecturas Órbita: ${d.orbitaReads || 0}`;
             if (b.key === 'culture') return `Medallas: ${d.medalsCount || 0}/${d.activeTotal || 0} · Puntualidad: ${Math.round(Number(d.punctualityRatio || 0) * 100)}% · IA aprob.: ${d.validAiCount || 0}${d.opsWorkshopRatio !== undefined ? ` · Taller/Órdenes: ${Math.round(Number(d.opsWorkshopRatio || 0) * 100)}%` : ''} · B2B: ${d.b2bOps || 0}`;
@@ -2079,7 +2086,15 @@ Object.assign(ui, {
                         const acadText = b.acadPts !== null && b.acadPts !== undefined
                             ? `+${Number(b.acadPts).toFixed(1)} (25%)`
                             : 'En espera (sin nota)';
-                        const gradesEntries = Object.entries(b.acadGrades || {}).map(([sk, sv]) => `${sk}: ${Number(sv).toFixed(1)}`).join(' · ');
+                        const gradesEntries = Object.entries(b.acadGrades || {}).map(([sk, sv]) => {
+                            const sCov = b.acadSubjectCoverage && b.acadSubjectCoverage[sk] !== undefined
+                                ? ` (${Math.round(Number(b.acadSubjectCoverage[sk]))}%)`
+                                : '';
+                            return `${sk}: ${Number(sv).toFixed(1)}${sCov}`;
+                        }).join(' · ');
+                        const roleCovSuffix = (b.acadCoveragePct !== undefined && b.acadPts !== null && b.acadPts !== undefined)
+                            ? ` · Cobertura rol: ${Math.round(Number(b.acadCoveragePct))}%`
+                            : '';
                         const subjsList = Array.isArray(b.acadSubjects) ? b.acadSubjects.join('/') : '';
                         const comps = Array.isArray(b.components) ? b.components : [];
                         return `
@@ -2110,7 +2125,7 @@ Object.assign(ui, {
                                     `).join('')}
                                 </div>
                                 <div class="text-slate-400 pt-1 border-t border-slate-800/60">
-                                    Materias (${this.escapeHTML(subjsList)}): <span class="text-slate-200">${gradesEntries ? this.escapeHTML(gradesEntries) : 'Sin evaluar todavía'}</span>
+                                    Materias (${this.escapeHTML(subjsList)}): <span class="text-slate-200">${gradesEntries ? this.escapeHTML(gradesEntries) : 'Sin evaluar todavía'}</span>${this.escapeHTML(roleCovSuffix)}
                                 </div>
                             </div>
                         </details>`;

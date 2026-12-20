@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.55) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.56) ---
 
-const APP_VERSION = "2.1.55";
+const APP_VERSION = "2.1.56";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.55
+// Changelog Oficial de Producción v2.1.56
 const APP_CHANGELOG = [
+    {
+      version: "2.1.56",
+      date: "2026-12-20",
+      title: "Progreso académico real por fases y nuevo botón «Mi IGE»",
+      highlights: [
+        { type: "IGE PROGRESIVO", text: "El apartado académico del Índice Global de Empresa (IGE) y de las 5 barras de la Carta crece ahora poco a poco según el peso real de cada entregable evaluado a lo largo del curso, evitando saltos bruscos con las primeras notas." },
+        { type: "DESGLOSE CLARO", text: "Cada startup dispone ahora de un botón «📊 Mi IGE» en su propia Carta Oficial y en la Liga para consultar sus puntos en cada uno de los 5 bloques (siempre de forma privada para su equipo)." },
+        { type: "COORDINACIÓN", text: "El desglose de Coordinación incorpora ahora el porcentaje de cobertura del Acta y de cada materia evaluada." }
+      ]
+    },
     {
       version: "2.1.55",
       date: "2026-12-20",

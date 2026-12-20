@@ -4954,6 +4954,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.setLeagueScopeFilter('promo')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'promo' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Promoción</button>
                         <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
                         ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
+                        ${co.cardMetrics ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">📊 Mi IGE</button>` : ''}
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">

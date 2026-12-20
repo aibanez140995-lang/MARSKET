@@ -1560,9 +1560,47 @@ function computeCompanyAcademicSummaryServer(array $co, array $state): array {
     $cfgRubrics = is_array($state['config']['subjectRubrics'] ?? null) ? $state['config']['subjectRubrics'] : [];
     $grades = is_array($co['grades'] ?? null) ? $co['grades'] : [];
 
+    // Determinar pesos globales de las 6 materias (personalizados válidos si suman ~1.0, si no por defecto)
+    $useAllCustom = true;
+    $customSum = 0.0;
+    foreach ($defs['globalWeights'] as $sKey => $defW) {
+        if (!isset($cfgWeights[$sKey]) || !is_numeric($cfgWeights[$sKey])) {
+            $useAllCustom = false;
+            break;
+        }
+        $cw = (float)$cfgWeights[$sKey];
+        if (!is_finite($cw) || $cw < 0.0) {
+            $useAllCustom = false;
+            break;
+        }
+        $customSum += $cw;
+    }
+    if ($useAllCustom && ($customSum < 0.99 || $customSum > 1.01)) {
+        $useAllCustom = false;
+    }
+
+    $subjectWeightsMap = [];
+    $allSubjWeight = 0.0;
+    foreach ($defs['globalWeights'] as $sKey => $defW) {
+        if ($useAllCustom) {
+            $sw = (float)$cfgWeights[$sKey];
+        } else {
+            $sw = (isset($cfgWeights[$sKey]) && is_numeric($cfgWeights[$sKey]) && (float)$cfgWeights[$sKey] > 0)
+                ? (float)$cfgWeights[$sKey]
+                : (float)$defW;
+        }
+        $subjectWeightsMap[$sKey] = $sw;
+        $allSubjWeight += $sw;
+    }
+    $allSubjWeight = max(0.0001, $allSubjWeight);
+
     $bySubject = [];
+    $coverageBySubject = [];
+    $effectiveBySubject = [];
     $totalWeighted = 0.0;
     $totalSubjWeight = 0.0;
+    $totalEffectiveWeighted = 0.0;
+    $totalCoverageWeighted = 0.0;
     $evaluatedCount = 0;
 
     foreach ($defs['globalWeights'] as $subj => $defW) {
@@ -1579,6 +1617,7 @@ function computeCompanyAcademicSummaryServer(array $co, array $state): array {
             }
             if (count($customMap) > 0) $critWeights = $customMap;
         }
+        $totalCritW = max(0.0001, (float)array_sum($critWeights));
 
         $scores = is_array($g['scores'] ?? null) ? $g['scores'] : [];
         $evalSum = 0.0;
@@ -1593,29 +1632,40 @@ function computeCompanyAcademicSummaryServer(array $co, array $state): array {
         }
 
         $subjScore = null;
+        $subjCoverage = 0.0;
         if ($evalW > 0.0) {
             $subjScore = max(0.0, min(10.0, $evalSum / $evalW));
+            $subjCoverage = min(1.0, $evalW / $totalCritW);
         } elseif (isset($g['final']) && is_numeric($g['final']) && (float)$g['final'] > 0.0) {
             $subjScore = max(0.0, min(10.0, (float)$g['final']));
+            $subjCoverage = 1.0;
         }
 
         if ($subjScore !== null) {
+            $sw = $subjectWeightsMap[$subj];
             $bySubject[$subj] = round($subjScore, 2);
+            $coverageBySubject[$subj] = round($subjCoverage, 4);
+            $effectiveBySubject[$subj] = ($subjScore / 10.0) * $subjCoverage;
             $evaluatedCount++;
-            $sw = (isset($cfgWeights[$subj]) && is_numeric($cfgWeights[$subj]) && (float)$cfgWeights[$subj] > 0)
-                ? (float)$cfgWeights[$subj]
-                : (float)$defW;
             $totalWeighted += ($subjScore * $sw);
             $totalSubjWeight += $sw;
+            $totalEffectiveWeighted += ($effectiveBySubject[$subj] * $sw);
+            $totalCoverageWeighted += ($subjCoverage * $sw);
         }
     }
 
     $avg10 = $totalSubjWeight > 0.0 ? ($totalWeighted / $totalSubjWeight) : 0.0;
+    $progressiveRatio = max(0.0, min(1.0, $totalEffectiveWeighted / $allSubjWeight));
+    $coverageRatio = max(0.0, min(1.0, $totalCoverageWeighted / $allSubjWeight));
     return [
         'avg10' => round($avg10, 2),
-        'ratio' => max(0.0, min(1.0, $avg10 / 10.0)),
+        'ratio' => $progressiveRatio,
+        'coveragePct' => round($coverageRatio * 100.0, 1),
         'evaluatedSubjects' => $evaluatedCount,
-        'bySubject' => $bySubject
+        'bySubject' => $bySubject,
+        'coverageBySubject' => $coverageBySubject,
+        'effectiveBySubject' => $effectiveBySubject,
+        'subjectWeights' => $subjectWeightsMap
     ];
 }
 
@@ -2013,18 +2063,17 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         ) * (100.0 / $wTotal);
         $igePrivate = round(max(0.0, min(100.0, $rawIgePrivate - $penaltyPts)), 1);
 
-        // IGE Público (Opción A: sin bloque académico si < 2 materias evaluadas)
+        // IGE Público (Opción A: sin bloque académico si < 2 materias evaluadas; sin inflar el resto para garantizar monotonía)
         $canShowAcadPublic = ($acad['evaluatedSubjects'] >= 2);
         if ($canShowAcadPublic) {
             $igePublic = $igePrivate;
         } else {
-            $wNoAcad = max(1.0, $wTech + $wEcon + $wBrand + $wCult);
             $rawIgePublic = (
                 ($wTech * $techRatio) +
                 ($wEcon * $econRatio) +
                 ($wBrand * $brandRatio) +
                 ($wCult * $cultureRatio)
-            ) * (100.0 / $wNoAcad);
+            ) * (100.0 / $wTotal);
             $igePublic = round(max(0.0, min(100.0, $rawIgePublic - $penaltyPts)), 1);
         }
 
@@ -2041,12 +2090,36 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         }
 
         $bySubj = $acad['bySubject'];
-        $avgPair = function (string $s1, string $s2) use ($bySubj): ?float {
-            $vals = [];
-            if (isset($bySubj[$s1])) $vals[] = $bySubj[$s1] / 10.0;
-            if (isset($bySubj[$s2])) $vals[] = $bySubj[$s2] / 10.0;
-            if (count($vals) === 0) return null;
-            return array_sum($vals) / count($vals);
+        $covBySubj = $acad['coverageBySubject'] ?? [];
+        $effBySubj = $acad['effectiveBySubject'] ?? [];
+        $subjWeights = $acad['subjectWeights'] ?? [];
+        $weightedRoleAcad = function (array $subjs) use ($bySubj, $covBySubj, $effBySubj, $subjWeights): array {
+            $hasAny = false;
+            foreach ($subjs as $s) {
+                if (isset($bySubj[$s])) { $hasAny = true; break; }
+            }
+            if (!$hasAny) {
+                return ['ratio' => null, 'coverage' => 0.0];
+            }
+            $pairW = 0.0;
+            foreach ($subjs as $s) {
+                $pairW += max(0.0, (float)($subjWeights[$s] ?? 0.0));
+            }
+            $useEqual = ($pairW <= 0.0);
+            if ($useEqual) $pairW = (float)count($subjs);
+            $effSum = 0.0;
+            $covSum = 0.0;
+            foreach ($subjs as $s) {
+                $w = $useEqual ? 1.0 : max(0.0, (float)($subjWeights[$s] ?? 0.0));
+                if (isset($bySubj[$s])) {
+                    $effSum += ((float)($effBySubj[$s] ?? 0.0)) * $w;
+                    $covSum += ((float)($covBySubj[$s] ?? 0.0)) * $w;
+                }
+            }
+            return [
+                'ratio' => max(0.0, min(1.0, $effSum / $pairW)),
+                'coverage' => max(0.0, min(1.0, $covSum / $pairW))
+            ];
         };
 
         $ceoCleanProgress = min(1.0, ($deliveredCount + $completedContracts + (0.5 * $signedContracts)) / 10.0);
@@ -2059,12 +2132,19 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             'OPS' => min(1.0, (0.40 * $aiRatio) + (0.30 * $ordersRatio) + (0.15 * $workshopRatio) + (0.15 * $b2bRatio)),
             'MKT' => min(1.0, (0.50 * $mktActionRatio) + (0.25 * $orbitaPubRatio) + (0.15 * $orbitaReadsRatio) + (0.10 * $mktBrandReady))
         ];
+        $roleAcadMeta = [
+            'CEO' => $weightedRoleAcad(['LEN', 'LYE']),
+            'TEC' => $weightedRoleAcad(['FYQ', 'MAT']),
+            'FIN' => $weightedRoleAcad(['ECO']),
+            'OPS' => $weightedRoleAcad(['FYQ', 'LYE']),
+            'MKT' => $weightedRoleAcad(['LYE', 'LEN'])
+        ];
         $acadPairByRole = [
-            'CEO' => $avgPair('LEN', 'LYE'),
-            'TEC' => $avgPair('FYQ', 'MAT'),
-            'FIN' => isset($bySubj['ECO']) ? ($bySubj['ECO'] / 10.0) : null,
-            'OPS' => $avgPair('FYQ', 'LYE'),
-            'MKT' => $avgPair('LYE', 'LEN')
+            'CEO' => $roleAcadMeta['CEO']['ratio'],
+            'TEC' => $roleAcadMeta['TEC']['ratio'],
+            'FIN' => $roleAcadMeta['FIN']['ratio'],
+            'OPS' => $roleAcadMeta['OPS']['ratio'],
+            'MKT' => $roleAcadMeta['MKT']['ratio']
         ];
 
         $barLabels = [
@@ -2140,9 +2220,11 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         foreach (['CEO', 'TEC', 'FIN', 'OPS', 'MKT'] as $rk) {
             [$opM, $acM, $rawScorePriv, $valPriv] = $barCalcCache[$rk];
             $acadGrades = [];
+            $acadSubjCov = [];
             foreach ($barSubjectsMap[$rk] as $subCode) {
                 if (isset($bySubj[$subCode])) {
                     $acadGrades[$subCode] = round((float)$bySubj[$subCode], 2);
+                    $acadSubjCov[$subCode] = round(((float)($covBySubj[$subCode] ?? 0.0)) * 100.0, 1);
                 }
             }
             $barsBreakdown[$rk] = [
@@ -2154,6 +2236,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 'opPts' => round(69.0 * 0.75 * $opM, 1),
                 'acadRatio' => $acM !== null ? round($acM, 4) : null,
                 'acadPts' => $acM !== null ? round(69.0 * 0.25 * $acM, 1) : null,
+                'acadCoveragePct' => round(((float)($roleAcadMeta[$rk]['coverage'] ?? 0.0)) * 100.0, 1),
+                'acadSubjectCoverage' => $acadSubjCov,
                 'acadSubjects' => $barSubjectsMap[$rk],
                 'acadGrades' => $acadGrades,
                 'medalsCount' => (int)$roleMedals[$rk],
@@ -2163,6 +2247,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             ];
         }
 
+        $scaleW = 100.0 / $wTotal;
         $clsGroup = strtoupper(trim((string)($co['classGroup'] ?? 'A')));
         $out[$cidStr] = [
             'isTest' => $isTest,
@@ -2185,6 +2270,13 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 'blockedByDept' => $tierPriv['blockedByDept'],
                 'penaltyPts' => round($penaltyPts, 1),
                 'evaluatedSubjects' => $acad['evaluatedSubjects'],
+                'blockSummary' => [
+                    ['key' => 'tech', 'points' => round($wTech * $techRatio * $scaleW, 1), 'maxPoints' => round($wTech * $scaleW, 1)],
+                    ['key' => 'econ', 'points' => round($wEcon * $econRatio * $scaleW, 1), 'maxPoints' => round($wEcon * $scaleW, 1)],
+                    ['key' => 'acad', 'points' => round($wAcad * $acadRatio * $scaleW, 1), 'maxPoints' => round($wAcad * $scaleW, 1)],
+                    ['key' => 'brand', 'points' => round($wBrand * $brandRatio * $scaleW, 1), 'maxPoints' => round($wBrand * $scaleW, 1)],
+                    ['key' => 'culture', 'points' => round($wCult * $cultureRatio * $scaleW, 1), 'maxPoints' => round($wCult * $scaleW, 1)]
+                ],
                 'rankPromo' => null,
                 'rankClass' => null
             ],
@@ -2220,7 +2312,6 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         ];
 
         // Desglose transparente del IGE exclusivo para Coordinación
-        $scaleW = 100.0 / $wTotal;
         $out[$cidStr]['coordBreakdown'] = [
             'wTotal' => round($wTotal, 1),
             'rawIge' => round($rawIgePrivate, 1),
@@ -2276,7 +2367,10 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                     'maxPoints' => round($wAcad * $scaleW, 1),
                     'detail' => [
                         'evaluatedSubjects' => (int)$acad['evaluatedSubjects'],
-                        'bySubject' => $bySubj
+                        'coveragePct' => (float)($acad['coveragePct'] ?? 0.0),
+                        'avg10' => (float)($acad['avg10'] ?? 0.0),
+                        'bySubject' => $bySubj,
+                        'coverageBySubject' => $covBySubj
                     ]
                 ],
                 [
