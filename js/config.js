@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.50) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.51) ---
 
-const APP_VERSION = "2.1.50";
+const APP_VERSION = "2.1.51";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.50
+// Changelog Oficial de Producción v2.1.51
 const APP_CHANGELOG = [
+    {
+      version: "2.1.51",
+      date: "2026-12-20",
+      title: "Contratos más claros, retrasos de fin de semana = 24 h y ajustes visuales",
+      highlights: [
+        { type: "CONTRATOS Y CEO", text: "Si hay ventana abierta sin firmar, el CEO verá un aviso directo arriba de su Bandeja de Visados; y cuando la ventana esté cerrada o el contrato ya esté firmado, la tarjeta de Inicio mostrará los datos del contrato en vigor (cliente, título y premio/multa)." },
+        { type: "FECHAS Y SUBSANACIONES", text: "En los contratos evaluados por fecha ahora aparece la fecha exacta de entrega y un aviso rojo con acceso rápido si el profesorado pide subsanar. Además, en los retrasos de entregables, contratos y sanciones, el fin de semana (sábado y domingo) cuenta como 24 horas en lugar de 48." },
+        { type: "I+D, BUZÓN HR Y PULIDO VISUAL", text: "Coordinación ya puede escribir el motivo al denegar una solicitud de I+D (sin necesidad de adjuntar un Google Doc), los avisos resueltos del Buzón HR se agrupan en una caja plegada, y se han corregido los desbordes visuales del badge de subsanación y de la cabecera del índice Brent en «Órbita.»." }
+      ]
+    },
     {
       version: "2.1.50",
       date: "2026-12-20",

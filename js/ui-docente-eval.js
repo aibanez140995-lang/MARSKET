@@ -665,8 +665,14 @@ Object.assign(ui, {
         const overdueItems = pendingWithDeadlines.filter(item => nowTs > item.dlTs).sort((a, b) => a.dlTs - b.dlTs);
         if (overdueItems.length > 0) {
             const first = overdueItems[0];
-            const titleText = `Plazo vencido (${fmtDeadline(first.dlTs)}): ${first.def.shortName || first.def.name}`;
-            return `<span class="text-[10px] font-mono bg-red-950/70 text-red-300 border border-red-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="${this.escapeAttr(titleText)}">⏰ Retraso</span>`;
+            const effDelayMs = (typeof gamification !== 'undefined' && typeof gamification.computeEffectiveDelayMs === 'function')
+                ? gamification.computeEffectiveDelayMs(first.dlTs, nowTs)
+                : (nowTs - first.dlTs);
+            const delayLbl = (typeof gamification !== 'undefined' && typeof gamification.formatEffectiveDelayLabel === 'function')
+                ? gamification.formatEffectiveDelayLabel(effDelayMs)
+                : `${Math.max(1, Math.ceil(effDelayMs / 3600000))} h`;
+            const titleText = `Plazo vencido (${fmtDeadline(first.dlTs)} · retraso efectivo ${delayLbl}, fin de semana = 24 h): ${first.def.shortName || first.def.name}`;
+            return `<span class="text-[10px] font-mono bg-red-950/70 text-red-300 border border-red-500/70 px-1.5 py-0.5 rounded font-bold whitespace-nowrap" title="${this.escapeAttr(titleText)}">⏰ Retraso (${this.escapeHTML(delayLbl)})</span>`;
         }
 
         const soonItems = pendingWithDeadlines
@@ -5392,7 +5398,7 @@ Object.assign(ui, {
                     <span id="rubric-grader-pdf-wrap" class="inline-flex">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
                     ${canEditBrandHere ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(st.cid)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Añadir o editar logotipo y eslogan oficial de esta startup">🖼️ Logo y Eslogan</button>` : ''}
                     <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
-                    <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}' })" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-mars-magenta hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
+                    <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}', docKey: '${this.escapeJsArg(docKey || '')}' })" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-mars-magenta hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
                 </div>
             </div>
             <div id="rubric-grader-split" class="${splitCls}">

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.50
+// Versión: v2.1.51
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -151,6 +151,80 @@ function isoFromMsServer(int $ms): string {
 function isoMsNow(int $minAfterMs = 0): string {
     $ms = max((int)round(microtime(true) * 1000), $minAfterMs);
     return isoFromMsServer($ms);
+}
+
+/**
+ * Calcula el retraso efectivo en ms (Europe/Madrid) donde sábado + domingo (48 h reales)
+ * computan como 24 h efectivas (peso 0.5x en fin de semana, 1.0x de lunes a viernes).
+ */
+function computeEffectiveDelayMsServer(int $startMs, int $endMs): int {
+    if ($endMs <= $startMs) return 0;
+    $tz = new \DateTimeZone('Europe/Madrid');
+    $effectiveMs = 0.0;
+    $cursor = $startMs;
+    $guard = 0;
+    while ($cursor < $endMs && $guard < 4000) {
+        $guard++;
+        $sec = intdiv($cursor, 1000);
+        $dt = (new \DateTimeImmutable('@' . $sec))->setTimezone($tz);
+        $dow = (int)$dt->format('N'); // 1=Lun .. 5=Vie, 6=Sáb, 7=Dom
+        $nextMidnight = $dt->modify('tomorrow')->setTime(0, 0, 0);
+        $nextMs = $nextMidnight->getTimestamp() * 1000;
+        if ($nextMs <= $cursor) $nextMs = $cursor + 3600000;
+        $chunkEnd = min($endMs, $nextMs);
+        $weight = ($dow >= 6) ? 0.5 : 1.0;
+        $effectiveMs += ($chunkEnd - $cursor) * $weight;
+        $cursor = $chunkEnd;
+    }
+    return (int)round($effectiveMs);
+}
+
+/**
+ * Retrocede N horas efectivas (Europe/Madrid, fin de semana = 0.5x) desde un deadline dado.
+ */
+function subtractEffectiveHoursMsServer(int $deadlineMs, float $hours): int {
+    if ($deadlineMs <= 0 || $hours <= 0) return $deadlineMs;
+    $tz = new \DateTimeZone('Europe/Madrid');
+    $remaining = $hours * 3600000.0;
+    $cursor = $deadlineMs;
+    $guard = 0;
+    while ($remaining > 0 && $guard < 4000) {
+        $guard++;
+        $sec = intdiv($cursor - 1, 1000);
+        $dt = (new \DateTimeImmutable('@' . max(0, $sec)))->setTimezone($tz);
+        $dow = (int)$dt->format('N');
+        $dayStartMs = $dt->setTime(0, 0, 0)->getTimestamp() * 1000;
+        if ($dayStartMs >= $cursor) $dayStartMs = $cursor - 3600000;
+        $chunkSpan = (float)($cursor - $dayStartMs);
+        $weight = ($dow >= 6) ? 0.5 : 1.0;
+        $chunkEff = $chunkSpan * $weight;
+        if ($chunkEff >= $remaining) {
+            return (int)round($cursor - ($remaining / $weight));
+        }
+        $remaining -= $chunkEff;
+        $cursor = $dayStartMs;
+    }
+    return $cursor;
+}
+
+function formatEffectiveDelayLabelServer(int $delayMs): string {
+    if ($delayMs <= 0) return '0 h';
+    $totalHours = max(1, (int)ceil($delayMs / 3600000));
+    if ($totalHours < 24) return $totalHours . ' h';
+    $days = intdiv($totalHours, 24);
+    $remH = $totalHours % 24;
+    return $remH > 0 ? ($days . ' d ' . $remH . ' h') : ($days . ' d');
+}
+
+function formatMadridShortDateServer(int $ms): string {
+    if ($ms <= 0) return '';
+    try {
+        $tz = new \DateTimeZone('Europe/Madrid');
+        $dt = (new \DateTimeImmutable('@' . intdiv($ms, 1000)))->setTimezone($tz);
+        return $dt->format('d/m/Y H:i');
+    } catch (\Throwable $e) {
+        return '';
+    }
 }
 
 function mergeLoginStatsArr(array $a, array $b): array {
@@ -6432,11 +6506,12 @@ try {
                                     continue;
                                 }
                                 $sp['status'] = 'PENDIENTE_CEO';
-                                unset($sp['approvedByCEO'], $sp['approvedAt']);
+                                unset($sp['approvedByCEO'], $sp['approvedAt'], $sp['denialReason']);
                             } else {
                                 if (in_array((string)($sp['status'] ?? ''), ['APROBADO', 'APROBADA', 'RECHAZADO', 'DENEGADA'], true)) {
                                     $sp['status'] = $srvSpMatch ? (string)($srvSpMatch['status'] ?? 'PENDIENTE_CEO') : 'PENDIENTE_CEO';
                                 }
+                                unset($sp['denialReason']);
                             }
                             if (!$srvSpMatch || $getSpTs2($sp) > $getSpTs2($srvSpMatch)) {
                                 $spMap[$spId] = $sp;

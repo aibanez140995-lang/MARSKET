@@ -4597,13 +4597,11 @@ Object.assign(ui, {
         });
         allReports.sort((a, b) => String(b?.id || '').localeCompare(String(a?.id || '')));
 
-        let pendingHR = allReports.filter(r => r.status === 'PENDIENTE').length;
+        const pendingReports = allReports.filter(r => r.status === 'PENDIENTE');
+        const resolvedReports = allReports.filter(r => r.status !== 'PENDIENTE');
+        const pendingHR = pendingReports.length;
 
-        let reportsHtml = '';
-        if (allReports.length === 0) {
-            reportsHtml = `<p class="text-slate-300 text-xs italic">No hay reportes confidenciales HR en ${activeFilter === 'ALL' ? 'ninguna clase' : 'la Clase ' + this.escapeHTML(activeFilter)}.</p>`;
-        } else {
-            reportsHtml = allReports.map(r => `
+        const renderHrReportCard = (r) => `
                 <div class="bg-slate-900/50 border ${r.status === 'PENDIENTE' ? 'border-mars-magenta' : 'border-mars-green/50'} p-4 text-xs mb-4 transition-colors w-full">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-700 pb-2 mb-3 gap-2">
                         <span class="font-bold text-white uppercase text-sm break-words">${this.escapeHTML(r.coName)} <span class="text-xs font-mono text-mars-cyan">[Clase ${this.escapeHTML(r.classGroup)}]</span></span>
@@ -4635,8 +4633,27 @@ Object.assign(ui, {
                             ` : ''}
                         </div>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+
+        let reportsHtml = '';
+        if (allReports.length === 0) {
+            reportsHtml = `<p class="text-slate-300 text-xs italic">No hay reportes confidenciales HR en ${activeFilter === 'ALL' ? 'ninguna clase' : 'la Clase ' + this.escapeHTML(activeFilter)}.</p>`;
+        } else {
+            reportsHtml = pendingReports.length > 0
+                ? pendingReports.map(renderHrReportCard).join('')
+                : `<p class="text-emerald-300 text-xs font-mono bg-emerald-950/30 border border-emerald-500/40 p-3 rounded">✅ No hay avisos pendientes en ${activeFilter === 'ALL' ? 'ninguna clase' : 'la Clase ' + this.escapeHTML(activeFilter)}.</p>`;
+            if (resolvedReports.length > 0) {
+                reportsHtml += `
+                <details class="mt-4 bg-slate-950/60 border border-slate-800 rounded overflow-hidden">
+                    <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono font-bold uppercase text-mars-green hover:bg-slate-900/60 transition-colors">
+                        <span>✅ Avisos resueltos (${resolvedReports.length}) — Ver historial</span>
+                        <span class="text-slate-400 text-[11px]">Mostrar / Ocultar ▾</span>
+                    </summary>
+                    <div class="p-3 pt-2 border-t border-slate-800 space-y-2">
+                        ${resolvedReports.map(renderHrReportCard).join('')}
+                    </div>
+                </details>`;
+            }
         }
 
         return `
@@ -5242,13 +5259,13 @@ Object.assign(ui, {
                 </div>
 
                 <div>
-                    <label for="deny-response-drive-url" class="block text-xs font-mono uppercase text-mars-yellow font-bold mb-1">
-                        Enlace al Dictamen / Documento de Denegación en Google Drive: *
+                    <label for="deny-response-reason" class="block text-xs font-mono uppercase text-mars-yellow font-bold mb-1">
+                        Motivo de la denegación (texto libre exclusivo de Coordinación): *
                     </label>
                     <p class="text-[11px] text-slate-400 mb-2 font-sans leading-relaxed">
-                        De conformidad con la política Zero-Text de MARS-KET, la justificación técnica de la denegación debe remitirse mediante un documento oficial de Google Drive/Docs para que el equipo técnico pueda reformular su solicitud.
+                        Explica brevemente al equipo Técnico por qué se rechaza la solicitud para que pueda reformularla o elegir un componente del catálogo.
                     </p>
-                    <input type="url" id="deny-response-drive-url" placeholder="https://docs.google.com/document/d/..." class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-xs font-mono text-white outline-none focus:border-red-400">
+                    <textarea id="deny-response-reason" rows="3" maxlength="500" placeholder="Ej: Material no disponible en laboratorio ni sustituible con seguridad..." class="min-h-[44px] w-full bg-black border border-slate-700 p-2.5 text-base sm:text-xs font-sans text-white outline-none focus:border-red-400 rounded"></textarea>
                 </div>
             </div>`;
 
@@ -5263,11 +5280,11 @@ Object.assign(ui, {
         const reqIdx = (state.data.pendingCustom || []).findIndex(p => p.id == pid);
         if (reqIdx === -1) return this.notify("Solicitud no encontrada.", "error");
 
-        const elUrl = document.getElementById('deny-response-drive-url');
-        const responseUrl = elUrl ? elUrl.value.trim() : '';
+        const elReason = document.getElementById('deny-response-reason');
+        const denialReason = elReason ? elReason.value.trim().slice(0, 500) : '';
 
-        if (!responseUrl || (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(responseUrl))) {
-            return this.notify("Debes proporcionar una URL válida de Google Drive / Docs con la justificación técnica de la denegación.", "warning");
+        if (!denialReason) {
+            return this.notify("Debes indicar el motivo de la denegación antes de confirmar.", "warning");
         }
         if (this.acquireActionLock && !this.acquireActionLock('deny-special-' + pid, 1500)) return;
 
@@ -5289,7 +5306,8 @@ Object.assign(ui, {
                 driveUrl: req.driveUrl || '',
                 date: req.date || new Date().toLocaleDateString('es-ES'),
                 status: 'DENEGADA',
-                responseDriveUrl: responseUrl,
+                responseDriveUrl: '',
+                denialReason,
                 resolvedAt: Date.now(),
                 updatedAt: Date.now()
             };
@@ -5298,7 +5316,7 @@ Object.assign(ui, {
             state.data.companies[coId].updatedAt = Date.now();
         }
 
-        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${req.name || 'Componente'}" ha sido DENEGADA. Puedes revisar el dictamen técnico adjunto en SUPER-MARSKET (Especiales I+D).`, 'error', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
+        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${req.name || 'Componente'}" ha sido DENEGADA. Consulta el motivo de Coordinación en SUPER-MARSKET (Especiales I+D).`, 'error', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
 
         state.data.deletedPendingCustomIds = Array.isArray(state.data.deletedPendingCustomIds) ? state.data.deletedPendingCustomIds : [];
         if (req.id !== undefined && req.id !== null && !state.data.deletedPendingCustomIds.includes(String(req.id))) {
@@ -6591,10 +6609,34 @@ Object.assign(ui, {
         if (!co) return;
         this._pendingSanctionEvalCtx = (evalCtx && evalCtx.subject && evalCtx.critId) ? evalCtx : null;
         const agency = REGULATORY_AGENCIES[state.user.role] || "Agencia Reguladora Central";
+        let suggestedFineAmt = -10;
+        let effectiveDelayBannerHtml = '';
+        if (this._pendingSanctionEvalCtx && typeof gamification !== 'undefined' && typeof gamification.computeEffectiveDelayMs === 'function') {
+            const docKeyCtx = this._pendingSanctionEvalCtx.docKey || null;
+            const dlDef = (docKeyCtx && typeof DELIVERABLES_DEF !== 'undefined')
+                ? DELIVERABLES_DEF.find(d => d && d.key === docKeyCtx)
+                : null;
+            const dlTs = dlDef && typeof this.getDeliverableDeadlineTs === 'function' ? this.getDeliverableDeadlineTs(dlDef) : 0;
+            const docCtx = docKeyCtx ? co.deliverables?.[docKeyCtx] : null;
+            const rawDocTs = docCtx && (docCtx.firstDeliveredAt || docCtx.deliveredAt || docCtx.updatedAt);
+            const endTs = rawDocTs
+                ? (typeof gamification._parseSafeTsMs === 'function' ? gamification._parseSafeTsMs(rawDocTs) : Date.parse(rawDocTs))
+                : Date.now();
+            if (Number.isFinite(dlTs) && dlTs > 0 && dlTs < 9000000000000 && Number.isFinite(endTs) && endTs > dlTs) {
+                const effMs = gamification.computeEffectiveDelayMs(dlTs, endTs);
+                const effHours = effMs / 3600000;
+                const effLbl = gamification.formatEffectiveDelayLabel(effMs);
+                suggestedFineAmt = effHours <= 24 ? -10 : (effHours <= 72 ? -100 : -200);
+                effectiveDelayBannerHtml = `
+                <div class="bg-cyan-950/40 border border-mars-cyan/50 p-2.5 text-xs font-mono text-cyan-200 rounded">
+                    ⏱️ Retraso efectivo calculado: <strong class="text-white">${this.escapeHTML(effLbl)}</strong> <span class="text-slate-300">(fines de semana = 24 h)</span> · Tramo sugerido: <strong class="text-amber-300">${suggestedFineAmt} €v</strong>
+                </div>`;
+            }
+        }
         const evalBannerHtml = this._pendingSanctionEvalCtx ? `
             <div class="bg-amber-950/50 border border-amber-500/60 p-2.5 text-xs font-mono text-amber-200 rounded">
                 📝 Entregable vinculado: <strong class="text-white">${this.escapeHTML(this._pendingSanctionEvalCtx.subject)} · ${this.escapeHTML(this._pendingSanctionEvalCtx.critName || this._pendingSanctionEvalCtx.critId)}</strong>
-            </div>` : '';
+            </div>${effectiveDelayBannerHtml}` : '';
         const gradePenaltyHtml = this._pendingSanctionEvalCtx ? `
             <div>
                 <label for="aee-grade-penalty" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Penalización en la Nota del Entregable</label>
@@ -6630,9 +6672,9 @@ Object.assign(ui, {
                 <div>
                     <label for="aee-amount" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Cuantía de la Multa (€v)</label>
                     <select id="aee-amount" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-xs text-white uppercase outline-none focus:border-mars-magenta">
-                        <option value="-10">-10 €v (Leve // Retraso &lt; 24h / Advertencia)</option>
-                        <option value="-100">-100 €v (Moderada // Retraso 24-72h / Falta de rigor)</option>
-                        <option value="-200">-200 €v (Grave // Retraso &gt; 72h / Falta crítica)</option>
+                        <option value="-10" ${suggestedFineAmt === -10 ? 'selected' : ''}>-10 €v (Leve // Retraso &lt; 24h / Advertencia)</option>
+                        <option value="-100" ${suggestedFineAmt === -100 ? 'selected' : ''}>-100 €v (Moderada // Retraso 24-72h / Falta de rigor)</option>
+                        <option value="-200" ${suggestedFineAmt === -200 ? 'selected' : ''}>-200 €v (Grave // Retraso &gt; 72h / Falta crítica)</option>
                     </select>
                 </div>
                 ${gradePenaltyHtml}

@@ -62,6 +62,8 @@ function getContractDeliverableSubmissionInfoServer($deliv): array {
         return [
             'delivered' => $url !== '' && isValidDriveUrlServer($url),
             'tsMs' => 0,
+            'deliveredDateLabel' => '',
+            'needsSubsanacion' => false,
             'returnCount' => 0,
             'resubmitted' => false,
             'status' => $url !== '' ? 'DELIVERED_TO_TEACHER' : ''
@@ -71,6 +73,8 @@ function getContractDeliverableSubmissionInfoServer($deliv): array {
         return [
             'delivered' => false,
             'tsMs' => 0,
+            'deliveredDateLabel' => '',
+            'needsSubsanacion' => false,
             'returnCount' => 0,
             'resubmitted' => false,
             'status' => ''
@@ -80,6 +84,8 @@ function getContractDeliverableSubmissionInfoServer($deliv): array {
     $status = strtoupper(trim((string)($deliv['status'] ?? '')));
     $deliveredStatuses = ['DELIVERED_TO_TEACHER', 'EVALUATED', 'GRADED', 'APPROVED'];
     $isDelivered = ($url !== '' && isValidDriveUrlServer($url)) && ($status === '' || in_array($status, $deliveredStatuses, true));
+    $needsSubsanacion = in_array($status, ['CEO_REVISION', 'RETURNED_BY_TEACHER'], true)
+        || (!empty($deliv['returnByTeacher']) && !$isDelivered);
     $tsRaw = '';
     foreach (['firstDeliveredAt', 'deliveredAt', 'updatedAt'] as $tsField) {
         if (!empty($deliv[$tsField]) && trim((string)$deliv[$tsField]) !== '') {
@@ -88,9 +94,14 @@ function getContractDeliverableSubmissionInfoServer($deliv): array {
         }
     }
     $tsMs = parseMsTimestamp($tsRaw);
+    $deliveredDateLabel = ($tsMs > 0 && function_exists('formatMadridShortDateServer'))
+        ? formatMadridShortDateServer($tsMs)
+        : '';
     return [
         'delivered' => $isDelivered,
         'tsMs' => $tsMs,
+        'deliveredDateLabel' => $deliveredDateLabel,
+        'needsSubsanacion' => $needsSubsanacion,
         'returnCount' => (int)($deliv['returnCount'] ?? 0),
         'resubmitted' => !empty($deliv['resubmittedAfterTeacherReturn']) || !empty($deliv['wasTeacherReturned']),
         'status' => $status
@@ -126,17 +137,24 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
         case 'F1-C03': {
             $sub = getContractDeliverableSubmissionInfoServer($deliverables['brandIdentity_dec'] ?? null);
             $deadlineMs = getContractDeliverableDeadlineMsServer('brandIdentity_dec', $config);
-            $earlyCutoffMs = $deadlineMs > 0 ? ($deadlineMs - (48 * 3600 * 1000)) : 0;
+            $earlyCutoffMs = $deadlineMs > 0
+                ? (function_exists('subtractEffectiveHoursMsServer') ? subtractEffectiveHoursMsServer($deadlineMs, 48.0) : ($deadlineMs - (48 * 3600 * 1000)))
+                : 0;
             $met = ($sub['delivered'] && $sub['tsMs'] > 0 && $earlyCutoffMs > 0 && $sub['tsMs'] <= $earlyCutoffMs);
+            $dateSuffix = $sub['deliveredDateLabel'] !== '' ? " ({$sub['deliveredDateLabel']})" : '';
             $txt = 'Pendiente entrega Identidad Dic (≥ 48 h antes)';
-            if ($met) {
-                $txt = 'Entregado ≥ 48 h antes del cierre ✓';
+            if ($sub['needsSubsanacion']) {
+                $txt = "Subsanación solicitada · corregir{$dateSuffix}";
+            } elseif ($met) {
+                $txt = "Entregado ≥ 48 h antes del cierre{$dateSuffix} ✓";
             } elseif ($sub['delivered'] && $sub['tsMs'] > 0 && $earlyCutoffMs > 0) {
-                $txt = 'Entregado fuera de margen 48 h';
+                $txt = "Entregado fuera de margen 48 h{$dateSuffix}";
             }
             return [
                 'mode' => 'AUTO',
                 'met' => $met,
+                'needsSubsanacion' => $sub['needsSubsanacion'],
+                'deliveredDateLabel' => $sub['deliveredDateLabel'],
                 'progressText' => $txt,
                 'reasonNote' => 'Auto-validado: Identidad Corporativa inicial registrada al menos 48 horas antes del límite oficial.'
             ];
@@ -237,12 +255,24 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
             $hasScore = is_numeric($rawScore);
             $score = $hasScore ? (float)$rawScore : 0.0;
             $met = $onTime && $hasScore && $score >= 5.0;
+            $dateSuffix = $sub['deliveredDateLabel'] !== '' ? " ({$sub['deliveredDateLabel']})" : '';
+            $lateLabel = '';
+            if ($sub['delivered'] && !$onTime && $deadlineMs > 0 && $sub['tsMs'] > $deadlineMs && function_exists('computeEffectiveDelayMsServer')) {
+                $effDelay = computeEffectiveDelayMsServer($deadlineMs, $sub['tsMs']);
+                $lateLabel = ' +' . formatEffectiveDelayLabelServer($effDelay);
+            }
             $parts = [];
-            $parts[] = $onTime ? 'Entrega en plazo ✓' : ($sub['delivered'] ? 'Entregado fuera de plazo ✗' : 'Sin entregar');
+            if ($sub['needsSubsanacion']) {
+                $parts[] = "Subsanación solicitada{$dateSuffix}";
+            } else {
+                $parts[] = $onTime ? "Entrega en plazo{$dateSuffix} ✓" : ($sub['delivered'] ? "Fuera de plazo{$lateLabel}{$dateSuffix} ✗" : 'Sin entregar');
+            }
             $parts[] = $hasScore ? ('ECO ' . number_format($score, 2, ',', '') . '/10') : 'Sin nota ECO';
             return [
                 'mode' => 'AUTO',
                 'met' => $met,
+                'needsSubsanacion' => $sub['needsSubsanacion'],
+                'deliveredDateLabel' => $sub['deliveredDateLabel'],
                 'progressText' => implode(' · ', $parts),
                 'reasonNote' => 'Auto-validado: Presupuesto post-prototipo entregado en plazo y aprobado en Economía (' . number_format($score, 2, ',', '') . '/10).'
             ];
@@ -384,10 +414,21 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
             $has = is_numeric($raw);
             $val = $has ? (float)$raw : 0.0;
             $met = $onTime && $has && $val >= 8.5;
+            $dateSuffix = $sub['deliveredDateLabel'] !== '' ? " ({$sub['deliveredDateLabel']})" : '';
+            $lateLabel = '';
+            if ($sub['delivered'] && !$onTime && $deadlineMs > 0 && $sub['tsMs'] > $deadlineMs && function_exists('computeEffectiveDelayMsServer')) {
+                $effDelay = computeEffectiveDelayMsServer($deadlineMs, $sub['tsMs']);
+                $lateLabel = ' +' . formatEffectiveDelayLabelServer($effDelay);
+            }
+            $p1 = $sub['needsSubsanacion']
+                ? "Subsanación solicitada{$dateSuffix}"
+                : ($onTime ? "Canvas en plazo{$dateSuffix} ✓" : ($sub['delivered'] ? "Canvas fuera de plazo{$lateLabel}{$dateSuffix} ✗" : 'Sin entrega en plazo'));
             return [
                 'mode' => 'AUTO',
                 'met' => $met,
-                'progressText' => ($onTime ? 'Canvas en plazo ✓' : 'Sin entrega en plazo') . ' · ' . ($has ? ('LYE ' . number_format($val, 2, ',', '') . ' (≥ 8,5)') : 'Sin nota LYE'),
+                'needsSubsanacion' => $sub['needsSubsanacion'],
+                'deliveredDateLabel' => $sub['deliveredDateLabel'],
+                'progressText' => $p1 . ' · ' . ($has ? ('LYE ' . number_format($val, 2, ',', '') . ' (≥ 8,5)') : 'Sin nota LYE'),
                 'reasonNote' => 'Auto-validado: Business Model Canvas entregado en plazo y calificado con ' . number_format($val, 2, ',', '') . '/10 en LYE.'
             ];
         }

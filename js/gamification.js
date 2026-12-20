@@ -464,28 +464,162 @@ const gamification = {
         return Number.isFinite(p) ? p : 0;
     },
 
+    _getMadridDateParts(ms) {
+        const dt = new Date(ms);
+        try {
+            const parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Europe/Madrid',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                weekday: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).formatToParts(dt);
+            const map = {};
+            parts.forEach(p => { map[p.type] = p.value; });
+            const wdMap = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+            return {
+                year: Number(map.year),
+                month: Number(map.month),
+                day: Number(map.day),
+                hour: Number(map.hour === '24' ? 0 : map.hour),
+                minute: Number(map.minute),
+                dow: wdMap[map.weekday] || 1
+            };
+        } catch (e) {
+            const d = dt.getUTCDay();
+            return {
+                year: dt.getUTCFullYear(),
+                month: dt.getUTCMonth() + 1,
+                day: dt.getUTCDate(),
+                hour: dt.getUTCHours(),
+                minute: dt.getUTCMinutes(),
+                dow: d === 0 ? 7 : d
+            };
+        }
+    },
+
+    _madridMidnightMs(year, month, day) {
+        const y = String(year).padStart(4, '0');
+        const m = String(month).padStart(2, '0');
+        const d = String(day).padStart(2, '0');
+        return this._parseMadridIsoToMs(`${y}-${m}-${d}T00:00:00`);
+    },
+
+    _parseMadridIsoToMs(isoLocal) {
+        const m = String(isoLocal || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (!m) return 0;
+        const utcGuess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+        try {
+            const dtf = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', timeZoneName: 'shortOffset' });
+            const tzPart = (dtf.formatToParts(new Date(utcGuess)).find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
+            const offMatch = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
+            const sign = offMatch && offMatch[1] === '-' ? -1 : 1;
+            const offH = offMatch ? Number(offMatch[2]) : 1;
+            const offM = offMatch && offMatch[3] ? Number(offMatch[3]) : 0;
+            return utcGuess - sign * ((offH * 60 + offM) * 60000);
+        } catch (e) {
+            return utcGuess - 3600000;
+        }
+    },
+
+    /**
+     * Retraso efectivo en ms (Europe/Madrid): lunes-viernes = 1.0x, sábado+domingo = 0.5x (48 h reales -> 24 h efectivas).
+     */
+    computeEffectiveDelayMs(startMs, endMs) {
+        const s = Number(startMs);
+        const e = Number(endMs);
+        if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return 0;
+        let effectiveMs = 0;
+        let cursor = s;
+        let guard = 0;
+        while (cursor < e && guard < 4000) {
+            guard++;
+            const p = this._getMadridDateParts(cursor);
+            const nextDate = new Date(Date.UTC(p.year, p.month - 1, p.day + 1));
+            let nextMs = this._madridMidnightMs(nextDate.getUTCFullYear(), nextDate.getUTCMonth() + 1, nextDate.getUTCDate());
+            if (nextMs <= cursor) nextMs = cursor + 3600000;
+            const chunkEnd = Math.min(e, nextMs);
+            const weight = p.dow >= 6 ? 0.5 : 1.0;
+            effectiveMs += (chunkEnd - cursor) * weight;
+            cursor = chunkEnd;
+        }
+        return Math.round(effectiveMs);
+    },
+
+    /**
+     * Retrocede N horas efectivas (Europe/Madrid, fin de semana = 0.5x) desde un deadline dado.
+     */
+    subtractEffectiveHoursMs(deadlineMs, hours) {
+        const dl = Number(deadlineMs);
+        const h = Number(hours);
+        if (!Number.isFinite(dl) || dl <= 0 || !Number.isFinite(h) || h <= 0) return dl;
+        let remaining = h * 3600000;
+        let cursor = dl;
+        let guard = 0;
+        while (remaining > 0 && guard < 4000) {
+            guard++;
+            const p = this._getMadridDateParts(Math.max(0, cursor - 1));
+            let dayStartMs = this._madridMidnightMs(p.year, p.month, p.day);
+            if (dayStartMs >= cursor) dayStartMs = cursor - 3600000;
+            const chunkSpan = cursor - dayStartMs;
+            const weight = p.dow >= 6 ? 0.5 : 1.0;
+            const chunkEff = chunkSpan * weight;
+            if (chunkEff >= remaining) {
+                return Math.round(cursor - (remaining / weight));
+            }
+            remaining -= chunkEff;
+            cursor = dayStartMs;
+        }
+        return cursor;
+    },
+
+    formatEffectiveDelayLabel(delayMs) {
+        const ms = Number(delayMs);
+        if (!Number.isFinite(ms) || ms <= 0) return '0 h';
+        const totalHours = Math.max(1, Math.ceil(ms / 3600000));
+        if (totalHours < 24) return `${totalHours} h`;
+        const days = Math.floor(totalHours / 24);
+        const remH = totalHours % 24;
+        return remH > 0 ? `${days} d ${remH} h` : `${days} d`;
+    },
+
+    _formatMadridShortDate(ms) {
+        const n = Number(ms);
+        if (!Number.isFinite(n) || n <= 0) return '';
+        const p = this._getMadridDateParts(n);
+        return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${p.year} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+    },
+
     _getDeliverableSubInfo(deliv) {
         if (typeof deliv === 'string') {
             const url = deliv.trim();
             return {
                 delivered: url !== '' && this._isValidDriveUrl(url),
                 tsMs: 0,
+                deliveredDateLabel: '',
+                needsSubsanacion: false,
                 returnCount: 0,
                 resubmitted: false,
                 status: url ? 'DELIVERED_TO_TEACHER' : ''
             };
         }
         if (!deliv || typeof deliv !== 'object') {
-            return { delivered: false, tsMs: 0, returnCount: 0, resubmitted: false, status: '' };
+            return { delivered: false, tsMs: 0, deliveredDateLabel: '', needsSubsanacion: false, returnCount: 0, resubmitted: false, status: '' };
         }
         const url = String(deliv.driveUrl || deliv.url || '').trim();
         const status = String(deliv.status || '').trim().toUpperCase();
         const okStatuses = ['DELIVERED_TO_TEACHER', 'EVALUATED', 'GRADED', 'APPROVED'];
         const delivered = Boolean(url && this._isValidDriveUrl(url) && (status === '' || okStatuses.includes(status)));
+        const needsSubsanacion = status === 'CEO_REVISION' || status === 'RETURNED_BY_TEACHER' || Boolean(deliv.returnByTeacher && !delivered);
         const tsMs = this._parseSafeTsMs(deliv.firstDeliveredAt || deliv.deliveredAt || deliv.updatedAt || 0);
         return {
             delivered,
             tsMs,
+            deliveredDateLabel: tsMs > 0 ? this._formatMadridShortDate(tsMs) : '',
+            needsSubsanacion,
             returnCount: Number(deliv.returnCount || 0),
             resubmitted: Boolean(deliv.resubmittedAfterTeacherReturn || deliv.wasTeacherReturned),
             status
@@ -517,14 +651,18 @@ const gamification = {
             case 'F1-C03': {
                 const sub = this._getDeliverableSubInfo(deliverables.brandIdentity_dec);
                 const deadlineMs = this._getContractDeadlineMs('brandIdentity_dec', cfg);
-                const earlyMs = deadlineMs > 0 ? (deadlineMs - 48 * 3600 * 1000) : 0;
+                const earlyMs = deadlineMs > 0 ? this.subtractEffectiveHoursMs(deadlineMs, 48) : 0;
                 const met = Boolean(sub.delivered && sub.tsMs > 0 && earlyMs > 0 && sub.tsMs <= earlyMs);
+                const dateSuffix = sub.deliveredDateLabel ? ` (${sub.deliveredDateLabel})` : '';
                 let txt = 'Pendiente entrega Identidad Dic (≥ 48 h antes)';
-                if (met) txt = 'Entregado ≥ 48 h antes del cierre ✓';
-                else if (sub.delivered && sub.tsMs > 0 && earlyMs > 0) txt = 'Entregado fuera de margen 48 h';
+                if (sub.needsSubsanacion) txt = `Subsanación solicitada · corregir${dateSuffix}`;
+                else if (met) txt = `Entregado ≥ 48 h antes del cierre${dateSuffix} ✓`;
+                else if (sub.delivered && sub.tsMs > 0 && earlyMs > 0) txt = `Entregado fuera de margen 48 h${dateSuffix}`;
                 return {
                     mode: 'AUTO',
                     met,
+                    needsSubsanacion: sub.needsSubsanacion,
+                    deliveredDateLabel: sub.deliveredDateLabel,
                     progressText: txt,
                     reasonNote: 'Auto-validado: Identidad Corporativa inicial registrada al menos 48 horas antes del límite oficial.'
                 };
@@ -604,11 +742,19 @@ const gamification = {
                 const hasScore = rawScore !== null && rawScore !== undefined && rawScore !== '' && Number.isFinite(Number(rawScore));
                 const score = hasScore ? Number(rawScore) : 0;
                 const met = onTime && hasScore && score >= 5.0;
-                const p1 = onTime ? 'Entrega en plazo ✓' : (sub.delivered ? 'Entregado fuera de plazo ✗' : 'Sin entregar');
+                const dateSuffix = sub.deliveredDateLabel ? ` (${sub.deliveredDateLabel})` : '';
+                const lateLabel = (sub.delivered && !onTime && deadlineMs > 0 && sub.tsMs > deadlineMs)
+                    ? ` +${this.formatEffectiveDelayLabel(this.computeEffectiveDelayMs(deadlineMs, sub.tsMs))}`
+                    : '';
+                const p1 = sub.needsSubsanacion
+                    ? `Subsanación solicitada${dateSuffix}`
+                    : (onTime ? `Entrega en plazo${dateSuffix} ✓` : (sub.delivered ? `Fuera de plazo${lateLabel}${dateSuffix} ✗` : 'Sin entregar'));
                 const p2 = hasScore ? `ECO ${fmt(score)}/10` : 'Sin nota ECO';
                 return {
                     mode: 'AUTO',
                     met,
+                    needsSubsanacion: sub.needsSubsanacion,
+                    deliveredDateLabel: sub.deliveredDateLabel,
                     progressText: `${p1} · ${p2}`,
                     reasonNote: `Auto-validado: Presupuesto post-prototipo entregado en plazo y aprobado en Economía (${fmt(score)}/10).`
                 };
@@ -725,10 +871,19 @@ const gamification = {
                 const raw = grades.LYE && grades.LYE.scores ? grades.LYE.scores.c4 : null;
                 const has = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
                 const val = has ? Number(raw) : 0;
+                const dateSuffix = sub.deliveredDateLabel ? ` (${sub.deliveredDateLabel})` : '';
+                const lateLabel = (sub.delivered && !onTime && deadlineMs > 0 && sub.tsMs > deadlineMs)
+                    ? ` +${this.formatEffectiveDelayLabel(this.computeEffectiveDelayMs(deadlineMs, sub.tsMs))}`
+                    : '';
+                const p1 = sub.needsSubsanacion
+                    ? `Subsanación solicitada${dateSuffix}`
+                    : (onTime ? `Canvas en plazo${dateSuffix} ✓` : (sub.delivered ? `Canvas fuera de plazo${lateLabel}${dateSuffix} ✗` : 'Sin entrega en plazo'));
                 return {
                     mode: 'AUTO',
                     met: onTime && has && val >= 8.5,
-                    progressText: `${onTime ? 'Canvas en plazo ✓' : 'Sin entrega en plazo'} · ${has ? `LYE ${fmt(val)} (≥ 8,5)` : 'Sin nota LYE'}`,
+                    needsSubsanacion: sub.needsSubsanacion,
+                    deliveredDateLabel: sub.deliveredDateLabel,
+                    progressText: `${p1} · ${has ? `LYE ${fmt(val)} (≥ 8,5)` : 'Sin nota LYE'}`,
                     reasonNote: `Auto-validado: Business Model Canvas entregado en plazo y calificado con ${fmt(val)}/10 en LYE.`
                 };
             }

@@ -2702,12 +2702,12 @@ Object.assign(ui, {
 
         return `
         <div class="bg-white border-t-4 border-[#111111] border-x border-b border-[#D6D3CD] p-4 space-y-3 shadow-sm">
-            <div class="flex items-start justify-between gap-2 border-b border-stone-200 pb-2.5">
-                <div>
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-2.5">
+                <div class="min-w-0 flex-1">
                     <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#8B0000]">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
                     <h4 class="font-orbita-serif font-black text-lg text-[#111111] leading-tight mt-0.5">${lang === 'EN' ? 'Aerospace Supply Market' : 'Mercado de Suministros B2C'}</h4>
                 </div>
-                <span class="font-mono text-[11px] px-2 py-0.5 bg-[#F7F5F0] border border-stone-300 text-stone-700 whitespace-nowrap">
+                <span class="shrink-0 font-mono text-[11px] px-2 py-0.5 bg-[#F7F5F0] border border-stone-300 text-stone-700 whitespace-nowrap">
                     ${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}
                 </span>
             </div>

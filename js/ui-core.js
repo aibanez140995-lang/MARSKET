@@ -2050,11 +2050,17 @@ const ui = {
             const firstTs = doc?.firstDeliveredAt ? new Date(doc.firstDeliveredAt).getTime() : NaN;
             const dlTs = dlDateStr ? new Date(dlDateStr).getTime() : NaN;
             if (Number.isFinite(firstTs) && Number.isFinite(dlTs) && firstTs > dlTs) {
+                const effDelayMs = (typeof gamification !== 'undefined' && typeof gamification.computeEffectiveDelayMs === 'function')
+                    ? gamification.computeEffectiveDelayMs(dlTs, firstTs)
+                    : (firstTs - dlTs);
+                const delayLbl = (typeof gamification !== 'undefined' && typeof gamification.formatEffectiveDelayLabel === 'function')
+                    ? gamification.formatEffectiveDelayLabel(effDelayMs)
+                    : `${Math.max(1, Math.ceil(effDelayMs / 3600000))} h`;
                 return {
                     tone: 'DELIVERED_LATE',
                     cardClass: 'border-mars-magenta/50 bg-red-950/25',
                     rowClass: 'border-mars-magenta/40 bg-red-950/20',
-                    label: '⚠️ Entregado con retraso',
+                    label: `⚠️ Entregado con retraso (+${delayLbl})`,
                     textClass: 'text-red-300'
                 };
             }
@@ -2069,14 +2075,21 @@ const ui = {
         if (dlDateStr) {
             const dlTs = new Date(dlDateStr).getTime();
             if (Number.isFinite(dlTs)) {
-                const diffDays = (dlTs - Date.now()) / (1000 * 60 * 60 * 24);
+                const nowMs = Date.now();
+                const diffDays = (dlTs - nowMs) / (1000 * 60 * 60 * 24);
                 if (diffDays < 0) {
-                    const daysLate = Math.max(1, Math.floor(-diffDays));
+                    const effDelayMs = (typeof gamification !== 'undefined' && typeof gamification.computeEffectiveDelayMs === 'function')
+                        ? gamification.computeEffectiveDelayMs(dlTs, nowMs)
+                        : (nowMs - dlTs);
+                    const daysLate = Math.max(1, Math.floor(effDelayMs / (1000 * 60 * 60 * 24)));
+                    const delayLbl = (typeof gamification !== 'undefined' && typeof gamification.formatEffectiveDelayLabel === 'function')
+                        ? gamification.formatEffectiveDelayLabel(effDelayMs)
+                        : `${daysLate} d`;
                     return {
                         tone: 'OVERDUE',
                         cardClass: 'border-red-500 bg-red-950/55 ring-1 ring-red-500/60',
                         rowClass: 'border-red-500/70 bg-red-950/40',
-                        label: `🚨 Vencido hace ${daysLate} d`,
+                        label: `🚨 Vencido hace ${delayLbl}`,
                         textClass: 'text-red-300 font-black'
                     };
                 }
@@ -4350,7 +4363,7 @@ const ui = {
                 directAnchorId = 'aesa-license-tramite-panel';
                 directActionLabel = '⚡ Tramitar AESA ➔';
                 tip = 'Asegura con Finanzas que tenéis > 50 €v de saldo libre antes de tramitar la tasa.';
-            } else if (typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !co?.contracts?.[curPhaseKey]) {
+            } else if (typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !(co?.contracts?.[curPhaseKey]?.contractId)) {
                 dlBadge = null;
                 missionLabel = `Contrato Fase ${curPhaseKey}`;
                 missionValue = `✍️ Ventana abierta: firma el Contrato Comercial de Fase ${curPhaseKey}`;
@@ -6167,22 +6180,22 @@ const ui = {
         let statusBadgeHtml = '';
         const isResubmitted = status === 'DELIVERED_TO_TEACHER' && Boolean(item.resubmittedAfterTeacherReturn);
         if (status === 'SUBMITTED_TO_CEO') {
-            statusBadgeHtml = `<span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[PENDIENTE SUPERVISIÓN CEO]</span>`;
+            statusBadgeHtml = `<span class="bg-mars-yellow/20 text-mars-yellow border border-mars-yellow px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[PENDIENTE SUPERVISIÓN CEO]</span>`;
         } else if (status === 'DRAFT_TECNICO') {
-            statusBadgeHtml = `<span class="bg-slate-900 text-slate-300 border border-slate-600 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[📝 BORRADOR TÉCNICO]</span>`;
+            statusBadgeHtml = `<span class="bg-slate-900 text-slate-300 border border-slate-600 px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[📝 BORRADOR TÉCNICO]</span>`;
         } else if (status === 'EN_TALLER_OPERARIO') {
-            statusBadgeHtml = `<span class="bg-slate-900/90 text-cyan-300 border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚙️ EN TALLER OPERACIONES]</span>`;
+            statusBadgeHtml = `<span class="bg-slate-900/90 text-cyan-300 border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[⚙️ EN TALLER OPERACIONES]</span>`;
         } else if (status === 'DEVUELTO_A_TECNICO') {
-            statusBadgeHtml = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[↩️ DEVUELTO EN TALLER]</span>`;
+            statusBadgeHtml = `<span class="bg-amber-950/60 text-amber-300 border border-amber-500 px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[↩️ DEVUELTO EN TALLER]</span>`;
         } else if (status === 'CEO_REVISION' || status === 'RETURNED_BY_CEO' || status === 'RETURNED_BY_TEACHER') {
             const isTeacher = !!item.returnByTeacher || status === 'RETURNED_BY_TEACHER';
-            statusBadgeHtml = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA CEO'}]</span>`;
+            statusBadgeHtml = `<span class="bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA CEO'}]</span>`;
         } else if (isResubmitted) {
-            statusBadgeHtml = `<span class="bg-mars-cyan/25 text-mars-cyan border border-mars-cyan px-2 py-0.5 text-xs font-black uppercase shrink-0">[🔄 SUBSANADO POR CEO · REVISAR]</span>`;
+            statusBadgeHtml = `<span class="bg-mars-cyan/25 text-mars-cyan border border-mars-cyan px-2 py-0.5 text-xs font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[🔄 SUBSANADO POR CEO · REVISAR]</span>`;
         } else if (item.autoEscalatedByDeadline) {
-            statusBadgeHtml = `<span class="bg-amber-500/20 text-amber-300 border border-amber-400/60 px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[⚡ ELEVADO POR PLAZO]</span>`;
+            statusBadgeHtml = `<span class="bg-amber-500/20 text-amber-300 border border-amber-400/60 px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[⚡ ELEVADO POR PLAZO]</span>`;
         } else {
-            statusBadgeHtml = `<span class="bg-mars-green/20 text-mars-green border border-mars-green px-2 py-0.5 text-[10px] font-black uppercase shrink-0">[✓ ENTREGADO A DOCENTE]</span>`;
+            statusBadgeHtml = `<span class="bg-mars-green/20 text-mars-green border border-mars-green px-2 py-0.5 text-[10px] font-black uppercase inline-block max-w-full whitespace-normal break-words leading-snug">[✓ ENTREGADO A DOCENTE]</span>`;
         }
 
         const isDeliveredToTeacherStatus = (status === 'DELIVERED_TO_TEACHER' || status === 'DOCENTE_REVIEW_DELIVERABLE' || status === 'REVIEWED' || status === 'ACCEPTED');

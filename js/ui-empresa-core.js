@@ -1004,8 +1004,33 @@ Object.assign(ui, {
 
         let ceoTrayHtml = '';
         if (isCEO) {
+            const openCtrPhasesTray = (typeof state.getOpenContractWindowPhases === 'function')
+                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+                : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(clockMetrics.phaseInfo.key, co)) ? [clockMetrics.phaseInfo.key] : []);
+            const unsignedCtrPhasesTray = openCtrPhasesTray.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+            const urgentCtrPhaseTray = unsignedCtrPhasesTray[0] || '';
+            const isCtrUrgentTray = urgentCtrPhaseTray && typeof state.isContractWindowUrgent === 'function' ? state.isContractWindowUrgent(urgentCtrPhaseTray, co) : false;
+            const ctrWinTray = urgentCtrPhaseTray && typeof state.getContractWindow === 'function' ? state.getContractWindow(urgentCtrPhaseTray) : null;
+            const ctrCloseLabel = (ctrWinTray && (ctrWinTray.selectionEnd || ctrWinTray.closeDate))
+                ? String(ctrWinTray.selectionEnd || ctrWinTray.closeDate).slice(0, 10)
+                : '';
+            const ceoContractBannerHtml = urgentCtrPhaseTray ? `
+                <div class="mb-4 p-3 rounded border ${isCtrUrgentTray ? 'border-amber-400 bg-amber-950/50' : 'border-mars-cyan/60 bg-cyan-950/35'} flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-orbitron font-bold ${isCtrUrgentTray ? 'text-amber-300' : 'text-mars-cyan'} uppercase">
+                            ${isCtrUrgentTray ? '⚠️ Cierre inminente' : '🤝 Ventana abierta'} · Contrato Comercial Fase ${this.escapeHTML(urgentCtrPhaseTray)}
+                        </div>
+                        <p class="text-[11px] text-slate-200 mt-0.5 font-sans">
+                            Aún no has firmado el contrato de esta fase${ctrCloseLabel ? ` (cierre: ${this.escapeHTML(ctrCloseLabel)})` : ''}.
+                        </p>
+                    </div>
+                    <button type="button" onclick="ui.contractsPhaseTab='${this.escapeJsArg(urgentCtrPhaseTray)}'; ui.navigate('contracts', { subTab: 'contracts' })" class="shrink-0 min-h-[44px] px-4 py-2 ${isCtrUrgentTray ? 'bg-amber-400 text-black' : 'bg-mars-cyan text-black'} hover:bg-white font-black uppercase text-xs rounded transition-colors">
+                        ⚡ Elegir Contrato ➔
+                    </button>
+                </div>` : '';
             ceoTrayHtml = `
             <div id="ceo-executive-tray" class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow shadow-[0_0_15px_rgba(255,204,0,0.15)]">
+                ${ceoContractBannerHtml}
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3 mb-4">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2 mb-1 flex-wrap">
@@ -5296,9 +5321,12 @@ Object.assign(ui, {
                             </div>
                         </div>
                         ${liveProg && liveProg.progressText ? `
-                        <div class="mb-3 px-3 py-2 bg-black/50 border border-mars-pink/40 rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-mars-pink-soft">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
-                            <span class="text-[10px] uppercase px-2 py-0.5 rounded bg-mars-pink/15 border border-mars-pink/40 text-mars-pink-soft">${liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento'}</span>
+                        <div class="mb-3 px-3 py-2 bg-black/50 border ${liveProg.needsSubsanacion ? 'border-red-500/80 bg-red-950/35' : 'border-mars-pink/40'} rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+                            <span class="${liveProg.needsSubsanacion ? 'text-red-200' : 'text-mars-pink-soft'}">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${liveProg.needsSubsanacion ? `<button type="button" onclick="ui.navigate('${!state.user?.admin && this.getEffectiveRole(co) === 'CEO' ? 'dashboard' : 'role_deliverables'}')" class="min-h-[44px] px-3 py-1 bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] uppercase rounded">🔧 Corregir ahora ➔</button>` : ''}
+                                <span class="text-[10px] uppercase px-2 py-0.5 rounded ${liveProg.needsSubsanacion ? 'bg-red-950/70 border border-red-400 text-red-200 font-bold' : 'bg-mars-pink/15 border border-mars-pink/40 text-mars-pink-soft'}">${liveProg.needsSubsanacion ? '🔴 Subsanación solicitada' : (liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento')}</span>
+                            </div>
                         </div>` : ''}
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                             <div class="md:col-span-2">
@@ -5527,19 +5555,30 @@ Object.assign(ui, {
                 const isCtrOpen = openCtrPhases.length > 0;
                 const unsignedCtrPhases = openCtrPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
                 const isCtrUrgent = unsignedCtrPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
-                const targetCtrPhase = unsignedCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (unsignedCtrPhases[0] || (openCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (openCtrPhases[0] || phaseInfo.key)));
+                const signedPhasesFallback = Object.keys(co?.contracts || {}).filter(ph => co.contracts[ph] && co.contracts[ph].contractId);
+                const targetCtrPhase = unsignedCtrPhases.includes(phaseInfo.key)
+                    ? phaseInfo.key
+                    : (unsignedCtrPhases[0] || (openCtrPhases.includes(phaseInfo.key) ? phaseInfo.key : (co?.contracts?.[phaseInfo.key]?.contractId ? phaseInfo.key : (openCtrPhases[0] || signedPhasesFallback[signedPhasesFallback.length - 1] || phaseInfo.key))));
                 const signedCtr = co?.contracts?.[targetCtrPhase];
-                const needsBudgetI = (targetCtrPhase === 'I' && !signedCtr?.contractId && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co) && !(state.getContractWindow && state.getContractWindow('I')?.bypassBudget));
-                const ctrHomeBadge = signedCtr?.contractId
+                const hasSignedCtr = Boolean(signedCtr && signedCtr.contractId);
+                const needsBudgetI = (targetCtrPhase === 'I' && !hasSignedCtr && typeof state.isBudgetInitialDelivered === 'function' && !state.isBudgetInitialDelivered(co) && !(state.getContractWindow && state.getContractWindow('I')?.bypassBudget));
+                const ctrHomeBadge = hasSignedCtr
                     ? (signedCtr.status === 'CUMPLIDO' ? '✓ Cumplido' : (signedCtr.status === 'NO_CUMPLIDO' ? 'No cumplido' : 'En curso'))
                     : (needsBudgetI ? 'Falta Presupuesto' : (isCtrOpen ? `Abierta · F-${targetCtrPhase}` : `Fase ${targetCtrPhase}`));
+                const ctrMoneyParts = [];
+                if (hasSignedCtr && signedCtr.reward != null && signedCtr.reward !== '' && Number.isFinite(Number(signedCtr.reward))) ctrMoneyParts.push(`+${Number(signedCtr.reward)}`);
+                if (hasSignedCtr && signedCtr.penalty != null && signedCtr.penalty !== '' && Number.isFinite(Number(signedCtr.penalty))) ctrMoneyParts.push(`-${Number(signedCtr.penalty)}`);
+                const ctrMoneyStr = ctrMoneyParts.length > 0 ? ` (${ctrMoneyParts.join('/')} €v)` : '';
+                const ctrHomeDesc = hasSignedCtr
+                    ? `${signedCtr.company || 'Contrato'} — ${signedCtr.title || ('Fase ' + targetCtrPhase)}${ctrMoneyStr}`
+                    : 'Elige y sigue el reto de fase';
                 const items = [
                     { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard', { anchorId: 'ceo-executive-tray' })" },
                     { id: 'dash', icon: '🎖️', title: 'Sala de Mando y Radar', desc: 'Control general y radar de fase', badge: `${phaseDone}/${phaseDocs.length} hitos`, action: "ui.navigate('dashboard')" },
                     { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: hasLicense ? 'Descargar licencia oficial en PDF' : 'Licencia de lanzamiento', badge: licenseBadgeHome, action: licenseActionHome }
                 ];
-                if (isCtrOpen) {
-                    items.push({ id: 'contracts', icon: '🤝', title: 'Contratos Comerciales', desc: 'Elige y sigue el reto de fase', badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, alertUrgent: isCtrUrgent, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.navigate('contracts', { subTab: 'contracts' })` });
+                if (isCtrOpen || hasSignedCtr) {
+                    items.push({ id: 'contracts', icon: '🤝', title: hasSignedCtr ? `Contrato F-${targetCtrPhase}` : 'Contratos Comerciales', desc: ctrHomeDesc, badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, alertUrgent: isCtrUrgent, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.navigate('contracts', { subTab: 'contracts' })` });
                 } else if (!isAux) {
                     items.push({ id: 'aux', icon: '👥', title: 'Gestionar Auxiliar', desc: auxDept ? `Vinculado a ${auxDept.replace('_', ' ')}` : 'Asignar departamento al 6.º socio', badge: auxDept ? 'Activo' : 'Opcional', action: "ui.modalCreateAuxRole()" });
                 }

@@ -6,13 +6,19 @@
 
 ---
 
-## Tanda 14 — Pendiente 📝
+## Tanda 14 — Completada ✅ (`v2.1.51` · 2026-12-20)
 
 ### 🐛 Bugs
 - [x] `[T14-BUG-01]` *(v2.1.47)* **Chip `⚠️ CIERRE INMINENTE` apagado e ilegible (`js/ui-core.js:1872`):** Sustituido `bg-amber-500/20 text-black` por `bg-amber-400 text-black` (contraste `12.58:1` AAA).
+- [x] `[T14-BUG-02]` *(v2.1.51)* **Badge `[🔄 SUBSANADO POR CEO · REVISAR]` desborda el borde derecho (`js/ui-core.js:6183-6198`):** Retirado `shrink-0` y añadido `inline-block max-w-full whitespace-normal break-words leading-snug` en los badges de `renderDocBadge`.
+- [x] `[T14-BUG-03]` *(v2.1.51)* **Badge `Corte: Lun 08:00` desborda la caja en widget Brent de *Órbita.* (`js/ui-orbita.js:2705-2712`):** Añadido `flex-wrap`, `min-w-0 flex-1` en el título y `shrink-0` en el badge de corte.
 
 ### 💡 Mejoras
-- [ ] `[T14-MEJ-02]` **Aviso visible y tarea de firma de contratos para el CEO (`js/ui-core.js`, `js/ui-empresa-core.js`, `js/auth.js`):** Hoy el aviso de contrato abierto queda enterrado en 4.º lugar de `getStudentNextStep` (`js/ui-core.js:4286`) y solo sale botón en la `Bandeja de Visados` cuando está vacía (`js/ui-empresa-core.js:1014`). Cuando `isContractSelectionWindowOpen(fase, co)` esté abierta y `!co?.contracts?.[fase]?.contractId`: (1) mostrar un aviso/banner vivo arriba solo para el CEO con botón directo `⚡ Elegir Contrato ➔` (y cierre de ventana si existe) que desaparezca automáticamente al firmar; (2) mostrarlo como tarea fija en la `Bandeja de Visados` / tarjeta de herramientas de `Startup HQ` aunque haya otros visados pendientes; (3) añadir contador `1` (`badge`) en la pestaña `🚀 Mi Startup y Contratos` mientras siga sin firmar.
+- [x] `[T14-MEJ-02]` *(v2.1.51)* **Aviso visible, tarea de firma y ficha de contrato en vigor para el CEO (`js/ui-core.js`, `js/ui-empresa-core.js`) — Opción B:** Banner superior en `Bandeja de Visados` con ventana abierta sin firmar y ficha con datos del contrato en vigor (cliente, título, premio/penalización) en Inicio (CEO) aunque la ventana esté cerrada.
+- [x] `[T14-MEJ-03]` *(v2.1.51)* **Fecha de entrega y aviso de subsanación en contratos por fecha (`api/contracts.php`, `js/gamification.js`, `js/ui-empresa-core.js`):** Fecha de entrega (`Europe/Madrid`) y aviso rojo con botón directo `🔧 Corregir ahora ➔` si el docente pide subsanar.
+- [x] `[T14-MEJ-04]` *(v2.1.51)* **Rechazo de I+D (`DOC_13`) por Coordinación — texto libre y sin enlace Drive (`js/ui-docente-management.js`, `js/ui-empresa-tech.js`, `api/index.php`):** Sustituido el campo Drive por `<textarea>` obligatorio solo de Coordinación, con `denialReason` bloqueado a alumnos y escapado en lectura.
+- [x] `[T14-MEJ-05]` *(v2.1.51)* **Buzón HR (`DOC_2`) — caja plegada de avisos resueltos (`js/ui-docente-management.js`):** Avisos resueltos separados en un `<details>` cerrado por defecto (`min-h-[44px]`).
+- [x] `[T14-MEJ-06]` *(v2.1.51)* **Cómputo de fin de semana (sábado + domingo = 24 h) en retrasos de entregables, contratos y sanciones (`api/index.php`, `api/contracts.php`, `js/gamification.js`, `js/ui-core.js`, `js/ui-docente-eval.js`, `js/ui-docente-management.js`):** Motor simétrico PHP⇄JS en `Europe/Madrid`, banner de retraso efectivo y tramo sugerido (`-10`/`-100`/`-200`) en `modalAEEFine`, más test unitario `tests/unit/weekend-delay.test.mjs`.
 
 ---
 

@@ -431,6 +431,7 @@ Object.assign(ui, {
                             </div>
                             <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
                             ${item.returnReason ? `<p class="text-xs text-red-300 font-mono mt-1"><strong>Observación CEO:</strong> ${this.escapeHTML(item.returnReason)}</p>` : ''}
+                            ${item.denialReason && item.status === 'DENEGADA' ? `<div class="mt-2 p-2.5 bg-red-950/50 border border-red-500/60 rounded text-xs text-red-200 font-sans leading-relaxed break-words"><strong class="text-red-300 uppercase font-mono text-[10px] block mb-0.5">Motivo de Coordinación:</strong>${this.escapeHTML(item.denialReason)}</div>` : ''}
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 ${(item.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.driveUrl))) ? `
                                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-300 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 transition-colors">
