@@ -68,8 +68,7 @@ Object.assign(ui, {
 
                 return `
                 <div class="terminal-border bg-mars-card p-4 sm:p-6 border-l-4 ${isB2B ? 'border-l-mars-cyan' : 'border-l-mars-green'} mb-6 w-full">
-                    ${tracker}
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2 mt-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                         <div class="flex flex-wrap items-center gap-2">
                             ${statusBadge}
                             ${doneCount > 0 ? `<span class="text-[11px] font-mono font-bold uppercase text-amber-300 bg-amber-950/50 border border-amber-500/60 px-2 py-0.5 rounded">🟡 Recepción Parcial (${doneCount}/${itemsArr.length})</span>` : ''}
@@ -92,32 +91,7 @@ Object.assign(ui, {
                             ${(!isB2B && isOperario && pendingItemsCount > 0) ? `<button type="button" onclick="ui.copyOpsErrandsList('${this.escapeJsArg(order.id)}')" class="min-h-[44px] w-full sm:w-auto px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">📋 Copiar Lista de Recados (sin €v)</button>` : ''}
                         </div>
                     </details>` : ''}
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
-                        <p class="text-xs text-mars-yellow font-bold">${isB2B ? 'Pieza de segunda mano B2B (coste en € = 0.00): registra la recepción física en taller.' : 'Anota cuánto costaría en tienda (> 0,00 €, aunque lo traigas de casa). Esto no resta €v extra: solo sirve al profesorado para controlar el gasto real.'}</p>
-                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        ${(!isB2B && isOperario && pendingItemsCount >= 2) ? `
-                            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-                                <label for="master-shop-${this.escapeHTML(order.id)}" class="text-xs font-mono text-mars-cyan uppercase whitespace-nowrap">Comercio común:</label>
-                                <select id="master-shop-${this.escapeHTML(order.id)}" onchange="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', this.value)" class="min-h-[44px] flex-1 sm:w-44 bg-black border border-mars-cyan/60 p-2 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
-                                    <option value="">Aplicar a toda la orden...</option>
-                                    ${(() => {
-                                        const masterDraftShop = String((this._opsReceiptDrafts?.[String(order.id)]?.masterShop) || '');
-                                        return (typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
-                                            { id: 'mercadona', name: 'Mercadona' },
-                                            { id: 'carrefour', name: 'Carrefour' },
-                                            { id: 'eroski', name: 'Eroski' },
-                                            { id: 'dia', name: 'Dia' },
-                                            { id: 'ferreteria', name: 'Ferretería' },
-                                            { id: 'bazar', name: 'Bazar' },
-                                            { id: 'comercio_generico', name: 'Comercio genérico' },
-                                            { id: 'casa_reciclado', name: 'Material de casa / Reciclado' }
-                                        ]).map(shop => `<option value="${this.escapeHTML(shop.name)}" ${shop.name === masterDraftShop ? 'selected' : ''}>${this.escapeHTML(shop.name)}</option>`).join('');
-                                    })()}
-                                </select>
-                            </div>
-                        ` : ''}
-                        </div>
-                    </div>
+                    <p class="text-xs text-slate-300 mb-3">${isB2B ? 'Pieza de segunda mano B2B (coste en € = 0.00): registra la recepción física en taller.' : 'Si es de casa o reciclado, pon un precio aproximado de tienda (> 0 €). No resta €v extra.'}</p>
                     ${(() => {
                         const orderDraft = (this._opsReceiptDrafts && this._opsReceiptDrafts[String(order.id)]) || null;
                         const pendingItemsCount = itemsArr.filter(it => it && !it.executed).length;
@@ -134,11 +108,30 @@ Object.assign(ui, {
                         });
                         return `
                         ${(isOperario && pendingItemsCount >= 2) ? `
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-800">
-                            <span class="text-[11px] font-mono text-slate-300 uppercase">Selección rápida (${pendingItemsCount} pendientes):</span>
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', true)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded">[ ✓ Todas ]</button>
-                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', false)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold uppercase rounded">[ ☐ Ninguna ]</button>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-800">
+                            ${!isB2B ? `
+                            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                                <label for="master-shop-${this.escapeHTML(order.id)}" class="text-xs font-mono text-mars-cyan uppercase whitespace-nowrap shrink-0">Comercio común:</label>
+                                <select id="master-shop-${this.escapeHTML(order.id)}" onchange="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', this.value)" class="min-h-[44px] flex-1 bg-black border border-mars-cyan/60 p-2 text-base sm:text-xs text-white outline-none focus:border-mars-cyan rounded-sm">
+                                    <option value="">Aplicar a todo...</option>
+                                    ${(() => {
+                                        const masterDraftShop = String((this._opsReceiptDrafts?.[String(order.id)]?.masterShop) || '');
+                                        return (typeof COMMERCIAL_SHOPS_DEF !== 'undefined' ? COMMERCIAL_SHOPS_DEF : [
+                                            { id: 'mercadona', name: 'Mercadona' },
+                                            { id: 'carrefour', name: 'Carrefour' },
+                                            { id: 'eroski', name: 'Eroski' },
+                                            { id: 'dia', name: 'Dia' },
+                                            { id: 'ferreteria', name: 'Ferretería' },
+                                            { id: 'bazar', name: 'Bazar' },
+                                            { id: 'comercio_generico', name: 'Comercio genérico' },
+                                            { id: 'casa_reciclado', name: 'Material de casa / Reciclado' }
+                                        ]).map(shop => `<option value="${this.escapeHTML(shop.name)}" ${shop.name === masterDraftShop ? 'selected' : ''}>${this.escapeHTML(shop.name)}</option>`).join('');
+                                    })()}
+                                </select>
+                            </div>` : `<span class="text-[11px] font-mono text-slate-300 uppercase">Selección (${pendingItemsCount} pendientes):</span>`}
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', true)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded">✓ Todas</button>
+                                <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', false)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold uppercase rounded">☐ Ninguna</button>
                             </div>
                         </div>` : ''}
                     <div class="space-y-3 mb-6">
@@ -168,8 +161,8 @@ Object.assign(ui, {
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                                     <div class="w-full sm:w-48">
-                                        <label for="real-eur-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">${isB2B ? 'Coste B2B (€)' : 'Precio en tienda (€ reales)'}</label>
-                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50'}" value="${this.escapeAttr(draftEur)}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeJsArg(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
+                                        <label for="real-eur-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">${isB2B ? 'Coste B2B (€)' : '¿Cuánto costó en tienda? (€ reales)'}</label>
+                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50 (de casa, aprox.)'}" value="${this.escapeAttr(draftEur)}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeJsArg(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
                                     </div>
                                     <div class="w-full sm:w-44">
                                         <label for="real-shop-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">Tienda</label>
@@ -798,8 +791,8 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">1. Fichas Diarias de Uso de IA (Aprobadas)</h3>
                     ${approvedPrompts.length > 0 ? `<button type="button" onclick="ui.copyApprovedAiIndex()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📋 Copiar Índice de Prompts Aprobados</button>` : ''}
                 </div>
-                <div class="flex flex-wrap gap-2 mb-4 pb-3 border-b border-slate-800">
-                    <button type="button" onclick="ui.aiLogDeptFilter='ALL'; ui.render()" class="min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${activeDeptFilter === 'ALL' ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${approvedPrompts.length})</button>
+                <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1 mb-4 border-b border-slate-800">
+                    <button type="button" onclick="ui.aiLogDeptFilter='ALL'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${activeDeptFilter === 'ALL' ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${approvedPrompts.length})</button>
                     ${[
                         { k: 'CEO', label: 'CEO' },
                         { k: 'TECNICO', label: 'I+D' },
@@ -809,7 +802,7 @@ Object.assign(ui, {
                     ].map(d => {
                         const cnt = approvedPrompts.filter(p => p.role === d.k || (d.k === 'OPERACIONES_IA' && p.role === 'OPERACIONES')).length;
                         const isSel = activeDeptFilter === d.k;
-                        return `<button type="button" onclick="ui.aiLogDeptFilter='${d.k}'; ui.render()" class="min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${isSel ? 'bg-mars-green text-black border-mars-green font-black' : (cnt > 0 ? 'bg-mars-green/10 border-mars-green/50 text-mars-green font-bold hover:bg-mars-green/20' : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white')}">${cnt > 0 ? '✓' : '○'} ${d.label} (${cnt})</button>`;
+                        return `<button type="button" onclick="ui.aiLogDeptFilter='${d.k}'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${isSel ? 'bg-mars-green text-black border-mars-green font-black' : (cnt > 0 ? 'bg-mars-green/10 border-mars-green/50 text-mars-green font-bold hover:bg-mars-green/20' : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white')}">${cnt > 0 ? '✓' : '○'} ${d.label} (${cnt})</button>`;
                     }).join('')}
                 </div>
                 <div class="space-y-4">
@@ -993,8 +986,9 @@ Object.assign(ui, {
             </div>
         `;
         const actionLabel = 'Registrar en Bitácora IA';
+        const isAlreadyInAiLog = (this.current === 'ailog' || (this.current === 'cart' && this.opsSubTab === 'ailog'));
         const actions = `
-            <button type="button" onclick="ui.closeModal(); ui.navigate('ailog');" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase transition-colors">📋 Ver Bitácora IA ➔</button>
+            ${!isAlreadyInAiLog ? `<button type="button" onclick="ui.closeModal(); ui.navigate('ailog');" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase transition-colors">📋 Ver Bitácora IA ➔</button>` : ''}
             <button type="button" id="btn-ai-save-another" onclick="ui.submitReportAI(true)" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2.5 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-colors">+ Guardar y Registrar Otro</button>
             <button type="button" id="btn-ai-save-close" onclick="ui.submitReportAI(false)" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">${actionLabel}</button>`;
         this.showModal("Registrar Ficha de Prompt IA", html, actions);

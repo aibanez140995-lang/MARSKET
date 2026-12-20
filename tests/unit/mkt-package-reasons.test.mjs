@@ -271,7 +271,7 @@ test('MKT-04: viewCampaigns y Finanzas muestran motivo escapado, ocultan "Sin do
 
 test('MKT-05: Startup HQ abre directamente Campañas y Anuncios (MARKETING) y Bitácora IA (OPERACIONES_IA)', () => {
     const src = readRepo('js/ui-empresa-core.js');
-    assert.equal(src.includes("action: \"ui.navigate('campaigns')\""), true);
+    assert.equal(src.includes("action: \"ui.navigate('campaigns', { anchorId: 'mkt-campaigns-section' })\""), true);
     assert.equal(src.includes("action: \"ui.navigate('ailog')\""), true);
     assert.equal(src.includes("ui.mktSubTab='campaigns'; ui.navigate('brand')"), false);
     assert.equal(src.includes("ui.opsSubTab='ailog'; ui.navigate('cart')"), false);

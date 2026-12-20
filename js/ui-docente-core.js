@@ -507,7 +507,7 @@ Object.assign(ui, {
             tabsHtml = `
             <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
                 <button type="button" role="tab" aria-selected="${isEval}"
-                    onclick="ui.adminTab = 'eval'; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
+                    onclick="ui.navigateAdmin('eval')"
                     class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         isEval
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
@@ -518,7 +518,7 @@ Object.assign(ui, {
                 </button>
                 ${canSeeAduanaTab ? `
                 <button type="button" role="tab" aria-selected="${isDash}"
-                    onclick="ui.adminTab = 'dash'; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
+                    onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })"
                     class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center sm:justify-start text-center sm:text-left gap-2 ${
                         isDash
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
@@ -542,13 +542,13 @@ Object.assign(ui, {
                     ${moreMenuOpen ? `
                     <div role="menu" aria-label="Opciones secundarias docentes" class="absolute right-0 mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/60 shadow-2xl z-40 p-1.5 space-y-1">
                         <button type="button" role="menuitem"
-                            onclick="ui.adminTab = 'hr'; ui.teacherMoreMenuOpen = false; ui.render();"
+                            onclick="ui.navigateAdmin('hr')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
                             <span>🕊️ Avisos de Participación (HR)</span>
                             ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white border border-white/30 px-2 py-0.5 text-[10px] font-black rounded-full">${pendingHrAll}</span>` : ''}
                         </button>
                         <button type="button" role="menuitem"
-                            onclick="ui.adminTab = 'contracts'; ui.teacherMoreMenuOpen = false; ui.render();"
+                            onclick="ui.navigateAdmin('contracts')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'contracts' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
                             <span>🤝 Retos y Contratos (Consulta)</span>
                         </button>
@@ -1000,7 +1000,7 @@ Object.assign(ui, {
                                 : 'No hay licencias, vuelos, marketing ni aduanas pendientes en este filtro.'}
                         </p>
                     </div>
-                    <button type="button" onclick="ui.selectCoordTab('dash')" class="min-h-[44px] w-full px-4 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wider rounded-sm transition-colors">
+                    <button type="button" onclick="ui.selectCoordTab('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] w-full px-4 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wider rounded-sm transition-colors">
                         Abrir Trámites →
                     </button>
                 </div>
@@ -2306,7 +2306,7 @@ Object.assign(ui, {
                 <span>👉 Corregir ahora (${data.evalPendingCount} pendiente${data.evalPendingCount === 1 ? '' : 's'})</span>
             </button>`;
         } else if (customsPendingCount > 0) {
-            ctaHtml = `<button type="button" onclick="ui.adminTab = 'dash'; ui.teacherMoreMenuOpen = false; ui.render();" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1.5">
+            ctaHtml = `<button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1.5">
                 <span>👉 Atender trámites (${customsPendingCount} pendiente${customsPendingCount === 1 ? '' : 's'})</span>
             </button>`;
         }

@@ -85,15 +85,15 @@ Object.assign(ui, {
         const specialCountMkt = myHistSpec.length + legSpec.length;
         const returnedSpecialMkt = myHistSpec.filter(i => i && (i.status === 'DEVUELTO_CEO' || i.status === 'RECHAZADO_CEO')).length;
 
+        const hasReceivedPiecesMkt = Boolean(co && Array.isArray(co.orders) && co.orders.some(o => o && o.type !== 'MARKETING' && (o.status === 'EJECUTADO' || o.partialExecuted || (Array.isArray(o.items) && o.items.some(it => it && it.executed)))));
         let tabsHtml = `
-        ${stickyMarketBarHtml}
-        ${(canBuy && (co?.orders || []).length === 0) ? `<div class="mb-3 px-3 py-2 bg-cyan-950/30 border border-cyan-500/30 rounded text-xs text-slate-200 font-sans">💡 <strong>Sin sustos:</strong> añadir piezas al carrito <strong>no gasta €v todavía</strong>; Finanzas debe revisar y aprobar el pedido antes de descontar saldo.</div>` : ''}
+        ${this.marketTab !== 'SPECIAL' ? stickyMarketBarHtml : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
             <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 2 : 1} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
                 <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo</span><span class="hidden sm:inline">🚀 Catálogo (Oficial y 2.ª mano)</span></button>
                 ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden">📡 I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline">📡 Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
             </div>
-            ${canBuy ? `
+            ${(canBuy && hasReceivedPiecesMkt) ? `
             <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                 <button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-3.5 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
                     <span>📦 Vender sobras ➔ Taller</span>
@@ -215,20 +215,20 @@ Object.assign(ui, {
             const itemsHtml = items.map(item => {
                 const isConsumable = this.isConsumableCatalogItem ? this.isConsumableCatalogItem(item) : false;
                 const inCartQty = Number((co?.cart || []).find(c => String(c.id) === String(item.id))?.qty || 0);
-                const minusBtn = `<button type="button" data-catalog-minus-btn="${this.escapeHTML(item.id)}" onclick="ui.removeFromCart('${this.escapeJsArg(item.id)}')" aria-label="Quitar 1 de ${this.escapeAttr(item.name)}" class="${inCartQty > 0 ? '' : 'hidden '}min-h-[44px] min-w-[44px] bg-slate-900 text-mars-magenta border border-mars-magenta/60 hover:bg-mars-magenta hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all">-1</button>`;
+                const minusBtn = `<button type="button" data-catalog-minus-btn="${this.escapeHTML(item.id)}" onclick="ui.removeFromCart('${this.escapeJsArg(item.id)}')" aria-label="Quitar 1 de ${this.escapeAttr(item.name)}" class="${inCartQty > 0 ? '' : 'hidden '}min-h-[44px] min-w-[44px] bg-slate-900 text-slate-200 border border-slate-700 hover:border-mars-cyan hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all rounded-sm">-1</button>`;
                 let actionBtn = canBuy 
                     ? (isBankrupt
                         ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 cursor-not-allowed font-black py-2 px-3 text-xs uppercase tracking-wider">🔒 Bloqueado Saldo ≤ 0</button>`
                         : (isConsumable
                             ? `<div class="flex gap-1.5 w-full">
                                 ${minusBtn}
-                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 1)" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-2 text-xs uppercase tracking-wider transition-all">🛒 +1</button>
-                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 5)" aria-label="Añadir 5 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-green border border-mars-green/60 hover:bg-mars-green hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+5</button>
-                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 hover:bg-mars-yellow hover:text-black font-black py-2 px-2.5 text-xs font-mono transition-all">+10</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 1)" class="flex-1 min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black py-2 px-2 text-xs uppercase tracking-wider transition-all rounded-sm">🛒 +1</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 5)" aria-label="Añadir 5 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-slate-200 border border-slate-700 hover:border-mars-cyan hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all rounded-sm">+5</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-slate-200 border border-slate-700 hover:border-mars-cyan hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all rounded-sm">+10</button>
                                </div>`
                             : `<div class="flex gap-1.5 w-full">
                                 ${minusBtn}
-                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}')" class="flex-1 min-h-[44px] bg-slate-800 text-mars-cyan border border-mars-cyan hover:bg-mars-cyan hover:text-black font-black py-2 px-3 text-xs uppercase tracking-wider transition-all">🛒 Añadir al Carrito</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}')" class="flex-1 min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black py-2 px-3 text-xs uppercase tracking-wider transition-all rounded-sm">🛒 Añadir al Carrito</button>
                                </div>`)) 
                     : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : '');
 
@@ -319,8 +319,9 @@ Object.assign(ui, {
             : '';
 
         const searchBarHtml = `
-        <div class="mb-3">
-            <input type="text" id="catalog-search-input" value="${this.escapeAttr(this.catalogSearchQuery || '')}" oninput="ui.catalogSearchQuery = this.value; ui.filterCatalog(this.value)" placeholder="🔍 Buscar material o reactivo (ej: Manómetro, Bicarbonato, Válvula...)" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white uppercase outline-none focus:border-mars-cyan font-mono">
+        <div class="mb-3 flex items-center gap-2">
+            <input type="text" id="catalog-search-input" value="${this.escapeAttr(this.catalogSearchQuery || '')}" oninput="ui.catalogSearchQuery = this.value; ui.filterCatalog(this.value)" placeholder="🔍 Buscar pieza (ej: bicarbonato, botella, válvula...)" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono rounded-sm">
+            <button type="button" id="catalog-search-clear" aria-label="Limpiar búsqueda" onclick="ui.catalogSearchQuery=''; const inp=document.getElementById('catalog-search-input'); if(inp){ inp.value=''; inp.focus(); } ui.filterCatalog('');" class="${this.catalogSearchQuery ? '' : 'hidden '}min-h-[44px] w-11 shrink-0 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white font-bold rounded-sm">✕</button>
         </div>`;
 
         const emptySearchHtml = `
@@ -336,6 +337,8 @@ Object.assign(ui, {
     filterCatalog(query) {
         const cleanNorm = (str) => String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
         const q = cleanNorm(query);
+        const clearBtn = document.getElementById('catalog-search-clear');
+        if (clearBtn) clearBtn.classList.toggle('hidden', !String(query || '').trim());
         const items = document.querySelectorAll('.catalog-item');
         const groups = document.querySelectorAll('.catalog-group');
         const emptyBox = document.getElementById('catalog-empty-search');

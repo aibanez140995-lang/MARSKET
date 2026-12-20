@@ -4,6 +4,12 @@
 Object.assign(ui, {
     cronogramaFilter: 'ALL',
     ledgerFilter: 'ALL',
+    financeSubTab: null,
+
+    setFinanceSubTab(tab) {
+        this.financeSubTab = ['approve', 'ledger'].includes(tab) ? tab : null;
+        this.render();
+    },
 
     setLedgerFilter(f) {
         this.ledgerFilter = String(f || 'ALL');
@@ -316,28 +322,14 @@ Object.assign(ui, {
         const freeBalOrders = (typeof state.getFreeVirtualBalance === 'function') ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         const brentPillOrders = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
         const kpisHtml = `
-        ${brentPillOrders ? `<div class="mb-3 flex justify-end">${brentPillOrders}</div>` : ''}
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-5">
-            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 ${freeBalOrders <= 0 ? 'border-t-mars-magenta' : 'border-t-mars-green'} text-center">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">${freeBalOrders <= 0 ? '⚠️ Saldo Libre Real' : 'Saldo Libre Real'}</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black ${freeBalOrders <= 0 ? 'text-red-300' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalOrders.toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">En caja: ${Number(co.balance || 0).toFixed(2)} €v</span>
+        <div class="terminal-border bg-mars-card px-3.5 py-2.5 mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+                <span>Saldo libre: <strong class="${freeBalOrders <= 0 ? 'text-red-300' : 'text-mars-green'} font-mono tabular-nums">${freeBalOrders.toFixed(2)} €v</strong></span>
+                <span class="text-slate-500">·</span>
+                <span>En proceso: <strong class="text-mars-yellow font-mono tabular-nums" id="orders-proc-inline-count">--</strong></span>
+                ${brentPillOrders ? brentPillOrders : ''}
             </div>
-            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-slate-500 text-center">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Bruto</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black text-white whitespace-nowrap tabular-nums">${grossCosts.toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Compras y suministros</span>
-            </div>
-            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-amber-400 text-center">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Patrocinio</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black text-amber-400 whitespace-nowrap tabular-nums">${sponsorAmt > 0 ? `-${sponsorAmt.toFixed(2)} €v` : '0.00 €v'}</p>
-                <span class="text-[10px] text-amber-400/80 block mt-0.5 font-mono leading-tight">${(sponsorAmt > 0 && sponsorTierLabel) ? `${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `[${this.escapeHTML(sponsorTierLabel)}]`} Descuento` : 'Sin patrocinios'}</span>
-            </div>
-            <div class="terminal-border bg-mars-card p-2.5 sm:p-4 border-t-2 border-t-mars-cyan text-center">
-                <span class="text-[10px] sm:text-xs text-slate-300 uppercase font-bold tracking-wider block mb-0.5 leading-tight">Coste Neto</span>
-                <p class="text-sm sm:text-xl font-orbitron font-black text-mars-cyan whitespace-nowrap tabular-nums">${netOpCosts.toFixed(2)} €v</p>
-                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono leading-tight">Bruto - Patrocinios</span>
-            </div>
+            <button type="button" onclick="ui.navigate('finance', { subTab: 'approve', anchorId: 'finance-pending-inbox' })" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold text-xs rounded transition-colors">💰 Ir a Finanzas</button>
         </div>`;
 
         // 2. BÓVEDA DE ÓRDENES Y AUTORIZACIÓN FINANCIERA (I+D, MARKETING Y TALLER)
@@ -442,6 +434,7 @@ Object.assign(ui, {
                     }
 
                     allUnifiedItems.push({
+                        needsMyAction: Boolean((isFinanzas && isPending) || (effectiveRole === 'OPERACIONES_IA' && isApproved)),
                         date: order.date || '',
                         timestamp: order.timestamp || 0,
                         html: `
@@ -470,7 +463,7 @@ Object.assign(ui, {
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">${isB2B ? 'Orden B2B #' : 'Orden #'}${this.escapeHTML(order.id)}</h4>
                                 </div>
                                 <div class="text-right">
-                                    <span class="text-mars-green font-mono font-bold text-sm sm:text-base">${Number(order.total).toFixed(2)} €v</span>
+                                    <span class="text-mars-yellow font-mono font-bold text-sm sm:text-base">-${Number(order.total).toFixed(2)} €v</span>
                                     ${(isApproved && order.partialExecuted) ? (() => {
                                         const remVal = (order.items || []).reduce((s, it) => (!it || !it.executed) ? s + (Number(it?.price) || 0) * (Number(it?.qty) || 1) : s, 0);
                                         return `<span class="block text-[11px] text-amber-300 font-mono font-bold">Pendiente taller: ${remVal.toFixed(2)} €v</span>`;
@@ -559,7 +552,7 @@ Object.assign(ui, {
                             })() : ''}
                             <button type="button" onclick="ui.inspectOrderDrawer('${this.escapeJsArg(co.id || state.user.coId)}', '${this.escapeJsArg(order.id)}', false)" class="sm:hidden w-full min-h-[44px] bg-slate-950 border border-mars-cyan/60 text-mars-cyan font-black uppercase text-xs py-2 px-3 text-center hover:bg-mars-cyan hover:text-black transition-all">🔍 INSPECCIONAR ORDEN (${(order.items || []).length} partidas)</button>
                             ${isApproved ? `<p class="text-xs text-cyan-300 font-mono mt-2 pt-2 border-t border-slate-800">${order.partialExecuted ? '🟡 Recepción Parcial: las partidas marcadas con ✓ ya están compradas y en Taller de I+D; las restantes (⏳) esperan compra física sin requerir nueva aprobación.' : '📦 Orden en Logística de Taller: El Operario ejecuta la compra física real y el ensamble.'}</p>` : ''}
-                            ${(isApproved && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES')) ? `<button type="button" onclick="ui.navigate('cart')" class="mt-2 w-full min-h-[44px] bg-mars-green text-black font-black uppercase text-xs py-2.5 px-4 hover:bg-white transition-all">[ 📦 Recepcionar Compra Física en Taller ➔ ]</button>` : ''}
+                            ${(isApproved && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES')) ? `<button type="button" onclick="ui.navigate('cart', { anchorId: 'ops-orders-tracking-panel' })" class="mt-2 w-full min-h-[44px] bg-mars-green text-black font-black uppercase text-xs py-2.5 px-4 hover:bg-white transition-all">[ 📦 Recepcionar Compra Física en Taller ➔ ]</button>` : ''}
                             ${finActions}
                         </div>`
                     });
@@ -637,6 +630,7 @@ Object.assign(ui, {
                     }
 
                     allUnifiedItems.push({
+                        needsMyAction: Boolean(isFinanzas && isPending),
                         date: offer.date || '',
                         timestamp: offer.timestamp || 0,
                         html: `
@@ -686,6 +680,7 @@ Object.assign(ui, {
                     if (cst === 'RECHAZADO' || cst === 'DENEGADO') campBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
 
                     allUnifiedItems.push({
+                        needsMyAction: Boolean(isFinanzas && cst === 'PENDIENTE_FINANZAS'),
                         date: camp.date || '',
                         timestamp: camp.timestamp || 0,
                         html: `
@@ -700,7 +695,7 @@ Object.assign(ui, {
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Pack Marketing: ${this.escapeHTML(campPkg)}</h4>
                                 </div>
                                 <div class="text-right">
-                                    <span class="text-mars-green font-mono font-bold text-sm sm:text-base">${campPrice.toFixed(2)} €v</span>
+                                    <span class="text-mars-yellow font-mono font-bold text-sm sm:text-base">-${campPrice.toFixed(2)} €v</span>
                                     <span class="block text-xs text-slate-300 font-mono">${this.escapeHTML(camp.date || '--')}</span>
                                 </div>
                             </div>
@@ -726,18 +721,20 @@ Object.assign(ui, {
                 (camp.executedActions || []).forEach(act => {
                     const ast = act.status || 'PENDIENTE_CEO';
                     let matchesActTab = false;
-                    if (ordersTab === 'EN_PROCESO') matchesActTab = (ast === 'PENDIENTE_CEO');
-                    else if (ordersTab === 'COMPLETADAS') matchesActTab = (ast === 'VALIDADO_CEO' || ast === 'APROBADO_DOCENTE');
+                    if (ordersTab === 'EN_PROCESO') matchesActTab = (ast === 'PENDIENTE_CEO' || ast === 'VALIDADO_CEO');
+                    else if (ordersTab === 'COMPLETADAS') matchesActTab = (ast === 'APROBADO_DOCENTE');
                     else if (ordersTab === 'DENEGADAS') matchesActTab = (ast === 'RECHAZADO_CEO');
 
                     if (matchesActTab) {
                         let actBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
-                        if (ast === 'VALIDADO_CEO') actBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
-                        if (ast === 'RECHAZADO_CEO') actBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
+                        if (ast === 'APROBADO_DOCENTE') actBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
+                        else if (ast === 'VALIDADO_CEO') actBadge = 'bg-amber-950/60 text-amber-300 border-amber-500/60';
+                        else if (ast === 'RECHAZADO_CEO') actBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
 
                         allUnifiedItems.push({
                             date: act.date || camp.date || '',
                             timestamp: act.timestamp || 0,
+                            needsMyAction: Boolean((isCEO && ast === 'PENDIENTE_CEO') || (isMarketing && ast === 'RECHAZADO_CEO')),
                             html: `
                             <div class="bg-slate-900 border ${ast === 'PENDIENTE_CEO' ? 'border-mars-yellow/80' : 'border-slate-800'} p-4 text-xs mb-3">
                                 <div class="flex items-center gap-2 mb-2">
@@ -791,17 +788,18 @@ Object.assign(ui, {
                 let matchesHojaTab = false;
                 if (ordersTab === 'EN_PROCESO') matchesHojaTab = (hst === 'EN_TALLER_OPERARIO' || hst === 'SUBMITTED_TO_CEO');
                 else if (ordersTab === 'COMPLETADAS') matchesHojaTab = (hst === 'DELIVERED_TO_TEACHER');
-                else if (ordersTab === 'DENEGADAS') matchesHojaTab = (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO');
+                else if (ordersTab === 'DENEGADAS') matchesHojaTab = (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO' || hst === 'RETURNED_BY_TEACHER');
 
                 if (matchesHojaTab) {
                     let hojaBadge = 'bg-mars-cyan/15 text-cyan-300 border-slate-700';
                     if (hst === 'SUBMITTED_TO_CEO') hojaBadge = 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow';
                     if (hst === 'DELIVERED_TO_TEACHER') hojaBadge = 'bg-mars-green/20 text-mars-green border-mars-green';
-                    if (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO') hojaBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
+                    if (hst === 'CEO_REVISION' || hst === 'DEVUELTO_A_TECNICO' || hst === 'RETURNED_BY_TEACHER') hojaBadge = 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta';
 
                     allUnifiedItems.push({
                         date: hoja.updatedAt || '',
                         timestamp: hoja.timestamp || 0,
+                        needsMyAction: Boolean((effectiveRole === 'OPERACIONES_IA' && hst === 'EN_TALLER_OPERARIO') || (isCEO && hst === 'SUBMITTED_TO_CEO')),
                         html: `
                         <div class="bg-slate-900 border ${hst === 'SUBMITTED_TO_CEO' ? 'border-mars-yellow' : 'border-slate-800'} p-4 text-xs mb-3">
                             <div class="flex items-center gap-2 mb-2">
@@ -843,8 +841,18 @@ Object.assign(ui, {
         });
 
         const hiddenOrdersCount = Math.max(0, allUnifiedItems.length - visibleLimit);
-        let ordersListHtml = allUnifiedItems.length === 0
-            ? `<div class="terminal-border bg-slate-950 p-6 my-2 text-center border-dashed border-mars-cyan/40">
+        const sliceItems = allUnifiedItems.slice(0, visibleLimit);
+        const inferNeedsAction = (it) => {
+            if (it.needsMyAction !== undefined) return Boolean(it.needsMyAction);
+            const h = String(it.html || '');
+            if (isFinanzas && (h.includes("approveOrder(") || h.includes("modalReviewOrderFinanzas(") || h.includes("approveB2BBuyByFinanzas(") || h.includes("approveMktCamp(") || h.includes("approveB2BSell("))) return true;
+            if (isCEO && (h.includes("decideMktAction(") || h.includes("approveDeliverableByCEO('hoja_taller_fyq')"))) return true;
+            if (effectiveRole === 'OPERACIONES_IA' && h.includes("ui.navigate('cart'")) return true;
+            return false;
+        };
+        let ordersListHtml = '';
+        if (allUnifiedItems.length === 0) {
+            ordersListHtml = `<div class="terminal-border bg-slate-950 p-6 my-2 text-center border-dashed border-mars-cyan/40">
                 <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-mars-cyan/10 border border-mars-cyan/50 flex items-center justify-center text-xl">
                     📦
                 </div>
@@ -860,7 +868,7 @@ Object.assign(ui, {
                             🛒 Explorar SUPER-MARSKET
                         </button>` : ''}
                     ${isFinanzas ? `
-                    <button type="button" onclick="ui.navigate('finance')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase tracking-wider hover:bg-white transition-all shadow-sm">
+                    <button type="button" onclick="ui.navigate('finance', { subTab: 'approve', anchorId: 'finance-pending-inbox' })" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase tracking-wider hover:bg-white transition-all shadow-sm">
                         💰 Ir a Finanzas & Movimientos
                     </button>
                     <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black font-bold text-xs uppercase tracking-wider hover:bg-white transition-all shadow-sm">
@@ -870,8 +878,19 @@ Object.assign(ui, {
                         📤 Ver Mis Entregables
                     </button>
                 </div>
-            </div>`
-            : allUnifiedItems.slice(0, visibleLimit).map(it => it.html).join('');
+            </div>`;
+        } else if (ordersTab === 'EN_PROCESO') {
+            const myTurnItems = sliceItems.filter(inferNeedsAction);
+            const otherItems = sliceItems.filter(it => !inferNeedsAction(it));
+            if (myTurnItems.length > 0) {
+                ordersListHtml += `<div class="text-xs font-bold uppercase text-mars-yellow mb-2">👉 Requieren tu acción (${myTurnItems.length})</div>` + myTurnItems.map(it => it.html).join('');
+            }
+            if (otherItems.length > 0) {
+                ordersListHtml += `<div class="text-xs font-bold uppercase text-slate-300 ${myTurnItems.length > 0 ? 'mt-4 ' : ''}mb-2">⏳ Esperando a otro departamento (${otherItems.length})</div>` + otherItems.map(it => it.html).join('');
+            }
+        } else {
+            ordersListHtml = sliceItems.map(it => it.html).join('');
+        }
         if (hiddenOrdersCount > 0) {
             ordersListHtml += `<button type="button" onclick="ui.loadMoreOrders()" class="w-full min-h-[44px] bg-slate-950 border border-mars-cyan text-mars-cyan font-black uppercase text-xs py-2.5 px-4 tracking-widest hover:bg-mars-cyan hover:text-black transition-all">Ver más órdenes (+${hiddenOrdersCount})</button>`;
         }
@@ -903,8 +922,8 @@ Object.assign(ui, {
                 else if (cs === 'RECHAZADO' || cs === 'DENEGADO') orderTabCounts.DENEGADAS++;
                 (cp.executedActions || []).forEach(ac => {
                     const as = ac.status || 'PENDIENTE_CEO';
-                    if (as === 'PENDIENTE_CEO') orderTabCounts.EN_PROCESO++;
-                    else if (as === 'VALIDADO_CEO' || as === 'APROBADO_DOCENTE') orderTabCounts.COMPLETADAS++;
+                    if (as === 'PENDIENTE_CEO' || as === 'VALIDADO_CEO') orderTabCounts.EN_PROCESO++;
+                    else if (as === 'APROBADO_DOCENTE') orderTabCounts.COMPLETADAS++;
                     else if (as === 'RECHAZADO_CEO') orderTabCounts.DENEGADAS++;
                 });
             });
@@ -915,7 +934,7 @@ Object.assign(ui, {
                 const hs = hj.status || 'DRAFT_TECNICO';
                 if (hs === 'EN_TALLER_OPERARIO' || hs === 'SUBMITTED_TO_CEO') orderTabCounts.EN_PROCESO++;
                 else if (hs === 'DELIVERED_TO_TEACHER') orderTabCounts.COMPLETADAS++;
-                else if (hs === 'CEO_REVISION' || hs === 'DEVUELTO_A_TECNICO') orderTabCounts.DENEGADAS++;
+                else if (hs === 'CEO_REVISION' || hs === 'DEVUELTO_A_TECNICO' || hs === 'RETURNED_BY_TEACHER') orderTabCounts.DENEGADAS++;
             }
         }
 
@@ -923,7 +942,7 @@ Object.assign(ui, {
             { id: 'EN_PROCESO', label: `En Proceso (${orderTabCounts.EN_PROCESO})` },
             { id: 'COMPLETADAS', label: `Completadas (${orderTabCounts.COMPLETADAS})` },
             { id: 'DENEGADAS', label: `Denegadas (${orderTabCounts.DENEGADAS})` }
-        ].map(t => `<button type="button" role="tab" aria-selected="${ordersTab === t.id}" onclick="ui.setOrdersFilterTab('${t.id}')" class="shrink-0 min-h-[44px] sm:flex-1 px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors whitespace-nowrap ${ordersTab === t.id ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">${t.label}</button>`).join('');
+        ].map(t => `<button type="button" role="tab" aria-selected="${ordersTab === t.id}" onclick="ui.setOrdersFilterTab('${t.id}')" class="min-h-[44px] px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors text-center leading-tight rounded-sm ${ordersTab === t.id ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'}">${t.label}</button>`).join('');
 
         const bovedaSection = `
         <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan">
@@ -937,7 +956,7 @@ Object.assign(ui, {
                 </div>
             </div>
             <!-- Filtro de Estado -->
-            <div role="tablist" aria-label="Filtrar órdenes por estado" class="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible gap-2 pb-1 sm:pb-0 mb-3">
+            <div role="tablist" aria-label="Filtrar órdenes por estado" class="grid grid-cols-3 gap-1.5 mb-3">
                 ${ordersTabsHtml}
             </div>
             <!-- Filtro por Departamento -->
@@ -949,7 +968,7 @@ Object.assign(ui, {
             </div>
         </div>`;
 
-        wrapper.innerHTML = kpisHtml + bovedaSection;
+        wrapper.innerHTML = kpisHtml.replace('id="orders-proc-inline-count">--', `id="orders-proc-inline-count">${orderTabCounts.EN_PROCESO}`) + bovedaSection;
         el.appendChild(wrapper);
     },
 
@@ -1705,18 +1724,14 @@ Object.assign(ui, {
         const finStatusBannerHtml = (isFinanzas ? (isFinBankrupt ? (pendingB2BSales.length > 0 ? `
             <div class="mb-4 p-3 bg-amber-950/50 border border-amber-500/60 rounded text-xs text-amber-200 font-sans">
                 💡 <strong>Salida rápida:</strong> tienes <strong>${pendingB2BSales.length} venta(s) de 2.ª mano</strong> abajo. Apruébala para ingresar €v y salir de Números Rojos.
-            </div>` : '') : (totalPendingFinCount > 0 ? `
-            <div class="mb-4 p-3.5 bg-amber-950/50 border border-amber-500/60 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
-                <span class="font-bold text-mars-yellow uppercase">👉 Tienes ${totalPendingFinCount} solicitud(es) pendiente(s) de tu firma en la Bandeja inferior.</span>
-                <span class="text-xs text-slate-300 font-sans">Revisa las partidas o aprueba con 1 clic para desbloquear al equipo.</span>
-            </div>` : (hasPendingEcoDeliverable ? `
+            </div>` : '') : (totalPendingFinCount > 0 ? '' : (hasPendingEcoDeliverable ? `
             <div class="mb-4 p-3.5 bg-cyan-950/30 border border-mars-cyan/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-mars-cyan uppercase block">📋 Sin compras pendientes · Tienes entregables de Economía en curso</span>
                     <span class="text-xs text-slate-300 font-sans">Revisa el entregable de esta fase en Entregables &amp; Dossier o controla el Historial inferior.</span>
                     ${ballLineHtml}
                 </div>
-                <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase rounded">📤 Ir a Entregables ➔</button>
+                <button type="button" onclick="ui.navigate('role_deliverables', { section: 'deliverables' })" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase rounded">📤 Ir a Entregables ➔</button>
             </div>` : (waitingCeoEcoDeliverable ? `
             <div class="mb-4 p-3.5 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
@@ -1725,7 +1740,7 @@ Object.assign(ui, {
                     ${ballLineHtml}
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
-                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-amber-500/50 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded">📤 Ver Estado ➔</button>
+                    <button type="button" onclick="ui.navigate('role_deliverables', { section: 'deliverables' })" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-amber-500/50 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded">📤 Ver Estado ➔</button>
                     <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-2 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 font-bold text-xs uppercase rounded">🔒 Buzón Confidencial</button>
                 </div>
             </div>` : `
@@ -1735,7 +1750,7 @@ Object.assign(ui, {
                     <span class="text-xs text-slate-300 font-sans">Cuando Técnico o Marketing envíen compras o packs de campaña, aparecerán aquí para tu visto bueno.</span>
                     ${ballLineHtml}
                 </div>
-                <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500 hover:text-black font-bold text-xs uppercase rounded">📤 Mis Entregables ➔</button>
+                <button type="button" onclick="ui.navigate('role_deliverables', { section: 'deliverables' })" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500 hover:text-black font-bold text-xs uppercase rounded">📤 Mis Entregables ➔</button>
             </div>`)))) : (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-slate-900/90 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
@@ -1815,7 +1830,7 @@ Object.assign(ui, {
                                 </h4>
                                 ${(!isB2BBuy && itemsSummary) ? `<p class="text-[11px] text-slate-300 font-sans mt-0.5 break-words">${itemsSummary}</p>` : ''}
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
-                                    <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${ordTotal.toFixed(2)} €v</span>
+                                    <span class="text-mars-yellow font-mono font-bold text-sm whitespace-nowrap tabular-nums">-${ordTotal.toFixed(2)} €v</span>
                                     <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterOrd <= 0 ? 'bg-red-950/60 border-mars-magenta/60 text-red-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterOrd.toFixed(2)} €v</span>
                                     ${(() => { const safeOrdUrl = this.sanitizeDriveUrl(order.driveUrl); return safeOrdUrl ? `<a href="${safeOrdUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Docs ↗]</a>` : ''; })()}
                                     ${(() => { const safeSellerUrl = (isB2BBuy && order.sellerDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(order.sellerDriveUrl)) ? this.sanitizeDriveUrl(order.sellerDriveUrl) : ''; return safeSellerUrl ? `<a href="${safeSellerUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-amber-300 underline font-mono text-xs">[Memoria Vendedor ↗]</a>` : ''; })()}
@@ -1908,7 +1923,7 @@ Object.assign(ui, {
                                 <h4 class="text-white font-bold text-xs sm:text-sm uppercase">${this.escapeHTML(cTitle)}</h4>
                                 ${camp.requestReason ? `<p class="text-xs text-slate-200 mt-1 break-words"><strong class="text-mars-cyan">Motivo:</strong> ${this.escapeHTML(camp.requestReason)}</p>` : ''}
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
-                                    <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap tabular-nums">${cPrice.toFixed(2)} €v</span>
+                                    <span class="text-mars-yellow font-mono font-bold text-sm whitespace-nowrap tabular-nums">-${cPrice.toFixed(2)} €v</span>
                                     <span class="px-2 py-0.5 text-[11px] font-mono rounded border ${freeAfterMkt <= 0 ? 'bg-red-950/60 border-mars-magenta/60 text-red-300 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">Saldo libre tras aprobar: ${freeAfterMkt.toFixed(2)} €v</span>
                                     ${safeMktDrive ? `<a href="${safeMktDrive}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-mars-cyan underline font-mono text-xs">[Ver propuesta Docs ↗]</a>` : ''}
                                 </div>
@@ -1941,57 +1956,71 @@ Object.assign(ui, {
 
         const ledgerBalMap = this.buildLedgerBalanceMap(co);
         const brentPillFinance = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
+        const activeFinTab = (this.financeSubTab === 'approve' || this.financeSubTab === 'ledger')
+            ? this.financeSubTab
+            : ((isFinanzas && totalPendingFinCount > 0) ? 'approve' : 'ledger');
+        const finTabCls = (k) => activeFinTab === k
+            ? (k === 'approve' ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-mars-cyan text-black border-mars-cyan font-black')
+            : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan';
+
         wrapper.innerHTML = `
         ${auxFinPillHtml}
-        <div class="space-y-6">
+        <div class="space-y-4">
             <!-- 1. Cabecera + Píldora Brent -->
-            <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-green flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
-                <div class="flex items-center gap-3.5 min-w-0">
-                    ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
+            <div class="terminal-border bg-mars-card p-3.5 sm:p-4 border-t-4 border-t-mars-green flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    ${this.renderCompanyLogoHtml(co, 'w-12 h-12 sm:w-14 sm:h-14')}
                     <div class="min-w-0">
-                        <span class="text-[10px] font-mono text-mars-green uppercase tracking-widest block">DIRECCIÓN FINANCIERA // TESORERÍA</span>
+                        <span class="text-[10px] font-mono text-mars-green uppercase tracking-widest block">FINANZAS</span>
                         <h2 class="font-orbitron text-white text-base sm:text-xl font-black uppercase truncate">${this.escapeHTML(co.name)}</h2>
                     </div>
                 </div>
                 ${brentPillFinance ? `<div class="shrink-0 flex justify-end">${brentPillFinance}</div>` : ''}
             </div>
 
-            <!-- 2. 3 KPIs + Explicación Contable vs Libre vs Comprometido -->
-            <div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="terminal-border bg-mars-card p-4 border-t-4 ${freeBalFin <= 0 ? 'border-t-mars-magenta' : 'border-t-mars-green'} text-center">
-                        <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">${freeBalFin <= 0 ? '⚠️ Saldo Libre Real (Crítico)' : 'Saldo Libre Real'}</span>
-                        <p class="text-xl sm:text-2xl font-orbitron font-black ${freeBalFin <= 0 ? 'text-red-300' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalFin.toFixed(2)} €v</p>
-                        <span class="text-[11px] text-slate-400 font-mono block mt-0.5">En caja: ${Number(co.balance).toFixed(2)} €v</span>
-                    </div>
-                    <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-yellow text-center">
-                        <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Comprometido en Taller</span>
-                        <p class="text-lg sm:text-xl font-orbitron font-black text-mars-yellow tabular-nums whitespace-nowrap">${committedB2C.toFixed(2)} €v</p>
-                        <span class="text-[10px] text-slate-400 font-mono block mt-0.5">Reservado para compras I+D</span>
-                    </div>
-                    <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan text-center">
-                        <span class="text-xs text-slate-300 uppercase font-bold tracking-wider block mb-1">Coste Operativo Neto</span>
-                        <p class="text-lg sm:text-xl font-orbitron font-black text-mars-cyan tabular-nums whitespace-nowrap">${netOpCosts.toFixed(2)} €v</p>
-                        ${sponsorAmt > 0 ? `<span class="text-[10px] text-amber-400 font-mono block mt-0.5">(Bruto: ${grossCosts.toFixed(2)} | Patr: -${sponsorAmt.toFixed(2)}${sponsorTierLabel ? ` ${this.getSponsorTierBadge ? this.getSponsorTierBadge(sponsorTierLabel) : `[${this.escapeHTML(sponsorTierLabel)}]`}` : ''})</span>` : `<span class="text-[10px] text-slate-400 font-mono block mt-0.5">Acumulado: -${virtualSpend.toFixed(2)} €v</span>`}
-                    </div>
+            <!-- 2. 2 KPIs en paralelo incluso en 360px -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div class="terminal-border bg-mars-card p-3 border-t-4 ${freeBalFin <= 0 ? 'border-t-mars-magenta' : 'border-t-mars-green'} text-center">
+                    <span class="text-[11px] text-slate-300 uppercase font-bold block mb-0.5">${freeBalFin <= 0 ? '⚠️ Saldo libre' : 'Saldo libre'}</span>
+                    <p class="text-lg sm:text-2xl font-orbitron font-black ${freeBalFin <= 0 ? 'text-red-300' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalFin.toFixed(2)} €v</p>
+                    <span class="text-[10px] text-slate-400 font-mono block mt-0.5">En caja: ${Number(co.balance).toFixed(2)} €v</span>
                 </div>
-                <details class="mt-2 bg-black/50 border border-slate-800 rounded text-xs">
-                    <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-cyan-300 hover:text-white font-sans font-semibold">
-                        <span>ℹ️ ¿Qué diferencia hay entre Saldo Contable, Saldo Libre Real y Comprometido en Taller?</span>
-                        <span class="shrink-0 text-mars-cyan">▾</span>
-                    </summary>
-                    <ul class="px-4 pb-3 pt-1 border-t border-slate-800/80 space-y-1 text-slate-300 font-sans list-disc list-inside">
-                        <li><strong class="text-white">Saldo Contable:</strong> todo el dinero que figura en tu Libro Mayor hasta hoy.</li>
-                        <li><strong class="text-mars-yellow">Comprometido en Taller:</strong> pedidos ya aprobados por ti que Operaciones aún está comprando físicamente.</li>
-                        <li><strong class="text-mars-green">Saldo Libre Real:</strong> Contable menos Comprometido; es el dinero real que puedes gastar ahora sin quedarte a cero.</li>
-                    </ul>
-                </details>
+                <div class="terminal-border bg-mars-card p-3 border-t-4 border-t-mars-yellow text-center flex flex-col justify-between">
+                    <div>
+                        <span class="text-[11px] text-slate-300 uppercase font-bold block mb-0.5">Reservado taller</span>
+                        <p class="text-lg sm:text-2xl font-orbitron font-black text-mars-yellow tabular-nums whitespace-nowrap">${committedB2C.toFixed(2)} €v</p>
+                    </div>
+                    <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] mt-1 text-xs font-bold text-mars-cyan hover:underline">Ver pedidos ➔</button>
+                </div>
             </div>
 
-            <!-- 3. Estado y Bandeja de Autorización Presupuestaria -->
-            ${finStatusBannerHtml}
-            ${pendingAuthorizationsHtml}
+            <details class="bg-black/50 border border-slate-800 rounded text-xs">
+                <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-cyan-300 hover:text-white font-sans font-semibold">
+                    <span>ℹ️ Coste operativo neto (${netOpCosts.toFixed(2)} €v) y ayuda</span>
+                    <span class="shrink-0 text-mars-cyan">▾</span>
+                </summary>
+                <div class="px-4 pb-3 pt-2 border-t border-slate-800/80 space-y-1.5 text-slate-300 font-sans">
+                    <p><strong class="text-mars-cyan">Coste operativo neto:</strong> ${netOpCosts.toFixed(2)} €v ${sponsorAmt > 0 ? `(Bruto: ${grossCosts.toFixed(2)} €v · Patrocinio: -${sponsorAmt.toFixed(2)} €v ${sponsorTierLabel ? this.getSponsorTierBadge(sponsorTierLabel) : ''})` : `(Acumulado: -${virtualSpend.toFixed(2)} €v)`}</p>
+                    <p>• <strong class="text-white">En caja:</strong> dinero total registrado en el historial hasta hoy.</p>
+                    <p>• <strong class="text-mars-yellow">Reservado taller:</strong> pedidos ya aprobados pendientes de compra física.</p>
+                    <p>• <strong class="text-mars-green">Saldo libre:</strong> lo que realmente podéis gastar hoy sin quedaros a cero.</p>
+                </div>
+            </details>
 
+            <!-- 3. Subpestañas Finanzas -->
+            <div role="tablist" aria-label="Secciones de Finanzas" class="grid grid-cols-2 gap-2">
+                <button type="button" role="tab" aria-selected="${activeFinTab === 'approve'}" onclick="ui.setFinanceSubTab('approve')" class="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-lg border text-xs font-bold uppercase transition-colors ${finTabCls('approve')}">⚡ Por aprobar (${totalPendingFinCount})</button>
+                <button type="button" role="tab" aria-selected="${activeFinTab === 'ledger'}" onclick="ui.setFinanceSubTab('ledger')" class="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-lg border text-xs font-bold uppercase transition-colors ${finTabCls('ledger')}">📊 Movimientos y Sheets</button>
+            </div>
+
+            <!-- Panel 1: Por aprobar -->
+            <div role="tabpanel" aria-hidden="${activeFinTab !== 'approve'}" class="${activeFinTab === 'approve' ? 'space-y-4' : 'hidden'}">
+                ${finStatusBannerHtml}
+                ${pendingAuthorizationsHtml || (totalPendingFinCount === 0 && !isFinanzas ? '' : '')}
+            </div>
+
+            <!-- Panel 2: Movimientos y Sheets -->
+            <div role="tabpanel" aria-hidden="${activeFinTab !== 'ledger'}" class="${activeFinTab === 'ledger' ? 'space-y-4' : 'hidden'}">
             <!-- 4. Libro Mayor Inmutable -->
             <div id="finance-ledger-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-wrap justify-between items-center mb-3 border-b border-mars-border pb-2 gap-2">
@@ -2085,6 +2114,7 @@ Object.assign(ui, {
                     </div>
                 </div>`;
             })()}
+            </div>
         </div>`;
 
         el.appendChild(wrapper);

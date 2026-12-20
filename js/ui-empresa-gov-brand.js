@@ -5,6 +5,13 @@ Object.assign(ui, {
     brandChangeType: 'AMBOS',
     _brandDraftUrl: null,
     _brandDraftCoId: null,
+    resolutionsSubTab: 'decisiones',
+
+    setResolutionsSubTab(tab) {
+        const norm = ['decisiones', 'gestiones', 'normas'].includes(tab) ? tab : 'decisiones';
+        this.resolutionsSubTab = norm;
+        this.render();
+    },
 
     selectBrandChangeType(type) {
         const elDrive = document.getElementById('brand-slogan-drive-url');
@@ -176,7 +183,7 @@ Object.assign(ui, {
         
         let headerActions = `
         <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="ui.modalMotion()" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2 text-xs uppercase font-bold hover:bg-mars-yellow hover:text-black transition-all">Proponer Moción</button>
+            <button type="button" onclick="ui.modalMotion()" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2 text-xs uppercase font-bold hover:bg-mars-yellow hover:text-black transition-all rounded-sm">+ Proponer votación</button>
         </div>`;
 
         let nameChangeHtml = '';
@@ -193,49 +200,49 @@ Object.assign(ui, {
                 <div class="flex flex-col gap-3">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                            <span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">REGISTRO MERCANTIL</span>
-                            <span class="text-xs text-slate-400 font-mono">Tasa Mercantil: ${currentNameFee} €v${isNameResub ? ' (subsanación)' : ''}</span>
+                            <span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">Nombre de la startup</span>
+                            <span class="text-xs text-slate-400 font-mono">Coste: ${currentNameFee} €v${isNameResub ? ' (corrección)' : ''}</span>
                         </div>
                         <h3 class="font-orbitron text-amber-400 text-sm sm:text-base uppercase tracking-tight font-black">
-                            🏛️ Cambiar nombre de la empresa
+                            🏛️ Cambiar nombre de la startup
                         </h3>
                         <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                            Razón Social Actual: <strong class="text-white">${this.escapeHTML(co.name)}</strong>. Tramitar un cambio de nombre cuesta <strong>${currentNameFee} €v</strong>. Si retiras la solicitud mientras sigue pendiente se reembolsa; si Coordinación la deniega no se reembolsa y volver a presentarla cuesta <strong>10 €v</strong>.
+                            Nombre actual: <strong class="text-white">${this.escapeHTML(co.name)}</strong>. Tramitar un cambio de nombre cuesta <strong>${currentNameFee} €v</strong>. Si retiras la solicitud mientras sigue pendiente se reembolsa; si Coordinación la deniega no se reembolsa y volver a presentarla cuesta <strong>10 €v</strong>.
                         </p>
                     </div>
                     <div class="w-full pt-2 border-t border-slate-800/80">
                         ${hasPendingName
-                            ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">⏳ Solicitud de Modificación en Tramitación</button>`
+                            ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">⏳ Cambio de nombre en revisión</button>`
                             : ((this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-800 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
-                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🏛️ ${isNameResub ? 'Volver a solicitar cambio (-10 €v)' : 'Cambiar nombre de la empresa (-50 €v)'} ]</button>`)}
+                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-800 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">🔒 Bloqueado: Saldo ≤ 0 €v</button>`
+                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">🏛️ ${isNameResub ? 'Volver a solicitar (-10 €v)' : 'Solicitar cambio (-50 €v)'}</button>`)}
                     </div>
                 </div>
                 ${hasPendingName ? `
                     <div class="mt-3 p-3 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col gap-2.5">
                         <div class="min-w-0">
-                            <span class="text-xs font-bold text-amber-400 uppercase tracking-wide block">⏳ Solicitud de Modificación Estatutaria en Tramitación</span>
-                            <p class="text-[11px] text-slate-300 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.reason || 'Rebranding')}</em>. Tasa de ${pendingPaidFee.toFixed(2)} €v abonada (reembolsable si la retiras antes de que Coordinación la resuelva).</p>
+                            <span class="text-xs font-bold text-amber-400 uppercase tracking-wide block">⏳ Solicitud de cambio de nombre en revisión</span>
+                            <p class="text-[11px] text-slate-300 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.reason || 'Rebranding')}</em>. Importe de ${pendingPaidFee.toFixed(2)} €v abonado (reembolsable si la retiras antes de que Coordinación decida).</p>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2">
                             ${(() => {
                                 const safeNameUrl = co.nameChangeRequest.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(co.nameChangeRequest.driveUrl) : encodeURI(co.nameChangeRequest.driveUrl).replace(/"/g, '&quot;')) : '';
                                 return safeNameUrl ? `<a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Solicitud en Docs ↗</span></a>` : '';
                             })()}
-                            <button type="button" onclick="ui.cancelNameChangeRequest()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">[ ↩ Retirar Solicitud ]</button>
+                            <button type="button" onclick="ui.cancelNameChangeRequest()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Retirar Solicitud</button>
                         </div>
                     </div>
                 ` : ''}
                 ${hasRejectedName ? `
                     <div class="mt-3 p-3 bg-red-950/40 border border-red-500/50 rounded flex flex-col gap-2.5">
                         <div class="min-w-0">
-                            <span class="text-xs font-bold text-red-400 uppercase tracking-wide block">❌ Modificación Estatutaria Denegada por Coordinación</span>
-                            <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Dictamen: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.rejectionReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios del Registro Mercantil.')}</em></p>
-                            <p class="text-[11px] text-amber-300 font-sans mt-1">La tasa abonada no es reembolsable tras denegación. Puedes presentar una nueva solicitud subsanada abonando la tasa reducida de <strong>10 €v</strong>.</p>
+                            <span class="text-xs font-bold text-red-400 uppercase tracking-wide block">❌ Cambio de nombre denegado por Coordinación</span>
+                            <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.rejectionReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios oficiales.')}</em></p>
+                            <p class="text-[11px] text-amber-300 font-sans mt-1">El coste abonado no es reembolsable tras denegación. Puedes presentar una nueva solicitud abonando <strong>10 €v</strong>.</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            ${(() => { const safeRetNameUrl = (co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? this.sanitizeDriveUrl(co.nameChangeRequest.returnDriveUrl) : ''; return safeRetNameUrl ? `<a href="${safeRetNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Dictamen ↗</span></a>` : ''; })()}
-                            <button type="button" onclick="ui.dismissNameChangeRejection()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-red-400/50 text-red-200 hover:bg-red-800 font-bold uppercase rounded">🏛️ Archivar / Enterado</button>
+                            ${(() => { const safeRetNameUrl = (co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? this.sanitizeDriveUrl(co.nameChangeRequest.returnDriveUrl) : ''; return safeRetNameUrl ? `<a href="${safeRetNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver respuesta ↗</span></a>` : ''; })()}
+                            <button type="button" onclick="ui.dismissNameChangeRejection()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-red-400/50 text-red-200 hover:bg-red-800 font-bold uppercase rounded">Entendido / Archivar</button>
                         </div>
                     </div>
                 ` : ''}
@@ -248,8 +255,8 @@ Object.assign(ui, {
             nameChangeHtml = (!hasPendingName && !hasRejectedName) ? `
             <details class="terminal-border bg-mars-card/85 border border-amber-500/30 rounded overflow-hidden">
                 <summary class="min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 cursor-pointer text-xs font-mono text-amber-300 hover:text-white select-none">
-                    <span>🏛️ Cambiar nombre de la empresa (-${currentNameFee} €v)</span>
-                    <span class="text-slate-400 shrink-0">▼ Abrir</span>
+                    <span>🏛️ Cambiar nombre de la startup (-${currentNameFee} €v)</span>
+                    <span class="text-slate-400 shrink-0">▾</span>
                 </summary>
                 <div class="p-4 pt-2 border-t border-slate-800">${nameChangeCardInner}</div>
             </details>` : `
@@ -258,9 +265,9 @@ Object.assign(ui, {
             </div>`;
         } else {
             nameChangeHtml = `
-            <div class="bg-black/50 border border-slate-800 p-4 text-xs text-slate-400 flex flex-col gap-1.5">
-                <span>🏛️ Razón Social Oficial: <strong class="text-white">${this.escapeHTML(co.name)}</strong></span>
-                <span class="text-[11px] text-slate-500 font-mono">Modificación Estatutaria reservada exclusivamente al CEO (50 €v)</span>
+            <div class="bg-black/50 border border-slate-800 p-4 rounded text-xs text-slate-300 flex flex-col gap-1.5">
+                <span>🏛️ Nombre de la startup: <strong class="text-white">${this.escapeHTML(co.name)}</strong></span>
+                <span class="text-[11px] text-slate-400 font-mono">Solo lo solicita el CEO (50 €v · 10 €v si hay que corregir)</span>
             </div>`;
         }
 
@@ -327,50 +334,52 @@ Object.assign(ui, {
             <div class="p-3.5 bg-emerald-950/20 border border-emerald-500/30 rounded-sm flex items-center gap-3">
                 <span class="text-2xl">🛡️</span>
                 <div>
-                    <h4 class="text-xs font-bold text-emerald-400 uppercase font-orbitron">Expediente Disciplinario Inmaculado</h4>
-                    <p class="text-[11px] text-slate-300">Tu empresa no cuenta con sanciones ni multas registradas por los organismos reguladores.</p>
+                    <h4 class="text-xs font-bold text-emerald-400 uppercase font-orbitron">Sin sanciones (0 multas)</h4>
+                    <p class="text-[11px] text-slate-300">Tu empresa no tiene sanciones ni multas registradas.</p>
                 </div>
             </div>
         `;
 
         const regulatoryArticlesList = (typeof AEE_SANCTION_ARTICLES_DEF !== 'undefined') ? AEE_SANCTION_ARTICLES_DEF : [];
+        const regulatoryListBodyHtml = `
+            <div class="space-y-3 text-xs bg-black/60 border border-slate-800 p-3.5 rounded-sm">
+                <p class="text-[11px] text-slate-300 leading-relaxed mb-2">
+                    Normas oficiales de la <strong>Agencia Espacial Escolar (AEE)</strong>. Las sanciones descuentan saldo de la empresa, restan puntos en la <strong>Liga IGE</strong> (Leve -10 €v = -1 pt · Moderada -100 €v = -3 pts · Grave -200 €v = -6 pts) y, si van ligadas a un entregable, pueden ajustar la nota (-0,25 a -1,00 pt).
+                </p>
+                <div class="grid grid-cols-1 gap-2.5">
+                    ${regulatoryArticlesList.map(art => `
+                        <div class="p-2.5 bg-slate-900/80 border border-slate-800 rounded">
+                            <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+                                <span class="font-orbitron font-bold text-amber-300 text-xs">${this.escapeHTML(art.code)}: ${this.escapeHTML(art.shortTitle || art.title)}</span>
+                                <span class="text-[10px] font-mono px-2 py-0.5 bg-red-950/50 border border-red-500/40 text-red-300">${this.escapeHTML(art.criteria || (art.amounts ? art.amounts.map(a => a + ' €v').join(' / ') : 'Multa €v'))}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-300">${this.escapeHTML(art.desc)}</p>
+                            ${art.scheduleBreakdown ? `
+                                <div class="mt-2 pt-2 border-t border-slate-800/80 space-y-1 bg-black/40 p-2 rounded">
+                                    <span class="text-[10px] font-mono text-amber-400 font-bold uppercase block">Entregas tardías (Google Drive):</span>
+                                    ${art.scheduleBreakdown.map(sb => `
+                                        <div class="flex items-start gap-2 text-[11px]">
+                                            <span class="font-mono font-bold text-red-400 shrink-0">• ${this.escapeHTML(sb.tier)}:</span>
+                                            <span class="text-slate-300">${this.escapeHTML(sb.condition)}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
         const regulatoryFrameworkHtml = `
             <div class="mt-4 pt-3 border-t border-slate-800">
                 <details class="group cursor-pointer">
                     <summary class="min-h-[44px] flex items-center justify-between text-xs font-mono font-bold uppercase text-mars-cyan hover:text-white transition-colors py-2 outline-none select-none">
                         <span class="flex items-center gap-2">
                             <span>📖</span>
-                            <span>Código Disciplinario Oficial AEE & Baremos de Sanción</span>
+                            <span>Ver normas y sanciones posibles</span>
                         </span>
                         <span class="text-xs transition-transform group-open:rotate-180">▼</span>
                     </summary>
-                    <div class="mt-3 space-y-3 text-xs bg-black/60 border border-slate-800 p-3.5 rounded-sm">
-                        <p class="text-[11px] text-slate-300 leading-relaxed mb-2">
-                            Marco sancionador oficial de la <strong>Agencia Espacial Escolar (AEE)</strong>. Las sanciones descuentan saldo de la empresa, restan puntos en la <strong>Liga IGE</strong> (Leve -10 €v = -1 pt · Moderada -100 €v = -3 pts · Grave -200 €v = -6 pts) y, si van ligadas a un entregable, pueden aplicar ajuste en nota (-0,25 a -1,00 pt).
-                        </p>
-                        <div class="grid grid-cols-1 gap-2.5">
-                            ${regulatoryArticlesList.map(art => `
-                                <div class="p-2.5 bg-slate-900/80 border border-slate-800 rounded">
-                                    <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
-                                        <span class="font-orbitron font-bold text-amber-300 text-xs">${this.escapeHTML(art.code)}: ${this.escapeHTML(art.shortTitle || art.title)}</span>
-                                        <span class="text-[10px] font-mono px-2 py-0.5 bg-red-950/50 border border-red-500/40 text-red-300">${this.escapeHTML(art.criteria || (art.amounts ? art.amounts.map(a => a + ' €v').join(' / ') : 'Multa €v'))}</span>
-                                    </div>
-                                    <p class="text-[11px] text-slate-300">${this.escapeHTML(art.desc)}</p>
-                                    ${art.scheduleBreakdown ? `
-                                        <div class="mt-2 pt-2 border-t border-slate-800/80 space-y-1 bg-black/40 p-2 rounded">
-                                            <span class="text-[10px] font-mono text-amber-400 font-bold uppercase block">Baremo Oficial para Entregas Tardías (Google Drive):</span>
-                                            ${art.scheduleBreakdown.map(sb => `
-                                                <div class="flex items-start gap-2 text-[11px]">
-                                                    <span class="font-mono font-bold text-red-400 shrink-0">• ${this.escapeHTML(sb.tier)}:</span>
-                                                    <span class="text-slate-300">${this.escapeHTML(sb.condition)}</span>
-                                                </div>
-                                            `).join('')}
-                                        </div>
-                                    ` : ''}
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
+                    <div class="mt-3">${regulatoryListBodyHtml}</div>
                 </details>
             </div>
         `;
@@ -378,12 +387,11 @@ Object.assign(ui, {
         const crisisResolutionsHtml = (!hasSanctions && !hasResolutions) ? `
         <details id="crisis-resolutions-panel" class="terminal-border bg-mars-card border-t-4 border-t-emerald-500/70">
             <summary class="min-h-[44px] p-4 flex items-center justify-between gap-2 cursor-pointer select-none">
-                <span class="text-xs font-orbitron font-bold text-emerald-400 uppercase">🛡️ Expediente Disciplinario Limpio (0 sanciones)</span>
-                <span class="text-xs font-mono text-mars-cyan shrink-0">Código AEE ▾</span>
+                <span class="text-xs font-orbitron font-bold text-emerald-400 uppercase">🛡️ Sin sanciones (0 multas)</span>
+                <span class="text-xs font-mono text-mars-cyan shrink-0">Ver normas ▾</span>
             </summary>
-            <div class="px-4 pb-4 pt-1 border-t border-slate-800/80 space-y-3">
-                ${sanctionsListHtml}
-                ${regulatoryFrameworkHtml}
+            <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 space-y-3">
+                ${regulatoryListBodyHtml}
             </div>
         </details>` : `
         <div id="crisis-resolutions-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-magenta">
@@ -391,16 +399,16 @@ Object.assign(ui, {
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-0.5 text-[10px] font-mono uppercase bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-bold">Normas y sanciones</span>
-                        <span class="text-xs text-slate-400 font-mono">[EXPEDIENTES ACTIVOS: ${activeSanctions.length}]</span>
+                        <span class="text-xs text-slate-400 font-mono">[ACTIVAS: ${activeSanctions.length}]</span>
                     </div>
-                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter mt-1">⚖️ Régimen Disciplinario y Sanciones AEE</h3>
+                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter mt-1">⚖️ Sanciones registradas</h3>
                 </div>
                 ${hasSanctions ? `
                     <span class="text-xs font-mono text-red-400 bg-red-950/60 border border-red-500/50 px-2.5 py-1">Total Multas: -${totalSanctionsAmount.toFixed(2)} €v</span>
                 ` : ''}
             </div>
 
-            <!-- Historial de Expedientes -->
+            <!-- Historial de Sanciones -->
             <div class="mb-4">
                 <span class="text-xs font-mono font-bold text-slate-300 uppercase block mb-2">Historial de Sanciones de la Startup</span>
                 ${sanctionsListHtml}
@@ -409,16 +417,16 @@ Object.assign(ui, {
             <!-- Resoluciones Ejecutivas del CEO -->
             ${hasResolutions ? `
                 <div class="mt-4 pt-3 border-t border-slate-800">
-                    <span class="text-xs font-mono font-bold text-slate-300 uppercase block mb-2">Actas y Resoluciones Ejecutivas Registradas</span>
+                    <span class="text-xs font-mono font-bold text-slate-300 uppercase block mb-2">Acuerdos registrados</span>
                     <div class="space-y-2">
                         ${co.executiveResolutions.map(r => `
                             <div class="bg-black/80 border border-slate-800 p-3 flex flex-wrap justify-between items-center gap-2">
                                 <div class="min-w-0 flex-1">
-                                    <span class="text-xs font-bold text-white uppercase block">${this.escapeHTML(r.crisisTitle || r.title || 'Resolución de Crisis')}</span>
+                                    <span class="text-xs font-bold text-white uppercase block">${this.escapeHTML(r.crisisTitle || r.title || 'Resolución')}</span>
                                     <span class="text-xs text-slate-300 block break-words">${this.escapeHTML(r.action || r.decision || r.desc || '')}</span>
                                     <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${this.escapeHTML(r.date || '')}</span>
                                 </div>
-                                ${(() => { const safeResUrl = this.sanitizeDriveUrl(r.driveUrl); return safeResUrl ? `<a href="${safeResUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0"><span>📄 Abrir Comunicado Oficial en Google Drive ↗</span></a>` : ''; })()}
+                                ${(() => { const safeResUrl = this.sanitizeDriveUrl(r.driveUrl); return safeResUrl ? `<a href="${safeResUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0"><span>📄 Abrir en Google Drive ↗</span></a>` : ''; })()}
                             </div>
                         `).join('')}
                     </div>
@@ -446,27 +454,61 @@ Object.assign(ui, {
                 🤝 Actúas como <strong>Socio Auxiliar · Apoyo General</strong> · Aquí en Asamblea tu voto cuenta como <strong>6.º socio independiente</strong>.
             </div>` : '');
 
-        wrapper.innerHTML = `
-        <div class="space-y-6">
-            ${auxResPillHtml}
-            <div class="bg-slate-950/90 border border-mars-cyan/40 p-2.5 rounded flex flex-wrap items-center gap-2 text-xs font-mono">
-                <span class="text-mars-cyan font-black uppercase mr-1">⚡ Tu turno aquí:</span>
-                <button type="button" onclick="document.getElementById('resolutions-motions-panel')?.scrollIntoView({behavior:'smooth'})" class="min-h-[44px] px-3 py-1.5 rounded-sm border ${openPendingVoteCount > 0 ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-slate-900 border-slate-700 text-slate-300 font-bold'}">
-                    🗳️ ${openPendingVoteCount > 0 ? `${openPendingVoteCount} Moción(es) por votar` : 'Votaciones al día'}
-                </button>
-                <button type="button" onclick="const el=document.getElementById('aesa-license-tramite-panel'); if(el){ if(el.tagName==='DETAILS') el.open=true; el.scrollIntoView({behavior:'smooth', block:'start'}); }" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan rounded-sm font-bold">🚀 Permiso de Vuelo (AESA)</button>
-                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/50 border border-red-500/50 text-red-200 hover:bg-red-800 rounded-sm font-bold">🔒 Avisar al profesorado (Confidencial)</button>
-            </div>
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- Columna Izquierda: Asamblea, Votaciones y Actas DOC_16 -->
-            <div class="lg:col-span-7 space-y-6">
-                <div id="resolutions-motions-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 border-b border-mars-border pb-3">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Asamblea y Votaciones</h2>
-                            <button type="button" onclick="document.getElementById('resolutions-minutes-panel')?.scrollIntoView({behavior:'smooth'})" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold rounded transition-colors">📋 Actas DOC_16 ➔</button>
+        const activeResTab = ['decisiones', 'gestiones', 'normas'].includes(this.resolutionsSubTab) ? this.resolutionsSubTab : 'decisiones';
+        const resTabCls = (k) => activeResTab === k
+            ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.28)]'
+            : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white';
+        const hrConfidentialCardHtml = `
+            <div class="terminal-border bg-mars-card p-4 border-l-4 border-l-mars-magenta space-y-2.5">
+                <h3 class="text-sm font-orbitron font-bold text-white uppercase">🔒 Buzón confidencial al profesorado</h3>
+                <p class="text-xs text-slate-200 leading-relaxed"><strong>100 % confidencial:</strong> si un compañero falta o no responde, avisa aquí. <strong>Ni el CEO ni tus compañeros lo verán jamás.</strong></p>
+                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-slate-900 border border-slate-600 text-slate-100 hover:border-mars-cyan text-xs font-bold uppercase rounded transition-colors">🔒 Enviar aviso al profesorado</button>
+            </div>`;
+        const minutesBodyHtml = `
+            <div class="space-y-3">
+                ${(co.meetingMinutes && co.meetingMinutes.length > 0) ? co.meetingMinutes.map(m => `
+                    <div class="bg-black/80 border border-slate-800 p-3.5 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                <span class="text-xs font-bold text-mars-cyan uppercase">[${this.escapeHTML(m.topic || 'Reunión')}]</span>
+                                <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(m.date || '')}</span>
+                                <span class="text-[10px] text-amber-400 font-mono">Por: ${this.escapeHTML(m.authorRole || 'CEO')}</span>
+                            </div>
+                            <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(m.session || 'Acta de reunión')}</h4>
                         </div>
-                        ${headerActions}
+                        <div class="shrink-0">
+                            ${(() => { const safeMinUrl = this.sanitizeDriveUrl(m.driveUrl); return safeMinUrl ? `
+                                <a href="${safeMinUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors">
+                                    <span>📄 Abrir en Docs ↗</span>
+                                </a>
+                            ` : ''; })()}
+                        </div>
+                    </div>
+                `).join('') : `<div class="terminal-border border-dashed p-5 text-center space-y-3">
+                    <p class="text-slate-400 italic text-xs">${isCEO ? 'Todavía no hay actas registradas. Usa la plantilla oficial (DOC_16) para guardar los acuerdos de cada reunión.' : 'El CEO guarda aquí las actas de vuestras reuniones.'}</p>
+                    ${isCEO ? `<button type="button" onclick="ui.modalRegisterMeetingMinute()" class="min-h-[44px] px-4 py-2 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-all">+ Guardar acta</button>` : ''}
+                </div>`}
+            </div>`;
+
+        wrapper.innerHTML = `
+        <div class="space-y-4">
+            ${auxResPillHtml}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-orbitron text-white text-base sm:text-lg font-black uppercase tracking-tight">⚖️ Trámites y Asamblea</h2>
+                ${headerActions}
+            </div>
+            <div class="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Secciones de Trámites y Asamblea">
+                <button type="button" role="tab" aria-selected="${activeResTab === 'decisiones'}" onclick="ui.setResolutionsSubTab('decisiones')" class="min-h-[44px] px-1.5 sm:px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('decisiones')}">🗳️ Decisiones${openPendingVoteCount > 0 ? ` (${openPendingVoteCount})` : ''}</button>
+                <button type="button" role="tab" aria-selected="${activeResTab === 'gestiones'}" onclick="ui.setResolutionsSubTab('gestiones')" class="min-h-[44px] px-1.5 sm:px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('gestiones')}">📋 Gestiones</button>
+                <button type="button" role="tab" aria-selected="${activeResTab === 'normas'}" onclick="ui.setResolutionsSubTab('normas')" class="min-h-[44px] px-1.5 sm:px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('normas')}">🛡️ Normas</button>
+            </div>
+
+            <!-- SUBPESTAÑA 1: DECISIONES -->
+            <div role="tabpanel" aria-hidden="${activeResTab !== 'decisiones'}" class="${activeResTab === 'decisiones' ? 'space-y-4' : 'hidden'}">
+                <div id="resolutions-motions-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
+                    <div class="flex flex-wrap justify-between items-center mb-4 gap-2 border-b border-mars-border pb-2.5">
+                        <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">🗳️ Votaciones del equipo</h3>
+                        <span class="text-xs text-slate-300 font-mono">${openPendingVoteCount > 0 ? `${openPendingVoteCount} por votar` : 'Al día'}</span>
                     </div>
                     <div class="space-y-4">
                         ${(() => {
@@ -487,18 +529,18 @@ Object.assign(ui, {
                             if(m.status === 'ABIERTA') {
                                 if(!myVote) {
                                     actions = `<div class="flex flex-wrap gap-2 mt-3">
-                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'A_FAVOR')" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">✓ A Favor</button>
-                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'EN_CONTRA')" class="min-h-[44px] bg-red-700 text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-red-700 transition-colors">✗ En Contra</button>
-                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'NO_ESTOY_SEGURO')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors">? No seguro</button>
+                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'A_FAVOR')" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors rounded-sm">✓ A Favor</button>
+                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'EN_CONTRA')" class="min-h-[44px] bg-red-700 text-white px-4 py-2 text-xs font-bold uppercase hover:bg-white hover:text-red-700 transition-colors rounded-sm">✗ En Contra</button>
+                                        <button type="button" onclick="ui.voteMotion('${this.escapeJsArg(m.id)}', 'NO_ESTOY_SEGURO')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-bold uppercase hover:bg-white transition-colors rounded-sm">? No seguro</button>
                                     </div>`;
                                 } else {
                                     actions = `<p class="text-xs text-mars-cyan mt-3 uppercase font-bold">Tu voto: ${this.escapeHTML(String(myVote).replace(/_/g, ' '))}</p>`;
                                 }
 
                                 if(isCEO && total >= totalRoles) {
-                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-white transition-colors">Cerrar Votación</button>`;
+                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-white transition-colors rounded-sm">Cerrar votación</button>`;
                                 } else if (isCEO) {
-                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-mars-yellow hover:text-black transition-colors">Forzar Cierre de Votación</button>`;
+                                    actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-mars-yellow hover:text-black transition-colors rounded-sm">Cerrar con los votos actuales</button>`;
                                 }
                             } else {
                                 actions = `<p class="text-xs font-bold mt-3 uppercase ${m.result === 'APROBADA' ? 'text-mars-green' : 'text-mars-magenta'}">RESULTADO: ${this.escapeHTML(m.result)}</p>`;
@@ -507,7 +549,7 @@ Object.assign(ui, {
                             return `
                             <div class="terminal-border bg-slate-900 p-4 border-l-4 ${m.status === 'ABIERTA' ? 'border-l-mars-yellow' : (m.result === 'APROBADA' ? 'border-l-mars-green' : 'border-l-mars-magenta')} w-full">
                                 ${ui.renderWorkflowTracker(['Propuesta', 'Votación', 'Cierre (Acta)'], m.status === 'ABIERTA' ? (total > 0 ? 1 : 0) : 3)}
-                                <div class="flex flex-wrap justify-between gap-2 mb-2 mt-3"><h3 class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(m.title)}</h3><span class="text-xs text-slate-300">${this.escapeHTML(m.date)}</span></div>
+                                <div class="flex flex-wrap justify-between gap-2 mb-2 mt-3"><h4 class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(m.title)}</h4><span class="text-xs text-slate-300">${this.escapeHTML(m.date)}</span></div>
                                 <div class="mb-3">
                                     ${(() => {
                                         const safeMotUrl = (m.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(m.driveUrl))
@@ -527,7 +569,7 @@ Object.assign(ui, {
                                     <span class="text-mars-cyan">✓ ${y} A Favor</span>
                                     <span class="text-mars-yellow">? ${abst} No seguro</span>
                                     <span>Han votado: ${total}/${totalRoles}</span>
-                                    <span class="text-red-500">✗ ${n} En Contra</span>
+                                    <span class="text-red-400">✗ ${n} En Contra</span>
                                 </div>
                                 ${m.status === 'ABIERTA' ? (() => {
                                     const votedKeys = allRoleKeys.filter(rk => Boolean(m.votes && m.votes[rk]));
@@ -535,7 +577,7 @@ Object.assign(ui, {
                                     const fmtR = (rk) => this.escapeHTML(this.getDeptDisplayName ? this.getDeptDisplayName(rk) : rk);
                                     return `<div class="mt-2 pt-2 border-t border-slate-800/80 text-[11px] font-sans flex flex-col gap-0.5">
                                         <span class="text-emerald-300"><strong>✓ Votaron:</strong> ${votedKeys.length ? votedKeys.map(fmtR).join(', ') : 'Nadie todavía'}</span>
-                                        <span class="text-amber-300"><strong>⏳ Faltan por votar:</strong> ${missingKeys.length ? missingKeys.map(fmtR).join(', ') : 'Quórum completo'}</span>
+                                        <span class="text-amber-300"><strong>⏳ Faltan por votar:</strong> ${missingKeys.length ? missingKeys.map(fmtR).join(', ') : 'Todos han votado'}</span>
                                     </div>`;
                                 })() : ''}
                                 ${actions}
@@ -545,8 +587,8 @@ Object.assign(ui, {
                             const closedMotions = sortedMotions.filter(m => m.status !== 'ABIERTA');
                             if (sortedMotions.length === 0) {
                                 return `<div class="terminal-border border-dashed p-6 text-center space-y-3">
-                                    <p class="text-slate-300 italic text-xs">Todavía no hay ninguna votación. Si necesitáis decidir algo en equipo, proponed una moción.</p>
-                                    <button type="button" onclick="ui.modalMotion()" class="min-h-[44px] px-4 py-2 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase transition-all">+ Proponer Moción</button>
+                                    <p class="text-slate-300 italic text-xs">Todavía no hay ninguna votación. Si necesitáis decidir algo en equipo, proponed una aquí.</p>
+                                    <button type="button" onclick="ui.modalMotion()" class="min-h-[44px] px-4 py-2 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase transition-all rounded-sm">+ Proponer votación</button>
                                 </div>`;
                             }
                             return `
@@ -554,7 +596,7 @@ Object.assign(ui, {
                                 ${closedMotions.length > 0 ? `
                                 <details class="bg-black/50 border border-slate-800 rounded p-3">
                                     <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-xs font-mono font-bold text-slate-300 hover:text-mars-cyan select-none">
-                                        <span>📁 Ver mociones cerradas (${closedMotions.length})</span>
+                                        <span>📁 Ver votaciones cerradas (${closedMotions.length})</span>
                                         <span class="text-mars-cyan">▼</span>
                                     </summary>
                                     <div class="mt-3 space-y-3">${closedMotions.map(renderMotionCard).join('')}</div>
@@ -564,55 +606,30 @@ Object.assign(ui, {
                     </div>
                 </div>
 
-                <!-- DIARIO DE REUNIONES DE DEPARTAMENTO (ACTAS DE COMITÉ DE DIRECCIÓN DOC_16) -->
+                <!-- ACTAS DE REUNIONES (DOC_16) -->
+                ${isCEO ? `
                 <div id="resolutions-minutes-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 border-b border-mars-border pb-3">
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2 mb-1">
-                                <span class="px-2 py-0.5 text-xs font-black uppercase bg-mars-cyan/20 border border-mars-cyan text-mars-cyan">GOBERNANZA INTERNA</span>
-                                <span class="text-xs text-slate-400 font-mono">${(co.meetingMinutes || []).length} Actas Registradas</span>
-                            </div>
-                            <h2 class="font-orbitron text-mars-cyan text-base sm:text-lg uppercase tracking-tighter">Diario de Reuniones de Dirección (DOC_16)</h2>
-                            <p class="text-xs text-slate-300 mt-0.5">Actas de comités de dirección y reuniones interdepartamentales para seguimiento de acuerdos.</p>
+                            <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">📓 Actas de reuniones</h3>
+                            <p class="text-xs text-slate-300 mt-0.5">${(co.meetingMinutes || []).length} guardadas · acuerdos de equipo (DOC_16).</p>
                         </div>
-                        ${isCEO ? `
-                            <button type="button" onclick="ui.modalRegisterMeetingMinute()" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all whitespace-nowrap shadow-[0_0_10px_rgba(0,255,204,0.3)] text-center">
-                                + Registrar Nueva Acta
-                            </button>
-                        ` : `
-                            <span class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] inline-flex items-center px-3 py-2 bg-black/50 border border-slate-800 text-[11px] font-mono text-slate-400 rounded text-center">
-                                🔒 Registro reservado al CEO
-                            </span>
-                        `}
+                        <button type="button" onclick="ui.modalRegisterMeetingMinute()" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all whitespace-nowrap rounded-sm">+ Guardar nueva acta</button>
                     </div>
-                    <div class="space-y-3">
-                        ${(co.meetingMinutes && co.meetingMinutes.length > 0) ? co.meetingMinutes.map(m => `
-                            <div class="bg-black/80 border border-slate-800 p-3.5 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 mb-1 flex-wrap">
-                                        <span class="text-xs font-bold text-mars-cyan uppercase">[${this.escapeHTML(m.topic || 'Comité de Dirección')}]</span>
-                                        <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(m.date || '')}</span>
-                                        <span class="text-[10px] text-amber-400 font-mono">Por: ${this.escapeHTML(m.authorRole || 'CEO')}</span>
-                                    </div>
-                                    <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(m.session || 'Acta de Comité')}</h4>
-                                </div>
-                                <div class="shrink-0">
-                                    ${(() => { const safeMinUrl = this.sanitizeDriveUrl(m.driveUrl); return safeMinUrl ? `
-                                        <a href="${safeMinUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors">
-                                            <span>📄 Abrir Acta en Google Docs ↗</span>
-                                        </a>
-                                    ` : ''; })()}
-                                </div>
-                            </div>
-                        `).join('') : `<div class="terminal-border border-dashed p-5 text-center space-y-3">
-                            <p class="text-slate-400 italic text-xs">${isCEO ? 'Todavía no hay actas registradas. Usa la plantilla oficial (DOC_16) para guardar los acuerdos de cada reunión.' : 'El CEO registra aquí las actas de vuestras reuniones.'}</p>
-                            ${isCEO ? `<button type="button" onclick="ui.modalRegisterMeetingMinute()" class="min-h-[44px] px-4 py-2 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-all">+ Registrar Acta</button>` : ''}
-                        </div>`}
-                    </div>
-                </div>
+                    ${minutesBodyHtml}
+                </div>` : `
+                <details id="resolutions-minutes-panel" class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan">
+                    <summary class="min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase">📓 Actas de reuniones (${(co.meetingMinutes || []).length})</span>
+                        <span class="text-mars-cyan shrink-0">▾</span>
+                    </summary>
+                    <div class="px-4 pb-4 pt-2 border-t border-slate-800">${minutesBodyHtml}</div>
+                </details>`}
             </div>
-            <!-- Columna Derecha: Licencia AESA, Slogan CEO, Modificación Estatutaria, Régimen Disciplinario y Conflictos HR -->
-            <div class="lg:col-span-5 space-y-6">
+
+            <!-- SUBPESTAÑA 2: GESTIONES -->
+            <div role="tabpanel" aria-hidden="${activeResTab !== 'gestiones'}" class="${activeResTab === 'gestiones' ? 'space-y-4' : 'hidden'}">
+                ${ceoSloganApprovalHtml}
                 ${(() => {
                     const aesaLic = co.launchLicense;
                     const aesaSt = aesaLic?.status || 'SIN_SOLICITAR';
@@ -642,20 +659,20 @@ Object.assign(ui, {
                     let aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400">🔒 BLOQUEADA</span>';
                     let aesaMsg = 'Requisitos: (1) Informe Técnico Preliminar entregado al Claustro y (2) primera compra aprobada por Finanzas y comprada por Operaciones.';
                     if (aesaSt === 'APROBADA') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA POR COORDINACIÓN</span>';
-                        aesaMsg = 'Permiso de vuelo concedido por Coordinación Docente. El Banco de Pruebas está desbloqueado para I+D.';
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
+                        aesaMsg = 'Permiso de vuelo concedido por Coordinación Docente. El Banco de Vuelos está habilitado para I+D.';
                     } else if (aesaSt === 'PENDIENTE_DOCENTE') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN APROBACIÓN COORDINACIÓN</span>';
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN REVISIÓN</span>';
                         aesaMsg = `Solicitud tramitada por el CEO (${Number(aesaLic?.feePaid || initFee)} €v abonados). Coordinación Docente tiene la aprobación final.`;
                     } else if (aesaSt === 'DENEGADA') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300">❌ DENEGADA · SUBSANAR</span>';
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300">❌ DENEGADA · CORREGIR</span>';
                         aesaMsg = `Motivo: "${this.escapeHTML(aesaLic?.rejectReason || 'Revisar documentación y permisos Drive')}".`;
                     } else if (isAesaUnlocked) {
                         aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
-                        aesaMsg = `Requisitos completados. El CEO ya puede tramitar DOC_14 (${feeToPay} €v) para su aprobación final por Coordinación.`;
+                        aesaMsg = `Requisitos completados. El CEO ya puede tramitar DOC_14 (${feeToPay} €v) para su aprobación final.`;
                     } else if (hasPrelimDone && !hasPurchaseDone) {
                         if (hasApprovedPendingOps) {
-                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">📦 1ª COMPRA EN OPERACIONES</span>';
+                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">📦 1ª COMPRA EN OPS</span>';
                             aesaMsg = 'Informe Preliminar entregado y compra aprobada por Finanzas. Falta que Operaciones registre la recepción física en Taller.';
                         } else if (hasPendingFinOrder) {
                             aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">💰 1ª COMPRA EN FINANZAS</span>';
@@ -665,8 +682,8 @@ Object.assign(ui, {
                             aesaMsg = 'Informe Preliminar entregado, pero falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones).';
                         }
                     } else if (isPrelimPendingCeo) {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO PRELIMINAR CEO</span>';
-                        aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para avanzar hacia la Licencia AESA.';
+                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO CEO</span>';
+                        aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para avanzar hacia el permiso AESA.';
                     }
 
                     const purchaseStepCls = hasPurchaseDone
@@ -675,12 +692,12 @@ Object.assign(ui, {
                             ? 'bg-amber-950/40 border-amber-400/50 text-amber-300'
                             : 'bg-slate-900/80 border-mars-pink/40 text-mars-pink-soft');
                     const purchaseStepText = hasPurchaseDone
-                        ? '✅ 2. 1ª compra comprada por Operaciones'
+                        ? '✅ 2. 1ª compra recibida en Taller'
                         : (hasApprovedPendingOps
                             ? '📦 2. 1ª compra aprobada · falta recepción en Operaciones'
                             : (hasPendingFinOrder
-                                ? '💰 2. 1ª compra enviada · pendiente de Finanzas y Operaciones'
-                                : '🛒 2. 1ª compra comprada por Operaciones'));
+                                ? '💰 2. 1ª compra enviada · pendiente de Finanzas'
+                                : '🛒 2. 1ª compra recibida en Taller'));
                     const aesaChecklistHtml = (!isAesaUnlocked && aesaSt !== 'APROBADA' && aesaSt !== 'PENDIENTE_DOCENTE') ? `
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-2.5 text-[11px] font-mono">
                             <div class="px-2.5 py-1.5 rounded border ${hasPrelimDone ? 'bg-emerald-950/40 border-mars-green/50 text-mars-green' : 'bg-slate-900/80 border-slate-800 text-slate-300'}">${hasPrelimDone ? '✅' : '⏳'} 1. Preliminar entregado al docente</div>
@@ -691,7 +708,7 @@ Object.assign(ui, {
                     const cardBody = `
                     <div ${isCollapsedPhaseIAesa ? '' : 'id="aesa-license-tramite-panel" '}class="terminal-border bg-mars-card p-5 border-t-4 ${aesaSt === 'APROBADA' ? 'border-t-mars-green' : (aesaSt === 'DENEGADA' ? 'border-t-red-500' : 'border-t-mars-cyan')}">
                         <div class="flex flex-wrap justify-between items-center gap-2 border-b border-mars-border pb-2.5 mb-3">
-                            <h3 class="font-orbitron font-bold text-white text-sm sm:text-base uppercase tracking-wide">🚀 Licencia de Vuelo AESA (DOC_14)</h3>
+                            <h3 class="font-orbitron font-bold text-white text-sm sm:text-base uppercase tracking-wide">🚀 Permiso de Vuelo (AESA)</h3>
                             ${aesaBadge}
                         </div>
                         ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', '1ª Compra + Visado', 'Solicitud DOC_14', 'Coordinación'], aesaTrackerIdx) : ''}
@@ -711,14 +728,14 @@ Object.assign(ui, {
                             ${(isCeoRes && isAesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA')) ? `
                                 ${(feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 bg-slate-900 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
-                                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] flex-1 ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all">${isResub ? `[ 🔄 Subsanar AESA (${feeToPay} €v) ]` : `[ 🚀 Tramitar AESA (${feeToPay} €v) ]`}</button>`
+                                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] flex-1 ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all rounded-sm">${isResub ? `🔄 Subsanar AESA (${feeToPay} €v)` : `🚀 Tramitar AESA (${feeToPay} €v)`}</button>`
                                 }
                             ` : ''}
                             ${(isTechRes && aesaSt === 'APROBADA') ? `
-                                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">🧪 Ir al Banco de Pruebas ➔</button>
+                                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">🧪 Ir al Banco de Vuelos ➔</button>
                             ` : ''}
                             ${(aesaSt === 'APROBADA') ? `
-                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">📄 Descargar Licencia AESA (PDF)</button>
+                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">📄 Descargar Licencia PDF</button>
                             ` : ''}
                         </div>
                     </div>`;
@@ -727,15 +744,14 @@ Object.assign(ui, {
                         return `
                         <details id="aesa-license-tramite-panel" class="terminal-border bg-mars-card/80 border border-slate-800 rounded">
                             <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-white select-none">
-                                <span>🔒 Próxima Fase (Fase II): Trámite Licencia AESA (DOC_14)</span>
-                                <span class="text-mars-cyan shrink-0">▼ Ver</span>
+                                <span>🔒 Próxima Fase (Fase II): Permiso de Vuelo (AESA)</span>
+                                <span class="text-mars-cyan shrink-0">▾</span>
                             </summary>
                             <div class="p-2 pt-0">${cardBody}</div>
                         </details>`;
                     }
                     return cardBody;
                 })()}
-                ${ceoSloganApprovalHtml}
                 ${(() => {
                     const isAuxActiveCard = (co.auxRoleRequest?.status === 'APROBADO' || Boolean(co.auxRoleDept) || Boolean(co.roles?.AUXILIAR));
                     const isAuxPendCard = (co.auxRoleRequest?.status === 'PENDIENTE');
@@ -744,18 +760,22 @@ Object.assign(ui, {
                         ? `✅ Activo · ${this.escapeHTML(auxDeptTxt)}`
                         : (isAuxPendCard ? `⏳ Solicitud pendiente (${this.escapeHTML(co.auxRoleRequest?.dept || 'Dpto.')})` : '○ Sin activar en la startup');
                     return `
-                    <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div id="resolutions-aux-panel" class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div class="min-w-0">
-                            <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold block">🤝 Socio Auxiliar (6.º Socio)</span>
+                            <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold block">🤝 6.º Socio Auxiliar</span>
                             <p class="text-xs text-white font-bold mt-0.5">${auxStateLabel}</p>
                         </div>
                         ${state.user?.role === 'CEO' ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full sm:w-auto px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">Gestionar Auxiliar</button>` : ''}
                     </div>`;
                 })()}
                 ${nameChangeHtml}
-                ${crisisResolutionsHtml}
             </div>
-        </div>
+
+            <!-- SUBPESTAÑA 3: NORMAS Y AYUDA -->
+            <div role="tabpanel" aria-hidden="${activeResTab !== 'normas'}" class="${activeResTab === 'normas' ? 'space-y-4' : 'hidden'}">
+                ${crisisResolutionsHtml}
+                ${hrConfidentialCardHtml}
+            </div>
         </div>`;
         el.appendChild(wrapper);
     },
@@ -1790,7 +1810,7 @@ Object.assign(ui, {
                         <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
                             <p>• Prepara tu plan de campaña en <strong>📢 Campañas</strong> o avanza el entregable <strong>${activeMktDelLabel}</strong>.</p>
                             <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="ui.navigate('campaigns')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded">📢 Ir a Campañas ➔</button>
+                                <button type="button" onclick="ui.navigate('campaigns', { anchorId: 'mkt-campaigns-section' })" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded">📢 Ir a Campañas ➔</button>
                                 <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón Confidencial ➔</button>
                             </div>
                         </div>
@@ -1886,7 +1906,7 @@ Object.assign(ui, {
                         <span class="text-amber-300 font-bold uppercase block">🏆 Objetivo Estratégico & Patrocinios</span>
                         <span class="text-xs text-slate-300 font-sans">Aporta al Premio «Mejor Estrategia de Marketing» en Fase V y consulta patrocinios desde Fase I.</span>
                     </div>
-                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'sponsors' })" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-black border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded transition-all">🤝 Patrocinios ➔</button>
+                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'sponsors', anchorId: 'contracts-sponsor-section' })" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-black border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded transition-all">🤝 Patrocinios ➔</button>
                 </div>
             </div>`;
 
@@ -2053,7 +2073,7 @@ Object.assign(ui, {
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1.5"><span>🔒 Bloqueado (Saldo ≤ 0 €v)</span></button>`
                                     : `<button type="button" onclick="ui.modalRequestMktPackage()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.3)] flex items-center justify-center gap-1.5"><span>+ Contratar Paquete</span></button>`
                             ) : `<span class="min-h-[44px] bg-slate-900/60 border border-slate-800 text-slate-400 px-3 py-2 text-xs font-mono flex items-center justify-center">Solo Dpto. Marketing</span>`}
-                            <button type="button" onclick="ui.navigate('campaigns')" class="min-h-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="ui.navigate('campaigns', { anchorId: 'mkt-campaigns-section' })" class="min-h-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center gap-1.5">
                                 <span>📡 Ver Mis Campañas ➔</span>
                             </button>
                         </div>

@@ -311,7 +311,7 @@ Object.assign(ui, {
                                 : 'Primero sube el <strong>Informe Técnico Preliminar (FYQ)</strong> en <em>Entregables &amp; Dossier</em>; después el CEO tramitará la Licencia AESA (50 €v).')}
                     </p>
                     ${(!isPrelimDelivered && !isPrelimAtCeo) ? `
-                        <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded">📤 Subir Informe Preliminar ➔</button>
+                        <button type="button" onclick="ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables' })" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded">📤 Subir Informe Preliminar ➔</button>
                     ` : `
                         <details class="bg-black/60 border border-red-500/30 p-2.5 rounded">
                             <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold text-xs select-none">🤝 ¿El CEO ha faltado hoy? Qué puedes adelantar</summary>
@@ -695,32 +695,38 @@ Object.assign(ui, {
         let hojaInnerHtml = '';
         if (!hojaFyq || hojaStatus === 'DRAFT_TECNICO') {
             hojaInnerHtml = `
-            <div class="bg-slate-900 border border-cyan-500/50 p-4 space-y-3 rounded">
-                <div class="flex justify-between items-center flex-wrap gap-2">
-                    <span class="text-xs font-bold uppercase text-cyan-400">[CANAL I+D ⇄ TALLER: CONFIGURACIÓN Y BOM]</span>
-                    <span class="text-xs font-mono font-bold ${hojaFyq?.lastWorkshopCheckAt ? 'text-mars-green bg-mars-green/10 border border-mars-green/40' : 'text-slate-300 bg-slate-800'} px-2 py-0.5 rounded">${hojaFyq?.lastWorkshopCheckAt ? '✓ ÚLTIMA ITERACIÓN OK EN TALLER' : 'BORRADOR / NUEVA ITERACIÓN'}</span>
-                </div>
-                ${faseIIILockNotice}
-                <p class="text-xs text-slate-300 font-sans">Genera la lista de piezas del cohete (BOM) en el panel de inventario, actualiza la Hoja de Taller en Google Docs y envíala al Taller para registrar la iteración de montaje.</p>
-                <div class="mb-2">
-                    ${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}
-                </div>
-                <label for="tech-hoja-taller-drive-url" class="text-xs text-mars-yellow font-bold uppercase block">Enlace Drive Hoja de Taller (BOM &amp; Histórico)</label>
-                ${(() => {
-                    const dt = (canEditWorkshop && this.renderDriveTestBtnHtml) ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
-                    return `
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." ${canEditWorkshop ? '' : 'disabled'} onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px] ${canEditWorkshop ? '' : 'opacity-60 cursor-not-allowed'}">
-                        ${dt.btn || ''}
+            <div class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                        <div class="font-bold text-mars-cyan">1. Haz tu copia en Drive</div>
+                        ${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}
                     </div>
-                    <div class="mt-2">${dt.checkbox || ''}</div>`;
-                })()}
-                <p class="text-[11px] text-amber-300/90 font-sans">⚠️ Pega el enlace de <strong>vuestra copia</strong> (no pegues la URL con <code>/copy</code>) y comprueba que tenga acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
-                <div class="flex justify-end pt-1">
-                    ${canEditWorkshop
-                        ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🚀 ENVIAR ITERACIÓN A TALLER ]</button>`
-                        : `<span class="text-[11px] font-mono text-slate-400 uppercase">🔒 Envío reservado al Dpto. Técnico</span>`}
+                    <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                        <label for="tech-hoja-taller-drive-url" class="font-bold text-mars-cyan block">2. Pega tu enlace</label>
+                        ${(() => {
+                            const dt = (canEditWorkshop && this.renderDriveTestBtnHtml) ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
+                            return `
+                            <div class="flex flex-col gap-2">
+                                <input type="url" id="tech-hoja-taller-drive-url" value="${this.escapeAttr(hojaUrl)}" placeholder="https://docs.google.com/document/d/..." ${canEditWorkshop ? '' : 'disabled'} onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan min-h-[44px] ${canEditWorkshop ? '' : 'opacity-60 cursor-not-allowed'}">
+                                ${dt.btn || ''}
+                            </div>
+                            <div class="mt-1">${dt.checkbox || ''}</div>`;
+                        })()}
+                    </div>
+                    <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 flex flex-col justify-between gap-2">
+                        <div class="font-bold text-mars-cyan">3. Envía a Operaciones</div>
+                        ${canEditWorkshop
+                            ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">🚀 Enviar a Operaciones</button>`
+                            : `<span class="text-[11px] font-mono text-slate-400 uppercase">🔒 Solo Dpto. Técnico</span>`}
+                    </div>
                 </div>
+                <details class="bg-black/40 border border-slate-800 rounded text-xs">
+                    <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between cursor-pointer text-slate-200 font-semibold select-none">
+                        <span>❓ ¿Cómo funciona la Hoja de Taller?</span>
+                        <span class="text-mars-cyan shrink-0">▾</span>
+                    </summary>
+                    <p class="px-3 pb-3 pt-1 text-slate-300 border-t border-slate-800">Es un documento vivo entre Técnico y Operaciones: guarda cada versión del montaje en el histórico y se entrega oficialmente al profe de FyQ en Fase III (10 %).</p>
+                </details>
             </div>`;
         } else if (hojaStatus === 'EN_TALLER_OPERARIO') {
             hojaInnerHtml = `
@@ -828,22 +834,28 @@ Object.assign(ui, {
             </div>`;
         }
 
+        const isHojaUrgent = hojaStatus === 'DEVUELTO_A_TECNICO' || hojaStatus === 'CEO_REVISION' || hojaStatus === 'RETURNED_BY_TEACHER';
         const historyTimelineHtml = this.renderHojaTallerHistoryHtml ? this.renderHojaTallerHistoryHtml(hojaFyq) : '';
+        const hojaSingleChip = hojaStatus === 'DELIVERED_TO_TEACHER'
+            ? '<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-mars-green bg-mars-green/10 border border-mars-green/40">✓ Entregada a FyQ</span>'
+            : (isHojaUrgent
+                ? '<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-red-200 bg-red-950/60 border border-mars-magenta">⚠️ Devuelta · Corregir</span>'
+                : (hojaStatus === 'EN_TALLER_OPERARIO'
+                    ? '<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-cyan-300 bg-cyan-950/50 border border-cyan-500/40">⏳ En Operaciones</span>'
+                    : (hojaStatus === 'SUBMITTED_TO_CEO'
+                        ? '<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-amber-300 bg-amber-950/40 border border-amber-400/50">⏳ En revisión del CEO</span>'
+                        : `<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-cyan-300 bg-cyan-950/50 border border-cyan-500/40">${isHojaLocked ? 'Borrador activo · Nota en Fase III' : 'Entrega Fase III abierta'}</span>`)));
         const hojaPanelHtml = `
-        <div id="tech-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-cyan-400">
-            <div class="flex justify-between items-start mb-3 flex-wrap gap-2">
-                <div>
-                    <h3 class="font-orbitron text-cyan-400 text-sm sm:text-base uppercase tracking-tighter">Hoja de Taller: BOM e Histórico de Montaje (FYQ)</h3>
-                    <p class="text-xs text-slate-300 mt-0.5 font-sans">Canal vivo I+D ⇄ Taller para configurar el cohete. Con el histórico elaboraréis la entrega de Fase III (Peso: 10% FyQ).</p>
-                </div>
-                <span class="text-xs font-mono font-bold px-2.5 py-1 uppercase border ${isHojaLocked ? 'text-cyan-300 bg-cyan-950/50 border-cyan-500/40' : 'text-mars-green bg-mars-green/10 border-mars-green/40'}">${isHojaLocked ? '🛠️ Canal I+D ⇄ Taller Activo' : '📤 Entrega Fase III Abierta'}</span>
+        <div id="tech-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-cyan-400 space-y-3">
+            <div class="flex justify-between items-center flex-wrap gap-2">
+                <h3 class="font-orbitron text-cyan-400 text-sm sm:text-base uppercase tracking-tighter">📋 Hoja de Taller</h3>
+                ${hojaSingleChip}
             </div>
-            ${this.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], trackerIdx)}
+            ${this.renderWorkflowTracker(['Tu cohete', 'Taller (Montaje)', 'CEO (Fase III)', 'Docente FyQ'], trackerIdx)}
             ${hojaInnerHtml}
             ${historyTimelineHtml}
         </div>`;
 
-        const isHojaUrgent = hojaStatus === 'DEVUELTO_A_TECNICO' || hojaStatus === 'CEO_REVISION' || hojaStatus === 'RETURNED_BY_TEACHER';
         const activeWorkshopTab = (this.workshopTab === 'pieces' || this.workshopTab === 'hoja')
             ? this.workshopTab
             : (isHojaUrgent ? 'hoja' : 'pieces');
@@ -876,7 +888,6 @@ Object.assign(ui, {
                         <p class="text-xs text-slate-300">Marca las piezas de tu cohete o gestiona la Hoja de Taller con Operaciones.</p>
                     </div>
                 </div>
-                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">🧪 Ir a Banco de Vuelos ➔</button>
             </div>
 
             <div role="tablist" aria-label="Secciones del Taller" class="grid grid-cols-2 gap-2">
@@ -890,7 +901,7 @@ Object.assign(ui, {
             </div>
 
             ${activeWorkshopTab === 'pieces' ? `
-            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-magenta space-y-4">
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-black/80 border border-mars-border rounded-lg px-4 py-3">
                     <div>
                         <span class="text-xs text-slate-400 block">Tu cohete ahora mismo (base para E = H / C)</span>

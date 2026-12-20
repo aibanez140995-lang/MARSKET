@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.48) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.49) ---
 
-const APP_VERSION = "2.1.48";
+const APP_VERSION = "2.1.49";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1755,8 +1755,21 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.48
+// Changelog Oficial de Producción v2.1.49
 const APP_CHANGELOG = [
+    {
+      version: "2.1.49",
+      date: "2026-12-20",
+      title: "Navegación directa por secciones y pantallas de aula más claras",
+      highlights: [
+        { type: "NAVEGACIÓN DIRECTA", text: "Ahora todos los botones de la brújula, Inicio, Trámites, Finanzas, Operaciones, Marketing y el panel docente te llevan exactamente a la sección o bandeja correspondiente (abriendo bloques plegados si hace falta y dejando el título visible debajo de la barra superior), sin tener que buscar haciendo scroll." },
+        { type: "TRÁMITES Y ASAMBLEA", text: "Ahora se divide en 3 pestañas sencillas (Decisiones, Gestiones y Normas), con palabras de aula, un acceso tranquilo al Buzón Confidencial y sin desplegables dobles." },
+        { type: "ENTREGABLES Y FECHAS", text: "Tarjetas más limpias sin etiquetas repetidas, lista plana para las entregas ya enviadas al profesorado, avisos de retraso centrados en tu rol y calendario visible directamente en móvil sin el sello «PENDIENTE» contradictorio." },
+        { type: "CONTRATOS Y SPONSORS", text: "Un único aviso de ventana abierta, menos botones bloqueados repetidos para socios, «Cómo se comprueba» plegable, percentiles traducidos en Dividendos y Modo Calma real que apaga todos los brillos." },
+        { type: "TIENDA, TALLER Y FINANZAS", text: "En Tienda: botones limpios (+1 destacado), buscador sin mayúsculas forzadas con botón para borrar y «Vender sobras» solo si ya hay piezas. En Taller: hoja organizada en 3 pasos y un solo estado. En Finanzas: 2 pestañas (Por aprobar / Movimientos y Sheets) y gastos con signo menos." },
+        { type: "OPERACIONES, IA Y ÓRDENES", text: "En Operaciones: barra única de comercio común y botones Todas/Ninguna, filtros deslizables en móvil en Bitácora IA y modal sin botón repetido. En Órdenes: pestañas que caben bien en 360px, primero «Requieren tu acción» y acciones de Marketing validadas por el CEO clasificadas correctamente en «En Proceso»." }
+      ]
+    },
     {
       version: "2.1.48",
       date: "2026-12-19",

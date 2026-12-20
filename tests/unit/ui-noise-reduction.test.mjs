@@ -97,7 +97,7 @@ test('viewResolutions colapsa 0 sanciones en <details> y lo deja abierto si hay 
     ui.viewResolutions(elClean);
     const cleanHtml = elClean.children[0]?.innerHTML || '';
     assert.equal(cleanHtml.includes('<details id="crisis-resolutions-panel"'), true, 'Con 0 sanciones debe colapsar en <details>');
-    assert.equal(cleanHtml.includes('Expediente Disciplinario Limpio (0 sanciones)'), true);
+    assert.equal(cleanHtml.includes('Sin sanciones (0 multas)'), true);
 
     co.sanctions.push({ id: 'SANC-1', agency: 'AESA', article: 'Art. 1', reason: 'Retraso', amount: -100, date: '11/12/2026' });
     const elWithSanc = ctx.document.createElement('div');

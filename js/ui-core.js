@@ -87,12 +87,11 @@ const ui = {
         this.render();
     },
 
-    selectCoordTab(tabId) {
+    selectCoordTab(tabId, opts = null) {
         this.coordMobileDrawerOpen = false;
-        this.adminTab = tabId || 'home';
-        this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'inbox'].includes(this.adminTab) ? 'aula' : 'coord';
-        this.current = 'admin';
-        this.render();
+        const nextTab = tabId || 'home';
+        const nextMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'inbox'].includes(nextTab) ? 'aula' : 'coord';
+        this.navigateAdmin(nextTab, { mode: nextMode, ...(opts && typeof opts === 'object' ? opts : {}) });
     },
 
     isDocsEditorUrl(url) {
@@ -769,7 +768,7 @@ const ui = {
         const deptLabel = String(co.auxRoleDept).replace(/_/g, ' ');
         const openAuxVotes = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR'])).length;
         const voteBtnHtml = openAuxVotes > 0
-            ? `<button type="button" onclick="ui.navigate('resolutions')" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-mars-yellow text-black hover:bg-white text-xs font-black uppercase transition-colors whitespace-nowrap">🗳️ Voto pendiente (${openAuxVotes}) ➔</button>`
+            ? `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-mars-yellow text-black hover:bg-white text-xs font-black uppercase transition-colors whitespace-nowrap">🗳️ Voto pendiente (${openAuxVotes}) ➔</button>`
             : '';
         return `<div class="mb-3 bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans flex flex-wrap items-center justify-between gap-2"><span>🤝 Apoyando a <strong>${this.escapeHTML(deptLabel)}</strong> · Mismos permisos + tu voto propio en Asamblea.</span>${voteBtnHtml}</div>`;
     },
@@ -801,15 +800,14 @@ const ui = {
                 <div class="space-y-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded bg-mars-pink text-white">PRIMERA COMPRA OBLIGATORIA</span>
-                        <span class="text-xs font-orbitron font-bold text-white uppercase">🛒 Selecciona los materiales en SUPER-MARSKET</span>
+                        <span class="text-xs font-orbitron font-bold text-white uppercase">🛒 Elige las piezas y pulsa Carrito</span>
                     </div>
-                    <p class="text-xs text-slate-200 leading-relaxed">Para construir tu cohete y desbloquear la <strong>Licencia de Lanzamiento AESA</strong>, primero debes hacer vuestro primer pedido de materiales y que lo apruebe Finanzas y lo compre Operaciones.</p>
+                    <p class="text-xs text-slate-200 leading-relaxed">No se gasta ningún €v todavía: Finanzas aprueba primero y Operaciones registra la compra (requisito para el permiso AESA).</p>
                 </div>
                 ${activeSub !== 'market' ? `
-                <button type="button" onclick="ui.setEngineeringSubTab('market')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-orbitron font-black text-xs uppercase rounded shrink-0 transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)]">
-                    🛒 Ir al SUPER-MARSKET ahora ➔
-                </button>` : `
-                <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase shrink-0">👇 Añade piezas al carrito abajo</span>`}
+                <button type="button" onclick="ui.setEngineeringSubTab('market')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-orbitron font-black text-xs uppercase rounded shrink-0 transition-all">
+                    🛒 Ir a la Tienda ➔
+                </button>` : ''}
             `;
             vp.appendChild(firstBuyBanner);
         }
@@ -818,7 +816,7 @@ const ui = {
         const isPhase1Eng = curEngPhase === 'I';
         const subTabs = [
             { id: 'market', labelMobile: '1. 🛒 Tienda', labelDesktop: '1. 🛒 SUPER-MARSKET', badgeId: 'badge-market' },
-            { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller (Piezas)', badgeId: 'badge-workshop' },
+            { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller y Hoja', badgeId: 'badge-workshop' },
             { id: 'tech', labelMobile: isPhase1Eng ? '3. 🧪 Vuelos (F2)' : '3. 🧪 Vuelos', labelDesktop: isPhase1Eng ? '3. 🧪 Banco de Vuelos (Próximo · Fase II)' : '3. 🧪 Banco de Vuelos', badgeId: null }
         ];
 
@@ -947,14 +945,100 @@ const ui = {
         }
     },
 
+    scrollToAnchor(anchorId, opts = {}) {
+        if (typeof document === 'undefined' || !anchorId) return false;
+        const cleanId = String(anchorId).trim();
+        if (!cleanId) return false;
+        const el = document.getElementById(cleanId);
+        if (!el) return false;
+        return this.scrollToElement(el, opts);
+    },
+
+    scrollToElement(targetEl, opts = {}) {
+        if (!targetEl) return false;
+        const highlight = opts.highlight !== false;
+        const behavior = opts.behavior || 'smooth';
+
+        if (String(targetEl.tagName || '').toUpperCase() === 'DETAILS') {
+            targetEl.open = true;
+        }
+        let parent = targetEl.parentElement || null;
+        while (parent) {
+            if (String(parent.tagName || '').toUpperCase() === 'DETAILS') {
+                parent.open = true;
+            }
+            parent = parent.parentElement || null;
+        }
+
+        if (typeof targetEl.getBoundingClientRect === 'function' && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+            let hudH = 0;
+            try {
+                if (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement) {
+                    hudH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-h')) || 0;
+                }
+            } catch (e) {}
+            if (!hudH && typeof document !== 'undefined') {
+                const hudEl = document.getElementById('hud-header');
+                if (hudEl && typeof hudEl.getBoundingClientRect === 'function') {
+                    hudH = Number(hudEl.getBoundingClientRect().height) || 0;
+                }
+            }
+            const rect = targetEl.getBoundingClientRect();
+            const top = Math.max(0, Math.round((window.scrollY || 0) + rect.top - hudH - 12));
+            try {
+                window.scrollTo({ top, behavior });
+            } catch (e) {
+                try { window.scrollTo(0, top); } catch (_e) {}
+            }
+        } else if (typeof targetEl.scrollIntoView === 'function') {
+            targetEl.scrollIntoView({ behavior, block: 'start' });
+        }
+
+        if (highlight && targetEl.classList && typeof targetEl.classList.add === 'function') {
+            if (targetEl._anchorHighlightTimer) {
+                clearTimeout(targetEl._anchorHighlightTimer);
+                targetEl._anchorHighlightTimer = null;
+            }
+            const hlClasses = ['ring-2', 'ring-mars-cyan'];
+            const prevAdded = Array.isArray(targetEl._anchorAddedClasses) ? targetEl._anchorAddedClasses : [];
+            const added = prevAdded.slice();
+            for (const c of hlClasses) {
+                const alreadyThere = typeof targetEl.classList.contains === 'function' ? targetEl.classList.contains(c) : false;
+                if (!alreadyThere && !added.includes(c)) {
+                    added.push(c);
+                }
+                targetEl.classList.add(c);
+            }
+            targetEl._anchorAddedClasses = added;
+            targetEl._anchorHighlightTimer = setTimeout(() => {
+                if (targetEl.classList && typeof targetEl.classList.remove === 'function') {
+                    const toRemove = Array.isArray(targetEl._anchorAddedClasses) ? targetEl._anchorAddedClasses : [];
+                    toRemove.forEach(c => targetEl.classList.remove(c));
+                }
+                targetEl._anchorAddedClasses = [];
+                targetEl._anchorHighlightTimer = null;
+            }, 1600);
+        }
+
+        return true;
+    },
+
     navigate(view, opts = null) {
         const prevView = this.current;
         const prevSub = this.engineeringSubTab || '';
         const prevOpsSub = this.opsSubTab || '';
         const prevMktSub = this.mktSubTab || '';
         const prevCtrSub = this.contractsSubTab || '';
+        const prevResSub = this.resolutionsSubTab || '';
+        const prevFinSub = this.financeSubTab || '';
         const prevDelivSec = this.roleDeliverablesSection || 'deliverables';
+        const pendingAnchor = (opts && typeof opts.anchorId === 'string' && opts.anchorId.trim()) ? opts.anchorId.trim() : null;
+        this._pendingAnchorId = pendingAnchor;
         const markScrollReset = (nextView, nextSubChanged = false) => {
+            if (pendingAnchor) {
+                this._resetScrollOnNextRender = false;
+                return;
+            }
             if (prevView !== nextView || nextSubChanged) {
                 this._resetScrollOnNextRender = true;
             }
@@ -967,6 +1051,7 @@ const ui = {
             this.activeFullArticleReader = null;
         }
         if (state.user?.isVip) {
+            this._pendingAnchorId = null;
             markScrollReset('news');
             this.current = 'news';
             this.currentSubView = null;
@@ -1048,6 +1133,20 @@ const ui = {
                 this.contractsSubTab = 'contracts';
             }
         }
+        if (view === 'resolutions') {
+            if (opts && ['decisiones', 'gestiones', 'normas'].includes(opts.subTab)) {
+                this.resolutionsSubTab = opts.subTab;
+            } else if (this.current !== 'resolutions') {
+                this.resolutionsSubTab = 'decisiones';
+            }
+        }
+        if (view === 'finance') {
+            if (opts && ['approve', 'ledger'].includes(opts.subTab)) {
+                this.financeSubTab = opts.subTab;
+            } else if (this.current !== 'finance') {
+                this.financeSubTab = null;
+            }
+        }
         if (view === 'role_deliverables') {
             if (opts && opts.section) {
                 this.roleDeliverablesSection = opts.section;
@@ -1058,9 +1157,38 @@ const ui = {
         markScrollReset(
             view,
             (view === 'contracts' && prevCtrSub !== this.contractsSubTab)
+            || (view === 'resolutions' && prevResSub !== this.resolutionsSubTab)
+            || (view === 'finance' && prevFinSub !== this.financeSubTab)
             || (view === 'role_deliverables' && prevDelivSec !== this.roleDeliverablesSection)
         );
         this.current = view;
+        this.currentSubView = null;
+        this.render();
+    },
+
+    navigateAdmin(tab, opts = null) {
+        const prevView = this.current;
+        const prevMode = this.adminMode;
+        const prevTab = this.adminTab;
+        if (opts && (opts.mode === 'aula' || opts.mode === 'coord')) {
+            this.adminMode = opts.mode;
+        }
+        if (tab) {
+            this.adminTab = tab;
+        }
+        if (opts && typeof opts.dashFilter === 'string' && opts.dashFilter.trim()) {
+            this.dashFilter = opts.dashFilter.trim();
+        }
+        this.teacherMoreMenuOpen = false;
+        this.teacherEvalMoreMenuOpen = false;
+        const pendingAnchor = (opts && typeof opts.anchorId === 'string' && opts.anchorId.trim()) ? opts.anchorId.trim() : null;
+        this._pendingAnchorId = pendingAnchor;
+        if (pendingAnchor) {
+            this._resetScrollOnNextRender = false;
+        } else if (prevView !== 'admin' || prevMode !== this.adminMode || prevTab !== this.adminTab) {
+            this._resetScrollOnNextRender = true;
+        }
+        this.current = 'admin';
         this.currentSubView = null;
         this.render();
     },
@@ -2352,7 +2480,7 @@ const ui = {
                 explicit.section = explicit.section || (explicit.subTab === 'eval' ? 'grades' : 'deliverables');
             }
             if (explicit.view === 'brand' && role === 'CEO') {
-                return { ...explicit, view: 'resolutions', anchorId: 'ceo-slogan-approval-panel' };
+                return { ...explicit, view: 'resolutions', subTab: 'gestiones', anchorId: 'ceo-slogan-approval-panel' };
             }
             if (explicit.view === 'brand' && explicit.subTab === 'slogan') {
                 explicit.anchorId = explicit.anchorId || 'brand-slogan-section';
@@ -2383,7 +2511,7 @@ const ui = {
         // Licencia de Lanzamiento AESA (Trámite común visible para toda la empresa)
         if (msg.includes('licencia') || msg.includes('aesa')) {
             if (isAdmin) return { view: 'coordination' };
-            return { view: 'resolutions', anchorId: 'aesa-license-tramite-panel' };
+            return { view: 'resolutions', subTab: 'gestiones', anchorId: 'aesa-license-tramite-panel' };
         }
 
         // Material I+D Especial fuera de catálogo
@@ -2403,14 +2531,14 @@ const ui = {
 
         // Sanciones y Crisis (sin 'expediente' para no colisionar con Slogan/Identidad)
         if (msg.includes('sanción') || msg.includes('disciplin') || msg.includes('crisis')) {
-            return { view: 'resolutions', anchorId: 'crisis-resolutions-panel' };
+            return { view: 'resolutions', subTab: 'normas', anchorId: 'crisis-resolutions-panel' };
         }
 
         // Slogan e Identidad
         if (msg.includes('slogan') || msg.includes('eslogan') || msg.includes('logotipo') || msg.includes('identidad corporativa')) {
             if (role === 'MARKETING') return { view: 'brand', anchorId: 'brand-slogan-section' };
             if (role === 'CEO') return { view: 'dashboard' };
-            return { view: 'resolutions', anchorId: 'ceo-slogan-approval-panel' };
+            return { view: 'resolutions', subTab: 'gestiones', anchorId: 'ceo-slogan-approval-panel' };
         }
 
         // Patrocinios y Contratos Comerciales
@@ -2420,7 +2548,7 @@ const ui = {
 
         // Ledger / Libro Mayor
         if (msg.includes('ledger') || msg.includes('libro mayor')) {
-            if (role === 'FINANZAS') return { view: 'finance' };
+            if (role === 'FINANZAS') return { view: 'finance', subTab: 'ledger' };
             if (role === 'CEO') return { view: 'orders' };
             return { view: 'orders', filter: 'COMPLETADAS', dept: 'TECNICO' };
         }
@@ -2428,14 +2556,14 @@ const ui = {
         // Marketing y Campañas
         if (msg.includes('campaña') || msg.includes('publicit') || msg.includes('marketing') || msg.includes('acción') || msg.includes('paquete')) {
             if (role === 'MARKETING') return { view: 'campaigns', anchorId: 'mkt-campaigns-section' };
-            if (role === 'FINANZAS') return { view: 'finance' };
+            if (role === 'FINANZAS') return { view: 'finance', subTab: 'ledger' };
             if (role === 'CEO') return { view: 'dashboard' };
             return { view: 'orders', filter: 'EN_PROCESO', dept: 'MARKETING' };
         }
 
         // B2B y Aduanas
         if (msg.includes('b2b') || msg.includes('aduana')) {
-            if (role === 'FINANZAS') return { view: 'finance' };
+            if (role === 'FINANZAS') return { view: 'finance', subTab: 'ledger' };
             if (role === 'OPERACIONES_IA') return { view: 'cart', anchorId: 'ops-orders-tracking-panel' };
             if (role === 'TECNICO') {
                 if (msg.includes('devuelto la propuesta') || msg.includes('retirado del mercado') || msg.includes('propuesta b2b')) {
@@ -2551,8 +2679,10 @@ const ui = {
 
         if (target.subTab) {
             if (target.view === 'dossier' && typeof this.showDossierTab === 'function' && state.user?.admin) {
+                if (target.anchorId) this._pendingAnchorId = target.anchorId;
                 this.showDossierTab(target.subTab);
             } else if (target.view === 'company' && typeof this.setCompanySubTab === 'function') {
+                if (target.anchorId) this._pendingAnchorId = target.anchorId;
                 this.setCompanySubTab(target.subTab);
             }
         }
@@ -2563,18 +2693,9 @@ const ui = {
             }, 300);
         }
 
-        setTimeout(() => {
-            if (target.anchorId) {
-                const el = document.getElementById(target.anchorId);
-                if (el) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    el.classList.add('ring-mars-cyan');
-                    setTimeout(() => el.classList.remove('ring-mars-cyan'), 2500);
-                    return;
-                }
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }, 100);
+        if (!target.view && target.anchorId) {
+            this.scrollToAnchor(target.anchorId, { highlight: true, behavior: 'smooth' });
+        }
     },
 
     formatLedgerDeptLabel(dept) {
@@ -2699,10 +2820,10 @@ const ui = {
 
                     <!-- Botones de Navegación Rápida Docente -->
                     <div class="pt-1 flex flex-wrap gap-2">
-                        <button type="button" onclick="ui.adminMode='aula'; ui.adminTab='eval'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Rúbricas y Entregas</button>
-                        ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<button type="button" onclick="ui.adminMode='aula'; ui.adminTab='dash'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>` : ''}
-                        <button type="button" onclick="ui.adminMode='aula'; ui.adminTab='contracts'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-slate-800 border border-slate-600 text-white px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-slate-700 transition-all">Ir a Contratos &amp; Misiones</button>
-                        ${isCoord ? `<button type="button" onclick="ui.adminMode='coord'; ui.adminTab='startups'; ui.navigate('admin'); ui.closeModal();" class="text-xs bg-amber-400 text-black px-3.5 py-2 font-black font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all">🔑 Llavero de Startups (TIC)</button>` : ''}
+                        <button type="button" onclick="ui.closeModal(); ui.navigateAdmin('eval', { mode: 'aula' });" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Rúbricas y Entregas</button>
+                        ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('dash', { mode: 'aula', dashFilter: 'PENDING' });" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>` : ''}
+                        <button type="button" onclick="ui.closeModal(); ui.navigateAdmin('contracts', { mode: 'aula' });" class="text-xs bg-slate-800 border border-slate-600 text-white px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-slate-700 transition-all">Ir a Contratos &amp; Misiones</button>
+                        ${isCoord ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('startups', { mode: 'coord' });" class="text-xs bg-amber-400 text-black px-3.5 py-2 font-black font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all">🔑 Llavero de Startups (TIC)</button>` : ''}
                     </div>
                 </div>
 
@@ -3238,10 +3359,10 @@ const ui = {
                 </div>
 
                 <div class="pt-1 flex flex-col sm:flex-row gap-2">
-                    <button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='eval'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-mars-cyan text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
+                    <button type="button" onclick="ui.closeOnboarding(); ui.navigateAdmin('eval', { mode: 'aula' });" class="min-h-[44px] flex-1 bg-mars-cyan text-black font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-white transition-all text-center">
                         [ 📝 EVALUAR Y RÚBRICAS ]
                     </button>
-                    ${canSeeAduanaOnb ? `<button type="button" onclick="ui.closeOnboarding(); ui.adminMode='aula'; ui.adminTab='dash'; ui.navigate('admin');" class="min-h-[44px] flex-1 bg-slate-900 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-mars-yellow hover:text-black transition-all text-center">
+                    ${canSeeAduanaOnb ? `<button type="button" onclick="ui.closeOnboarding(); ui.navigateAdmin('dash', { mode: 'aula', dashFilter: 'PENDING' });" class="min-h-[44px] flex-1 bg-slate-900 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3 tracking-wider hover:bg-mars-yellow hover:text-black transition-all text-center">
                         [ 🛃 ADUANA &amp; TRÁMITES ]
                     </button>` : ''}
                     <button type="button" onclick="ui.closeOnboarding(); ui.showGuide('DOCENTE');" class="min-h-[44px] flex-1 bg-slate-800 border border-slate-600 text-white font-bold uppercase text-xs py-2 px-3 tracking-wider hover:bg-slate-700 transition-all text-center">
@@ -4171,6 +4292,8 @@ const ui = {
         let directScope = 'MY_ROLE';
         let tip = '';
         let directMarketTab = null;
+        let directWorkshopTab = null;
+        let directSubTab = null;
         let directAnchorId = null;
 
         if (effectiveRole === 'CEO') {
@@ -4217,6 +4340,8 @@ const ui = {
                 missionLabel = 'Permiso de Vuelo (AESA) desbloqueado';
                 missionValue = '🚀 Solicita el Permiso de Vuelo (AESA)';
                 directActionView = 'resolutions';
+                directSubTab = 'gestiones';
+                directAnchorId = 'aesa-license-tramite-panel';
                 directActionLabel = '⚡ Tramitar AESA ➔';
                 tip = 'Asegura con Finanzas que tenéis > 50 €v de saldo libre antes de tramitar la tasa.';
             } else if (typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !co?.contracts?.[curPhaseKey]) {
@@ -4224,6 +4349,7 @@ const ui = {
                 missionLabel = `Contrato Fase ${curPhaseKey}`;
                 missionValue = `✍️ Ventana abierta: firma el Contrato Comercial de Fase ${curPhaseKey}`;
                 directActionView = 'contracts';
+                directSubTab = 'contracts';
                 directActionLabel = '⚡ Elegir Contrato ➔';
                 tip = 'Consensúa con Finanzas y Técnico qué objetivo podéis cumplir antes del cierre.';
             } else if (nextPending && nextPending.role === 'CEO') {
@@ -4236,6 +4362,8 @@ const ui = {
                 missionLabel = 'Asamblea de Socios';
                 missionValue = '🗳️ Tienes una moción abierta pendiente de tu voto en Trámites';
                 directActionView = 'resolutions';
+                directSubTab = 'decisiones';
+                directAnchorId = 'resolutions-motions-panel';
                 directActionLabel = '⚡ Ir a Votar ➔';
                 tip = 'Avisa a los socios que aún no hayan votado para cerrar la moción.';
             } else {
@@ -4259,6 +4387,8 @@ const ui = {
                 missionLabel = 'Votación abierta (Auxiliar)';
                 missionValue = `⚖️ Tienes ${openAuxMotions.length} moción(es) pendiente(s) de tu voto en Asamblea`;
                 directActionView = 'resolutions';
+                directSubTab = 'decisiones';
+                directAnchorId = 'resolutions-motions-panel';
                 directActionLabel = '⚡ Ir a Votar ➔';
             } else {
                 dlBadge = null;
@@ -4290,6 +4420,8 @@ const ui = {
                 missionLabel = 'Hoja de Taller devuelta';
                 missionValue = '🔧 Corrige la Hoja de Taller en Taller';
                 directActionView = 'tech_workshop';
+                directWorkshopTab = 'hoja';
+                directAnchorId = 'tech-hoja-taller-panel';
                 directActionLabel = '⚡ Ir a Taller ➔';
                 tip = 'Revisa el motivo de devolución, actualiza el montaje y reenvíala a Operaciones.';
             } else if (returnedSpecial) {
@@ -4333,6 +4465,10 @@ const ui = {
                             ? '⏳ Turno de Operaciones en Taller · Revisa la lista de piezas (BOM) o Banco de Vuelos'
                             : '⏳ Turno del CEO en entregable I+D · Adelanta pruebas');
                     directActionView = (waitingFinOrders || waitingOpsOrders) ? 'orders' : 'tech_workshop';
+                    if (!waitingFinOrders && !waitingOpsOrders && waitingOpsHoja) {
+                        directWorkshopTab = 'hoja';
+                        directAnchorId = 'tech-hoja-taller-panel';
+                    }
                     directActionLabel = '⚡ Ver Estado ➔';
                     tip = waitingFinOrders
                         ? 'Avisa a Finanzas para que apruebe tu pedido pendiente.'
@@ -4354,6 +4490,7 @@ const ui = {
                     missionLabel = 'Hoja de Taller prioritaria (< 7 días)';
                     missionValue = '⏰ Verifica el montaje en Taller';
                     directActionView = 'cart';
+                    directAnchorId = 'ops-hoja-taller-panel';
                     directActionLabel = '⚡ Revisar Hoja ➔';
                 } else {
                     missionLabel = 'Entregable prioritario (< 7 días)';
@@ -4367,6 +4504,7 @@ const ui = {
                 missionLabel = 'Hoja de Taller en tu turno';
                 missionValue = '🔧 Verifica el montaje en Taller';
                 directActionView = 'cart';
+                directAnchorId = 'ops-hoja-taller-panel';
                 directActionLabel = '⚡ Revisar Hoja ➔';
                 tip = 'Confirma el montaje si todo encaja o devuélvela a Técnico con el motivo concreto.';
             } else if (approvedOrders > 0) {
@@ -4374,6 +4512,7 @@ const ui = {
                 missionLabel = `Pedidos aprobados (${approvedOrders})`;
                 missionValue = `📦 Recepciona ${approvedOrders} pedido(s) en Taller`;
                 directActionView = 'cart';
+                directAnchorId = 'ops-orders-tracking-panel';
                 directActionLabel = `⚡ Recepcionar (${approvedOrders}) ➔`;
                 tip = 'Introduce el coste estimado en tienda (> 0,00 €, aunque el material sea casero o reciclado) al recepcionar.';
             } else if (pendingAi > 0) {
@@ -4381,6 +4520,7 @@ const ui = {
                 missionLabel = `Prompts IA por auditar (${pendingAi})`;
                 missionValue = `🤖 Audita ${pendingAi} ficha(s) de uso de IA`;
                 directActionView = 'ailog';
+                directAnchorId = 'ailog-section';
                 directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
                 tip = 'Revisa que la bitácora Drive del compañero tenga acceso de lectura antes de validarla.';
             } else if (nextOpsDeliverable) {
@@ -4397,6 +4537,7 @@ const ui = {
                     missionLabel = 'Esperando visado';
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoDoc.shortName || waitingCeoDoc.name)}`;
                     directActionView = 'ailog';
+                    directAnchorId = 'ailog-section';
                     directActionLabel = '⚡ Adelantar IA ➔';
                     tip = 'Avisa al CEO para que revise tu entregable (se auto-eleva si faltan < 24 h tras 3 h de margen).';
                 } else if (waitingOrders || waitingTechHoja) {
@@ -4404,6 +4545,7 @@ const ui = {
                     missionLabel = 'Esperando al equipo';
                     missionValue = '⏳ Turno de Técnico/Finanzas · Puedes adelantar auditoría IA o Matemáticas';
                     directActionView = 'ailog';
+                    directAnchorId = 'ailog-section';
                     directActionLabel = '⚡ Ir a Bitácora IA ➔';
                     tip = 'Avisa a Finanzas (si hay orden pendiente) o a Técnico (si está preparando la Hoja de Taller).';
                 }
@@ -4425,12 +4567,14 @@ const ui = {
                     missionLabel = 'Números Rojos · Recuperar caja';
                     missionValue = `💰 Aprueba la venta de 2.ª mano (B2B) pendiente para recuperar liquidez`;
                     directActionView = 'finance';
+                    directSubTab = 'approve';
                     directAnchorId = 'finance-pending-inbox';
                     directActionLabel = '⚡ Ver Finanzas ➔';
                 } else {
                     missionLabel = 'Números Rojos (≤ 0 €v)';
                     missionValue = '🚨 Saldo en ≤ 0 €v: recupera liquidez antes de autorizar gastos';
                     directActionView = 'contracts';
+                    directSubTab = 'contracts';
                     directActionLabel = '🤝 Contratos y Patrocinios ➔';
                 }
             } else if (totalFin > 0) {
@@ -4438,6 +4582,7 @@ const ui = {
                 missionLabel = `Autorizaciones pendientes (${totalFin})`;
                 missionValue = `💰 ${totalFin} solicitud(es) esperando tu visto bueno financiero`;
                 directActionView = 'finance';
+                directSubTab = 'approve';
                 directAnchorId = 'finance-pending-inbox';
                 directActionLabel = `⚡ Autorizar en Finanzas (${totalFin}) ➔`;
                 tip = 'Fíjate en la previsualización del saldo libre para no dejar la empresa en ≤ 0 €v.';
@@ -4477,6 +4622,7 @@ const ui = {
                 missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Logo devueltos');
                 missionValue = 'Corrige el Eslogan o Logo y vuelve a enviarlo.';
                 directActionView = 'brand';
+                directAnchorId = 'brand-slogan-section';
                 directActionLabel = '⚡ Subsanar Marca ➔';
                 tip = 'Revisa el motivo de devolución en Marca y vuelve a enviarlo al CEO.';
             } else if (rejectedAction || rejectedPack) {
@@ -4484,6 +4630,7 @@ const ui = {
                 missionLabel = 'Campaña por subsanar';
                 missionValue = rejectedAction ? 'El CEO ha devuelto una creatividad de Marketing.' : 'Finanzas ha denegado un paquete de campaña.';
                 directActionView = 'campaigns';
+                directAnchorId = 'mkt-campaigns-section';
                 directActionLabel = '⚡ Revisar Campañas ➔';
                 tip = rejectedAction ? 'Corrige la creatividad y reenvíala al CEO.' : 'Habla con Finanzas para ajustar el presupuesto del pack.';
             } else if (activeIncomplete) {
@@ -4492,12 +4639,14 @@ const ui = {
                 missionLabel = 'Pack activo con acciones';
                 missionValue = `📢 Publica la acción #${nextIdx}/${activeIncomplete.totalActions} de tu campaña`;
                 directActionView = 'campaigns';
+                directAnchorId = 'mkt-campaigns-section';
                 directActionLabel = '⚡ Publicar Acción ➔';
             } else if (isMissingBrand) {
                 dlBadge = null;
                 missionLabel = 'Identidad de Marca';
                 missionValue = '🎨 Envía el Eslogan y Logo al CEO';
                 directActionView = 'brand';
+                directAnchorId = 'brand-slogan-section';
                 directActionLabel = '⚡ Ir a Marketing ➔';
                 tip = 'Tener el Logo y Eslogan aprobados activa vuestra identidad oficial en la Carta y en «Órbita.».';
             } else if (nextPending) {
@@ -4522,6 +4671,7 @@ const ui = {
                                     ? '⏳ Turno de Coordinación Docente en Eslogan y Logo · Prepara tu próxima campaña'
                                     : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña')));
                     directActionView = 'campaigns';
+                    directAnchorId = 'mkt-campaigns-section';
                     directActionLabel = '⚡ Ir a Campañas ➔';
                     tip = waitingPack
                         ? 'Avisa a Finanzas para que autorice el coste del Pack de Marketing.'
@@ -4539,6 +4689,8 @@ const ui = {
                 missionLabel = 'Voto propio (6.º socio)';
                 missionValue = `⚖️ Tienes ${openAuxVotes.length} moción(es) abierta(s) pendiente(s) de tu voto`;
                 directActionView = 'resolutions';
+                directSubTab = 'decisiones';
+                directAnchorId = 'resolutions-motions-panel';
                 directActionLabel = '⚡ Ir a Votar ➔';
             }
         }
@@ -4559,6 +4711,8 @@ const ui = {
             directScope,
             tip,
             marketTab: typeof directMarketTab !== 'undefined' ? directMarketTab : null,
+            workshopTab: typeof directWorkshopTab !== 'undefined' ? directWorkshopTab : null,
+            subTab: typeof directSubTab !== 'undefined' ? directSubTab : null,
             anchorId: typeof directAnchorId !== 'undefined' ? directAnchorId : null
         };
     },
@@ -4570,14 +4724,14 @@ const ui = {
             return;
         }
         if (view === 'tech_workshop' && anchorId === 'tech-hoja-taller-panel' && typeof this.setWorkshopTab === 'function') {
+            this._pendingAnchorId = anchorId;
             this.setWorkshopTab('hoja');
+            return;
         }
         const targetEl = (anchorId ? document.getElementById(anchorId) : null)
             || document.querySelector('#viewport .terminal-border, #viewport h2, #viewport h3');
-        if (targetEl && typeof targetEl.scrollIntoView === 'function') {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            targetEl.classList.add('ring-2', 'ring-mars-cyan');
-            setTimeout(() => targetEl.classList.remove('ring-2', 'ring-mars-cyan'), 1600);
+        if (targetEl) {
+            this.scrollToElement(targetEl, { highlight: true, behavior: 'smooth' });
         }
     },
 
@@ -4586,17 +4740,21 @@ const ui = {
         const step = this.getStudentNextStep(co);
         const alreadyThere = (this.current === step.directActionView
                 && (!step.marketTab || this.marketTab === step.marketTab)
+                && (!step.workshopTab || this.workshopTab === step.workshopTab)
+                && (!step.subTab || (step.directActionView === 'resolutions' ? (this.resolutionsSubTab || 'decisiones') === step.subTab : (step.directActionView === 'contracts' ? (this.contractsSubTab || 'contracts') === step.subTab : (step.directActionView === 'finance' ? (this.financeSubTab || 'approve') === step.subTab : true))))
                 && (step.directActionView !== 'contracts' || this.contractsSubTab !== 'league')
                 && (step.directActionView !== 'role_deliverables' || (this.roleDeliverablesSection || 'deliverables') === 'deliverables'))
-            || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab))
+            || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab) && (!step.workshopTab || this.workshopTab === step.workshopTab))
             || (this.current === 'cart' && this.isOpsHubRole(co) && (this.opsSubTab || 'cart') === step.directActionView)
             || (this.current === 'brand' && this.isMarketingHubRole(co) && (this.mktSubTab || 'brand') === step.directActionView);
         const navOptsParts = [];
         if (step.marketTab) navOptsParts.push(`marketTab: '${this.escapeJsArg(step.marketTab)}'`);
-        if (step.directActionView === 'contracts') navOptsParts.push(`subTab: 'contracts'`);
+        if (step.workshopTab) navOptsParts.push(`workshopTab: '${this.escapeJsArg(step.workshopTab)}'`);
+        if (step.subTab) navOptsParts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
+        else if (step.directActionView === 'contracts') navOptsParts.push(`subTab: 'contracts'`);
         if (step.directActionView === 'role_deliverables') navOptsParts.push(`section: 'deliverables'`);
+        if (step.anchorId) navOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
         const navOptsArg = navOptsParts.length > 0 ? `, { ${navOptsParts.join(', ')} }` : '';
-        const anchorScrollJs = step.anchorId ? ` setTimeout(() => document.getElementById('${this.escapeJsArg(step.anchorId)}')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);` : '';
         const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         if (alreadyThere) {
             return `
@@ -4619,7 +4777,7 @@ const ui = {
                 </div>
                 ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
             </div>
-            <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});${anchorScrollJs}" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>
+            <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>
         </div>`;
     },
 
@@ -5755,10 +5913,22 @@ const ui = {
         }
         const resetScrollNow = Boolean(this._resetScrollOnNextRender);
         this._resetScrollOnNextRender = false;
+        const pendingAnchorNow = this._pendingAnchorId || null;
+        this._pendingAnchorId = null;
         if (typeof window !== 'undefined') {
             requestAnimationFrame(() => {
                 if (prevHeight > 0) {
                     vp.style.minHeight = '';
+                }
+                if (pendingAnchorNow) {
+                    const landed = this.scrollToAnchor(pendingAnchorNow, { highlight: true, behavior: 'smooth' });
+                    if (landed) return;
+                    try {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                    } catch (e) {
+                        try { window.scrollTo(0, 0); } catch (_e) {}
+                    }
+                    return;
                 }
                 if (resetScrollNow) {
                     try {
@@ -5898,21 +6068,14 @@ const ui = {
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-cyan text-mars-cyan">FASE ${this.escapeHTML(currPhase)}</span>
                             <span class="text-xs font-black uppercase px-2 py-0.5 border ${sBadge}">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
                         </div>
-                        ${isDelivered 
-                            ? `<span class="text-xs font-black uppercase text-mars-green bg-mars-green/10 border border-mars-green/50 px-2 py-0.5">✓ ENTREGADO</span>`
-                            : `<span class="text-xs font-bold uppercase text-slate-300 bg-black border border-slate-700 px-2 py-0.5">PENDIENTE</span>`}
+                        <span class="text-[11px] font-black uppercase px-2 py-0.5 rounded ${st.class}">${this.escapeHTML(st.text)}</span>
                     </div>
                     <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug mb-1.5 break-words">${this.escapeHTML(d.name)}</h4>
                     <span class="text-xs text-slate-300 block mb-2.5 uppercase font-mono">Resp: ${this.escapeHTML(d.role.replace('_',' '))}</span>
                 </div>
-                <div>
-                    <div class="flex justify-between items-center text-xs font-mono text-white mb-2 pt-2 border-t border-slate-800 gap-2">
-                        <span class="text-slate-300 text-xs uppercase">Límite:</span>
-                        <span class="font-bold tracking-tight">${this.escapeHTML(displayDate)}</span>
-                    </div>
-                    <div class="w-full text-center py-1.5 text-xs font-black uppercase tracking-wider ${st.class}">
-                        ${this.escapeHTML(st.text)}
-                    </div>
+                <div class="flex justify-between items-center text-xs font-mono text-white pt-2 border-t border-slate-800 gap-2">
+                    <span class="text-slate-300 text-xs uppercase">Límite:</span>
+                    <span class="font-bold tracking-tight">${this.escapeHTML(displayDate)}</span>
                 </div>
             </div>`;
         }).join('');
@@ -5920,20 +6083,20 @@ const ui = {
         const contextualBanner = showAll ? `
         <div class="mb-4 p-3 bg-mars-yellow/10 border-l-4 border-mars-yellow text-slate-200 text-xs font-mono flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <div>
-                <span class="text-mars-yellow font-bold uppercase tracking-wider">🌐 CATÁLOGO GLOBAL (5 FASES):</span>
-                <span class="text-slate-300"> Mostrando el histórico curricular íntegro del curso (${filteredDefs.length} entregables).</span>
+                <span class="text-mars-yellow font-bold uppercase tracking-wider">🌐 Todas las fases:</span>
+                <span class="text-slate-300"> Mostrando el curso completo (${filteredDefs.length} entregas).</span>
             </div>
             <button type="button" onclick="ui.toggleDossierShowAll()" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase tracking-wider transition-colors shrink-0">
-                🎯 ENFOCAR PRÓXIMOS 15 DÍAS
+                🎯 Próximos 15 días
             </button>
         </div>` : `
         <div class="mb-4 p-3 bg-mars-cyan/10 border-l-4 border-mars-cyan text-slate-200 text-xs font-mono flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <div>
-                <span class="text-mars-cyan font-bold uppercase tracking-wider">🎯 MODO ENFOQUE ACTIVO (PRÓXIMOS 15 DÍAS / PENDIENTES):</span>
-                <span class="text-slate-300"> Mostrando ${filteredDefs.length} entregables con fecha límite próxima o pendientes de completar.</span>
+                <span class="text-mars-cyan font-bold uppercase tracking-wider">🎯 Próximos 15 días y pendientes:</span>
+                <span class="text-slate-300"> Mostrando ${filteredDefs.length} entregas próximas o por completar.</span>
             </div>
             <button type="button" onclick="ui.toggleDossierShowAll()" class="min-h-[44px] px-3 py-1.5 bg-mars-yellow text-black hover:bg-white text-xs font-black uppercase tracking-wider transition-colors shrink-0">
-                🌐 VER LAS 5 FASES (${visibleDefs.length})
+                🌐 Ver todas (${visibleDefs.length})
             </button>
         </div>`;
 
@@ -5941,8 +6104,8 @@ const ui = {
         <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow mb-8">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 border-b border-mars-border pb-3">
                 <div>
-                    <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black">Cronograma Maestro Curricular</h3>
-                    <p class="text-xs text-slate-300 uppercase mt-1">Hoja de ruta estratégica de entregables curriculares y plazos de entrega.</p>
+                    <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black">📅 Calendario de Entregas</h3>
+                    <p class="text-xs text-slate-300 mt-1">Fechas límite y estado real de cada entregable.</p>
                 </div>
             </div>
 
@@ -5950,14 +6113,11 @@ const ui = {
             ${contextualBanner}
 
             <!-- Filtros por Materia -->
-            <div role="tablist" aria-label="Filtrar entregables por asignatura" class="flex flex-wrap gap-2 pb-2 mb-4">
+            <div role="tablist" aria-label="Filtrar entregables por asignatura" class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 pb-2 mb-4">
                 ${subjectNavButtons}
             </div>
 
-            <button type="button" aria-expanded="${!!this.cronogramaExpanded}" onclick="ui.toggleCronograma()" class="sm:hidden w-full min-h-[44px] mb-3 bg-slate-900 border border-mars-yellow/60 text-mars-yellow font-black uppercase text-xs py-2 px-3">
-                ${this.cronogramaExpanded ? '▲ PLEGAR PLAZOS' : `▼ DESPLEGAR ${filteredDefs.length} PLAZOS`}
-            </button>
-            <div class="${this.cronogramaExpanded ? 'grid' : 'hidden sm:grid'} grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 ${deadlineCardsHtml}
                 ${(activeSubj === 'ALL') ? `
                 <div class="terminal-border bg-slate-950 p-4 border border-mars-green/50 col-span-full flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mt-1">
