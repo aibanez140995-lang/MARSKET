@@ -77,12 +77,34 @@ test('CEO con visado SUBMITTED_TO_CEO mantiene prioridad sobre atraso de otro de
     assert.equal(res.directActionView, 'dashboard');
 });
 
-test('getBarColorMeta usa Opción C (50 Cian, 65 Oro, 78 Élite)', () => {
+test('getBarColorMeta usa Opción 2 Espejo + Láser Rubí-Rosa (50 Cian, 65 Oro, 78 Élite)', () => {
     const { gamification } = loadCtx('CEO');
-    assert.equal(gamification.getBarColorMeta(49).label, 'Acero');
-    assert.equal(gamification.getBarColorMeta(50).label, 'Cian');
-    assert.equal(gamification.getBarColorMeta(64).label, 'Cian');
-    assert.equal(gamification.getBarColorMeta(65).label, 'Oro');
-    assert.equal(gamification.getBarColorMeta(77).label, 'Oro');
-    assert.equal(gamification.getBarColorMeta(78).label, 'Élite');
+    const acero = gamification.getBarColorMeta(49);
+    const cian = gamification.getBarColorMeta(50);
+    const cianTop = gamification.getBarColorMeta(64);
+    const oro = gamification.getBarColorMeta(65);
+    const oroTop = gamification.getBarColorMeta(77);
+    const elite = gamification.getBarColorMeta(78);
+
+    assert.equal(acero.label, 'Acero');
+    assert.equal(acero.bg, '#94a3b8');
+    assert.equal(acero.cls, 'bg-slate-400');
+    assert.equal(acero.textCls, 'text-slate-300');
+
+    assert.equal(cian.label, 'Cian');
+    assert.equal(cian.color, '#00f0ff');
+    assert.equal(cian.cls, 'bg-mars-cyan');
+    assert.equal(cianTop.label, 'Cian');
+
+    assert.equal(oro.label, 'Oro');
+    assert.equal(oro.color, '#ffd700');
+    assert.equal(oro.cls, 'bg-amber-400');
+    assert.equal(oroTop.label, 'Oro');
+
+    assert.equal(elite.label, 'Élite');
+    assert.equal(elite.color, '#ff66a8');
+    assert.match(elite.bg, /#ff0055/);
+    assert.match(elite.bg, /#ff66a8/);
+    assert.equal(elite.cls, 'bg-mars-magenta');
+    assert.equal(elite.textCls, 'text-mars-pink-soft');
 });

@@ -165,10 +165,38 @@ const gamification = {
 
     getBarColorMeta(val) {
         const v = Number(val) || 0;
-        if (v >= 78) return { color: '#10b981', cls: 'bg-emerald-400', label: 'Élite' };
-        if (v >= 65) return { color: '#fbbf24', cls: 'bg-amber-400', label: 'Oro' };
-        if (v >= 50) return { color: '#00f0ff', cls: 'bg-mars-cyan', label: 'Cian' };
-        return { color: '#94a3b8', cls: 'bg-slate-400', label: 'Acero' };
+        if (v >= 78) return {
+            color: '#ff66a8',
+            bg: 'linear-gradient(90deg, #ff0055 0%, #ff66a8 100%)',
+            glow: '0 0 8px rgba(255, 0, 85, 0.7)',
+            cls: 'bg-mars-magenta',
+            textCls: 'text-mars-pink-soft',
+            label: 'Élite'
+        };
+        if (v >= 65) return {
+            color: '#ffd700',
+            bg: 'linear-gradient(90deg, #f59e0b 0%, #ffd700 100%)',
+            glow: '0 0 6px rgba(255, 215, 0, 0.35)',
+            cls: 'bg-amber-400',
+            textCls: 'text-amber-400',
+            label: 'Oro'
+        };
+        if (v >= 50) return {
+            color: '#00f0ff',
+            bg: '#00f0ff',
+            glow: '0 0 5px rgba(0, 240, 255, 0.35)',
+            cls: 'bg-mars-cyan',
+            textCls: 'text-mars-cyan',
+            label: 'Cian'
+        };
+        return {
+            color: '#cbd5e1',
+            bg: '#94a3b8',
+            glow: 'none',
+            cls: 'bg-slate-400',
+            textCls: 'text-slate-300',
+            label: 'Acero'
+        };
     },
 
     isCustomOrIdCatalogItem(item) {

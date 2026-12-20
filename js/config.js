@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.53) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.54) ---
 
-const APP_VERSION = "2.1.53";
+const APP_VERSION = "2.1.54";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.53
+// Changelog Oficial de Producción v2.1.54
 const APP_CHANGELOG = [
+    {
+      version: "2.1.54",
+      date: "2026-12-20",
+      title: "App instalada protegida contra pantalla blanca, nuevo color de barras y ajuste de Marketing",
+      highlights: [
+        { type: "APP INSTALADA", text: "Se ha corregido el fallo que podía dejar la aplicación instalada en blanco tras una actualización. Ahora la portada siempre pide la versión más reciente y se protege frente a recargas cortadas." },
+        { type: "CARTA OFICIAL", text: "Las barras de departamento adoptan el estilo espejo de los 4 marcos de la Carta Oficial (Acero, Cian, Oro y Rubí-Rosa neón con brillo suave para Élite ≥ 78), tanto en la Carta como en el desglose docente." },
+        { type: "EQUILIBRIO MARKETING", text: "La barra de Marketing se ajusta al ritmo de todo el curso (4 campañas/acciones valoradas, 4 publicaciones y 25 lecturas en Órbita., con 10% para logo y eslogan) para evitar alcanzar niveles altos ya en Fase I." }
+      ]
+    },
     {
       version: "2.1.53",
       date: "2026-12-20",

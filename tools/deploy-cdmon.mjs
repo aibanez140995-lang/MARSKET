@@ -113,11 +113,11 @@ const filesToUpload = [
     'js/ui-empresa-ops.js',
     'js/ui-empresa-tech.js',
 
-    // Entrypoints y Service Worker SIEMPRE AL FINAL
+    // Entrypoints y Service Worker SIEMPRE AL FINAL (sw.js al final del todo para no activar caché antes de subir index.html)
     'manifest.json',
-    'sw.js',
+    '.htaccess',
     'index.html',
-    '.htaccess'
+    'sw.js'
 ];
 
 console.log(`[DEPLOY] Iniciando despliegue hacia CDMON (${FTP_HOST})...`);

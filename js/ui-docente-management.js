@@ -2014,8 +2014,8 @@ Object.assign(ui, {
         const blocks = Array.isArray(bd.blocks) ? bd.blocks : [];
         const barsBd = (bd.barsBreakdown && typeof bd.barsBreakdown === 'object') ? bd.barsBreakdown : null;
         const barOrder = ['CEO', 'TEC', 'FIN', 'OPS', 'MKT'];
-        const barColorClass = (val) => val >= 78 ? 'text-emerald-400' : (val >= 65 ? 'text-amber-400' : (val >= 50 ? 'text-mars-cyan' : 'text-slate-400'));
-        const barBgClass = (val) => val >= 78 ? 'bg-emerald-400' : (val >= 65 ? 'bg-amber-400' : (val >= 50 ? 'bg-mars-cyan' : 'bg-slate-400'));
+        const barColorClass = (val) => val >= 78 ? 'text-mars-pink-soft' : (val >= 65 ? 'text-amber-400' : (val >= 50 ? 'text-mars-cyan' : 'text-slate-300'));
+        const barBgClass = (val) => val >= 78 ? 'bg-mars-magenta' : (val >= 65 ? 'bg-amber-400' : (val >= 50 ? 'bg-mars-cyan' : 'bg-slate-400'));
         const pen = bd.penalties || { totalPts: 0, capPts: 15, items: [] };
         const formatBlockDetail = (b) => {
             const d = b.detail || {};

@@ -604,8 +604,8 @@ test('T1-08 Bloque Marca del IGE: coeficientes PHP intactos (7 + 3,5 + 2,5 + 2 =
     const { php, coefs } = phpBrandCoefficients();
     assert.deepEqual(coefs, [7, 3.5, 2.5, 2], 'Coeficientes PHP del bloque Marca');
     assert.equal(coefs.reduce((s, c) => s + c, 0), 15);
-    assert.match(php, /\$orbitaPubRatio\s*=\s*min\(1\.0,\s*\$prPubCount\s*\/\s*2\.0\)/, 'PHP: 2 notas de prensa = 100 %');
-    assert.match(php, /\$orbitaReadsRatio\s*=\s*min\(1\.0,\s*\$readsCnt\s*\/\s*10\.0\)/, 'PHP: 10 lecturas = 100 %');
+    assert.match(php, /\$orbitaPubRatio\s*=\s*min\(1\.0,\s*\$prPubCount\s*\/\s*4\.0\)/, 'PHP: 4 notas de prensa = 100 %');
+    assert.match(php, /\$orbitaReadsRatio\s*=\s*min\(1\.0,\s*\$readsCnt\s*\/\s*25\.0\)/, 'PHP: 25 lecturas = 100 %');
     assert.match(php, /\$mktBrandReady\s*=\s*\(!empty\(trim\(\(string\)\(\$co\['slogan'\][^;]+0\.5[^;]+\$co\['logo'\][^;]+0\.5/, 'PHP: identidad = 0,5 eslogan + 0,5 logo');
 
     // En v2.1.48 el docente pidió ocultar el desglose del IGE y el radar anónimo en Marketing (viewBrand)

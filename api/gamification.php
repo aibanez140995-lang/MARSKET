@@ -1881,8 +1881,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
         // --- Marca y Comunicación ---
         $mktCampStep = $activeMktCampaigns >= 2 ? 0.20 : ($activeMktCampaigns === 1 ? 0.15 : 0.0);
-        $mktExecStep = 0.25 * min(1.0, $mktSubmittedCnt / 3.0);
-        $mktGradeStep = $mktCnt > 0 ? (0.55 * (($mktSum / $mktCnt) / 10.0)) : 0.0;
+        $mktExecStep = 0.25 * min(1.0, $mktSubmittedCnt / 4.0);
+        $mktGradeStep = $mktCnt > 0 ? (0.55 * (($mktSum / $mktCnt) / 10.0) * min(1.0, $mktCnt / 4.0)) : 0.0;
         $mktActionRatio = min(1.0, $mktCampStep + $mktExecStep + $mktGradeStep);
         $prPubCount = $newsPubByCo[$cidStr] ?? 0;
         if ($prPubCount === 0 && !empty($co['pressReleases']) && is_array($co['pressReleases'])) {
@@ -1890,9 +1890,9 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 if (is_array($prVal) && ($prVal['status'] ?? '') === 'PUBLISHED') $prPubCount++;
             }
         }
-        $orbitaPubRatio = min(1.0, $prPubCount / 2.0);
+        $orbitaPubRatio = min(1.0, $prPubCount / 4.0);
         $readsCnt = $orbitaReadsByCo[$cidStr] ?? 0;
-        $orbitaReadsRatio = min(1.0, $readsCnt / 10.0);
+        $orbitaReadsRatio = min(1.0, $readsCnt / 25.0);
         $mktBrandReady = (!empty(trim((string)($co['slogan'] ?? ''))) ? 0.5 : 0.0) + (!empty(trim((string)($co['logo'] ?? ''))) ? 0.5 : 0.0);
         $brandRatio = min(1.0, ((7.0 / 15.0) * $mktActionRatio) + ((3.5 / 15.0) * $orbitaPubRatio) + ((2.5 / 15.0) * $orbitaReadsRatio) + ((2.0 / 15.0) * $mktBrandReady));
 
@@ -2057,7 +2057,7 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             'TEC' => min(1.0, (0.45 * $hRatio) + (0.25 * $eRatio) + (0.15 * $tecVideoRatio) + (0.15 * $tecEarlyRatio)),
             'FIN' => min(1.0, (0.25 * $sponsorRatio) + (0.25 * $contractsRatio) + (0.25 * $liquidityRatio) + (0.25 * $ordersRatio)),
             'OPS' => min(1.0, (0.40 * $aiRatio) + (0.30 * $ordersRatio) + (0.15 * $workshopRatio) + (0.15 * $b2bRatio)),
-            'MKT' => min(1.0, (0.45 * $mktActionRatio) + (0.25 * $orbitaPubRatio) + (0.15 * $orbitaReadsRatio) + (0.15 * $mktBrandReady))
+            'MKT' => min(1.0, (0.50 * $mktActionRatio) + (0.25 * $orbitaPubRatio) + (0.15 * $orbitaReadsRatio) + (0.10 * $mktBrandReady))
         ];
         $acadPairByRole = [
             'CEO' => $avgPair('LEN', 'LYE'),
@@ -2107,10 +2107,10 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 ['label' => 'Operaciones B2B', 'weightPct' => 15, 'ratioPct' => (int)round($b2bRatio * 100)]
             ],
             'MKT' => [
-                ['label' => 'Campañas y acciones MKT', 'weightPct' => 45, 'ratioPct' => (int)round($mktActionRatio * 100)],
+                ['label' => 'Campañas y acciones MKT', 'weightPct' => 50, 'ratioPct' => (int)round($mktActionRatio * 100)],
                 ['label' => 'Publicaciones Órbita.', 'weightPct' => 25, 'ratioPct' => (int)round($orbitaPubRatio * 100)],
                 ['label' => 'Lecturas Órbita.', 'weightPct' => 15, 'ratioPct' => (int)round($orbitaReadsRatio * 100)],
-                ['label' => 'Logo y eslogan', 'weightPct' => 15, 'ratioPct' => (int)round($mktBrandReady * 100)]
+                ['label' => 'Logo y eslogan', 'weightPct' => 10, 'ratioPct' => (int)round($mktBrandReady * 100)]
             ]
         ];
 

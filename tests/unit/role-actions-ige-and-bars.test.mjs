@@ -123,11 +123,11 @@ function evalMetricsMirror({
     const econRatio = Math.min(1, 0.40 * contractsRatio + 0.35 * sponsorRatio + 0.25 * liquidityRatio);
 
     const mktCampStep = activeMktCampaigns >= 2 ? 0.20 : (activeMktCampaigns === 1 ? 0.15 : 0);
-    const mktExecStep = 0.25 * Math.min(1, mktSubmittedCnt / 3);
-    const mktGradeStep = mktCnt > 0 ? 0.55 * ((mktSum / mktCnt) / 10) : 0;
+    const mktExecStep = 0.25 * Math.min(1, mktSubmittedCnt / 4);
+    const mktGradeStep = mktCnt > 0 ? 0.55 * ((mktSum / mktCnt) / 10) * Math.min(1, mktCnt / 4) : 0;
     const mktActionRatio = Math.min(1, mktCampStep + mktExecStep + mktGradeStep);
-    const orbitaPubRatio = Math.min(1, prPubCount / 2);
-    const orbitaReadsRatio = Math.min(1, orbitaReads / 10);
+    const orbitaPubRatio = Math.min(1, prPubCount / 4);
+    const orbitaReadsRatio = Math.min(1, orbitaReads / 25);
     const brandRatio = Math.min(1, (7 / 15) * mktActionRatio + (3.5 / 15) * orbitaPubRatio + (2.5 / 15) * orbitaReadsRatio + (2 / 15) * brandReady);
 
     const ordersWeighted = ordersClean + 0.5 * ordersApprovedPending;
@@ -153,7 +153,7 @@ function evalMetricsMirror({
         TEC: Math.min(1, 0.45 * hRatio + 0.25 * eRatio + 0.15 * tecVideoRatio + 0.15 * tecEarlyRatio),
         FIN: Math.min(1, 0.25 * sponsorRatio + 0.25 * contractsRatio + 0.25 * liquidityRatio + 0.25 * ordersRatio),
         OPS: Math.min(1, 0.40 * aiRatio + 0.30 * ordersRatio + 0.15 * workshopRatio + 0.15 * b2bRatio),
-        MKT: Math.min(1, 0.45 * mktActionRatio + 0.25 * orbitaPubRatio + 0.15 * orbitaReadsRatio + 0.15 * brandReady)
+        MKT: Math.min(1, 0.50 * mktActionRatio + 0.25 * orbitaPubRatio + 0.15 * orbitaReadsRatio + 0.10 * brandReady)
     };
     const bars = {};
     for (const rk of ['CEO', 'TEC', 'FIN', 'OPS', 'MKT']) {
@@ -178,10 +178,11 @@ test('v2.1.27 Servidor: api/gamification.php implementa escalones de los 5 roles
     assert.match(fnSrc, /\$effectiveCapital\s*=\s*\(\$bal\s*>\s*0\.0\)\s*\?\s*\(\$bal\s*\+\s*\(0\.60\s*\*\s*min\(600\.0,\s*\$approvedSpendEurV\)\)\)\s*:\s*0\.0;/);
     assert.match(fnSrc, /\$liquidityRatio\s*=\s*\(\$hasFirstPurchase\s*&&\s*\$bal\s*>\s*0\.0\)/);
 
-    // Marca: 3 escalones (0.20 + 0.25 + 0.55 = 1.00)
+    // Marca: 3 escalones (0.20 + 0.25 + 0.55 = 1.00) con cobertura /4.0 y reequilibrio Propuesta A (v2.1.54)
     assert.match(fnSrc, /\$mktCampStep\s*=\s*\$activeMktCampaigns\s*>=\s*2\s*\?\s*0\.20/);
-    assert.match(fnSrc, /\$mktExecStep\s*=\s*0\.25\s*\*\s*min\(1\.0,\s*\$mktSubmittedCnt\s*\/\s*3\.0\)/);
-    assert.match(fnSrc, /\$mktGradeStep\s*=\s*\$mktCnt\s*>\s*0\s*\?\s*\(0\.55\s*\*/);
+    assert.match(fnSrc, /\$mktExecStep\s*=\s*0\.25\s*\*\s*min\(1\.0,\s*\$mktSubmittedCnt\s*\/\s*4\.0\)/);
+    assert.match(fnSrc, /\$mktGradeStep\s*=\s*\$mktCnt\s*>\s*0\s*\?\s*\(0\.55\s*\*.*min\(1\.0,\s*\$mktCnt\s*\/\s*4\.0\)/);
+    assert.match(fnSrc, /'MKT'\s*=>\s*min\(1\.0,\s*\(0\.50\s*\*\s*\$mktActionRatio\)\s*\+\s*\(0\.25\s*\*\s*\$orbitaPubRatio\)\s*\+\s*\(0\.15\s*\*\s*\$orbitaReadsRatio\)\s*\+\s*\(0\.10\s*\*\s*\$mktBrandReady\)\)/);
 
     // Operaciones + Hoja de Taller en Cultura (0.35 + 0.22 + 0.18 + 0.15 + 0.10 = 1.00)
     assert.match(fnSrc, /\$ordersWeighted\s*=\s*\$ordersClean\s*\+\s*\(0\.50\s*\*\s*\$ordersApprovedPending\)/);
@@ -331,4 +332,14 @@ test('v2.1.27 Regresión funcional: las acciones de los 5 roles suben su barra e
     for (const [rk, val] of Object.entries(saturated.bars)) {
         assert.ok(val >= 30 && val <= 99, `Barra ${rk} (${val}) debe estar en [30, 99]`);
     }
+
+    // Regresión v2.1.54 (Propuesta A): alumno de MKT muy activo en Fase I sin campaña queda en Cian (< 65), no Oro
+    const mktPhase1NoCamp = evalMetricsMirror({
+        balance: 2400,
+        brandReady: 1,
+        orbitaReads: 10,
+        prPubCount: 1,
+        roleMedals: { MKT: 2 }
+    });
+    assert.ok(mktPhase1NoCamp.bars.MKT < 65, `MKT en Fase I sin campaña debe quedar < 65 (Cian), obtenido: ${mktPhase1NoCamp.bars.MKT}`);
 });

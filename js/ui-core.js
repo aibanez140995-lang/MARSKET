@@ -7043,12 +7043,13 @@ const ui = {
                 const val = Math.min(99, Math.max(0, Math.round(Number(bars[rk] ?? 30))));
                 const bMeta = (typeof gamification !== 'undefined' && gamification.getBarColorMeta)
                     ? gamification.getBarColorMeta(val)
-                    : { color: '#00f0ff' };
+                    : { color: '#00f0ff', bg: '#00f0ff', glow: 'none' };
+                const barShadow = bMeta.glow && bMeta.glow !== 'none' ? `box-shadow:${bMeta.glow};` : '';
                 return `
                 <div style="display:flex;align-items:center;gap:1.6cqw;width:100%;height:18%;">
                     <span style="width:8.5cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);line-height:1;font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
                     <div style="flex:1;height:1.9cqw;min-height:4px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
-                        <div style="width:${val}%;height:100%;background:${bMeta.color};border-radius:999px;"></div>
+                        <div style="width:${val}%;height:100%;background:${bMeta.bg || bMeta.color};border-radius:999px;${barShadow}"></div>
                     </div>
                     <span style="width:5.8cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);line-height:1;font-weight:900;color:${bMeta.color};text-align:right;font-variant-numeric:tabular-nums;">${val}</span>
                 </div>`;
