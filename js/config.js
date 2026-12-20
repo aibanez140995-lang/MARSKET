@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.54) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.55) ---
 
-const APP_VERSION = "2.1.54";
+const APP_VERSION = "2.1.55";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.54
+// Changelog Oficial de Producción v2.1.55
 const APP_CHANGELOG = [
+    {
+      version: "2.1.55",
+      date: "2026-12-20",
+      title: "Chuletas del alumnado unificadas y al día",
+      highlights: [
+        { type: "CHULETAS AL DÍA", text: "La guía rápida en pantalla y el PDF A4 imprimible de cada puesto muestran ahora exactamente la misma información actualizada, sin diferencias entre ambas versiones." },
+        { type: "NOMBRES Y FLUJOS ACTUALES", text: "Se han puesto al día los nombres de las pestañas («🤝 Contratos», «📋 Supervisión Entregas» y «Estado del equipo»), el acceso a la Carta y Medallas desde el chip superior de la startup, el flujo unificado de Logo y 1A/1B Marca, y la referencia a posibles entregas atrasadas en Inicio." }
+      ]
+    },
     {
       version: "2.1.54",
       date: "2026-12-20",

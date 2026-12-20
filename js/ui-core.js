@@ -7547,63 +7547,63 @@ const ui = {
         const roleMeta = {
             CEO: {
                 title: '🎖️ Dirección General (CEO)',
-                mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos.',
+                mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos estratégicos.',
                 flows: [
-                    { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando → Enviar al profesor (o Devolver).' },
-                    { title: 'Contratos y Marca', text: 'Firmas contratos en Startup y das el visto bueno al eslogan/logo de Marketing.' },
-                    { title: 'Subsanar y seguir al equipo', text: 'Si un profe devuelve algo, usas Reenviar subsanado; con Estado del equipo ves quién está parado.' },
-                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa.' }
+                    { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando o 📋 Supervisión Entregas → Enviar al profesor (o Devolver).' },
+                    { title: 'Contratos y Marca', text: 'Firmas contratos en 🤝 Contratos y das el visto bueno al logo y eslogan de Marketing.' },
+                    { title: 'Subsanar y seguir al equipo', text: 'Si un profesor devuelve algo, usas Reenviar subsanado; en Estado del equipo ves quién tiene tareas paradas.' },
+                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa al cierre de fase.' }
                 ]
             },
             TECNICO: {
                 title: '⚙️ Departamento Técnico (I+D)',
-                mission: 'Diseñas el cohete, preparas la lista de piezas y registras los lanzamientos en el Banco de Vuelos.',
+                mission: 'Diseñas el cohete, preparas la lista de piezas (BOM) y registras los lanzamientos en el Banco de Vuelos.',
                 flows: [
-                    { title: 'Comprar piezas', text: 'Eliges en Tienda (Catálogo · 2.ª mano · I+D) → envías carrito a Finanzas → Operaciones recepciona y entra al Taller.' },
-                    { title: 'Hoja de Taller', text: 'Marcas piezas montadas → envías a Operaciones → documentan el montaje real y vuelven a ti.' },
-                    { title: 'I+D y 2.ª mano (B2B)', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden rápido desde Taller sin Google Docs.' },
-                    { title: 'Vuelos (desde Fase II)', text: 'Con piezas activas, registras altura, reactivos y vídeo en el Banco de Vuelos.' }
+                    { title: 'Comprar piezas', text: 'Eliges en SUPER-MARSKET (Catálogo · 2.ª mano · I+D) → envías carrito a Finanzas → Operaciones recepciona y entra al Taller.' },
+                    { title: 'Hoja de Taller', text: 'Marcas piezas montadas → envías instrucciones a Operaciones → documentan el montaje real y te la devuelven.' },
+                    { title: 'I+D y 2.ª mano (B2B)', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden desde Taller sin Google Docs.' },
+                    { title: 'Vuelos (desde Fase II)', text: 'Con piezas activas en Taller, registras altura, reactivos y vídeo en el Banco de Vuelos para validación de FyQ/MAT.' }
                 ]
             },
             FINANZAS: {
                 title: '💰 Dirección Financiera (Finanzas)',
-                mission: 'Controlas la tesorería, apruebas compras de materiales/campañas y elaboras los documentos de Economía.',
+                mission: 'Controlas la tesorería, apruebas compras de materiales/campañas y elaboras los 4 documentos económicos.',
                 flows: [
                     { title: 'Aprobar gastos', text: 'Revisas pedidos de Técnico, ofertas B2B y campañas de Marketing → Aprobar (si hay saldo > 0 €v) o Denegar.' },
                     { title: 'Control de saldo', text: 'Si bajáis a ≤ 0 €v, se bloquean compras y trámites hasta ingresar fondos (patrocinios, contratos o B2B).' },
                     { title: 'Informes ECO', text: 'Exportas las tablas en blanco, montas tus fórmulas en Sheets y subes el enlace al CEO.' },
-                    { title: 'Ingresos', text: 'Coordinas patrocinios con Marketing y vigilas el cumplimiento de los contratos.' }
+                    { title: 'Ingresos', text: 'Coordinas patrocinios con Marketing y vigilas el cumplimiento de los contratos en 🤝 Contratos.' }
                 ]
             },
             MARKETING: {
                 title: '🎨 Marketing e Identidad',
-                mission: 'Creas la marca (eslogan y logo), diseñas las campañas publicitarias y el Dossier para inversores.',
+                mission: 'Creas la identidad de marca (logo y eslogan), diseñas las campañas publicitarias, el Business Model y el Dossier para inversores.',
                 flows: [
-                    { title: 'Identidad (todas las fases)', text: 'Al entregar 1A/1B Marca en Entregables ya cuenta como Logo y Eslogan; en Marketing puedes pedir cambios cuando quieras.' },
+                    { title: 'Identidad (todas las fases)', text: 'Al entregar 1A/1B Marca en 📤 Entregables ya cuenta como Logo y Eslogan; en Marketing puedes pedir cambios cuando quieras.' },
                     { title: 'Campañas (Fases II–IV)', text: 'Contratas campaña → paga Finanzas → subes acciones con Drive → revisa CEO → aprueba LEN/LYE.' },
-                    { title: 'Patrocinios', text: 'Registras el patrocinador con justificante → Coordinación valida y entra el dinero (€v).' },
+                    { title: 'Patrocinios', text: 'Registras el patrocinador con justificante en 🤝 Contratos → Coordinación valida y entra el dinero (€v).' },
                     { title: 'Entregables', text: 'Subes tus documentos comerciales desde 📤 Entregables para revisión del CEO.' }
                 ]
             },
             OPERACIONES_IA: {
                 title: '📦 Operaciones y Uso Ético de IA',
-                mission: 'Gestionas las compras reales de material, la Hoja de Taller junto al Técnico y la Bitácora de IA.',
+                mission: 'Gestionas las compras reales de material, la Hoja de Taller junto al Técnico, el goniómetro y la Bitácora de IA.',
                 flows: [
-                    { title: 'Recepción en Taller', text: 'Cuando Finanzas aprueba una compra del Técnico, anotas el coste real (€ de tienda) y confirmas para pasarlo al Taller.' },
+                    { title: 'Recepción en Taller', text: 'Cuando Finanzas aprueba una compra del Técnico, anotas el coste real (€ de tienda) y confirmas para pasarlo al Taller/BOM.' },
                     { title: 'Hoja de Taller', text: 'Recibes la hoja del Técnico, documentas el montaje real y se la devuelves.' },
-                    { title: 'Bitácora IA', text: 'Validas cada uso de IA del equipo (con enlace Drive) para las entregas 4A/4B.' },
-                    { title: 'Goniómetro y Entregables', text: 'Coordinas mediciones con Técnico (Fase II) y envías tus entregables al CEO.' }
+                    { title: 'Bitácora IA', text: 'Registras y validas cada uso de IA del equipo (con enlace Drive) para las entregas 4A/4B y validación de LYE.' },
+                    { title: 'Goniómetro y Entregables', text: 'Coordinas mediciones con Técnico (Fase II) y envías tus entregables al CEO desde 📤 Entregables.' }
                 ]
             },
             AUXILIAR: {
-                title: auxDept ? `🤝 Socio Auxiliar (Paridad con ${auxDept.replace('_', ' ')})` : '🤝 Socio Auxiliar (Apoyo General)',
+                title: auxDept ? `🤝 Socio Auxiliar (Paridad con ${auxDept.replace('_', ' ')})` : '🤝 Socio Auxiliar (Apoyo General / 6.º Socio)',
                 mission: auxDept
                     ? `Trabajas en paridad operativa con ${auxDept.replace('_', ' ')} y conservas tu voto propio en Asamblea.`
-                    : 'Apoyas al equipo auditando permisos de Google Drive y participas con tu voto propio en la Asamblea.',
+                    : 'Apoyas al equipo auditando permisos de Google Drive, cubriendo al departamento que te vincule el CEO y votando con voz propia en Asamblea.',
                 flows: [
-                    { title: 'Paridad de departamento', text: auxDept ? `Tienes los mismos botones que ${auxDept.replace('_', ' ')} para avanzar tareas.` : 'El CEO puede asignarte a un departamento cuando haga falta refuerzo.' },
+                    { title: 'Paridad de departamento', text: auxDept ? `Tienes los mismos botones que ${auxDept.replace('_', ' ')} para avanzar tareas.` : 'Cuando el CEO solicite tu vinculación y Coordinación la apruebe, operarás en paridad con ese puesto.' },
                     { title: 'Permisos Drive', text: 'Comprueba que todos los enlaces del equipo están en «Fomento centros de enseñanza (Lector)».' },
-                    { title: 'Voto independiente', text: 'En ⋯ Más → Trámites y Asamblea tu voto cuenta como 1 socio más.' },
+                    { title: 'Voto independiente', text: 'En ⋯ Más → Trámites y Asamblea tu voto cuenta como 1 socio más (separado del departamento).' },
                     { title: 'Entregables', text: 'Puedes revisar el avance del equipo en 📤 Entregables.' }
                 ]
             }
@@ -7667,111 +7667,23 @@ const ui = {
             rolesToPrint = [validRoles.includes(normEff) ? normEff : 'CEO'];
         }
 
-        const phInfo = (typeof this.getCurrentPhaseInfo === 'function') ? this.getCurrentPhaseInfo() : { key: 'I', name: 'Fase I' };
-        const phSched = (typeof this.getOfficialPhaseSchedule === 'function') ? this.getOfficialPhaseSchedule() : {};
-        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
-        const dSched = state.data?.config?.deliverableSchedule || {};
-        const legacyDl = state.data?.config?.deadlines || {};
-        const fmtIso = (iso) => {
-            if (!iso) return '--';
-            const s = String(iso).slice(0, 10);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-                const [y, m, d] = s.split('-');
-                return `${d}/${m}/${y}`;
-            }
-            return s;
-        };
-        const todayStr = fmtIso(new Date().toISOString().slice(0, 10));
-
-        const roleMeta = {
-            CEO: {
-                title: '🎖️ Dirección General (CEO)',
-                mission: 'Coordinas al equipo, visas los entregables antes de enviarlos al profesorado y firmas los contratos estratégicos.',
-                flows: [
-                    { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando → ✓ Elevar al Docente (o ↩ Devolver).' },
-                    { title: 'Contratos y Marca', text: 'Firmas contratos en Mi Startup y apruebas el logo/eslogan de Marketing.' },
-                    { title: 'Subsanar y seguir al equipo', text: 'Si un docente devuelve algo, usas Reenviar subsanado; con el Pulso Departamental ves quién tiene algo parado.' },
-                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa al cierre de fase.' }
-                ]
-            },
-            TECNICO: {
-                title: '⚙️ Departamento Técnico (I+D)',
-                mission: 'Diseñas el cohete, preparas la lista de piezas (BOM) y registras los lanzamientos en el Banco de Pruebas.',
-                flows: [
-                    { title: 'Comprar piezas', text: 'Eliges en SUPER-MARSKET → envías carrito a Finanzas → tras aprobar, Operaciones lo recepciona y entra en tu Taller/BOM.' },
-                    { title: 'Hoja de Taller', text: 'Envías instrucciones a Operaciones → devuelven el montaje real → repetís hasta cerrar el prototipo.' },
-                    { title: 'I+D y B2B', text: 'Piezas fuera de catálogo pasan por CEO → Coordinación; sobrantes se venden desde Taller y aparecen dentro del catálogo.' },
-                    { title: 'Vuelos (desde Fase II)', text: 'Con BOM activo, registras altura, reactivos y vídeo en el Banco de Pruebas para validación de FyQ/MAT.' }
-                ]
-            },
-            FINANZAS: {
-                title: '💰 Dirección Financiera (Finanzas)',
-                mission: 'Controlas la tesorería, apruebas compras de materiales/campañas y elaboras los 4 documentos económicos.',
-                flows: [
-                    { title: 'Aprobar gastos', text: 'Revisas pedidos de Técnico, ofertas B2B y campañas de Marketing → ✓ Aprobar (si hay saldo > 0 €v) o ↩ Rechazar.' },
-                    { title: 'Control de saldo', text: 'Si caéis a ≤ 0 €v, se bloquean compras y trámites hasta ingresar fondos (patrocinios, contratos o B2B).' },
-                    { title: 'Informes ECO', text: 'Exportas las tablas en blanco, montas tus fórmulas en Sheets y subes el enlace al CEO.' },
-                    { title: 'Ingresos', text: 'Coordinas patrocinios con Marketing y vigilas el cumplimiento de los contratos.' }
-                ]
-            },
-            MARKETING: {
-                title: '🎨 Marketing e Identidad',
-                mission: 'Creas la marca (nombre, logo, eslogan), diseñas las campañas publicitarias, el Business Model y el Dossier para inversores.',
-                flows: [
-                    { title: 'Identidad (Fases I–IV)', text: 'Subes logo y eslogan → los aprueba el CEO → aparecen en vuestra Carta Oficial y en Órbita.' },
-                    { title: 'Campañas (Fases II–IV)', text: 'Contratas campaña → paga Finanzas → subes acciones con Drive → visa CEO → aprueba LEN/LYE.' },
-                    { title: 'Patrocinios', text: 'Registras el patrocinador con justificante → Coordinación valida y entra el dinero (€v).' },
-                    { title: 'Entregables', text: 'Subes tus documentos comerciales desde 📤 Entregables para visado del CEO.' }
-                ]
-            },
-            OPERACIONES_IA: {
-                title: '📦 Operaciones y Uso Ético de IA',
-                mission: 'Gestionas las compras reales de material, la Hoja de Taller junto al Técnico, el goniómetro y la Bitácora de IA.',
-                flows: [
-                    { title: 'Recepción en Taller', text: 'Cuando Finanzas aprueba una compra del Técnico, anotas el coste real (€ de tienda) y recepcionas para meterlo al inventario/BOM.' },
-                    { title: 'Hoja de Taller', text: 'Recibes la hoja del Técnico, documentas el montaje real y se la devuelves.' },
-                    { title: 'Bitácora IA', text: 'Registras cada uso de IA del equipo (con enlace Drive) para validación de LYE.' },
-                    { title: 'Goniómetro y Entregables', text: 'Coordinas mediciones con Técnico (Fase II) y envías tus entregables al CEO.' }
-                ]
-            },
-            AUXILIAR: {
-                title: '🤝 Socio Auxiliar (Apoyo General / 6.º Socio)',
-                mission: 'Apoyas al equipo auditando permisos de Google Drive, cubriendo al departamento que te vincule el CEO y votando con voz propia en Asamblea.',
-                flows: [
-                    { title: 'Auditoría Drive', text: 'En 📤 Entregables compruebas que todos los enlaces del equipo abren con «Fomento centros de enseñanza (Lector)».' },
-                    { title: 'Vinculación a departamento', text: 'Cuando el CEO solicite tu vinculación y Coordinación la apruebe, operarás en paridad con ese puesto.' },
-                    { title: 'Voto independiente', text: 'En ⋯ Más → Trámites y Asamblea votas como 6.º socio propio (separado del departamento).' },
-                    { title: 'Buzón confidencial', text: 'Si algún bloque está parado por ausencia prolongada, puedes avisar confidencialmente al profesorado.' }
-                ]
-            }
-        };
-
-        const phaseOrder = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
-        const activePhaseNum = phaseOrder[phInfo.key] || 1;
+        const todayStr = (() => {
+            const iso = new Date().toISOString().slice(0, 10);
+            const [y, m, d] = iso.split('-');
+            return `${d}/${m}/${y}`;
+        })();
 
         const pagesHtml = rolesToPrint.map(rKey => {
-            const meta = roleMeta[rKey] || roleMeta.CEO;
-            const roleDefs = defs.filter(d => {
-                const roleMatch = (rKey === 'OPERACIONES_IA') ? (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') : (d.role === rKey);
-                if (!roleMatch) return false;
-                const dPh = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
-                return (phaseOrder[dPh] || 9) <= activePhaseNum;
-            }).sort((a, b) => {
-                const pa = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(a.key) : a.phase] || 9;
-                const pb = phaseOrder[(typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(b.key) : b.phase] || 9;
-                return pa - pb;
-            });
+            const sheet = this.getStudentCheatSheetData(rKey, isCoord ? null : co);
+            const roleDefs = sheet.phaseDeliverables || [];
 
             const rowsHtml = roleDefs.length > 0
                 ? roleDefs.map(d => {
-                    const ph = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(d.key) : (d.phase || 'I');
-                    const dlRaw = dSched[d.key]?.deadline || legacyDl[d.key] || d.defaultDate || phSched[ph]?.end || '';
-                    const isCur = ph === phInfo.key;
-                    return `<tr style="${isCur ? 'background:#ecfeff;' : ''}">
-                        <td style="font-weight:700;text-align:center;">Fase ${this.escapeHTML(ph)}${isCur ? ' ★' : ''}</td>
-                        <td><strong>${this.escapeHTML(d.name || d.shortName)}</strong></td>
+                    return `<tr style="${d.isCurrent ? 'background:#ecfeff;' : ''}">
+                        <td style="font-weight:700;text-align:center;">Fase ${this.escapeHTML(d.phase)}${d.isCurrent ? ' ★' : ''}</td>
+                        <td><strong>${this.escapeHTML(d.name)}</strong></td>
                         <td style="font-family:monospace;font-size:10px;">${this.escapeHTML(d.subject || '')}</td>
-                        <td style="font-family:monospace;font-size:10px;text-align:right;"><strong>${this.escapeHTML(fmtIso(dlRaw))}</strong></td>
+                        <td style="font-family:monospace;font-size:10px;text-align:right;"><strong>${this.escapeHTML(d.deadline)}</strong></td>
                     </tr>`;
                 }).join('')
                 : `<tr><td colspan="4" style="text-align:center;color:#475569;font-style:italic;padding:10px;">En esta fase no tienes entregables propios; coordínate con tu equipo y revisa tus flujos abajo.</td></tr>`;
@@ -7781,17 +7693,17 @@ const ui = {
                 <header class="cheat-hdr">
                     <div>
                         <div class="cheat-kicker">MARS-KET OS · CHULETA RÁPIDA DE DEPARTAMENTO</div>
-                        <h1>${this.escapeHTML(meta.title)}</h1>
+                        <h1>${this.escapeHTML(sheet.title)}</h1>
                     </div>
                     <div class="cheat-meta">
-                        <div><strong>Fase activa:</strong> ${this.escapeHTML(phInfo.name || ('Fase ' + phInfo.key))}</div>
+                        <div><strong>Fase activa:</strong> ${this.escapeHTML(sheet.phaseName || ('Fase ' + sheet.phaseKey))}</div>
                         <div><strong>Actualizado:</strong> ${this.escapeHTML(todayStr)}</div>
                     </div>
                 </header>
 
                 <section class="cheat-box">
                     <h2>1. Tu misión en 2 líneas</h2>
-                    <p>${this.escapeHTML(meta.mission)}</p>
+                    <p>${this.escapeHTML(sheet.mission)}</p>
                 </section>
 
                 <section class="cheat-box">
@@ -7812,16 +7724,16 @@ const ui = {
                 <section class="cheat-box">
                     <h2>3. Tus flujos clave paso a paso (quién hace qué)</h2>
                     <ul class="cheat-flows">
-                        ${(meta.flows || []).map(f => `<li><strong>${this.escapeHTML(f.title)}:</strong> ${this.escapeHTML(f.text)}</li>`).join('')}
+                        ${(sheet.flows || []).map(f => `<li><strong>${this.escapeHTML(f.title)}:</strong> ${this.escapeHTML(f.text)}</li>`).join('')}
                     </ul>
                 </section>
 
                 <section class="cheat-box cheat-steps">
                     <h2>4. Tu rutina de 3 pasos en clase</h2>
                     <ol>
-                        <li><strong>Mira «🎯 Hoy te toca» en 🏠 Inicio:</strong> te indica el entregable o tarea más urgente de esta fase.</li>
-                        <li><strong>Abre «📤 Entregables»:</strong> haz una copia de la plantilla oficial, trabájala en Google Drive y envíala con permiso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
-                        <li><strong>Usa «🚀 Mi Startup y Contratos»</strong> para seguir tus retos/medallas, y <strong>«⋯ Más»</strong> para leer <em>Órbita.</em> o votar en Asamblea.</li>
+                        <li><strong>Mira «🎯 Hoy te toca» en 🏠 Inicio:</strong> te indica el entregable o tarea más urgente (incluidas posibles entregas atrasadas).</li>
+                        <li><strong>Abre «${rKey === 'CEO' ? '📋 Supervisión Entregas' : '📤 Entregables'}»:</strong> haz una copia de la plantilla oficial, trabájala en Google Drive y envíala con permiso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</li>
+                        <li><strong>Usa «🤝 Contratos»</strong> para contratos y patrocinios, pulsa el <strong>chip de tu startup</strong> arriba para ver tu Carta/Medallas, y entra en <strong>«⋯ Más»</strong> para leer <em>Órbita.</em> o votar en Asamblea.</li>
                     </ol>
                 </section>
 

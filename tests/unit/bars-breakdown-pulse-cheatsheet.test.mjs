@@ -51,6 +51,13 @@ test('js/ui-core.js incluye los 4 flujos paso a paso por rol y permiso Drive obl
     }
     assert.match(src, /3\. Tus flujos clave paso a paso \(quién hace qué\)/);
     assert.match(src, /Fomento centros de enseñanza \(Lector\)/);
+
+    const pdfFn = src.slice(src.indexOf('printStudentRoleCheatSheetPDF(roleOrAll = null) {'));
+    assert.match(pdfFn, /this\.getStudentCheatSheetData\(/, 'El PDF debe reutilizar getStudentCheatSheetData como única fuente de verdad');
+    assert.doesNotMatch(pdfFn, /const roleMeta\s*=/, 'printStudentRoleCheatSheetPDF no debe duplicar roleMeta');
+    assert.doesNotMatch(src, /Mi Startup y Contratos/, 'No deben quedar referencias obsoletas a "Mi Startup y Contratos"');
+    assert.match(src, /🤝 Contratos/, 'La chuleta debe referenciar la pestaña actual "🤝 Contratos"');
+    assert.match(src, /1A\/1B Marca/, 'La chuleta debe reflejar el flujo unificado 1A/1B Marca');
 });
 
 test('Archivos críticos de servidor y PWA (.htaccess, api/*.php, index.html, sw.js, js/config.js) no contienen UTF-8 BOM', () => {
