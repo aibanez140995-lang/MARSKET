@@ -129,13 +129,27 @@ for (const relPath of filesToUpload) {
         continue;
     }
     const remoteTarget = `${BASE_REMOTE}/${relPath.replace(/\\/g, '/')}`;
-    const cmd = `${CURL_BIN} -sS --fail --connect-timeout 20 --ftp-create-dirs -T "${relPath}" -u "${FTP_USER}:${FTP_PASS}" "ftp://${FTP_HOST}${remoteTarget}"`;
-    try {
-        execSync(cmd, { stdio: 'pipe' });
-        console.log(`[OK] Subido: ${relPath} -> ${remoteTarget}`);
+    const cmd = `${CURL_BIN} -sS --fail --connect-timeout 20 --max-time 60 --ftp-create-dirs -T "${relPath}" -u "${FTP_USER}:${FTP_PASS}" "ftp://${FTP_HOST}${remoteTarget}"`;
+    const maxAttempts = 3;
+    let uploaded = false;
+    let lastError = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            execSync(cmd, { stdio: 'pipe', timeout: 70000 });
+            console.log(`[OK] Subido: ${relPath} -> ${remoteTarget}${attempt > 1 ? ` (intento ${attempt})` : ''}`);
+            uploaded = true;
+            break;
+        } catch (err) {
+            lastError = err;
+            if (attempt < maxAttempts) {
+                console.warn(`[WARN] Reintentando (${attempt}/${maxAttempts - 1}) ${relPath}...`);
+            }
+        }
+    }
+    if (uploaded) {
         successCount++;
-    } catch (err) {
-        console.error(`[FAIL] Error subiendo ${relPath}: ${err.message}`);
+    } else {
+        console.error(`[FAIL] Error subiendo ${relPath}: ${lastError ? lastError.message : 'error desconocido'}`);
         failCount++;
     }
 }
