@@ -4042,7 +4042,7 @@ Object.assign(ui, {
                 <div class="px-3 pb-3 pt-2.5 border-t border-slate-800/70 space-y-2.5">
                     <div>
                         <h4 class="font-orbitron font-bold text-white text-xs sm:text-sm uppercase tracking-wide break-words">${this.escapeHTML(signed.company)} — ${this.escapeHTML(signed.title)}</h4>
-                        <p class="text-xs text-slate-200 mt-1 leading-relaxed"><strong class="text-mars-cyan uppercase">Requisitos:</strong> ${this.escapeHTML(signed.requirements)}</p>
+                        <p class="text-xs text-slate-200 mt-1 leading-relaxed"><strong class="text-mars-cyan uppercase">Requisitos:</strong> ${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(signed, signed.requirements) : signed.requirements)}</p>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
                         <div class="flex items-center gap-1.5 font-mono text-xs">
@@ -5331,7 +5331,7 @@ Object.assign(ui, {
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                             <div class="md:col-span-2">
                                 <span class="text-slate-400 font-bold uppercase block mb-0.5">Requisitos Operativos Exigidos:</span>
-                                <p class="text-white leading-relaxed font-sans">${this.escapeHTML(catItemSigned?.requirements || signedForTab.requirements)}</p>
+                                <p class="text-white leading-relaxed font-sans">${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(catItemSigned || signedForTab, catItemSigned?.requirements || signedForTab.requirements) : (catItemSigned?.requirements || signedForTab.requirements))}</p>
                                 <span class="text-slate-400 font-bold uppercase block mt-2 mb-0.5">Método de Verificación Docente:</span>
                                 <p style="${isSuccess ? 'color: #5eead4 !important;' : (isFailed ? 'color: #fca5a5 !important;' : 'color: #67e8f9 !important;')}" class="font-sans font-semibold">${this.escapeHTML(catItemSigned?.verification || signedForTab.verification)}</p>
                             </div>
@@ -5403,7 +5403,7 @@ Object.assign(ui, {
                                     </div>
                                     <h5 class="text-xs font-bold text-slate-200 uppercase mb-2 leading-snug">${this.escapeHTML(c.title)}</h5>
                                     <p class="text-xs text-slate-300 leading-relaxed font-sans mb-3">
-                                        ${this.escapeHTML(c.requirements)}
+                                        ${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(c, c.requirements) : c.requirements)}
                                     </p>
                                     ${(freeContractBal - Number(c.penalty || 0) <= 0) ? `
                                         <div class="mb-2 px-2.5 py-1 bg-red-950/60 border border-mars-magenta/60 text-red-300 text-[11px] font-mono font-bold rounded">
@@ -5481,7 +5481,7 @@ Object.assign(ui, {
             <div class="text-xs text-slate-300 space-y-2">
                 <p><strong>Compromiso irreversible:</strong> Al firmar este reto comercial, la startup se compromete a cumplir estos requisitos en la Fase ${this.escapeHTML(contract.phase)}:</p>
                 <div class="p-3 bg-black border border-slate-800 font-sans text-white text-xs leading-relaxed">
-                    "${this.escapeHTML(contract.requirements)}"
+                    "${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(contract, contract.requirements) : contract.requirements)}"
                 </div>
                 <p class="text-slate-400 italic">Verificación por Claustro: ${this.escapeHTML(contract.verification)}</p>
             </div>

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.52) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.53) ---
 
-const APP_VERSION = "2.1.52";
+const APP_VERSION = "2.1.53";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.52
+// Changelog Oficial de Producción v2.1.53
 const APP_CHANGELOG = [
+    {
+      version: "2.1.53",
+      date: "2026-12-20",
+      title: "Fechas automáticas en los textos de los contratos",
+      highlights: [
+        { type: "CONTRATOS SINCRONIZADOS", text: "Los 6 contratos que citan fechas límite (Airbus, Deimos Space, SAP, BBVA Spark, Meta/Google y AWS) actualizan ahora su texto automáticamente según el calendario real configurado por el profesorado, incluso en los contratos que ya estaban firmados." },
+        { type: "PRECISIÓN EN PLAZOS", text: "El reto de Airbus calcula el margen de 48 horas previas siguiendo la misma regla de fin de semana que la evaluación real, y el reto de Deimos Space toma como segunda referencia la fecha del Informe preliminar. Además, se ha corregido la fecha de respaldo del Presupuesto post-prototipo." }
+      ]
+    },
     {
       version: "2.1.52",
       date: "2026-12-20",

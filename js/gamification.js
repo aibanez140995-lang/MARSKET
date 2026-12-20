@@ -404,8 +404,11 @@ const gamification = {
 
     _getContractDeadlineMs(delivKey, config = {}) {
         const defaults = {
+            budgetInitial: '2026-11-20T23:59',
+            preliminaryReport: '2026-12-15T23:59',
             brandIdentity_dec: '2026-12-15T23:59',
-            budgetPostProto: '2027-02-15T23:59',
+            budgetPostProto: '2027-01-09T23:59',
+            balanceSheet: '2027-03-31T23:59',
             businessModelCanvas: '2027-04-23T23:59',
             phase3Close: '2027-03-31T23:59'
         };
@@ -414,12 +417,18 @@ const gamification = {
         const p3Cfg = (delivKey === 'phase3Close' && config && config.phaseDeadlines && config.phaseDeadlines.III)
             ? (config.phaseDeadlines.III.closeDate || config.phaseDeadlines.III.deadline || '')
             : '';
+        let defFromCatalog = '';
+        if (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) {
+            const defItem = DELIVERABLES_DEF.find(d => d && d.key === delivKey);
+            if (defItem && defItem.defaultDate) defFromCatalog = defItem.defaultDate;
+        }
         let raw = [
             sched.deadline,
             sched.dueDate,
             sched.date,
             deadlinesMap[delivKey],
             p3Cfg,
+            defFromCatalog,
             defaults[delivKey]
         ].map(v => String(v || '').trim()).find(Boolean) || '';
         if (!raw) return 0;
@@ -591,6 +600,68 @@ const gamification = {
         if (!Number.isFinite(n) || n <= 0) return '';
         const p = this._getMadridDateParts(n);
         return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${p.year} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+    },
+
+    _formatMadridDateOnly(ms) {
+        const n = Number(ms);
+        if (!Number.isFinite(n) || n <= 0) return '';
+        const p = this._getMadridDateParts(n);
+        return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${p.year}`;
+    },
+
+    getContractRequirementsText(contractOrId, fallbackText = '', config = null) {
+        const isObj = Boolean(contractOrId && typeof contractOrId === 'object');
+        const cid = String(isObj ? (contractOrId.contractId || contractOrId.id || '') : (contractOrId || '')).trim().toUpperCase();
+        const catalogItem = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' && Array.isArray(CONTRACTS_CATALOG_DEF))
+            ? CONTRACTS_CATALOG_DEF.find(x => x && String(x.id || '').toUpperCase() === cid)
+            : null;
+        const baseText = String(fallbackText || (isObj ? (contractOrId.requirements || '') : '') || catalogItem?.requirements || '');
+        const cfg = config || (typeof state !== 'undefined' && state.data ? state.data.config : {});
+        if (!cid) return baseText;
+
+        switch (cid) {
+            case 'F1-C03': {
+                const dl = this._getContractDeadlineMs('brandIdentity_dec', cfg);
+                const earlyMs = dl > 0 ? this.subtractEffectiveHoursMs(dl, 48) : 0;
+                const dStr = earlyMs > 0 ? this._formatMadridDateOnly(earlyMs) : '';
+                if (!dStr) return baseText;
+                return `Registrar la Identidad Corporativa inicial completa (Logo, Misión, Visión, Valores) al menos 48 horas antes de la fecha límite oficial (antes del ${dStr}).`;
+            }
+            case 'F1-C05': {
+                const d1 = this._getContractDeadlineMs('budgetInitial', cfg);
+                const d2 = this._getContractDeadlineMs('preliminaryReport', cfg);
+                const s1 = d1 > 0 ? this._formatMadridDateOnly(d1) : '';
+                const s2 = d2 > 0 ? this._formatMadridDateOnly(d2) : '';
+                if (!s1 || !s2) return baseText;
+                return `Desviación inferior al 5% entre el presupuesto inicial del ${s1} y los costes reales computados en el prototipo del ${s2}.`;
+            }
+            case 'F2-C04': {
+                const dl = this._getContractDeadlineMs('budgetPostProto', cfg);
+                const dStr = dl > 0 ? this._formatMadridDateOnly(dl) : '';
+                if (!dStr) return baseText;
+                return `Entregar a tiempo el Presupuesto post-prototipo (${dStr}) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.`;
+            }
+            case 'F3-C02': {
+                const dl = this._getContractDeadlineMs('balanceSheet', cfg);
+                const dStr = dl > 0 ? this._formatMadridDateOnly(dl) : '';
+                if (!dStr) return baseText;
+                return `Presentar Ingresos-gastos reales al ${dStr} con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.`;
+            }
+            case 'F3-C05': {
+                const dl = this._getContractDeadlineMs('phase3Close', cfg);
+                const dStr = dl > 0 ? this._formatMadridDateOnly(dl) : '';
+                if (!dStr) return baseText;
+                return `Contratar el Pack 'Prensa Tradicional' (300 €v) o 'Despegue Híbrido' (375 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del ${dStr}.`;
+            }
+            case 'F4-C04': {
+                const dl = this._getContractDeadlineMs('businessModelCanvas', cfg);
+                const dStr = dl > 0 ? this._formatMadridDateOnly(dl) : '';
+                if (!dStr) return baseText;
+                return `Presentar el Canvas de Modelo de Negocio el ${dStr} con métricas clave cuantitativas y calificación igual o superior a 8,5/10.`;
+            }
+            default:
+                return baseText;
+        }
     },
 
     _getDeliverableSubInfo(deliv) {

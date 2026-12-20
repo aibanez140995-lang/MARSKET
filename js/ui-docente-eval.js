@@ -2870,9 +2870,9 @@ Object.assign(ui, {
                                                 </div>
                                             ` : `<span class="text-slate-500 italic">-- Ninguno --</span>`}
                                         </td>
-                                        <td class="p-3 min-w-[240px] max-w-[340px] whitespace-normal align-top" title="${isSigned ? this.escapeAttr(c.requirements) : ''}">
+                                        <td class="p-3 min-w-[240px] max-w-[340px] whitespace-normal align-top" title="${isSigned ? this.escapeAttr(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(c, c.requirements) : c.requirements) : ''}">
                                             ${isSigned ? `
-                                                <span class="text-slate-300 font-sans text-xs whitespace-normal break-words leading-snug block">${this.escapeHTML(c.requirements)}</span>
+                                                <span class="text-slate-300 font-sans text-xs whitespace-normal break-words leading-snug block">${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(c, c.requirements) : c.requirements)}</span>
                                                 <span class="text-[10px] text-mars-pink-soft italic whitespace-normal break-words leading-snug block mt-1">${this.escapeHTML(c.verification || '')}</span>
                                             ` : `<span class="text-slate-600">--</span>`}
                                         </td>
@@ -3475,7 +3475,7 @@ Object.assign(ui, {
             </div>
             <div id="coord-assign-contract-preview" class="p-3 bg-slate-950 border border-slate-800 rounded space-y-1.5">
                 <div class="font-orbitron font-bold text-white uppercase">${this.escapeHTML(first.company)} — ${this.escapeHTML(first.title)}</div>
-                <p class="text-slate-300 leading-relaxed">${this.escapeHTML(first.requirements)}</p>
+                <p class="text-slate-300 leading-relaxed">${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(first, first.requirements) : first.requirements)}</p>
                 <p class="text-mars-pink-soft italic text-[11px]">Verificación: ${this.escapeHTML(first.verification)}</p>
                 <div class="font-mono font-bold pt-1 flex gap-3">
                     <span class="text-emerald-400">+${first.reward} €v (Éxito)</span>
@@ -3493,7 +3493,7 @@ Object.assign(ui, {
         if (!preview || !c) return;
         preview.innerHTML = `
             <div class="font-orbitron font-bold text-white uppercase">${this.escapeHTML(c.company)} — ${this.escapeHTML(c.title)}</div>
-            <p class="text-slate-300 leading-relaxed">${this.escapeHTML(c.requirements)}</p>
+            <p class="text-slate-300 leading-relaxed">${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(c, c.requirements) : c.requirements)}</p>
             <p class="text-mars-pink-soft italic text-[11px]">Verificación: ${this.escapeHTML(c.verification)}</p>
             <div class="font-mono font-bold pt-1 flex gap-3">
                 <span class="text-emerald-400">+${c.reward} €v (Éxito)</span>
@@ -3523,7 +3523,7 @@ Object.assign(ui, {
             phase: ph,
             company: contract.company,
             title: contract.title,
-            requirements: contract.requirements,
+            requirements: (typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(contract, contract.requirements) : contract.requirements),
             reward: contract.reward,
             penalty: contract.penalty,
             verification: contract.verification,
@@ -3551,7 +3551,7 @@ Object.assign(ui, {
                     contractId: contract.id,
                     company: contract.company,
                     title: contract.title,
-                    requirements: contract.requirements,
+                    requirements: (typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(contract, contract.requirements) : contract.requirements),
                     reward: contract.reward,
                     penalty: contract.penalty,
                     verification: contract.verification,
@@ -4037,7 +4037,7 @@ Object.assign(ui, {
                         <span class="text-xs font-orbitron font-bold text-mars-pink-soft uppercase">${this.escapeHTML(signedContract.company)} — ${this.escapeHTML(signedContract.title)}</span>
                         <span class="font-mono text-[11px] font-bold"><span class="text-emerald-400">+${signedContract.reward} €v</span> / <span class="text-red-300">-${signedContract.penalty} €v</span></span>
                     </div>
-                    <p class="text-slate-200 leading-snug"><strong class="text-slate-400 uppercase text-[10px]">Requisitos:</strong> ${this.escapeHTML(signedContract.requirements)}</p>
+                    <p class="text-slate-200 leading-snug"><strong class="text-slate-400 uppercase text-[10px]">Requisitos:</strong> ${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(signedContract, signedContract.requirements) : signedContract.requirements)}</p>
                     ${signedContract.verification ? `<p class="text-mars-pink-soft italic text-[11px]"><strong class="not-italic text-slate-400 uppercase text-[10px]">Verificación:</strong> ${this.escapeHTML(signedContract.verification)}</p>` : ''}
                 </div>` : ''}
 
@@ -4143,7 +4143,7 @@ Object.assign(ui, {
 
             <div class="bg-black/70 p-3 border border-slate-800 space-y-1">
                 <span class="text-[10px] font-mono text-slate-400 uppercase font-bold">Requisitos Auditados:</span>
-                <p class="text-slate-200 font-sans">${this.escapeHTML(c.requirements)}</p>
+                <p class="text-slate-200 font-sans">${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(c, c.requirements) : c.requirements)}</p>
                 <span class="text-[10px] font-mono text-slate-400 uppercase font-bold block pt-1">Criterio Oficial de Verificación:</span>
                 <p class="text-mars-pink-soft italic">${this.escapeHTML(c.verification)}</p>
             </div>

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.52
+// Versión: v2.1.53
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -10596,7 +10596,9 @@ try {
                     'phase' => $cPhase,
                     'company' => $contractDef['company'],
                     'title' => $contractDef['title'],
-                    'requirements' => $contractDef['requirements'],
+                    'requirements' => function_exists('getContractRequirementsTextServer')
+                        ? getContractRequirementsTextServer((string)$contractDef['id'], (string)$contractDef['requirements'], $actionStateCtx['config'] ?? [])
+                        : $contractDef['requirements'],
                     'reward' => (float)$contractDef['reward'],
                     'penalty' => (float)$contractDef['penalty'],
                     'verification' => $contractDef['verification'],
@@ -12131,7 +12133,9 @@ try {
                     'phase' => $ph,
                     'company' => (string)($cData['company'] ?? ''),
                     'title' => (string)$cData['title'],
-                    'requirements' => (string)($cData['requirements'] ?? ''),
+                    'requirements' => function_exists('getContractRequirementsTextServer')
+                        ? getContractRequirementsTextServer((string)$cData['contractId'], (string)($cData['requirements'] ?? ''), $actionStateCtx['config'] ?? [])
+                        : (string)($cData['requirements'] ?? ''),
                     'reward' => (float)($cData['reward'] ?? 0),
                     'penalty' => (float)($cData['penalty'] ?? 0),
                     'verification' => (string)($cData['verification'] ?? ''),

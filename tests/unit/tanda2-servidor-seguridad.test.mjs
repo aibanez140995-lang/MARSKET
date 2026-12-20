@@ -748,7 +748,7 @@ test('REG-S1-06 [S1-ALTO-07]: CEO_REVIEW_DELIVERABLE (RETURN) conserva wasTeache
 test('REG-S1-07 [S1-ALTO-09]: getContractDeliverableDeadlineMsServer lee deliverableSchedule[dk].deadline y config.deadlines antes de $defaults (y REVOKE_CONTRACT_PENALTY pasa a CUMPLIDO)', () => {
     const phpContracts = read('api/contracts.php');
     const srvDlBlock = extractBlock(phpContracts, 'function getContractDeliverableDeadlineMsServer(', 1600);
-    assert.equal(srvDlBlock.includes("'budgetPostProto' => '2027-02-15T23:59'"), true);
+    assert.equal(srvDlBlock.includes("'budgetPostProto' => '2027-01-09T23:59'"), true);
     assert.equal(srvDlBlock.includes("\$sched['deadline'] ?? ''"), true);
     assert.equal(srvDlBlock.includes("\$deadlinesMap[\$delivKey] ?? ''"), true);
     assert.equal(srvDlBlock.includes("\$config['phaseDeadlines']['III']['closeDate']"), true);

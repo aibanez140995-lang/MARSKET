@@ -159,7 +159,7 @@ test('T3-03: _getContractDeadlineMs cierra a 23:59:59.999 Europe/Madrid tanto en
     assert.equal(summerMs, Date.UTC(2027, 3, 23, 21, 59, 59, 999));
 
     const phpContracts = read('api/contracts.php');
-    const srvDlBlock = extractBlock(phpContracts, 'function getContractDeliverableDeadlineMsServer(', 1800);
+    const srvDlBlock = extractBlock(phpContracts, 'function getContractDeliverableDeadlineMsServer(', 2200);
     assert.equal(srvDlBlock.includes("new \\DateTimeZone('Europe/Madrid')"), true);
     assert.equal(srvDlBlock.includes("T23:59:59"), true);
     assert.equal(srvDlBlock.includes('* 1000 + 999'), true);

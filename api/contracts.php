@@ -9,8 +9,11 @@ declare(strict_types=1);
  */
 function getContractDeliverableDeadlineMsServer(string $delivKey, array $config): int {
     $defaults = [
+        'budgetInitial' => '2026-11-20T23:59',
+        'preliminaryReport' => '2026-12-15T23:59',
         'brandIdentity_dec' => '2026-12-15T23:59',
-        'budgetPostProto' => '2027-02-15T23:59',
+        'budgetPostProto' => '2027-01-09T23:59',
+        'balanceSheet' => '2027-03-31T23:59',
         'businessModelCanvas' => '2027-04-23T23:59',
         'phase3Close' => '2027-03-31T23:59'
     ];
@@ -591,4 +594,64 @@ function autoSettleEligibleContractsServer(array &$co, string $cid, array $fullS
     }
 
     return $settledNow;
+}
+
+/**
+ * Formatea un timestamp en milisegundos como fecha corta dd/mm/YYYY en zona Europe/Madrid.
+ */
+function formatMadridDateOnlyServer(int $ms): string {
+    if ($ms <= 0) return '';
+    try {
+        $tz = new \DateTimeZone('Europe/Madrid');
+        $dt = (new \DateTimeImmutable('@' . intdiv($ms, 1000)))->setTimezone($tz);
+        return $dt->format('d/m/Y');
+    } catch (\Throwable $e) {
+        return '';
+    }
+}
+
+/**
+ * Devuelve el texto de requisitos del contrato sincronizado automáticamente con las fechas reales de entrega en config.
+ */
+function getContractRequirementsTextServer(string $contractId, string $fallbackText, array $config): string {
+    $cid = strtoupper(trim($contractId));
+    switch ($cid) {
+        case 'F1-C03': {
+            $dl = getContractDeliverableDeadlineMsServer('brandIdentity_dec', $config);
+            $earlyMs = $dl > 0
+                ? (function_exists('subtractEffectiveHoursMsServer') ? subtractEffectiveHoursMsServer($dl, 48.0) : ($dl - (48 * 3600 * 1000)))
+                : 0;
+            $dStr = formatMadridDateOnlyServer($earlyMs);
+            if ($dStr === '') return $fallbackText;
+            return "Registrar la Identidad Corporativa inicial completa (Logo, Misión, Visión, Valores) al menos 48 horas antes de la fecha límite oficial (antes del {$dStr}).";
+        }
+        case 'F1-C05': {
+            $s1 = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('budgetInitial', $config));
+            $s2 = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('preliminaryReport', $config));
+            if ($s1 === '' || $s2 === '') return $fallbackText;
+            return "Desviación inferior al 5% entre el presupuesto inicial del {$s1} y los costes reales computados en el prototipo del {$s2}.";
+        }
+        case 'F2-C04': {
+            $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('budgetPostProto', $config));
+            if ($dStr === '') return $fallbackText;
+            return "Entregar a tiempo el Presupuesto post-prototipo ({$dStr}) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.";
+        }
+        case 'F3-C02': {
+            $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('balanceSheet', $config));
+            if ($dStr === '') return $fallbackText;
+            return "Presentar Ingresos-gastos reales al {$dStr} con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.";
+        }
+        case 'F3-C05': {
+            $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('phase3Close', $config));
+            if ($dStr === '') return $fallbackText;
+            return "Contratar el Pack 'Prensa Tradicional' (300 €v) o 'Despegue Híbrido' (375 €v) y justificar en un documento de Drive la ejecución del 100% de las acciones antes del {$dStr}.";
+        }
+        case 'F4-C04': {
+            $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('businessModelCanvas', $config));
+            if ($dStr === '') return $fallbackText;
+            return "Presentar el Canvas de Modelo de Negocio el {$dStr} con métricas clave cuantitativas y calificación igual o superior a 8,5/10.";
+        }
+        default:
+            return $fallbackText;
+    }
 }
