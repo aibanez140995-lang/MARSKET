@@ -609,7 +609,7 @@ test('T9-03d [Carta y Contratos]: startFlipped, Volver a la Vitrina, barra Acero
     assert.equal(cardModalHtml.includes('Acero ➔ Cian ➔ Oro ➔ Élite'), true);
     assert.equal(cardModalHtml.includes('60.0 / 72 IGE'), true);
     assert.equal(cardModalHtml.includes('12.0 pts'), true);
-    assert.equal(cardModalHtml.includes('≥ 58'), true);
+    assert.equal(cardModalHtml.includes('≥ 65'), true);
     const ch2112 = ctx.APP_CHANGELOG.find(c => c.version === '2.1.12');
     assert.ok(ch2112);
     assert.equal(ch2112.highlights.every(h => typeof h.type === 'string' && h.type.length > 0), true);

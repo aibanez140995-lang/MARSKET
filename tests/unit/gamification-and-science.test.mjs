@@ -123,7 +123,7 @@ test('Paridad con servidor PHP (api/gamification.php): Brent a 2 decimales y cor
         true,
         'api/gamification.php debe mantener el redondeo Brent a 2 decimales con suelo 0.01'
     );
-    assert.equal(phpGamif.includes('$minBar >= 72'), true);
-    assert.equal(phpGamif.includes('$minBar >= 58'), true);
-    assert.equal(phpGamif.includes('$minBar >= 45'), true);
+    assert.equal(phpGamif.includes('$minBar >= 78'), true);
+    assert.equal(phpGamif.includes('$minBar >= 65'), true);
+    assert.equal(phpGamif.includes('$minBar >= 50'), true);
 });

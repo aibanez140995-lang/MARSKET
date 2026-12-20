@@ -4276,6 +4276,23 @@ const ui = {
             return new Date(rawDl).getTime() || Number.MAX_SAFE_INTEGER;
         };
 
+        const phaseOrdMap = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        const curPhaseOrd = phaseOrdMap[curPhaseKey] || 1;
+        const prevPhasePendingDefs = defs
+            .filter(d => {
+                const dPhOrd = phaseOrdMap[getPhaseFor(d)] || 9;
+                if (dPhOrd >= curPhaseOrd) return false;
+                if (this.isDeliverableLocked(d.key, co)) return false;
+                const st = co?.deliverables?.[d.key]?.status || '';
+                return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO';
+            })
+            .sort((a, b) => {
+                const aRet = co?.deliverables?.[a.key]?.returnByTeacher ? 1 : 0;
+                const bRet = co?.deliverables?.[b.key]?.returnByTeacher ? 1 : 0;
+                if (aRet !== bRet) return bRet - aRet;
+                return getDlTs(a) - getDlTs(b);
+            });
+
         const activePhaseDefs = defs.filter(d => getPhaseFor(d) === curPhaseKey);
         const phaseDoneCount = activePhaseDefs.filter(d => co?.deliverables?.[d.key]?.status === 'DELIVERED_TO_TEACHER').length;
 
@@ -4297,15 +4314,23 @@ const ui = {
             });
 
         const nextPending = pendingDocs[0];
+        const nextPendingPhase = nextPending ? getPhaseFor(nextPending) : curPhaseKey;
+        const isNextPendingPrevPhase = Boolean(nextPending && (phaseOrdMap[nextPendingPhase] || 9) < curPhaseOrd);
         const dlDate = getDlDateFor(nextPending);
         let dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
         const nextPendingDlTs = nextPending ? getDlTs(nextPending) : Number.MAX_SAFE_INTEGER;
         const daysToNextPending = nextPending ? ((nextPendingDlTs - Date.now()) / 86400000) : Infinity;
-        const isUrgentDeliverable = Boolean(nextPending && Number.isFinite(daysToNextPending) && daysToNextPending < 7);
+        const isUrgentDeliverable = Boolean(nextPending && (isNextPendingPrevPhase || (Number.isFinite(daysToNextPending) && daysToNextPending < 7)));
         const coName = co?.name || 'TU EMPRESA';
 
-        let missionLabel = `Próximo Entregable (${effectiveRole.replace('_', ' ')})`;
-        let missionValue = nextPending ? this.escapeHTML(nextPending.shortName || nextPending.name) : '¡Entregables del departamento al día!';
+        let missionLabel = isNextPendingPrevPhase
+            ? `Entrega atrasada (Fase ${nextPendingPhase})`
+            : `Próximo Entregable (${effectiveRole.replace('_', ' ')})`;
+        let missionValue = nextPending
+            ? (isNextPendingPrevPhase
+                ? `🚨 Completar entrega atrasada: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`
+                : this.escapeHTML(nextPending.shortName || nextPending.name))
+            : '¡Entregables del departamento al día!';
         let directActionView = nextPending ? 'role_deliverables' : (effectiveRole === 'CEO' ? 'dashboard' : (effectiveRole === 'FINANZAS' ? 'finance' : (effectiveRole === 'TECNICO' ? 'tech_workshop' : (effectiveRole === 'MARKETING' ? 'brand' : 'ailog'))));
         let directActionLabel = nextPending ? `⚡ Ir a entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)} ➔` : '⚡ Ir a mi Panel ➔';
         let directScope = 'MY_ROLE';
@@ -4319,6 +4344,8 @@ const ui = {
             const sum = this.getCeoPendingSummary(co);
             const urgentSubmittedCeoDef = sum.submittedCeoDefs.find(d => ((getDlTs(d) - Date.now()) / 86400000) < 7);
             const ownUrgentCeoDef = pendingDocs.find(d => d.role === 'CEO' && ((getDlTs(d) - Date.now()) / 86400000) < 7);
+            const prevOwnCeoDef = prevPhasePendingDefs.find(d => d.role === 'CEO');
+            const prevTeamDef = prevPhasePendingDefs[0];
             if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
                 const firstRet = sum.teacherReturnedDefs[0];
                 const retDlDate = firstRet ? getDlDateFor(firstRet) : null;
@@ -4339,6 +4366,15 @@ const ui = {
                 directAnchorId = 'ceo-executive-tray';
                 directActionLabel = '⚡ Visar Ahora ➔';
                 tip = 'Tu equipo ya subió el Drive. Revísalo y pulsa Visar; si faltan < 24 h se elevará solo tras 3 h de margen (o al cierre).';
+            } else if (prevOwnCeoDef) {
+                const prevPh = getPhaseFor(prevOwnCeoDef);
+                const prevDl = getDlDateFor(prevOwnCeoDef);
+                dlBadge = prevDl ? this.getDeadlineStatus(prevDl) : null;
+                missionLabel = `Entrega atrasada (Fase ${prevPh})`;
+                missionValue = `🚨 Completar entrega atrasada: ${this.escapeHTML(prevOwnCeoDef.shortName || prevOwnCeoDef.name)}`;
+                directActionView = 'role_deliverables';
+                directActionLabel = '⚡ Completar ahora ➔';
+                tip = 'Este documento pertenece a una fase anterior y sigue sin entregarse. Súbelo cuanto antes.';
             } else if (ownUrgentCeoDef) {
                 const ownDl = getDlDateFor(ownUrgentCeoDef);
                 dlBadge = ownDl ? this.getDeadlineStatus(ownDl) : null;
@@ -4385,6 +4421,17 @@ const ui = {
                 directAnchorId = 'resolutions-motions-panel';
                 directActionLabel = '⚡ Ir a Votar ➔';
                 tip = 'Avisa a los socios que aún no hayan votado para cerrar la moción.';
+            } else if (prevTeamDef) {
+                const prevPh = getPhaseFor(prevTeamDef);
+                const prevDl = getDlDateFor(prevTeamDef);
+                const roleTxt = (prevTeamDef.role || '').replace('_', ' ');
+                dlBadge = prevDl ? this.getDeadlineStatus(prevDl) : null;
+                missionLabel = `Entrega atrasada · Fase ${prevPh}`;
+                missionValue = `🚨 Falta ${this.escapeHTML(roleTxt)}: ${this.escapeHTML(prevTeamDef.shortName || prevTeamDef.name)}`;
+                directActionView = 'role_deliverables';
+                directScope = 'ALL';
+                directActionLabel = '⚡ Ver Entregas Atrasadas ➔';
+                tip = `Queda pendiente un documento de una fase anterior. Avisa a ${roleTxt} para que suba el enlace Drive cuanto antes.`;
             } else {
                 missionLabel = `Estado del equipo (Fase ${curPhaseKey})`;
                 missionValue = nextPending
@@ -4429,7 +4476,7 @@ const ui = {
             const cartCount = (co?.cart || []).length;
             const hasOrders = (co?.orders || []).length > 0;
             if (isUrgentDeliverable && !(nextPending.key === 'hoja_taller_fyq' && returnedHoja)) {
-                missionLabel = 'Entregable prioritario (< 7 días)';
+                missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
@@ -4512,7 +4559,7 @@ const ui = {
                     directAnchorId = 'ops-hoja-taller-panel';
                     directActionLabel = '⚡ Revisar Hoja ➔';
                 } else {
-                    missionLabel = 'Entregable prioritario (< 7 días)';
+                    missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                     missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                     directActionView = 'role_deliverables';
                     directActionLabel = '⚡ Ir a entregar ➔';
@@ -4575,7 +4622,7 @@ const ui = {
             const pendingMktPacks = (co?.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
             const totalFin = pendingOrders + pendingB2BSales + pendingMktPacks;
             if (isUrgentDeliverable) {
-                missionLabel = 'Entregable prioritario (< 7 días)';
+                missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
@@ -4631,7 +4678,7 @@ const ui = {
             const waitingCeoActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'PENDIENTE_CEO'));
             const waitingCoordActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'VALIDADO_CEO'));
             if (isUrgentDeliverable) {
-                missionLabel = 'Entregable prioritario (< 7 días)';
+                missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
                 directActionLabel = '⚡ Ir a entregar ➔';
@@ -7164,9 +7211,9 @@ const ui = {
             const curIge = Number(co.cardMetrics.ige || 0);
             const curTier = Number(co.cardMetrics.tier || 1);
             const tierSteps = [
-                { tier: 1, nextName: 'Cian', targetIge: 55, targetBar: 45 },
-                { tier: 2, nextName: 'Oro', targetIge: 72, targetBar: 58 },
-                { tier: 3, nextName: 'Élite', targetIge: 86, targetBar: 72 }
+                { tier: 1, nextName: 'Cian', targetIge: 55, targetBar: 50 },
+                { tier: 2, nextName: 'Oro', targetIge: 72, targetBar: 65 },
+                { tier: 3, nextName: 'Élite', targetIge: 86, targetBar: 78 }
             ];
             const stepObj = tierSteps.find(s => curTier <= s.tier);
             if (stepObj && curTier < 4) {

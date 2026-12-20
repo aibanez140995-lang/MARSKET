@@ -1630,15 +1630,15 @@ function computeTierFromIgeAndBarsServer(float $ige, array $bars): array {
     $tier = 1;
     $tierKey = 'ACERO';
     $tierLabel = 'ACERO';
-    if ($ige >= 86.0 && $minBar >= 72) {
+    if ($ige >= 86.0 && $minBar >= 78) {
         $tier = 4;
         $tierKey = 'ELITE';
         $tierLabel = 'ÉLITE';
-    } elseif ($ige >= 72.0 && $minBar >= 58) {
+    } elseif ($ige >= 72.0 && $minBar >= 65) {
         $tier = 3;
         $tierKey = 'ORO';
         $tierLabel = 'ORO';
-    } elseif ($ige >= 55.0 && $minBar >= 45) {
+    } elseif ($ige >= 55.0 && $minBar >= 50) {
         $tier = 2;
         $tierKey = 'CIAN';
         $tierLabel = 'CIAN';
@@ -1647,14 +1647,14 @@ function computeTierFromIgeAndBarsServer(float $ige, array $bars): array {
     $blockedByDept = null;
     $targetThreshold = null;
     $targetTierLabel = null;
-    if ($tier < 4 && $ige >= 86.0 && $minBar < 72) {
-        $targetThreshold = 72;
+    if ($tier < 4 && $ige >= 86.0 && $minBar < 78) {
+        $targetThreshold = 78;
         $targetTierLabel = 'ÉLITE';
-    } elseif ($tier < 3 && $ige >= 72.0 && $minBar < 58) {
-        $targetThreshold = 58;
+    } elseif ($tier < 3 && $ige >= 72.0 && $minBar < 65) {
+        $targetThreshold = 65;
         $targetTierLabel = 'ORO';
-    } elseif ($tier < 2 && $ige >= 55.0 && $minBar < 45) {
-        $targetThreshold = 45;
+    } elseif ($tier < 2 && $ige >= 55.0 && $minBar < 50) {
+        $targetThreshold = 50;
         $targetTierLabel = 'CIAN';
     }
     if ($targetThreshold !== null) {

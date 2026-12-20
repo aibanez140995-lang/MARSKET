@@ -155,6 +155,7 @@ test('NAV-06: getStudentNextStep CEO asigna subTab y anchorId exactos para AESA 
         name: 'AERO NOVA',
         balance: 500,
         deliverables: {
+            lenPressRelease: { status: 'DELIVERED_TO_TEACHER', driveUrl: 'https://docs.google.com/document/d/pr1/edit' },
             preliminaryReport: { status: 'DELIVERED_TO_TEACHER', driveUrl: 'https://docs.google.com/document/d/abc/edit' }
         },
         orders: [{ id: 'O1', status: 'EJECUTADO', items: [{ name: 'Tubo' }] }],

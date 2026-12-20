@@ -165,10 +165,10 @@ const gamification = {
 
     getBarColorMeta(val) {
         const v = Number(val) || 0;
-        if (v >= 85) return { color: '#ffd700', cls: 'bg-amber-400', label: 'Élite' };
-        if (v >= 65) return { color: '#10b981', cls: 'bg-emerald-400', label: 'Sólido' };
-        if (v >= 45) return { color: '#00f0ff', cls: 'bg-mars-cyan', label: 'Orbital' };
-        return { color: '#f59e0b', cls: 'bg-amber-500', label: 'Alerta' };
+        if (v >= 78) return { color: '#10b981', cls: 'bg-emerald-400', label: 'Élite' };
+        if (v >= 65) return { color: '#fbbf24', cls: 'bg-amber-400', label: 'Oro' };
+        if (v >= 50) return { color: '#00f0ff', cls: 'bg-mars-cyan', label: 'Cian' };
+        return { color: '#94a3b8', cls: 'bg-slate-400', label: 'Acero' };
     },
 
     isCustomOrIdCatalogItem(item) {

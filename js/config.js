@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.51) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.52) ---
 
-const APP_VERSION = "2.1.51";
+const APP_VERSION = "2.1.52";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,17 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.51
+// Changelog Oficial de Producción v2.1.52
 const APP_CHANGELOG = [
+    {
+      version: "2.1.52",
+      date: "2026-12-20",
+      title: "Aviso de entregas atrasadas de fases anteriores y barras de Carta ajustadas",
+      highlights: [
+        { type: "ENTREGAS ATRASADAS", text: "Si una startup pasa a Fase II (o superior) con algún entregable de una fase anterior sin entregar, la tarjeta «Tu Turno Hoy» destacará ese documento atrasado antes de pasar a tareas nuevas de la fase actual para que no se quede olvidado." },
+        { type: "CARTA OFICIAL (OPCIÓN C)", text: "Los colores y requisitos mínimos de las 5 barras de departamento quedan alineados de forma exigente y alcanzable: Cian (≥ 50), Oro (≥ 65) y Élite (≥ 78), manteniendo el IGE de cada nivel (55 / 72 / 86)." }
+      ]
+    },
     {
       version: "2.1.51",
       date: "2026-12-20",

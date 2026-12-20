@@ -5005,7 +5005,7 @@ Object.assign(ui, {
                     </summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 font-sans space-y-1.5 leading-relaxed">
                         <p>• El <strong>IGE (0–100)</strong> combina 5 bloques: <strong>Técnico/Vuelos (25%)</strong>, <strong>Económico (20%)</strong>, <strong>Académico (20%)</strong>, <strong>Gobernanza y Cultura (20%)</strong> y <strong>Marca y Órbita. (15%)</strong>, menos posibles sanciones.</p>
-                        <p>• Tu <strong>Carta</strong> evoluciona por 4 niveles —<strong>Acero</strong>, <strong>Cian (IGE ≥ 55 y barras ≥ 45)</strong>, <strong>Oro (IGE ≥ 72 y barras ≥ 58)</strong> y <strong>Élite (IGE ≥ 86 y barras ≥ 72)</strong>— según tu IGE y la barra más baja de los 5 departamentos (CEO, TEC, FIN, OPS, MKT): ¡las medallas ocultas suman +3 pts a la barra de su rol!</p>
+                        <p>• Tu <strong>Carta</strong> evoluciona por 4 niveles —<strong>Acero</strong>, <strong>Cian (IGE ≥ 55 y barras ≥ 50)</strong>, <strong>Oro (IGE ≥ 72 y barras ≥ 65)</strong> y <strong>Élite (IGE ≥ 86 y barras ≥ 78)</strong>— según tu IGE y la barra más baja de los 5 departamentos (CEO, TEC, FIN, OPS, MKT): ¡las medallas ocultas suman +3 pts a la barra de su rol!</p>
                     </div>
                 </details>
             </div>`;
