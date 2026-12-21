@@ -108,21 +108,19 @@ function computeAcademicMirror(grades = {}, customWeights = null) {
 function computeIgePrivPub(nonAcadPts, acad, penaltyPts = 0) {
     const rawPriv = nonAcadPts + (20 * acad.ratio);
     const igePrivate = Number(Math.max(0, Math.min(100, rawPriv - penaltyPts)).toFixed(1));
-    const igePublic = acad.evaluatedSubjects >= 2
-        ? igePrivate
-        : Number(Math.max(0, Math.min(100, nonAcadPts - penaltyPts)).toFixed(1));
+    const igePublic = igePrivate;
     return { igePrivate, igePublic };
 }
 
-test('v2.1.56 api/gamification.php implementa Opción C, monotonía pública y blockSummary solo en private', () => {
+test('v2.1.57 api/gamification.php implementa Opción C, IGE público progresivo desde la 1.ª materia y blockSummary solo en private', () => {
     const php = read('api/gamification.php');
     assert.match(php, /'coverageBySubject'\s*=>\s*\$coverageBySubject/);
     assert.match(php, /'effectiveBySubject'\s*=>\s*\$effectiveBySubject/);
     assert.match(php, /'coveragePct'\s*=>\s*round\(\$coverageRatio \* 100\.0, 1\)/);
     assert.match(php, /'subjectWeights'\s*=>\s*\$subjectWeightsMap/);
-    assert.match(php, /\$canShowAcadPublic\s*=\s*\(\$acad\['evaluatedSubjects'\]\s*>=\s*2\);/);
+    assert.match(php, /\$canShowAcadPublic\s*=\s*true;/);
+    assert.match(php, /\$igePublic\s*=\s*\$igePrivate;/);
     assert.doesNotMatch(php, /\$wNoAcad/, 'No debe renormalizar el IGE público sin académico para evitar bajadas al pasar de 1 a 2 materias');
-    assert.match(php, /\$rawIgePublic\s*=\s*\([\s\S]*?\)\s*\*\s*\(100\.0\s*\/\s*\$wTotal\);/);
     assert.match(php, /\$weightedRoleAcad\s*=\s*function/);
     assert.match(php, /'acadCoveragePct'\s*=>/);
     assert.match(php, /'acadSubjectCoverage'\s*=>/);
@@ -186,12 +184,12 @@ test('v2.1.56 Matemática Opción C: progresión real por fases, nota 0, final h
     assert.equal(zeroGrade.acadPts20, 0.0);
     assert.equal(Number.isFinite(zeroGrade.ratio), true);
 
-    // 4. Monotonía del IGE público al pasar de 1 a 2 materias evaluadas
+    // 4. IGE público === privado desde la 1.ª materia evaluada y monotonía al pasar de 1 a 2 materias
     const oneSubj = computeAcademicMirror({ ECO: { scores: { c2: 10 } } });
     const twoSubj = computeAcademicMirror({ ECO: { scores: { c2: 10 } }, LEN: { scores: { c3: 10 } } });
     const ige1 = computeIgePrivPub(40, oneSubj);
     const ige2 = computeIgePrivPub(40, twoSubj);
-    assert.ok(ige1.igePublic <= ige1.igePrivate, 'IGE público nunca debe superar al privado con 1 materia');
+    assert.equal(ige1.igePublic, ige1.igePrivate, 'IGE público debe coincidir con el privado desde la 1.ª materia');
     assert.ok(ige2.igePublic >= ige1.igePublic, 'Al recibir un 10 en la 2.ª materia, el IGE público nunca debe bajar');
 
     // 5. Barras departamentales: ECO c2=10 añade +4.3 pt a FIN (no +17.3 pt); añadir nota en 2.ª materia nunca baja barra

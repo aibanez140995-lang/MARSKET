@@ -391,7 +391,7 @@ test('T3-05b [S2-ALTO-02]: computeAllCardMetricsServer, evaluateAchievementsServ
 // ---------------------------------------------------------------------------
 test('T3-06: Privacidad Opción A en Cartas muestra reverso y exacto a la propia empresa y los oculta a rivales y VIP-0000', () => {
     const phpGamif = read('api/gamification.php');
-    assert.equal(phpGamif.includes("\$canShowAcadPublic = (\$acad['evaluatedSubjects'] >= 2);"), true);
+    assert.equal(phpGamif.includes("\$canShowAcadPublic = true;"), true);
     assert.equal(phpGamif.includes('round($valPubRaw / 5.0) * 5'), true);
 
     const ctx = createMarsketContext();

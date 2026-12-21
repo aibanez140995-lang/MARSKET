@@ -36,7 +36,7 @@ test('Backend Duelos: catálogo, guarda $reconcileDuels y funciones puras en api
     assert.ok(php.includes('DUEL_STOCK_'));
     assert.ok(php.includes('AEE_INDEX_VIRTUAL'));
     assert.ok(php.includes("unset(\$copy['sanctionsCount'], \$copy['bonusBreakdown'], \$copy['igePublic']);"));
-    assert.ok(php.includes("unset(\$copy['prizeEurV'], \$copy['stockDeltaPct'], \$copy['stockBridgeKey']);"));
+    assert.ok(php.includes("unset(\$copy['prizeEurV'], \$copy['stockDeltaPct'], \$copy['stockBridgeKey'], \$copy['deltaIgeCause'], \$copy['tieBreakLabel']);"));
 });
 
 test('Backend Duelos: paridad de claves de entregables Fase III y IV entre JS y PHP', () => {
@@ -62,7 +62,7 @@ test('Backend Duelos: LWW anti-resurrección EXC_02/06/07, endpoint POST /api/ad
     assert.ok(api.includes('DUEL_PRIZE_duel_test_'));
     assert.ok(api.includes('sanitizeDuelsForClientServer'));
     assert.ok(api.includes("reconcileExclusiveMedalsServer(\$currentState, true, \$now, getMadridDateTime(\$now)->format('c'), \$curPh, true, \$cardMetricsReset)"));
-    assert.ok(api.includes("\$stealablePostCodes = ['EXC_02', 'EXC_06', 'EXC_07'];"));
+    assert.ok(api.includes("'duelWins', 'achievements', 'medalsCount'"));
     assert.ok(api.includes("\$srvDwUpd = (int)(\$currCfg['duelWindowsUpdatedAt'] ?? 0);"));
     assert.ok(api.includes("unset(\$dwTestRef['results'][\$targetCid]);"));
     assert.match(api, /reconcileCompanyFromStateToCompanyState\(\s*\$currentState\['companies'\]\[\$csCid\],\s*\$csCo,\s*\$dismIds,\s*\$recHist,\s*\$csCid,\s*true,\s*\$currentState\s*\)/);

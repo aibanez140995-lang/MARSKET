@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.56
+// Versión: v2.1.57
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -7340,7 +7340,7 @@ try {
                         }
                         $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
                         if (!$isCoord) {
-                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'logoUpdatedAt', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'duelWins', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'medalsSeenByRole', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
+                            foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'logoUpdatedAt', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'duelWins', 'achievements', 'medalsCount', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'medalsSeenByRole', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
                                 if (array_key_exists($coordProtectedField, $sCo)) {
                                     $co[$coordProtectedField] = $sCo[$coordProtectedField];
                                 } else {
@@ -7652,41 +7652,14 @@ try {
                         }
                         // Protección LWW en rama docente/coordinación para medallas, vuelos verificados, entregables, IA y MKT
                         if (!$clientResetNewer) {
-                            // Medallas: unión sin perder logros recién otorgados en servidor y respetando robos recientes de EXC_02
+                            // Medallas: 100 % autoritativas del servidor en POST /api/state (evita forja no-COORD y resurrección tras RESET_TEST_DUELS)
                             $sAch = is_array($sCo['achievements'] ?? null) ? $sCo['achievements'] : [];
-                            $iAch = is_array($co['achievements'] ?? null) ? $co['achievements'] : [];
-                            if (!empty($sAch) || !empty($iAch)) {
-                                $mergedAch = $iAch;
-                                foreach ($sAch as $acKey => $acData) {
-                                    if (!isset($mergedAch[$acKey])) {
-                                        $mergedAch[$acKey] = $acData;
-                                    } elseif (is_array($acData) && is_array($mergedAch[$acKey])) {
-                                        $sCnt = (int)($acData['count'] ?? 1);
-                                        $iCnt = (int)($mergedAch[$acKey]['count'] ?? 1);
-                                        if ($sCnt > $iCnt) $mergedAch[$acKey] = $acData;
-                                    }
-                                }
-                                $stealablePostCodes = ['EXC_02', 'EXC_06', 'EXC_07'];
-                                if (!empty($currentState['recordHistory']) && is_array($currentState['recordHistory'])) {
-                                    $coUpdMs = (int)($co['updatedAt'] ?? 0);
-                                    foreach ($stealablePostCodes as $excCode) {
-                                        if (isset($mergedAch[$excCode]) && !isset($sAch[$excCode])) {
-                                            foreach ($currentState['recordHistory'] as $rhItem) {
-                                                if (is_array($rhItem)
-                                                    && (string)($rhItem['code'] ?? '') === $excCode
-                                                    && ($rhItem['fromCoId'] ?? '') === $cid
-                                                    && (int)($rhItem['timestamp'] ?? 0) >= $coUpdMs
-                                                ) {
-                                                    unset($mergedAch[$excCode]);
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                $co['achievements'] = $mergedAch;
-                                $co['medalsCount'] = countActiveAchievementsForCompanyServer($currentState, $co, (string)$cid);
+                            if (array_key_exists('achievements', $sCo)) {
+                                $co['achievements'] = $sAch;
+                            } else {
+                                unset($co['achievements']);
                             }
+                            $co['medalsCount'] = countActiveAchievementsForCompanyServer($currentState, $co, (string)$cid);
                             // Vuelos: solo FYQ, MAT o COORD_* pueden mutar flightTests en POST /api/state
                             if (!$isCoord && !in_array($teacherRoleState, ['FYQ', 'MAT'], true)) {
                                 if (array_key_exists('flightTests', $sCo)) {
@@ -15841,6 +15814,30 @@ try {
         $currentState = $row ? json_decode($row['data'], true) : [];
         if (!is_array($currentState)) $currentState = [];
         ensureTestCompaniesInState($currentState);
+        // Reconciliar company_state de otras empresas (p. ej. TEST-1111) antes de redistribuir medallas exclusivas
+        if (!empty($currentState['companies']) && is_array($currentState['companies'])) {
+            $csStmtReset = $pdo->query("SELECT company_id, data FROM company_state");
+            if ($csStmtReset) {
+                $dismIdsReset = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+                $recHistReset = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+                while ($csRowReset = $csStmtReset->fetch()) {
+                    $csCidReset = (string)($csRowReset['company_id'] ?? '');
+                    if ($csCidReset === '' || $csCidReset === $targetCid || empty($csRowReset['data']) || !isset($currentState['companies'][$csCidReset]) || !is_array($currentState['companies'][$csCidReset])) continue;
+                    $csCoReset = json_decode($csRowReset['data'], true);
+                    if (!is_array($csCoReset)) continue;
+                    $currentState['companies'][$csCidReset] = reconcileCompanyFromStateToCompanyState(
+                        $currentState['companies'][$csCidReset],
+                        $csCoReset,
+                        $dismIdsReset,
+                        $recHistReset,
+                        $csCidReset,
+                        true,
+                        $currentState
+                    );
+                }
+                $csStmtReset->closeCursor();
+            }
+        }
 
         $now = (int)round(microtime(true) * 1000);
         $extraModifiedCids = [$targetCid => true];

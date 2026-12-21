@@ -59,7 +59,7 @@ test('T2-02: RESOLVE_B2B_CUSTOMS y reset-test-company reembolsan íntegro en Led
     assert.equal(customsBlock.includes("'delta' => \$dupPrice"), true);
     assert.equal(customsBlock.includes("'delta' => \$price"), true);
 
-    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 16000);
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 20000);
     assert.equal(resetBlock.includes("'CANCELADO_BAJA'"), true);
     assert.equal(resetBlock.includes("'delta' => \$price"), true);
 
@@ -98,7 +98,7 @@ test('T2-03b [S1-CRIT-02]: RESOLVE_B2B_CUSTOMS exige coincidencia de sellerCoId 
     assert.equal(customsBlock.includes("(string)(\$dup['sellerCoId'] ?? '') === \$sellerCoId && (string)(\$dup['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
     assert.equal(customsBlock.includes("(string)(\$otherC['sellerCoId'] ?? '') === \$sellerCoId && (string)(\$otherC['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
 
-    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 16000);
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 20000);
     assert.equal(resetBlock.includes("(string)(\$otherC['sellerCoId'] ?? '') === \$sCid && (string)(\$otherC['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
     assert.equal(resetBlock.includes("(string)(\$mOff['sellerCoId'] ?? '') === \$sCid && (string)(\$mOff['sourceOrderKey'] ?? '') === \$cSourceKey"), true);
 
@@ -577,7 +577,7 @@ test('T2-10: SQLite purga company_state/bitacora_ia_urls/orbita_reads/moderation
     }
 
     const php = read('api/index.php');
-    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 16000);
+    const resetBlock = extractBlock(php, "if (\$endpoint === 'admin/reset-test-company')", 20000);
     for (const expected of ["b2bMarket", "pendingCustom", "suggestionsToAlex", "PENDIENTE_ADUANA", "deletedPendingCustomIds", "deletedSuggestionIds"]) {
         assert.equal(resetBlock.includes(expected), true, `reset-test-company debe limpiar ${expected}`);
     }
@@ -751,7 +751,8 @@ test('REG-S1-07 [S1-ALTO-09]: getContractDeliverableDeadlineMsServer lee deliver
     assert.equal(srvDlBlock.includes("'budgetPostProto' => '2027-01-09T23:59'"), true);
     assert.equal(srvDlBlock.includes("\$sched['deadline'] ?? ''"), true);
     assert.equal(srvDlBlock.includes("\$deadlinesMap[\$delivKey] ?? ''"), true);
-    assert.equal(srvDlBlock.includes("\$config['phaseDeadlines']['III']['closeDate']"), true);
+    assert.equal(srvDlBlock.includes("\$config['phaseSchedule']['III']"), true);
+    assert.equal(srvDlBlock.includes("\$p3Legacy['closeDate']"), true);
 
     const phpIndex = read('api/index.php');
     const revPenBlock = extractBlock(phpIndex, "case 'REVOKE_CONTRACT_PENALTY':", 5200);

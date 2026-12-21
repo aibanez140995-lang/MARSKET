@@ -18,7 +18,7 @@ describe('Empresas TEST por fase (TEST-2222/3333/4444) y hotfix reset stdClass',
         // El endpoint reset-test-company debe aceptar los 5 sandboxes y ejecutar reconcileExclusiveMedalsServer ANTES de finalizeEmptyMapObjectsForJsonServer
         const rstIdx = apiPhp.indexOf("if ($endpoint === 'admin/reset-test-company')");
         assert.notEqual(rstIdx, -1);
-        const rstBlock = apiPhp.slice(rstIdx, rstIdx + 20000);
+        const rstBlock = apiPhp.slice(rstIdx, rstIdx + 24000);
         assert.match(rstBlock, /isBuiltinSandboxCid\(\$targetCid\)/);
         const recPos = rstBlock.indexOf('reconcileExclusiveMedalsServer(');
         const finDirectPos = rstBlock.indexOf('finalizeEmptyMapObjectsForJsonServer(');

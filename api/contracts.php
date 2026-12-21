@@ -22,8 +22,14 @@ function getContractDeliverableDeadlineMsServer(string $delivKey, array $config)
         : [];
     $deadlinesMap = (isset($config['deadlines']) && is_array($config['deadlines'])) ? $config['deadlines'] : [];
     $phase3CloseCfg = '';
-    if ($delivKey === 'phase3Close' && isset($config['phaseDeadlines']['III']) && is_array($config['phaseDeadlines']['III'])) {
-        $phase3CloseCfg = trim((string)($config['phaseDeadlines']['III']['closeDate'] ?? $config['phaseDeadlines']['III']['deadline'] ?? ''));
+    if ($delivKey === 'phase3Close') {
+        $p3Sched = (isset($config['phaseSchedule']['III']) && is_array($config['phaseSchedule']['III']))
+            ? $config['phaseSchedule']['III']
+            : [];
+        $p3Legacy = (isset($config['phaseDeadlines']['III']) && is_array($config['phaseDeadlines']['III']))
+            ? $config['phaseDeadlines']['III']
+            : [];
+        $phase3CloseCfg = trim((string)($p3Sched['end'] ?? $p3Sched['closeDate'] ?? $p3Sched['deadline'] ?? $p3Legacy['closeDate'] ?? $p3Legacy['deadline'] ?? ''));
     }
     $candidates = [
         $sched['deadline'] ?? '',

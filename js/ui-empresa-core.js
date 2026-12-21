@@ -1286,8 +1286,6 @@ Object.assign(ui, {
             </div>`;
         }
 
-        const ceoSpecialItemsHtml = '';
-
         const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         let ceoGovernanceModulesHtml = '';
         if (isCEO) {
@@ -1323,7 +1321,7 @@ Object.assign(ui, {
                     : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-3 py-2 rounded transition-colors">${isResub ? `🔄 Subsanar AESA (${feeToPay} €v)` : `🚀 Tramitar AESA (${feeToPay} €v)`}</button>`;
             } else if (isPrelimPendingCeo) {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">VISAR PRELIMINAR</span>';
-                aesaActionBtn = `<button type="button" onclick="document.getElementById('ceo-executive-tray')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] w-full bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">↑ Visar Preliminar Arriba</button>`;
+                aesaActionBtn = `<button type="button" onclick="ui.scrollToAnchor('ceo-executive-tray')" class="min-h-[44px] w-full bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">↑ Visar Preliminar Arriba</button>`;
             } else if (hasPrelimDelivered && !hasPurchaseDone) {
                 if (hasApprovedPendingOps) {
                     aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ PEND. OPERACIONES</span>';
@@ -1762,7 +1760,7 @@ Object.assign(ui, {
                         <p class="text-base sm:text-xl font-orbitron font-black text-mars-cyan whitespace-nowrap tabular-nums">${netOpCosts.toFixed(2)} €v</p>
                         <span class="text-[10px] text-slate-400 font-mono">${sponsorAmt > 0 ? `Patrocinio: -${sponsorAmt.toFixed(2)} €v ${sponsorTierLabel ? this.getSponsorTierBadge(sponsorTierLabel) : ''}` : 'Sin patrocinios'}</span>
                     </div>
-                    <button type="button" onclick="const det=document.getElementById('ceo-phase-radar-details'); if(det){ det.open=true; det.scrollIntoView({behavior:'smooth', block:'start'}); }" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 transition-all min-h-[44px]">
+                    <button type="button" onclick="ui.scrollToAnchor('ceo-phase-radar-details')" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-amber-400/70 transition-all min-h-[44px]">
                         <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Hitos Fase ${this.escapeHTML(phaseInfo.key)}</span>
                         <p class="text-base sm:text-xl font-orbitron font-black ${phaseDeliveredCount === 0 ? 'text-slate-300' : (phaseTotalCount > 0 && phaseDeliveredCount >= phaseTotalCount ? 'text-mars-green' : 'text-amber-400')}">${phaseDeliveredCount} / ${phaseTotalCount}</p>
                         <span class="text-[10px] text-amber-300 font-mono mt-0.5">Ver detalle de entregas ▾</span>
@@ -2174,7 +2172,7 @@ Object.assign(ui, {
         });
 
         let debtBannerHtml = '';
-        if (earlierPhasesPending.length > 0 && !earlierPhasesPending.some(ep => ep.phaseId === phaseFilter)) {
+        if (phaseFilter !== 'ALL' && earlierPhasesPending.length > 0 && !earlierPhasesPending.some(ep => ep.phaseId === phaseFilter)) {
             const firstDebt = earlierPhasesPending[0];
             const isTeamDebt = isCEO || state.user?.admin || scope === 'ALL';
             debtBannerHtml = `
@@ -4425,8 +4423,7 @@ Object.assign(ui, {
             : 'Suma una acción verificada de la ventana para activar tu Bonus.';
         const showInactiveWarn = (effStatus === 'OPEN' || effStatus === 'PENDING_SETTLEMENT')
             && myRes
-            && Number(myRes.totalPts || 0) <= 0
-            && Number(myRes.bonusPts || 0) === 0;
+            && (myRes.qualified === false || (myRes.qualified === undefined && Number(myRes.totalPts || 0) <= 0 && Number(myRes.bonusPts || 0) === 0));
 
         const vStats = (selectedWin.virtualStats && typeof selectedWin.virtualStats === 'object')
             ? selectedWin.virtualStats
@@ -5325,7 +5322,7 @@ Object.assign(ui, {
                         <div class="mb-3 px-3 py-2 bg-black/50 border ${liveProg.needsSubsanacion ? 'border-red-500/80 bg-red-950/35' : 'border-mars-pink/40'} rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
                             <span class="${liveProg.needsSubsanacion ? 'text-red-200' : 'text-mars-pink-soft'}">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
                             <div class="flex flex-wrap items-center gap-2">
-                                ${liveProg.needsSubsanacion ? `<button type="button" onclick="ui.navigate('${!state.user?.admin && this.getEffectiveRole(co) === 'CEO' ? 'dashboard' : 'role_deliverables'}')" class="min-h-[44px] px-3 py-1 bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] uppercase rounded">🔧 Corregir ahora ➔</button>` : ''}
+                                ${liveProg.needsSubsanacion ? `<button type="button" onclick="${!state.user?.admin && this.getEffectiveRole(co) === 'CEO' ? `ui.navigate('dashboard', { anchorId: 'ceo-executive-tray' })` : `ui.navigate('role_deliverables', { section: 'deliverables', phase: '${this.escapeJsArg(currentPhaseTab)}' })`}" class="min-h-[44px] px-3 py-1 bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] uppercase rounded">🔧 Corregir ahora ➔</button>` : ''}
                                 <span class="text-[10px] uppercase px-2 py-0.5 rounded ${liveProg.needsSubsanacion ? 'bg-red-950/70 border border-red-400 text-red-200 font-bold' : 'bg-mars-pink/15 border border-mars-pink/40 text-mars-pink-soft'}">${liveProg.needsSubsanacion ? '🔴 Subsanación solicitada' : (liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento')}</span>
                             </div>
                         </div>` : ''}
@@ -5839,6 +5836,7 @@ Object.assign(ui, {
                             if (step.subTab) homeOpts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
                             else if (step.directActionView === 'contracts') homeOpts.push(`subTab: 'contracts'`);
                             if (step.directActionView === 'role_deliverables') homeOpts.push(`section: 'deliverables'`);
+                            if (step.directActionView === 'role_deliverables' && step.phase) homeOpts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
                             if (step.anchorId) homeOpts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
                             const homeOptsArg = homeOpts.length > 0 ? `, { ${homeOpts.join(', ')} }` : '';
                             return `<button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView || 'role_deliverables')}'${homeOptsArg});" class="min-h-[44px] flex-1 px-4 py-2.5 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wide transition-colors">`;

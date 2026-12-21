@@ -1073,7 +1073,7 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
     }
 
     if ($triggerEvent === 'VERIFY_FLIGHT' || $triggerEvent === 'PUBLISH_ORBITA' || $triggerEvent === 'RECALCULATE_MEDALS') {
-        $recRes = reconcileExclusiveMedalsServer($state, $isTestCo, $nowMs, $nowIso, $curPhase);
+        $recRes = reconcileExclusiveMedalsServer($state, $isTestCo, $nowMs, $nowIso, $curPhase, $triggerEvent === 'RECALCULATE_MEDALS');
         foreach (($recRes['unlocked'] ?? []) as $uCode) {
             if (!in_array($uCode, $unlocked, true)) $unlocked[] = $uCode;
         }
@@ -2063,19 +2063,9 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         ) * (100.0 / $wTotal);
         $igePrivate = round(max(0.0, min(100.0, $rawIgePrivate - $penaltyPts)), 1);
 
-        // IGE Público (Opción A: sin bloque académico si < 2 materias evaluadas; sin inflar el resto para garantizar monotonía)
-        $canShowAcadPublic = ($acad['evaluatedSubjects'] >= 2);
-        if ($canShowAcadPublic) {
-            $igePublic = $igePrivate;
-        } else {
-            $rawIgePublic = (
-                ($wTech * $techRatio) +
-                ($wEcon * $econRatio) +
-                ($wBrand * $brandRatio) +
-                ($wCult * $cultureRatio)
-            ) * (100.0 / $wTotal);
-            $igePublic = round(max(0.0, min(100.0, $rawIgePublic - $penaltyPts)), 1);
-        }
+        // IGE Público 100 % progresivo desde la 1.ª materia evaluada (v2.1.57: sin candado < 2 materias ni saltos en Duelos)
+        $canShowAcadPublic = true;
+        $igePublic = $igePrivate;
 
         // --- 5 Barras (base 30 + 69 * mérito + 3 * medallas de rol, tope 99) ---
         $roleMedals = ['CEO' => 0, 'TEC' => 0, 'FIN' => 0, 'OPS' => 0, 'MKT' => 0];
@@ -2809,7 +2799,11 @@ function getDuelCompanyCountersServer(array $co, string $cid, array $state, arra
     $delivs = is_array($co['deliverables'] ?? null) ? $co['deliverables'] : [];
     $deadlinesCfg = is_array($state['config']['deadlines'] ?? null) ? $state['config']['deadlines'] : [];
     $schedCfg = is_array($state['config']['deliverableSchedule'] ?? null) ? $state['config']['deliverableSchedule'] : [];
-    $isDeliverableOnTimeClean = function (string $dk) use ($delivs, $deadlinesCfg, $schedCfg): bool {
+    $dlOwnerMap = function_exists('getDeliverableOwnerMapServer') ? getDeliverableOwnerMapServer() : [];
+    $phaseMapDyn = function_exists('getDeliverablesPhaseMapServer') ? getDeliverablesPhaseMapServer($state) : [];
+    $f3Keys = (!empty($phaseMapDyn['III']) && is_array($phaseMapDyn['III'])) ? $phaseMapDyn['III'] : $rules['f3DeliverableKeys'];
+    $f4Keys = (!empty($phaseMapDyn['IV']) && is_array($phaseMapDyn['IV'])) ? $phaseMapDyn['IV'] : $rules['f4DeliverableKeys'];
+    $isDeliverableOnTimeClean = function (string $dk) use ($delivs, $deadlinesCfg, $schedCfg, $dlOwnerMap): bool {
         $dv = is_array($delivs[$dk] ?? null) ? $delivs[$dk] : null;
         if (!$dv) return false;
         $dSt = strtoupper(trim((string)($dv['status'] ?? '')));
@@ -2818,7 +2812,7 @@ function getDuelCompanyCountersServer(array $co, string $cid, array $state, arra
         if ($dUrl === '' || !isValidDriveUrlServer($dUrl)) return false;
         $noReturn = ((int)($dv['returnCount'] ?? 0) === 0) && empty($dv['returnByTeacher']);
         if (!$noReturn) return false;
-        $dlStr = trim((string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? ''));
+        $dlStr = trim((string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? ($dlOwnerMap[$dk]['defaultDate'] ?? '')));
         if ($dlStr !== '') {
             $dlMs = function_exists('parseMadridDeadlineMsServer') ? parseMadridDeadlineMsServer($dlStr) : parseDuelMadridToMsServer($dlStr);
             $fdMs = parseMsTimestamp($dv['firstDeliveredAt'] ?? $dv['updatedAt'] ?? 0);
@@ -2828,12 +2822,12 @@ function getDuelCompanyCountersServer(array $co, string $cid, array $state, arra
         }
         return true;
     };
-    foreach ($rules['f3DeliverableKeys'] as $dk) {
+    foreach ($f3Keys as $dk) {
         if ($isDeliverableOnTimeClean((string)$dk)) {
             $deliveredF3[] = (string)$dk;
         }
     }
-    foreach ($rules['f4DeliverableKeys'] as $dk) {
+    foreach ($f4Keys as $dk) {
         if ($isDeliverableOnTimeClean((string)$dk)) {
             $deliveredF4[] = (string)$dk;
         }
@@ -3042,6 +3036,9 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
         usort($rows, function ($a, $b) {
             if ($a['totalPts'] !== $b['totalPts']) return $b['totalPts'] <=> $a['totalPts'];
             if ($a['bonusPts'] !== $b['bonusPts']) return $b['bonusPts'] <=> $a['bonusPts'];
+            if (!empty($a['isVirtual']) !== !empty($b['isVirtual'])) {
+                return !empty($a['isVirtual']) ? 1 : -1;
+            }
             if ($a['igePublic'] !== $b['igePublic']) return $b['igePublic'] <=> $a['igePublic'];
             if ($a['sanctionsCount'] !== $b['sanctionsCount']) return $a['sanctionsCount'] <=> $b['sanctionsCount'];
             return strcmp((string)$a['cid'], (string)$b['cid']);
@@ -3535,7 +3532,11 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
         'test' => ['activeWindowId' => null, 'windows' => [], 'holders' => ['crownName' => null, 'throneName' => null]]
     ];
 
+    $ffDuels = normalizeFeatureFlagsServer($state['config']['featureFlags'] ?? [])['duels'] ?? 'off';
     foreach ($allowedScopes as $scKey) {
+        if ($isStudent && (($scKey === 'promo' && $ffDuels !== 'all') || ($scKey === 'test' && !in_array($ffDuels, ['test', 'all'], true)))) {
+            continue;
+        }
         $rawSc = $duels['scopes'][$scKey] ?? ['activeWindowId' => null, 'windows' => []];
         $crownName = null;
         $throneName = null;
@@ -3558,6 +3559,7 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
         foreach (($rawSc['windows'] ?? []) as $w) {
             if (!is_array($w)) continue;
             $wStatus = strtoupper((string)($w['status'] ?? 'SCHEDULED'));
+            if ($isVip && $wStatus !== 'SETTLED') continue;
             $effectiveStatus = $wStatus;
             $resultsOut = [];
             $virtualStatsOut = ['deltaIge' => 0.0, 'deltaIgeCause' => 'NEUTRAL', 'bonusPts' => 0, 'totalPts' => 0.0];
@@ -3586,7 +3588,7 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
                     unset($copy['sanctionsCount'], $copy['bonusBreakdown'], $copy['igePublic']);
                 }
                 if ($isVip) {
-                    unset($copy['prizeEurV'], $copy['stockDeltaPct'], $copy['stockBridgeKey']);
+                    unset($copy['prizeEurV'], $copy['stockDeltaPct'], $copy['stockBridgeKey'], $copy['deltaIgeCause'], $copy['tieBreakLabel']);
                 }
                 $sanitizedResults[$cStr] = $copy;
             }
@@ -3617,7 +3619,7 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
             $cleanWindows[] = $cleanWin;
         }
         $outScopes[$scKey] = [
-            'activeWindowId' => $rawSc['activeWindowId'] ?? null,
+            'activeWindowId' => $isVip ? null : ($rawSc['activeWindowId'] ?? null),
             'windows' => $cleanWindows,
             'holders' => [
                 'crownName' => $crownName,

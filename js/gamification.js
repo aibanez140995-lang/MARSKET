@@ -442,9 +442,15 @@ const gamification = {
         };
         const sched = (config && config.deliverableSchedule && config.deliverableSchedule[delivKey]) || {};
         const deadlinesMap = (config && config.deadlines && typeof config.deadlines === 'object') ? config.deadlines : {};
-        const p3Cfg = (delivKey === 'phase3Close' && config && config.phaseDeadlines && config.phaseDeadlines.III)
-            ? (config.phaseDeadlines.III.closeDate || config.phaseDeadlines.III.deadline || '')
-            : '';
+        const p3Sched = (delivKey === 'phase3Close' && config && config.phaseSchedule && config.phaseSchedule.III)
+            ? config.phaseSchedule.III
+            : null;
+        const p3Legacy = (delivKey === 'phase3Close' && config && config.phaseDeadlines && config.phaseDeadlines.III)
+            ? config.phaseDeadlines.III
+            : null;
+        const p3Cfg = p3Sched
+            ? (p3Sched.end || p3Sched.closeDate || p3Sched.deadline || (p3Legacy && (p3Legacy.closeDate || p3Legacy.deadline)) || '')
+            : (p3Legacy ? (p3Legacy.closeDate || p3Legacy.deadline || '') : '');
         let defFromCatalog = '';
         if (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) {
             const defItem = DELIVERABLES_DEF.find(d => d && d.key === delivKey);
@@ -472,20 +478,31 @@ const gamification = {
             return Number.isFinite(p) ? p : 0;
         }
         const [_, yr, mo, da, hr, mi, sc] = m;
-        const utcGuess = Date.UTC(Number(yr), Number(mo) - 1, Number(da), Number(hr), Number(mi), Number(sc), 999);
+        const targetUtcLike = Date.UTC(Number(yr), Number(mo) - 1, Number(da), Number(hr), Number(mi), Number(sc), 999);
         try {
-            const parts = new Intl.DateTimeFormat('en-US', {
+            const dtf = new Intl.DateTimeFormat('en-GB', {
                 timeZone: 'Europe/Madrid',
-                timeZoneName: 'shortOffset'
-            }).formatToParts(new Date(utcGuess));
-            const tzPart = (parts.find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
-            const offMatch = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
-            const sign = offMatch && offMatch[1] === '-' ? -1 : 1;
-            const offH = offMatch ? Number(offMatch[2]) : 1;
-            const offM = offMatch && offMatch[3] ? Number(offMatch[3]) : 0;
-            return utcGuess - sign * ((offH * 60 + offM) * 60000);
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23'
+            });
+            let guess = targetUtcLike;
+            for (let i = 0; i < 2; i++) {
+                const parts = {};
+                dtf.formatToParts(new Date(guess)).forEach(p => {
+                    if (p.type !== 'literal') parts[p.type] = Number(p.value);
+                });
+                const hVal = parts.hour === 24 ? 0 : parts.hour;
+                const madridAsUtc = Date.UTC(parts.year, (parts.month || 1) - 1, parts.day || 1, hVal || 0, parts.minute || 0, parts.second || 0, 999);
+                guess += (targetUtcLike - madridAsUtc);
+            }
+            return Number.isFinite(guess) ? guess : (targetUtcLike - 3600000);
         } catch (e) {
-            return utcGuess - 3600000;
+            return targetUtcLike - 3600000;
         }
     },
 
@@ -548,17 +565,31 @@ const gamification = {
     _parseMadridIsoToMs(isoLocal) {
         const m = String(isoLocal || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
         if (!m) return 0;
-        const utcGuess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+        const targetUtcLike = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
         try {
-            const dtf = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', timeZoneName: 'shortOffset' });
-            const tzPart = (dtf.formatToParts(new Date(utcGuess)).find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
-            const offMatch = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
-            const sign = offMatch && offMatch[1] === '-' ? -1 : 1;
-            const offH = offMatch ? Number(offMatch[2]) : 1;
-            const offM = offMatch && offMatch[3] ? Number(offMatch[3]) : 0;
-            return utcGuess - sign * ((offH * 60 + offM) * 60000);
+            const dtf = new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Europe/Madrid',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23'
+            });
+            let guess = targetUtcLike;
+            for (let i = 0; i < 2; i++) {
+                const parts = {};
+                dtf.formatToParts(new Date(guess)).forEach(p => {
+                    if (p.type !== 'literal') parts[p.type] = Number(p.value);
+                });
+                const hVal = parts.hour === 24 ? 0 : parts.hour;
+                const madridAsUtc = Date.UTC(parts.year, (parts.month || 1) - 1, parts.day || 1, hVal || 0, parts.minute || 0, parts.second || 0);
+                guess += (targetUtcLike - madridAsUtc);
+            }
+            return Number.isFinite(guess) ? guess : (targetUtcLike - 3600000);
         } catch (e) {
-            return utcGuess - 3600000;
+            return targetUtcLike - 3600000;
         }
     },
 
@@ -1148,7 +1179,7 @@ const gamification = {
             const mktPts = Number(b.mktOrOrbitaPts || 0);
             const delPts = Number(b.deliverablesPts || 0);
             if (mktPts < 2) return 'Siguiente paso: +2 pt por acción de Marketing aprobada o publicación en Órbita.';
-            if (delPts < 2) return 'Siguiente paso: +1 pt por entregable de Fase IV enviado en plazo (máx. +2 pt).';
+            if (delPts < 2) return 'Siguiente paso: +1 pt por entregable de Fase IV enviado en plazo sin devolución (máx. +2 pt).';
             return 'Bonus temático completo (4/4 pt) en Sprint Rumbo a la Final.';
         }
         return 'Suma una acción verificada de la ventana para activar tu Bonus.';

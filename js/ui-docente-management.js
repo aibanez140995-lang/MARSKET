@@ -5255,6 +5255,7 @@ Object.assign(ui, {
     },
 
     modalDenySpecialItem(pid) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const req = (state.data.pendingCustom || []).find(p => p.id == pid);
         if (!req) return this.notify("Solicitud no encontrada.", "error");
         const coName = state.data.companies[req.company]?.name || 'Empresa';
@@ -5292,6 +5293,7 @@ Object.assign(ui, {
     },
 
     async confirmDenySpecialItem(pid) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const reqIdx = (state.data.pendingCustom || []).findIndex(p => p.id == pid);
         if (reqIdx === -1) return this.notify("Solicitud no encontrada.", "error");
 
@@ -6633,7 +6635,12 @@ Object.assign(ui, {
                 : null;
             const dlTs = dlDef && typeof this.getDeliverableDeadlineTs === 'function' ? this.getDeliverableDeadlineTs(dlDef) : 0;
             const docCtx = docKeyCtx ? co.deliverables?.[docKeyCtx] : null;
-            const rawDocTs = docCtx && (docCtx.firstDeliveredAt || docCtx.deliveredAt || docCtx.updatedAt);
+            const isLegacyDeliveredStr = (typeof docCtx === 'string' && docCtx.trim() !== '');
+            const docStUpper = (docCtx && typeof docCtx === 'object') ? String(docCtx.status || '').toUpperCase() : '';
+            const isDeliveredDoc = isLegacyDeliveredStr || ['DELIVERED_TO_TEACHER', 'EVALUATED', 'GRADED', 'APPROVED'].includes(docStUpper);
+            const rawDocTs = (isDeliveredDoc && docCtx && typeof docCtx === 'object')
+                ? (docCtx.firstDeliveredAt || docCtx.deliveredAt || docCtx.updatedAt)
+                : null;
             const endTs = rawDocTs
                 ? (typeof gamification._parseSafeTsMs === 'function' ? gamification._parseSafeTsMs(rawDocTs) : Date.parse(rawDocTs))
                 : Date.now();

@@ -6,6 +6,22 @@
 
 ---
 
+## Tanda 15 — Completada ✅ (`v2.1.57` · 2026-12-21)
+
+### 🐛 Correcciones de Integración (`v2.1.48 → v2.1.56`)
+- [x] `[T15-A1]` **IGE Público 100 % progresivo desde la 1.ª materia (`api/gamification.php`):** Retirado el candado `< 2` materias evaluadas (`$canShowAcadPublic = true; $igePublic = $igePrivate;`), eliminando el salto artificial en Duelos al pasar de 1 a 2 asignaturas.
+- [x] `[T15-A2]` **Desempate `AEE_INDEX_VIRTUAL` en Duelos (`api/gamification.php`):** Empresas reales siempre por delante del bot virtual en empate de `totalPts` y `bonusPts`, alineado con `ui-empresa-core.js` y `ui-docente-management.js`.
+- [x] `[T15-A3]` **Contrato `F3-C05` dinámico (`api/contracts.php`, `js/gamification.js`):** Lee `config.phaseSchedule.III.end` antes del fallback legado `phaseDeadlines.III` y default `2027-03-31T23:59`.
+- [x] `[T15-A4]` **Blindaje `achievements`/`medalsCount` (`api/index.php`):** Añadidos a `$coordProtectedField` y fijados como 100 % autoritativos del servidor en `POST /api/state` (evita forja no-COORD y resurrección tras `RESET_TEST_DUELS`).
+- [x] `[T15-A5]` **Privacidad `VIP-0000` y flag `duels` (`api/gamification.php`):** `VIP-0000` solo recibe ventanas `SETTLED` sin `deltaIgeCause`, `tieBreakLabel` ni `activeWindowId`; alumnos con `duels = 'off'` (o `'test'` en `A–F`) no reciben ventanas. Sanciones siguen visibles para alumnos rivales según decisión docente.
+- [x] `[T15-A6]` **Duelos W2/W3, `RECALCULATE_MEDALS`, `reset-test-company` y `deploy-cdmon.mjs`:** Fallback a `defaultDate` y fases dinámicas en W2/W3; reconciliación de `EXC_06`/`EXC_07` en `RECALCULATE_MEDALS`; reconciliación previa de `company_state` de otras empresas `TEST` en `reset-test-company`; abort inmediato en `deploy-cdmon.mjs` ante fallo previo a `index.html`/`sw.js`.
+- [x] `[T15-B1]` **Navegación directa a fase de entregas atrasadas y prioridad de Operaciones (`js/ui-core.js`, `js/ui-empresa-core.js`):** `getStudentNextStep`, `ui.navigate`, `renderNextStepCompass` y CTA de Inicio propagan y aplican `phase`; Operaciones no queda bloqueado por `hoja_taller_fyq` en turno de Técnico.
+- [x] `[T15-B2]` **Multa sugerida en `modalAEEFine` (`js/ui-docente-management.js`):** Usa `Date.now()` cuando el documento no ha llegado aún al docente (`SUBMITTED_TO_CEO`, devuelto o borrador).
+- [x] `[T15-B3]` **Paridad DST 2-pass `Europe/Madrid` (`js/gamification.js`, `js/state.js`, `js/ui-core.js`):** Convergencia exacta en `2027-03-28T01:30` y parseo Madrid en `getDeliverableUrgencyStyle`.
+- [x] `[T15-B4]` **Limpieza UX y seguridad menor:** `📊 Ver IGE` / `← Volver a la Carta` para docentes no-COORD; `assets/medals/SECRET_LOCKED.svg`; `ceo-slogan-approval-panel` retirado para no-CEO; `checkCoordinatorAccess()` en `modalDenySpecialItem`/`confirmDenySpecialItem`; `ui.scrollToAnchor` en CEO; `🔧 Corregir ahora ➔` con fase/ancla; banner de fase anterior oculto en `ALL`; aviso inactividad en Duelo con `qualified === false`; pista W3 con «sin devolución» y `manifest.json` a `?v=2.1.57`.
+
+---
+
 ## Tanda 14 — Completada ✅ (`v2.1.51` · 2026-12-20)
 
 ### 🐛 Bugs

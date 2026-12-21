@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.56) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.57) ---
 
-const APP_VERSION = "2.1.56";
+const APP_VERSION = "2.1.57";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.56
+// Changelog Oficial de Producción v2.1.57
 const APP_CHANGELOG = [
+    {
+      version: "2.1.57",
+      date: "2026-12-21",
+      title: "IGE público progresivo desde la primera nota y ajustes de integración",
+      highlights: [
+        { type: "IGE PROGRESIVO", text: "La clasificación pública y la Carta Oficial muestran ahora el progreso académico desde la primera asignatura evaluada, igualando siempre el valor de la startup y evitando saltos al abrir una segunda materia en mitad de un Duelo." },
+        { type: "ENTREGAS ATRASADAS", text: "Los botones de acceso rápido de Inicio, Brújula y Contratos abren directamente la fase correcta cuando existe una entrega atrasada o por subsanar de una fase anterior." },
+        { type: "DUELOS Y CONTRATOS", text: "En los Duelos de Fase III, las startups reales desempatan siempre por delante del Índice AEE virtual y se refuerza la privacidad de la vista para familias. Además, el contrato de Fase III sigue automáticamente la fecha de cierre del Cronograma Oficial." },
+        { type: "FIABILIDAD", text: "Se afina el aviso de retraso sugerido en documentos aún sin elevar al profesorado, el ajuste horario en los cambios de hora de primavera/otoño, las etiquetas de «Ver IGE» para el claustro, el icono de medallas bloqueadas y la seguridad del despliegue." }
+      ]
+    },
     {
       version: "2.1.56",
       date: "2026-12-20",

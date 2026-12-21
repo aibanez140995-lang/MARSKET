@@ -1035,6 +1035,7 @@ const ui = {
         const prevResSub = this.resolutionsSubTab || '';
         const prevFinSub = this.financeSubTab || '';
         const prevDelivSec = this.roleDeliverablesSection || 'deliverables';
+        const prevDelivPhase = this.roleDeliverablesPhase || '';
         const pendingAnchor = (opts && typeof opts.anchorId === 'string' && opts.anchorId.trim()) ? opts.anchorId.trim() : null;
         this._pendingAnchorId = pendingAnchor;
         const markScrollReset = (nextView, nextSubChanged = false) => {
@@ -1159,13 +1160,16 @@ const ui = {
             } else if (this.current !== 'role_deliverables') {
                 this.roleDeliverablesSection = 'deliverables';
             }
+            if (opts && opts.phase) {
+                this.roleDeliverablesPhase = opts.phase;
+            }
         }
         markScrollReset(
             view,
             (view === 'contracts' && prevCtrSub !== this.contractsSubTab)
             || (view === 'resolutions' && prevResSub !== this.resolutionsSubTab)
             || (view === 'finance' && prevFinSub !== this.financeSubTab)
-            || (view === 'role_deliverables' && prevDelivSec !== this.roleDeliverablesSection)
+            || (view === 'role_deliverables' && (prevDelivSec !== this.roleDeliverablesSection || prevDelivPhase !== this.roleDeliverablesPhase))
         );
         this.current = view;
         this.currentSubView = null;
@@ -2048,7 +2052,9 @@ const ui = {
         }
         if (st === 'DELIVERED_TO_TEACHER') {
             const firstTs = doc?.firstDeliveredAt ? new Date(doc.firstDeliveredAt).getTime() : NaN;
-            const dlTs = dlDateStr ? new Date(dlDateStr).getTime() : NaN;
+            const dlTs = dlDateStr
+                ? ((typeof state !== 'undefined' && typeof state._parseMadridDateMs === 'function') ? state._parseMadridDateMs(dlDateStr, true) : new Date(dlDateStr).getTime())
+                : NaN;
             if (Number.isFinite(firstTs) && Number.isFinite(dlTs) && firstTs > dlTs) {
                 const effDelayMs = (typeof gamification !== 'undefined' && typeof gamification.computeEffectiveDelayMs === 'function')
                     ? gamification.computeEffectiveDelayMs(dlTs, firstTs)
@@ -2073,7 +2079,9 @@ const ui = {
             };
         }
         if (dlDateStr) {
-            const dlTs = new Date(dlDateStr).getTime();
+            const dlTs = (typeof state !== 'undefined' && typeof state._parseMadridDateMs === 'function')
+                ? state._parseMadridDateMs(dlDateStr, true)
+                : new Date(dlDateStr).getTime();
             if (Number.isFinite(dlTs)) {
                 const nowMs = Date.now();
                 const diffDays = (dlTs - nowMs) / (1000 * 60 * 60 * 24);
@@ -2557,7 +2565,7 @@ const ui = {
         if (msg.includes('slogan') || msg.includes('eslogan') || msg.includes('logotipo') || msg.includes('identidad corporativa')) {
             if (role === 'MARKETING') return { view: 'brand', anchorId: 'brand-slogan-section' };
             if (role === 'CEO') return { view: 'dashboard' };
-            return { view: 'resolutions', subTab: 'gestiones', anchorId: 'ceo-slogan-approval-panel' };
+            return { view: 'resolutions', subTab: 'gestiones' };
         }
 
         // Patrocinios y Contratos Comerciales
@@ -4339,6 +4347,7 @@ const ui = {
         let directWorkshopTab = null;
         let directSubTab = null;
         let directAnchorId = null;
+        let directPhase = nextPending ? nextPendingPhase : null;
 
         if (effectiveRole === 'CEO') {
             const sum = this.getCeoPendingSummary(co);
@@ -4373,6 +4382,7 @@ const ui = {
                 missionLabel = `Entrega atrasada (Fase ${prevPh})`;
                 missionValue = `🚨 Completar entrega atrasada: ${this.escapeHTML(prevOwnCeoDef.shortName || prevOwnCeoDef.name)}`;
                 directActionView = 'role_deliverables';
+                directPhase = prevPh;
                 directActionLabel = '⚡ Completar ahora ➔';
                 tip = 'Este documento pertenece a una fase anterior y sigue sin entregarse. Súbelo cuanto antes.';
             } else if (ownUrgentCeoDef) {
@@ -4381,6 +4391,7 @@ const ui = {
                 missionLabel = 'Entregable propio urgente (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(ownUrgentCeoDef.shortName || ownUrgentCeoDef.name)}`;
                 directActionView = 'role_deliverables';
+                directPhase = getPhaseFor(ownUrgentCeoDef);
                 directActionLabel = '⚡ Entregar ➔';
                 tip = 'Comprueba que el Google Doc tenga permiso «Fomento centros de enseñanza (Lector)».';
             } else if (sum.totalVisados > 0) {
@@ -4411,6 +4422,7 @@ const ui = {
                 missionLabel = `Entregable propio (CEO)`;
                 missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
                 directActionView = 'role_deliverables';
+                directPhase = getPhaseFor(nextPending);
                 directActionLabel = `⚡ Entregar ➔`;
             } else if ((co?.votingMotions || []).some(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user?.role || 'CEO']))) {
                 dlBadge = null;
@@ -4430,6 +4442,7 @@ const ui = {
                 missionValue = `🚨 Falta ${this.escapeHTML(roleTxt)}: ${this.escapeHTML(prevTeamDef.shortName || prevTeamDef.name)}`;
                 directActionView = 'role_deliverables';
                 directScope = 'ALL';
+                directPhase = prevPh;
                 directActionLabel = '⚡ Ver Entregas Atrasadas ➔';
                 tip = `Queda pendiente un documento de una fase anterior. Avisa a ${roleTxt} para que suba el enlace Drive cuanto antes.`;
             } else {
@@ -4551,17 +4564,26 @@ const ui = {
             const canDeliverNextOps = Boolean(nextPending && !(nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO')));
             const opsDeliverableList = pendingDocs.filter(d => !(d.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO')));
             const nextOpsDeliverable = opsDeliverableList[0] || null;
-            if (isUrgentDeliverable && canDeliverNextOps) {
-                if (nextPending.key === 'hoja_taller_fyq' && hojaPending) {
+            const opsDocForPriority = canDeliverNextOps ? nextPending : nextOpsDeliverable;
+            const opsDocPhase = opsDocForPriority ? getPhaseFor(opsDocForPriority) : curPhaseKey;
+            const opsDocIsPrevPhase = Boolean(opsDocForPriority && (phaseOrdMap[opsDocPhase] || 9) < curPhaseOrd);
+            const opsDocDlDate = opsDocForPriority ? getDlDateFor(opsDocForPriority) : null;
+            const opsDocDlTs = opsDocForPriority ? getDlTs(opsDocForPriority) : Number.MAX_SAFE_INTEGER;
+            const opsDocDaysLeft = opsDocForPriority ? ((opsDocDlTs - Date.now()) / 86400000) : Infinity;
+            const opsDocIsUrgent = Boolean(opsDocForPriority && (opsDocIsPrevPhase || (Number.isFinite(opsDocDaysLeft) && opsDocDaysLeft < 7)));
+            if (opsDocIsUrgent && opsDocForPriority) {
+                dlBadge = opsDocDlDate ? this.getDeadlineStatus(opsDocDlDate) : null;
+                if (opsDocForPriority.key === 'hoja_taller_fyq' && hojaPending) {
                     missionLabel = 'Hoja de Taller prioritaria (< 7 días)';
                     missionValue = '⏰ Verifica el montaje en Taller';
                     directActionView = 'cart';
                     directAnchorId = 'ops-hoja-taller-panel';
                     directActionLabel = '⚡ Revisar Hoja ➔';
                 } else {
-                    missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
-                    missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
+                    missionLabel = opsDocIsPrevPhase ? `Entrega atrasada (Fase ${opsDocPhase})` : 'Entregable prioritario (< 7 días)';
+                    missionValue = `⏰ Entregar: ${this.escapeHTML(opsDocForPriority.shortName || opsDocForPriority.name)}`;
                     directActionView = 'role_deliverables';
+                    directPhase = opsDocPhase;
                     directActionLabel = '⚡ Ir a entregar ➔';
                     tip = 'Comprueba que el Google Doc esté compartido como «Fomento centros de enseñanza (Lector)».';
                 }
@@ -4590,9 +4612,11 @@ const ui = {
                 directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
                 tip = 'Revisa que la bitácora Drive del compañero tenga acceso de lectura antes de validarla.';
             } else if (nextOpsDeliverable) {
+                dlBadge = opsDocDlDate ? this.getDeadlineStatus(opsDocDlDate) : null;
                 missionLabel = `Entregable (${nextOpsDeliverable.subject || 'MAT'})`;
                 missionValue = this.escapeHTML(nextOpsDeliverable.shortName || nextOpsDeliverable.name);
                 directActionView = 'role_deliverables';
+                directPhase = opsDocPhase;
                 directActionLabel = '⚡ Ir a entregar ➔';
             } else {
                 const waitingCeoDoc = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
@@ -4779,7 +4803,8 @@ const ui = {
             marketTab: typeof directMarketTab !== 'undefined' ? directMarketTab : null,
             workshopTab: typeof directWorkshopTab !== 'undefined' ? directWorkshopTab : null,
             subTab: typeof directSubTab !== 'undefined' ? directSubTab : null,
-            anchorId: typeof directAnchorId !== 'undefined' ? directAnchorId : null
+            anchorId: typeof directAnchorId !== 'undefined' ? directAnchorId : null,
+            phase: directActionView === 'role_deliverables' ? (directPhase || nextPendingPhase || curPhaseKey) : null
         };
     },
 
@@ -4809,7 +4834,7 @@ const ui = {
                 && (!step.workshopTab || this.workshopTab === step.workshopTab)
                 && (!step.subTab || (step.directActionView === 'resolutions' ? (this.resolutionsSubTab || 'decisiones') === step.subTab : (step.directActionView === 'contracts' ? (this.contractsSubTab || 'contracts') === step.subTab : (step.directActionView === 'finance' ? (this.financeSubTab || 'approve') === step.subTab : true))))
                 && (step.directActionView !== 'contracts' || this.contractsSubTab !== 'league')
-                && (step.directActionView !== 'role_deliverables' || (this.roleDeliverablesSection || 'deliverables') === 'deliverables'))
+                && (step.directActionView !== 'role_deliverables' || ((this.roleDeliverablesSection || 'deliverables') === 'deliverables' && (!step.phase || this.roleDeliverablesPhase === step.phase) && (!step.directScope || (this.roleDeliverablesScope || 'MY_ROLE') === step.directScope))))
             || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab) && (!step.workshopTab || this.workshopTab === step.workshopTab))
             || (this.current === 'cart' && this.isOpsHubRole(co) && (this.opsSubTab || 'cart') === step.directActionView)
             || (this.current === 'brand' && this.isMarketingHubRole(co) && (this.mktSubTab || 'brand') === step.directActionView);
@@ -4819,6 +4844,7 @@ const ui = {
         if (step.subTab) navOptsParts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
         else if (step.directActionView === 'contracts') navOptsParts.push(`subTab: 'contracts'`);
         if (step.directActionView === 'role_deliverables') navOptsParts.push(`section: 'deliverables'`);
+        if (step.directActionView === 'role_deliverables' && step.phase) navOptsParts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
         if (step.anchorId) navOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
         const navOptsArg = navOptsParts.length > 0 ? `, { ${navOptsParts.join(', ')} }` : '';
         const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -7266,7 +7292,7 @@ const ui = {
         const actions = canSeeBack
             ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
                ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
-               ${(!isCoordUser && co.cardMetrics) ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">📊 Mi IGE</button>` : ''}
+               ${(!isCoordUser && co.cardMetrics) ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">${state.user?.admin ? '📊 Ver IGE' : '📊 Mi IGE'}</button>` : ''}
                <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
             : '';
 
@@ -7346,11 +7372,11 @@ const ui = {
             </div>
 
             <p class="text-[11px] font-sans text-slate-300 bg-slate-950/70 border border-slate-800 rounded p-2.5">
-                Para subir de marco en tu Carta (<strong>Acero ➔ Cian ➔ Oro ➔ Élite</strong>) necesitas alcanzar el IGE objetivo y mantener equilibradas las 5 barras departamentales.
+                Para subir de marco en ${state.user?.admin ? 'su Carta' : 'tu Carta'} (<strong>Acero ➔ Cian ➔ Oro ➔ Élite</strong>) necesitas alcanzar el IGE objetivo y mantener equilibradas las 5 barras departamentales.
             </p>
         </div>`;
 
-        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">← Volver a mi Carta</button>`;
+        const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">${state.user?.admin ? '← Volver a la Carta' : '← Volver a mi Carta'}</button>`;
         this.showModal(`📊 Desglose IGE // ${co.name || co.id}`, html, actions, 'max-w-xl');
     },
 
@@ -7422,7 +7448,7 @@ const ui = {
         const html = `
         <div class="text-center space-y-4 py-2">
             <div class="mx-auto w-32 h-32 p-3 bg-slate-900 border-2 ${showRadar ? 'border-mars-cyan/70 shadow-[0_0_20px_rgba(0,240,255,0.2)]' : 'border-slate-700'} rounded-xl flex items-center justify-center">
-                <img src="assets/medals/locked.svg" alt="???" class="w-4/5 h-4/5 object-contain opacity-80">
+                <img src="assets/medals/SECRET_LOCKED.svg" alt="???" class="w-4/5 h-4/5 object-contain opacity-80">
             </div>
             <div>
                 <span class="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 border border-slate-700 text-slate-300 rounded">${this.escapeHTML(scopeLabel)}</span>

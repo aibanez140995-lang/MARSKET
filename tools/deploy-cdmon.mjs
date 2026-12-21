@@ -153,6 +153,8 @@ for (const relPath of filesToUpload) {
     } else {
         console.error(`[FAIL] Error subiendo ${relPath}: ${lastError ? lastError.message : 'error desconocido'}`);
         failCount++;
+        console.error(`[ABORT] Despliegue detenido tras fallo en ${relPath} para evitar publicar index.html/sw.js desincronizados.`);
+        break;
     }
 }
 

@@ -898,21 +898,31 @@ const state = {
         }
         const [, yr, mo, da, hr, mi, sc, msRaw] = m;
         const ms = msRaw !== undefined ? Number(msRaw.padEnd(3, '0')) : msSuffix;
-        const utcGuess = Date.UTC(Number(yr), Number(mo) - 1, Number(da), Number(hr), Number(mi), Number(sc) || secSuffix, ms);
+        const targetUtcLike = Date.UTC(Number(yr), Number(mo) - 1, Number(da), Number(hr), Number(mi), Number(sc) || secSuffix, ms);
         try {
-            const parts = new Intl.DateTimeFormat('en-US', {
+            const dtf = new Intl.DateTimeFormat('en-GB', {
                 timeZone: 'Europe/Madrid',
-                timeZoneName: 'shortOffset'
-            }).formatToParts(new Date(utcGuess));
-            const tzPart = (parts.find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
-            const offMatch = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
-            const sign = offMatch && offMatch[1] === '-' ? -1 : 1;
-            const offH = offMatch ? Number(offMatch[2]) : 1;
-            const offM = offMatch && offMatch[3] ? Number(offMatch[3]) : 0;
-            const offsetMs = sign * (offH * 60 + offM) * 60000;
-            return utcGuess - offsetMs;
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23'
+            });
+            let guess = targetUtcLike;
+            for (let i = 0; i < 2; i++) {
+                const parts = {};
+                dtf.formatToParts(new Date(guess)).forEach(p => {
+                    if (p.type !== 'literal') parts[p.type] = Number(p.value);
+                });
+                const hVal = parts.hour === 24 ? 0 : parts.hour;
+                const madridAsUtc = Date.UTC(parts.year, (parts.month || 1) - 1, parts.day || 1, hVal || 0, parts.minute || 0, parts.second || 0, ms);
+                guess += (targetUtcLike - madridAsUtc);
+            }
+            return Number.isFinite(guess) ? guess : (targetUtcLike - 3600000);
         } catch (e) {
-            return utcGuess - 3600000;
+            return targetUtcLike - 3600000;
         }
     },
 
