@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.57) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.58) ---
 
-const APP_VERSION = "2.1.57";
+const APP_VERSION = "2.1.58";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.57
+// Changelog Oficial de Producción v2.1.58
 const APP_CHANGELOG = [
+    {
+      version: "2.1.58",
+      date: "2026-12-21",
+      title: "Catálogo Oficial en PDF accesible para todo el Claustro Docente",
+      highlights: [
+        { type: "PROFESORADO", text: "Todo el profesorado puede abrir y descargar ahora el Catálogo Oficial de Suministros en PDF (formato A4 en blanco, sin piezas especiales de I+D) desde el menú «⋯ Más opciones» de la barra superior." },
+        { type: "CORRECCIÓN ÁGIL", text: "Los docentes de Física y Química y de Economía disponen además de un botón rápido «📦 Catálogo PDF» dentro del visor de corrección para consultar tarifas al revisar el Informe Preliminar, la Hoja de Taller o los presupuestos sin salir de la pantalla." },
+        { type: "TARIFAS CLARAS", text: "El catálogo muestra siempre los precios base iniciales de referencia e incluye un aviso recordando que, cuando el Índice Brent esté activo en fases posteriores, cada pedido real queda registrado al precio vigente en la fecha de compra." }
+      ]
+    },
     {
       version: "2.1.57",
       date: "2026-12-21",

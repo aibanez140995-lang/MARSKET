@@ -557,8 +557,13 @@ Object.assign(ui, {
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">
                             <span>🔍 Buscar Startup</span>
                         </button>
-                        ${isEvaluatorSubject ? `
                         <div class="border-t border-slate-800 my-1"></div>
+                        <button type="button" role="menuitem"
+                            onclick="ui.teacherMoreMenuOpen = false; ui.exportOfficialCatalogPDF();"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-300 hover:bg-slate-800 flex items-center gap-2 transition-colors">
+                            <span>📦 Catálogo Oficial (PDF A4)</span>
+                        </button>
+                        ${isEvaluatorSubject ? `
                         <button type="button" role="menuitem"
                             onclick="ui.teacherMoreMenuOpen = false; ui.printTeacherCheatSheetPDF('${this.escapeJsArg(teacherRoleUpper)}');"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">

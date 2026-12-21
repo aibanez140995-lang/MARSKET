@@ -7672,6 +7672,7 @@ Object.assign(ui, {
     },
 
     openPrintCatalogWindow() {
+        if (!state.user || !state.user.admin) return;
         if (!this._lastCatalogDocHtml) return;
         const printWin = window.open('', '_blank');
         if (printWin) {
@@ -7711,7 +7712,10 @@ Object.assign(ui, {
     },
 
     exportOfficialCatalogPDF() {
-        if (!this.checkCoordinatorAccess()) return;
+        if (!state.user || !state.user.admin) {
+            this.notify("Acceso reservado al Claustro Docente.", "error");
+            return;
+        }
 
         const catalog = Array.isArray(state.data.catalog) && state.data.catalog.length > 0 
             ? state.data.catalog 
@@ -7779,7 +7783,7 @@ Object.assign(ui, {
                             <th style="padding: 6px 8px; text-align: left;">Artículo / Descripción</th>
                             <th style="padding: 6px 8px; text-align: center; width: 110px;">Unidad de Venta</th>
                             <th style="padding: 6px 8px; text-align: center; width: 110px;">Origen / Fabricante</th>
-                            <th style="padding: 6px 8px; text-align: right; width: 95px;">Precio Oficial</th>
+                            <th style="padding: 6px 8px; text-align: right; width: 105px;">Precio Base Oficial</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -7924,7 +7928,7 @@ Object.assign(ui, {
                         AGENCIA ESPACIAL ESCOLAR (AEE)
                     </h1>
                     <h2 style="margin: 2px 0 0 0; font-size: 13px; font-weight: 700; color: #475569; text-transform: uppercase;">
-                        Catálogo Oficial de Suministros, Materiales y Componentes (Fase I & II)
+                        Catálogo Oficial de Suministros, Materiales y Componentes
                     </h2>
                 </div>
                 <div style="text-align: right;">
@@ -7956,6 +7960,9 @@ Object.assign(ui, {
                     <strong style="color: #0f172a;">Prototipos Agua & Aire</strong>
                 </div>
             </div>
+            <div style="margin-top: 10px; padding: 8px 10px; background: #fffbeb; border-left: 3px solid #d97706; font-size: 10.5px; color: #78350f; line-height: 1.4;">
+                <strong>ℹ️ Nota sobre precios (Tarifas Base):</strong> Los importes de este documento corresponden a los <strong>precios iniciales oficiales de referencia</strong> (Fase I: Informe Preliminar y Presupuesto Inicial). Cuando el Índice Brent esté activo en fases posteriores (Hoja de Taller y compras reales B2C), el precio efectivo de cada pedido varía según la cotización vigente el día de la compra.
+            </div>
         </div>
 
         <!-- Tablas por Categorías -->
@@ -7964,10 +7971,10 @@ Object.assign(ui, {
         <!-- Nota Normativa y Firmas -->
         <div class="footer-box">
             <h4 style="margin: 0 0 6px 0; font-size: 11px; font-weight: bold; text-transform: uppercase; color: #0f172a;">
-                ⚖️ Normativa de Compras B2B y Registro de Materiales (Fase I y II)
+                ⚖️ Normativa de Compras Oficiales (B2C) y Registro de Materiales
             </h4>
             <p style="margin: 0 0 8px 0; line-height: 1.45;">
-                1. <strong>Precios Oficiales Tasados:</strong> Todos los pedidos realizados por los Departamentos de Operaciones y Finanzas se liquidan exclusivamente en Eurovirtuales (€v) a través de la plataforma MARS-KET OS según las tarifas vigentes detalladas en este documento.
+                1. <strong>Precios Base de Referencia y Fluctuación Brent:</strong> Todos los pedidos realizados en la tienda oficial se liquidan exclusivamente en Eurovirtuales (€v) a través de MARS-KET OS. Este documento recoge las tarifas base iniciales; en Fases II–III, si el Índice Brent está activo, cada compra queda registrada al precio efectivo vigente en la fecha del pedido.
             </p>
             <p style="margin: 0 0 8px 0; line-height: 1.45;">
                 2. <strong>Componentes Fuera de Catálogo (I+D):</strong> Queda terminantemente prohibido incorporar materiales no contemplados en este catálogo oficial sin tramitar previamente la <em>Solicitud Especial de Material I+D (Plantilla Oficial DOC_13)</em> debidamente avalada por el CEO y visada por la Dirección Técnica y el Claustro Docente de Física y Química.
