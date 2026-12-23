@@ -12,6 +12,7 @@ credentials*.json
 ftp-secrets*
 GEMINI.md
 GEMINI_HISTORIAL.md
+GEMINI_REGLAS_NEGOCIO.md
 
 # Bases de datos SQLite locales en tiempo de ejecución
 data/*.sqlite

@@ -19,12 +19,12 @@ Esta skill proporciona al **Elefante** (autor del diseño con contexto históric
   3. **Fase III:** Producción y Finanzas B2B.
   4. **Fase IV:** Validación Científica y Comercialización.
   5. **Fase V:** Concurso Final (`19/05/2027`) — 1 empresa finalista por clase (`A`–`F`), lanzamientos en directo y 6 galardones oficiales (sin peso en la nota curricular).
-- **6 Materias Evaluadoras Reales (22 Entregables, 100% Acta General):**
+- **6 Materias Evaluadoras Reales (24 Entregables, 100% Acta General):**
   - `FYQ` (Física y Química), `LYE` (Laboratorios y Emprendimiento), `LEN` (Lengua), `ECO` (Economía), `MAT` (Matemáticas) e `ING` (Inglés).
 - **Roles de Alumnado en cada Startup:**
   - `CEO` (Dirección General, visado ejecutivo, notas de prensa `DOC_15`, licencia AESA `DOC_14`, contratos).
   - `FINANZAS` (Presupuesto en `€v`, autorización de compras B2C/B2B/I+D/MKT y los 4 entregables oficiales de Economía: `Presupuesto inicial`, `Presupuesto post-prototipo`, `Ingresos-gastos reales`, `Estudio de Variaciones Previsión vs Realidad`).
-  - `TECNICO` (Banco de pruebas de vuelo, cálculo de eficiencia `E = Altura / Coste`, solicitudes de material I+D, compras de 2ª mano con `DOC_9`).
+  - `TECNICO` (Banco de pruebas de vuelo, cálculo de eficiencia `E = Altura / Coste`, solicitudes de material I+D, compras B2C directas sin `DOC_9`, ventas B2B rápidas sin `DOC_7` y compras de 2ª mano con `DOC_9`).
   - `OPERACIONES_IA` (Taller, inventario BOM, recepción de pedidos, auditoría ética y Bitácora IA).
   - `MARKETING` (Identidad corporativa, eslogan `DOC_11`, campañas publicitarias, inteligencia de mercado).
   - `AUXILIAR` (Rol comodín con **paridad operativa 100%** con el departamento asignado en `co.auxRoleDept` vía `getEffectiveRole()`, manteniendo su propio PIN y su voto individual en mociones de asamblea).
@@ -48,8 +48,9 @@ Ningún documento de diseño (`concepts_brief.md`, `design_draft.md` o `docs/des
 4. **Ergonomía Táctil BYOD y Enfoque Docente por Clase:**
    - Todo botón, selector o enlace interactivo debe cumplir una altura mínima táctil de **44px (`min-h-[44px]`)** y estética Cyberpunk Marciana (`#07090E`, `#FF5722`, `#00F0FF`, `#FFB300`).
    - Toda vista docente nueva o modificada debe respetar el filtro global de clase (`ui.currentClassFilter`: `A`–`F` y `TEST`) y usar tablas con cabeceras fijas (`sticky top-0`) y scroll contenido.
-5. **Integridad Estructural y Versionado Sincronizado:**
-   - Ningún cambio puede romper `node tools/audit-integrity.mjs` (que verifica que todos los handlers `ui.*`, `auth.*`, `state.*` invocados en HTML/JS existan y que la versión coincida en `js/config.js`, `index.html`, `sw.js`, `.htaccess` y `api/index.php`).
+5. **Integridad Estructural, `Object.seal(state)` y Versionado Sincronizado:**
+   - Toda propiedad interna nueva (`this.*`) en `js/state.js` debe declararse previamente en `const state = { ... }` antes de `Object.seal(state)` en `index.html`.
+   - Ningún cambio puede romper `npm run test:all` (suite unitaria + integración en `tests/` + `node tools/audit-integrity.mjs`, que verifica handlers y paridad de versión en `js/config.js`, `index.html`, `sw.js`, `.htaccess` y `api/index.php`).
 6. **Despliegue por Lista Blanca a CDMON:**
    - El despliegue a producción se ejecuta automáticamente vía GitHub Actions ejecutando `node tools/deploy-cdmon.mjs`, que sube únicamente los archivos listados en `filesToUpload`. Los documentos en `docs/designs/` nunca ensucian el servidor de producción.
 7. **Reglas de Dominio en Taller (`DOC_10`), Costes Reales (`€`) y Buzón HR Confidencial (`DOC_2`):**
@@ -74,7 +75,7 @@ Al redactar un `Technical Plan` o ejecutar revisiones EGM (`egm-codebase-details
 | [js/ui-empresa-tech.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-empresa-tech.js) | Banco de Pruebas de Vuelo (Tsiolkovski / eficiencia `E`), Solicitudes Especiales de I+D. |
 | [js/ui-empresa-ops.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-empresa-ops.js) | Taller y BOM (escandallo de cohete, montaje, venta de excedentes B2B), Bitácora Ética de IA. |
 | [js/ui-empresa-finance.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-empresa-finance.js) | Libro Mayor (Ledger `€v`), Bandeja de Autorización Presupuestaria, entregables de Economía y solvencia. |
-| [js/ui-empresa-market.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-empresa-market.js) | SUPER-MARSKET: Catálogo Oficial B2C, Mercado Secundario B2B (con `DOC_9`), Carrito y Mis Órdenes. |
+| [js/ui-empresa-market.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-empresa-market.js) | SUPER-MARSKET unificado: Catálogo Oficial B2C (directo sin `DOC_9`), Mercado Secundario B2B integrado (compras con `DOC_9`), Carrito y Mis Órdenes. |
 | [js/ui-empresa-gov-brand.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-empresa-gov-brand.js) | Identidad y Marca (Eslogan `DOC_11`, Campañas MKT, Inteligencia de Mercado) y Trámites Societarios (Asamblea `DOC_16`, Estatutos, Buzón HR). |
 | [js/ui-orbita.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-orbita.js) | Periódico Digital «Órbita.» (edición bilingüe, teletipo, *Quién es quién*, Hemeroteca y lectura `VIP-0000`). |
 | [js/ui-print-newspaper.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-print-newspaper.js) | Estudio de Edición Impresa A3 de «Órbita.» (maquetación a 2 columnas, dorsos `180°`, anuncios e imágenes). |
@@ -82,9 +83,12 @@ Al redactar un `Technical Plan` o ejecutar revisiones EGM (`egm-codebase-details
 | [js/ui-docente-eval.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-docente-eval.js) | Evaluación por Rúbricas LOMLOE, recepción de entregables Drive, Acta General (100%). |
 | [js/ui-docente-management.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-docente-management.js) | Control Financiero, Aduana B2B, Gestión de Catálogo (PDF/CSV), Contratos, Llavero Maestro y Reset de empresas `TEST`. |
 | [js/ui-docente-contest.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/ui-docente-contest.js) | Módulo del Concurso Final (Fase V) y clasificación aeroespacial. |
+| [js/gamification.js](file:///c:/Users/aiban/OneDrive/MARSKET/js/gamification.js) | Motor cliente de medallas, cartas de empresa, Liga (`IGE`) y visualización de métricas. |
 | [api/index.php](file:///c:/Users/aiban/OneDrive/MARSKET/api/index.php) | Endpoint backend principal en CDMON (SQLite, acciones atómicas, concurrencia, `sanitizeStateForClient` y `/api/media/`). |
+| [api/gamification.php](file:///c:/Users/aiban/OneDrive/MARSKET/api/gamification.php) | Motor servidor de medallas, `IGE`, Brent `72 h`, dividendos y validación atómica de logros. |
 | [api/db.php](file:///c:/Users/aiban/OneDrive/MARSKET/api/db.php) | Esquema SQLite WAL, migraciones `user_version` y sistema de backups de servidor. |
 | [tools/audit-integrity.mjs](file:///c:/Users/aiban/OneDrive/MARSKET/tools/audit-integrity.mjs) | Suite automatizada de auditoría estática, paridad de versiones y referencias cruzadas. |
+| `tests/` (`npm run test:all`) | Suite de tests unitarios (`tests/unit/*.test.mjs`) e integración (`tests/integration/*.test.mjs`). |
 
 ---
 

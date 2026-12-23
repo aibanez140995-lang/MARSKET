@@ -29,8 +29,10 @@ Desarrollador de software de MARS-KET OS. Codificas las soluciones técnicas def
   - Costes reales de compra B2C en tienda siempre **`> 0 €`** (nunca `0.00 €` reciclado).
   - Botón **`[⬇️ PDF]`** junto a enlaces Drive en todas las vistas docentes.
 - **Seguridad XSS y Resiliencia:**
-  - Escapar siempre datos dinámicos en `innerHTML` (`escapeHTML` / `escapeAttr`).
+  - Escapar siempre datos dinámicos en `innerHTML` (`escapeHTML` / `escapeAttr`), pasar todo ID dinámico en `onclick`/`onchange` por `ui.escapeJsArg(...)` y todo enlace documental por `ui.sanitizeDriveUrl(...)`.
+  - En servidor (`api/index.php`), normalizar JSON con `decodeJsonArray()` y mantener CORS restringido con `Vary: Origin`.
   - Guardas estrictas de DOM (`if (!el) return;`) y fallbacks en `state.migrate()` para nuevas claves.
+  - Declarar en `const state = { ... }` (`js/state.js`) cualquier propiedad interna nueva (`this.*`) antes de `Object.seal(state)` en `index.html`.
   - Prohibido usar `export` en ficheros dentro de `js/` (arquitectura ES6 sin bundler cargada vía `<script>`).
   - Mantener intacta la estética ciberpunk marciana oficial.
 
@@ -41,10 +43,13 @@ Desarrollador de software de MARS-KET OS. Codificas las soluciones técnicas def
    - `sw.js` (`CACHE_NAME` actualizado para refresco PWA).
    - `.htaccess` (parámetros de cache-busting).
    - `api/index.php` (versión del endpoint del backend).
-2. **Actualizar `#btn-novedades`**: Documenta los cambios en `APP_CHANGELOG`.
+2. **Actualizar `#btn-novedades`**: Documenta los cambios en `APP_CHANGELOG` redactados siempre en **español claro de aula** (sin nombres de funciones, variables ni jerga técnica).
 3. **Guía de Roles (condicional)**: Actualizar los manuales tácticos en pantalla **solo cuando cambie el flujo de algún rol** (misión clara, checklist de 3 minutos y avisos de error frecuente).
+
+4. **Recompilar Tailwind CSS (obligatorio si hay clases nuevas)**: Si añades cualquier clase Tailwind que no estuviera compilada previamente en `css/tailwind.css`, ejecuta siempre `npx tailwindcss -i css/input.css -o css/tailwind.css --minify` antes de validar.
+5. **Prohibido UTF-8 BOM (Windows PowerShell 5.1)**: Nunca uses `Set-Content -Encoding UTF8` de PowerShell 5.1 para editar o hacer bump de versión en `.htaccess`, `api/*.php`, `index.html`, `sw.js` o `js/*.js` (añade `EF BB BF` y provoca HTTP 500 en CDMON/Apache). Usa siempre `edit_file` o Node.js (`fs.writeFileSync` sin BOM).
 
 ## 4. Autoverificación Local Previa
 Antes de dar el relevo a `@qa-validator`, ejecutar siempre:
 - `node --check` sobre todos los archivos `.js` modificados.
-- `node tools/audit-integrity.mjs` y confirmar `PASS` con 0 referencias rotas.
+- `npm run test:all` (unitarios + integración + `node tools/audit-integrity.mjs`) y confirmar `PASS` con 0 referencias rotas.

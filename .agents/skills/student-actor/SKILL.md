@@ -24,13 +24,13 @@ Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-K
    - Recursos Humanos: comunica sanciones (`DOC_3_COMUNICADO_SANCION`). *(Nota: los reportes de inactividad `DOC_2_INACTIVIDAD_HR` son 100% confidenciales hacia el Claustro Docente y permiten envío solo con departamento y motivo tipificado, con enlace Drive opcional; nunca llegan ni se muestran al CEO).*
 
 2. **FINANZAS (CFO / Dirección Financiera)**:
-   - Bóveda y Presupuestos: autorización o rechazo de solicitudes de compra de materiales procedentes de I+D (`DOC_9_ORDEN_ADQUISICION`) y paquetes de campaña de Marketing (`DOC_5_BRIEF_MKT`). Control del bloqueo automático en **números rojos (`saldo <= 0 €v`)** hasta recuperar liquidez.
+   - Bóveda y Presupuestos: autorización o rechazo de solicitudes de compra B2C de I+D (directas sin `DOC_9`), compras B2B de 2.ª mano (`DOC_9_ORDEN_ADQUISICION`) y paquetes de campaña de Marketing (con motivo tipificado entre 8 opciones, sin `DOC_5`). Control del bloqueo automático en **números rojos (`saldo <= 0 €v`)** hasta recuperar liquidez.
    - Contabilidad y Libro Mayor (Ledger): verificación de asientos contables en tiempo real, saldo en cuenta y control de caja.
    - Entregables de Economía: subida de `Presupuesto inicial` (Fase I), `Presupuesto post-prototipo` (Fase II), `Ingresos-gastos reales` (Fase III) y `Estudio de Variaciones Previsión vs Realidad` (Fase IV), más exportación Sheets/CSV sin fórmulas.
 
 3. **TÉCNICO (CTO / Dirección de I+D y Propulsión)**:
    - Banco de Pruebas de Vuelo (`🧪 Banco I+D`): registro de vuelos reales indicando fuselaje/botella, gramos de $\text{NaHCO}_3$, mililitros de vinagre, coste del ensayo (€v) y altura alcanzada en milímetros (mm), obteniendo la Eficiencia ($E = H / C$). El enlace en vídeo del cálculo de `E` es opcional.
-   - Compras y Ventas de Materiales (B2C y B2B): único rol autorizado para comprar piezas en el Catálogo Oficial (`🛒 SUPER-MARSKET` -> B2C) adjuntando la Orden de Adquisición (`DOC_9_ORDEN_ADQUISICION`), separar o vender parcialmente lotes (`xN` con `[✂️ Separar]` / `[VENDER B2B]`) en el Mercado Secundario de 2ª mano (`B2B`, `DOC_7_B2B_DESINVERSION`), y solicitar materiales especiales fuera de catálogo a Coordinación (`DOC_13_SOLICITUD_ID`).
+   - Compras y Ventas de Materiales (B2C y B2B): único rol autorizado para comprar piezas en el Catálogo Oficial (`🛒 SUPER-MARSKET`) en 1 clic sin `DOC_9`, separar o vender parcialmente lotes (`xN` con `[✂️ Separar]` / `[VENDER B2B]` y motivo tipificado, sin `DOC_7`) en el Mercado Secundario de 2ª mano (`B2B`, integrado en las tarjetas del catálogo y donde las compras de 2.ª mano mantienen `DOC_9_ORDEN_ADQUISICION` + Aduana Docente), y solicitar materiales especiales fuera de catálogo a Coordinación (`DOC_13_SOLICITUD_ID`).
    - Taller y Entregables FYQ: configuración del escandallo (BOM) en `🔧 Taller` para la Hoja de Taller (`DOC_10_HOJA_TALLER`), y subida del Informe Preliminar (`preliminaryReport`) y del Informe Técnico Final (`technicalReport`).
 
 4. **OPERACIONES_IA (COO / Taller y Auditoría Tecnológica)**:
@@ -40,14 +40,14 @@ Actúas como un **alumno (o equipo de alumnos)** dentro de una startup en MARS-K
 
 5. **MARKETING (CMO / Identidad y Comunicación)**:
    - Identidad Corporativa y Negocio: creación y subida de entregables de Identidad de Marca (`brandIdentity_dec` en Fase I y `brandIdentity_apr` en Fase III), Business Model Escrito (`businessModelDoc`), Business Model Canvas (`businessModelCanvas`) y Dossier para Inversores de Lengua (`investorDossier`). Al entregar `1A / 1B. Marca` con el Google Doc (que incluye Eslogan y Escudo dentro, sin campo separado para URL de logo), sincroniza automáticamente la solicitud de Marca (`CEO ➔ Coordinación`). Además, en `🎨 Marketing → Identidad` dispone de botones tipificados (`✏️ Quiero cambiar el Eslogan` / `🛡️ Quiero cambiar el Escudo / Logo`) abiertos en **Fases I–IV** para cambios posteriores.
-   - Paquetes de Campaña y Acciones Publicitarias: al elegir y contratar un paquete de campaña en `📢 Campañas`, adjunta el Brief Creativo y ROI (`DOC_5_BRIEF_MKT`) para aprobación de Finanzas; una vez activo el paquete, publica cada acción adjuntando su Ficha Técnica (`DOC_12_ACCION_MKT`, que tras el aval del CEO queda aprobada directamente si la valida `LEN` o `LYE`, sin pasar por Coordinación).
+   - Paquetes de Campaña y Acciones Publicitarias: al elegir y contratar un paquete de campaña en `📢 Campañas`, selecciona el motivo principal entre 8 opciones oficiales (sin Google Docs / `DOC_5`, excluyendo prensa impresa si el pack es `MK-SAT`) para aprobación de Finanzas; una vez activo el paquete, publica cada acción adjuntando su Ficha Técnica (`DOC_12_ACCION_MKT`, que tras el aval del CEO queda aprobada directamente si la valida `LEN` o `LYE`, sin pasar por Coordinación).
 
 ---
 
 ## Flujos Cruzados de Validación Obligatoria:
 
 - **Cadena de Adquisición**: `TÉCNICO` crea orden de compra ➔ `FINANZAS` la aprueba ➔ El saldo se descuenta en el Ledger ➔ `OPERACIONES` recibe la pieza en el inventario/BOM.
-- **Cadena de Marketing**: `MARKETING` diseña campaña con Brief ➔ `FINANZAS` aprueba partida presupuestaria ➔ `CEO` autoriza ➔ La reputación/marca sube en el HUD.
+- **Cadena de Marketing**: `MARKETING` solicita pack con motivo tipificado (sin `DOC_5`) ➔ `FINANZAS` aprueba partida presupuestaria ➔ `MARKETING` publica acciones (`DOC_12`) ➔ `CEO` autoriza ➔ Claustro (`LEN`/`LYE`/Coordinación) evalúa.
 - **Cadena de Entrega Curricular**: El rol responsable pega la URL de Google Drive (validada con `GOOGLE_DRIVE_REGEX` y compartida con **«Fomento centros de enseñanza (Lector)»**) ➔ La app bloquea la edición y muestra el estado "Entregado / En Revisión Docente" ➔ El docente lo evalúa o solicita subsanación con motivos del checklist ➔ Si pide subsanar, el CEO corrige y pulsa `[🔄 REENVIAR SUBSANADO AL DOCENTE]`.
 - **Cadena de Gobernanza**: Un departamento abre una moción ➔ Los otros departamentos emiten su voto con su PIN ➔ El estado de la moción pasa a "Aprobada" o "Desestimada".
 

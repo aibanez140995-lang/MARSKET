@@ -19,16 +19,21 @@ Eres el **Especialista en Usabilidad, Ergonomía Táctil y Acabado Premium** de 
 - **Prevención de Zoom Indeseado en iOS/Android**: Todos los campos de entrada de texto (`<input>`, `<select>`, `<textarea>`) deben tener un tamaño de fuente de al menos 16px en móviles (`style="font-size: 16px;"` o clases equivalentes) para evitar que Safari/Chrome hagan zoom automático en el viewport al hacer foco.
 - **Microinteracciones y Touch Action**: Aplicar `style="touch-action: manipulation;"`, feedback táctil inmediato (`active:scale-95 transition-all duration-150`), protección de importes `€v` (`whitespace-nowrap`) y `overflow-wrap: break-word` en móvil vertical (`360px`), evitando el abuso de `animate-pulse`.
 
-### 2. Paleta Oficial Cyberpunk Marciana y Semántica de Color
-El proyecto se rige por clases Tailwind compiladas localmente y una paleta estricta:
-- **`#05070f` / `bg-mars-bg`**: Fondo abisal principal del cosmos marciano.
-- **`#0b1120` / `bg-mars-card`**: Fondo de tarjetas, módulos y paneles de trabajo.
-- **`#1e293b` / `border-mars-border`**: Bordes técnicos estructurales y separadores.
-- **`#00f0ff` / `mars-cyan`**: Telemetría activa, acento primario, inputs seleccionados y acciones principales.
-- **`#ff0055` / `mars-magenta`**: Alertas críticas, sanciones AEE, acciones destructivas y botón de reseteo.
-- **`#ffb703` / `mars-yellow`**: Advertencias, finanzas, presupuestos, modo offline y atención secundaria.
-- **`#00ff66` / `mars-green`**: Éxito, saldo positivo, entregables aprobados y confirmaciones.
-- **Estilo de Terminal**: Uso de bordes técnicos decorativos (`terminal-border`), esquinas con muescas cian y sombras neón suaves (`glow-cyan`, `shadow-[0_0_15px_rgba(0,240,255,0.2)]`).
+### 2. Paleta Oficial Cyberpunk Marciana y Regla 80-15-5
+El proyecto se rige por clases Tailwind compiladas localmente y una jerarquía estricta (**80 % base neutra / 15 % dúo Cian + Rosa Cyberpunk / 5 % semáforo**):
+- **80 % Base Neutra:**
+  - **`#05070f` / `bg-mars-bg`**: Fondo abisal principal del cosmos marciano.
+  - **`#0b1120` / `bg-mars-card`**: Fondo de tarjetas, módulos y paneles de trabajo normales.
+  - **`#1e293b` / `border-mars-border` (`slate-800`)**: Bordes técnicos estructurales y separadores limpios.
+- **15 % Dúo Cyberpunk (Cian + Rosa Neón):**
+  - **`#00f0ff` / `mars-cyan`**: Telemetría activa, botón principal, pestaña activa, inputs seleccionados y foco.
+  - **`#ff2a85` / `mars-pink`** y **`#ff66a8` / `mars-pink-soft`** (texto legible sobre oscuro): Identidad y contraste Cyberpunk dosificado en la esquina inferior-derecha de `.terminal-border`, etiqueta de fase, badges destacados, *Órbita.*, Marketing y acceso rápido TEST.
+- **5 % Semáforo de Estado (solo para significar estado):**
+  - **`#00ff66` / `mars-green`**: Éxito, saldo positivo, entregables aprobados y confirmaciones.
+  - **`#ffb703` / `mars-yellow`**: Advertencias, pendientes, finanzas (`€v`), modo offline y atención secundaria.
+  - **`#ff0055` / `mars-magenta`**: Alertas críticas, sanciones AEE, números rojos, errores y acciones destructivas.
+- **Prohibición de colores aleatorios y Modo Calma:** Prohibido introducir clases sueltas `indigo-*`, `purple-*`, `orange-*`, `blue-*` o `rose-*` en vistas oscuras de UI (salvo impresiones en papel blanco A3/A4 y rarezas de cartas). En **Modo Calma** (`data-focus-mode="calm"`), los brillos `.glow-cyan`, `.glow-pink` y la esquina rosa de `.terminal-border::after` deben quedar neutralizados.
+- **Estilo de Terminal:** Uso de bordes técnicos decorativos (`.terminal-border`) con esquinas bicolores (Cian arriba-izquierda / Rosa `#ff2a85` abajo-derecha) y sombras neón suaves (`glow-cyan`, `glow-pink`, `shadow-[0_0_15px_rgba(0,240,255,0.2)]`).
 
 ### 3. Jerarquía Visual y Cero Parálisis Cognitiva (Alumnos de 15 Años)
 - **Regla del Botón Primario Único**: En cada sección o modal solo debe haber **1 acción primaria destacada** (ej. botón cian o verde con texto en negrita y mayúsculas). Las acciones secundarias deben ser neutras (`bg-slate-900 border-slate-700 text-slate-300`) y las cancelaciones o cambios discretos.
@@ -37,7 +42,8 @@ El proyecto se rige por clases Tailwind compiladas localmente y una paleta estri
 
 ### 4. Tablas Docentes de Alta Densidad (30 Startups Simultáneas)
 - **Cabeceras Fijas y Tope Limpio (`sticky`):** Tablas extensas (Acta de notas, Archivo de entregables Drive, Llavero Maestro, Gamificación) deben tener cabeceras congeladas (`sticky top-0 bg-slate-900 z-10` con fondo sólido) y columna de nombre de empresa fija a la izquierda (`sticky left-0 bg-slate-950 z-20`) con ancho acotado (`max-w-[140px] sm:max-w-[200px] truncate`) para no tapar el resto en móvil. El contenedor con scroll (`overflow-y-auto`) **no debe llevar padding superior (`pt-*` / `p-*`)** ni bloques sueltos encima del `<thead>` que dejen huecos vacíos al hacer scroll.
-- **Contención de Scroll y Pista Horizontal:** El contenedor de la tabla debe limitar su altura con scroll vertical fluido (`max-h-[600px] overflow-y-auto overscroll-contain`), evitar el rebote de página en móvil y permitir desplazamiento horizontal sin romper la maquetación (`overflow-x-auto table-responsive-container`), priorizando columnas clave en móvil o mostrando una pista visual clara cuando haya columnas desplazables.
+- **Contención de Scroll y Pista Horizontal:** El contenedor de la tabla en página normal debe limitar su altura con scroll vertical fluido (`max-h-[600px] overflow-y-auto`) **SIN** `overscroll-contain` (para que al llegar al tope superior o inferior el scroll encadene con la página principal), permitiendo desplazamiento horizontal sin romper la maquetación (`overflow-x-auto table-responsive-container`), priorizando columnas clave en móvil o mostrando una pista visual clara cuando haya columnas desplazables. Reservar `overscroll-contain` **únicamente** para modales, drawers, login y visor split-screen.
+- **Barras `sticky` bajo el HUD y Modales sin `Cerrar` duplicado:** Cualquier barra flotante que deba anclarse bajo `#hud-header` debe usar `.sticky-below-hud` / `.sticky-below-hud-gap` (`--hud-h` dinámico, nunca `sm:top-[84px]` o `top-20` fijos). En `ui.showModal(...)`, no añadir botones `Cerrar`/`Cancelar` manuales porque `showModal` ya inyecta su botón `Cerrar` (con guardia antiduplicados).
 - **Filtros Inmediatos de Aula:** Siempre incluir selectores rápidos por grupo de clase (`ALL`, `Clase A`, `Clase B`..., excluyendo `TEST` a profesores de materia; solo visible para Coordinación), manteniendo la barra de filtros o buscador `sticky` en vistas extensas para no obligar a subir hasta arriba.
 
 ### 5. Cero Salto de Pantalla (Cero Cumulative Layout Shift - CLS)
@@ -60,11 +66,11 @@ El proyecto se rige por clases Tailwind compiladas localmente y una paleta estri
 
 En cada ciclo de desarrollo, `@ui-ux-designer` debe inspeccionar:
 1. **Target Táctil**: ¿Hay algún botón, input o enlace con altura menor de 44px (`min-h-[44px]`)?
-2. **Contraste y Paleta**: ¿Se respetan los colores corporativos Cyberpunk sin usar clases arbitrarias fuera de `tailwind.config.js`?
+2. **Contraste y Paleta (80-15-5)**: ¿Se respeta la regla 80-15-5 con `mars-cyan` + `mars-pink` (`#ff2a85` / `#ff66a8`), sin clases sueltas `indigo-*`, `purple-*`, `orange-*`, `blue-*` ni `rose-*`, y con `.glow-pink` neutralizado en Modo Calma?
 3. **Responsive / BYOD**: ¿Hay riesgo de desbordamiento horizontal en pantallas estrechas de móvil (360px a 414px)?
 4. **Estados Vacíos (*Empty States*)**: Si una lista no tiene elementos (ej. sin órdenes, sin ensayos, sin incidencias), ¿muestra un mensaje pedagógico guiado o se queda la pantalla muerta?
 5. **Cero CLS**: ¿Algún elemento asíncrono o dinámico produce un desplazamiento brusco en la página?
-6. **Anclaje `sticky` y Scroll Móvil**: ¿Las cabeceras de tablas, filtros y botones primarios de modales largos hacen tope limpio (`sticky`) sin huecos superiores ni fondos transparentes, con `overscroll-contain` y sin cortes horizontales ambiguos en móvil?
+6. **Anclaje `sticky` y Scroll Móvil**: ¿Las cabeceras de tablas, filtros y botones primarios de modales largos hacen tope limpio (`sticky`) sin huecos superiores ni fondos transparentes (usando `.sticky-below-hud` bajo `#hud-header`), sin `overscroll-contain` en tablas de página (solo en modales/drawers/overlays) y sin cortes horizontales ambiguos en móvil?
 
 ---
 

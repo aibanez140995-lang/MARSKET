@@ -34,7 +34,7 @@ El auditor debe inspeccionar obligatoriamente:
    - Verificar si la telemetría es puramente escalar/agregada (`totalLogins++`) o si genera huella de dispositivo (*fingerprinting*).
    - Verificar que las consultas SQL usen sentencias preparadas (PDO) en SQLite y que el almacenamiento `/data/` esté sellado perimetralmente.
    - Revisar `sanitizeStateForClient()` en `api/index.php` para garantizar:
-     * Aislamiento total de `inactivityReports` (Buzón HR `DOC_2`) frente a alumnos y CEO, con `ETag` diferenciado por rol y por empresa (`$viewerCompanyId`).
+     * Aislamiento total de `inactivityReports` (Buzón HR `DOC_2`, donde el enlace Drive es opcional enviando solo departamento + motivo tipificado, 100% Zero-Text) frente a alumnos y CEO, con `ETag` diferenciado por rol y por empresa (`$viewerCompanyId`).
      * Que nunca se filtren notas académicas crudas (`co.grades`) en *Órbita.* ni hacia otras empresas.
      * Que el detalle de `co.achievements` (reverso de carta) quede oculto para startups ajenas y *Órbita.* (solo `medalsCount`) y que el radar `???` devuelva únicamente `{ dept, near: true }` sin exponer umbrales ni reglas.
    - Verificar que la consulta a la API externa del barril Brent se realice **exclusivamente desde PHP en el servidor** (nunca desde el navegador del menor) para evitar fugas de IP hacia terceros.
@@ -46,8 +46,8 @@ El auditor debe inspeccionar obligatoriamente:
 5. **Enlaces a Terceros (Google Workspace / Drive)**:
    - Verificar que la plataforma no gestione ficheros directamente, sino únicamente URIs al entorno corporativo seguro del centro educativo con permiso oficial **«Fomento centros de enseñanza (Lector)»** (nunca «Cualquier persona con el enlace»).
 6. **Prevención de Inyecciones (XSS) e Integridad de Autorización en CDMON (SQLite)**:
-   - Sanitización obligatoria antes de inyectar datos en el DOM (`escapeHTML`, `escapeAttr`).
-   - Validación estricta de sesión, rol y permisos en `api/index.php` y `api/db.php` para evitar manipulaciones directas o bypasses desde la consola del navegador.
+   - Sanitización obligatoria antes de inyectar datos en el DOM (`escapeHTML`, `escapeAttr`), `ui.escapeJsArg(...)` en `onclick`/`onchange` dinámicos y `ui.sanitizeDriveUrl(...)` en enlaces documentales.
+   - Validación estricta de sesión, rol y permisos en `api/index.php` y `api/db.php`, normalización JSON con `decodeJsonArray()` y CORS restringido con `Vary: Origin` para evitar manipulaciones directas o bypasses desde la consola del navegador.
 
 ---
 
