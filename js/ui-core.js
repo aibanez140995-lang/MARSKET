@@ -767,12 +767,18 @@ const ui = {
 
     renderAuxParityPill(co) {
         if (!state.user || state.user.admin || state.user.isVip) return '';
-        if (state.user.role !== 'AUXILIAR' || !co?.auxRoleDept) return '';
-        const deptLabel = String(co.auxRoleDept).replace(/_/g, ' ');
-        const openAuxVotes = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR'])).length;
+        if (state.user.role !== 'AUXILIAR') return '';
+        const openAuxVotes = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR'])).length;
         const voteBtnHtml = openAuxVotes > 0
             ? `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-mars-yellow text-black hover:bg-white text-xs font-black uppercase transition-colors whitespace-nowrap">🗳️ Voto pendiente (${openAuxVotes}) ➔</button>`
             : '';
+        if (!co?.auxRoleDept) {
+            const decBtnHtml = openAuxVotes > 0
+                ? voteBtnHtml
+                : `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors whitespace-nowrap">🗳️ Ir a Decisiones ➔</button>`;
+            return `<div class="mb-3 bg-cyan-950/40 border border-mars-cyan/50 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans flex flex-wrap items-center justify-between gap-2"><span>🤝 <strong>Socio Auxiliar sin departamento asignado todavía</strong> · Puedes votar en Asamblea y pedir al CEO que te vincule a un departamento.</span>${decBtnHtml}</div>`;
+        }
+        const deptLabel = String(co.auxRoleDept).replace(/_/g, ' ');
         return `<div class="mb-3 bg-cyan-950/50 border border-mars-cyan/60 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans flex flex-wrap items-center justify-between gap-2"><span>🤝 Apoyando a <strong>${this.escapeHTML(deptLabel)}</strong> · Mismos permisos + tu voto propio en Asamblea.</span>${voteBtnHtml}</div>`;
     },
 
@@ -7534,8 +7540,8 @@ const ui = {
         const cls = info.deltaPct > 0
             ? 'bg-red-950/70 border-mars-magenta/60 text-red-300 hover:border-mars-magenta/60'
             : (info.deltaPct < 0 ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200 hover:border-emerald-300' : 'bg-slate-900 border-amber-400/50 text-amber-200 hover:border-amber-300');
-        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors sm:whitespace-nowrap text-left leading-snug ${cls}">
-            🛢️ Brent ${sign}${info.deltaPct.toFixed(1)}%<span class="hidden sm:inline"> · L/X/V</span> · 🔒 72h
+        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Energético Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors sm:whitespace-nowrap text-left leading-snug ${cls}">
+            🛢️ Energía (Brent) ${sign}${info.deltaPct.toFixed(1)}% ℹ️
         </button>`;
     },
 

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.60) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.61) ---
 
-const APP_VERSION = "2.1.60";
+const APP_VERSION = "2.1.61";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.60
+// Changelog Oficial de Producción v2.1.61
 const APP_CHANGELOG = [
+    {
+      version: "2.1.61",
+      date: "2026-12-23",
+      title: "Finanzas, Tienda y 2.ª mano más claros, seguros y cómodos en móvil",
+      highlights: [
+        { type: "CONFIRMACIÓN SEGURA", text: "Al aprobar compras, paquetes de marketing o ventas de 2.ª mano en Finanzas, aparece ahora siempre un breve resumen con el importe, el saldo libre resultante y el siguiente paso antes de confirmar, evitando gastos por error." },
+        { type: "CARRITO Y TURNOS", text: "En la tienda, el carrito muestra una franja clara de borrador (sin cobro todavía) con botón directo para enviarlo a Finanzas, incluso desde la pestaña de Especiales I+D. Además, se corrige el tamaño del botón del carrito en móvil y todo el equipo ve cuándo hay piezas en borrador sin enviar." },
+        { type: "FINANZAS Y 2.ª MANO", text: "El estado de Finanzas («¿Quién tiene la pelota ahora?», «Todo al día» o salida de Números Rojos) está siempre visible arriba de las pestañas, los anuncios propios de 2.ª mano suben a «Por aprobar» y al pulsar una pieza con una única oferta de 2.ª mano se abre directamente su ficha." },
+        { type: "LENGUAJE Y ACCESIBILIDAD", text: "Se simplifican términos en pantalla (Catálogo oficial, 2.ª mano entre equipos, Revisión del profe, Ficha del pedido, Abrir hoja nueva), se pliegan las opciones de exportación para reducir ruido visual y el Socio Auxiliar recibe orientación clara en Tienda y Órdenes aunque aún no tenga departamento asignado." }
+      ]
+    },
     {
       version: "2.1.60",
       date: "2026-12-23",
