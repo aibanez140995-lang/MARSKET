@@ -129,7 +129,7 @@ test('B1-2: getStudentNextStep asigna anclas exactas CEO/Finanzas y viewFinance 
     fin.ui.current = 'finance';
     const compactCompass = fin.ui.renderNextStepCompass(fin.co);
     assert.equal(compactCompass.includes('↓ Ir a la tarea'), true);
-    assert.equal(compactCompass.includes('💡'), false, 'En alreadyThere la brújula compacta oculta el tip');
+    assert.equal(compactCompass.includes('💡'), true, 'En alreadyThere la brújula mantiene visible el tip de 1 línea');
 });
 
 test('B1-3: RETURNED_BY_TEACHER en hoja_taller_fyq enciende badge-workshop y no duplica badge-deliverables', () => {
@@ -193,7 +193,7 @@ test('B1-5: selectBrandChangeType conserva enlace sin guardar, no fuga entre emp
     assert.equal(h.ui._brandDraftCoId, null);
 });
 
-test('B1-6: Inicio móvil primero Tu Turno Hoy, IGE (0–100), sin Contratos duplicado y Auxiliar sin "paridad"', () => {
+test('B1-6: Inicio primero Tu Turno Hoy (móvil y escritorio), Puntuación IGE, sin Contratos duplicado y Auxiliar sin "paridad"', () => {
     const h = setupCtx('AUXILIAR', {
         auxRoleDept: 'TECNICO',
         votingMotions: [{ id: 'M1', status: 'ABIERTA', votes: {} }]
@@ -207,8 +207,8 @@ test('B1-6: Inicio móvil primero Tu Turno Hoy, IGE (0–100), sin Contratos dup
 
     const vp = makeEl('vp');
     h.ui.viewStudentHome(vp);
-    assert.equal(vp.innerHTML.includes('order-1 lg:order-2'), true, 'Tu Turno Hoy debe ir primero en móvil');
-    assert.equal(vp.innerHTML.includes('IGE (0–100)'), true);
+    assert.equal(vp.innerHTML.includes('order-1 lg:order-1'), true, 'Tu Turno Hoy debe ir primero en móvil y escritorio');
+    assert.equal(vp.innerHTML.includes('Puntuación IGE'), true);
     assert.equal(vp.innerHTML.includes('🤝 Contratos'), false, 'No debe duplicar botón Contratos en quickRightBtn');
     assert.equal(/paridad/i.test(vp.innerHTML), false);
 });

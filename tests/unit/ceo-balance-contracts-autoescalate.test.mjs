@@ -306,8 +306,8 @@ test('V2143-01: getCeoDeptPulseData y openTeamPulseReadOnlyModal incluyen entreg
     let modalHtml = '';
     ui.showModal = (_t, html) => { modalHtml = html; };
     ui.openTeamPulseReadOnlyModal('astra');
+    assert.equal(modalHtml.includes('Dirección General (CEO)'), true);
     assert.equal(modalHtml.includes('pendiente(s)'), true);
-    assert.equal(modalHtml.includes('Al día'), false);
     const pulseAll = ui.getCeoDeptPulseData(co);
     if (pulseAll.TEC.count > 3 || pulseAll.FIN.count > 3 || pulseAll.MKT.count > 3 || pulseAll.OPS.count > 3) {
         assert.equal(modalHtml.includes('pendiente(s) más'), true);
@@ -394,11 +394,11 @@ test('V2144-01: Opción B — globo flotante en #badge-contracts, pulso <= 48h, 
     assert.equal(badgeEl.classList.contains('hidden'), false);
     assert.equal(badgeEl.classList.contains('animate-pulse'), false);
 
-    // 2) Ventana <= 48h (12h): globo visible CON animate-pulse
+    // 2) Ventana <= 48h (12h): globo visible SIN animate-pulse (accesibilidad TDAH Fase 1)
     state.data.config.contractWindows.II.closeDate = end12hIso;
     ui.updateBadges();
     assert.equal(badgeEl.classList.contains('hidden'), false);
-    assert.equal(badgeEl.classList.contains('animate-pulse'), true);
+    assert.equal(badgeEl.classList.contains('animate-pulse'), false);
 
     // 3) viewContracts auto-selecciona Fase II, muestra globo en subpestaña y fase, y franja guía para CEO vs TECNICO
     ui.contractsSubTab = 'contracts';

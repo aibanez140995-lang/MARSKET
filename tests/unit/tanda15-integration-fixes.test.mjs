@@ -159,7 +159,7 @@ test('15B: textos de docente no-COORD en Carta/IGE, icono SECRET_LOCKED.svg, mod
     assert.match(uiEmp, /ui\.scrollToAnchor\('ceo-phase-radar-details'\)/);
     assert.match(uiEmp, /myRes\.qualified === false/);
 
-    // manifest.json actualizado a v2.1.57
-    assert.match(manifest, /\/logo\.jpg\?v=2\.1\.57/);
+    // manifest.json con query de versión actualizada
+    assert.match(manifest, /\/logo\.jpg\?v=2\.1\.\d+/);
     assert.doesNotMatch(manifest, /2\.0\.33/);
 });

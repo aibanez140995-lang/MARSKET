@@ -11,13 +11,13 @@
   "lang": "es-ES",
   "icons": [
     {
-      "src": "/logo.jpg?v=2.1.57",
+      "src": "/logo.jpg?v=2.1.59",
       "sizes": "192x192",
       "type": "image/jpeg",
       "purpose": "any maskable"
     },
     {
-      "src": "/logo.jpg?v=2.1.57",
+      "src": "/logo.jpg?v=2.1.59",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any maskable"

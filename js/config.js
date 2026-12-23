@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.58) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.59) ---
 
-const APP_VERSION = "2.1.58";
+const APP_VERSION = "2.1.59";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.58
+// Changelog Oficial de Producción v2.1.59
 const APP_CHANGELOG = [
+    {
+      version: "2.1.59",
+      date: "2026-12-23",
+      title: "Mejoras de claridad, accesibilidad y uso móvil para el alumnado",
+      highlights: [
+        { type: "ARRANQUE ÁGIL", text: "La ventana de bienvenida aparece ahora solo la primera vez que cada estudiante entra en la aplicación (siempre accesible desde la guía). Además, su botón principal lleva directamente a la pestaña y fase exacta de la tarea pendiente." },
+        { type: "EQUIPO Y TURNOS", text: "La ventana «Estado del equipo» incluye ahora a Dirección General (CEO) y un botón directo al Buzón confidencial si hay un bloqueo prolongado. Todas las entregas indican siempre quién tiene el turno y el desplegable de ayuda cuando falta un compañero funciona en cualquier departamento." },
+        { type: "ACCESIBILIDAD Y MÓVIL", text: "Las ventanas y el panel lateral usan letra más cómoda para lectura continua, se corrige el descuadre de la barra superior en móvil al activar Calma o Zoom, las alertas urgentes se abren solas y las pantallas de Contratos y Liga se adaptan mejor a pantallas pequeñas." },
+        { type: "LENGUAJE CLARO", text: "Se simplifican siglas y códigos internos en pantallas de alumnado (Privacidad del centro, Coste de piezas, Mejor Eficiencia, Cambio IGE) y se ajusta la brújula de Inicio para distinguir claramente cuándo te toca actuar frente a cuándo estás esperando a tu equipo." }
+      ]
+    },
     {
       version: "2.1.58",
       date: "2026-12-21",

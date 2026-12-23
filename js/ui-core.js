@@ -2219,13 +2219,15 @@ const ui = {
     updateCalmButtonUI(mode) {
         const isCalm = mode === 'calm';
         const btn = document.getElementById('hud-btn-calm');
+        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip);
+        const calmDisplayCls = hideInStudentHud ? 'hidden' : 'flex';
         if (btn) {
             btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? '🌙✓<span class="hidden sm:inline"> Calma ON</span>' : '🌙<span class="hidden sm:inline"> Calma</span>'}</span>`;
             btn.title = isCalm ? 'Modo Calma activo (pulsa para volver al modo visual completo)' : 'Activar Modo Calma (detiene parpadeos y avisos sonoros)';
             if (isCalm) {
-                btn.className = 'min-h-[44px] min-w-[44px] px-2 py-1 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm active:scale-95';
+                btn.className = `min-h-[44px] min-w-[44px] px-2 py-1 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase ${calmDisplayCls} items-center justify-center gap-1 transition-all rounded-sm active:scale-95`;
             } else {
-                btn.className = 'min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95';
+                btn.className = `min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase ${calmDisplayCls} items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95`;
             }
         }
         const loginBtn = document.getElementById('login-btn-calm');
@@ -2267,15 +2269,17 @@ const ui = {
     updateZoomButtonUI(level) {
         const lbl = document.getElementById('hud-zoom-label');
         const btn = document.getElementById('hud-btn-zoom');
+        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip);
+        const zoomDisplayCls = hideInStudentHud ? 'hidden' : 'flex';
         const labels = { normal: '100%', large: '110%', xlarge: '120%' };
         const text = labels[level] || '100%';
         if (lbl) lbl.innerText = text;
         if (btn) {
             btn.title = `Tamaño de texto: ${text}. Pulsa para alternar (100% ➔ 110% ➔ 120%)`;
             if (level === 'large' || level === 'xlarge') {
-                btn.className = 'min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-mars-cyan/20 border-2 border-mars-cyan text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-all rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.3)] active:scale-95';
+                btn.className = `min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-mars-cyan/20 border-2 border-mars-cyan text-mars-cyan font-mono font-bold text-xs uppercase ${zoomDisplayCls} items-center justify-center gap-1.5 transition-all rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.3)] active:scale-95`;
             } else {
-                btn.className = 'min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-all rounded-sm shadow-sm active:scale-95';
+                btn.className = `min-h-[44px] min-w-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase ${zoomDisplayCls} items-center justify-center gap-1.5 transition-all rounded-sm shadow-sm active:scale-95`;
             }
         }
         const loginZoomBtn = document.getElementById('login-btn-zoom');
@@ -3260,8 +3264,8 @@ const ui = {
     },
 
     getWelcomeModalMode() {
-        const raw = String(state.data?.config?.welcomeModalMode || 'always').trim().toLowerCase();
-        return ['always', 'once', 'off'].includes(raw) ? raw : 'always';
+        const raw = String(state.data?.config?.welcomeModalMode || 'once').trim().toLowerCase();
+        return ['always', 'once', 'off'].includes(raw) ? raw : 'once';
     },
 
     _getSeenWelcomeKey() {
@@ -3400,6 +3404,15 @@ const ui = {
         } else if (state.user && !state.user.admin) {
             co = co || state.data.companies?.[state.user.coId];
             const step = this.getStudentNextStep(co);
+            const onbNavOptsParts = [];
+            if (step.marketTab) onbNavOptsParts.push(`marketTab: '${this.escapeJsArg(step.marketTab)}'`);
+            if (step.workshopTab) onbNavOptsParts.push(`workshopTab: '${this.escapeJsArg(step.workshopTab)}'`);
+            if (step.subTab) onbNavOptsParts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
+            else if (step.directActionView === 'contracts') onbNavOptsParts.push(`subTab: 'contracts'`);
+            if (step.directActionView === 'role_deliverables') onbNavOptsParts.push(`section: 'deliverables'`);
+            if (step.directActionView === 'role_deliverables' && step.phase) onbNavOptsParts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
+            if (step.anchorId) onbNavOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
+            const onbNavOptsArg = onbNavOptsParts.length > 0 ? `, { ${onbNavOptsParts.join(', ')} }` : '';
             const sessionBadgeText = (!state.user?.admin && rawRole === 'AUXILIAR' && !step.isUnassignedAux)
                 ? `AUXILIAR (${step.effectiveRole.replace('_', ' ')})`
                 : rawRole.replace('_', ' ');
@@ -3425,7 +3438,7 @@ const ui = {
                 </div>
 
                 <!-- Botón Directo de Acción Única -->
-                <button type="button" onclick="ui.roleDeliverablesScope='${step.directScope}'; ui.closeOnboarding(); ui.navigate('${step.directActionView}');" class="min-h-[44px] w-full bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs py-2.5 px-4 tracking-wider transition-all text-center shadow-[0_0_12px_rgba(0,240,255,0.3)] rounded-sm">
+                <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.closeOnboarding(); ui.navigate('${this.escapeJsArg(step.directActionView)}'${onbNavOptsArg});" class="min-h-[44px] w-full bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs py-2.5 px-4 tracking-wider transition-all text-center shadow-[0_0_12px_rgba(0,240,255,0.3)] rounded-sm">
                     ${step.directActionLabel}
                 </button>
 
@@ -4315,9 +4328,15 @@ const ui = {
         const pendingDocs = ownActionableDefs
             .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO')
             .sort((a, b) => {
-                const aRet = co?.deliverables?.[a.key]?.returnByTeacher ? 1 : 0;
-                const bRet = co?.deliverables?.[b.key]?.returnByTeacher ? 1 : 0;
-                if (aRet !== bRet) return bRet - aRet;
+                const prio = (d) => {
+                    const obj = co?.deliverables?.[d.key];
+                    if (obj?.returnByTeacher) return 2;
+                    if (obj?.status === 'CEO_REVISION' || obj?.status === 'DEVUELTO_A_TECNICO') return 1;
+                    return 0;
+                };
+                const aPrio = prio(a);
+                const bPrio = prio(b);
+                if (aPrio !== bPrio) return bPrio - aPrio;
                 return getDlTs(a) - getDlTs(b);
             });
 
@@ -4348,6 +4367,7 @@ const ui = {
         let directSubTab = null;
         let directAnchorId = null;
         let directPhase = nextPending ? nextPendingPhase : null;
+        let isWaitingTurn = false;
 
         if (effectiveRole === 'CEO') {
             const sum = this.getCeoPendingSummary(co);
@@ -4446,12 +4466,13 @@ const ui = {
                 directActionLabel = '⚡ Ver Entregas Atrasadas ➔';
                 tip = `Queda pendiente un documento de una fase anterior. Avisa a ${roleTxt} para que suba el enlace Drive cuanto antes.`;
             } else {
+                isWaitingTurn = true;
                 missionLabel = `Estado del equipo (Fase ${curPhaseKey})`;
                 missionValue = nextPending
-                    ? `✓ Sin visados pendientes · Turno de ${(nextPending.role || '').replace('_', ' ')}: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`
+                    ? `Esperando a ${(nextPending.role || '').replace('_', ' ')}: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`
                     : '✓ Sin trámites pendientes para ti ahora (esperando a tu equipo)';
                 directActionView = 'dashboard';
-                directActionLabel = '⚡ Sala de Mando ➔';
+                directActionLabel = 'Ver Sala de Mando ➔';
                 if (nextPending) {
                     const roleTxt = (nextPending.role || '').replace('_', ' ');
                     tip = `Falta que ${roleTxt} suba «${nextPending.shortName || nextPending.name}». Recuérdale enviar el enlace Drive.`;
@@ -4460,7 +4481,7 @@ const ui = {
         } else if (isUnassignedAux) {
             const req = co?.auxRoleRequest;
             const openAuxMotions = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR']));
-            missionLabel = 'Rol Auxiliar (Comodín)';
+            missionLabel = 'Socio Auxiliar (Apoyo General)';
             if (openAuxMotions.length > 0) {
                 dlBadge = null;
                 missionLabel = 'Votación abierta (Auxiliar)';
@@ -4537,18 +4558,19 @@ const ui = {
                 const waitingCeoTech = roleDefs.some(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
                 if (waitingFinOrders || waitingOpsOrders || waitingOpsHoja || waitingCeoTech) {
                     dlBadge = null;
+                    isWaitingTurn = true;
                     missionLabel = 'Esperando validación';
                     missionValue = waitingFinOrders
                         ? '⏳ Turno de Finanzas en tu orden · Prepara pruebas en Banco I+D'
                         : (waitingOpsOrders || waitingOpsHoja
-                            ? '⏳ Turno de Operaciones en Taller · Revisa la lista de piezas (BOM) o Banco de Vuelos'
+                            ? '⏳ Turno de Operaciones en Taller · Revisa piezas o Banco de Vuelos'
                             : '⏳ Turno del CEO en entregable I+D · Adelanta pruebas');
                     directActionView = (waitingFinOrders || waitingOpsOrders) ? 'orders' : 'tech_workshop';
                     if (!waitingFinOrders && !waitingOpsOrders && waitingOpsHoja) {
                         directWorkshopTab = 'hoja';
                         directAnchorId = 'tech-hoja-taller-panel';
                     }
-                    directActionLabel = '⚡ Ver Estado ➔';
+                    directActionLabel = 'Ver Estado ➔';
                     tip = waitingFinOrders
                         ? 'Avisa a Finanzas para que apruebe tu pedido pendiente.'
                         : (waitingOpsOrders || waitingOpsHoja
@@ -4624,19 +4646,21 @@ const ui = {
                 const waitingTechHoja = nextPending && nextPending.key === 'hoja_taller_fyq' && (!hoja || hoja.status === 'DRAFT_TECNICO' || hoja.status === 'DEVUELTO_A_TECNICO');
                 if (waitingCeoDoc) {
                     dlBadge = null;
+                    isWaitingTurn = true;
                     missionLabel = 'Esperando visado';
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoDoc.shortName || waitingCeoDoc.name)}`;
                     directActionView = 'ailog';
                     directAnchorId = 'ailog-section';
-                    directActionLabel = '⚡ Adelantar IA ➔';
+                    directActionLabel = 'Adelantar IA ➔';
                     tip = 'Avisa al CEO para que revise tu entregable (se auto-eleva si faltan < 24 h tras 3 h de margen).';
                 } else if (waitingOrders || waitingTechHoja) {
                     dlBadge = null;
+                    isWaitingTurn = true;
                     missionLabel = 'Esperando al equipo';
                     missionValue = '⏳ Turno de Técnico/Finanzas · Puedes adelantar auditoría IA o Matemáticas';
                     directActionView = 'ailog';
                     directAnchorId = 'ailog-section';
-                    directActionLabel = '⚡ Ir a Bitácora IA ➔';
+                    directActionLabel = 'Ir a Bitácora IA ➔';
                     tip = 'Avisa a Finanzas (si hay orden pendiente) o a Técnico (si está preparando la Hoja de Taller).';
                 }
             }
@@ -4680,10 +4704,11 @@ const ui = {
                 const waitingCeoEco = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
                 if (waitingCeoEco) {
                     dlBadge = null;
+                    isWaitingTurn = true;
                     missionLabel = 'Esperando visado CEO';
                     missionValue = `⏳ Turno del CEO: ${this.escapeHTML(waitingCeoEco.shortName || waitingCeoEco.name)}`;
                     directActionView = 'finance';
-                    directActionLabel = '⚡ Ver Finanzas ➔';
+                    directActionLabel = 'Ver Finanzas ➔';
                     tip = 'Avisa al CEO para que vise tu entregable de Economía antes del cierre.';
                 }
             }
@@ -4750,6 +4775,7 @@ const ui = {
                 const waitingCeoMkt = roleDefs.some(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO') || brandSt === 'PENDIENTE_CEO';
                 if (waitingPack || waitingCeoActions || waitingCoordActions || waitingCoordBrand || waitingCeoMkt) {
                     dlBadge = null;
+                    isWaitingTurn = true;
                     missionLabel = 'Esperando validación';
                     missionValue = waitingPack
                         ? '⏳ Turno de Finanzas en Pack Marketing · Adelanta creatividades'
@@ -4762,7 +4788,7 @@ const ui = {
                                     : '⏳ Turno del CEO en Marca/Entregable · Prepara tu próxima campaña')));
                     directActionView = 'campaigns';
                     directAnchorId = 'mkt-campaigns-section';
-                    directActionLabel = '⚡ Ir a Campañas ➔';
+                    directActionLabel = 'Ver Campañas ➔';
                     tip = waitingPack
                         ? 'Avisa a Finanzas para que autorice el coste del Pack de Marketing.'
                         : ((waitingCeoActions || waitingCeoMkt)
@@ -4772,10 +4798,11 @@ const ui = {
             }
         }
 
-        if (!isUrgentDeliverable && !isUnassignedAux && state.user?.role === 'AUXILIAR' && Boolean(co?.auxRoleDept)) {
+        if (!isUrgentDeliverable && (isWaitingTurn || !nextPending) && !isUnassignedAux && state.user?.role === 'AUXILIAR' && Boolean(co?.auxRoleDept)) {
             const openAuxVotes = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR']));
             if (openAuxVotes.length > 0 && directActionView !== 'resolutions') {
                 dlBadge = null;
+                isWaitingTurn = false;
                 missionLabel = 'Voto propio (6.º socio)';
                 missionValue = `⚖️ Tienes ${openAuxVotes.length} moción(es) abierta(s) pendiente(s) de tu voto`;
                 directActionView = 'resolutions';
@@ -4789,6 +4816,7 @@ const ui = {
             rawRole,
             effectiveRole,
             isUnassignedAux,
+            isWaitingTurn,
             curPhaseKey,
             phaseDoneCount,
             activePhaseDefsLength: activePhaseDefs.length,
@@ -4850,26 +4878,29 @@ const ui = {
         const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         if (alreadyThere) {
             return `
-        <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/35 px-2.5 py-1 mb-2.5 flex items-center justify-between gap-2 rounded-sm">
-            <div class="flex items-center gap-1.5 min-w-0 flex-1 font-sans text-xs">
-                <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯</span>
-                <span class="text-slate-100 font-semibold truncate min-w-0" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
-                ${step.dlBadge ? `<span class="hidden sm:inline-block px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
+        <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/35'} px-2.5 py-1.5 mb-2.5 flex items-center justify-between gap-2 rounded-sm">
+            <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans text-xs">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span class="shrink-0 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${step.isWaitingTurn ? '⏳' : '🎯'}</span>
+                    <span class="text-slate-100 font-semibold break-words sm:truncate min-w-0" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
+                    ${step.dlBadge ? `<span class="inline-block px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
+                </div>
+                ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
             </div>
             <button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="shrink-0 justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors whitespace-nowrap">↓ Ir a la tarea</button>
         </div>`;
         }
         return `
-        <div id="student-next-step-compass" class="bg-slate-950/95 border border-mars-cyan/40 px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm shadow-[0_0_10px_rgba(0,240,255,0.08)]">
+        <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/40 shadow-[0_0_10px_rgba(0,240,255,0.08)]'} px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm">
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans">
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span class="shrink-0 font-mono font-black text-mars-cyan uppercase">🎯 Hoy te toca:</span>
+                    <span class="shrink-0 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${step.isWaitingTurn ? '⏳ En espera:' : '🎯 Hoy te toca:'}</span>
                     <span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
                     ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
                 </div>
                 ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
             </div>
-            <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 bg-mars-cyan text-black hover:bg-white font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>
+            <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 ${step.isWaitingTurn ? 'bg-slate-800 border border-slate-600 text-slate-100 hover:border-mars-cyan hover:text-mars-cyan' : 'bg-mars-cyan text-black hover:bg-white'} font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>
         </div>`;
     },
 
@@ -4975,7 +5006,7 @@ const ui = {
             if (unsignedPhases.length > 0) {
                 elContracts.innerText = unsignedPhases.length;
                 elContracts.classList.remove('hidden');
-                elContracts.classList.toggle('animate-pulse', isAnyUrgent);
+                elContracts.classList.remove('animate-pulse');
             } else {
                 elContracts.classList.add('hidden');
                 elContracts.classList.remove('animate-pulse');
@@ -5275,7 +5306,7 @@ const ui = {
             : '';
 
         return `
-        <details id="student-alerts-hub" class="border ${boxTone} rounded-sm mb-3">
+        <details id="student-alerts-hub" ${hasUrgent ? 'open ' : ''}class="border ${boxTone} rounded-sm mb-3">
             <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between gap-2 select-none">
                 <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1">
                     <span class="text-xs font-mono font-bold uppercase shrink-0">${parts.join(' · ')}</span>

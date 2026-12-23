@@ -409,6 +409,21 @@ const auth = (function() {
                 }
                 roleSelect.innerHTML = html;
             }
+            this._syncKeypadVisualState();
+        },
+
+        _syncKeypadVisualState() {
+            const roleSelect = document.getElementById('login-role');
+            const keypad = document.getElementById('login-keypad');
+            if (!roleSelect || !keypad) return;
+            const needsRole = !roleSelect.value && _verifiedCoId !== 'vip_reader';
+            if (needsRole) {
+                keypad.classList.add('opacity-50');
+                roleSelect.classList.add('border-mars-yellow');
+            } else {
+                keypad.classList.remove('opacity-50');
+                roleSelect.classList.remove('border-mars-yellow');
+            }
         },
 
         validateRoleAndPIN() {
@@ -441,6 +456,7 @@ const auth = (function() {
             const roleSelect = document.getElementById('login-role');
             if (roleSelect) {
                 roleSelect.classList.remove('border-mars-yellow', 'ring-2', 'ring-mars-yellow');
+                this._syncKeypadVisualState();
                 if (roleSelect.value && state.pin && state.pin.length === 4) {
                     setTimeout(() => this.verify(), 80);
                 }
