@@ -4,6 +4,214 @@
 Object.assign(ui, {
     pinsVisible: false,
     revealedPinCompanyIds: {},
+    _pendingCustomDrafts: {},
+
+    _getOfficialIdCategories() {
+        return [
+            'Externo',
+            'Cuerpo del Cohete (Estructura Principal)',
+            'Propulsión y Reactivos',
+            'Aerodinámica',
+            'Sistema de Reacción',
+            'Sellado y Unión (Estanquidad y Montaje)',
+            'Elementos Extra'
+        ];
+    },
+
+    _renderPendingCustomDatalistsHtml() {
+        const units = ['Unidad', 'Gramo', '10 g', '10 ml', 'Metro', 'cm', 'Decímetro', 'Unidad/Hoja', 'Uso', 'Cada Color', 'Porción', 'Especial'];
+        const origins = ['España', 'Portugal', 'Italia', 'Alemania', 'Polonia', 'ESA / Francia', 'China', 'Japón', 'EE. UU.', 'I+D Local'];
+        return `
+        <datalist id="marsket-id-unit-list">${units.map(u => `<option value="${this.escapeAttr(u)}"></option>`).join('')}</datalist>
+        <datalist id="marsket-id-origin-list">${origins.map(o => `<option value="${this.escapeAttr(o)}"></option>`).join('')}</datalist>`;
+    },
+
+    _getPendingCustomDraftRows(req) {
+        const pidKey = String(req?.id ?? '');
+        if (!this._pendingCustomDrafts || typeof this._pendingCustomDrafts !== 'object') {
+            this._pendingCustomDrafts = {};
+        }
+        if (!Array.isArray(this._pendingCustomDrafts[pidKey]) || this._pendingCustomDrafts[pidKey].length === 0) {
+            this._pendingCustomDrafts[pidKey] = [{
+                name: req?.name || 'Pieza Especial',
+                price: '',
+                category: 'Externo',
+                unit: 'Unidad',
+                origin: 'España',
+                imageUrl: ''
+            }];
+        }
+        return this._pendingCustomDrafts[pidKey];
+    },
+
+    _syncPendingCustomDraftFromDom(pid) {
+        const pidKey = String(pid);
+        const req = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).find(p => p && String(p.id) === pidKey);
+        const rows = this._getPendingCustomDraftRows(req || { id: pidKey });
+        rows.forEach((row, idx) => {
+            const elName = document.getElementById(`val-name-${pidKey}-${idx}`);
+            const elPrice = document.getElementById(`val-price-${pidKey}-${idx}`);
+            const elCat = document.getElementById(`val-cat-${pidKey}-${idx}`);
+            const elUnit = document.getElementById(`val-unit-${pidKey}-${idx}`);
+            const elOrigin = document.getElementById(`val-origin-${pidKey}-${idx}`);
+            const elImgData = document.getElementById(`val-img-data-${pidKey}-${idx}`);
+            const elImgUrl = document.getElementById(`val-img-url-${pidKey}-${idx}`);
+            if (elName) row.name = elName.value;
+            if (elPrice) row.price = elPrice.value;
+            if (elCat) row.category = elCat.value;
+            if (elUnit) row.unit = elUnit.value;
+            if (elOrigin) row.origin = elOrigin.value;
+            if (elImgData || elImgUrl) {
+                const dataVal = elImgData ? String(elImgData.value || '').trim() : '';
+                const urlVal = elImgUrl ? String(elImgUrl.value || '').trim() : '';
+                row.imageUrl = dataVal || urlVal || '';
+            }
+        });
+        this._pendingCustomDrafts[pidKey] = rows;
+        return rows;
+    },
+
+    updatePendingCustomDraftField(pid, idx, field, value) {
+        const pidKey = String(pid);
+        const req = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).find(p => p && String(p.id) === pidKey);
+        const rows = this._getPendingCustomDraftRows(req || { id: pidKey });
+        if (!rows[idx]) return;
+        rows[idx][field] = value;
+        if (field === 'imageUrl') {
+            const elImgData = document.getElementById(`val-img-data-${pidKey}-${idx}`);
+            if (elImgData && String(value || '').trim() && !String(value || '').trim().startsWith('data:image/')) {
+                elImgData.value = '';
+            }
+        }
+    },
+
+    _refreshPendingCustomCard(pid) {
+        const pidKey = String(pid);
+        const cardEl = document.getElementById(`pending-custom-card-${pidKey}`);
+        const req = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).find(p => p && String(p.id) === pidKey);
+        if (cardEl && req && typeof cardEl.outerHTML === 'string') {
+            cardEl.outerHTML = this._renderPendingCustomCardHtml(req);
+            return;
+        }
+        if (typeof this.render === 'function') this.render();
+    },
+
+    addPendingCustomRow(pid) {
+        const pidKey = String(pid);
+        const rows = this._syncPendingCustomDraftFromDom(pidKey);
+        rows.push({
+            name: '',
+            price: '',
+            category: 'Externo',
+            unit: 'Unidad',
+            origin: 'España',
+            imageUrl: ''
+        });
+        this._pendingCustomDrafts[pidKey] = rows;
+        this._refreshPendingCustomCard(pidKey);
+    },
+
+    removePendingCustomRow(pid, idx) {
+        const pidKey = String(pid);
+        const rows = this._syncPendingCustomDraftFromDom(pidKey);
+        if (rows.length <= 1) return;
+        rows.splice(idx, 1);
+        this._pendingCustomDrafts[pidKey] = rows;
+        this._refreshPendingCustomCard(pidKey);
+    },
+
+    handlePendingCustomImageFile(inputEl, pid, idx) {
+        const pidKey = String(pid);
+        const hiddenId = `val-img-data-${pidKey}-${idx}`;
+        const previewId = `val-img-preview-${pidKey}-${idx}`;
+        const urlId = `val-img-url-${pidKey}-${idx}`;
+        if (typeof this.processNanoBananaImageFile !== 'function') return;
+        this.processNanoBananaImageFile(inputEl, hiddenId, previewId, urlId);
+        if (typeof this.waitForMediaUpload === 'function') {
+            Promise.resolve(this.waitForMediaUpload(hiddenId)).then(() => {
+                const elHidden = document.getElementById(hiddenId);
+                if (elHidden && elHidden.value) {
+                    this.updatePendingCustomDraftField(pidKey, idx, 'imageUrl', elHidden.value);
+                }
+            }).catch(() => {});
+        }
+    },
+
+    _renderPendingCustomCardHtml(p) {
+        const pidKey = String(p?.id ?? '');
+        const safePidAttr = this.escapeAttr(pidKey);
+        const safePidJs = this.escapeJsArg(pidKey);
+        const coP = state.data.companies?.[p.company || p.coId];
+        const safeDrive = p.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(p.driveUrl) : encodeURI(String(p.driveUrl)).replace(/"/g, '&quot;')) : '';
+        const rows = this._getPendingCustomDraftRows(p);
+        const categories = this._getOfficialIdCategories();
+
+        const rowsHtml = rows.map((row, idx) => {
+            const curCat = String(row.category || 'Externo');
+            const catOptionsHtml = categories.map(catName =>
+                `<option value="${this.escapeAttr(catName)}" ${curCat === catName ? 'selected' : ''}>${this.escapeHTML(catName)}</option>`
+            ).join('');
+            const rawImg = String(row.imageUrl || '').trim();
+            const isDataImg = rawImg.startsWith('data:image/');
+            return `
+            <div class="bg-black/40 border border-slate-800 p-2.5 rounded space-y-2">
+                ${rows.length > 1 ? `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase">Componente #${idx + 1}</span>
+                    <button type="button" onclick="ui.removePendingCustomRow('${safePidJs}', ${idx})" aria-label="Quitar componente ${idx + 1}" class="min-h-[44px] min-w-[44px] px-2 text-red-300 border border-mars-magenta/60 hover:bg-mars-magenta hover:text-white font-bold text-xs rounded transition-colors" title="Quitar este componente">✕</button>
+                </div>` : ''}
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="val-name-${safePidAttr}-${idx}" aria-label="Nombre oficial en catálogo del componente ${idx + 1}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'name', this.value)" class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs rounded outline-none focus:border-mars-cyan" placeholder="Nombre en Catálogo (sin [ESP])" value="${this.escapeAttr(row.name || '')}">
+                    <input type="number" id="val-price-${safePidAttr}-${idx}" aria-label="Precio €v del componente ${idx + 1}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'price', this.value)" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs rounded outline-none focus:border-mars-green" placeholder="Precio €v" min="0.01" step="0.5" value="${this.escapeAttr(row.price ?? '')}">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <select id="val-cat-${safePidAttr}-${idx}" aria-label="Categoría del componente ${idx + 1}" onchange="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'category', this.value)" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-white text-base sm:text-xs rounded outline-none focus:border-mars-cyan">
+                        ${catOptionsHtml}
+                    </select>
+                    <input type="text" list="marsket-id-unit-list" id="val-unit-${safePidAttr}-${idx}" aria-label="Unidad de medida del componente ${idx + 1}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'unit', this.value)" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-white text-base sm:text-xs rounded outline-none focus:border-mars-cyan" placeholder="Unidad (Ej: Unidad, Gramo)" value="${this.escapeAttr(row.unit ?? 'Unidad')}">
+                    <input type="text" list="marsket-id-origin-list" id="val-origin-${safePidAttr}-${idx}" aria-label="País de origen del componente ${idx + 1}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'origin', this.value)" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-white text-base sm:text-xs rounded outline-none focus:border-mars-cyan" placeholder="Origen (Ej: España)" value="${this.escapeAttr(row.origin ?? 'España')}">
+                </div>
+                <details class="bg-slate-950/70 border border-slate-800 rounded px-2.5 py-1">
+                    <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-[11px] font-mono text-slate-300 hover:text-mars-cyan select-none">
+                        <span>🖼️ Foto del componente (opcional)${rawImg ? ' · ✓ Añadida' : ''}</span>
+                        <span class="shrink-0">▾</span>
+                    </summary>
+                    <div class="pb-2.5 pt-1 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-2 items-center">
+                        <input type="file" id="val-img-file-${safePidAttr}-${idx}" accept="image/*" onchange="ui.handlePendingCustomImageFile(this, '${safePidJs}', ${idx})" class="min-h-[44px] w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
+                        <input type="url" id="val-img-url-${safePidAttr}-${idx}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'imageUrl', this.value)" value="${isDataImg ? '' : this.escapeAttr(rawImg)}" placeholder="O pega URL (https://... o /api/media/...)" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-white rounded outline-none focus:border-mars-cyan font-mono">
+                        <input type="hidden" id="val-img-data-${safePidAttr}-${idx}" value="${isDataImg ? this.escapeAttr(rawImg) : ''}">
+                        <div id="val-img-preview-${safePidAttr}-${idx}" class="${rawImg ? 'md:col-span-2' : 'hidden md:col-span-2'}">
+                            ${rawImg ? `<img src="${this.escapeAttr(rawImg)}" alt="Vista previa componente ${idx + 1}" class="max-h-28 object-contain border border-slate-700 bg-black rounded">` : ''}
+                        </div>
+                    </div>
+                </details>
+            </div>`;
+        }).join('');
+
+        return `
+        <div id="pending-custom-card-${safePidAttr}" class="bg-slate-900 border border-mars-border p-3.5 space-y-3 text-xs rounded">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <span class="text-mars-yellow font-black uppercase text-xs">${this.escapeHTML(coP?.name || 'Desconocida')} <span class="text-[10px] text-slate-400">[Clase ${this.escapeHTML(coP?.classGroup || 'A')}]</span></span>
+                        <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
+                    </div>
+                    <p class="text-white font-bold text-xs uppercase break-words">${this.escapeHTML(p.name || 'Componente Especial I+D')}</p>
+                </div>
+                ${safeDrive ? `<div class="flex flex-wrap items-center gap-2 shrink-0"><a href="${safeDrive}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px] rounded"><span>📄 Abrir Memoria Técnica en Google Drive ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(p.driveUrl) : ''}</div>` : '<span class="text-slate-400 italic text-[11px] shrink-0">Sin enlace de Drive adjunto</span>'}
+            </div>
+            <div class="space-y-2.5">
+                ${rowsHtml}
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onclick="ui.addPendingCustomRow('${safePidJs}')" class="min-h-[44px] px-3.5 py-2 bg-slate-800 border border-slate-600 text-cyan-300 hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">+ Añadir otro componente</button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="ui.teacherValidate('${safePidJs}', true)" class="min-h-[44px] flex-1 sm:flex-none bg-mars-green text-black px-4 py-2 font-black text-xs uppercase rounded hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">✅ Aprobar e integrar (${rows.length})</button>
+                    <button type="button" onclick="ui.modalDenySpecialItem('${safePidJs}')" class="min-h-[44px] flex-1 sm:flex-none text-red-300 font-bold px-3.5 py-2 text-xs uppercase rounded border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">✕ Denegar</button>
+                </div>
+            </div>
+        </div>`;
+    },
     getCompanyPhysicalSpendEur(co) {
         if (!co || !Array.isArray(co.realCosts)) return 0;
         return co.realCosts.reduce((s, i) => {
@@ -50,12 +258,21 @@ Object.assign(ui, {
                                 ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50'
                                 : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
                             const safeHref = req.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(req.driveUrl) : encodeURI(String(req.driveUrl)).replace(/"/g, '&quot;')) : '';
+                            const appItems = Array.isArray(req.approvedItems) ? req.approvedItems : [];
+                            const pieceCellHtml = appItems.length > 0
+                                ? `<div class="space-y-0.5 whitespace-normal min-w-[180px] max-w-xs">${appItems.map(it => `<div class="text-slate-200 leading-snug">${this.escapeHTML(String(it.name || '').replace(/^\[ESP\]\s*/i, '') || 'Pieza I+D')} <span class="text-[10px] text-slate-400">(${this.escapeHTML(it.unit || 'Especial')} · ${this.escapeHTML(it.origin || 'I+D Local')})</span></div>`).join('')}</div>`
+                                : this.escapeHTML(req.name || 'Pieza I+D');
+                            const priceCellHtml = appItems.length === 1
+                                ? `${Number(appItems[0].price || 0).toFixed(2)} €v`
+                                : (appItems.length > 1
+                                    ? `<div class="space-y-0.5 whitespace-normal">${appItems.map(it => `<div>${Number(it.price || 0).toFixed(2)} €v/${this.escapeHTML(it.unit || 'Ud')}</div>`).join('')}</div>`
+                                    : (Number(req.price || 0) > 0 ? `${Number(req.price).toFixed(2)} €v` : '--'));
                             return `
                             <tr class="border-b border-slate-800/70 hover:bg-slate-900/50">
                                 <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
-                                <td class="p-2.5 text-slate-200 max-w-[220px] truncate" title="${this.escapeAttr(req.name || '')}">${this.escapeHTML(req.name || 'Pieza I+D')}</td>
+                                <td class="p-2.5 text-slate-200 ${appItems.length > 0 ? '' : 'max-w-[220px] truncate'}" title="${this.escapeAttr(req.name || '')}">${pieceCellHtml}</td>
                                 <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span></td>
-                                <td class="p-2.5 font-mono text-mars-green">${Number(req.price || 0) > 0 ? `${Number(req.price).toFixed(2)} €v` : '--'}</td>
+                                <td class="p-2.5 font-mono text-mars-green">${priceCellHtml}</td>
                                 <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(req.date || '--')}</td>
                                 <td class="p-2.5">
                                     ${safeHref ? `<div class="flex items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">📄 DOC_13 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
@@ -174,28 +391,8 @@ Object.assign(ui, {
                     </div>
                     <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
                 </div>
-                ${pendingCustomList.length > 0 ? `<div class="space-y-3">
-                    ${pendingCustomList.map(p => {
-                        const coP = state.data.companies?.[p.company || p.coId];
-                        const safeDrive = p.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(p.driveUrl) : encodeURI(String(p.driveUrl)).replace(/"/g, '&quot;')) : '';
-                        return `
-                        <div class="bg-slate-900 border border-mars-border p-3 flex justify-between items-center text-xs flex-wrap gap-3">
-                            <div class="flex-grow min-w-[220px]">
-                                <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-mars-yellow font-black uppercase text-xs">${this.escapeHTML(coP?.name || 'Desconocida')} <span class="text-[10px] text-slate-400">[Clase ${this.escapeHTML(coP?.classGroup || 'A')}]</span></span>
-                                    <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
-                                </div>
-                                <p class="text-white font-bold text-xs uppercase mb-1.5">${this.escapeHTML(p.name || 'Componente Especial I+D')}</p>
-                                ${safeDrive ? `<div class="flex flex-wrap items-center gap-2"><a href="${safeDrive}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]"><span>📄 Abrir Memoria Técnica en Google Drive ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(p.driveUrl) : ''}</div>` : '<span class="text-slate-400 italic text-[11px]">Sin enlace de Drive adjunto</span>'}
-                            </div>
-                            <div class="flex gap-2 items-center flex-wrap sm:flex-nowrap flex-shrink-0">
-                                <input type="text" id="val-name-${this.escapeHTML(p.id)}" aria-label="Nombre oficial en catálogo" class="min-h-[44px] w-40 sm:w-48 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs" placeholder="Nombre en Catálogo" value="${this.escapeAttr(p.name || 'Pieza Especial')}">
-                                <input type="number" id="val-price-${this.escapeHTML(p.id)}" aria-label="Precio €v" class="min-h-[44px] w-20 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs" placeholder="€v" min="1" step="0.5">
-                                <button onclick="ui.teacherValidate('${this.escapeJsArg(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
-                                <button onclick="ui.modalDenySpecialItem('${this.escapeJsArg(p.id)}')" class="min-h-[44px] text-red-300 font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
-                            </div>
-                        </div>`;
-                    }).join('')}
+                ${pendingCustomList.length > 0 ? `${this._renderPendingCustomDatalistsHtml()}<div class="space-y-3">
+                    ${pendingCustomList.map(p => this._renderPendingCustomCardHtml(p)).join('')}
                 </div>` : '<p class="text-xs text-slate-400 italic">No hay solicitudes I+D pendientes de tasación en este filtro.</p>'}
                 ${customHistoryDetails}
             </div>`;
@@ -4749,33 +4946,7 @@ Object.assign(ui, {
     renderAdminCatalog() {
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
         const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(Boolean);
-        const pendingCustomItemsHtml = pendingCustomList.map(p => {
-                const coP = state.data.companies?.[p.company || p.coId];
-                return `
-                <div class="bg-slate-900 border border-mars-border p-3 flex justify-between items-center text-xs flex-wrap gap-3">
-                    <div class="flex-grow min-w-[220px]">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="text-mars-yellow font-black uppercase text-xs">${this.escapeHTML(coP?.name || 'Desconocida')} <span class="text-[10px] text-slate-400">[Clase ${this.escapeHTML(coP?.classGroup || 'A')}]</span></span>
-                            <span class="text-[10px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
-                        </div>
-                        <p class="text-white font-bold text-xs uppercase mb-1.5">${this.escapeHTML(p.name || 'Componente Especial I+D')}</p>
-                        ${(() => { const safePendUrl = this.sanitizeDriveUrl(p.driveUrl); return safePendUrl ? `
-                            <div class="flex flex-wrap items-center gap-2">
-                                <a href="${safePendUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
-                                    <span>📄 Abrir Memoria Técnica en Google Drive ↗</span>
-                                </a>
-                                ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(p.driveUrl) : ''}
-                            </div>
-                        ` : '<span class="text-slate-400 italic text-[11px]">Sin enlace de Drive adjunto</span>'; })()}
-                    </div>
-                    <div class="flex gap-2 items-center flex-wrap sm:flex-nowrap flex-shrink-0">
-                        <input type="text" id="val-name-${this.escapeHTML(p.id)}" aria-label="Nombre oficial en catálogo" class="min-h-[44px] w-40 sm:w-48 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs" placeholder="Nombre en Catálogo" value="${this.escapeAttr(p.name || 'Pieza Especial')}">
-                        <input type="number" id="val-price-${this.escapeHTML(p.id)}" aria-label="Precio €v" class="min-h-[44px] w-20 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs" placeholder="€v" min="1" step="0.5">
-                        <button onclick="ui.teacherValidate('${this.escapeJsArg(p.id)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black text-xs hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">OK</button>
-                        <button onclick="ui.modalDenySpecialItem('${this.escapeJsArg(p.id)}')" class="min-h-[44px] text-mars-magenta font-bold px-3 py-2 text-xs border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">X</button>
-                    </div>
-                </div>`;
-        }).join('');
+        const pendingCustomItemsHtml = pendingCustomList.map(p => this._renderPendingCustomCardHtml(p)).join('');
 
         const pendingCustomTopBlockHtml = pendingCustomList.length > 0 ? `
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-blue-500 mb-6 shadow-[0_0_15px_rgba(59,130,246,0.18)]">
@@ -4783,6 +4954,7 @@ Object.assign(ui, {
                 <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
                 <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
             </div>
+            ${this._renderPendingCustomDatalistsHtml()}
             <div class="space-y-3">
                 ${pendingCustomItemsHtml}
             </div>
@@ -4902,7 +5074,7 @@ Object.assign(ui, {
                             ${cat.map((item, idx) => `
                             <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
                                 <td class="py-2 text-slate-300 font-mono pr-4 sticky left-0 bg-slate-950 z-10">${this.escapeHTML(item.id)}</td>
-                                <td class="py-2 font-bold text-white pr-4 uppercase break-words">${this.escapeHTML(item.name)}</td>
+                                <td class="py-2 font-bold text-white pr-4 uppercase break-words">${this.escapeHTML(item.name)}${item.exclusiveFor ? ` <span class="ml-1.5 inline-block px-1.5 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded normal-case">🔒 I+D · ${this.escapeHTML(state.data.companies?.[item.exclusiveFor]?.name || item.exclusiveFor)}</span>` : ''}</td>
                                 <td class="py-2 text-mars-cyan uppercase pr-4">${this.escapeHTML(item.category)}</td>
                                 <td class="py-2 text-slate-300 pr-4">${this.escapeHTML(item.unit || 'Ud')} (${this.escapeHTML(item.origin || '--')})</td>
                                 <td class="py-2 pr-4">
@@ -5355,30 +5527,82 @@ Object.assign(ui, {
             this.render();
             return this.notify("❌ No se pudo registrar la denegación de I+D en el servidor.", "error");
         }
+        if (this._pendingCustomDrafts) delete this._pendingCustomDrafts[String(pid)];
         this.closeModal();
         this.notify("Solicitud de I+D denegada y dictamen adjuntado.", "info");
         this.render();
     },
 
     async teacherValidate(pid, ok) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         if (!ok) {
             return this.modalDenySpecialItem(pid);
         }
-        const reqIdx = state.data.pendingCustom.findIndex(p => p.id == pid);
+        const pidKey = String(pid);
+        const reqIdx = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).findIndex(p => p && String(p.id) === pidKey);
         if (reqIdx === -1) return;
-        
+
         const req = state.data.pendingCustom[reqIdx];
         const coId = req.company || req.coId;
-        
-        const elPrice = document.getElementById(`val-price-${pid}`);
-        const elName = document.getElementById(`val-name-${pid}`);
-        if (!elPrice) return;
-        const price = parseFloat(elPrice.value);
-        if(isNaN(price) || price <= 0) return this.notify("Introduce un precio €v válido mayor que cero.", "warning");
-        if (this.acquireActionLock && !this.acquireActionLock('val-special-' + pid, 1500)) return;
-        
-        const rawOfficialName = elName && elName.value.trim() ? elName.value.trim() : (req.name || 'Componente Especial I+D');
-        const cleanOfficialName = this.cleanInput(rawOfficialName);
+
+        const hasMultiDom = Boolean(document.getElementById(`val-name-${pidKey}-0`) || document.getElementById(`val-price-${pidKey}-0`));
+        const hasDraft = Boolean(this._pendingCustomDrafts && Array.isArray(this._pendingCustomDrafts[pidKey]) && this._pendingCustomDrafts[pidKey].length > 0);
+        let draftRows = [];
+        if (hasMultiDom || hasDraft) {
+            draftRows = this._syncPendingCustomDraftFromDom(pidKey);
+            if (typeof this.waitForMediaUpload === 'function') {
+                for (let idx = 0; idx < draftRows.length; idx++) {
+                    await this.waitForMediaUpload(`val-img-data-${pidKey}-${idx}`);
+                }
+                draftRows = this._syncPendingCustomDraftFromDom(pidKey);
+            }
+        } else {
+            const elPrice = document.getElementById(`val-price-${pidKey}`);
+            const elName = document.getElementById(`val-name-${pidKey}`);
+            if (!elPrice) return;
+            draftRows = [{
+                name: elName && elName.value.trim() ? elName.value.trim() : (req.name || 'Componente Especial I+D'),
+                price: elPrice.value,
+                category: 'Externo',
+                unit: 'Especial',
+                origin: 'I+D Local',
+                imageUrl: ''
+            }];
+        }
+
+        const validatedRows = [];
+        for (let idx = 0; idx < draftRows.length; idx++) {
+            const r = draftRows[idx] || {};
+            const rawName = String(r.name || '').trim();
+            const cleanName = this.cleanInput ? this.cleanInput(rawName) : rawName;
+            if (!cleanName) {
+                return this.notify(`Componente #${idx + 1}: indica un nombre oficial de catálogo.`, "warning");
+            }
+            const parsedPrice = parseFloat(r.price);
+            if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+                return this.notify(`Componente #${idx + 1}: introduce un precio €v válido mayor que cero.`, "warning");
+            }
+            const normalizedPrice = Math.round((parsedPrice + Number.EPSILON) * 100) / 100;
+            const cleanImgUrl = String(r.imageUrl || '').trim();
+            if (cleanImgUrl && !/^(https?:\/\/|\/api\/media\/|data:image\/)/i.test(cleanImgUrl)) {
+                return this.notify(`Componente #${idx + 1}: la URL de imagen debe empezar por https://, /api/media/ o data:image/.`, "warning");
+            }
+            const cleanCategory = (this.cleanInput ? this.cleanInput(r.category || '') : String(r.category || '').trim()) || 'Externo';
+            const cleanUnit = (this.cleanInput ? this.cleanInput(r.unit || '') : String(r.unit || '').trim()) || 'Especial';
+            const cleanOrigin = (this.cleanInput ? this.cleanInput(r.origin || '') : String(r.origin || '').trim()) || 'I+D Local';
+            validatedRows.push({
+                cleanName,
+                catalogName: cleanName.toUpperCase().startsWith('[ESP]') ? cleanName : `[ESP] ${cleanName}`,
+                price: normalizedPrice,
+                category: cleanCategory,
+                unit: cleanUnit,
+                origin: cleanOrigin,
+                imageUrl: cleanImgUrl
+            });
+        }
+
+        if (this.acquireActionLock && !this.acquireActionLock('val-special-' + pidKey, 1500)) return;
+
         const nowVal = Date.now();
         const prevCatSnap = JSON.parse(JSON.stringify(state.data.catalog || []));
         const prevDelCatSnap = Array.isArray(state.data.deletedCatalogIds) ? [...state.data.deletedCatalogIds] : [];
@@ -5387,25 +5611,54 @@ Object.assign(ui, {
         const prevCoSpecSnap = state.data.companies?.[coId]?.specialItemRequests ? JSON.parse(JSON.stringify(state.data.companies[coId].specialItemRequests)) : null;
         const prevCoNotifSnap = state.data.companies?.[coId]?.notifications ? JSON.parse(JSON.stringify(state.data.companies[coId].notifications)) : null;
         const prevCoUpd = state.data.companies?.[coId]?.updatedAt;
-        
-        const custId = 'CUST-' + pid;
-        if (typeof state.unrecordDeletedCatalogItem === 'function') {
-            state.unrecordDeletedCatalogItem(custId);
-        } else if (Array.isArray(state.data.deletedCatalogIds)) {
-            state.data.deletedCatalogIds = state.data.deletedCatalogIds.filter(x => String(x) !== custId);
-        }
-        state.data.catalog.unshift({ 
-            id: custId, 
-            name: `[ESP] ${cleanOfficialName}`, 
-            price: price, 
-            unit: 'Especial', 
-            category: 'Externo',
-            origin: 'I+D Local',
-            exclusiveFor: coId,
-            driveUrl: req.driveUrl || '',
-            recreatedAt: nowVal,
-            updatedAt: nowVal
+
+        state.data.catalog = Array.isArray(state.data.catalog) ? state.data.catalog : [];
+        const usedIds = new Set(state.data.catalog.filter(Boolean).map(i => String(i.id)));
+        const createdItems = validatedRows.map((vr, idx) => {
+            const baseId = validatedRows.length === 1 ? `CUST-${pidKey}` : `CUST-${pidKey}-${idx + 1}`;
+            let custId = baseId;
+            let suffix = 2;
+            while (usedIds.has(custId)) {
+                custId = `${baseId}-${suffix++}`;
+            }
+            usedIds.add(custId);
+            if (typeof state.unrecordDeletedCatalogItem === 'function') {
+                state.unrecordDeletedCatalogItem(custId);
+            } else if (Array.isArray(state.data.deletedCatalogIds)) {
+                state.data.deletedCatalogIds = state.data.deletedCatalogIds.filter(x => String(x) !== custId);
+            }
+            return {
+                id: custId,
+                name: vr.catalogName,
+                price: vr.price,
+                unit: vr.unit,
+                category: vr.category,
+                origin: vr.origin,
+                exclusiveFor: coId,
+                isCustom: true,
+                isSpecial: true,
+                sourceRequestId: String(req.id),
+                driveUrl: req.driveUrl || '',
+                ...(vr.imageUrl ? { imageUrl: vr.imageUrl } : {}),
+                recreatedAt: nowVal,
+                updatedAt: nowVal
+            };
         });
+
+        state.data.catalog.unshift(...createdItems);
+
+        const approvedItemsMeta = createdItems.map(it => ({
+            id: it.id,
+            name: it.name,
+            price: it.price,
+            unit: it.unit,
+            category: it.category,
+            origin: it.origin
+        }));
+        const firstCleanName = validatedRows[0].cleanName;
+        const summaryReqName = createdItems.length === 1
+            ? firstCleanName
+            : createdItems.map(i => String(i.name || '').replace(/^\[ESP\]\s*/i, '')).join(' · ');
 
         if (state.data.companies && state.data.companies[coId]) {
             state.data.companies[coId].specialItemRequests = state.data.companies[coId].specialItemRequests || [];
@@ -5413,11 +5666,12 @@ Object.assign(ui, {
             const existingIdx = specList.findIndex(x => String(x.id) === String(req.id));
             const updatedReq = {
                 id: req.id,
-                name: cleanOfficialName,
+                name: summaryReqName,
                 driveUrl: req.driveUrl || '',
                 date: req.date || new Date().toLocaleDateString('es-ES'),
                 status: 'APROBADA',
-                price: price,
+                price: createdItems.length === 1 ? createdItems[0].price : null,
+                approvedItems: approvedItemsMeta,
                 responseDriveUrl: '',
                 resolvedAt: nowVal,
                 updatedAt: nowVal
@@ -5426,9 +5680,12 @@ Object.assign(ui, {
             else specList.unshift(updatedReq);
             state.data.companies[coId].updatedAt = nowVal;
         }
-        
-        ui.pushNotification(coId, 'TECNICO', `Tu solicitud de I+D Especial "${cleanOfficialName}" ha sido APROBADA e integrada al catálogo por ${price} €v.`, 'success', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
-        
+
+        const notifMsg = createdItems.length === 1
+            ? `Tu solicitud de I+D Especial "${firstCleanName}" ha sido APROBADA e integrada al catálogo por ${createdItems[0].price} €v (${createdItems[0].unit}).`
+            : `Tu solicitud I+D ha sido APROBADA (${createdItems.length} componentes): ${createdItems.map(it => `${String(it.name || '').replace(/^\[ESP\]\s*/i, '')} (${it.price} €v/${it.unit})`).join(', ')}.`;
+        ui.pushNotification(coId, 'TECNICO', notifMsg, 'success', { view: 'market', marketTab: 'SPECIAL', anchorId: 'tech-special-items-panel' });
+
         if (state.data.companies && state.data.companies[coId]) {
             state.data.companies[coId].updatedAt = nowVal;
         }
@@ -5436,7 +5693,7 @@ Object.assign(ui, {
         if (req.id !== undefined && req.id !== null && !state.data.deletedPendingCustomIds.includes(String(req.id))) {
             state.data.deletedPendingCustomIds.push(String(req.id));
         }
-        state.data.pendingCustom.splice(reqIdx, 1); 
+        state.data.pendingCustom.splice(reqIdx, 1);
         state.saveLocalOnly();
         const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
         if (pushed === false) {
@@ -5454,7 +5711,11 @@ Object.assign(ui, {
             this.render();
             return this.notify("❌ No se pudo aprobar e integrar el componente I+D en el servidor.", "error");
         }
-        this.notify(`✅ Material I+D "${cleanOfficialName}" aprobado e integrado en catálogo (${price} €v).`, "success");
+        if (this._pendingCustomDrafts) delete this._pendingCustomDrafts[pidKey];
+        const okMsg = createdItems.length === 1
+            ? `✅ Material I+D "${firstCleanName}" aprobado e integrado en catálogo (${createdItems[0].price} €v).`
+            : `✅ Solicitud I+D aprobada: ${createdItems.length} componentes integrados en catálogo.`;
+        this.notify(okMsg, "success");
         this.render();
     },
 

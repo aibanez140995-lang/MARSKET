@@ -412,12 +412,20 @@ Object.assign(ui, {
             : `<div class="space-y-3">
                 ${allMyCustom.map(item => {
                     let stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">🟡 PENDIENTE VISADO CEO</span>';
+                    let approvedItemsHtml = '';
+                    const appItems = Array.isArray(item.approvedItems) ? item.approvedItems : [];
                     if (item.status === 'PENDIENTE_COORDINACION' || item.status === 'PENDIENTE') {
                         stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400">🟠 EN EVALUACIÓN COORDINACIÓN</span>';
                     } else if (item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') {
                         stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-red-950/40 border border-mars-magenta/60 text-red-300">↩ DEVUELTO POR CEO</span>';
                     } else if (item.status === 'APROBADA') {
-                        stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${item.price !== undefined ? item.price + ' €v' : 'En Catálogo'})</span>`;
+                        if (appItems.length > 1) {
+                            stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${appItems.length} piezas)</span>`;
+                            approvedItemsHtml = `<ul class="mt-2 space-y-1 bg-black/50 border border-emerald-500/30 rounded p-2.5 text-xs text-slate-200 font-sans">${appItems.map(it => `<li class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-b border-slate-800/70 last:border-b-0 pb-1 last:pb-0"><span class="font-bold text-white break-words">${this.escapeHTML(String(it.name || '').replace(/^\[ESP\]\s*/i, '') || 'Componente I+D')}</span><span class="font-mono text-mars-green"><span class="whitespace-nowrap">${Number(it.price || 0).toFixed(2)} €v / ${this.escapeHTML(it.unit || 'Especial')}</span> <span class="text-slate-400 break-words">· ${this.escapeHTML(it.category || 'Externo')} · ${this.escapeHTML(it.origin || 'I+D Local')}</span></span></li>`).join('')}</ul>`;
+                        } else {
+                            const singlePrice = appItems.length === 1 ? appItems[0].price : item.price;
+                            stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${singlePrice !== undefined && singlePrice !== null ? Number(singlePrice).toFixed(2) + ' €v' : 'En Catálogo'})</span>`;
+                        }
                     } else if (item.status === 'DENEGADA') {
                         stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-red-950/40 border border-red-500 text-red-400">🔴 DENEGADA</span>';
                     }
@@ -430,6 +438,7 @@ Object.assign(ui, {
                                 <span class="text-xs text-slate-400 font-mono">${this.escapeHTML(item.date || '--')}</span>
                             </div>
                             <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
+                            ${approvedItemsHtml}
                             ${item.returnReason ? `<p class="text-xs text-red-300 font-mono mt-1"><strong>Observación CEO:</strong> ${this.escapeHTML(item.returnReason)}</p>` : ''}
                             ${item.denialReason && item.status === 'DENEGADA' ? `<div class="mt-2 p-2.5 bg-red-950/50 border border-red-500/60 rounded text-xs text-red-200 font-sans leading-relaxed break-words"><strong class="text-red-300 uppercase font-mono text-[10px] block mb-0.5">Motivo de Coordinación:</strong>${this.escapeHTML(item.denialReason)}</div>` : ''}
                             <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -447,7 +456,7 @@ Object.assign(ui, {
                         </div>
                         ${(item.status === 'APROBADA' && canEditSpecial) ? `
                             <div class="w-full pt-2 border-t border-slate-800">
-                                <button type="button" onclick="ui.goToApprovedSpecialInCatalog()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-emerald-500 text-black font-black uppercase text-xs hover:bg-white rounded transition-colors">🛒 Ir al Catálogo (Externo) ➔</button>
+                                <button type="button" onclick="ui.goToApprovedSpecialInCatalog()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-emerald-500 text-black font-black uppercase text-xs hover:bg-white rounded transition-colors">🛒 Ver en el Catálogo (I+D) ➔</button>
                             </div>
                         ` : ''}
                         ${(item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') && canEditSpecial ? `
@@ -2294,9 +2303,9 @@ Object.assign(ui, {
         this.render();
     },
 
-    goToApprovedSpecialInCatalog() {
+    goToApprovedSpecialInCatalog(searchQuery = '[ESP]') {
         this.catalogCategoryFilter = 'ALL';
-        this.catalogSearchQuery = 'Externo';
+        this.catalogSearchQuery = searchQuery || '[ESP]';
         this.marketTab = 'B2C';
         this.engineeringSubTab = 'market';
         this.navigate('engineering');

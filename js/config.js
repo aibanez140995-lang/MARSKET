@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.59) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.60) ---
 
-const APP_VERSION = "2.1.59";
+const APP_VERSION = "2.1.60";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.59
+// Changelog Oficial de Producción v2.1.60
 const APP_CHANGELOG = [
+    {
+      version: "2.1.60",
+      date: "2026-12-23",
+      title: "Aprobación de varios componentes I+D desde una misma solicitud",
+      highlights: [
+        { type: "COORDINACIÓN", text: "Al valorar una solicitud de material especial de I+D, Coordinación puede ahora aprobar e integrar uno o varios componentes a la vez dentro de la misma ficha, indicando nombre, precio, categoría, unidad de medida, país de origen y foto opcional para cada uno." },
+        { type: "CATÁLOGO CLARO", text: "Los componentes aprobados siguen siendo exclusivos de la startup solicitante, quedan fuera del catálogo oficial en PDF y CSV, y no se ven afectados por la variación del índice de energía. En la tabla de catálogo del profesorado llevan una etiqueta con el nombre de la empresa dueña." },
+        { type: "ALUMNADO", text: "Cuando una solicitud de I+D incluye varios componentes, el equipo los ve agrupados con su precio, unidad, categoría y origen en su panel de especiales, y el botón «Ver en el Catálogo (I+D)» los encuentra siempre aunque pertenezcan a cualquier categoría." },
+        { type: "TIENDA Y PRUEBAS", text: "Las piezas medidas en gramos, «10 g» o metros muestran ahora botones rápidos para añadir cantidades al carrito. Además, al reiniciar una empresa de pruebas se limpian también sus piezas exclusivas de I+D." }
+      ]
+    },
     {
       version: "2.1.59",
       date: "2026-12-23",

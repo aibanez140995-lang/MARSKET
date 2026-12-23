@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.59
+// Versión: v2.1.60
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -16048,6 +16048,22 @@ try {
                 $keptPc[] = $req;
             }
             $currentState['pendingCustom'] = $keptPc;
+        }
+        if (!empty($currentState['catalog']) && is_array($currentState['catalog'])) {
+            $currentState['deletedCatalogIds'] = is_array($currentState['deletedCatalogIds'] ?? null) ? $currentState['deletedCatalogIds'] : [];
+            $keptCat = [];
+            foreach ($currentState['catalog'] as $catIt) {
+                if (!is_array($catIt)) continue;
+                if ((string)($catIt['exclusiveFor'] ?? '') === $targetCid) {
+                    $catId = (string)($catIt['id'] ?? '');
+                    if ($catId !== '' && !in_array($catId, $currentState['deletedCatalogIds'], true)) {
+                        $currentState['deletedCatalogIds'][] = $catId;
+                    }
+                    continue;
+                }
+                $keptCat[] = $catIt;
+            }
+            $currentState['catalog'] = $keptCat;
         }
         if (!empty($currentState['suggestionsToAlex']) && is_array($currentState['suggestionsToAlex'])) {
             $currentState['deletedSuggestionIds'] = is_array($currentState['deletedSuggestionIds'] ?? null) ? $currentState['deletedSuggestionIds'] : [];

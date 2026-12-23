@@ -10,7 +10,10 @@ Object.assign(ui, {
         if (!item) return false;
         const cat = String(item.category || '').toLowerCase();
         const unit = String(item.unit || '').toLowerCase();
-        return cat.includes('reactivo') || cat.includes('propuls') || ['gramo', '10 ml', 'ml', 'cm', 'decímetro', 'decimetro', 'uso'].some(u => unit.includes(u));
+        return cat.includes('reactivo')
+            || cat.includes('propuls')
+            || /\b(g|gr|gramos?|10\s*g)\b/i.test(unit)
+            || ['gramo', '10 g', '10g', 'metro', '10 ml', 'ml', 'cm', 'decímetro', 'decimetro', 'uso'].some(u => unit.includes(u));
     },
 
     setCatalogCategory(cat) {
@@ -262,8 +265,12 @@ Object.assign(ui, {
                     </button>`;
                 }
 
+                const isIdItemSearch = (typeof gamification !== 'undefined' && typeof gamification.isCustomOrIdCatalogItem === 'function' && gamification.isCustomOrIdCatalogItem(item))
+                    || Boolean(item.exclusiveFor) || Boolean(item.isCustom) || Boolean(item.isSpecial)
+                    || String(item.id || '').toUpperCase().startsWith('CUST-');
+                const dataSearchStr = ((item.name || '') + ' ' + (item.id || '') + ' ' + (item.category || '') + ' ' + (item.origin || '') + (isIdItemSearch ? ' [esp] i+d especial externo' : '')).toLowerCase();
                 return `
-                <div class="catalog-item bg-slate-900 border border-slate-700 p-4 hover:border-mars-cyan/60 transition-colors h-full flex flex-col justify-between" data-search="${this.escapeHTML((item.name + ' ' + item.id + ' ' + (item.category || '')).toLowerCase())}">
+                <div class="catalog-item bg-slate-900 border border-slate-700 p-4 hover:border-mars-cyan/60 transition-colors h-full flex flex-col justify-between" data-search="${this.escapeHTML(dataSearchStr)}">
                     <div>
                         <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
                             <div class="flex items-center gap-1.5 flex-wrap">
