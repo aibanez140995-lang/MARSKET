@@ -700,6 +700,7 @@ Object.assign(ui, {
                 </div>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${this.escapeHTML(activeSubject)}</button>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors">📄 Chuleta ${this.escapeHTML(activeSubject)}</button>` : ''}
+                <button type="button" onclick="ui.modalCoordAuditDrivePermissions()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3.5 py-1.5 text-xs font-black uppercase rounded transition-colors" title="Auditar permisos Drive de los entregables pendientes sin nota">🛡️ Auditar permisos</button>
             </div>`;
         } else {
             const wPct = Math.round((weights[activeSubject] || 0) * 100);
@@ -4735,7 +4736,20 @@ Object.assign(ui, {
                 : (info.tone === 'red'
                     ? 'bg-red-950/60 border-mars-magenta/60 text-red-200 hover:border-white'
                     : 'bg-slate-900 border-slate-600 text-slate-300 hover:border-mars-cyan'));
-        return `<button type="button" onclick="ui.refreshRubricGraderDriveAccess(true)" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 border text-xs font-mono font-bold rounded whitespace-nowrap transition-colors ${cls}" title="${this.escapeAttr((info.detailText || '') + ' (Pulsa para volver a comprobar)')}">${this.escapeHTML(info.icon)} ${this.escapeHTML(info.badgeText)} 🔄</button>`;
+        const statusUpper = String(st.driveAccessRes.status || '').toUpperCase();
+        const isCoordVisor = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
+        const isBrokenPerm = ['RESTRICTED', 'TRASHED', 'NOT_FOUND', 'IS_FOLDER'].includes(statusUpper);
+        const coVisor = state.data?.companies?.[st.cid];
+        const canExpressReturn = Boolean(
+            isCoordVisor &&
+            isBrokenPerm &&
+            typeof this._isCriterionReturnableForDrivePerms === 'function' &&
+            this._isCriterionReturnableForDrivePerms(coVisor, st.subject, st.critId)
+        );
+        const expressBtnHtml = canExpressReturn
+            ? `<button type="button" onclick="ui.coordExpressReturnDrivePerms()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 bg-mars-magenta text-white hover:bg-white hover:text-black border border-mars-magenta text-xs font-mono font-black uppercase rounded whitespace-nowrap transition-colors" title="Devolver en 1 clic por permisos de Drive incorrectos">↩️ Devolver por permisos</button>`
+            : '';
+        return `<button type="button" onclick="ui.refreshRubricGraderDriveAccess(true)" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 border text-xs font-mono font-bold rounded whitespace-nowrap transition-colors ${cls}" title="${this.escapeAttr((info.detailText || '') + ' (Pulsa para volver a comprobar)')}">${this.escapeHTML(info.icon)} ${this.escapeHTML(info.badgeText)} 🔄</button>${expressBtnHtml}`;
     },
 
     async refreshRubricGraderDriveAccess(force = false) {
@@ -4820,6 +4834,589 @@ Object.assign(ui, {
         } finally {
             if (btnEl) btnEl.disabled = false;
         }
+    },
+
+    _isCriterionReturnableForDrivePerms(co, subject, critId) {
+        if (!co || !subject || !critId) return null;
+        const sc = co.grades?.[subject]?.scores?.[critId];
+        if (sc !== undefined && sc !== null && sc !== '') return null;
+        const info = typeof this._getCriterionDriveUrl === 'function' ? this._getCriterionDriveUrl(co, subject, critId) : null;
+        if (!info || !info.docKey || !info.driveUrl) return null;
+        const cleanUrl = String(info.driveUrl).trim();
+        const isDriveOk = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+            ? GOOGLE_DRIVE_REGEX.test(cleanUrl)
+            : /^https:\/\/(docs|drive)\.google\.com\//i.test(cleanUrl);
+        if (!isDriveOk) return null;
+
+        const dObj = co.deliverables?.[info.docKey];
+        if (info.isPressRelease && info.prPhase) {
+            const pr = co.pressReleases?.[info.prPhase];
+            if (dObj && typeof dObj === 'object' && dObj.returnByTeacher === true) return null;
+            const prStatus = String(pr?.status || '').toUpperCase();
+            if (['RETURNED', 'RETURNED_BY_TEACHER', 'PUBLISHED'].includes(prStatus)) return null;
+            const dStatus = (dObj && typeof dObj === 'object') ? String(dObj.status || '').toUpperCase() : '';
+            if (dStatus !== '' && dStatus !== 'DELIVERED_TO_TEACHER') return null;
+            const infoSt = String(info.status || '').toUpperCase();
+            if (infoSt !== 'DELIVERED_TO_TEACHER' && infoSt !== 'PENDING_REVIEW') return null;
+            return { ...info, driveUrl: cleanUrl };
+        }
+
+        if (dObj && typeof dObj === 'object' && dObj.returnByTeacher === true) return null;
+        const isDeliveredStr = (typeof dObj === 'string' && dObj.trim() !== '');
+        const isDeliveredObj = Boolean(dObj && typeof dObj === 'object' && String(dObj.status || '').toUpperCase() === 'DELIVERED_TO_TEACHER');
+        if (!isDeliveredStr && !isDeliveredObj) return null;
+        return { ...info, driveUrl: cleanUrl };
+    },
+
+    _collectCoordAuditableDriveDeliverables() {
+        const isCoord = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
+        if (!isCoord) return [];
+        const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const companies = state.data?.companies || {};
+        const targetCids = Object.keys(companies).filter(cid => {
+            const co = companies[cid];
+            if (!co) return false;
+            const isTest = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (classFilter === 'ALL') return !isTest;
+            if (classFilter === 'TEST') return isTest;
+            return (co.classGroup || 'A') === classFilter;
+        }).sort((a, b) => {
+            const ca = companies[a];
+            const cb = companies[b];
+            const cmp = String(ca?.classGroup || 'A').localeCompare(String(cb?.classGroup || 'A'));
+            return cmp !== 0 ? cmp : String(ca?.name || a).localeCompare(String(cb?.name || b));
+        });
+
+        const allSubjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const activeView = String(this.coordEvalView || 'ACTA').toUpperCase();
+        const targetSubjects = allSubjects.includes(activeView) ? [activeView] : allSubjects;
+        const critFilter = (allSubjects.includes(activeView) && this.evalSelectedCriterion && this.evalSelectedCriterion !== 'ALL')
+            ? String(this.evalSelectedCriterion)
+            : 'ALL';
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+
+        const seen = new Set();
+        const items = [];
+        for (const cid of targetCids) {
+            const co = companies[cid];
+            for (const subject of targetSubjects) {
+                const crits = (typeof RUBRIC_CONFIG !== 'undefined' && Array.isArray(RUBRIC_CONFIG[subject]?.criteria))
+                    ? RUBRIC_CONFIG[subject].criteria
+                    : [];
+                for (const crit of crits) {
+                    if (!crit || !crit.id) continue;
+                    if (critFilter !== 'ALL' && String(crit.id) !== critFilter) continue;
+                    const retInfo = this._isCriterionReturnableForDrivePerms(co, subject, crit.id);
+                    if (!retInfo) continue;
+                    const key = `${cid}::${retInfo.docKey}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    const def = defs.find(d => d.key === retInfo.docKey);
+                    const docLabel = def ? (def.shortName || def.name) : (crit.name || retInfo.docKey);
+                    items.push({
+                        id: key,
+                        cid,
+                        companyName: co.name || cid,
+                        classGroup: co.classGroup || 'A',
+                        subject,
+                        critId: crit.id,
+                        critName: crit.name || docLabel,
+                        docKey: retInfo.docKey,
+                        docLabel,
+                        driveUrl: retInfo.driveUrl,
+                        isPressRelease: Boolean(retInfo.isPressRelease),
+                        prPhase: retInfo.prPhase || null
+                    });
+                }
+            }
+        }
+        return items;
+    },
+
+    async _returnDeliverableForDrivePerms(item) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
+            return { ok: false, error: 'Acceso restringido a Coordinación.' };
+        }
+        if (!item || !item.cid || !item.docKey || typeof state.executeAction !== 'function') {
+            return { ok: false, error: 'Acción no disponible en este entorno.' };
+        }
+        if (typeof this._isCriterionReturnableForDrivePerms === 'function' && item.subject && item.critId) {
+            const coCheck = state.data?.companies?.[item.cid];
+            if (!this._isCriterionReturnableForDrivePerms(coCheck, item.subject, item.critId)) {
+                return { ok: false, error: 'Este entregable ya fue calificado, devuelto o publicado.' };
+            }
+        }
+        const reasonId = 'PERMISOS_BLOQUEADOS';
+        const reasonText = 'Documento sin permisos de acceso/lectura para el equipo docente';
+        const teacherRoleLabel = state.user?.role || 'COORD';
+
+        let revRes = null;
+        try {
+            revRes = await state.executeAction('DOCENTE_REVIEW_DELIVERABLE', {
+                coId: item.cid,
+                key: item.docKey,
+                action: 'RETURN',
+                reasonId,
+                reasonText,
+                returnDriveUrl: '',
+                returnByTeacherRole: teacherRoleLabel
+            });
+        } catch (e) {
+            revRes = { ok: false, success: false, error: e?.message || 'Error de conexión' };
+        }
+
+        if (!revRes || !(revRes.ok || revRes.success)) {
+            return { ok: false, error: revRes?.error || revRes?.message || 'No se pudo devolver en el servidor.' };
+        }
+
+        const liveCo = state.data?.companies?.[item.cid];
+        if (liveCo) {
+            liveCo.deliverables = liveCo.deliverables || {};
+            const prevDoc = liveCo.deliverables[item.docKey];
+            const prevMs = (prevDoc && typeof prevDoc === 'object' && prevDoc.updatedAt)
+                ? (Date.parse(prevDoc.updatedAt) || 0)
+                : 0;
+            const prevPr = (item.isPressRelease && item.prPhase) ? liveCo.pressReleases?.[item.prPhase] : null;
+            const prevPrMs = prevPr ? Math.max(Number(prevPr.updatedAt) || 0, Number(prevPr.publishedAt) || 0, Number(prevPr.returnedAt) || 0) : 0;
+            const monoMs = Math.max(Date.now(), prevMs + 1, prevPrMs + 1);
+            liveCo.deliverables[item.docKey] = {
+                ...(prevDoc && typeof prevDoc === 'object' ? prevDoc : {}),
+                driveUrl: item.driveUrl,
+                status: 'CEO_REVISION',
+                returnReasonId: reasonId,
+                returnReason: reasonText,
+                returnDriveUrl: null,
+                returnByTeacher: true,
+                returnByTeacherRole: teacherRoleLabel,
+                resubmittedAfterTeacherReturn: false,
+                resubmittedAt: null,
+                wasTeacherReturned: false,
+                updatedAt: new Date(monoMs).toISOString()
+            };
+            if (item.isPressRelease && item.prPhase) {
+                liveCo.pressReleases = liveCo.pressReleases || {};
+                liveCo.pressReleases[item.prPhase] = {
+                    ...(prevPr && typeof prevPr === 'object' ? prevPr : { id: `PR-${item.cid}-${item.prPhase}`, phase: item.prPhase }),
+                    status: 'RETURNED',
+                    driveUrl: item.driveUrl,
+                    returnReason: reasonText,
+                    returnReasonId: reasonId,
+                    returnDriveUrl: null,
+                    returnedByTeacher: teacherRoleLabel,
+                    resubmittedAfterTeacherReturn: false,
+                    returnedAt: monoMs,
+                    updatedAt: monoMs
+                };
+            }
+        }
+
+        if (this._teacherDriveBadgeCache && item.driveUrl) delete this._teacherDriveBadgeCache[item.driveUrl];
+        if (this._driveAccessClientCache && typeof this._driveAccessClientCache.delete === 'function' && item.driveUrl) {
+            this._driveAccessClientCache.delete(item.driveUrl);
+        }
+
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const def = defs.find(d => d.key === item.docKey);
+        const docName = def ? (def.shortName || def.name) : (item.docLabel || item.docKey);
+        const targetRole = def ? (def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role) : null;
+        if (typeof this.pushNotification === 'function') {
+            if (targetRole && targetRole !== 'CEO') {
+                this.pushNotification(
+                    item.cid,
+                    targetRole,
+                    `Coordinación (${teacherRoleLabel}) ha devuelto "${docName}" para subsanación por permisos de Google Drive incorrectos. Pon acceso «Fomento centros de enseñanza (Lector)» y reenvía.`,
+                    'error',
+                    { view: 'role_deliverables', section: 'deliverables', docKey: item.docKey }
+                );
+            }
+            this.pushNotification(
+                item.cid,
+                'CEO',
+                `Coordinación (${teacherRoleLabel}) ha devuelto "${docName}" por permisos de Google Drive incorrectos. Revisa que esté en «Fomento centros de enseñanza (Lector)».`,
+                'error',
+                { view: 'role_deliverables', section: 'deliverables', docKey: item.docKey }
+            );
+        }
+        if (typeof telemetry !== 'undefined' && typeof telemetry.log === 'function') {
+            telemetry.log('DOCENTE_DEVOLUCION', `Devolución permisos Drive: ${item.cid} / ${item.docKey} (${reasonId})`);
+        }
+        return { ok: true };
+    },
+
+    async modalCoordAuditDrivePermissions() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const items = this._collectCoordAuditableDriveDeliverables();
+        if (items.length === 0) {
+            if (typeof this.notify === 'function') {
+                this.notify('No hay entregables entregados sin calificar con enlace Drive en esta vista/clase.', 'info');
+            }
+            return;
+        }
+        if (this._coordDriveAuditState) this._coordDriveAuditState.cancelled = true;
+        const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const classLabel = classFilter === 'ALL' ? 'Todas (A–F)' : (classFilter === 'TEST' ? 'TEST' : `Clase ${classFilter}`);
+        const allSubjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const activeView = String(this.coordEvalView || 'ACTA').toUpperCase();
+        const subjLabel = allSubjects.includes(activeView)
+            ? (this.evalSelectedCriterion && this.evalSelectedCriterion !== 'ALL' ? `${activeView} (${this.evalSelectedCriterion})` : activeView)
+            : 'Todas las materias';
+
+        const st = {
+            runId: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            cancelled: false,
+            running: true,
+            returning: false,
+            scopeLabel: `${classLabel} · ${subjLabel}`,
+            items,
+            doneCount: 0,
+            total: items.length,
+            broken: [],
+            warnings: [],
+            okList: [],
+            unavailable: [],
+            disabled: false,
+            selectedIds: new Set(),
+            returnReport: null
+        };
+        this._coordDriveAuditState = st;
+
+        if (typeof this.showModal === 'function') {
+            this.showModal(
+                '🛡️ Auditoría de Permisos Drive',
+                '<div id="coord-drive-audit-body" class="space-y-3 text-xs font-sans"></div>',
+                '<div id="coord-drive-audit-actions" class="flex flex-wrap items-center gap-2"></div>'
+            );
+        }
+        this.renderCoordDriveAuditModalBody();
+
+        for (const item of st.items) {
+            if (st.cancelled || this._coordDriveAuditState?.runId !== st.runId) break;
+            if (typeof document !== 'undefined') {
+                const bodyCheck = document.getElementById('coord-drive-audit-body');
+                const overlayCheck = document.getElementById('modal-overlay');
+                if (!bodyCheck || (overlayCheck && overlayCheck.classList && overlayCheck.classList.contains('hidden'))) {
+                    st.cancelled = true;
+                    break;
+                }
+            }
+            const res = (typeof this.checkDriveAccessRemote === 'function' && typeof fetch === 'function')
+                ? await this.checkDriveAccessRemote(item.driveUrl, { force: true })
+                : { ok: true, verifierActive: false, status: 'DISABLED', allowSubmit: true };
+            if (st.cancelled || this._coordDriveAuditState?.runId !== st.runId) break;
+            if (!this._teacherDriveBadgeCache) this._teacherDriveBadgeCache = {};
+            this._teacherDriveBadgeCache[item.driveUrl] = res;
+
+            const status = String(res?.status || 'UNAVAILABLE').toUpperCase();
+            if (status === 'DISABLED') {
+                st.disabled = true;
+                st.running = false;
+                this.renderCoordDriveAuditModalBody();
+                break;
+            }
+            if (['RESTRICTED', 'TRASHED', 'NOT_FOUND', 'IS_FOLDER'].includes(status)) {
+                st.broken.push({ ...item, checkRes: res });
+                st.selectedIds.add(item.id);
+            } else if ((status === 'OK_DOMAIN' && String(res?.perm || '').toUpperCase() === 'EDIT') || status === 'PUBLIC_TOO_OPEN') {
+                st.warnings.push({ ...item, checkRes: res });
+            } else if (status === 'OK_DOMAIN') {
+                st.okList.push({ ...item, checkRes: res });
+            } else {
+                st.unavailable.push({ ...item, checkRes: res });
+            }
+            st.doneCount++;
+            this.renderCoordDriveAuditModalBody();
+        }
+        if (this._coordDriveAuditState?.runId === st.runId) {
+            st.running = false;
+            this.renderCoordDriveAuditModalBody();
+        }
+    },
+
+    cancelCoordDriveAudit() {
+        if (this._coordDriveAuditState) {
+            this._coordDriveAuditState.cancelled = true;
+            this._coordDriveAuditState.running = false;
+            this.renderCoordDriveAuditModalBody();
+        }
+    },
+
+    toggleCoordDriveAuditItem(itemId, checked) {
+        const st = this._coordDriveAuditState;
+        if (!st || !st.selectedIds) return;
+        if (checked) st.selectedIds.add(String(itemId));
+        else st.selectedIds.delete(String(itemId));
+        this.renderCoordDriveAuditModalBody();
+    },
+
+    selectAllCoordDriveAuditItems(selectAll) {
+        const st = this._coordDriveAuditState;
+        if (!st) return;
+        st.selectedIds = new Set(selectAll ? st.broken.map(it => it.id) : []);
+        this.renderCoordDriveAuditModalBody();
+    },
+
+    renderCoordDriveAuditModalBody() {
+        const bodyEl = typeof document !== 'undefined' ? document.getElementById('coord-drive-audit-body') : null;
+        const actionsEl = typeof document !== 'undefined' ? document.getElementById('coord-drive-audit-actions') : null;
+        const st = this._coordDriveAuditState;
+        if (!bodyEl || !st) return;
+
+        const pct = st.total > 0 ? Math.min(100, Math.round((st.doneCount / st.total) * 100)) : 0;
+        const statusLabel = (res) => {
+            const info = typeof this.describeDriveAccessStatus === 'function'
+                ? this.describeDriveAccessStatus(res)
+                : { icon: '🔴', badgeText: String(res?.status || 'Error') };
+            return `${info.icon} ${info.badgeText}`;
+        };
+
+        let html = `
+        <div class="p-2.5 bg-slate-900 border border-slate-700 rounded space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-mars-cyan font-mono uppercase text-[11px]">Alcance: ${this.escapeHTML(st.scopeLabel)}</span>
+                <span class="font-mono text-slate-300 text-[11px]">${st.doneCount} / ${st.total} revisados</span>
+            </div>
+            <p class="text-[11px] text-slate-300 font-sans">Solo revisa entregas pendientes <strong>sin nota puesta</strong>. Nunca devuelve por fallos de red ni por permiso «Editor».</p>
+        </div>`;
+
+        if (st.running) {
+            html += `
+            <div class="p-3 bg-black/60 border border-mars-cyan/50 rounded space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-mars-cyan font-bold">⏳ Comprobando ${st.doneCount} / ${st.total}...</span>
+                    <span class="font-mono text-slate-300">${pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900 border border-slate-700 rounded overflow-hidden">
+                    <div class="h-full bg-mars-cyan transition-all" style="width:${pct}%"></div>
+                </div>
+            </div>`;
+        }
+
+        if (st.disabled) {
+            html += `
+            <div class="p-3 bg-amber-950/60 border border-amber-500/60 text-amber-200 rounded font-sans leading-relaxed">
+                <strong>⚪ Verificador Drive desactivado.</strong> Actívalo primero en <strong>Ajustes → 🔐 Verificador Drive</strong> para auditar los permisos automáticamente.
+            </div>`;
+        } else {
+            html += `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono">
+                <div class="p-2 rounded bg-red-950/60 border border-mars-magenta/60 text-red-200">
+                    <div class="text-lg font-black tabular-nums">${st.broken.length}</div>
+                    <div class="text-[10px] uppercase">Cerrados/rotos</div>
+                </div>
+                <div class="p-2 rounded bg-amber-950/60 border border-amber-500/60 text-amber-200">
+                    <div class="text-lg font-black tabular-nums">${st.warnings.length}</div>
+                    <div class="text-[10px] uppercase">Editor / Abierto</div>
+                </div>
+                <div class="p-2 rounded bg-emerald-950/60 border border-emerald-500/60 text-emerald-200">
+                    <div class="text-lg font-black tabular-nums">${st.okList.length}</div>
+                    <div class="text-[10px] uppercase">Correctos</div>
+                </div>
+                <div class="p-2 rounded bg-slate-900 border border-slate-700 text-slate-300">
+                    <div class="text-lg font-black tabular-nums">${st.unavailable.length}</div>
+                    <div class="text-[10px] uppercase">Sin respuesta</div>
+                </div>
+            </div>`;
+        }
+
+        if (st.returnReport) {
+            const rep = st.returnReport;
+            html += `
+            <div class="p-3 rounded border font-sans space-y-1 ${rep.failedItems.length > 0 ? 'bg-amber-950/60 border-amber-500/60 text-amber-200' : 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'}">
+                <p class="font-bold">${rep.failedItems.length > 0 ? '⚠️' : '✅'} ${rep.okCount} entregable(s) devuelto(s) por permisos (CEO y departamento avisados).</p>
+                ${rep.failedItems.length > 0 ? `<p class="text-[11px]">No se pudieron devolver ${rep.failedItems.length}: ${rep.failedItems.map(f => this.escapeHTML(`${f.companyName} · ${f.docLabel}`)).join(', ')}.</p>` : ''}
+            </div>`;
+        }
+
+        if (!st.disabled && st.broken.length > 0 && !st.returnReport) {
+            html += `
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-bold text-red-300 uppercase text-[11px] font-mono">🔴 Entregables con permisos bloqueados o enlace roto (${st.broken.length})</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="ui.selectAllCoordDriveAuditItems(true)" class="min-h-[44px] lg:min-h-[32px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] font-bold rounded">Marcar todos</button>
+                        <button type="button" onclick="ui.selectAllCoordDriveAuditItems(false)" class="min-h-[44px] lg:min-h-[32px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] font-bold rounded">Desmarcar</button>
+                    </div>
+                </div>
+                <div class="max-h-72 overflow-y-auto overscroll-contain space-y-2 pr-1">
+                    ${st.broken.map(it => {
+                        const checked = st.selectedIds.has(it.id);
+                        const safeHref = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(it.driveUrl) : '';
+                        return `
+                        <div class="p-2.5 rounded bg-black/60 border border-mars-magenta/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <label class="mars-checkbox-label flex items-start gap-2.5 cursor-pointer min-h-[44px] flex-1 min-w-0">
+                                <input type="checkbox" class="mars-touch-input" ${checked ? 'checked' : ''} onchange="ui.toggleCoordDriveAuditItem('${this.escapeJsArg(it.id)}', this.checked)">
+                                <span class="mars-checkbox-visual mt-0.5 shrink-0"></span>
+                                <span class="min-w-0 font-sans text-xs">
+                                    <strong class="text-white block truncate">${this.escapeHTML(it.companyName)} <span class="text-slate-400 font-mono text-[10px]">[${this.escapeHTML(it.classGroup)} · ${this.escapeHTML(it.subject)}]</span></strong>
+                                    <span class="text-slate-300 block truncate">${this.escapeHTML(it.docLabel)}</span>
+                                    <span class="text-[11px] font-mono text-red-300 font-bold">${this.escapeHTML(statusLabel(it.checkRes))}</span>
+                                </span>
+                            </label>
+                            ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] shrink-0 inline-flex items-center justify-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-cyan-200 hover:border-mars-cyan text-xs font-mono font-bold rounded">Abrir ↗</a>` : ''}
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+        } else if (!st.disabled && !st.running && st.broken.length === 0 && !st.returnReport) {
+            html += `
+            <div class="p-3 bg-emerald-950/50 border border-emerald-500/60 text-emerald-200 rounded font-sans text-center">
+                🟢 Ningún documento cerrado o roto detectado en esta selección.
+            </div>`;
+        }
+
+        if (st.warnings.length > 0) {
+            html += `
+            <details class="bg-slate-900/70 border border-amber-500/50 rounded p-2">
+                <summary class="min-h-[44px] cursor-pointer flex items-center justify-between gap-2 text-amber-200 font-bold font-sans text-xs"><span>🟡 Accesibles como Editor / Abierto (${st.warnings.length}) — solo informativo</span><span aria-hidden="true">▾</span></summary>
+                <ul class="mt-2 space-y-1 text-[11px] text-slate-300 font-sans pl-2">
+                    ${st.warnings.map(it => `<li>• <strong>${this.escapeHTML(it.companyName)}</strong> (${this.escapeHTML(it.classGroup)} · ${this.escapeHTML(it.subject)}): ${this.escapeHTML(it.docLabel)} — <span class="font-mono text-amber-200">${this.escapeHTML(statusLabel(it.checkRes))}</span></li>`).join('')}
+                </ul>
+            </details>`;
+        }
+        if (st.unavailable.length > 0) {
+            html += `
+            <details class="bg-slate-900/70 border border-slate-700 rounded p-2">
+                <summary class="min-h-[44px] cursor-pointer flex items-center justify-between gap-2 text-slate-300 font-bold font-sans text-xs"><span>⚪ Sin respuesta de Google (${st.unavailable.length}) — omitidos por seguridad</span><span aria-hidden="true">▾</span></summary>
+                <ul class="mt-2 space-y-1 text-[11px] text-slate-400 font-sans pl-2">
+                    ${st.unavailable.map(it => `<li>• <strong>${this.escapeHTML(it.companyName)}</strong> (${this.escapeHTML(it.classGroup)} · ${this.escapeHTML(it.subject)}): ${this.escapeHTML(it.docLabel)}</li>`).join('')}
+                </ul>
+            </details>`;
+        }
+
+        bodyEl.innerHTML = html;
+
+        if (actionsEl) {
+            const selCount = st.selectedIds ? st.selectedIds.size : 0;
+            if (st.running) {
+                actionsEl.innerHTML = `<button type="button" onclick="ui.cancelCoordDriveAudit()" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-magenta text-red-300 hover:bg-mars-magenta hover:text-white text-xs font-black uppercase rounded">⏹️ Detener</button>`;
+            } else if (!st.disabled && !st.returnReport && st.broken.length > 0) {
+                actionsEl.innerHTML = `<button type="button" ${selCount === 0 || st.returning ? 'disabled' : ''} onclick="ui.executeCoordDriveAuditBulkReturn()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white hover:bg-white hover:text-black disabled:opacity-50 disabled:cursor-not-allowed text-xs font-black uppercase rounded">${st.returning ? '⏳ Devolviendo...' : `↩️ Devolver ${selCount} por permisos`}</button>`;
+            } else {
+                actionsEl.innerHTML = '';
+            }
+        }
+    },
+
+    executeCoordDriveAuditBulkReturn(skipConfirm = false) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const st = this._coordDriveAuditState;
+        if (!st || st.running || st.returning) return;
+        const targets = st.broken.filter(it => st.selectedIds && st.selectedIds.has(it.id));
+        if (targets.length === 0) {
+            if (typeof this.notify === 'function') this.notify('Selecciona al menos un entregable para devolver.', 'warning');
+            return;
+        }
+        const targetsSnap = [...targets];
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '↩️ Devolver por permisos de Drive',
+                `Se devolverán ${targetsSnap.length} entregable(s) con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» y se enviará aviso automático al CEO y al departamento responsable de cada startup.`,
+                () => this._runCoordDriveAuditBulkReturn(targetsSnap),
+                `Sí, Devolver ${targetsSnap.length}`,
+                true
+            );
+        }
+        return this._runCoordDriveAuditBulkReturn(targetsSnap);
+    },
+
+    async _runCoordDriveAuditBulkReturn(targetsSnap) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return null;
+        if (!Array.isArray(targetsSnap) || targetsSnap.length === 0) return null;
+        if (this.acquireActionLock && !this.acquireActionLock('coord-bulk-drive-return', 3000)) return null;
+        const st = this._coordDriveAuditState;
+        if (st) st.returning = true;
+        if (typeof this.showModal === 'function') {
+            this.showModal(
+                '🛡️ Auditoría de Permisos Drive',
+                '<div id="coord-drive-audit-body" class="space-y-3 text-xs font-sans"></div>',
+                '<div id="coord-drive-audit-actions" class="flex flex-wrap items-center gap-2"></div>'
+            );
+        }
+        this.renderCoordDriveAuditModalBody();
+
+        const runSnapId = st ? st.runId : null;
+        let okCount = 0;
+        const failedItems = [];
+        for (const item of targetsSnap) {
+            if (runSnapId && (this._coordDriveAuditState?.runId !== runSnapId || this._coordDriveAuditState?.cancelled)) break;
+            const r = await this._returnDeliverableForDrivePerms(item);
+            if (r && r.ok) okCount++;
+            else failedItems.push(item);
+        }
+
+        if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+        if (st) {
+            st.returning = false;
+            st.returnReport = { okCount, failedItems };
+        }
+        this.renderCoordDriveAuditModalBody();
+        if (typeof this.render === 'function') this.render();
+        if (typeof this.notify === 'function') {
+            if (failedItems.length === 0) {
+                this.notify(`✅ ${okCount} entregable(s) devueltos por permisos (CEO y departamento avisados).`, 'success');
+            } else {
+                this.notify(`⚠️ Devueltos ${okCount}; no se pudieron devolver ${failedItems.length}. Revisa tu conexión.`, 'warning');
+            }
+        }
+        return { okCount, failedItems };
+    },
+
+    async coordExpressReturnDrivePerms(skipConfirm = false) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return false;
+        const st = this._rubricGraderState;
+        if (!st) return false;
+        const co = state.data?.companies?.[st.cid];
+        const retInfo = this._isCriterionReturnableForDrivePerms(co, st.subject, st.critId);
+        if (!retInfo) {
+            if (typeof this.notify === 'function') {
+                this.notify('Este entregable ya tiene nota, fue devuelto o no está pendiente de corrección.', 'info');
+            }
+            return false;
+        }
+        const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
+        const def = defs.find(d => d.key === retInfo.docKey);
+        const docLabel = def ? (def.shortName || def.name) : retInfo.docKey;
+        const item = {
+            id: `${st.cid}::${retInfo.docKey}`,
+            cid: st.cid,
+            companyName: co.name || st.cid,
+            classGroup: co.classGroup || 'A',
+            subject: st.subject,
+            critId: st.critId,
+            docKey: retInfo.docKey,
+            docLabel,
+            driveUrl: retInfo.driveUrl,
+            isPressRelease: Boolean(retInfo.isPressRelease),
+            prPhase: retInfo.prPhase || null
+        };
+        const statusDesc = (st.driveAccessRes && typeof this.describeDriveAccessStatus === 'function')
+            ? this.describeDriveAccessStatus(st.driveAccessRes).badgeText
+            : 'Permisos bloqueados';
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '↩️ Devolver por permisos de Drive',
+                `${item.companyName} · ${item.docLabel} (${statusDesc}).\nSe devolverá con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» y se avisará al CEO y al departamento.`,
+                () => this.coordExpressReturnDrivePerms(true),
+                'Sí, Devolver por Permisos',
+                true
+            );
+        }
+        const res = await this._returnDeliverableForDrivePerms(item);
+        if (!res || !res.ok) {
+            if (typeof this.notify === 'function') {
+                this.notify(`❌ ${res?.error || 'No se pudo devolver el entregable.'}`, 'error');
+            }
+            return false;
+        }
+        if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+            this.renderRubricGraderOverlay();
+        }
+        if (typeof this.render === 'function') this.render();
+        if (typeof this.notify === 'function') {
+            this.notify('↩️ Entregable devuelto por permisos de Drive (avisado al CEO y departamento).', 'warning');
+        }
+        return true;
     },
 
     closeRubricGrader(skipHistory = false, force = false) {
@@ -5603,7 +6200,7 @@ Object.assign(ui, {
                         <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
                         ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
                         <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
-                        <span id="rubric-grader-drive-access-slot" class="inline-flex items-center">${typeof this._renderRubricGraderDriveBadgeHtml === 'function' ? this._renderRubricGraderDriveBadgeHtml() : ''}</span>
+                        <span id="rubric-grader-drive-access-slot" class="inline-flex flex-wrap items-center gap-1.5">${typeof this._renderRubricGraderDriveBadgeHtml === 'function' ? this._renderRubricGraderDriveBadgeHtml() : ''}</span>
                     </div>
                     ${returnActionHtml}
                 </div>

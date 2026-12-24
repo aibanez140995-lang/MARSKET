@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.67
+// Versión: v2.1.68
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -17361,7 +17361,8 @@ try {
         $callerKey = $isTeacherOrCoord
             ? ('T:' . (string)($auth['role'] ?? 'DOC'))
             : ('S:' . (string)$auth['coId'] . ':' . (string)($auth['role'] ?? 'STU'));
-        $maxPerMinute = $isTeacherOrCoord ? 60 : 20;
+        $isCoordSession = !empty($auth['isCoordinator']);
+        $maxPerMinute = $isCoordSession ? 180 : ($isTeacherOrCoord ? 60 : 20);
         $rlKey = 'drv_rl_' . md5($callerKey);
         try {
             $stmtRl = $pdo->prepare("SELECT payload, updated_at FROM news_cache WHERE cache_key = :k");

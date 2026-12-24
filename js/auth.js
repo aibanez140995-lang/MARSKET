@@ -763,6 +763,8 @@ const auth = (function() {
                 ui._driveAccessClientCache = null;
                 ui._teacherDriveBadgeCache = null;
                 ui._lastRestrictedUrls = null;
+                if (ui._coordDriveAuditState) ui._coordDriveAuditState.cancelled = true;
+                ui._coordDriveAuditState = null;
             }
             state.user = null;
             state.currentUser = null;

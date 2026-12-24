@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.67) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.68) ---
 
-const APP_VERSION = "2.1.67";
+const APP_VERSION = "2.1.68";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.67
+// Changelog Oficial de Producción v2.1.68
 const APP_CHANGELOG = [
+    {
+      version: "2.1.68",
+      date: "2026-12-24",
+      title: "Auditoría masiva y devolución exprés por permisos de Google Drive (Coordinación)",
+      highlights: [
+        { type: "AUDITORÍA POR LOTES", text: "Coordinación dispone ahora del botón «Auditar permisos» en Evaluación para revisar de una sola vez todos los entregables entregados y todavía sin nota de la clase o materia elegida. Muestra el progreso en directo, separa los documentos cerrados o rotos de los correctos y permite enviarlos a subsanación en un clic avisando automáticamente al CEO y al departamento de cada equipo." },
+        { type: "DEVOLUCIÓN EXPRÉS EN VISOR", text: "Al abrir en el visor de corrección un entregable sin nota cuyo enlace esté cerrado, en la papelera, no encontrado o sea una carpeta, Coordinación ve el botón rápido «Devolver por permisos» para mandarlo a subsanación al instante sin rellenar formularios." },
+        { type: "SEGURIDAD DE AULA", text: "Solo revisa entregas sin calificar y nunca devuelve trabajos por un fallo temporal de Google ni por estar compartidos como Editor (que solo aparecen como aviso informativo). Las notas de prensa ya publicadas en Órbita. también quedan protegidas." }
+      ]
+    },
     {
       version: "2.1.67",
       date: "2026-12-24",

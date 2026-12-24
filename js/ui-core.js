@@ -7311,6 +7311,10 @@ const ui = {
             }
         }
         this._pendingConfirmFn = null;
+        if (this._coordDriveAuditState && this._coordDriveAuditState.running) {
+            this._coordDriveAuditState.cancelled = true;
+            this._coordDriveAuditState.running = false;
+        }
         if (typeof this._pendingConfirmCancelFn === 'function') {
             const cancelFn = this._pendingConfirmCancelFn;
             this._pendingConfirmCancelFn = null;
