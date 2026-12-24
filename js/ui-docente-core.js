@@ -274,6 +274,7 @@ Object.assign(ui, {
                 </div>
                 ${(isCoord || isFyq || isMat || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
             </div>
+            <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza para ver todas las clases</p>
             <div class="flex overflow-x-auto scrollbar-hide pb-1 sm:pb-0 sm:flex-wrap gap-1.5">
                 ${pillsHtml}
             </div>
@@ -560,7 +561,7 @@ Object.assign(ui, {
                         <span aria-hidden="true" class="text-[10px] opacity-80">${moreMenuOpen ? '▴' : '▾'}</span>
                     </button>
                     ${moreMenuOpen ? `
-                    <div role="menu" aria-label="Opciones secundarias docentes" class="absolute right-0 mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/60 shadow-2xl z-40 p-1.5 space-y-1">
+                    <div role="menu" aria-label="Opciones secundarias docentes" class="teacher-more-popover absolute mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/60 shadow-2xl z-40 p-1.5 space-y-1">
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('hr')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
@@ -787,7 +788,7 @@ Object.assign(ui, {
             coordMobileBarHtml = `
             <div class="flex lg:hidden items-center justify-between gap-2 mb-3 p-2 bg-mars-card border border-mars-border rounded-sm">
                 <button type="button" onclick="ui.openCoordMobileDrawer()" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-white text-xs font-bold uppercase tracking-wider rounded-sm flex items-center gap-2 shrink-0">
-                    <span>☰ Menú</span>
+                    <span>☰ Secciones</span>
                     ${totalDrawerBadge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-400 text-black">${totalDrawerBadge}</span>` : ''}
                 </button>
                 <span class="font-orbitron text-xs font-bold text-mars-cyan uppercase truncate text-center flex-1">${this.escapeHTML(activeCoordItemLabel)}</span>
@@ -905,18 +906,18 @@ Object.assign(ui, {
                     ];
 
                     const pillsHtml = `
-                    <div class="terminal-border bg-mars-card/90 p-3 mb-4 flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-all flex items-center gap-1.5 ${activeDashFilter === 'PENDING' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                    <div class="terminal-border bg-mars-card/90 p-3 mb-4 flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2">
+                        <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-all flex items-center gap-1.5 ${activeDashFilter === 'PENDING' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
                             <span>⚡ Solo pendientes</span>
                             <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${totalDashPend > 0 ? 'bg-black text-amber-300' : 'bg-emerald-950 text-emerald-300'}">${totalDashPend}</span>
                         </button>
-                        <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-all ${activeDashFilter === 'ALL' ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                        <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-all ${activeDashFilter === 'ALL' ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
                             📋 Ver todos (6)
                         </button>
                         <span class="hidden sm:inline-block h-6 w-px bg-slate-700 mx-1"></span>
                         ${dashBlocks.map(b => {
                             const isSel = activeDashFilter === b.id;
-                            return `<button type="button" onclick="ui.dashFilter='${b.id}'; ui.render();" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border transition-all flex items-center gap-1.5 ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'}">
+                            return `<button type="button" onclick="ui.dashFilter='${b.id}'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border transition-all flex items-center gap-1.5 ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'}">
                                 <span>${b.label}</span>
                                 ${b.count > 0 ? `<span class="${isSel ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${b.count}</span>` : `<span class="${isSel ? 'text-black/75' : 'text-slate-400'} font-mono text-[10px]">0</span>`}
                             </button>`;

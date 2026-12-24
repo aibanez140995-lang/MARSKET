@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.64) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.65) ---
 
-const APP_VERSION = "2.1.64";
+const APP_VERSION = "2.1.65";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.64
+// Changelog Oficial de Producción v2.1.65
 const APP_CHANGELOG = [
+    {
+      version: "2.1.65",
+      date: "2026-12-24",
+      title: "Coordinación, Aduana, Catálogo y menú móvil más claros y protegidos",
+      highlights: [
+        { type: "ALERTAS Y PENDIENTES", text: "En Validaciones y Aduana, la vista «Solo pendientes» oculta ahora los bloques e históricos vacíos y coloca las Alertas Disciplinarias graves arriba del todo para que no pasen desapercibidas." },
+        { type: "CONFIRMACIÓN SEGURA", text: "Antes de activar un módulo para todas las clases (A–F), cambiar la fase global o la vigencia de medallas, restaurar fechas oficiales, aprobar un cambio de nombre, logo, Auxiliar, traspaso B2B, material especial I+D o retirar un patrocinio, aparece un resumen para confirmar sin perder lo escrito." },
+        { type: "FILTROS POR CLASE Y TELEMETRÍA", text: "Catálogo (solicitudes I+D e histórico) y Telemetría (contador principal de accesos) respetan ahora la clase seleccionada. Además, se evita repetir el formulario de Socio Auxiliar en Startups dejando un acceso directo a Aduana, y la ventana de bienvenida vuelve a «Solo una vez» por defecto." },
+        { type: "MÓVIL 360 PX Y CONTRASTE", text: "Se diferencian los dos botones del menú móvil («Ajustes» y «Secciones»), se añade pista de deslizamiento en el filtro de clases, se mejora el anclaje del menú «Más opciones», se añaden carruseles táctiles en los filtros de Coordinación y se refuerzan contrastes y controles." }
+      ]
+    },
     {
       version: "2.1.64",
       date: "2026-12-24",

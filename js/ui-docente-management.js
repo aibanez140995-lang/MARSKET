@@ -288,6 +288,7 @@ Object.assign(ui, {
     renderAdminDash() {
         const activeFilter = this.currentClassFilter || 'ALL';
         const isCoord = state.user.role.startsWith('COORD');
+        const onlyPending = (this.dashFilter || 'PENDING') === 'PENDING';
 
         const pendingAuxList = Object.keys(state.data.companies || {}).filter(cid => {
             const co = state.data.companies[cid];
@@ -379,11 +380,11 @@ Object.assign(ui, {
             </div>`;
         }
 
-        const customHistoryDetails = isCoord ? this._renderSpecialItemsHistoryDetails(activeFilter) : '';
+        const customHistoryDetails = (isCoord && !onlyPending) ? this._renderSpecialItemsHistoryDetails(activeFilter) : '';
         let customDashHtml = '';
-        if (isCoord && (pendingCustomList.length > 0 || customHistoryDetails)) {
+        if (isCoord && (pendingCustomList.length > 0 || (!onlyPending && customHistoryDetails))) {
             customDashHtml = `
-            <div class="terminal-border bg-mars-card p-5 mb-6 border-t-4 border-t-blue-500">
+            <div class="terminal-border bg-mars-card p-5 mb-6 border-t-4 border-t-mars-cyan">
                 <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
                         <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest">🛠️ Material Especial I+D · DOC_13</h3>
@@ -399,7 +400,7 @@ Object.assign(ui, {
         }
 
         let incidentsHtml = '';
-        if (isCoord && (incidents.length > 0 || resolvedIncidents.length > 0)) {
+        if (isCoord && (incidents.length > 0 || (!onlyPending && resolvedIncidents.length > 0))) {
             incidentsHtml = `
             <div class="terminal-border bg-red-900/20 p-5 mb-5 border-t-4 border-t-red-600 shadow-[0_0_15px_rgba(255,0,0,0.2)]">
                 <div class="flex justify-between items-center mb-4 border-b border-red-900/50 pb-2 flex-wrap gap-2">
@@ -409,7 +410,7 @@ Object.assign(ui, {
                     </div>
                     <span class="bg-red-600 text-white px-3 py-1 text-xs font-black uppercase">${incidents.length} Activa(s)</span>
                 </div>
-                ${incidents.length > 0 ? `<div class="space-y-3 max-h-80 overflow-y-auto pr-2">
+                ${incidents.length > 0 ? `<div class="space-y-3 max-h-80 overflow-y-auto overscroll-contain pr-2">
                     ${incidents.map(inc => {
                         const coName = state.data.companies[inc.coId]?.name || 'Desconocida';
                         const isName = inc.severity === 'NAME';
@@ -433,7 +434,7 @@ Object.assign(ui, {
                         </div>`;
                     }).join('')}
                 </div>` : '<p class="text-xs text-slate-400 italic">No hay alertas léxicas activas sin archivar.</p>'}
-                ${resolvedIncidents.length > 0 ? `
+                ${(!onlyPending && resolvedIncidents.length > 0) ? `
                 <details class="mt-3 border border-red-900/50 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-red-300 select-none">
                         <span>📂 Histórico de Alertas Archivadas (${resolvedIncidents.length})</span>
@@ -463,7 +464,7 @@ Object.assign(ui, {
         }
 
         let nameCustomsHtml = '';
-        if (isCoord && (pendingNameChanges.length > 0 || resolvedNameChanges.length > 0)) {
+        if (isCoord && (pendingNameChanges.length > 0 || (!onlyPending && resolvedNameChanges.length > 0))) {
             nameCustomsHtml = `
             <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-mars-yellow shadow-[0_0_15px_rgba(255,183,3,0.1)]">
                 <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
@@ -489,8 +490,8 @@ Object.assign(ui, {
                                 <a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Solicitud Oficial en Google Drive ↗</span></a>
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}
                             </div>` : ''}
-                            <label for="coord-new-co-name-${cid}" class="text-xs text-mars-green uppercase font-bold block mb-1">Nueva Denominación Social Oficial:</label>
-                            <input type="text" id="coord-new-co-name-${cid}" placeholder="Escribe el nombre oficial aprobado..." value="${this.escapeHTML(req.proposedName !== 'Propuesta en Documento Drive' ? req.proposedName : '')}" class="w-full min-h-[44px] bg-black border border-mars-green/50 p-2 text-base sm:text-xs text-white font-orbitron uppercase outline-none focus:border-mars-green mb-3">
+                            <label for="coord-new-co-name-${this.escapeAttr(cid)}" class="text-xs text-mars-green uppercase font-bold block mb-1">Nueva Denominación Social Oficial:</label>
+                            <input type="text" id="coord-new-co-name-${this.escapeAttr(cid)}" placeholder="Escribe el nombre oficial aprobado..." value="${this.escapeHTML(req.proposedName !== 'Propuesta en Documento Drive' ? req.proposedName : '')}" class="w-full min-h-[44px] bg-black border border-mars-green/50 p-2 text-base sm:text-xs text-white font-orbitron uppercase outline-none focus:border-mars-green mb-3">
                             <div class="flex gap-2">
                                 <button onclick="ui.resolveNameChangeRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Nombre</button>
                                 <button onclick="ui.modalDenyNameChange('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
@@ -498,7 +499,7 @@ Object.assign(ui, {
                         </div>`;
                     }).join('')}
                 </div>` : '<p class="text-xs text-slate-400 italic">No hay solicitudes de cambio de nombre pendientes.</p>'}
-                ${resolvedNameChanges.length > 0 ? `
+                ${(!onlyPending && resolvedNameChanges.length > 0) ? `
                 <details class="mt-3 border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-yellow select-none">
                         <span>📂 Histórico de Cambios de Denominación (${resolvedNameChanges.length})</span>
@@ -555,7 +556,8 @@ Object.assign(ui, {
             const cntRejected = brandDirEntries.filter(e => e.stateCode === 'RECHAZADO').length;
             const cntNone = brandDirEntries.filter(e => e.stateCode === 'SIN_PROPUESTA').length;
 
-            brandCustomsHtml = `
+            if (!onlyPending || pendingBrands.length > 0) {
+                brandCustomsHtml = `
             <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-mars-magenta">
                 <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
@@ -573,7 +575,9 @@ Object.assign(ui, {
                             : bApp.pendingLogo;
                         const logoPreview = pendingLogoSrc ? `<img src="${this.escapeHTML(pendingLogoSrc)}" alt="Logo pendiente" width="64" height="64" onerror="this.onerror=null;this.src='logo.png';" class="w-16 h-16 object-contain border border-mars-border bg-black p-1">` : `<div class="w-16 h-16 border border-mars-border bg-slate-900 flex items-center justify-center text-xs text-slate-300 uppercase text-center">Sin Logo</div>`;
                         const safeBrandDrive = bApp.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bApp.driveUrl) : encodeURI(String(bApp.driveUrl)).replace(/"/g, '&quot;')) : '';
-                        const safePendingImg = (bApp.pendingLogo && /^https?:\/\//i.test(bApp.pendingLogo)) ? encodeURI(bApp.pendingLogo).replace(/"/g, '&quot;') : '';
+                        const safePendingImg = bApp.pendingLogo
+                            ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bApp.pendingLogo) : (/^https:\/\//i.test(String(bApp.pendingLogo)) ? encodeURI(String(bApp.pendingLogo)).replace(/"/g, '&quot;') : ''))
+                            : '';
                         return `
                         <div class="bg-slate-900 border border-mars-magenta/50 p-4 flex flex-col gap-3">
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 gap-2">
@@ -595,8 +599,8 @@ Object.assign(ui, {
                                 ${safePendingImg ? `<a href="${safePendingImg}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>↗ Abrir imagen Drive</span></a>` : ''}
                             </div>` : ''}
                             <div>
-                                <label for="coord-official-slogan-${cid}" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Slogan Oficial Aprobado (Extraído del Google Doc):</label>
-                                <input type="text" id="coord-official-slogan-${cid}" placeholder="Escribe el slogan aprobado que se fijará en el HUD..." value="${this.escapeHTML(bApp.pendingSlogan || co.slogan || '')}" class="w-full min-h-[44px] bg-black border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-mars-yellow font-bold uppercase outline-none focus:border-mars-yellow">
+                                <label for="coord-official-slogan-${this.escapeAttr(cid)}" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Slogan Oficial Aprobado (Extraído del Google Doc):</label>
+                                <input type="text" id="coord-official-slogan-${this.escapeAttr(cid)}" placeholder="Escribe el slogan aprobado que se fijará en el HUD..." value="${this.escapeHTML(bApp.pendingSlogan || co.slogan || '')}" class="w-full min-h-[44px] bg-black border border-mars-yellow/50 p-2.5 text-base sm:text-xs text-mars-yellow font-bold uppercase outline-none focus:border-mars-yellow">
                             </div>
                             <div class="flex flex-wrap gap-2 mt-2">
                                 <button onclick="ui.resolveBrandApproval('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
@@ -606,7 +610,7 @@ Object.assign(ui, {
                         </div>`;
                     }).join('')}
                 </div>` : '<p class="text-slate-400 text-xs italic mb-3">No hay propuestas de marca pendientes de revisión en este momento.</p>'}
-                ${brandDirEntries.length > 0 ? `
+                ${(!onlyPending && brandDirEntries.length > 0) ? `
                 <details class="border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-magenta select-none flex-wrap">
                         <span>📂 Directorio e Histórico de Identidad Corporativa (${brandDirEntries.length}) · ✅ ${cntApproved} aprob. · 🟡 ${cntPendingCeo} esp. CEO · ❌ ${cntRejected} rech. · ⚪ ${cntNone} sin enviar</span>
@@ -660,6 +664,7 @@ Object.assign(ui, {
                     </div>
                 </details>` : ''}
             </div>`;
+            }
 
             b2bCustomsHtml = `
             <div class="terminal-border bg-mars-card p-6 mb-8 border-t-4 border-t-mars-yellow">
@@ -713,7 +718,7 @@ Object.assign(ui, {
                         </div>
                     </div>`).join('') || '<p class="text-slate-300 text-xs italic">No hay contratos B2B retenidos en la Aduana en este momento.</p>'}
                 </div>
-                ${resolvedB2B.length > 0 ? `
+                ${(!onlyPending && resolvedB2B.length > 0) ? `
                 <details class="mt-4 border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-yellow select-none">
                         <span>📂 Histórico de Traspasos B2B Resueltos (${resolvedB2B.length})</span>
@@ -753,12 +758,12 @@ Object.assign(ui, {
         }
 
         const topAduanasHtml = `
+        ${incidentsHtml}
         ${auxDashHtml}
         ${customDashHtml}
-        ${incidentsHtml}
         ${nameCustomsHtml}
         ${isCoord ? brandCustomsHtml : ''}
-        ${(pendingB2B.length > 0 || resolvedB2B.length > 0) ? b2bCustomsHtml : ''}
+        ${(pendingB2B.length > 0 || (!onlyPending && resolvedB2B.length > 0)) ? b2bCustomsHtml : ''}
         `;
 
         return topAduanasHtml;
@@ -955,34 +960,14 @@ Object.assign(ui, {
         let auxRequestsHtml = '';
         if (isCoord && pendingAuxCoIds.length > 0) {
             auxRequestsHtml = `
-            <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-mars-green">
-                <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
-                    <div>
-                        <h3 class="font-orbitron text-mars-green text-xs sm:text-sm uppercase tracking-widest">👁️ Solicitudes de Alta de Rol Auxiliar (Observador)</h3>
-                        <p class="text-xs text-slate-300 uppercase mt-0.5">Autoriza las solicitudes de los CEOs y asigna o confirma el PIN de 4 dígitos para el miembro auxiliar.</p>
-                    </div>
-                    <span class="bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase">${pendingAuxCoIds.length} Pendiente(s)</span>
+            <div class="terminal-border bg-emerald-950/40 border border-mars-green/50 p-3.5 mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="text-base">👁️</span>
+                    <span class="text-slate-100 font-sans">Hay <strong class="text-mars-green">${pendingAuxCoIds.length} solicitud(es) de alta de Socio Auxiliar</strong> pendientes de revisar y asignar PIN.</span>
                 </div>
-                <div class="space-y-3">
-                    ${pendingAuxCoIds.map(cid => {
-                        const co = state.data.companies[cid];
-                        const req = co.auxRoleRequest;
-                        return `
-                        <div class="bg-slate-900 border border-mars-green/50 p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-xs">
-                            <div>
-                                <span class="font-orbitron text-white font-bold text-xs uppercase break-words">${this.escapeHTML(co.name)} [Clase ${this.escapeHTML(co.classGroup)}]</span>
-                                <span class="text-slate-300 ml-2">${this.escapeHTML(req.date || '')}</span>
-                                <p class="text-slate-200 uppercase mt-1">Departamento Vinculado Solicitado: <strong class="text-mars-cyan">${this.escapeHTML(req.dept)}</strong></p>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end flex-wrap">
-                                <label for="approve-aux-pin-${this.escapeHTML(cid)}" class="text-xs text-slate-300 uppercase font-bold">PIN:</label>
-                                <input type="text" id="approve-aux-pin-${this.escapeHTML(cid)}" maxlength="4" value="${this.escapeHTML(req.pin || '5555')}" class="min-h-[44px] w-20 bg-black border border-mars-cyan text-center text-mars-green font-mono font-bold text-base sm:text-xs p-1.5 outline-none">
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Activar</button>
-                                <button onclick="ui.resolveAuxRoleRequest('${this.escapeJsArg(cid)}', false)" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Denegar</button>
-                            </div>
-                        </div>`;
-                    }).join('')}
-                </div>
+                <button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'b2b' })" class="min-h-[44px] shrink-0 bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors rounded-sm">
+                    👁️ Revisar en Aduana ➔
+                </button>
             </div>`;
         }
 
@@ -1790,8 +1775,17 @@ Object.assign(ui, {
         }
     },
 
-    async resetOfficialPhaseSchedule() {
+    async resetOfficialPhaseSchedule(skipConfirm = false) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '↺ Restaurar Fechas Oficiales',
+                '¿Seguro que quieres restaurar el cronograma global de fases a las fechas oficiales por defecto?',
+                () => this.resetOfficialPhaseSchedule(true),
+                'Sí, restaurar fechas',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('reset-phase-sched', 800)) return;
         try {
             const res = await state.saveConfigPatch({ phaseSchedule: null });
@@ -1806,10 +1800,20 @@ Object.assign(ui, {
         }
     },
 
-    async setCurrentPhaseOverride(phaseOrNull) {
+    async setCurrentPhaseOverride(phaseOrNull, skipConfirm = false) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const nextVal = phaseOrNull ? String(phaseOrNull).toUpperCase() : null;
         if (nextVal && !['I', 'II', 'III', 'IV', 'V'].includes(nextVal)) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                nextVal ? `🎛️ Cambiar Fase Global a ${nextVal}` : '🕒 Restaurar Fase Automática',
+                nextVal
+                    ? `¿Seguro que quieres fijar manualmente la fase activa de todo el instituto en Fase ${nextVal}?`
+                    : '¿Seguro que quieres volver al cambio automático de fase según el calendario oficial?',
+                () => this.setCurrentPhaseOverride(phaseOrNull, true),
+                nextVal ? `Sí, activar Fase ${nextVal}` : 'Sí, modo automático'
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('set-cur-phase', 800)) return;
         try {
             const res = await state.saveConfigPatch({ currentPhase: nextVal });
@@ -2126,7 +2130,7 @@ Object.assign(ui, {
                         <div class="bg-slate-950/80 border border-slate-800 rounded p-3 space-y-2">
                             <div class="flex items-center justify-between gap-1">
                                 <span class="font-mono text-[10px] font-bold text-amber-300">${this.escapeHTML(ex.code)}</span>
-                                ${ex.stealable ? '<span class="px-1.5 py-0.5 text-[9px] font-mono bg-red-950/70 border border-mars-magenta/40 text-red-300 rounded uppercase">Robable</span>' : ''}
+                                ${ex.stealable ? '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-red-950/70 border border-mars-magenta/40 text-red-300 rounded uppercase">Robable</span>' : ''}
                             </div>
                             <div class="text-xs font-bold text-white leading-snug">${this.escapeHTML(ex.name)}</div>
                             ${holders.length > 0 ? holders.map(h => `
@@ -2382,8 +2386,8 @@ Object.assign(ui, {
         const medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.medalsMinPhase || 'II').toUpperCase())
             ? String(state.data.config.medalsMinPhase).toUpperCase()
             : 'II';
-        const rawWelcomeMode = String(state.data?.config?.welcomeModalMode || 'always').trim().toLowerCase();
-        const welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'always';
+        const rawWelcomeMode = String(state.data?.config?.welcomeModalMode || 'once').trim().toLowerCase();
+        const welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'once';
         const welcomeModes = [
             { id: 'always', label: '🟢 Sí', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' },
             { id: 'once', label: '1️⃣ Solo una vez', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
@@ -2453,7 +2457,7 @@ Object.assign(ui, {
         </div>`;
     },
 
-    async setFeatureFlag(key, mode) {
+    async setFeatureFlag(key, mode, skipConfirm = false) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const implList = (typeof gamification !== 'undefined' && Array.isArray(gamification.IMPLEMENTED_FEATURES)) ? gamification.IMPLEMENTED_FEATURES : ['medals'];
         if (!implList.includes(String(key))) {
@@ -2462,6 +2466,14 @@ Object.assign(ui, {
         const validKeys = ['medals', 'cards', 'league', 'brent', 'duels'];
         const validModes = ['off', 'test', 'all'];
         if (!validKeys.includes(String(key)) || !validModes.includes(String(mode))) return;
+        if (mode === 'all' && !skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                `🟢 Activar módulo «${key}» para A–F`,
+                `Vas a abrir el módulo "${key}" para todas las clases reales (A–F). ¿Confirmas que está listo para el alumnado?`,
+                () => this.setFeatureFlag(key, mode, true),
+                'Sí, activar para A–F'
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('ff-' + key, 800)) return;
         const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
@@ -2492,10 +2504,18 @@ Object.assign(ui, {
         }
     },
 
-    async setMedalsMinPhase(phaseKey) {
+    async setMedalsMinPhase(phaseKey, skipConfirm = false) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const ph = String(phaseKey || 'II').toUpperCase();
         if (!['I', 'II', 'III', 'IV'].includes(ph)) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                `📅 Vigencia de Medallas: Fase ${ph}`,
+                `¿Confirmas fijar la vigencia global de medallas desde Fase ${ph}? Esto puede recalcular insignias de todas las empresas.`,
+                () => this.setMedalsMinPhase(ph, true),
+                `Sí, fijar Fase ${ph}`
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('medals-min-phase', 800)) return;
         const current = (typeof gamification !== 'undefined' && typeof gamification.getFeatureFlags === 'function')
             ? gamification.getFeatureFlags(state.data.config)
@@ -3307,12 +3327,12 @@ Object.assign(ui, {
                     <input type="datetime-local" id="sched-dead-${this.escapeHTML(d.key)}" value="${this.escapeHTML(deadVal)}" ${canEdit ? '' : 'disabled'} class="input-deadline min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-yellow font-mono outline-none focus:border-mars-yellow disabled:opacity-50">
                 </div>
                 <div class="space-y-1">
-                    <label for="sched-guide-${this.escapeHTML(d.key)}" class="text-[10px] text-mars-green uppercase font-bold block">3. Plantilla Oficial Drive (Opcional)</label>
-                    <input type="url" id="sched-guide-${this.escapeHTML(d.key)}" value="${this.escapeAttr(guideVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-guide-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-green font-mono outline-none focus:border-mars-green disabled:opacity-50">
+                    <label for="sched-guide-${this.escapeAttr(d.key)}" class="text-[10px] text-mars-green uppercase font-bold block">3. Plantilla Oficial Drive (Opcional)</label>
+                    <input type="url" id="sched-guide-${this.escapeAttr(d.key)}" value="${this.escapeAttr(guideVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}');}"` : 'disabled'} class="input-guide-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-green font-mono outline-none focus:border-mars-green disabled:opacity-50">
                 </div>
                 <div class="space-y-1">
-                    <label for="sched-rubric-${this.escapeHTML(d.key)}" class="text-[10px] text-mars-pink-soft uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
-                    <input type="url" id="sched-rubric-${this.escapeHTML(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeHTML(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-pink-soft font-mono outline-none focus:border-mars-pink/60 disabled:opacity-50">
+                    <label for="sched-rubric-${this.escapeAttr(d.key)}" class="text-[10px] text-mars-pink-soft uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
+                    <input type="url" id="sched-rubric-${this.escapeAttr(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-pink-soft font-mono outline-none focus:border-mars-pink/60 disabled:opacity-50">
                 </div>
                 ${(critInfo && canEdit) ? `
                 <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
@@ -3326,7 +3346,7 @@ Object.assign(ui, {
                 <div class="pt-1.5 border-t border-slate-800 space-y-2">
                     <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeJsArg(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
                         <span>🗂️ Fase Actual: FASE ${this.escapeHTML(currPhase)}</span>
-                        ${isCoord ? `<span class="text-[10px] text-amber-400 font-mono">[ Cambiar Fase ➔ ]</span>` : ''}
+                        ${isCoord ? `<span class="text-[10px] text-amber-400 font-mono">Cambiar Fase ➔</span>` : ''}
                     </button>
                     ${guideTestHref ? `
                     <div class="flex items-center gap-2">
@@ -3372,22 +3392,22 @@ Object.assign(ui, {
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Control centralizado de aperturas automáticas, plazos de entrega y plantillas Google Docs (${defs.length} Hitos).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        ${isCoord ? `<button type="button" onclick="ui.modalManagePhases()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">[ 🎛️ Control Rápido de Fases (I-IV) ]</button>` : ''}
+                        ${isCoord ? `<button type="button" onclick="ui.modalManagePhases()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">🎛️ Control Rápido de Fases (I–V)</button>` : ''}
                         ${isCoord ? `<button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-black uppercase transition-all">📄 Informe de Fase</button>` : ''}
-                        <button type="button" onclick="ui.saveAllDeliverableSchedules()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 💾 Guardar Cronograma ]</button>
+                        <button type="button" onclick="ui.saveAllDeliverableSchedules()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">💾 Guardar Cronograma</button>
                         <span class="min-h-[44px] inline-flex items-center bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase font-mono">📄 ${templatesCount}/${defs.length} con Plantilla</span>
                         <span class="min-h-[44px] inline-flex items-center bg-mars-cyan/10 border border-mars-cyan text-mars-cyan px-3 py-1 text-xs font-black uppercase font-mono">${defs.length} Entregables</span>
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 mb-3">
+                <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 mb-3 pb-1 sm:pb-0">
                     <span class="text-xs text-slate-300 font-bold uppercase shrink-0">Filtrar por Fase:</span>
                     ${['ALL', 'I', 'II', 'III', 'IV'].map(p => `
-                        <button type="button" data-settings-phase-btn="${p}" onclick="ui.filterSettingsPhaseDOM('${p}');" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-bold uppercase border transition-colors ${activePhaseFilter === p ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                        <button type="button" data-settings-phase-btn="${p}" onclick="ui.filterSettingsPhaseDOM('${p}');" class="shrink-0 whitespace-nowrap min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-bold uppercase border transition-colors ${activePhaseFilter === p ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
                             ${p === 'ALL' ? 'Todas' : `Fase ${p}`}
                         </button>
                     `).join('')}
                 </div>
-                <div id="cronograma-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[700px] overflow-y-auto pr-2">
+                <div id="cronograma-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[700px] overflow-y-auto overscroll-contain pr-2">
                     ${scheduleCards}
                 </div>
             </div>
@@ -3727,10 +3747,28 @@ Object.assign(ui, {
         this.notify(`✅ Llavero CSV de Clase ${cls} exportado con éxito.`, "success");
     },
 
-    async resolveAuxRoleRequest(cid, isApproved) {
+    async resolveAuxRoleRequest(cid, isApproved, skipConfirm = false, overridePin = null) {
         if (!state.user || !state.user.role.startsWith('COORD')) return this.notify("Solo Coordinación puede autorizar el Rol Auxiliar.", "error");
         const co = state.data.companies[cid];
         if (!co || !co.auxRoleRequest) return;
+        const pinInput = overridePin !== null ? null : document.getElementById(`approve-aux-pin-${cid}`);
+        const capturedPin = isApproved
+            ? (overridePin !== null ? String(overridePin) : (pinInput ? this.cleanInput(pinInput.value) : String(co.auxRoleRequest.pin || '')))
+            : '';
+        if (isApproved && !/^\d{4}$/.test(capturedPin)) {
+            return this.notify("El PIN debe tener exactamente 4 dígitos numéricos.", "error");
+        }
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                isApproved ? '👁️ Aprobar Socio Auxiliar' : '✕ Denegar Socio Auxiliar',
+                isApproved
+                    ? `¿Confirmas activar el puesto de Socio Auxiliar en ${co.name} (departamento ${co.auxRoleRequest.dept}) con PIN ${capturedPin}?`
+                    : `¿Seguro que quieres denegar la solicitud de Socio Auxiliar de ${co.name}?`,
+                () => this.resolveAuxRoleRequest(cid, isApproved, true, capturedPin),
+                isApproved ? 'Sí, aprobar y activar' : 'Sí, denegar',
+                !isApproved
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('resolve-aux-' + cid, 1500)) return;
 
         const now = Date.now();
@@ -3738,9 +3776,7 @@ Object.assign(ui, {
         const prevAuxReq = JSON.parse(JSON.stringify(co.auxRoleRequest));
         const prevCoUpd = co.updatedAt;
         if (isApproved) {
-            const pinInput = document.getElementById(`approve-aux-pin-${cid}`);
-            const finalPin = pinInput ? this.cleanInput(pinInput.value) : co.auxRoleRequest.pin;
-            if (!/^\d{4}$/.test(finalPin)) return this.notify("El PIN debe tener exactamente 4 dígitos numéricos.", "error");
+            const finalPin = capturedPin;
 
             if (pinInput) pinInput.disabled = true;
             try {
@@ -4723,11 +4759,23 @@ Object.assign(ui, {
             setTimeout(() => this.loadAdminVipTelemetry(false), 45);
         }
 
+        const totalGlobalLogins = Number(state.data.telemetry?.totalLogins || 0);
+        const filteredLoginsCount = currentFilter === 'ALL'
+            ? totalGlobalLogins
+            : Object.values(state.data.companies || {}).reduce((acc, co) => {
+                if (!co || !this.matchesClassFilter(co, currentFilter)) return acc;
+                const ls = co.loginStats || {};
+                const roleSum = Object.values(ls.roles || {}).reduce((s, v) => s + (Number(v?.count ?? v) || 0), 0);
+                return acc + (Number(ls.totalLogins) || roleSum || 0);
+            }, 0);
+        const loginsKpiLabel = currentFilter === 'ALL' ? 'Logins Globales' : (currentFilter === 'TEST' ? 'Logins Pruebas' : `Logins Clase ${this.escapeHTML(currentFilter)}`);
+
         return `
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan text-center flex flex-col justify-center">
-                <p class="text-5xl font-orbitron text-mars-cyan tabular-nums">${state.data.telemetry?.totalLogins || 0}</p>
-                <p class="text-xs text-slate-300 uppercase mt-2 font-bold tracking-widest">Logins Globales</p>
+                <p class="text-5xl font-orbitron text-mars-cyan tabular-nums">${filteredLoginsCount}</p>
+                <p class="text-xs text-slate-300 uppercase mt-2 font-bold tracking-widest">${loginsKpiLabel}</p>
+                ${currentFilter !== 'ALL' ? `<p class="text-[11px] font-mono text-slate-400 mt-1">Globales: ${totalGlobalLogins}</p>` : ''}
             </div>
             <div class="md:col-span-3 terminal-border bg-mars-card p-6 w-full overflow-hidden">
                 <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
@@ -4944,12 +4992,17 @@ Object.assign(ui, {
     },
 
     renderAdminCatalog() {
+        const activeFilter = this.currentClassFilter || 'ALL';
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
-        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(Boolean);
+        const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(p => {
+            if (!p) return false;
+            const co = state.data.companies?.[p.company || p.coId];
+            return this.matchesClassFilter(co, activeFilter);
+        });
         const pendingCustomItemsHtml = pendingCustomList.map(p => this._renderPendingCustomCardHtml(p)).join('');
 
         const pendingCustomTopBlockHtml = pendingCustomList.length > 0 ? `
-        <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-blue-500 mb-6 shadow-[0_0_15px_rgba(59,130,246,0.18)]">
+        <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-cyan mb-6 shadow-[0_0_15px_rgba(0,240,255,0.14)]">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                 <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
                 <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
@@ -4958,7 +5011,7 @@ Object.assign(ui, {
             <div class="space-y-3">
                 ${pendingCustomItemsHtml}
             </div>
-            ${this._renderSpecialItemsHistoryDetails('ALL')}
+            ${this._renderSpecialItemsHistoryDetails(activeFilter)}
         </div>` : `
         <details class="terminal-border bg-mars-card/80 border border-slate-800 mb-6 rounded">
             <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-cyan-300 select-none">
@@ -4967,7 +5020,7 @@ Object.assign(ui, {
             </summary>
             <div class="p-4 pt-1 border-t border-slate-800/80">
                 <p class="text-slate-300 text-xs italic">Nada pendiente.</p>
-                ${this._renderSpecialItemsHistoryDetails('ALL')}
+                ${this._renderSpecialItemsHistoryDetails(activeFilter)}
             </div>
         </details>`;
 
@@ -5096,6 +5149,7 @@ Object.assign(ui, {
     },
 
     async saveCatalogPrice(itemId, idx) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         if (this.acquireActionLock && !this.acquireActionLock('save-cat-price-' + itemId, 1500)) return;
         let p = NaN;
         const el = document.getElementById(`price-${itemId}`) || (idx !== undefined ? document.querySelector(`input[data-cat-idx="${idx}"]`) : null);
@@ -5199,6 +5253,7 @@ Object.assign(ui, {
     },
 
     async deleteCatalogItem(target, skipConfirm = false) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         if (!Array.isArray(state.data.catalog)) return;
         let idx = -1;
         let itemId = null;
@@ -5307,6 +5362,7 @@ Object.assign(ui, {
     },
 
     async addCatalogItem() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const elId = document.getElementById('new-cat-id');
         const elName = document.getElementById('new-cat-name');
         const elPrice = document.getElementById('new-cat-price');
@@ -5533,7 +5589,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    async teacherValidate(pid, ok) {
+    async teacherValidate(pid, ok, skipConfirm = false, overrideValidatedRows = null) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         if (!ok) {
             return this.modalDenySpecialItem(pid);
@@ -5545,60 +5601,74 @@ Object.assign(ui, {
         const req = state.data.pendingCustom[reqIdx];
         const coId = req.company || req.coId;
 
-        const hasMultiDom = Boolean(document.getElementById(`val-name-${pidKey}-0`) || document.getElementById(`val-price-${pidKey}-0`));
-        const hasDraft = Boolean(this._pendingCustomDrafts && Array.isArray(this._pendingCustomDrafts[pidKey]) && this._pendingCustomDrafts[pidKey].length > 0);
-        let draftRows = [];
-        if (hasMultiDom || hasDraft) {
-            draftRows = this._syncPendingCustomDraftFromDom(pidKey);
-            if (typeof this.waitForMediaUpload === 'function') {
-                for (let idx = 0; idx < draftRows.length; idx++) {
-                    await this.waitForMediaUpload(`val-img-data-${pidKey}-${idx}`);
-                }
+        let validatedRows = Array.isArray(overrideValidatedRows) ? overrideValidatedRows : null;
+        if (!validatedRows) {
+            const hasMultiDom = Boolean(document.getElementById(`val-name-${pidKey}-0`) || document.getElementById(`val-price-${pidKey}-0`));
+            const hasDraft = Boolean(this._pendingCustomDrafts && Array.isArray(this._pendingCustomDrafts[pidKey]) && this._pendingCustomDrafts[pidKey].length > 0);
+            let draftRows = [];
+            if (hasMultiDom || hasDraft) {
                 draftRows = this._syncPendingCustomDraftFromDom(pidKey);
+                if (typeof this.waitForMediaUpload === 'function') {
+                    for (let idx = 0; idx < draftRows.length; idx++) {
+                        await this.waitForMediaUpload(`val-img-data-${pidKey}-${idx}`);
+                    }
+                    draftRows = this._syncPendingCustomDraftFromDom(pidKey);
+                }
+            } else {
+                const elPrice = document.getElementById(`val-price-${pidKey}`);
+                const elName = document.getElementById(`val-name-${pidKey}`);
+                if (!elPrice) return;
+                draftRows = [{
+                    name: elName && elName.value.trim() ? elName.value.trim() : (req.name || 'Componente Especial I+D'),
+                    price: elPrice.value,
+                    category: 'Externo',
+                    unit: 'Especial',
+                    origin: 'I+D Local',
+                    imageUrl: ''
+                }];
             }
-        } else {
-            const elPrice = document.getElementById(`val-price-${pidKey}`);
-            const elName = document.getElementById(`val-name-${pidKey}`);
-            if (!elPrice) return;
-            draftRows = [{
-                name: elName && elName.value.trim() ? elName.value.trim() : (req.name || 'Componente Especial I+D'),
-                price: elPrice.value,
-                category: 'Externo',
-                unit: 'Especial',
-                origin: 'I+D Local',
-                imageUrl: ''
-            }];
+
+            validatedRows = [];
+            for (let idx = 0; idx < draftRows.length; idx++) {
+                const r = draftRows[idx] || {};
+                const rawName = String(r.name || '').trim();
+                const cleanName = this.cleanInput ? this.cleanInput(rawName) : rawName;
+                if (!cleanName) {
+                    return this.notify(`Componente #${idx + 1}: indica un nombre oficial de catálogo.`, "warning");
+                }
+                const parsedPrice = parseFloat(r.price);
+                if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+                    return this.notify(`Componente #${idx + 1}: introduce un precio €v válido mayor que cero.`, "warning");
+                }
+                const normalizedPrice = Math.round((parsedPrice + Number.EPSILON) * 100) / 100;
+                const cleanImgUrl = String(r.imageUrl || '').trim();
+                if (cleanImgUrl && !/^(https?:\/\/|\/api\/media\/|data:image\/)/i.test(cleanImgUrl)) {
+                    return this.notify(`Componente #${idx + 1}: la URL de imagen debe empezar por https://, /api/media/ o data:image/.`, "warning");
+                }
+                const cleanCategory = (this.cleanInput ? this.cleanInput(r.category || '') : String(r.category || '').trim()) || 'Externo';
+                const cleanUnit = (this.cleanInput ? this.cleanInput(r.unit || '') : String(r.unit || '').trim()) || 'Especial';
+                const cleanOrigin = (this.cleanInput ? this.cleanInput(r.origin || '') : String(r.origin || '').trim()) || 'I+D Local';
+                validatedRows.push({
+                    cleanName,
+                    catalogName: cleanName.toUpperCase().startsWith('[ESP]') ? cleanName : `[ESP] ${cleanName}`,
+                    price: normalizedPrice,
+                    category: cleanCategory,
+                    unit: cleanUnit,
+                    origin: cleanOrigin,
+                    imageUrl: cleanImgUrl
+                });
+            }
         }
 
-        const validatedRows = [];
-        for (let idx = 0; idx < draftRows.length; idx++) {
-            const r = draftRows[idx] || {};
-            const rawName = String(r.name || '').trim();
-            const cleanName = this.cleanInput ? this.cleanInput(rawName) : rawName;
-            if (!cleanName) {
-                return this.notify(`Componente #${idx + 1}: indica un nombre oficial de catálogo.`, "warning");
-            }
-            const parsedPrice = parseFloat(r.price);
-            if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-                return this.notify(`Componente #${idx + 1}: introduce un precio €v válido mayor que cero.`, "warning");
-            }
-            const normalizedPrice = Math.round((parsedPrice + Number.EPSILON) * 100) / 100;
-            const cleanImgUrl = String(r.imageUrl || '').trim();
-            if (cleanImgUrl && !/^(https?:\/\/|\/api\/media\/|data:image\/)/i.test(cleanImgUrl)) {
-                return this.notify(`Componente #${idx + 1}: la URL de imagen debe empezar por https://, /api/media/ o data:image/.`, "warning");
-            }
-            const cleanCategory = (this.cleanInput ? this.cleanInput(r.category || '') : String(r.category || '').trim()) || 'Externo';
-            const cleanUnit = (this.cleanInput ? this.cleanInput(r.unit || '') : String(r.unit || '').trim()) || 'Especial';
-            const cleanOrigin = (this.cleanInput ? this.cleanInput(r.origin || '') : String(r.origin || '').trim()) || 'I+D Local';
-            validatedRows.push({
-                cleanName,
-                catalogName: cleanName.toUpperCase().startsWith('[ESP]') ? cleanName : `[ESP] ${cleanName}`,
-                price: normalizedPrice,
-                category: cleanCategory,
-                unit: cleanUnit,
-                origin: cleanOrigin,
-                imageUrl: cleanImgUrl
-            });
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const coName = state.data.companies?.[coId]?.name || coId;
+            const summaryTxt = validatedRows.map(v => `${v.cleanName} (${v.price.toFixed(2)} €v/${v.unit})`).join(', ');
+            return this.confirmAction(
+                `🛠️ Aprobar Material I+D (${validatedRows.length})`,
+                `¿Confirmas integrar en catálogo exclusivo de ${coName}: ${summaryTxt}?`,
+                () => this.teacherValidate(pidKey, true, true, validatedRows),
+                'Sí, aprobar e integrar'
+            );
         }
 
         if (this.acquireActionLock && !this.acquireActionLock('val-special-' + pidKey, 1500)) return;
@@ -6219,15 +6289,26 @@ Object.assign(ui, {
         this.render();
     },
 
-    async resolveBrandApproval(cid) {
+    async resolveBrandApproval(cid, skipConfirm = false, overrideSlogan = null) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const co = state.data.companies[cid];
         if (!co || !co.brandApproval) return;
 
-        const inputEl = document.getElementById('coord-official-slogan-' + cid);
-        const officialSlogan = (inputEl && inputEl.value.trim()) ? this.cleanInput(inputEl.value) : (co.brandApproval.pendingSlogan || co.slogan || '');
+        const inputEl = overrideSlogan !== null ? null : document.getElementById('coord-official-slogan-' + cid);
+        const officialSlogan = overrideSlogan !== null
+            ? String(overrideSlogan)
+            : ((inputEl && inputEl.value.trim()) ? this.cleanInput(inputEl.value) : (co.brandApproval.pendingSlogan || co.slogan || ''));
 
         if (!officialSlogan && !co.brandApproval.pendingLogo && !co.logo) {
             return this.notify("Debes escribir o confirmar el slogan oficial aprobado.", "warning");
+        }
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🛡️ Aprobar Identidad Corporativa',
+                `¿Confirmas registrar el logotipo y el eslogan "${officialSlogan || 'sin texto'}" como identidad oficial de ${co.name}?`,
+                () => this.resolveBrandApproval(cid, true, officialSlogan),
+                'Sí, aprobar y registrar'
+            );
         }
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");
@@ -6288,13 +6369,22 @@ Object.assign(ui, {
         this.resolveB2BContract(contractId, false, reason);
     },
 
-    async resolveB2BContract(contractId, isApproved, customReason = '') {
+    async resolveB2BContract(contractId, isApproved, customReason = '', skipConfirm = false) {
         if (!state.user || !state.user.role.startsWith('COORD')) return this.notify("Solo Coordinación puede operar la Aduana B2B.", "error");
-        if (this.acquireActionLock && !this.acquireActionLock('coord-b2b-' + contractId, 1500)) return;
         state.data.b2bContracts = state.data.b2bContracts || [];
 
         const c = state.data.b2bContracts.find(x => x.id === contractId);
         if (!c || c.status !== 'PENDIENTE_ADUANA') return this.notify("Contrato no válido o ya procesado.", "warning");
+
+        if (isApproved && !skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                `🛃 Aprobar Traspaso B2B #${c.id}`,
+                `¿Confirmas aprobar el traspaso de ${c.itemName || 'material'} (x${Number(c.qty) || 1}) de ${c.sellerName || ''} a ${c.buyerName || ''} por ${Number(c.price || 0).toFixed(2)} €v?`,
+                () => this.resolveB2BContract(contractId, true, customReason, true),
+                'Sí, aprobar traspaso'
+            );
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('coord-b2b-' + contractId, 1500)) return;
 
         const res = await state.executeB2BAction('RESOLVE_B2B_CUSTOMS', {
             contractId,
@@ -6675,10 +6765,19 @@ Object.assign(ui, {
         this.showModal(`Asignar Patrocinio: ${this.escapeHTML(co.name)}`, html, actions);
     },
 
-    async confirmRemoveSponsor(cid) {
+    async confirmRemoveSponsor(cid, skipConfirm = false) {
         if (!this.checkCoordinatorAccess()) return;
         const co = state.data.companies[cid];
         if (!co) return;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🗑️ Retirar Patrocinio',
+                `¿Seguro que quieres retirar el patrocinio oficial de ${co.name} y ajustar su libro de cuentas?`,
+                () => this.confirmRemoveSponsor(cid, true),
+                'Sí, retirar patrocinio',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('remove-sponsor-' + cid, 1500)) return;
         const res = await state.executeAction('ASSIGN_SPONSOR', { coId: cid, remove: true });
         if (res && res.ok) {
@@ -6845,20 +6944,31 @@ Object.assign(ui, {
         if (ok) this.closeModal();
     },
 
-    async resolveNameChangeRequest(cid, isApproved, customReason = '') {
+    async resolveNameChangeRequest(cid, isApproved, customReason = '', skipConfirm = false, overrideOfficialName = null) {
         if (!state.user || !state.user.role.startsWith('COORD')) return false;
         const co = state.data.companies[cid];
         if (!co || !co.nameChangeRequest || co.nameChangeRequest.status !== 'PENDIENTE') return false;
 
         let officialName = '';
         if (isApproved) {
-            const inputEl = document.getElementById('coord-new-co-name-' + cid);
-            officialName = inputEl ? this.cleanInput(inputEl.value) : (co.nameChangeRequest.proposedName || '');
+            const inputEl = overrideOfficialName !== null ? null : document.getElementById('coord-new-co-name-' + cid);
+            officialName = overrideOfficialName !== null
+                ? String(overrideOfficialName)
+                : (inputEl ? this.cleanInput(inputEl.value) : (co.nameChangeRequest.proposedName || ''));
             if (!officialName || officialName === 'Propuesta en Documento Drive') {
                 this.notify("Debes escribir la nueva denominación social oficial para la empresa.", "warning");
                 return false;
             }
             if (ui.hasForbiddenWords && ui.hasForbiddenWords(officialName, 'Registro Mercantil (Nombre Oficial)', inputEl)) return false;
+            if (!skipConfirm && typeof this.confirmAction === 'function') {
+                this.confirmAction(
+                    '🏛️ Confirmar Cambio de Nombre',
+                    `¿Confirmas renombrar oficialmente "${co.name}" a "${officialName}"?`,
+                    () => this.resolveNameChangeRequest(cid, true, customReason, true, officialName),
+                    'Sí, registrar nombre'
+                );
+                return false;
+            }
         }
 
         if (this.acquireActionLock && !this.acquireActionLock('resolve-name-' + cid, 1500)) return false;
@@ -7241,7 +7351,7 @@ Object.assign(ui, {
             { id: 'WITHDRAWAL', label: `Solicitudes (${withdrawalRequests.length})` },
             { id: 'REVOKED', label: 'Retiradas' }
         ].map(f => `
-            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-mars-magenta text-white border-mars-magenta/60' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
+            <button type="button" onclick="ui.adminSanctionsFilter = '${f.id}'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1 text-xs font-mono font-bold uppercase border rounded transition-colors ${statusFilter === f.id ? 'bg-mars-magenta text-white border-mars-magenta/60' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${f.label}</button>
         `).join('');
 
         const tableRowsHtml = allRows.map(row => {
@@ -7293,7 +7403,7 @@ Object.assign(ui, {
                         <h2 class="font-orbitron text-base sm:text-lg font-black text-red-300 uppercase">⚖️ Registro Central de Sanciones</h2>
                         <p class="text-xs text-slate-300">Expedientes AEE, sanciones de evaluación y penalizaciones de contratos (solo Coordinación puede retirarlas).</p>
                     </div>
-                    <div class="flex flex-wrap gap-1.5">${filterPills}</div>
+                    <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1 sm:pb-0">${filterPills}</div>
                 </div>
                 <div class="bg-slate-950/80 border border-mars-magenta/40 p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                     <span class="text-xs font-mono text-red-300 uppercase font-bold">⚡ Emitir sanción directa:</span>
@@ -7302,11 +7412,11 @@ Object.assign(ui, {
                             <option value="">Selecciona una startup...</option>
                             ${sanctionCompanyOpts}
                         </select>
-                        <button type="button" onclick="const sel=document.getElementById('sanction-quick-co'); if(sel && sel.value) ui.modalAEEFine(sel.value); else ui.notify('Selecciona primero una empresa.', 'warning');" class="min-h-[44px] px-3.5 py-2 bg-mars-magenta hover:bg-mars-magenta text-white font-black uppercase text-xs transition-colors shrink-0">+ Nuevo Expediente Sancionador</button>
+                        <button type="button" onclick="const sel=document.getElementById('sanction-quick-co'); if(sel && sel.value) ui.modalAEEFine(sel.value); else ui.notify('Selecciona primero una empresa.', 'warning');" class="min-h-[44px] px-3.5 py-2 bg-mars-magenta hover:bg-white hover:text-black text-white font-black uppercase text-xs transition-colors shrink-0">+ Nuevo Expediente Sancionador</button>
                     </div>
                 </div>
                 ${requestsHtml}
-                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
+                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-800 rounded">
                     <table class="w-full text-left text-xs font-sans border-separate border-spacing-0">
                         <thead class="sticky top-0 z-20 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
