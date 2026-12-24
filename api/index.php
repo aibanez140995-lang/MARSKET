@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.65
+// Versión: v2.1.66
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -537,6 +537,223 @@ function saveRemoteImageUrlToMedia(string $imgUrl): ?string {
         }
     }
     return '/api/media/' . $fileName;
+}
+
+function isValidAppsScriptExecUrlServer(string $url): bool {
+    return preg_match('#^https://script\.google\.com/(?:a/macros/[a-zA-Z0-9._-]+/|macros/)s/[a-zA-Z0-9_-]{20,160}/exec$#', trim($url)) === 1;
+}
+
+function extractGoogleDriveFileIdServer(string $rawUrl): array {
+    $clean = trim($rawUrl);
+    if ($clean === '' || strlen($clean) > 2048) {
+        return ['ok' => false, 'code' => 'INVALID_URL'];
+    }
+    $parsed = @parse_url($clean);
+    if (!is_array($parsed)) {
+        return ['ok' => false, 'code' => 'INVALID_URL'];
+    }
+    $scheme = strtolower((string)($parsed['scheme'] ?? ''));
+    $host = strtolower((string)($parsed['host'] ?? ''));
+    if ($scheme !== 'https' || !in_array($host, ['docs.google.com', 'drive.google.com'], true)) {
+        return ['ok' => false, 'code' => 'INVALID_URL'];
+    }
+    if (isset($parsed['port']) && (int)$parsed['port'] !== 443) {
+        return ['ok' => false, 'code' => 'INVALID_URL'];
+    }
+    if (!empty($parsed['user']) || !empty($parsed['pass'])) {
+        return ['ok' => false, 'code' => 'INVALID_URL'];
+    }
+    $path = (string)($parsed['path'] ?? '');
+    if (preg_match('#/folders(?:/|$)#i', $path) === 1) {
+        return ['ok' => false, 'code' => 'IS_FOLDER'];
+    }
+    if (preg_match('#/d/([a-zA-Z0-9_-]{10,80})(?:/|$)#', $path, $m) === 1) {
+        return ['ok' => true, 'fileId' => $m[1]];
+    }
+    $qParams = [];
+    parse_str((string)($parsed['query'] ?? ''), $qParams);
+    if (isset($qParams['id']) && is_string($qParams['id'])) {
+        $candId = trim($qParams['id']);
+        if (preg_match('/^[a-zA-Z0-9_-]{10,80}$/', $candId) === 1) {
+            return ['ok' => true, 'fileId' => $candId];
+        }
+    }
+    return ['ok' => false, 'code' => 'INVALID_URL'];
+}
+
+function getDriveVerifierConfigServer(PDO $pdo): array {
+    $raw = [];
+    try {
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = '_drive_verifier_config'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) {
+            $stmt->closeCursor();
+        }
+        if ($row && !empty($row['data'])) {
+            $raw = decodeJsonArray($row['data']);
+        }
+    } catch (\Throwable $e) {
+        $raw = [];
+    }
+    $tokenPlain = (!empty($raw['tokenEnc']) && is_string($raw['tokenEnc'])) ? decodeSecret($raw['tokenEnc']) : '';
+    $scriptUrl = (isset($raw['scriptUrl']) && is_string($raw['scriptUrl'])) ? trim($raw['scriptUrl']) : '';
+    $rawEnabled = !empty($raw['enabled']);
+    $enabled = $rawEnabled && $scriptUrl !== '' && isValidAppsScriptExecUrlServer($scriptUrl) && $tokenPlain !== '';
+    $tokenPreview = $tokenPlain === '' ? '' : (strlen($tokenPlain) >= 10 ? ('••••••••' . substr($tokenPlain, -4)) : '••••••••');
+    return [
+        'enabled' => $enabled,
+        'rawEnabled' => $rawEnabled,
+        'scriptUrl' => $scriptUrl,
+        'token' => $tokenPlain,
+        'hasToken' => ($tokenPlain !== ''),
+        'tokenPreview' => $tokenPreview,
+        'updatedAt' => (int)($raw['updatedAt'] ?? 0),
+        'updatedBy' => (string)($raw['updatedBy'] ?? '')
+    ];
+}
+
+function saveDriveVerifierConfigServer(PDO $pdo, bool $enabled, string $scriptUrl, string $plainToken, string $updatedBy): void {
+    $payload = [
+        'enabled' => $enabled,
+        'scriptUrl' => trim($scriptUrl),
+        'tokenEnc' => $plainToken !== '' ? encodeSecret($plainToken) : '',
+        'updatedAt' => (int)round(microtime(true) * 1000),
+        'updatedBy' => $updatedBy
+    ];
+    $stmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('_drive_verifier_config', :data, CURRENT_TIMESTAMP)");
+    $stmt->execute([':data' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+}
+
+function callAppsScriptDriveVerifierServer(string $scriptUrl, string $token, string $fileId): array {
+    $scriptUrl = trim($scriptUrl);
+    if (!isValidAppsScriptExecUrlServer($scriptUrl) || $token === '' || preg_match('/^[a-zA-Z0-9_-]{10,80}$/', $fileId) !== 1) {
+        return ['ok' => false, 'diagCode' => 'INVALID_CONFIG', 'latencyMs' => 0];
+    }
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'diagCode' => 'CURL_UNAVAILABLE', 'latencyMs' => 0];
+    }
+    $curUrl = $scriptUrl . '?token=' . rawurlencode($token) . '&id=' . rawurlencode($fileId);
+    $allowedHosts = ['script.google.com', 'script.googleusercontent.com'];
+    $budgetMs = 4000;
+    $startMs = microtime(true) * 1000;
+
+    for ($hop = 0; $hop < 4; $hop++) {
+        $elapsedMs = (int)round((microtime(true) * 1000) - $startMs);
+        $remainingMs = $budgetMs - $elapsedMs;
+        if ($remainingMs < 300) {
+            return ['ok' => false, 'diagCode' => 'NETWORK_TIMEOUT', 'latencyMs' => $elapsedMs];
+        }
+        $p = @parse_url($curUrl);
+        if (!is_array($p)) {
+            return ['ok' => false, 'diagCode' => 'UNEXPECTED_REDIRECT', 'latencyMs' => (int)round((microtime(true) * 1000) - $startMs)];
+        }
+        $scheme = strtolower((string)($p['scheme'] ?? ''));
+        $host = strtolower((string)($p['host'] ?? ''));
+        $port = isset($p['port']) ? (int)$p['port'] : 443;
+        if ($scheme !== 'https' || $port !== 443 || !empty($p['user']) || !empty($p['pass']) || !in_array($host, $allowedHosts, true)) {
+            return ['ok' => false, 'diagCode' => 'UNEXPECTED_REDIRECT', 'latencyMs' => (int)round((microtime(true) * 1000) - $startMs)];
+        }
+        $target = resolveSafePublicHttpTargetServer($curUrl);
+        if ($target === null) {
+            return ['ok' => false, 'diagCode' => 'NETWORK_BLOCKED', 'latencyMs' => (int)round((microtime(true) * 1000) - $startMs)];
+        }
+
+        $ch = curl_init($curUrl);
+        $curlOpts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT_MS => min(2500, $remainingMs),
+            CURLOPT_TIMEOUT_MS => $remainingMs,
+            CURLOPT_NOSIGNAL => true,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_USERAGENT => 'MARS-KET-DriveVerifier/2.1'
+        ];
+        if (empty($target['isLiteralIp'])) {
+            $ipForResolve = (strpos((string)$target['ip'], ':') !== false) ? ('[' . $target['ip'] . ']') : (string)$target['ip'];
+            $curlOpts[CURLOPT_RESOLVE] = ["{$target['host']}:{$target['port']}:{$ipForResolve}"];
+        }
+        curl_setopt_array($ch, $curlOpts);
+        $raw = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $hdrSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        curl_close($ch);
+
+        $latencyMs = (int)round((microtime(true) * 1000) - $startMs);
+        if (!is_string($raw)) {
+            return ['ok' => false, 'diagCode' => 'NETWORK_TIMEOUT', 'latencyMs' => $latencyMs];
+        }
+        $hdrs = substr($raw, 0, $hdrSize);
+        $resBody = substr($raw, $hdrSize);
+        if (strlen($resBody) > 65536) {
+            return ['ok' => false, 'diagCode' => 'INVALID_JSON', 'latencyMs' => $latencyMs];
+        }
+
+        if (in_array($status, [301, 302, 303, 307, 308], true) && preg_match('/^Location:\s*(.+)$/im', $hdrs, $lm)) {
+            $loc = trim($lm[1]);
+            if (strpos($loc, '//') === 0) {
+                $loc = 'https:' . $loc;
+            } elseif (strpos($loc, '/') === 0) {
+                $loc = 'https://' . $host . $loc;
+            }
+            $lp = @parse_url($loc);
+            $lScheme = is_array($lp) ? strtolower((string)($lp['scheme'] ?? '')) : '';
+            $lHost = is_array($lp) ? strtolower((string)($lp['host'] ?? '')) : '';
+            if ($lHost !== '' && strpos($lHost, 'accounts.google.') !== false) {
+                return ['ok' => false, 'diagCode' => 'SCRIPT_REQUIRES_GOOGLE_LOGIN', 'latencyMs' => $latencyMs];
+            }
+            if ($lScheme !== 'https' || !in_array($lHost, $allowedHosts, true)) {
+                return ['ok' => false, 'diagCode' => 'UNEXPECTED_REDIRECT', 'latencyMs' => $latencyMs];
+            }
+            $curUrl = $loc;
+            continue;
+        }
+
+        if ($status >= 200 && $status < 300) {
+            $json = decodeJsonArray($resBody);
+            if (empty($json)) {
+                if (stripos($resBody, 'accounts.google.com') !== false || stripos($resBody, 'ServiceLogin') !== false) {
+                    return ['ok' => false, 'diagCode' => 'SCRIPT_REQUIRES_GOOGLE_LOGIN', 'latencyMs' => $latencyMs];
+                }
+                return ['ok' => false, 'diagCode' => 'INVALID_JSON', 'latencyMs' => $latencyMs];
+            }
+            $scriptStatus = strtoupper(trim((string)($json['status'] ?? '')));
+            $access = strtoupper(trim((string)($json['access'] ?? '')));
+            $perm = strtoupper(trim((string)($json['perm'] ?? '')));
+
+            if ($scriptStatus === 'UNAUTHORIZED') {
+                return ['ok' => false, 'diagCode' => 'UNAUTHORIZED_TOKEN', 'latencyMs' => $latencyMs];
+            }
+            if ($scriptStatus === 'INVALID_ID') {
+                return ['ok' => false, 'diagCode' => 'INVALID_ID', 'latencyMs' => $latencyMs];
+            }
+            if ($scriptStatus === 'OK_DOMAIN') {
+                return ['ok' => true, 'diagCode' => 'OK_DOMAIN', 'status' => 'OK_DOMAIN', 'access' => $access, 'perm' => $perm, 'latencyMs' => $latencyMs];
+            }
+            if ($scriptStatus === 'PUBLIC_TOO_OPEN') {
+                return ['ok' => true, 'diagCode' => 'PUBLIC_TOO_OPEN', 'status' => 'PUBLIC_TOO_OPEN', 'access' => $access, 'perm' => $perm, 'latencyMs' => $latencyMs];
+            }
+            if ($scriptStatus === 'TRASHED') {
+                return ['ok' => true, 'diagCode' => 'TRASHED', 'status' => 'TRASHED', 'access' => $access, 'perm' => $perm, 'latencyMs' => $latencyMs];
+            }
+            if ($scriptStatus === 'NOT_FOUND') {
+                return ['ok' => true, 'diagCode' => 'NOT_FOUND', 'status' => 'NOT_FOUND', 'access' => $access, 'perm' => $perm, 'latencyMs' => $latencyMs];
+            }
+            if ($scriptStatus === 'RESTRICTED' || $scriptStatus === 'RESTRICTED_OR_NO_ACCESS') {
+                return ['ok' => true, 'diagCode' => 'RESTRICTED', 'status' => 'RESTRICTED', 'access' => $access, 'perm' => $perm, 'latencyMs' => $latencyMs];
+            }
+            return ['ok' => false, 'diagCode' => 'UNKNOWN_STATUS', 'latencyMs' => $latencyMs];
+        }
+
+        if ($status === 401 || $status === 403) {
+            return ['ok' => false, 'diagCode' => 'SCRIPT_REQUIRES_GOOGLE_LOGIN', 'latencyMs' => $latencyMs];
+        }
+        return ['ok' => false, 'diagCode' => 'HTTP_ERROR_' . $status, 'latencyMs' => $latencyMs];
+    }
+
+    return ['ok' => false, 'diagCode' => 'TOO_MANY_REDIRECTS', 'latencyMs' => (int)round((microtime(true) * 1000) - $startMs)];
 }
 
 function externalizeBase64ImagesRecursive(&$node, int $minBytes = 12288): bool {
@@ -16879,6 +17096,350 @@ try {
             echo json_encode($articlePayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             exit;
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // VERIFICADOR AUTOMÁTICO DE PERMISOS GOOGLE DRIVE (Apps Script Web App)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'admin/drive-verifier') {
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized']) || empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode([
+                'ok' => false,
+                'error' => 'UNAUTHORIZED_COORDINATOR_ACCESS',
+                'message' => 'Acceso restringido exclusivamente a Coordinación docente.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($method === 'GET') {
+            $cfg = getDriveVerifierConfigServer($pdo);
+            echo json_encode([
+                'ok' => true,
+                'enabled' => $cfg['enabled'],
+                'scriptUrl' => $cfg['scriptUrl'],
+                'hasToken' => $cfg['hasToken'],
+                'tokenPreview' => $cfg['tokenPreview'],
+                'updatedAt' => $cfg['updatedAt'],
+                'updatedBy' => $cfg['updatedBy']
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($method === 'POST') {
+            $body = decodeJsonArray($rawInput);
+            $action = strtolower(trim((string)($body['action'] ?? 'save')));
+
+            if ($action === 'save') {
+                $existing = getDriveVerifierConfigServer($pdo);
+                $reqEnabled = !empty($body['enabled']);
+                $reqUrl = trim((string)($body['scriptUrl'] ?? ''));
+                $reqToken = trim((string)($body['token'] ?? ''));
+                $clearToken = !empty($body['clearToken']);
+                $finalToken = $clearToken ? '' : ($reqToken !== '' ? $reqToken : $existing['token']);
+
+                if ($reqUrl !== '' && !isValidAppsScriptExecUrlServer($reqUrl)) {
+                    http_response_code(400);
+                    echo json_encode([
+                        'ok' => false,
+                        'error' => 'INVALID_SCRIPT_URL',
+                        'message' => 'La URL debe ser una aplicación web válida de Google Apps Script (https://script.google.com/.../exec).'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (strlen($finalToken) > 256) {
+                    http_response_code(400);
+                    echo json_encode([
+                        'ok' => false,
+                        'error' => 'TOKEN_TOO_LONG',
+                        'message' => 'La clave secreta no puede superar los 256 caracteres.'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($reqEnabled && ($reqUrl === '' || $finalToken === '')) {
+                    http_response_code(400);
+                    echo json_encode([
+                        'ok' => false,
+                        'error' => 'MISSING_CREDENTIALS',
+                        'message' => 'Para activar el verificador debes indicar la URL /exec y una clave secreta.'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                beginImmediateTx($pdo);
+                saveDriveVerifierConfigServer($pdo, $reqEnabled, $reqUrl, $finalToken, (string)($auth['role'] ?? 'COORD'));
+                commitTx($pdo);
+
+                $saved = getDriveVerifierConfigServer($pdo);
+                echo json_encode([
+                    'ok' => true,
+                    'enabled' => $saved['enabled'],
+                    'scriptUrl' => $saved['scriptUrl'],
+                    'hasToken' => $saved['hasToken'],
+                    'tokenPreview' => $saved['tokenPreview'],
+                    'updatedAt' => $saved['updatedAt'],
+                    'updatedBy' => $saved['updatedBy']
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
+            if ($action === 'test') {
+                $existing = getDriveVerifierConfigServer($pdo);
+                $useUrl = trim((string)($body['scriptUrl'] ?? ''));
+                if ($useUrl === '') $useUrl = $existing['scriptUrl'];
+                $useToken = trim((string)($body['token'] ?? ''));
+                if ($useToken === '') $useToken = $existing['token'];
+                $testDocUrl = trim((string)($body['testDocUrl'] ?? ''));
+
+                if (!isValidAppsScriptExecUrlServer($useUrl)) {
+                    http_response_code(400);
+                    echo json_encode([
+                        'ok' => false,
+                        'diagCode' => 'INVALID_SCRIPT_URL',
+                        'message' => 'La URL del Apps Script no es válida. Debe empezar por https://script.google.com/ y terminar en /exec.'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($useToken === '') {
+                    http_response_code(400);
+                    echo json_encode([
+                        'ok' => false,
+                        'diagCode' => 'MISSING_TOKEN',
+                        'message' => 'Falta la clave secreta. Genera o escribe la clave antes de probar la conexión.'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $ext = extractGoogleDriveFileIdServer($testDocUrl);
+                if (!$ext['ok']) {
+                    $msg = ($ext['code'] === 'IS_FOLDER')
+                        ? 'Has pegado una carpeta (/folders/). Para la prueba pega el enlace de un documento individual (Docs, Sheets o Slides).'
+                        : 'El enlace de prueba no es una URL válida de Google Drive o Google Docs.';
+                    echo json_encode([
+                        'ok' => false,
+                        'diagCode' => $ext['code'],
+                        'message' => $msg
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $res = callAppsScriptDriveVerifierServer($useUrl, $useToken, $ext['fileId']);
+                $diag = (string)($res['diagCode'] ?? 'UNKNOWN');
+                $perm = (string)($res['perm'] ?? '');
+                $access = (string)($res['access'] ?? '');
+                $status = (string)($res['status'] ?? '');
+                $latencyMs = (int)($res['latencyMs'] ?? 0);
+
+                $diagMessages = [
+                    'OK_DOMAIN' => ($perm === 'EDIT')
+                        ? 'Conexión correcta. El documento es accesible en Fomento (permiso Editor; se recomienda Lector).'
+                        : (($perm === 'COMMENT')
+                            ? 'Conexión correcta. El documento es accesible en Fomento (permiso Comentador).'
+                            : 'Conexión perfecta. El documento está compartido con Fomento centros de enseñanza (Lector).'),
+                    'PUBLIC_TOO_OPEN' => 'Conexión correcta, pero el documento está abierto en modo público en Internet (en lugar de solo Fomento).',
+                    'RESTRICTED' => 'Conexión correcta con el script: el documento figura como Restringido (sin acceso para Fomento).',
+                    'TRASHED' => 'Conexión correcta con el script: el archivo está en la papelera de Google Drive.',
+                    'NOT_FOUND' => 'Conexión correcta con el script: no se encontró ningún documento con ese ID.',
+                    'UNAUTHORIZED_TOKEN' => 'Clave secreta rechazada por el Apps Script. Asegúrate de que coincide con SECRET_TOKEN y de haber implementado una nueva versión.',
+                    'SCRIPT_REQUIRES_GOOGLE_LOGIN' => 'El Apps Script pidió iniciar sesión en Google. Revisa la implementación: «Quién tiene acceso» debe ser «Cualquier usuario».',
+                    'NETWORK_TIMEOUT' => 'Tiempo de espera agotado al contactar con Google Apps Script (> 4 s). Inténtalo de nuevo.',
+                    'INVALID_ID' => 'El Apps Script rechazó el identificador del archivo.',
+                    'INVALID_JSON' => 'El Apps Script respondió con un formato inesperado (no JSON).'
+                ];
+                $msg = $diagMessages[$diag] ?? ('No se pudo completar la prueba automática (' . $diag . ').');
+
+                echo json_encode([
+                    'ok' => !empty($res['ok']),
+                    'diagCode' => $diag,
+                    'status' => $status,
+                    'access' => $access,
+                    'perm' => $perm,
+                    'latencyMs' => $latencyMs,
+                    'message' => $msg
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'INVALID_ACTION', 'message' => 'Acción no válida.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        http_response_code(405);
+        echo json_encode(['ok' => false, 'error' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'drive/check-access') {
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $auth = verifySession($pdo);
+        $isTeacherOrCoord = !empty($auth['isTeacher']) || !empty($auth['isCoordinator']);
+        $isStudent = !empty($auth['isStudent']) && !empty($auth['coId']);
+        if (!$isTeacherOrCoord && !$isStudent) {
+            http_response_code(401);
+            echo json_encode([
+                'ok' => false,
+                'error' => 'AUTH_REQUIRED',
+                'message' => 'Sesión activa requerida.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $body = decodeJsonArray($rawInput);
+        $rawUrl = trim((string)($body['url'] ?? ''));
+        $force = !empty($body['force']);
+
+        $cfg = getDriveVerifierConfigServer($pdo);
+        $ext = extractGoogleDriveFileIdServer($rawUrl);
+        if (!$ext['ok']) {
+            echo json_encode([
+                'ok' => true,
+                'verifierActive' => (bool)$cfg['enabled'],
+                'status' => ($ext['code'] === 'IS_FOLDER') ? 'IS_FOLDER' : 'INVALID_URL',
+                'access' => '',
+                'perm' => '',
+                'isEditableWarning' => false,
+                'allowSubmit' => false,
+                'cached' => false
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if (!$cfg['enabled']) {
+            echo json_encode([
+                'ok' => true,
+                'verifierActive' => false,
+                'status' => 'DISABLED',
+                'access' => '',
+                'perm' => '',
+                'isEditableWarning' => false,
+                'allowSubmit' => true,
+                'cached' => false
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $nowSec = time();
+        $cacheKey = 'drv_ok_' . sha1($ext['fileId']);
+
+        if (!$force) {
+            try {
+                $stmtC = $pdo->prepare("SELECT payload, updated_at FROM news_cache WHERE cache_key = :k");
+                $stmtC->execute([':k' => $cacheKey]);
+                $cRow = $stmtC->fetch();
+                $stmtC->closeCursor();
+                if ($cRow && ($nowSec - (int)$cRow['updated_at']) < 30) {
+                    $cachedData = decodeJsonArray($cRow['payload'] ?? '');
+                    if (!empty($cachedData['status']) && in_array($cachedData['status'], ['OK_DOMAIN', 'PUBLIC_TOO_OPEN'], true)) {
+                        $cachedPerm = (string)($cachedData['perm'] ?? '');
+                        $cachedStatus = (string)$cachedData['status'];
+                        echo json_encode([
+                            'ok' => true,
+                            'verifierActive' => true,
+                            'status' => $cachedStatus,
+                            'access' => (string)($cachedData['access'] ?? ''),
+                            'perm' => $cachedPerm,
+                            'isEditableWarning' => ($cachedStatus === 'OK_DOMAIN' && $cachedPerm === 'EDIT'),
+                            'allowSubmit' => true,
+                            'cached' => true
+                        ], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Continuar sin caché si fallase la lectura
+            }
+        }
+
+        // Rate-limit Zero-PII por sesión y rol (sin registrar IP del cliente)
+        $callerKey = $isTeacherOrCoord
+            ? ('T:' . (string)($auth['role'] ?? 'DOC'))
+            : ('S:' . (string)$auth['coId'] . ':' . (string)($auth['role'] ?? 'STU'));
+        $maxPerMinute = $isTeacherOrCoord ? 60 : 20;
+        $rlKey = 'drv_rl_' . md5($callerKey);
+        try {
+            $stmtRl = $pdo->prepare("SELECT payload, updated_at FROM news_cache WHERE cache_key = :k");
+            $stmtRl->execute([':k' => $rlKey]);
+            $rlRow = $stmtRl->fetch();
+            $stmtRl->closeCursor();
+            $rlCount = 0;
+            $rlWindowStart = $nowSec;
+            if ($rlRow && ($nowSec - (int)$rlRow['updated_at']) < 60) {
+                $rlData = decodeJsonArray($rlRow['payload'] ?? '');
+                $rlCount = (int)($rlData['c'] ?? 0);
+                $rlWindowStart = (int)$rlRow['updated_at'];
+            }
+            if ($rlCount >= $maxPerMinute) {
+                echo json_encode([
+                    'ok' => true,
+                    'verifierActive' => true,
+                    'status' => 'UNAVAILABLE',
+                    'access' => '',
+                    'perm' => '',
+                    'isEditableWarning' => false,
+                    'allowSubmit' => true,
+                    'cached' => false,
+                    'rateLimited' => true
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $pdo->prepare("INSERT OR REPLACE INTO news_cache (cache_key, payload, updated_at) VALUES (:k, :p, :u)")
+                ->execute([':k' => $rlKey, ':p' => json_encode(['c' => $rlCount + 1]), ':u' => $rlWindowStart]);
+        } catch (\Throwable $e) {
+            // Fail-open si fallara el contador
+        }
+
+        $res = callAppsScriptDriveVerifierServer($cfg['scriptUrl'], $cfg['token'], $ext['fileId']);
+        if (empty($res['ok'])) {
+            echo json_encode([
+                'ok' => true,
+                'verifierActive' => true,
+                'status' => 'UNAVAILABLE',
+                'access' => '',
+                'perm' => '',
+                'isEditableWarning' => false,
+                'allowSubmit' => true,
+                'cached' => false
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $st = (string)($res['status'] ?? 'UNAVAILABLE');
+        $perm = (string)($res['perm'] ?? '');
+        $access = (string)($res['access'] ?? '');
+        $allowSubmit = ($st === 'OK_DOMAIN' || $st === 'PUBLIC_TOO_OPEN');
+        $isEditableWarning = ($st === 'OK_DOMAIN' && $perm === 'EDIT');
+
+        if ($allowSubmit) {
+            try {
+                $pdo->prepare("INSERT OR REPLACE INTO news_cache (cache_key, payload, updated_at) VALUES (:k, :p, :u)")
+                    ->execute([
+                        ':k' => $cacheKey,
+                        ':p' => json_encode(['status' => $st, 'access' => $access, 'perm' => $perm], JSON_UNESCAPED_UNICODE),
+                        ':u' => $nowSec
+                    ]);
+            } catch (\Throwable $e) {
+                // Sin bloqueo si falla escritura de caché
+            }
+        }
+
+        echo json_encode([
+            'ok' => true,
+            'verifierActive' => true,
+            'status' => $st,
+            'access' => $access,
+            'perm' => $perm,
+            'isEditableWarning' => $isEditableWarning,
+            'allowSubmit' => $allowSubmit,
+            'cached' => false
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     // 404 para cualquier endpoint de API no reconocido

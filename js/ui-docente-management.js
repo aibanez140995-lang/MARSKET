@@ -3245,28 +3245,35 @@ Object.assign(ui, {
 
     renderAdminSettings() {
         const isCoord = state.user && state.user.role && state.user.role.startsWith('COORD');
-        const subTab = (isCoord && this.adminSettingsSubTab === 'announcement') ? 'announcement' : 'schedule';
+        const subTab = (isCoord && (this.adminSettingsSubTab === 'announcement' || this.adminSettingsSubTab === 'drive_verifier'))
+            ? this.adminSettingsSubTab
+            : 'schedule';
         const settingsSubNavHtml = isCoord ? `
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Fases y Plazos">
-            <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Fases y Plazos">
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 pb-1 sm:pb-0">
                 <button type="button" role="tab" aria-selected="${subTab === 'schedule'}"
                     onclick="ui.adminSettingsSubTab = 'schedule'; ui.render();"
-                    class="min-h-[44px] px-3 py-2 text-xs font-black uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-black uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
                     📅 Cronograma Maestro (24 Entregables)
                 </button>
                 <button type="button" role="tab" aria-selected="${subTab === 'announcement'}"
                     onclick="ui.adminSettingsSubTab = 'announcement'; ui.render();"
-                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
                     📢 Comunicado de Fase
                 </button>
+                <button type="button" role="tab" aria-selected="${subTab === 'drive_verifier'}"
+                    onclick="ui.adminSettingsSubTab = 'drive_verifier'; ui.render();"
+                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'drive_verifier' ? 'bg-mars-green text-black border-mars-green font-black' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    🔐 Verificador Drive
+                </button>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 pb-1 sm:pb-0">
                 <button type="button" onclick="ui.adminContractsSubTab = 'windows'; ui.selectCoordTab('contracts');"
-                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
+                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
                     🤝 Ventanas de Contratos ↗
                 </button>
                 <button type="button" onclick="ui.selectCoordTab('gamif_flags');"
-                    class="min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
+                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
                     🎛️ Módulos Activos ↗
                 </button>
             </div>
@@ -3274,6 +3281,9 @@ Object.assign(ui, {
 
         if (isCoord && subTab === 'announcement') {
             return `<div class="space-y-5">${settingsSubNavHtml}${this.renderAdminGamifAnnouncementSubTab()}</div>`;
+        }
+        if (isCoord && subTab === 'drive_verifier') {
+            return `<div class="space-y-5">${settingsSubNavHtml}${this.renderAdminDriveVerifierSubTab()}</div>`;
         }
 
         const dl = state.data.config.deadlines || {};
@@ -3434,6 +3444,332 @@ Object.assign(ui, {
             btn.classList.toggle('text-slate-300', !isActive);
             btn.classList.toggle('border-slate-700', !isActive);
         });
+    },
+
+    renderAdminDriveVerifierSubTab() {
+        const isCoord = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
+        if (!isCoord) return '';
+
+        if (!this._driveVerifierAdmin && !this._driveVerifierAdminLoading && typeof fetch === 'function') {
+            this.loadDriveVerifierConfig();
+        }
+
+        const cfg = this._driveVerifierAdmin || null;
+        const isLoading = Boolean(this._driveVerifierAdminLoading);
+        const isActive = Boolean(cfg && cfg.enabled);
+        const statusBadge = isLoading
+            ? `<span class="inline-flex items-center px-3 py-1.5 text-xs font-mono font-bold uppercase bg-slate-800 border border-slate-600 text-slate-200 rounded whitespace-nowrap">⏳ Consultando servidor...</span>`
+            : isActive
+                ? `<span class="inline-flex items-center px-3 py-1.5 text-xs font-mono font-bold uppercase bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded whitespace-nowrap">🟢 Activo</span>`
+                : `<span class="inline-flex items-center px-3 py-1.5 text-xs font-mono font-bold uppercase bg-slate-900 border border-slate-600 text-slate-300 rounded whitespace-nowrap">⚪ Desactivado</span>`;
+
+        const savedUrl = cfg?.scriptUrl ? String(cfg.scriptUrl) : '';
+        const hasToken = Boolean(cfg?.hasToken);
+        const tokenPreview = cfg?.tokenPreview ? String(cfg.tokenPreview) : '';
+        const updatedInfo = (cfg?.updatedAt && cfg.updatedAt > 0)
+            ? `Última actualización: ${this.escapeHTML(new Date(Number(cfg.updatedAt)).toLocaleString('es-ES'))}${cfg.updatedBy ? ' · ' + this.escapeHTML(String(cfg.updatedBy)) : ''}`
+            : 'Sin configurar todavía en el servidor.';
+
+        return `
+        <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan space-y-5">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3">
+                <div>
+                    <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">🔐 Verificador Automático de Permisos Google Drive</h3>
+                    <p class="text-xs text-slate-300 font-sans mt-1 leading-relaxed">
+                        Conecta tu servidor CDMON con un Google Apps Script privado de tu cuenta de Fomento para comprobar si cada documento entregado tiene acceso real de lectura.
+                        <strong>100 % Zero-PII</strong> (solo viaja el ID del documento) y <strong>sin bloquear nunca la clase</strong> si Google tarda o falla.
+                    </p>
+                </div>
+                <div class="shrink-0">${statusBadge}</div>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-700 p-4 rounded space-y-4">
+                <label class="mars-checkbox-label flex items-start gap-2.5 cursor-pointer p-2.5 bg-black/50 border border-slate-700 rounded min-h-[44px]">
+                    <input type="checkbox" id="drv-verif-enabled" class="mars-touch-input" ${isActive ? 'checked' : ''}>
+                    <span class="mars-checkbox-visual mt-0.5"></span>
+                    <span class="text-xs text-slate-200 font-sans">
+                        <strong>Activar verificación automática</strong> en entregas de alumnos y panel de evaluación docente.
+                    </span>
+                </label>
+
+                <div class="space-y-1.5">
+                    <label for="drv-verif-url" class="text-xs text-mars-cyan uppercase font-bold block">1. URL de la aplicación web (Google Apps Script /exec)</label>
+                    <input type="url" id="drv-verif-url" value="${this.escapeAttr(savedUrl)}" placeholder="https://script.google.com/macros/s/.../exec"
+                        class="min-h-[44px] w-full bg-black border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan rounded">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="drv-verif-token" class="text-xs text-mars-yellow uppercase font-bold block">2. Clave secreta compartida (SECRET_TOKEN)</label>
+                    <input type="password" id="drv-verif-token" autocomplete="new-password" placeholder="${hasToken ? 'Dejar vacío para conservar la clave actual' : 'Genera o pega tu clave secreta privada'}"
+                        class="min-h-[44px] w-full bg-black border border-slate-700 p-2.5 text-base sm:text-xs text-mars-yellow font-mono outline-none focus:border-mars-yellow rounded">
+                    <p class="text-[11px] text-slate-400 font-sans">
+                        ${hasToken
+                            ? `Clave guardada en el servidor (cifrada): <span class="font-mono text-emerald-300">${this.escapeHTML(tokenPreview)}</span>. Deja el campo vacío si no quieres cambiarla.`
+                            : 'Aún no hay ninguna clave guardada en el servidor. Se cifra en SQLite y nunca se sube a GitHub.'}
+                    </p>
+                </div>
+
+                <div id="drv-verif-generated-box" class="hidden p-3 bg-emerald-950/40 border border-emerald-500/60 rounded text-xs font-sans text-emerald-200 space-y-1">
+                    <p class="font-bold">✅ Nueva clave generada (cópiala en tu Apps Script y pulsa «Guardar configuración»):</p>
+                    <p id="drv-verif-generated-value" class="font-mono text-white break-words bg-black/60 p-2 rounded border border-emerald-500/40"></p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button type="button" onclick="ui.generateDriveVerifierSecretToken()"
+                        class="min-h-[44px] px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold uppercase rounded transition-colors">
+                        🎲 Generar clave segura
+                    </button>
+                    <button type="button" onclick="ui.copyDriveVerifierAppsScriptTemplate()"
+                        class="min-h-[44px] px-3 py-2 bg-cyan-950/60 hover:bg-cyan-900/70 border border-mars-cyan/60 text-mars-cyan text-xs font-bold uppercase rounded transition-colors">
+                        📋 Copiar código Apps Script
+                    </button>
+                    <button type="button" onclick="ui.saveDriveVerifierConfig()"
+                        class="min-h-[44px] px-4 py-2 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">
+                        💾 Guardar configuración
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-400 font-mono">${updatedInfo}</p>
+            </div>
+
+            <div class="bg-black/40 border border-mars-cyan/40 p-4 rounded space-y-3">
+                <h4 class="text-xs font-orbitron font-bold uppercase text-mars-cyan tracking-wider">🧪 Banco de Prueba en Vivo</h4>
+                <p class="text-xs text-slate-300 font-sans">Pega el enlace de un Google Doc individual (Docs, Sheets o Slides) para comprobar que el servidor CDMON se comunica correctamente con tu script.</p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="url" id="drv-verif-test-doc" placeholder="https://docs.google.com/document/d/..."
+                        class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan rounded">
+                    <button type="button" onclick="ui.testDriveVerifierConnection()"
+                        class="min-h-[44px] shrink-0 px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors whitespace-nowrap">
+                        🧪 Probar conexión ahora
+                    </button>
+                </div>
+                <div id="drv-verif-test-result" class="text-xs font-sans"></div>
+            </div>
+
+            <details class="bg-slate-900/70 border border-slate-700 rounded p-3 text-xs font-sans text-slate-300">
+                <summary class="cursor-pointer font-bold text-slate-100 min-h-[44px] flex items-center">
+                    📘 Guía rápida: cómo actualizar la clave en tu Google Apps Script (3 pasos)
+                </summary>
+                <ol class="list-decimal list-inside space-y-1.5 mt-2 pl-1 text-slate-300 leading-relaxed">
+                    <li>Pulsa <strong>«🎲 Generar clave segura»</strong> y después <strong>«📋 Copiar código Apps Script»</strong>.</li>
+                    <li>En <strong>script.google.com</strong>, reemplaza todo el código por el que acabas de copiar, guarda y pulsa <strong>Implementar → Gestionar implementaciones → Editar (✏️) → Nueva versión → Implementar</strong>.</li>
+                    <li>Vuelve aquí, pega la URL <code>/exec</code> (si cambió), marca <strong>Activar</strong>, pulsa <strong>«💾 Guardar configuración»</strong> y valida con el <strong>Banco de Prueba en Vivo</strong>.</li>
+                </ol>
+            </details>
+        </div>`;
+    },
+
+    async loadDriveVerifierConfig() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        this._driveVerifierAdminLoading = true;
+        const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        try {
+            const res = await fetch('/api/admin/drive-verifier', {
+                method: 'GET',
+                headers: {
+                    'Cache-Control': 'no-cache',
+                    ...(token ? { 'X-Marsket-Auth': token } : {})
+                },
+                cache: 'no-store'
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data && data.ok) {
+                this._driveVerifierAdmin = data;
+            } else {
+                this._driveVerifierAdmin = { enabled: false, scriptUrl: '', hasToken: false, tokenPreview: '', updatedAt: 0, updatedBy: '' };
+                if (data?.message && typeof this.notify === 'function') this.notify(data.message, 'warning');
+            }
+        } catch (err) {
+            this._driveVerifierAdmin = { enabled: false, scriptUrl: '', hasToken: false, tokenPreview: '', updatedAt: 0, updatedBy: '' };
+        } finally {
+            this._driveVerifierAdminLoading = false;
+            if (this.adminSettingsSubTab === 'drive_verifier' && typeof this.render === 'function') {
+                this.render();
+            }
+        }
+    },
+
+    generateDriveVerifierSecretToken() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+        let body = '';
+        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+            const bytes = new Uint8Array(28);
+            crypto.getRandomValues(bytes);
+            for (let i = 0; i < bytes.length; i++) body += alphabet[bytes[i] % alphabet.length];
+        } else {
+            for (let i = 0; i < 28; i++) body += alphabet[Math.floor(Math.random() * alphabet.length)];
+        }
+        const generated = `MKT_drv_${body}`;
+        const tokEl = document.getElementById('drv-verif-token');
+        if (tokEl) tokEl.value = generated;
+        const box = document.getElementById('drv-verif-generated-box');
+        const valEl = document.getElementById('drv-verif-generated-value');
+        if (valEl) valEl.textContent = generated;
+        if (box && box.classList) box.classList.remove('hidden');
+        this.notify('Nueva clave generada. Copia el código Apps Script y guarda la configuración.', 'success');
+        return generated;
+    },
+
+    async copyDriveVerifierAppsScriptTemplate() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const tokEl = document.getElementById('drv-verif-token');
+        const tok = tokEl ? String(tokEl.value || '').trim() : '';
+        if (!tok) {
+            this.notify('Genera o escribe primero la clave secreta para incluirla en el código.', 'warning');
+            if (tokEl && typeof tokEl.focus === 'function') tokEl.focus();
+            return;
+        }
+        const scriptCode = [
+            `const SECRET_TOKEN = ${JSON.stringify(tok)};`,
+            '',
+            'function doGet(e) {',
+            '  const token = (e && e.parameter && e.parameter.token) ? String(e.parameter.token) : \'\';',
+            '  const fileId = (e && e.parameter && e.parameter.id) ? String(e.parameter.id).trim() : \'\';',
+            '',
+            '  if (token !== SECRET_TOKEN) {',
+            '    return jsonOut({ ok: false, status: \'UNAUTHORIZED\' });',
+            '  }',
+            '  if (!/^[a-zA-Z0-9_-]{10,80}$/.test(fileId)) {',
+            '    return jsonOut({ ok: false, status: \'INVALID_ID\' });',
+            '  }',
+            '',
+            '  try {',
+            '    const file = DriveApp.getFileById(fileId);',
+            '    if (file.isTrashed()) {',
+            '      return jsonOut({ ok: true, status: \'TRASHED\' });',
+            '    }',
+            '    const access = String(file.getSharingAccess());',
+            '    const perm = String(file.getSharingPermission());',
+            '',
+            '    let status = \'RESTRICTED\';',
+            '    if (access === \'DOMAIN_WITH_LINK\' || access === \'DOMAIN\') {',
+            '      status = (perm === \'VIEW\' || perm === \'COMMENT\' || perm === \'EDIT\') ? \'OK_DOMAIN\' : \'RESTRICTED\';',
+            '    } else if (access === \'ANYONE_WITH_LINK\' || access === \'ANYONE\') {',
+            '      status = \'PUBLIC_TOO_OPEN\';',
+            '    }',
+            '',
+            '    return jsonOut({ ok: true, status: status, access: access, perm: perm });',
+            '  } catch (err) {',
+            '    const msg = String(err && err.message ? err.message : err);',
+            '    const notFound = /No item with the given ID|not found/i.test(msg);',
+            '    return jsonOut({',
+            '      ok: true,',
+            '      status: notFound ? \'NOT_FOUND\' : \'RESTRICTED_OR_NO_ACCESS\'',
+            '    });',
+            '  }',
+            '}',
+            '',
+            'function jsonOut(obj) {',
+            '  return ContentService',
+            '    .createTextOutput(JSON.stringify(obj))',
+            '    .setMimeType(ContentService.MimeType.JSON);',
+            '}'
+        ].join('\n');
+
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(scriptCode);
+                this.notify('Código Apps Script copiado al portapapeles con tu clave secreta.', 'success');
+            } else {
+                this.notify('Tu navegador bloqueó el portapapeles automático. Copia la clave manualmente.', 'warning');
+            }
+        } catch (err) {
+            this.notify('No se pudo copiar automáticamente al portapapeles.', 'warning');
+        }
+        return scriptCode;
+    },
+
+    async saveDriveVerifierConfig() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const enabledEl = document.getElementById('drv-verif-enabled');
+        const urlEl = document.getElementById('drv-verif-url');
+        const tokEl = document.getElementById('drv-verif-token');
+        const enabled = Boolean(enabledEl && enabledEl.checked);
+        const scriptUrl = urlEl ? String(urlEl.value || '').trim() : '';
+        const newToken = tokEl ? String(tokEl.value || '').trim() : '';
+        const authToken = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+
+        try {
+            const res = await fetch('/api/admin/drive-verifier', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(authToken ? { 'X-Marsket-Auth': authToken } : {})
+                },
+                body: JSON.stringify({ action: 'save', enabled, scriptUrl, token: newToken })
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || !data.ok) {
+                this.notify(data?.message || 'No se pudo guardar la configuración del verificador Drive.', 'error');
+                return null;
+            }
+            this._driveVerifierAdmin = data;
+            if (tokEl) tokEl.value = '';
+            this.notify(data.enabled ? 'Verificador Drive guardado y ACTIVADO.' : 'Configuración guardada (verificador desactivado).', 'success');
+            if (this.adminSettingsSubTab === 'drive_verifier' && typeof this.render === 'function') {
+                this.render();
+            }
+            return data;
+        } catch (err) {
+            this.notify('Error de conexión al guardar la configuración.', 'error');
+            return null;
+        }
+    },
+
+    async testDriveVerifierConnection() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const urlEl = document.getElementById('drv-verif-url');
+        const tokEl = document.getElementById('drv-verif-token');
+        const docEl = document.getElementById('drv-verif-test-doc');
+        const outEl = document.getElementById('drv-verif-test-result');
+        const scriptUrl = urlEl ? String(urlEl.value || '').trim() : '';
+        const token = tokEl ? String(tokEl.value || '').trim() : '';
+        const testDocUrl = docEl ? String(docEl.value || '').trim() : '';
+        const authToken = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+
+        if (!testDocUrl) {
+            this.notify('Pega primero el enlace de un documento de prueba.', 'warning');
+            if (docEl && typeof docEl.focus === 'function') docEl.focus();
+            return null;
+        }
+        if (outEl) {
+            outEl.innerHTML = `<div class="p-3 bg-slate-900 border border-slate-600 rounded text-slate-200">⏳ Comprobando conexión con Google Apps Script...</div>`;
+        }
+
+        try {
+            const res = await fetch('/api/admin/drive-verifier', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(authToken ? { 'X-Marsket-Auth': authToken } : {})
+                },
+                body: JSON.stringify({ action: 'test', scriptUrl, token, testDocUrl })
+            });
+            const data = await res.json().catch(() => null);
+            const diag = String(data?.diagCode || 'ERROR');
+            const msg = String(data?.message || 'No se pudo completar la prueba.');
+            const lat = Number(data?.latencyMs || 0);
+            const isGreen = Boolean(data?.ok && data?.status === 'OK_DOMAIN' && data?.perm !== 'EDIT');
+            const isAmber = Boolean(data?.ok && (data?.status === 'PUBLIC_TOO_OPEN' || (data?.status === 'OK_DOMAIN' && data?.perm === 'EDIT')));
+            const boxCls = isGreen
+                ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
+                : isAmber
+                    ? 'bg-amber-950/60 border-amber-500/60 text-amber-200'
+                    : 'bg-red-950/60 border-red-500/60 text-red-200';
+            const icon = isGreen ? '🟢' : (isAmber ? '🟡' : '🔴');
+            const metaLine = (data?.access || data?.perm || lat > 0)
+                ? `<p class="text-[11px] font-mono opacity-80 mt-1">${this.escapeHTML([diag, data?.access, data?.perm, lat > 0 ? `${lat} ms` : ''].filter(Boolean).join(' · '))}</p>`
+                : '';
+            if (outEl) {
+                outEl.innerHTML = `<div class="p-3 border rounded ${boxCls}"><strong>${icon} ${this.escapeHTML(msg)}</strong>${metaLine}</div>`;
+            }
+            return data;
+        } catch (err) {
+            if (outEl) {
+                outEl.innerHTML = `<div class="p-3 border rounded bg-red-950/60 border-red-500/60 text-red-200"><strong>🔴 Error de red al contactar con el servidor CDMON.</strong></div>`;
+            }
+            return null;
+        }
     },
 
     renderAdminInbox() {

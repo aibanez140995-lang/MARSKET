@@ -512,6 +512,8 @@ const ui = {
         if (!inputEl || typeof document === 'undefined') return false;
         const val = String(inputEl.value || '').trim();
         const container = inputEl.closest('div')?.parentElement || inputEl.parentElement;
+        const existingPermFb = container ? container.querySelector('[data-drive-perm-feedback="1"]') : null;
+        if (existingPermFb) existingPermFb.remove();
         const existingWarn = container ? container.querySelector('[data-drive-live-warn="1"]') : null;
         const tplCheck = (val && val.includes('google.com') && typeof this.isTemplateDriveUrl === 'function')
             ? this.isTemplateDriveUrl(val)
@@ -552,7 +554,8 @@ const ui = {
     },
 
     renderDriveTestBtnHtml(inputId, permCheckId = null) {
-        const btn = `<button type="button" onclick="ui.testDriveInputUrl('${this.escapeJsArg(inputId)}')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold uppercase rounded shrink-0">🔗 Probar enlace ↗</button>`;
+        const safeArg = this.escapeJsArg(inputId);
+        const btn = `<div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0"><button type="button" onclick="ui.checkDriveInputPermissionsBtn('${safeArg}', this)" class="min-h-[44px] px-3 py-2 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded shrink-0 transition-colors" title="Comprobar si se puede abrir con cuenta de Fomento">🛡️ Comprobar</button><button type="button" onclick="ui.testDriveInputUrl('${safeArg}')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold uppercase rounded shrink-0 transition-colors">🔗 Probar enlace ↗</button></div>`;
         if (!permCheckId) return btn;
         return {
             btn,
@@ -563,6 +566,266 @@ const ui = {
                 <span class="text-xs text-slate-200 font-sans">Confirmo que en Google Drive he marcado <strong>«Fomento centros de enseñanza (Lector)»</strong> para que el equipo y el profesor puedan abrirlo.</span>
             </label>`
         };
+    },
+
+    describeDriveAccessStatus(res) {
+        const status = String(res?.status || 'UNAVAILABLE').toUpperCase();
+        const perm = String(res?.perm || '').toUpperCase();
+        if (status === 'OK_DOMAIN') {
+            if (perm === 'EDIT') {
+                return {
+                    tone: 'amber',
+                    icon: '🟡',
+                    badgeText: 'Fomento · Editor',
+                    detailText: 'Se puede abrir en Fomento, pero está como Editor. Consejo: cámbialo a «Lector» para evitar borrados accidentales.'
+                };
+            }
+            return {
+                tone: 'green',
+                icon: '🟢',
+                badgeText: perm === 'COMMENT' ? 'Fomento · Comentador' : 'Fomento · Lector',
+                detailText: 'Permiso verificado: el equipo y el profesorado pueden abrirlo.'
+            };
+        }
+        if (status === 'PUBLIC_TOO_OPEN') {
+            return {
+                tone: 'amber',
+                icon: '🟡',
+                badgeText: 'Abierto con enlace',
+                detailText: 'Se puede abrir, aunque está abierto fuera de Fomento. Se recomienda «Fomento centros de enseñanza (Lector)».'
+            };
+        }
+        if (status === 'RESTRICTED') {
+            return {
+                tone: 'red',
+                icon: '🔴',
+                badgeText: 'Restringido (cerrado)',
+                detailText: 'El documento está cerrado. En Google Drive pulsa Compartir ➔ Acceso general ➔ «Fomento centros de enseñanza (Lector)» y vuelve a intentarlo.'
+            };
+        }
+        if (status === 'TRASHED') {
+            return {
+                tone: 'red',
+                icon: '🔴',
+                badgeText: 'En la papelera',
+                detailText: 'Este archivo está en la papelera de Google Drive. Restáuralo o pega el enlace correcto.'
+            };
+        }
+        if (status === 'NOT_FOUND') {
+            return {
+                tone: 'red',
+                icon: '🔴',
+                badgeText: 'No encontrado',
+                detailText: 'Google Drive indica que este documento no existe. Revisa que hayas copiado el enlace completo.'
+            };
+        }
+        if (status === 'IS_FOLDER') {
+            return {
+                tone: 'red',
+                icon: '🔴',
+                badgeText: 'Es una carpeta',
+                detailText: 'Has pegado una carpeta (/folders/). Pega el enlace de un documento individual (Docs, Sheets o Slides).'
+            };
+        }
+        if (status === 'INVALID_URL') {
+            return {
+                tone: 'red',
+                icon: '🔴',
+                badgeText: 'Enlace no válido',
+                detailText: 'Pega un enlace válido de un documento de Google Drive o Google Docs.'
+            };
+        }
+        if (status === 'DISABLED') {
+            return {
+                tone: 'slate',
+                icon: '⚪',
+                badgeText: 'Comprobación manual',
+                detailText: 'La verificación automática no está activa ahora; usa «Probar enlace» y confirma que marcaste Fomento (Lector).'
+            };
+        }
+        return {
+            tone: 'slate',
+            icon: '⚪',
+            badgeText: 'Sin respuesta de Google',
+            detailText: 'Google Drive tardó en responder; puedes enviar igualmente si ya marcaste «Fomento centros de enseñanza (Lector)».'
+        };
+    },
+
+    renderInlineDriveCheckFeedback(inputEl, info) {
+        if (!inputEl || typeof document === 'undefined' || !info) return;
+        const container = inputEl.closest('div')?.parentElement || inputEl.parentElement;
+        if (!container || typeof container.querySelector !== 'function') return;
+        const prev = container.querySelector('[data-drive-perm-feedback="1"]');
+        if (prev && typeof prev.remove === 'function') prev.remove();
+
+        const toneCls = info.tone === 'green'
+            ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
+            : (info.tone === 'amber'
+                ? 'bg-amber-950/60 border-amber-500/60 text-amber-200'
+                : (info.tone === 'red'
+                    ? 'bg-red-950/60 border-mars-magenta/60 text-red-200'
+                    : 'bg-slate-900 border-slate-700 text-slate-300'));
+        const box = document.createElement('div');
+        if (typeof box.setAttribute === 'function') box.setAttribute('data-drive-perm-feedback', '1');
+        box.className = `text-xs border px-2.5 py-2 rounded mt-1.5 font-sans leading-snug ${toneCls}`;
+        const strong = document.createElement('strong');
+        strong.textContent = `${info.icon} ${info.badgeText}: `;
+        box.appendChild(strong);
+        if (typeof document.createTextNode === 'function') {
+            box.appendChild(document.createTextNode(info.detailText));
+        } else {
+            box.textContent = `${info.icon} ${info.badgeText}: ${info.detailText}`;
+        }
+        const anchorDiv = inputEl.closest('div') || inputEl;
+        if (typeof anchorDiv.insertAdjacentElement === 'function') {
+            anchorDiv.insertAdjacentElement('afterend', box);
+        } else if (typeof container.appendChild === 'function') {
+            container.appendChild(box);
+        }
+    },
+
+    async checkDriveAccessRemote(rawUrl, opts = {}) {
+        const clean = this.cleanInput ? this.cleanInput(rawUrl) : String(rawUrl || '').trim();
+        if (!clean) {
+            return { ok: true, verifierActive: false, status: 'EMPTY', access: '', perm: '', isEditableWarning: false, allowSubmit: false };
+        }
+        if (typeof fetch !== 'function') {
+            return { ok: true, verifierActive: false, status: 'DISABLED', access: '', perm: '', isEditableWarning: false, allowSubmit: true };
+        }
+        if (!this._driveAccessClientCache) this._driveAccessClientCache = new Map();
+        if (!this._lastRestrictedUrls) this._lastRestrictedUrls = new Set();
+
+        const force = Boolean(opts.force || this._lastRestrictedUrls.has(clean));
+        if (!force) {
+            const cached = this._driveAccessClientCache.get(clean);
+            if (cached && (Date.now() - cached.ts) < 20000) {
+                return { ...cached.data, cached: true };
+            }
+        }
+
+        const authToken = (typeof state !== 'undefined' && state.user?.authToken)
+            || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '')
+            || '';
+        let timerId = null;
+        const controller = (typeof AbortController === 'function') ? new AbortController() : null;
+        if (controller) {
+            timerId = setTimeout(() => { try { controller.abort(); } catch (_) {} }, 4500);
+        }
+        try {
+            const res = await fetch('/api/drive/check-access', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(authToken ? { 'X-Marsket-Auth': authToken } : {})
+                },
+                body: JSON.stringify({ url: clean, force }),
+                ...(controller ? { signal: controller.signal } : {})
+            });
+            if (!res || !res.ok) {
+                return { ok: true, verifierActive: true, status: 'UNAVAILABLE', access: '', perm: '', isEditableWarning: false, allowSubmit: true };
+            }
+            const data = await res.json().catch(() => null);
+            if (!data || typeof data !== 'object' || !data.status) {
+                return { ok: true, verifierActive: true, status: 'UNAVAILABLE', access: '', perm: '', isEditableWarning: false, allowSubmit: true };
+            }
+            const normalized = {
+                ok: true,
+                verifierActive: Boolean(data.verifierActive),
+                status: String(data.status).toUpperCase(),
+                access: String(data.access || '').toUpperCase(),
+                perm: String(data.perm || '').toUpperCase(),
+                isEditableWarning: Boolean(data.isEditableWarning),
+                allowSubmit: data.allowSubmit !== false,
+                cached: Boolean(data.cached)
+            };
+            if (!normalized.allowSubmit) {
+                this._lastRestrictedUrls.add(clean);
+                this._driveAccessClientCache.delete(clean);
+            } else {
+                this._lastRestrictedUrls.delete(clean);
+                if (normalized.status === 'OK_DOMAIN' || normalized.status === 'PUBLIC_TOO_OPEN') {
+                    this._driveAccessClientCache.set(clean, { ts: Date.now(), data: normalized });
+                }
+            }
+            return normalized;
+        } catch (_) {
+            return { ok: true, verifierActive: true, status: 'UNAVAILABLE', access: '', perm: '', isEditableWarning: false, allowSubmit: true };
+        } finally {
+            if (timerId !== null) clearTimeout(timerId);
+        }
+    },
+
+    async checkDriveInputPermissionsBtn(inputId, btnEl = null) {
+        const el = document.getElementById(inputId);
+        const check = this.validateStudentDriveUrl(el ? el.value : '', el, { required: true, label: 'este documento' });
+        if (!check.valid) return null;
+        const prevTxt = btnEl ? btnEl.textContent : '';
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = '⏳...';
+        }
+        try {
+            const res = await this.checkDriveAccessRemote(check.url, { force: true });
+            const info = this.describeDriveAccessStatus(res);
+            this.renderInlineDriveCheckFeedback(el, info);
+            const notifyType = info.tone === 'green' ? 'success' : (info.tone === 'amber' ? 'warning' : (info.tone === 'red' ? 'error' : 'info'));
+            this.notify(`${info.icon} ${info.badgeText}: ${info.detailText}`, notifyType);
+            return res;
+        } finally {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.textContent = prevTxt || '🛡️ Comprobar';
+            }
+        }
+    },
+
+    runWithDriveAccessGate(rawUrl, inputEl, opts = {}, onAllowed) {
+        const clean = this.cleanInput ? this.cleanInput(rawUrl) : String(rawUrl || '').trim();
+        if (!clean || typeof fetch !== 'function') {
+            return typeof onAllowed === 'function'
+                ? onAllowed({ ok: true, verifierActive: false, status: 'SKIPPED', allowSubmit: true })
+                : undefined;
+        }
+        if (!this._driveGateInFlight) this._driveGateInFlight = new Set();
+        const gateKey = String(opts.gateKey || clean);
+        if (this._driveGateInFlight.has(gateKey)) return null;
+
+        const submitBtn = opts.submitBtnEl || (opts.submitBtnId ? document.getElementById(opts.submitBtnId) : null);
+        const prevBtnText = submitBtn ? submitBtn.textContent : '';
+        const prevBtnDisabled = submitBtn ? Boolean(submitBtn.disabled) : false;
+
+        this._driveGateInFlight.add(gateKey);
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Comprobando Drive...';
+        }
+
+        return (async () => {
+            let checkRes = null;
+            try {
+                checkRes = await this.checkDriveAccessRemote(clean, { force: Boolean(opts.force) });
+            } finally {
+                this._driveGateInFlight.delete(gateKey);
+                if (submitBtn) {
+                    submitBtn.disabled = prevBtnDisabled;
+                    submitBtn.textContent = prevBtnText;
+                }
+            }
+            const info = this.describeDriveAccessStatus(checkRes);
+            if (checkRes && checkRes.allowSubmit === false) {
+                if (inputEl && this.highlightInvalidField) this.highlightInvalidField('', inputEl);
+                this.renderInlineDriveCheckFeedback(inputEl, info);
+                this.notify(`${info.icon} ${info.badgeText}: ${info.detailText}`, 'error');
+                return null;
+            }
+            if (checkRes && (checkRes.isEditableWarning || checkRes.status === 'PUBLIC_TOO_OPEN')) {
+                this.renderInlineDriveCheckFeedback(inputEl, info);
+                this.notify(`${info.icon} ${info.detailText}`, 'warning');
+            } else if (checkRes && checkRes.status === 'UNAVAILABLE' && opts.silentUnavailable !== true) {
+                this.notify(`${info.icon} ${info.detailText}`, 'info');
+            }
+            return typeof onAllowed === 'function' ? await onAllowed(checkRes) : checkRes;
+        })();
     },
 
     requireDrivePermCheck(permCheckId) {
@@ -6571,9 +6834,11 @@ const ui = {
         const elDrive = document.getElementById('ceo-return-drive-url');
         const check = this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: false, label: 'observaciones' });
         if (!check.valid) return;
-        if (this.acquireActionLock && !this.acquireActionLock('ceo-return-' + docKey, 1500)) return;
-        this.closeModal();
-        state.returnDeliverableByCEO(docKey, reasonId, check.url);
+        return this.runWithDriveAccessGate(check.url, elDrive, { label: 'las observaciones' }, () => {
+            if (this.acquireActionLock && !this.acquireActionLock('ceo-return-' + docKey, 1500)) return;
+            this.closeModal();
+            state.returnDeliverableByCEO(docKey, reasonId, check.url);
+        });
     },
 
     modalTeacherReturnDeliverable(coId, docKey) {
@@ -6691,7 +6956,7 @@ const ui = {
             return;
         }
 
-        state.submitDeliverable(docType, { driveUrl });
+        return this.runWithDriveAccessGate(driveUrl, inputEl, { label: 'este entregable', submitBtnEl: btnEl }, () => state.submitDeliverable(docType, { driveUrl }));
     },
 
     handleDeliverableLinkSubmit(docType) {

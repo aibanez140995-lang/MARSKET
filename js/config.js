@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.65) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.66) ---
 
-const APP_VERSION = "2.1.65";
+const APP_VERSION = "2.1.66";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.65
+// Changelog Oficial de Producción v2.1.66
 const APP_CHANGELOG = [
+    {
+      version: "2.1.66",
+      date: "2026-12-24",
+      title: "Comprobación automática de permisos de Google Drive al entregar y al corregir",
+      highlights: [
+        { type: "ENTREGAS DE ALUMNOS", text: "Cuando la verificación está activa, la plataforma comprueba en segundos si el enlace entregado se puede abrir en Fomento. Si está cerrado o en la papelera, avisa con los pasos exactos para corregirlo antes de enviar. Si está como Editor, deja enviar pero recomienda pasarlo a Lector. Si Google tarda en responder, nunca bloquea la entrega." },
+        { type: "BOTÓN COMPROBAR", text: "Junto a «Probar enlace» aparece ahora el botón «Comprobar» para revisar los permisos del documento antes de pulsar enviar en entregables, solicitudes, actas, campañas, notas de prensa, vídeos y fichas de IA." },
+        { type: "VISOR Y EVALUACIÓN DOCENTE", text: "En el visor de corrección aparece una pastilla automática con el estado real del acceso (Lector, Editor, Restringido o Papelera) y botón para volver a comprobar. En Evaluación también se añade un botón bajo demanda para revisar permisos antes de abrir el trabajo." },
+        { type: "AJUSTES DE COORDINACIÓN", text: "Nueva subpestaña «Verificador Drive» exclusiva para Coordinación con interruptor de activación, generador de clave segura, copia directa del script de Fomento y prueba de conexión en vivo, todo privado y sin guardar datos personales del alumnado." }
+      ]
+    },
     {
       version: "2.1.65",
       date: "2026-12-24",

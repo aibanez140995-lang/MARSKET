@@ -2726,6 +2726,12 @@ Object.assign(ui, {
                 if (this.highlightInvalidField) this.highlightInvalidField('', inputEl);
                 return this.notify("El docente devolvió este trabajo por enlace o plantilla incorrecta. Pega un enlace corregido diferente antes de reenviar.", "error");
             }
+            return this.runWithDriveAccessGate(
+                url,
+                inputEl,
+                { label: 'el entregable subsanado', submitBtnId: 'btn-ceo-resubmit-doc' },
+                () => this.confirmCeoResubmitDeliverable(docKey, skipReadCheck, url)
+            );
         }
         const co = state.data.companies?.[state.user?.coId];
         const docObj = co?.deliverables?.[docKey];
@@ -3070,6 +3076,7 @@ Object.assign(ui, {
         if (!state.user.admin && docKey === 'hoja_taller_fyq' && ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(curDocStUpper) && !curDocCheck?.returnByTeacher) {
             return this.notify("La Hoja de Taller ya está entregada al profesorado y no puede modificarse salvo subsanación docente.", "warning");
         }
+        return this.runWithDriveAccessGate(url, inputEl, { label: def.shortName || def.name || 'este entregable', submitBtnId: 'btn-submit-role-deliverable' }, async () => {
         const submitBtn = document.getElementById('btn-submit-role-deliverable');
         if (submitBtn && submitBtn.disabled) return;
         const prevSubmitText = submitBtn ? submitBtn.innerText : '';
@@ -3278,6 +3285,7 @@ Object.assign(ui, {
                 submitBtn.innerText = prevSubmitText || 'Enviar';
             }
         }
+        });
     },
 
     async approveSpecialItemByCEO(reqId, skipReadCheck = false) {
@@ -3531,8 +3539,6 @@ Object.assign(ui, {
         if (co.launchLicense && ['APROBADA', 'APROBADO', 'APROBADA_DOCENTE'].includes(String(co.launchLicense.status || '').toUpperCase())) {
             return this.notify("La Licencia de Lanzamiento AESA ya está aprobada y no requiere volver a abonarse.", "info");
         }
-        if (this.acquireActionLock && !this.acquireActionLock('submit-aesa-' + coId, 2000)) return;
-
         if (!this.isLaunchLicenseUnlocked(co)) {
             const hasPrelim = typeof state.hasPreliminaryDelivered === 'function' ? state.hasPreliminaryDelivered(co) : Boolean(co.deliverables?.preliminaryReport?.status === 'DELIVERED_TO_TEACHER');
             const msg = !hasPrelim
@@ -3554,18 +3560,21 @@ Object.assign(ui, {
             return this.notify(`Saldo libre insuficiente (${freeBalAesa.toFixed(2)} €v libres): se requieren ${feeToPay} €v de tesorería para la ${isResubmission ? 'tasa de subsanación' : 'tasa administrativa'} de la licencia AESA.`, "error");
         }
 
-        const res = await state.executeAction('REQUEST_LAUNCH_LICENSE', {
-            coId,
-            driveUrl
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la Solicitud AESA' }, async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('submit-aesa-' + coId, 2000)) return;
+            const res = await state.executeAction('REQUEST_LAUNCH_LICENSE', {
+                coId,
+                driveUrl
+            });
+            if (res && res.ok) {
+                this.closeModal();
+                this.notify(isResubmission ? `✅ Subsanación de Licencia AESA reenviada al claustro (-${feeToPay} €v).` : `✅ Licencia AESA tramitada exitosamente. Tasa de ${feeToPay} €v abonada y remitida al claustro para su validación.`, "success");
+                this.updateHUD();
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo tramitar la Licencia AESA en el servidor.'}`, "error");
+            }
         });
-        if (res && res.ok) {
-            this.closeModal();
-            this.notify(isResubmission ? `✅ Subsanación de Licencia AESA reenviada al claustro (-${feeToPay} €v).` : `✅ Licencia AESA tramitada exitosamente. Tasa de ${feeToPay} €v abonada y remitida al claustro para su validación.`, "success");
-            this.updateHUD();
-            this.render();
-        } else {
-            this.notify(`❌ ${res?.error || 'No se pudo tramitar la Licencia AESA en el servidor.'}`, "error");
-        }
     },
 
     modalPublishPressRelease(phaseKey) {
@@ -3807,15 +3816,17 @@ Object.assign(ui, {
                 }
             }
         };
-        if (!skipConfirm && typeof this.confirmAction === 'function') {
-            return this.confirmAction(
-                '📰 Confirmar envío a Órbita.',
-                `Vas a enviar la Nota de Prensa de la Fase ${phaseKey}.\nPasará a revisión de Redacción (profesorado de Lengua / Coordinación).`,
-                doSendPr,
-                'Sí, Enviar a Redacción'
-            );
-        }
-        return doSendPr();
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la Nota de Prensa', submitBtnId: 'btn-submit-press-release' }, () => {
+            if (!skipConfirm && typeof this.confirmAction === 'function') {
+                return this.confirmAction(
+                    '📰 Confirmar envío a Órbita.',
+                    `Vas a enviar la Nota de Prensa de la Fase ${phaseKey}.\nPasará a revisión de Redacción (profesorado de Lengua / Coordinación).`,
+                    doSendPr,
+                    'Sí, Enviar a Redacción'
+                );
+            }
+            return doSendPr();
+        });
     },
 
     setNewsClassFilter(cls) {

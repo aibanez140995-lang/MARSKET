@@ -769,6 +769,11 @@ const auth = (function() {
             if (typeof ui !== 'undefined') {
                 ui._brandDraftUrl = null;
                 ui._brandDraftCoId = null;
+                ui._driveVerifierAdmin = null;
+                ui._driveVerifierAdminLoading = false;
+                ui._driveAccessClientCache = null;
+                ui._teacherDriveBadgeCache = null;
+                ui._lastRestrictedUrls = null;
             }
             state.user = null;
             state.currentUser = null;

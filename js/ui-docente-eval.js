@@ -1300,6 +1300,7 @@ Object.assign(ui, {
                                             ${stBadge}
                                             <a href="${encodeURI(prUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">📄 Abrir Drive ↗</a>
                                             ${prPdf ? `<a href="${encodeURI(prPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                            ${typeof this.renderTeacherEvalDriveCheckBtnHtml === 'function' ? this.renderTeacherEvalDriveCheckBtnHtml(prUrl) : ''}
                                             ${critRubricBtn}
                                             ${!isPrReturned ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(this.evalSelectedCo)}', '${ph}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
                                         </div>`;
@@ -1326,6 +1327,7 @@ Object.assign(ui, {
                                         ${stBadge}
                                         <a href="${encodeURI(dUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">📄 Abrir Drive ↗</a>
                                         ${dPdf ? `<a href="${encodeURI(dPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                        ${typeof this.renderTeacherEvalDriveCheckBtnHtml === 'function' ? this.renderTeacherEvalDriveCheckBtnHtml(dUrl) : ''}
                                         ${critRubricBtn}
                                         ${!isReturned && !isCeoPending ? `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(mapKey)}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
                                     </div>`;
@@ -4607,6 +4609,9 @@ Object.assign(ui, {
             draftItems,
             directScore: initDirectScore,
             companionMode: false,
+            driveAccessRes: null,
+            driveAccessLoading: false,
+            driveAccessUrl: driveInfoInit?.driveUrl || '',
             initialSnapshot: JSON.stringify({
                 items: draftItems,
                 directScore: initDirectScore,
@@ -4619,6 +4624,9 @@ Object.assign(ui, {
             this.pushLayer('rubric_grader', (skipHist) => this.closeRubricGrader(skipHist));
         }
         this.renderRubricGraderOverlay();
+        if (hasDriveInit && typeof fetch === 'function' && typeof this.checkDriveAccessRemote === 'function') {
+            this.refreshRubricGraderDriveAccess(false);
+        }
 
         // Si la ventana acoplada ya estaba abierta, actualizarla automáticamente al cambiar de empresa
         if (this._rubricCompanionWin && !this._rubricCompanionWin.closed) {
@@ -4661,6 +4669,114 @@ Object.assign(ui, {
             btnRub.setAttribute('aria-selected', st.mobilePane === 'rubric' ? 'true' : 'false');
             btnDoc.className = `flex-1 min-h-[44px] px-3 py-2 text-xs font-black uppercase border-b-2 transition-colors ${st.mobilePane === 'doc' ? 'border-mars-cyan text-mars-cyan bg-slate-900' : 'border-transparent text-slate-400 bg-black'}`;
             btnRub.className = `flex-1 min-h-[44px] px-3 py-2 text-xs font-black uppercase border-b-2 transition-colors ${st.mobilePane === 'rubric' ? 'border-mars-yellow text-mars-yellow bg-slate-900' : 'border-transparent text-slate-400 bg-black'}`;
+        }
+    },
+
+    _renderRubricGraderDriveBadgeHtml() {
+        const st = this._rubricGraderState;
+        if (!st || !st.driveAccessUrl) return '';
+        if (st.driveAccessLoading) {
+            return `<span class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-300 text-xs font-mono rounded whitespace-nowrap">⏳ Comprobando...</span>`;
+        }
+        if (!st.driveAccessRes) {
+            if (typeof this.checkDriveAccessRemote !== 'function') return '';
+            return `<button type="button" onclick="ui.refreshRubricGraderDriveAccess(true)" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold rounded whitespace-nowrap transition-colors" title="Comprobar permisos reales en Google Drive">🛡️ Permisos</button>`;
+        }
+        if (String(st.driveAccessRes.status || '').toUpperCase() === 'DISABLED') return '';
+        const info = typeof this.describeDriveAccessStatus === 'function'
+            ? this.describeDriveAccessStatus(st.driveAccessRes)
+            : { tone: 'slate', icon: '⚪', badgeText: String(st.driveAccessRes.status || 'Drive'), detailText: '' };
+        const cls = info.tone === 'green'
+            ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200 hover:border-white'
+            : (info.tone === 'amber'
+                ? 'bg-amber-950/60 border-amber-500/60 text-amber-200 hover:border-white'
+                : (info.tone === 'red'
+                    ? 'bg-red-950/60 border-mars-magenta/60 text-red-200 hover:border-white'
+                    : 'bg-slate-900 border-slate-600 text-slate-300 hover:border-mars-cyan'));
+        return `<button type="button" onclick="ui.refreshRubricGraderDriveAccess(true)" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 border text-xs font-mono font-bold rounded whitespace-nowrap transition-colors ${cls}" title="${this.escapeAttr((info.detailText || '') + ' (Pulsa para volver a comprobar)')}">${this.escapeHTML(info.icon)} ${this.escapeHTML(info.badgeText)} 🔄</button>`;
+    },
+
+    async refreshRubricGraderDriveAccess(force = false) {
+        if (!state.user?.admin || String(state.user.role || '').toUpperCase() === 'BIO') return null;
+        if (typeof this.checkDriveAccessRemote !== 'function' || typeof fetch !== 'function') return null;
+        const st = this._rubricGraderState;
+        if (!st || !st.driveAccessUrl) return null;
+        const snapCid = st.cid;
+        const snapCrit = st.critId;
+        const snapUrl = st.driveAccessUrl;
+        st.driveAccessLoading = true;
+        const slotBefore = document.getElementById('rubric-grader-drive-access-slot');
+        if (slotBefore) slotBefore.innerHTML = this._renderRubricGraderDriveBadgeHtml();
+        let res = null;
+        try {
+            res = await this.checkDriveAccessRemote(snapUrl, { force: Boolean(force) });
+        } finally {
+            const curSt = this._rubricGraderState;
+            if (curSt && curSt.cid === snapCid && curSt.critId === snapCrit && curSt.driveAccessUrl === snapUrl) {
+                curSt.driveAccessLoading = false;
+                curSt.driveAccessRes = res || { ok: true, status: 'UNAVAILABLE', allowSubmit: true };
+                const slotAfter = document.getElementById('rubric-grader-drive-access-slot');
+                if (slotAfter) slotAfter.innerHTML = this._renderRubricGraderDriveBadgeHtml();
+            }
+        }
+        return res;
+    },
+
+    renderTeacherEvalDriveCheckBtnHtml(url) {
+        if (!url || !state.user?.admin || String(state.user.role || '').toUpperCase() === 'BIO') return '';
+        if (typeof this.checkDriveAccessRemote !== 'function') return '';
+        const cleanUrl = String(url).trim();
+        const cached = this._teacherDriveBadgeCache?.[cleanUrl] || null;
+        let label = '🛡️ Permisos';
+        let cls = 'bg-slate-900 border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan';
+        if (cached && cached.status && cached.status !== 'DISABLED') {
+            const info = typeof this.describeDriveAccessStatus === 'function'
+                ? this.describeDriveAccessStatus(cached)
+                : { tone: 'slate', icon: '⚪', badgeText: String(cached.status) };
+            label = `${info.icon} ${info.badgeText}`;
+            cls = info.tone === 'green'
+                ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
+                : (info.tone === 'amber'
+                    ? 'bg-amber-950/60 border-amber-500/60 text-amber-200'
+                    : (info.tone === 'red'
+                        ? 'bg-red-950/60 border-mars-magenta/60 text-red-200'
+                        : 'bg-slate-900 border-slate-600 text-slate-300'));
+        }
+        return `<button type="button" onclick="ui.checkTeacherEvalDocAccess('${this.escapeJsArg(cleanUrl)}', this)" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 border rounded font-bold transition-colors ${cls}" title="Comprobar permisos reales en Google Drive">${this.escapeHTML(label)}</button>`;
+    },
+
+    async checkTeacherEvalDocAccess(rawUrl, btnEl = null) {
+        if (!state.user?.admin || String(state.user.role || '').toUpperCase() === 'BIO') return null;
+        if (typeof this.checkDriveAccessRemote !== 'function' || typeof fetch !== 'function') return null;
+        const cleanUrl = String(rawUrl || '').trim();
+        if (!cleanUrl) return null;
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = '⏳...';
+        }
+        try {
+            const res = await this.checkDriveAccessRemote(cleanUrl, { force: true });
+            if (!this._teacherDriveBadgeCache) this._teacherDriveBadgeCache = {};
+            this._teacherDriveBadgeCache[cleanUrl] = res;
+            const info = typeof this.describeDriveAccessStatus === 'function'
+                ? this.describeDriveAccessStatus(res)
+                : { tone: 'slate', icon: '⚪', badgeText: String(res?.status || 'Drive'), detailText: '' };
+            if (btnEl) {
+                btnEl.textContent = res?.status === 'DISABLED' ? '⚪ Manual' : `${info.icon} ${info.badgeText}`;
+                btnEl.className = `min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 border rounded font-bold transition-colors ${
+                    info.tone === 'green' ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
+                        : (info.tone === 'amber' ? 'bg-amber-950/60 border-amber-500/60 text-amber-200'
+                            : (info.tone === 'red' ? 'bg-red-950/60 border-mars-magenta/60 text-red-200'
+                                : 'bg-slate-900 border-slate-600 text-slate-300'))
+                }`;
+            }
+            if (res?.status === 'DISABLED' || res?.allowSubmit === false || res?.isEditableWarning) {
+                const nType = res?.allowSubmit === false ? 'error' : (res?.isEditableWarning ? 'warning' : 'info');
+                if (typeof this.notify === 'function') this.notify(`${info.icon} ${info.badgeText}: ${info.detailText}`, nType);
+            }
+            return res;
+        } finally {
+            if (btnEl) btnEl.disabled = false;
         }
     },
 
@@ -5445,6 +5561,7 @@ Object.assign(ui, {
                         <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
                         ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
                         <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
+                        <span id="rubric-grader-drive-access-slot" class="inline-flex items-center">${typeof this._renderRubricGraderDriveBadgeHtml === 'function' ? this._renderRubricGraderDriveBadgeHtml() : ''}</span>
                     </div>
                     ${returnActionHtml}
                 </div>

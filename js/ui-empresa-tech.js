@@ -75,8 +75,10 @@ Object.assign(ui, {
             : { valid: Boolean(this.cleanInput(el.value)), url: this.cleanInput(el.value) };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('tech-hoja-perm-check')) return;
-        if (this.acquireActionLock && !this.acquireActionLock('tech-send-hoja-' + state.user.coId, 1500)) return;
-        state.sendHojaTallerToWorkshop(urlCheck.url);
+        return this.runWithDriveAccessGate(urlCheck.url, el, { label: 'la Hoja de Taller' }, () => {
+            if (this.acquireActionLock && !this.acquireActionLock('tech-send-hoja-' + state.user.coId, 1500)) return;
+            state.sendHojaTallerToWorkshop(urlCheck.url);
+        });
     },
 
     viewTech(el) {
@@ -2070,15 +2072,17 @@ Object.assign(ui, {
             this.render();
         };
 
-        if (typeof this.confirmAction === 'function') {
-            return this.confirmAction(
-                '🚀 Confirmar registro de vuelo',
-                `Fuselaje: ${bottle} · Altura: ${heightMm.toFixed(0)} mm · Coste: ${costEurV.toFixed(2)} €v · E = ${efficiency.toFixed(2)} mm/€v.\nNo descuenta saldo. El profesorado validará las medidas.`,
-                doSaveFlight,
-                'Sí, Guardar Vuelo'
-            );
-        }
-        return doSaveFlight();
+        return this.runWithDriveAccessGate(rawVideoUrl || '', elVideoUrl, { label: 'el vídeo de vuelo' }, () => {
+            if (typeof this.confirmAction === 'function') {
+                return this.confirmAction(
+                    '🚀 Confirmar registro de vuelo',
+                    `Fuselaje: ${bottle} · Altura: ${heightMm.toFixed(0)} mm · Coste: ${costEurV.toFixed(2)} €v · E = ${efficiency.toFixed(2)} mm/€v.\nNo descuenta saldo. El profesorado validará las medidas.`,
+                    doSaveFlight,
+                    'Sí, Guardar Vuelo'
+                );
+            }
+            return doSaveFlight();
+        });
     },
 
     modalAttachFlightVideo(flightId) {
@@ -2130,7 +2134,6 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || !Array.isArray(co.flightTests)) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) return;
-        if (this.acquireActionLock && !this.acquireActionLock('save-flight-video-' + flightId, 1200)) return;
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
         if (f.verified && !state.user?.admin) {
@@ -2146,6 +2149,8 @@ Object.assign(ui, {
         const videoUrl = urlCheck.url;
         if (videoUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('attach-flight-video-perm-check')) return;
 
+        return this.runWithDriveAccessGate(videoUrl, elUrl, { label: 'el vídeo de vuelo' }, async () => {
+        if (this.acquireActionLock && !this.acquireActionLock('save-flight-video-' + flightId, 1200)) return;
         const coId = state.user.coId;
         const prevVideo = f.videoUrl;
         const prevFUpd = f.updatedAt;
@@ -2172,6 +2177,7 @@ Object.assign(ui, {
         this.closeModal();
         this.notify(videoUrl ? "✅ Enlace al vídeo de cálculo de E adjuntado al ensayo." : "🗑️ Enlace de vídeo retirado del ensayo.", "success");
         this.render();
+        });
     },
 
     modalSpecialItem() {
@@ -2248,11 +2254,11 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('special-item-perm-check')) return;
         const driveUrl = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('submit-special-' + state.user.coId, 1500)) return;
-        
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la solicitud de material I+D' }, async () => {
+        if (this.acquireActionLock && !this.acquireActionLock('submit-special-' + state.user.coId, 1500)) return;
         const coName = co.name || 'STARTUP';
         co.specialItemRequests = co.specialItemRequests || [];
         const reqNum = co.specialItemRequests.length + 1;
@@ -2288,6 +2294,7 @@ Object.assign(ui, {
         this.closeModal();
         this.notify("✅ Solicitud de material I+D enviada al CEO para su aprobación previa.", "success");
         this.render();
+        });
     },
 
     modalResubmitSpecialItem(reqId) {
@@ -2347,14 +2354,13 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-special-perm-check')) return;
         const driveUrl = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('resubmit-special-' + reqId, 1500)) return;
-
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
         const req = co.specialItemRequests.find(r => r.id === reqId);
         if (!req) return;
-
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la subsanación de material I+D' }, async () => {
+        if (this.acquireActionLock && !this.acquireActionLock('resubmit-special-' + reqId, 1500)) return;
         const prevSnap = { ...req, coUpdatedAt: co.updatedAt };
         const nowTs = Date.now();
         req.driveUrl = driveUrl;
@@ -2379,6 +2385,7 @@ Object.assign(ui, {
         this.closeModal();
         this.notify("✅ Solicitud subsanada y reenviada al CEO.", "success");
         this.render();
+        });
     },
 
     goToApprovedSpecialInCatalog(searchQuery = '[ESP]') {

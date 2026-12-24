@@ -967,13 +967,14 @@ Object.assign(ui, {
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('taller-return-perm-check')) return;
-        if (this.acquireActionLock && !this.acquireActionLock('ops-return-hoja-' + state.user.coId, 1500)) return;
-
-        const ok = await state.returnHojaTallerByOperator(reasonId, label, urlCheck.url);
-        if (!ok) return;
-        this.closeModal();
-        this.notify("⚠️ Incidencia registrada en Histórico y Hoja de Taller devuelta al departamento Técnico.", "warning");
-        this.render();
+        return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'las evidencias de incidencia en taller' }, async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('ops-return-hoja-' + state.user.coId, 1500)) return;
+            const ok = await state.returnHojaTallerByOperator(reasonId, label, urlCheck.url);
+            if (!ok) return;
+            this.closeModal();
+            this.notify("⚠️ Incidencia registrada en Histórico y Hoja de Taller devuelta al departamento Técnico.", "warning");
+            this.render();
+        });
     },
 
     modalReportAI() {
@@ -1088,6 +1089,7 @@ Object.assign(ui, {
             );
         }
 
+        return this.runWithDriveAccessGate(bitacoraUrl, elUrl, { label: 'la ficha de Prompt IA', submitBtnId: addAnother ? 'btn-ai-save-another' : 'btn-ai-save-close' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('submit-ai-' + state.user.coId, 1500)) return;
         const btnAnother = document.getElementById('btn-ai-save-another');
         const btnClose = document.getElementById('btn-ai-save-close');
@@ -1137,6 +1139,7 @@ Object.assign(ui, {
             return this.notify(`⚠️ ${res.error || 'Enlace Drive duplicado en tu empresa.'}`, "warning");
         }
         this.notify(`⚠️ ${res?.error || 'No se pudo registrar el uso de IA en el servidor.'}`, "error");
+        });
     },
 
     async invalidateAIPromptTeacher(cid, promptId, phaseCtx = null, skipConfirm = false, reason = '') {

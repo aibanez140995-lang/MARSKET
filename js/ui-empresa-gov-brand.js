@@ -975,16 +975,18 @@ Object.assign(ui, {
         }
             });
         };
-        if (!skipConfirm && typeof this.confirmAction === 'function') {
-            const afterFree = Math.max(0, freeBalStat - feeExec);
-            return this.confirmAction(
-                '🏛️ Confirmar cambio de nombre',
-                `Tasa: -${feeExec}.00 €v · Saldo libre restante: ${afterFree.toFixed(2)} €v.\nLa solicitud pasará a revisión de Coordinación.`,
-                doSendStatutory,
-                `Sí, Abonar ${feeExec} €v y Enviar`
-            );
-        }
-        return doSendStatutory();
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la solicitud de cambio de nombre', submitBtnId: 'btn-submit-statutory' }, () => {
+            if (!skipConfirm && typeof this.confirmAction === 'function') {
+                const afterFree = Math.max(0, freeBalStat - feeExec);
+                return this.confirmAction(
+                    '🏛️ Confirmar cambio de nombre',
+                    `Tasa: -${feeExec}.00 €v · Saldo libre restante: ${afterFree.toFixed(2)} €v.\nLa solicitud pasará a revisión de Coordinación.`,
+                    doSendStatutory,
+                    `Sí, Abonar ${feeExec} €v y Enviar`
+                );
+            }
+            return doSendStatutory();
+        });
     },
 
     modalRegisterMeetingMinute() {
@@ -1080,6 +1082,7 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('meeting-minute-perm-check')) return;
         const driveUrl = urlCheck.url;
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'el acta de reunión', submitBtnId: 'btn-submit-minute' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('submit-minute-' + coId, 1500)) return;
         return this._withModalSubmitBusy('btn-submit-minute', async () => {
 
@@ -1112,6 +1115,7 @@ Object.assign(ui, {
         this.closeModal();
         this.notify("✅ Acta de reunión registrada en el diario.", "success");
         this.render();
+        });
         });
     },
 
@@ -1269,16 +1273,18 @@ Object.assign(ui, {
         }
             });
         };
-        if (!skipConfirm && typeof this.confirmAction === 'function') {
-            const deptLbl = this.getDeptDisplayName ? this.getDeptDisplayName(dept) : dept;
-            return this.confirmAction(
-                '🔒 Confirmar aviso confidencial',
-                `Departamento: ${deptLbl} · Motivo: ${reason}.\nEs 100 % confidencial: solo lo verá el profesorado.`,
-                doSendHr,
-                'Sí, Enviar al Profesorado'
-            );
-        }
-        return doSendHr();
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'el informe confidencial', submitBtnId: 'btn-submit-hr' }, () => {
+            if (!skipConfirm && typeof this.confirmAction === 'function') {
+                const deptLbl = this.getDeptDisplayName ? this.getDeptDisplayName(dept) : dept;
+                return this.confirmAction(
+                    '🔒 Confirmar aviso confidencial',
+                    `Departamento: ${deptLbl} · Motivo: ${reason}.\nEs 100 % confidencial: solo lo verá el profesorado.`,
+                    doSendHr,
+                    'Sí, Enviar al Profesorado'
+                );
+            }
+            return doSendHr();
+        });
     },
 
     modalProposeGovernanceMotion() {
@@ -1384,15 +1390,17 @@ Object.assign(ui, {
         this.render();
             });
         };
-        if (!skipConfirm && typeof this.confirmAction === 'function') {
-            return this.confirmAction(
-                '🗳️ Confirmar nueva votación',
-                `Tema: ${title}.\nSerá visible para toda la empresa para que vote cada socio.`,
-                doSendMotion,
-                'Sí, Publicar Votación'
-            );
-        }
-        return doSendMotion();
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'el acta de moción', submitBtnId: 'btn-submit-motion' }, () => {
+            if (!skipConfirm && typeof this.confirmAction === 'function') {
+                return this.confirmAction(
+                    '🗳️ Confirmar nueva votación',
+                    `Tema: ${title}.\nSerá visible para toda la empresa para que vote cada socio.`,
+                    doSendMotion,
+                    'Sí, Publicar Votación'
+                );
+            }
+            return doSendMotion();
+        });
     },
 
     async voteMotion(id, vote, skipConfirm = false) {
@@ -2685,16 +2693,18 @@ Object.assign(ui, {
         this.render();
             });
         };
-        if (!skipConfirm && typeof this.confirmAction === 'function') {
-            const leftAfter = Math.max(0, totalAllowed - currentUsed - 1);
-            return this.confirmAction(
-                '📤 Confirmar entrega de acción',
-                `Acción: ${actionType} · Acciones que quedarán en este paquete: ${leftAfter} de ${totalAllowed}.\nPasará a revisión del CEO antes de llegar al profesorado.`,
-                doSendMktAct,
-                'Sí, Entregar al CEO'
-            );
-        }
-        return doSendMktAct();
+        return this.runWithDriveAccessGate(url, elUrl, { label: 'la acción publicitaria', submitBtnId: 'btn-submit-mkt-act' }, () => {
+            if (!skipConfirm && typeof this.confirmAction === 'function') {
+                const leftAfter = Math.max(0, totalAllowed - currentUsed - 1);
+                return this.confirmAction(
+                    '📤 Confirmar entrega de acción',
+                    `Acción: ${actionType} · Acciones que quedarán en este paquete: ${leftAfter} de ${totalAllowed}.\nPasará a revisión del CEO antes de llegar al profesorado.`,
+                    doSendMktAct,
+                    'Sí, Entregar al CEO'
+                );
+            }
+            return doSendMktAct();
+        });
     },
 
     async decideMktAction(campId, actId, approved, skipReadCheck = false) {
@@ -2768,9 +2778,11 @@ Object.assign(ui, {
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('reject-mkt-perm-check')) return;
-        if (this.acquireActionLock && !this.acquireActionLock('reject-mkt-' + campId + '-' + actId, 1500)) return;
-        const ok = await state.decideMktAction(campId, actId, false, reason, urlCheck.url);
-        if (ok) this.closeModal();
+        return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'las observaciones en Docs' }, async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('reject-mkt-' + campId + '-' + actId, 1500)) return;
+            const ok = await state.decideMktAction(campId, actId, false, reason, urlCheck.url);
+            if (ok) this.closeModal();
+        });
     },
 
     modalResubmitMktAction(campId, actId) {
@@ -2837,10 +2849,12 @@ Object.assign(ui, {
             : { valid: Boolean(this.cleanInput(el.value)), url: this.cleanInput(el.value) };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-mkt-perm-check')) return;
-        if (this.acquireActionLock && !this.acquireActionLock('resubmit-mkt-' + actId, 1500)) return;
-        return this._withModalSubmitBusy('btn-submit-mkt-resub', async () => {
-            const ok = await state.resubmitMktAction(campId, actId, urlCheck.url);
-            if (ok) this.closeModal();
+        return this.runWithDriveAccessGate(urlCheck.url, el, { label: 'la acción corregida', submitBtnId: 'btn-submit-mkt-resub' }, async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('resubmit-mkt-' + actId, 1500)) return;
+            return this._withModalSubmitBusy('btn-submit-mkt-resub', async () => {
+                const ok = await state.resubmitMktAction(campId, actId, urlCheck.url);
+                if (ok) this.closeModal();
+            });
         });
     },
 
@@ -2950,7 +2964,7 @@ Object.assign(ui, {
         this.render();
     },
 
-    async submitBrandProposalToCEO(skipConfirm = false) {
+    async submitBrandProposalToCEO(skipConfirm = false, precheckedDrive = false) {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
@@ -2975,11 +2989,24 @@ Object.assign(ui, {
 
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('brand-slogan-perm-check')) return;
         const changeTypeLabel = changeType === 'SLOGAN' ? 'Solo Eslogan' : (changeType === 'LOGO' ? 'Solo Logo' : 'Eslogan y Logo');
+        if (!precheckedDrive) {
+            return this.runWithDriveAccessGate(driveUrl, elDrive, { label: 'la propuesta de Eslogan y Logo', submitBtnId: 'btn-submit-brand' }, () => {
+                if (!skipConfirm && typeof this.confirmAction === 'function') {
+                    return this.confirmAction(
+                        '🎨 Confirmar envío de marca',
+                        `Tipo de propuesta: ${changeTypeLabel}.\nEl formulario quedará bloqueado mientras el CEO revisa la propuesta.`,
+                        () => this.submitBrandProposalToCEO(true, true),
+                        'Sí, Enviar al CEO'
+                    );
+                }
+                return this.submitBrandProposalToCEO(true, true);
+            });
+        }
         if (!skipConfirm && typeof this.confirmAction === 'function') {
             return this.confirmAction(
                 '🎨 Confirmar envío de marca',
                 `Tipo de propuesta: ${changeTypeLabel}.\nEl formulario quedará bloqueado mientras el CEO revisa la propuesta.`,
-                () => this.submitBrandProposalToCEO(true),
+                () => this.submitBrandProposalToCEO(true, true),
                 'Sí, Enviar al CEO'
             );
         }
@@ -3098,6 +3125,7 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         const returnDriveUrl = urlCheck.url;
         if (returnDriveUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('ceo-brand-return-perm-check')) return;
+        return this.runWithDriveAccessGate(returnDriveUrl, elUrl, { label: 'las observaciones en Docs' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('return-brand-' + targetCid, 1500)) return;
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");
@@ -3115,5 +3143,6 @@ Object.assign(ui, {
         this.closeModal();
         this.render();
         this.notify("Propuesta devuelta al Departamento de Marketing.", "info");
+        });
     }
 });
