@@ -91,7 +91,7 @@ Object.assign(ui, {
                             ${(!isB2B && isOperario && pendingItemsCount > 0) ? `<button type="button" onclick="ui.copyOpsErrandsList('${this.escapeJsArg(order.id)}')" class="min-h-[44px] w-full sm:w-auto px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">📋 Copiar Lista de Recados (sin €v)</button>` : ''}
                         </div>
                     </details>` : ''}
-                    <p class="text-xs text-slate-300 mb-3">${isB2B ? 'Pieza de segunda mano B2B (coste en € = 0.00): registra la recepción física en taller.' : 'Si es de casa o reciclado, pon un precio aproximado de tienda (> 0 €). No resta €v extra.'}</p>
+                    <p class="text-xs text-slate-300 mb-3">${isB2B ? 'Pieza de segunda mano (coste en € = 0.00): registra la recepción física en taller.' : 'Si es de casa o reciclado, pon un precio aproximado de tienda (> 0 €). No resta €v extra.'}</p>
                     ${(() => {
                         const orderDraft = (this._opsReceiptDrafts && this._opsReceiptDrafts[String(order.id)]) || null;
                         const pendingItemsCount = itemsArr.filter(it => it && !it.executed).length;
@@ -110,7 +110,7 @@ Object.assign(ui, {
                         ${(isOperario && pendingItemsCount >= 2) ? `
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-800">
                             ${!isB2B ? `
-                            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
                                 <label for="master-shop-${this.escapeHTML(order.id)}" class="text-xs font-mono text-mars-cyan uppercase whitespace-nowrap shrink-0">Comercio común:</label>
                                 <select id="master-shop-${this.escapeHTML(order.id)}" onchange="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', this.value)" class="min-h-[44px] flex-1 bg-black border border-mars-cyan/60 p-2 text-base sm:text-xs text-white outline-none focus:border-mars-cyan rounded-sm">
                                     <option value="">Aplicar a todo...</option>
@@ -128,6 +128,7 @@ Object.assign(ui, {
                                         ]).map(shop => `<option value="${this.escapeHTML(shop.name)}" ${shop.name === masterDraftShop ? 'selected' : ''}>${this.escapeHTML(shop.name)}</option>`).join('');
                                     })()}
                                 </select>
+                                <button type="button" onclick="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', 'Material de casa / Reciclado')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-green/50 text-mars-green hover:bg-mars-green hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">🏠 Todo de casa / reciclado</button>
                             </div>` : `<span class="text-[11px] font-mono text-slate-300 uppercase">Selección (${pendingItemsCount} pendientes):</span>`}
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', true)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded">✓ Todas</button>
@@ -161,8 +162,8 @@ Object.assign(ui, {
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                                     <div class="w-full sm:w-48">
-                                        <label for="real-eur-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">${isB2B ? 'Coste B2B (€)' : '¿Cuánto costó en tienda? (€ reales)'}</label>
-                                        <input type="number" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1.50 (de casa, aprox.)'}" value="${this.escapeAttr(draftEur)}" step="0.01" min="${isB2B ? '0' : '0.01'}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeJsArg(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
+                                        <label for="real-eur-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">${isB2B ? 'Coste 2.ª mano (€)' : `¿Cuánto costó en tienda? (€ reales)${(Number(item.qty) || 1) > 1 ? ` · total de las ${Number(item.qty)} uds` : ''}`}</label>
+                                        <input type="text" inputmode="decimal" id="real-eur-${this.escapeHTML(order.id)}-${idx}" aria-label="Coste real en euros de ${this.escapeHTML(item.name)}" placeholder="${isB2B ? '0.00' : 'Ej: 1,50 (de casa, aprox.)'}" value="${this.escapeAttr(draftEur)}" ${isB2B ? 'readonly tabindex="-1"' : ''} ${isOperario ? '' : 'disabled'} oninput="ui.saveOpsReceiptDraft('${this.escapeJsArg(order.id)}')" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] ${isB2B ? 'bg-slate-950 border-slate-700 text-slate-400 cursor-not-allowed' : 'bg-black border-mars-cyan/60 text-white focus:border-mars-yellow'} border p-2.5 text-base sm:text-xs w-full outline-none font-mono">
                                     </div>
                                     <div class="w-full sm:w-44">
                                         <label for="real-shop-${this.escapeHTML(order.id)}-${idx}" class="text-xs text-slate-300 font-sans block mb-1">Tienda</label>
@@ -188,9 +189,9 @@ Object.assign(ui, {
                     </div>
                     ${isOperario
                         ? ((!isB2B && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-mars-magenta/60 text-red-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física B2C Bloqueada (Saldo ≤ 0 €v)</button>`
-                            : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeJsArg(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">[ Confirmar ${selCount} de ${pendingItemsCount} piezas · ${selEurV.toFixed(2)} €v ]</button>`)
-                        : `<div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 uppercase font-mono">🔒 Vista de Sólo Lectura: Registro de compra física reservado exclusivamente al Operario de Taller.</div>`
+                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-mars-magenta/60 text-red-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física (Catálogo oficial) Bloqueada (Saldo ≤ 0 €v)</button>`
+                            : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeJsArg(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">Confirmar ${selCount} de ${pendingItemsCount} piezas · ${selEurV.toFixed(2)} €v</button>`)
+                        : `<div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Vista de solo lectura: registro de compra física reservado al Operario de Taller (o su Auxiliar vinculado).</div>`
                     }`;
                     })()}
                 </div>`;
@@ -208,6 +209,13 @@ Object.assign(ui, {
                 <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs transition-colors">
                     <span>📡 Consultar Estado en "Seguimiento de Órdenes" ↗</span>
                 </button>
+                <details class="max-w-lg mx-auto text-left bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                        <p>• Mientras llegan pedidos aprobados, puedes revisar la <strong>Bitácora IA</strong> o tus entregas pendientes.</p>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                    </div>
+                </details>
             </div>`;
         }
 
@@ -218,7 +226,7 @@ Object.assign(ui, {
                 <span>✅ Ver historial de recepciones completadas en taller (${executedOrders.length})</span>
                 <span class="text-mars-cyan shrink-0">▼ Ver</span>
             </summary>
-            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto pr-1">
+            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto overscroll-contain pr-1">
                 ${executedOrders.map(o => {
                     const pieces = (o.items || []).map(it => `${this.escapeHTML(it.name)} ×${Number(it.qty) || 1}`).join(', ');
                     return `
@@ -296,7 +304,7 @@ Object.assign(ui, {
                     <span class="text-xs font-mono font-bold text-amber-400 bg-amber-950/40 border border-amber-500 px-2.5 py-1 rounded">⚠️ DEVUELTO A TÉCNICO</span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 0)}
-                <div class="bg-amber-950/40 border border-amber-500/50 p-2.5 my-2 text-xs text-amber-300 font-mono">
+                <div class="bg-amber-950/40 border border-amber-500/50 p-2.5 my-2 text-xs text-amber-300 font-sans">
                     <strong>Incidencia reportada a I+D:</strong> ${this.escapeHTML(currentHoja.returnReason || currentHoja.returnReasonId || 'Incidencia de taller')}
                 </div>
                 ${currentHoja.returnDriveUrl ? `
@@ -306,6 +314,13 @@ Object.assign(ui, {
                     </a>
                 </div>` : ''}
                 <p class="text-xs text-slate-300 font-sans">Esperando que Técnico subsane el diseño en Google Docs y envíe la siguiente iteración a Taller.</p>
+                <details class="mt-3 bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                        <p>• Mientras Técnico subsana la Hoja de Taller, puedes revisar la <strong>Bitácora IA</strong> o tus entregables.</p>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                    </div>
+                </details>
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'EN_TALLER_OPERARIO') {
@@ -356,10 +371,10 @@ Object.assign(ui, {
                 </div>
                 ${isOperario ? `
                 <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-800">
-                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '[ ✅ VALIDAR MONTAJE EN HISTÓRICO (PRE-FASE III) ]' : '[ ✓ VALIDAR ENSAMBLE DEFINITIVO Y REMITIR A CEO ]'}</button>
-                    <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER POR INCIDENCIA ]</button>
+                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '✅ Validar montaje' : '✅ Validar y remitir al CEO'}</button>
+                    <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">↩ Devolver a Técnico</button>
                 </div>` : `
-                <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 uppercase font-mono">🔒 Turno de Operaciones e IA (validación física reservada a Taller).</div>`}
+                <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Turno de Operaciones e IA (o su Auxiliar vinculado).</div>`}
                 ${isHojaLocked ? `<p class="text-[11px] text-cyan-300 font-sans mt-2">🔒 La elevación oficial al CEO y al profesor de FyQ se habilitará en <strong>Fase III (15/02/2027)</strong>.</p>` : ''}
                 ${historyTimelineHtml}
             </div>`;
@@ -376,6 +391,13 @@ Object.assign(ui, {
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 2)}
                 <p class="text-xs text-slate-300 font-sans mb-2">Has validado el ensamble físico en taller. El entregable está pendiente de visado formal por el CEO hacia el profesor de FyQ.</p>
                 <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/60 rounded font-mono"><span>Ver Documento Drive ↗</span></a>
+                <details class="mt-3 bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                        <p>• Mientras el CEO visa la Hoja de Taller, puedes avanzar la <strong>Bitácora IA</strong> o tus entregas pendientes.</p>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                    </div>
+                </details>
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'CEO_REVISION') {
@@ -397,18 +419,18 @@ Object.assign(ui, {
                     <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 rounded">⚠️ ${retOriginTitle}</span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 2)}
-                <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-2 text-xs text-red-300 font-mono">
+                <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-2 text-xs text-red-300 font-sans">
                     <strong>Motivo de Devolución (${isTeacherRetHoja ? 'Docente FyQ' : 'CEO'}):</strong> ${this.escapeHTML(currentHoja?.returnReason || currentHoja?.returnReasonId || 'Requiere subsanación')}
                 </div>
                 ${retDriveBtn}
                 <p class="text-xs text-slate-300 font-sans mb-3">${retOriginMsg}</p>
                 ${isOperario ? `
                 <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-800">
-                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '[ ✅ VALIDAR REVISIÓN EN HISTÓRICO ]' : '[ ✓ REVALIDAR Y REMITIR A CEO ]'}</button>
-                    <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">[ ↩ DEVOLVER POR INCIDENCIA A I+D ]</button>
+                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '✅ Validar montaje' : '✅ Validar y remitir al CEO'}</button>
+                    <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">↩ Devolver a Técnico</button>
                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>Ver Documento Drive ↗</span></a>
                 </div>` : `
-                <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 uppercase font-mono">🔒 Turno de Operaciones e IA (validación física reservada a Taller).</div>`}
+                <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Turno de Operaciones e IA (o su Auxiliar vinculado).</div>`}
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'DELIVERED_TO_TEACHER') {
@@ -531,20 +553,28 @@ Object.assign(ui, {
 
             if (cb && cb.checked) {
                 const rawEur = eurInput ? String(eurInput.value || '').trim().replace(',', '.') : '';
-                const parsedEur = isB2B ? (rawEur === '' ? 0 : parseFloat(rawEur)) : parseFloat(rawEur);
+                const strictEurPattern = /^[0-9]+(\.[0-9]+)?$/;
+                const parsedEur = isB2B ? (rawEur === '' ? 0 : (strictEurPattern.test(rawEur) ? parseFloat(rawEur) : NaN)) : (strictEurPattern.test(rawEur) ? parseFloat(rawEur) : NaN);
                 const valEur = Number.isFinite(parsedEur) ? Math.round(parsedEur * 100) / 100 : NaN;
                 const valShop = isB2B ? 'Mercado B2B' : (shopInput ? this.cleanInput(shopInput.value) : '');
 
+                const focusOpsInvalid = (fieldEl) => {
+                    if (!fieldEl) return;
+                    if (this.highlightInvalidField) this.highlightInvalidField('', fieldEl);
+                    if (typeof fieldEl.scrollIntoView === 'function') fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    if (typeof fieldEl.focus === 'function') fieldEl.focus();
+                };
+
                 if (rawEur === '' && !isB2B) {
-                    if (this.highlightInvalidField && eurInput) this.highlightInvalidField('', eurInput);
+                    focusOpsInvalid(eurInput);
                     return this.notify(`Indica el precio estimado en tienda (> 0,00 €, aunque el material venga de casa o sea reciclado) para: ${origItem.name}`, "warning");
                 }
                 if (!Number.isFinite(valEur) || (!isB2B && valEur < 0.01) || valEur < 0 || valEur > 10000) {
-                    if (this.highlightInvalidField && eurInput) this.highlightInvalidField('', eurInput);
-                    return this.notify(isB2B ? `Coste inválido en B2B (0–10.000 €) para: ${origItem.name}` : `Indica el precio estimado en tienda (> 0,00 €, aunque el material venga de casa o sea reciclado; máx. 10.000 €) para: ${origItem.name}`, "warning");
+                    focusOpsInvalid(eurInput);
+                    return this.notify(isB2B ? `Coste inválido en 2.ª mano (0–10.000 €) para: ${origItem.name}` : `Indica el precio estimado en tienda (> 0,00 €, aunque el material venga de casa o sea reciclado; máx. 10.000 €) para: ${origItem.name}`, "warning");
                 }
                 if (!valShop) {
-                    if (this.highlightInvalidField && shopInput) this.highlightInvalidField('', shopInput);
+                    focusOpsInvalid(shopInput);
                     return this.notify(`Selecciona el comercio de adquisición para: ${origItem.name}`, "warning");
                 }
                 checkedEntries.push({ idx: i, valEur, valShop });
@@ -559,12 +589,19 @@ Object.assign(ui, {
         if (checkedEntries.length === 0) return this.notify("Debes marcar al menos un componente pendiente como comprado/ensamblado.", "warning");
         if (!isB2B && co.balance < chargeNowEurV) return this.notify("Fondos virtuales insuficientes en la cuenta de la empresa.", "error");
 
-        if (uncheckedPendingCount > 0 && !skipPartialConfirm && typeof this.confirmAction === 'function') {
+        if (!skipPartialConfirm && typeof this.confirmAction === 'function') {
+            const totalEurReal = checkedEntries.reduce((acc, e) => acc + (Number(e.valEur) || 0), 0);
+            const partialLine = uncheckedPendingCount > 0
+                ? `Quedarán ${uncheckedPendingCount} pieza(s) pendiente(s) en esta misma orden.`
+                : 'Se completará la orden y todo pasará al Taller.';
+            const realLine = isB2B
+                ? 'Pieza de 2.ª mano: no descuenta más €v.'
+                : `€ reales anotados: ${totalEurReal.toFixed(2)} € (solo para Economía; no descuenta más €v).`;
             return this.confirmAction(
-                '📦 Recepción Parcial en Taller',
-                `Has desmarcado ${uncheckedPendingCount} partida(s) que aún no habéis comprado. Al confirmar, se cobrarán y pasarán al Taller de I+D solo las ${checkedEntries.length} marcada(s) ahora (${chargeNowEurV.toFixed(2)} €v), y las ${uncheckedPendingCount} restante(s) quedarán pendientes en esta misma orden ya aprobada por Finanzas hasta que las compréis. ¿Continuar?`,
+                uncheckedPendingCount > 0 ? '📦 Confirmar recepción parcial' : '📦 Confirmar recepción en Taller',
+                `Vas a recibir ${checkedEntries.length} pieza(s) por ${chargeNowEurV.toFixed(2)} €v. ${partialLine}\n${realLine}`,
                 () => this.executePhysicalOrder(oid, true),
-                'Sí, Registrar Marcadas'
+                'Sí, Confirmar Recepción'
             );
         }
 
@@ -709,11 +746,11 @@ Object.assign(ui, {
         const bitacoraDlMs = bitacoraDlRaw ? new Date(bitacoraDlRaw).getTime() : NaN;
         const isBitacoraDueSoon = !isNaN(bitacoraDlMs) && (bitacoraDlMs - Date.now()) <= (7 * 86400000);
         const bitacoraCardHtml = isLockedBitacoraApr ? `
-        <div class="bg-emerald-950/25 border border-emerald-500/40 p-3.5 rounded mb-6 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="ailog-bitacora-section" class="bg-emerald-950/25 border border-emerald-500/40 p-3.5 rounded mb-6 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="${isDecDone ? 'text-emerald-300' : 'text-amber-200'} font-sans">${isDecDone ? '✓' : '⏳'} <strong>2. Entrega trimestral de Liderazgo:</strong> <strong>4A. Cuaderno de Bitácora (Diciembre)</strong> ${isDecDone ? 'ya entregado' : 'pendiente de entrega'} · Próxima entrega: <strong>4B (Abril, Fase IV)</strong>.</span>
             <button type="button" onclick="ui.roleDeliverablesPhase='${curPhaseKey}'; ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] px-3 py-1.5 bg-black border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
         </div>` : `
-        <div class="terminal-border bg-mars-card p-4 sm:p-5 border-l-4 border-l-mars-cyan mb-8">
+        <div id="ailog-bitacora-section" class="terminal-border bg-mars-card p-4 sm:p-5 border-l-4 border-l-mars-cyan mb-8">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3 mb-3">
                 <div>
                     <div class="flex items-center gap-2 mb-1 flex-wrap">
@@ -742,10 +779,10 @@ Object.assign(ui, {
                             const defBit = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d.key === bitacoraDocKey) || {};
                             const rawBitOpenDate = schedBit.openDate || defBit.defaultOpenDate;
                             const bitOpenLabel = rawBitOpenDate ? new Date(rawBitOpenDate).toLocaleDateString('es-ES') : 'la próxima fase';
-                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeJsArg(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">[ 🔒 Bloqueada por Cronograma (Ver fecha) ]</button>`;
+                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeJsArg(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">🔒 Bloqueada por cronograma (ver fecha)</button>`;
                         })()
-                        : `<button type="button" onclick="ui.modalSubmitRoleDeliverable('${bitacoraDocKey}')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 ${isBitacoraDueSoon ? 'bg-mars-cyan text-black hover:bg-white shadow-[0_0_10px_rgba(0,255,204,0.3)]' : 'bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black'} font-black uppercase text-xs transition-all text-center">[ 📤 Entregar / Subir Bitácora ]</button>`
-                    ) : `<span class="min-h-[44px] inline-flex items-center px-3 py-2 bg-black/60 border border-slate-800 text-slate-400 text-[11px] font-mono uppercase">🔒 Subida exclusiva de Operaciones e IA</span>`}
+                        : `<button type="button" onclick="ui.modalSubmitRoleDeliverable('${bitacoraDocKey}')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 ${isBitacoraDueSoon ? 'bg-mars-cyan text-black hover:bg-white shadow-[0_0_10px_rgba(0,255,204,0.3)]' : 'bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black'} font-black uppercase text-xs transition-all text-center">📤 Subir Bitácora</button>`
+                    ) : `<span class="min-h-[44px] inline-flex items-center px-3 py-2 bg-black/60 border border-slate-800 text-slate-400 text-[11px] font-sans">🔒 Subida exclusiva de Operaciones e IA (o su Auxiliar vinculado)</span>`}
                     <button type="button" onclick="ui.roleDeliverablesPhase='${curPhaseKey}'; ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] flex-1 sm:flex-initial px-3.5 py-2.5 bg-black border border-slate-700 text-slate-300 hover:text-white hover:border-mars-cyan font-bold uppercase text-xs transition-all text-center">
                         Mis Entregables ➔
                     </button>
@@ -775,15 +812,27 @@ Object.assign(ui, {
             ? approvedPrompts
             : approvedPrompts.filter(p => p.role === activeDeptFilter || (activeDeptFilter === 'OPERACIONES_IA' && p.role === 'OPERACIONES'));
 
+        const hasAuxPrompts = approvedPrompts.some(p => p.role === 'AUXILIAR');
+        const deptFilterChips = [
+            { k: 'CEO', label: 'CEO' },
+            { k: 'TECNICO', label: 'I+D' },
+            { k: 'FINANZAS', label: 'FIN' },
+            { k: 'MARKETING', label: 'MKT' },
+            { k: 'OPERACIONES_IA', label: 'OPS' },
+            ...(hasAuxPrompts ? [{ k: 'AUXILIAR', label: 'AUX' }] : [])
+        ];
         wrapper.innerHTML = `
             <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <div>
                     <h2 class="font-orbitron text-mars-cyan text-lg sm:text-xl uppercase tracking-tighter">Bitácora y Auditoría de Inteligencia Artificial</h2>
                     <p class="text-xs text-slate-300 font-sans mt-0.5"><strong>1. Fichas diarias:</strong> registra cada uso de IA al momento · <strong>2. Entrega trimestral:</strong> recopila las fichas en la Bitácora de Liderazgo.</p>
                 </div>
-                <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">[ 🤖 + Registrar Ficha de Prompt ]</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="ui.scrollToAnchor('ailog-bitacora-section')" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase rounded transition-colors">📄 Ir a Entrega trimestral (4A/4B)</button>
+                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">+ Registrar Ficha de Prompt</button>
+                </div>
             </div>
-            ${isOps && pendingPrompts.length > 0 ? pendingHtml : ''}
+            ${pendingPrompts.length > 0 ? pendingHtml : ''}
             ${rejectedAiHtml}
             ${invalidatedAiHtml}
             <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan mb-6">
@@ -793,13 +842,7 @@ Object.assign(ui, {
                 </div>
                 <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1 mb-4 border-b border-slate-800">
                     <button type="button" onclick="ui.aiLogDeptFilter='ALL'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${activeDeptFilter === 'ALL' ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${approvedPrompts.length})</button>
-                    ${[
-                        { k: 'CEO', label: 'CEO' },
-                        { k: 'TECNICO', label: 'I+D' },
-                        { k: 'FINANZAS', label: 'FIN' },
-                        { k: 'MARKETING', label: 'MKT' },
-                        { k: 'OPERACIONES_IA', label: 'OPS' }
-                    ].map(d => {
+                    ${deptFilterChips.map(d => {
                         const cnt = approvedPrompts.filter(p => p.role === d.k || (d.k === 'OPERACIONES_IA' && p.role === 'OPERACIONES')).length;
                         const isSel = activeDeptFilter === d.k;
                         return `<button type="button" onclick="ui.aiLogDeptFilter='${d.k}'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${isSel ? 'bg-mars-green text-black border-mars-green font-black' : (cnt > 0 ? 'bg-mars-green/10 border-mars-green/50 text-mars-green font-bold hover:bg-mars-green/20' : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white')}">${cnt > 0 ? '✓' : '○'} ${d.label} (${cnt})</button>`;
@@ -830,7 +873,6 @@ Object.assign(ui, {
                         : `<div class="p-4 bg-black/50 border border-dashed border-slate-700 rounded text-center space-y-2"><p class="text-slate-300 italic text-xs">Todavía no habéis registrado ningún uso de IA.</p><button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan/15 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">+ Registrar primera ficha</button></div>`)}
                 </div>
             </div>
-            ${!isOps && pendingPrompts.length > 0 ? pendingHtml : ''}
             ${bitacoraCardHtml}
         `;
         el.appendChild(wrapper);
@@ -838,7 +880,7 @@ Object.assign(ui, {
 
     async opsValidateHojaTaller(skipConfirm = false) {
         if (!state.user || (this.getEffectiveRole() !== 'OPERACIONES_IA' && !state.user.admin)) {
-            return this.notify("Acceso restringido: Solo Operaciones/Operario puede visar el ensamble en taller.", "error");
+            return this.notify("Acceso restringido: Solo Operaciones/Operario (o su Auxiliar vinculado) puede visar el ensamble en taller.", "error");
         }
         const co = state.data.companies?.[state.user.coId];
         const isHojaLocked = !state.user.admin && this.isDeliverableLocked && this.isDeliverableLocked('hoja_taller_fyq', co);
@@ -870,7 +912,7 @@ Object.assign(ui, {
 
     modalTallerReturnReason() {
         if (!state.user || (this.getEffectiveRole() !== 'OPERACIONES_IA' && !state.user.admin)) {
-            return this.notify("Acceso restringido: Solo Operaciones/Operario puede reportar incidencias de taller.", "error");
+            return this.notify("Acceso restringido: Solo Operaciones/Operario (o su Auxiliar vinculado) puede reportar incidencias de taller.", "error");
         }
         const reasons = typeof WORKSHOP_INCIDENCE_REASONS !== 'undefined' ? WORKSHOP_INCIDENCE_REASONS : [];
         const optionsHtml = reasons.map(r => `<option value="${this.escapeHTML(r.id)}">${this.escapeHTML(r.label)}</option>`).join('');
@@ -920,11 +962,11 @@ Object.assign(ui, {
         const reasonObj = reasons.find(r => r.id === reasonId);
         const label = reasonObj ? reasonObj.label : reasonId;
 
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('taller-return-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl ? elUrl.value : '', elUrl, { required: true, label: 'las evidencias de incidencia en taller' })
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('taller-return-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('ops-return-hoja-' + state.user.coId, 1500)) return;
 
         const ok = await state.returnHojaTallerByOperator(reasonId, label, urlCheck.url);
@@ -945,25 +987,29 @@ Object.assign(ui, {
         const isOps = effRole === 'OPERACIONES_IA';
         const roleDisplay = (state.user.role !== effRole) ? `${state.user.role} (${effRole})` : effRole;
 
+        const dtAi = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('input-bitacora-url', 'input-bitacora-perm-check') : { btn: '', checkbox: '' };
         const html = `
-            <p class="text-xs text-slate-300 mb-3 leading-relaxed">Cada uso puntual de IA generativa se registra aquí mediante su <strong>Ficha de Prompt (DOC_4)</strong>. Al final del trimestre, Operaciones recopilará todas estas fichas en la <strong>Bitácora oficial (4A / 4B)</strong>.</p>
-            <div class="bg-cyan-950/30 border border-cyan-500/30 p-2.5 mb-3 text-xs text-slate-300 font-mono">
-                <span class="text-mars-cyan font-bold">ℹ️ REGISTRO DIRECTO AUDITABLE:</span> Tu ficha (${this.escapeHTML(roleDisplay)}) quedará registrada al instante en la Bitácora oficial del equipo, sujeta a auditoría posterior por Operaciones e IA y el profesorado.
+            <p class="text-xs text-slate-300 mb-3 leading-relaxed font-sans">Cada uso puntual de IA generativa se registra aquí mediante su <strong>Ficha de Prompt IA</strong>. Al final del trimestre, Operaciones recopilará todas estas fichas en la <strong>Bitácora oficial (4A / 4B)</strong>.</p>
+            <div class="bg-cyan-950/30 border border-cyan-500/30 p-2.5 mb-3 text-xs text-slate-300 font-sans rounded">
+                <span class="text-mars-cyan font-bold">ℹ️ Registro auditable:</span> Tu ficha (${this.escapeHTML(roleDisplay)}) quedará registrada al instante en la Bitácora oficial del equipo, sujeta a auditoría posterior por Operaciones e IA y el profesorado.
             </div>
-            <div class="space-y-3">
-                <div>
-                    <label for="ai-tool" class="text-xs text-mars-cyan font-bold uppercase block mb-1">Proveedor / Herramienta IA Autorizada</label>
-                    <select id="ai-tool" class="w-full min-h-[44px] bg-slate-900 border border-cyan-500/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-cyan-400 font-mono">
-                        ${optionsHtml}
-                    </select>
-                </div>
-                <div class="space-y-1.5 mb-3">
-                    <label for="input-bitacora-url" class="text-[11px] font-mono text-slate-300 uppercase tracking-wide block">
-                        Enlace a Plantilla de Prompt / Uso de IA (Google Docs)
-                    </label>
-                    <div class="mb-2">
+            <div class="space-y-3 font-sans">
+                <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
+                    <div class="text-xs text-mars-cyan font-bold uppercase">1. Prepara el documento</div>
+                    <div>
+                        <label for="ai-tool" class="text-xs text-slate-300 font-bold block mb-1">Herramienta de IA usada</label>
+                        <select id="ai-tool" class="w-full min-h-[44px] bg-slate-900 border border-cyan-500/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-cyan-400">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                    <div>
                         ${this.renderDocTemplateBtn('DOC_4_BITACORA_IA')}
                     </div>
+                </div>
+                <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
+                    <label for="input-bitacora-url" class="text-xs text-mars-cyan font-bold uppercase block">
+                        2. Pega el enlace <span class="text-slate-400 font-normal normal-case">(no /copy)</span>
+                    </label>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input type="url" 
                                id="input-bitacora-url" 
@@ -972,15 +1018,18 @@ Object.assign(ui, {
                                onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })"
                                placeholder="https://docs.google.com/document/d/..." 
                                class="flex-1 bg-slate-900 border border-slate-700 p-2 text-base sm:text-xs text-white rounded font-mono outline-none focus:border-cyan-400 min-h-[44px]">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('input-bitacora-url') : ''}
+                        ${dtAi.btn || ''}
                     </div>
                     <p class="text-[11px] text-slate-300 font-sans">
-                        Usa primero <strong>[📋 Hacer Copia en Drive]</strong> y pega el enlace de vuestra copia (no <code>/copy</code>).
+                        Usa primero <strong>Hacer copia en Drive</strong> y pega el enlace de vuestra copia (no <code>/copy</code>).
                     </p>
-                    <label class="mars-checkbox-label flex items-start gap-2.5 cursor-pointer p-2 bg-black/50 border border-slate-800 rounded min-h-[44px]">
+                </div>
+                <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
+                    <div class="text-xs text-mars-cyan font-bold uppercase">3. Comprueba permisos y envía</div>
+                    <label class="mars-checkbox-label flex items-start gap-2.5 cursor-pointer p-2.5 bg-black/50 border border-slate-800 rounded min-h-[44px]">
                         <input type="checkbox" id="input-bitacora-perm-check" class="mars-touch-input">
                         <span class="mars-checkbox-visual mt-0.5"></span>
-                        <span class="text-xs text-slate-200 font-sans">Confirmo que el Google Doc tiene acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</span>
+                        <span class="text-xs text-slate-200 font-sans">Confirmo que en Google Drive he marcado <strong>«Fomento centros de enseñanza (Lector)»</strong> para que el equipo y el profesor puedan abrirlo.</span>
                     </label>
                 </div>
             </div>
@@ -1109,7 +1158,7 @@ Object.assign(ui, {
                 <p class="text-slate-200 leading-relaxed">Al anular esta ficha dejará de computar en contratos y medallas, y se enviará aviso con el motivo a <strong>Operaciones</strong> y <strong>CEO</strong>.</p>
                 <div>
                     <label for="inv-ai-reason-select" class="text-[11px] font-bold uppercase text-red-300 block mb-1">Motivo tipificado de anulación:</label>
-                    <select id="inv-ai-reason-select" class="min-h-[44px] w-full bg-black border border-mars-magenta/50 text-white text-xs p-2.5 rounded outline-none">
+                    <select id="inv-ai-reason-select" class="min-h-[44px] w-full bg-black border border-mars-magenta/50 text-white text-base sm:text-xs p-2.5 rounded outline-none">
                         ${reasons.map(r => `<option value="${this.escapeAttr(r)}">${this.escapeHTML(r)}</option>`).join('')}
                     </select>
                 </div>
@@ -1161,7 +1210,7 @@ Object.assign(ui, {
                 selEurV += parseFloat(cb.getAttribute('data-eurv') || '0') || 0;
             }
         });
-        btn.textContent = `[ CONFIRMAR ${selCount}/${boxes.length} PARTIDAS · ${selEurV.toFixed(2)} €v ]`;
+        btn.textContent = `Confirmar ${selCount} de ${boxes.length} piezas · ${selEurV.toFixed(2)} €v`;
         this.saveOpsReceiptDraft(orderId);
     },
 

@@ -203,7 +203,15 @@ const ZERO_TEXT_ALLOWLIST_IDS = {
     'login-company-code': 'Código de acceso de empresa en el login (no es comunicación)',
     'aux-pin-input': 'PIN numérico de 4 dígitos (inputmode numeric, maxlength 4)',
     'catalog-search-input': 'Buscador local del catálogo (filtra, no se guarda ni se envía)',
-    'orbita-who-search': 'Buscador local de Quién es quién en Órbita. (filtra en memoria, no se guarda ni se envía)'
+    'orbita-who-search': 'Buscador local de Quién es quién en Órbita. (filtra en memoria, no se guarda ni se envía)',
+    'b2b-counter-price': 'Precio decimal estricto (inputmode decimal + regex) en contraoferta 2.ª mano',
+    'b2b-sell-price': 'Precio decimal estricto (inputmode decimal + regex) en venta 2.ª mano',
+    'ft-nahco3': 'Masa decimal estricta de bicarbonato (inputmode decimal + regex)',
+    'ft-acid-conc': 'Porcentaje decimal estricto de acidez (inputmode decimal + regex)',
+    'ft-cost': 'Coste decimal estricto de ensayo (inputmode decimal + regex)',
+    'edit-ft-nahco3': 'Masa decimal estricta de bicarbonato en edición (inputmode decimal + regex)',
+    'edit-ft-cost': 'Coste decimal estricto en edición (inputmode decimal + regex)',
+    'edit-ft-acid-conc': 'Porcentaje decimal estricto en edición (inputmode decimal + regex)'
 };
 // Funciones docentes con texto libre permitido: se verifican además dinámicamente (guarda de acceso)
 const TEACHER_ONLY_TEXT_FUNCTIONS = {
@@ -250,6 +258,8 @@ test('T1-02 Zero-Text (estático): ningún campo de texto libre fuera de la list
             if ((TEACHER_ONLY_TEXT_FUNCTIONS[rel] || []).includes(fn)) continue;
             const idMatch = f.tag.match(/\bid\s*=\s*["']([^"'$]+)["']/i);
             if (idMatch && ZERO_TEXT_ALLOWLIST_IDS[idMatch[1]]) continue;
+            // Excepción decimal estricta para importes reales en Recepción Física (real-eur-*, inputmode="decimal")
+            if (f.kind === 'input-text' && /\bid\s*=\s*["']real-eur-/i.test(f.tag) && /\binputmode\s*=\s*["']decimal["']/i.test(f.tag)) continue;
             // Única excepción sin id: nombre de empresa en solo lectura (disabled) en la ficha de empresa
             if (f.kind === 'input-text' && /\bdisabled\b/.test(f.tag) && /escapeAttr\(co\.name\)/.test(f.tag)) continue;
             violations.push(`${rel} › ${fn}: ${f.kind} → ${f.tag.slice(0, 110)}`);
@@ -266,6 +276,8 @@ test('T1-02 Zero-Text (dinámico): ninguna vista renderizada de alumno (incluida
             for (const f of findFreeTextFields(html)) {
                 const idMatch = f.tag.match(/\bid\s*=\s*["']([^"']+)["']/i);
                 if (idMatch && ZERO_TEXT_ALLOWLIST_IDS[idMatch[1]]) continue;
+                // Excepción decimal estricta para importes reales en Recepción Física (real-eur-*, inputmode="decimal")
+                if (f.kind === 'input-text' && /\bid\s*=\s*["']real-eur-/i.test(f.tag) && /\binputmode\s*=\s*["']decimal["']/i.test(f.tag)) continue;
                 // Mismo criterio que el estático: solo el nombre de la propia empresa en solo lectura
                 if (f.kind === 'input-text' && /\bdisabled\b/.test(f.tag) && f.tag.includes('value="AERO NOVA"')) continue;
                 violations.push(`${role}.${view}: ${f.kind} → ${f.tag.slice(0, 110)}`);

@@ -66,15 +66,15 @@ Object.assign(ui, {
         if (!state.user) return;
         const co = state.data.companies?.[state.user.coId];
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede enviar iteraciones de la Hoja de Taller.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede enviar iteraciones de la Hoja de Taller.", "warning");
         }
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('tech-hoja-perm-check')) return;
         const el = document.getElementById('tech-hoja-taller-drive-url');
         if (!el) return;
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(el.value, el, { required: true, label: 'la Hoja de Taller y BOM (DOC_10)' })
+            ? this.validateStudentDriveUrl(el.value, el, { required: true, label: 'la Hoja de Taller' })
             : { valid: Boolean(this.cleanInput(el.value)), url: this.cleanInput(el.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('tech-hoja-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('tech-send-hoja-' + state.user.coId, 1500)) return;
         state.sendHojaTallerToWorkshop(urlCheck.url);
     },
@@ -128,10 +128,10 @@ Object.assign(ui, {
             const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
             const verBadgeHtml = f.verified
-                ? '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ E Verificada</span>'
+                ? '<span class="px-1.5 py-0.5 text-[11px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ E Verificada</span>'
                 : (safeVideoUrl
-                    ? '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded uppercase">⏳ Pend. validar</span>'
-                    : '<span class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded uppercase">ℹ️ Sin vídeo</span>');
+                    ? '<span class="px-1.5 py-0.5 text-[11px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded uppercase">⏳ Pend. profe</span>'
+                    : '<span class="px-1.5 py-0.5 text-[11px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded uppercase">ℹ️ Sin vídeo</span>');
             const fid = String(f.id || '');
             const isLockedVerified = Boolean(f.verified && !state.user?.admin);
             const mobileVideoBtn = safeVideoUrl
@@ -186,10 +186,10 @@ Object.assign(ui, {
             const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
             const verPill = f.verified
-                ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ Oficial</span>'
+                ? '<span class="ml-1 px-1.5 py-0.5 text-[11px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ Oficial</span>'
                 : (safeVideoUrl
-                    ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded">⏳ Pend.</span>'
-                    : '<span class="ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded">Sin vídeo</span>');
+                    ? '<span class="ml-1 px-1.5 py-0.5 text-[11px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded">⏳ Pend. profe</span>'
+                    : '<span class="ml-1 px-1.5 py-0.5 text-[11px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded">Sin vídeo</span>');
             const fid = String(f.id || '');
             const isLockedVerified = Boolean(f.verified && !state.user?.admin);
             const videoCellHtml = safeVideoUrl
@@ -271,11 +271,11 @@ Object.assign(ui, {
                 return `
                     <div class="bg-amber-950/60 border border-amber-500 rounded-lg p-3.5 text-xs space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-amber-400 font-bold uppercase">⏳ Licencia AESA pendiente de Coordinación</span>
+                            <span class="text-amber-400 font-bold uppercase">⏳ Turno del profesorado · Permiso de Vuelo (AESA)</span>
                             ${utilBtnsHtml}
                         </div>
                         ${aesaTracker}
-                        <p class="text-slate-200">El CEO ya tramitó la Licencia AESA (${Number(license.feePaid || 50)} €v). Los vuelos se abrirán cuando el Claustro valide el expediente.</p>
+                        <p class="text-slate-200 font-sans">El CEO ya tramitó el Permiso de Vuelo AESA (${Number(license.feePaid || 50)} €v). Los vuelos se abrirán cuando el profesorado valide el expediente. Mientras tanto puedes preparar piezas en <strong>Taller</strong> o vender sobras en <strong>2.ª mano</strong>.</p>
                     </div>`;
             }
             if (license && license.status === 'DENEGADA') {
@@ -287,13 +287,20 @@ Object.assign(ui, {
                 return `
                     <div class="bg-red-950/70 border border-red-500 rounded-lg p-3.5 text-xs space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-red-400 font-bold uppercase">❌ Licencia AESA denegada</span>
+                            <span class="text-red-400 font-bold uppercase">❌ Permiso de Vuelo (AESA) denegado</span>
                             ${utilBtnsHtml}
                         </div>
                         ${aesaTracker}
-                        <p class="text-slate-200">Motivo: <em>"${this.escapeHTML(license.rejectReason || 'Incumplimiento de protocolos técnicos o de seguridad.')}"</em></p>
-                        <p class="text-slate-300 text-xs">Corrige lo indicado y pide al <strong>CEO</strong> que reenvíe la solicitud en la Sala de Mando (tasa: ${resubFee} €v).</p>
+                        <p class="text-slate-200 font-sans">Motivo: <em>"${this.escapeHTML(license.rejectReason || 'Incumplimiento de protocolos técnicos o de seguridad.')}"</em></p>
+                        <p class="text-slate-300 text-xs font-sans">Corrige lo indicado y pide al <strong>CEO</strong> que reenvíe la solicitud en la Sala de Mando (tasa: ${resubFee} €v).</p>
                         ${safeRepUrl ? `<div><a href="${safeRepUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-900/50 text-red-100 border border-red-400/60 rounded font-mono hover:bg-red-800/70 transition-colors">📄 Ver Informe Docente ↗</a></div>` : ''}
+                        <details class="bg-black/60 border border-red-500/30 p-2.5 rounded">
+                            <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold text-xs select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                            <div class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 space-y-2 font-sans">
+                                <p>• Si el CEO ha faltado hoy y no puede reenviar el permiso, avisa al profesorado de forma confidencial.</p>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                            </div>
+                        </details>
                     </div>`;
             }
             return `
@@ -337,20 +344,29 @@ Object.assign(ui, {
                 ? (hasBomMounted
                     ? `<button type="button" onclick="ui.modalNewFlightTest()" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-mars-cyan hover:bg-white text-black font-black text-sm uppercase tracking-wider shadow-[0_0_12px_rgba(0,240,255,0.35)] transition-colors">+ REGISTRAR VUELO</button>`
                     : `<button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-amber-500/50 text-amber-300 hover:bg-amber-950/40 font-black text-xs sm:text-sm uppercase tracking-wider transition-colors">🔒 Monta tu cohete primero en Taller</button>`)
-                : `<button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Permiso de Vuelo (AESA) tramitado por el CEO y aprobado por Coordinación.', 'error')" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-black text-xs sm:text-sm uppercase tracking-wider cursor-not-allowed">🔒 Vuelos bloqueados (requiere Permiso de Vuelo AESA)</button>`)
-            : `<div class="bg-slate-950 border border-slate-800 px-3 py-2.5 rounded-lg text-xs font-mono text-slate-300">🔒 Solo el Dpto. Técnico puede registrar vuelos.</div>`;
+                : (() => {
+                    const pDoc = co.deliverables?.preliminaryReport;
+                    const pDone = Boolean(pDoc && ((pDoc.status === 'DELIVERED_TO_TEACHER' && pDoc.driveUrl) || (typeof pDoc === 'string' && pDoc.length > 0)));
+                    const pAtCeo = Boolean(pDoc && pDoc.status === 'SUBMITTED_TO_CEO');
+                    if (!pDone && !pAtCeo) {
+                        return `<button type="button" onclick="ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables' })" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs sm:text-sm uppercase tracking-wider transition-colors">🔒 Sube primero el Informe Preliminar en Entregables ➔</button>`;
+                    }
+                    return `<button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Permiso de Vuelo (AESA) tramitado por el CEO y aprobado por Coordinación.', 'error')" class="w-full min-h-[44px] py-3 px-4 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-black text-xs sm:text-sm uppercase tracking-wider cursor-not-allowed">🔒 Vuelos bloqueados (requiere Permiso de Vuelo AESA)</button>`;
+                })())
+            : `<div class="bg-slate-950 border border-slate-800 px-3 py-2.5 rounded-lg text-xs font-sans text-slate-300">🔒 Solo el Dpto. Técnico (o su Auxiliar vinculado) puede registrar vuelos.</div>`;
 
         wrapper.innerHTML = `
         <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter">Banco de Vuelos · Fase ${this.escapeHTML(activeFlightPhase)}</h2>
-                    <p class="text-xs text-slate-300 font-mono">La eficiencia <strong class="text-mars-cyan">E = Altura / Coste</strong> se calcula automáticamente al guardar.</p>
+                    <p class="text-xs text-slate-300 font-sans">La eficiencia <strong class="text-mars-cyan">E = Altura / Coste</strong> se calcula automáticamente al guardar.</p>
                 </div>
             </div>
 
             ${aesaBannerHtml}
             ${bomMissingBannerHtml}
+            ${(canFlyNow && hasBomMounted) ? primaryFlightBtnHtml : ''}
 
             <div class="grid grid-cols-3 gap-2.5 text-center">
                 <div class="terminal-border bg-mars-card p-3 rounded-lg">
@@ -367,7 +383,7 @@ Object.assign(ui, {
                 </div>
             </div>
 
-            ${primaryFlightBtnHtml}
+            ${!(canFlyNow && hasBomMounted) ? primaryFlightBtnHtml : ''}
 
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-yellow space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -386,10 +402,10 @@ Object.assign(ui, {
                     ${flightCardsMobileHtml}
                 </div>
                 <p class="hidden sm:block lg:hidden text-xs font-mono text-slate-400">↔ Desliza horizontalmente para ver todas las columnas</p>
-                <div class="hidden sm:block overflow-x-auto w-full max-h-[460px] overflow-y-auto">
+                <div class="hidden sm:block overflow-x-auto overscroll-contain w-full max-h-[460px] overflow-y-auto">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 z-10 bg-mars-card">
-                            <tr><th class="py-2 pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fecha</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fuselaje</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Mix (Sól/Líq)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Coste (€v)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">H (mm)</th><th class="pr-3 text-mars-yellow sticky top-0 bg-mars-card border-b border-mars-border">E = H/C</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Vídeo Cálculo E</th><th class="sticky top-0 bg-mars-card border-b border-mars-border">Acciones</th></tr>
+                            <tr><th class="py-2 pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fecha</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fuselaje</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Mezcla (g / ml)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Coste (€v)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">H (mm)</th><th class="pr-3 text-mars-yellow sticky top-0 bg-mars-card border-b border-mars-border">E = H/C</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Vídeo Cálculo E</th><th class="sticky top-0 bg-mars-card border-b border-mars-border">Acciones</th></tr>
                         </thead>
                         <tbody>${ftHtml}</tbody>
                     </table>
@@ -440,7 +456,7 @@ Object.assign(ui, {
                             <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug">${this.escapeHTML(item.name || 'Componente Especial I+D')}</h4>
                             ${approvedItemsHtml}
                             ${item.returnReason ? `<p class="text-xs text-red-300 font-mono mt-1"><strong>Observación CEO:</strong> ${this.escapeHTML(item.returnReason)}</p>` : ''}
-                            ${item.denialReason && item.status === 'DENEGADA' ? `<div class="mt-2 p-2.5 bg-red-950/50 border border-red-500/60 rounded text-xs text-red-200 font-sans leading-relaxed break-words"><strong class="text-red-300 uppercase font-mono text-[10px] block mb-0.5">Motivo de Coordinación:</strong>${this.escapeHTML(item.denialReason)}</div>` : ''}
+                            ${item.denialReason && item.status === 'DENEGADA' ? `<div class="mt-2 p-2.5 bg-red-950/50 border border-red-500/60 rounded text-xs text-red-200 font-sans leading-relaxed break-words"><strong class="text-red-300 uppercase font-mono text-[11px] block mb-0.5">Motivo de Coordinación:</strong>${this.escapeHTML(item.denialReason)}</div>` : ''}
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 ${(item.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.driveUrl))) ? `
                                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-300 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 transition-colors">
@@ -632,9 +648,12 @@ Object.assign(ui, {
                         ? `<button type="button" onclick="ui.modalSplitOrderItem('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-3 py-1.5 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors whitespace-nowrap rounded" title="Separar unidades para usar unas en el cohete y dejar otras en caja">✂️ Separar unidades</button>`
                         : '';
                     const isMenuOpen = this.workshopMenuOpenId === item.itemKey;
+                    const quickSellBtn = (canEditWorkshop && !isChecked)
+                        ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap rounded">🤝 Vender sobra</button>`
+                        : '';
                     statusAction = canEditWorkshop
-                        ? `<button type="button" onclick="ui.toggleWorkshopItemMenu('${this.escapeJsArg(item.itemKey)}')" aria-label="Más opciones de ${this.escapeAttr(item.name)}" aria-expanded="${isMenuOpen}" class="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center bg-slate-800 border ${isMenuOpen ? 'border-mars-cyan text-mars-cyan' : 'border-slate-700 text-slate-200'} hover:border-mars-cyan hover:text-mars-cyan text-xs font-bold rounded transition-colors whitespace-nowrap">⋯ Opciones</button>`
-                        : `<span class="text-xs font-mono text-slate-400">Solo Técnico</span>`;
+                        ? `<div class="flex items-center gap-1.5 flex-wrap">${quickSellBtn}<button type="button" onclick="ui.toggleWorkshopItemMenu('${this.escapeJsArg(item.itemKey)}')" aria-label="Más opciones de ${this.escapeAttr(item.name)}" aria-expanded="${isMenuOpen}" class="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center bg-slate-800 border ${isMenuOpen ? 'border-mars-cyan text-mars-cyan' : 'border-slate-700 text-slate-200'} hover:border-mars-cyan hover:text-mars-cyan text-xs font-bold rounded transition-colors whitespace-nowrap">⋯ Opciones</button></div>`
+                        : `<span class="text-xs font-sans text-slate-400">Solo Técnico (o su Auxiliar vinculado)</span>`;
                     item._splitBtnHtml = splitBtn;
                     item._isMenuOpen = isMenuOpen;
                 }
@@ -698,7 +717,7 @@ Object.assign(ui, {
 
         const faseIIILockNotice = isHojaLocked
             ? `<div class="bg-cyan-950/30 border border-cyan-500/40 p-2.5 rounded text-xs text-slate-200 font-sans mb-2">
-                <strong class="text-mars-cyan">🛠️ Canal Vivo I+D ⇄ Taller:</strong> Aunque la entrega oficial con nota en FyQ se habilita en <strong>Fase III (15/02/2027)</strong>, enviad ya aquí cada versión del diseño/BOM para que Operaciones registre validaciones o incidencias en el <strong>Histórico de Montaje</strong>.
+                <strong class="text-mars-cyan">🛠️ Canal Vivo I+D ⇄ Taller:</strong> Aunque la entrega oficial con nota en FyQ se habilita en <strong>Fase III (15/02/2027)</strong>, enviad ya aquí cada versión del diseño y lista de piezas para que Operaciones registre validaciones o incidencias en el <strong>Histórico de Montaje</strong>.
                </div>`
             : '';
 
@@ -712,7 +731,7 @@ Object.assign(ui, {
                         ${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}
                     </div>
                     <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
-                        <label for="tech-hoja-taller-drive-url" class="font-bold text-mars-cyan block">2. Pega tu enlace</label>
+                        <label for="tech-hoja-taller-drive-url" class="font-bold text-mars-cyan block">2. Pega tu enlace <span class="text-slate-400 font-normal">(no /copy)</span></label>
                         ${(() => {
                             const dt = (canEditWorkshop && this.renderDriveTestBtnHtml) ? this.renderDriveTestBtnHtml('tech-hoja-taller-drive-url', 'tech-hoja-perm-check') : { btn: '', checkbox: '' };
                             return `
@@ -727,7 +746,7 @@ Object.assign(ui, {
                         <div class="font-bold text-mars-cyan">3. Envía a Operaciones</div>
                         ${canEditWorkshop
                             ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">🚀 Enviar a Operaciones</button>`
-                            : `<span class="text-[11px] font-mono text-slate-400 uppercase">🔒 Solo Dpto. Técnico</span>`}
+                            : `<span class="text-[11px] font-sans text-slate-400">🔒 Solo Dpto. Técnico (o su Auxiliar vinculado)</span>`}
                     </div>
                 </div>
                 <details class="bg-black/40 border border-slate-800 rounded text-xs">
@@ -752,8 +771,8 @@ Object.assign(ui, {
                 </div>
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
                     <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Operaciones aún no ha validado? Qué adelantar hoy</summary>
-                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
-                        <p>• Prepara tu siguiente prueba en <strong>Banco I+D</strong> o separa excedentes en <strong>Taller</strong> para vender en B2B.</p>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                        <p>• Prepara tu siguiente prueba en <strong>Banco I+D</strong> o separa sobrantes en <strong>Taller</strong> para vender en <strong>2.ª mano</strong>.</p>
                         <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón Confidencial al Profesorado ➔</button>
                     </div>
                 </details>
@@ -802,6 +821,13 @@ Object.assign(ui, {
                 </div>
                 <p class="text-xs text-slate-300 font-sans">Operaciones ha validado el montaje físico definitivo. La Hoja de Taller está pendiente del visado final del CEO hacia el profesor de FyQ.</p>
                 ${(hojaUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(hojaUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : encodeURI(hojaUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono"><span>Ver Documento Drive ↗</span></a>` : ''}
+                <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
+                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                        <p>• Mientras el CEO visa la Hoja de Taller, puedes avanzar vuelos en <strong>Banco I+D</strong> o revisar piezas en <strong>Taller</strong>.</p>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                    </div>
+                </details>
             </div>`;
         } else if (hojaStatus === 'CEO_REVISION' || hojaStatus === 'RETURNED_BY_TEACHER') {
             const isTeacherHojaRet = Boolean(hojaFyq.returnByTeacher || hojaStatus === 'RETURNED_BY_TEACHER');
@@ -930,7 +956,7 @@ Object.assign(ui, {
 
                 <p class="text-xs text-slate-300 font-sans">Marca ✓ las piezas del cohete · Pulsa <strong>«⋯ Opciones»</strong> para separar o vender sobras.</p>
 
-                <div id="tech-bom-scroll-list" class="sm:max-h-[480px] sm:overflow-y-auto pr-1">
+                <div id="tech-bom-scroll-list" class="sm:max-h-[480px] sm:overflow-y-auto overscroll-contain pr-1">
                     ${bomHtml}
                 </div>
 
@@ -1018,7 +1044,7 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user?.isCoordinator && !String(state.user?.role || '').toUpperCase().startsWith('COORD')) {
-            return this.notify("Solo el Departamento Técnico (I+D) o Coordinación pueden modificar el desglose BOM.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado, o Coordinación, pueden modificar la lista de piezas del cohete.", "warning");
         }
         const winY = (typeof window !== 'undefined') ? window.scrollY : 0;
         const listEl = (typeof document !== 'undefined') ? document.getElementById('tech-bom-scroll-list') : null;
@@ -1055,7 +1081,7 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
         if (this.getEffectiveRole(co) !== 'TECNICO') {
-            return this.notify("Solo el Departamento Técnico (I+D) puede separar lotes del inventario.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede separar lotes del inventario.", "warning");
         }
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         const item = ord?.items?.[itemIdx];
@@ -1159,7 +1185,7 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
         if (this.getEffectiveRole(co) !== 'TECNICO') {
-            return this.notify("Solo el Departamento Técnico (I+D) puede proponer ventas de material B2B.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede proponer ventas en 2.ª mano.", "warning");
         }
 
         const ord = co.orders.find(o => String(o.id) === String(orderId));
@@ -1224,7 +1250,7 @@ Object.assign(ui, {
                 <div>
                     <label for="b2b-sell-price" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Precio Propuesto (000,00 €v) *</label>
                     <div class="flex items-center gap-2">
-                        <input type="number" inputmode="decimal" min="0.10" max="999.99" step="0.01" id="b2b-sell-price" value="${defaultPriceFmt}" placeholder="000.00" onkeydown="if(['e','E','+','-'].includes(event.key)) event.preventDefault();" oninput="this.dataset.edited='1'; if (ui.sanitizeB2BPriceInput) ui.sanitizeB2BPriceInput(this); ui.updateSellB2BPreview(${unitCost.toFixed(4)}); ui.validateB2BPrice(this);" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-sm text-mars-green font-mono font-bold outline-none">
+                        <input type="text" inputmode="decimal" id="b2b-sell-price" value="${defaultPriceFmt}" placeholder="000,00" oninput="this.dataset.edited='1'; if (ui.sanitizeB2BPriceInput) ui.sanitizeB2BPriceInput(this); ui.updateSellB2BPreview(${unitCost.toFixed(4)}); ui.validateB2BPrice(this);" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-sm text-mars-green font-mono font-bold outline-none">
                         <span class="px-3 py-2.5 min-h-[44px] flex items-center bg-slate-950 border border-slate-700 text-mars-yellow font-mono font-bold text-sm">€v</span>
                     </div>
                     <p id="b2b-sell-preview" class="text-[11px] text-slate-300 font-mono mt-1">Coste original (${qty} ud): <strong class="text-mars-cyan">${totalOrigCost.toFixed(2)} €v</strong> · Precio unitario B2B: <strong class="text-mars-green">${(defaultPrice / qty).toFixed(2)} €v/ud</strong></p>
@@ -1236,12 +1262,12 @@ Object.assign(ui, {
         this.showModal(item.b2bStatus === 'RECHAZADO_FINANZAS' ? "Reajustar Propuesta B2B" : "Proponer Venta 2.ª mano a Finanzas", html, actions);
     },
 
-    async confirmSellB2B(orderId, itemIdx) {
+    async confirmSellB2B(orderId, itemIdx, skipConfirm = false) {
         if (!state.user || state.user.admin) return;
         const co = state.data.companies[state.user.coId];
         if (!co || !co.orders) return;
         if (this.getEffectiveRole(co) !== 'TECNICO') {
-            return this.notify("Solo el Departamento Técnico (I+D) puede proponer ventas B2B.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede proponer ventas en 2.ª mano.", "warning");
         }
 
         const elPrice = document.getElementById('b2b-sell-price');
@@ -1268,7 +1294,7 @@ Object.assign(ui, {
         if (!ord || !ord.items || !ord.items[itemIdx]) return;
         const origItem = ord.items[itemIdx];
         if (['EN_VENTA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(origItem.b2bStatus)) {
-            return this.notify("Este lote ya tiene una operación B2B activa o vendida.", "error");
+            return this.notify("Este lote ya tiene una operación de 2.ª mano activa o vendida.", "error");
         }
         const totalQty = Number(origItem.qty) || 1;
         const sellQty = elQty ? parseInt(elQty.value, 10) : totalQty;
@@ -1278,6 +1304,18 @@ Object.assign(ui, {
         const minLotPrice = Math.max(0.10, Math.round(0.01 * sellQty * 100) / 100);
         if (price < minLotPrice) {
             return this.notify(`El precio mínimo del lote es de ${minLotPrice.toFixed(2)} €v (al menos 0.01 €v por unidad).`, "warning");
+        }
+
+        const sellItemKey = `${orderId}-${itemIdx}`;
+        const isInBom = Array.isArray(co.bom) && co.bom.includes(sellItemKey);
+        const removesFromRocket = isInBom && sellQty === totalQty;
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🤝 Confirmar venta de 2.ª mano',
+                `Vas a proponer a Finanzas vender ${sellQty} ud de "${origItem.name || 'Pieza'}" por ${price.toFixed(2)} €v.\n${removesFromRocket ? '⚠️ Al vender todas las unidades, esta pieza se retirará de la lista de piezas del cohete.' : 'El lote quedará pendiente de aprobación por Finanzas antes de publicarse.'}`,
+                () => this.confirmSellB2B(orderId, itemIdx, true),
+                'Sí, Enviar a Finanzas'
+            );
         }
 
         if (this.acquireActionLock && !this.acquireActionLock(`tech-sell-b2b-${orderId}-${itemIdx}`, 1500)) return;
@@ -1442,7 +1480,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || !co.orders) return;
         if (this.getEffectiveRole(co) !== 'TECNICO') {
-            return this.notify("Solo el Departamento Técnico (I+D) puede devolver esta pieza a stock.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede devolver esta pieza a stock.", "warning");
         }
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         const item = ord?.items?.[itemIdx];
@@ -1512,7 +1550,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede registrar ensayos de vuelo.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede registrar ensayos de vuelo.", "warning");
         }
         const canFlyNow = Boolean(state.user?.admin || (co.launchLicense && co.launchLicense.status === 'APROBADA'));
         if (!canFlyNow) {
@@ -1550,15 +1588,15 @@ Object.assign(ui, {
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div>
                             <label for="ft-nahco3" class="text-xs text-slate-300 uppercase block mb-1">Bicarbonato (g)</label>
-                            <input type="number" inputmode="decimal" min="0.1" step="0.1" id="ft-nahco3" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 15.0" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
+                            <input type="text" inputmode="decimal" id="ft-nahco3" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 15,0" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
                         </div>
                         <div>
                             <label for="ft-vinegar" class="text-xs text-slate-300 uppercase block mb-1">Vinagre (ml)</label>
                             <input type="number" inputmode="numeric" min="1" step="1" id="ft-vinegar" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 150" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
                         </div>
                         <div>
-                            <label for="ft-acid-conc" class="text-xs text-slate-300 uppercase block mb-1">% Ácido</label>
-                            <input type="number" inputmode="decimal" min="0.5" max="100" step="0.1" value="5" id="ft-acid-conc" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 5" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
+                            <label for="ft-acid-conc" class="text-xs text-slate-300 uppercase block mb-1">% Ácido del vinagre (ver etiqueta, ej. 5)</label>
+                            <input type="text" inputmode="decimal" value="5" id="ft-acid-conc" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 5" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
                         </div>
                     </div>
                 </div>
@@ -1572,7 +1610,7 @@ Object.assign(ui, {
                         </div>
                         <div>
                             <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste (€v) ${currentBomCost > 0 ? `<span class="text-cyan-300">(mín. ${currentBomCost.toFixed(2)})</span>` : ''}</label>
-                            <input type="number" inputmode="decimal" min="${currentBomCost > 0 ? currentBomCost.toFixed(2) : '0.01'}" step="0.01" value="${currentBomCost > 0 ? currentBomCost.toFixed(2) : ''}" id="ft-cost" oninput="ui.previewFlightEfficiency()" placeholder="Coste (€v)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full rounded">
+                            <input id="ft-cost" type="text" inputmode="decimal" value="${currentBomCost > 0 ? currentBomCost.toFixed(2) : ''}" oninput="ui.previewFlightEfficiency()" placeholder="Coste (€v)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full rounded">
                             ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">⚡ Usar coste cohete (${currentBomCost.toFixed(2)} €v)</button>` : ''}
                         </div>
                     </div>
@@ -1648,7 +1686,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || !Array.isArray(co.flightTests)) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede editar ensayos de vuelo.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede editar ensayos de vuelo.", "warning");
         }
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
@@ -1671,35 +1709,35 @@ Object.assign(ui, {
         const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
         const bottleOpts = bottles.includes(curBottle) ? bottles : [curBottle, ...bottles];
         const html = `
-            <div class="space-y-3 font-mono text-xs">
+            <div class="space-y-3 font-sans text-xs">
                 <div>
                     <label for="edit-ft-bottle" class="text-slate-300 uppercase font-bold block mb-1">Fuselaje / Botella</label>
                     <select id="edit-ft-bottle" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow">
                         ${bottleOpts.map(b => `<option value="${this.escapeHTML(b)}" ${b === curBottle ? 'selected' : ''}>${this.escapeHTML(b)}</option>`).join('')}
                     </select>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label for="edit-ft-nahco3" class="text-slate-300 uppercase font-bold block mb-1">Bicarbonato (g)</label>
-                        <input type="number" id="edit-ft-nahco3" inputmode="decimal" min="0.1" step="0.1" value="${naVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                        <input type="text" id="edit-ft-nahco3" inputmode="decimal" value="${naVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                     <div>
                         <label for="edit-ft-vinegar" class="text-slate-300 uppercase font-bold block mb-1">Vinagre (ml)</label>
                         <input type="number" id="edit-ft-vinegar" inputmode="numeric" min="1" step="1" value="${vinVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                     <div>
-                        <label for="edit-ft-cost" class="text-slate-300 uppercase font-bold block mb-1">Coste (€v) ${bomFloor > 0 ? `<span class="text-cyan-300">(mín. BOM ${bomFloor.toFixed(2)})</span>` : ''}</label>
-                        <input type="number" id="edit-ft-cost" inputmode="decimal" min="${bomFloor > 0 ? bomFloor.toFixed(2) : '0.01'}" step="0.01" value="${costVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" oninput="const w=document.getElementById('edit-ft-cost-warn'); if(w){const v=parseFloat(String(this.value||'').replace(',','.')); w.classList.toggle('hidden', !(${bomFloor > 0 && !state.user?.admin ? 'true' : 'false'} && Number.isFinite(v) && v < ${bomFloor.toFixed(2)}));}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta">
-                        ${bomFloor > 0 ? `<button type="button" onclick="const el=document.getElementById('edit-ft-cost'); if(el){el.value='${bomFloor.toFixed(2)}'; el.dispatchEvent(new Event('input'));}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2 py-1 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">⚡ Usar coste BOM (${bomFloor.toFixed(2)} €v)</button>` : ''}
-                        <p id="edit-ft-cost-warn" class="${(bomFloor > 0 && !state.user?.admin && costVal < bomFloor) ? '' : 'hidden '}text-[11px] text-red-300 font-sans mt-1">⛔ No puede ser inferior al BOM (${bomFloor.toFixed(2)} €v).</p>
+                        <label for="edit-ft-cost" class="text-slate-300 uppercase font-bold block mb-1">Coste (€v) ${bomFloor > 0 ? `<span class="text-cyan-300">(mín. cohete ${bomFloor.toFixed(2)})</span>` : ''}</label>
+                        <input type="text" id="edit-ft-cost" inputmode="decimal" value="${costVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" oninput="const w=document.getElementById('edit-ft-cost-warn'); if(w){const v=parseFloat(String(this.value||'').replace(',','.')); w.classList.toggle('hidden', !(${bomFloor > 0 && !state.user?.admin ? 'true' : 'false'} && Number.isFinite(v) && v < ${bomFloor.toFixed(2)}));}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta">
+                        ${bomFloor > 0 ? `<button type="button" onclick="const el=document.getElementById('edit-ft-cost'); if(el){el.value='${bomFloor.toFixed(2)}'; el.dispatchEvent(new Event('input'));}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2 py-1 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">⚡ Usar coste del cohete (${bomFloor.toFixed(2)} €v)</button>` : ''}
+                        <p id="edit-ft-cost-warn" class="${(bomFloor > 0 && !state.user?.admin && costVal < bomFloor) ? '' : 'hidden '}text-[11px] text-red-300 font-sans mt-1">⛔ No puede ser inferior al coste de tus piezas (${bomFloor.toFixed(2)} €v).</p>
                     </div>
                     <div>
                         <label for="edit-ft-height" class="text-slate-300 uppercase font-bold block mb-1">Altura H (mm)</label>
                         <input type="number" id="edit-ft-height" inputmode="numeric" min="1" step="1" value="${hMm.toFixed(0)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green">
                     </div>
                     <div>
-                        <label for="edit-ft-acid-conc" class="text-slate-300 uppercase font-bold block mb-1">% Ácido</label>
-                        <input type="number" id="edit-ft-acid-conc" inputmode="decimal" min="0.5" max="100" step="0.1" value="${Number(f.acidConcPct || 5)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
+                        <label for="edit-ft-acid-conc" class="text-slate-300 uppercase font-bold block mb-1">% Ácido del vinagre (ver etiqueta, ej. 5)</label>
+                        <input type="text" id="edit-ft-acid-conc" inputmode="decimal" value="${Number(f.acidConcPct || 5)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                 </div>
                 <details class="bg-slate-950 border border-slate-800 rounded">
@@ -1740,13 +1778,24 @@ Object.assign(ui, {
         const elCost = document.getElementById('edit-ft-cost');
         const elH = document.getElementById('edit-ft-height');
         if (!elBottle || !elNa || !elVin || !elCost || !elH) return;
-        const na = parseFloat(String(elNa.value || '').replace(',', '.'));
-        const vin = parseFloat(String(elVin.value || '').replace(',', '.'));
-        const cost = parseFloat(String(elCost.value || '').replace(',', '.'));
-        const hMm = parseFloat(String(elH.value || '').replace(',', '.'));
+        const rawNaE = String(elNa.value || '').trim().replace(',', '.');
+        const rawVinE = String(elVin.value || '').trim().replace(',', '.');
+        const rawCostE = String(elCost.value || '').trim().replace(',', '.');
+        const rawHE = String(elH.value || '').trim().replace(',', '.');
+        const strictEditNum = /^[0-9]+(\.[0-9]+)?$/;
+        if (!strictEditNum.test(rawNaE) || !strictEditNum.test(rawVinE)) {
+            return this.notify("Masa (bicarbonato) y volumen (vinagre) deben ser números positivos (puedes usar punto o coma).", "error");
+        }
+        if (!strictEditNum.test(rawCostE) || !strictEditNum.test(rawHE)) {
+            return this.notify("Coste y altura deben ser números positivos (sin texto ni notación científica).", "error");
+        }
+        const na = parseFloat(rawNaE);
+        const vin = parseFloat(rawVinE);
+        const cost = parseFloat(rawCostE);
+        const hMm = parseFloat(rawHE);
         const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
         if (!state.user?.admin && bomFloor <= 0) {
-            return this.notify("Debes tener tu prototipo (BOM > 0 €v) marcado en Taller antes de editar un ensayo de vuelo.", "warning");
+            return this.notify("Debes tener tu prototipo (piezas del cohete > 0 €v) marcado en Taller antes de editar un ensayo de vuelo.", "warning");
         }
         if (!Number.isFinite(na) || na <= 0 || !Number.isFinite(vin) || vin <= 0) {
             return this.notify("Masa (NaHCO3) y volumen (vinagre) deben ser mayores que cero.", "error");
@@ -1755,13 +1804,17 @@ Object.assign(ui, {
             return this.notify("El coste del ensayo debe estar entre 0.01 y 1.000.000 €v.", "error");
         }
         if (bomFloor > 0 && !state.user?.admin && cost < bomFloor) {
-            return this.notify(`El coste del ensayo (${cost.toFixed(2)} €v) no puede ser inferior al coste de tu BOM (${bomFloor.toFixed(2)} €v).`, "warning");
+            return this.notify(`El coste del ensayo (${cost.toFixed(2)} €v) no puede ser inferior al coste de tu lista de piezas (${bomFloor.toFixed(2)} €v).`, "warning");
         }
         if (!Number.isFinite(hMm) || hMm <= 0 || hMm > 500000) {
             return this.notify("La altura debe estar entre 1 y 500.000 mm.", "error");
         }
-        if (this.acquireActionLock && !this.acquireActionLock('edit-ft-' + flightId, 1000)) return;
         const elConcE = document.getElementById('edit-ft-acid-conc');
+        const rawConcE = elConcE ? String(elConcE.value || '').trim().replace(',', '.') : '';
+        if (rawConcE && !strictEditNum.test(rawConcE)) {
+            return this.notify("El % de ácido del vinagre debe ser un número positivo (ej. 5).", "warning");
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('edit-ft-' + flightId, 1000)) return;
         const elH1E = document.getElementById('edit-ft-trig-h1');
         const elH2E = document.getElementById('edit-ft-trig-h2');
         const concE = elConcE ? parseFloat(String(elConcE.value || '').replace(',', '.')) : NaN;
@@ -1858,15 +1911,15 @@ Object.assign(ui, {
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede registrar ensayos de vuelo.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede registrar ensayos de vuelo.", "warning");
         }
 
         if (!state.user?.admin && (!co.launchLicense || co.launchLicense.status !== 'APROBADA')) {
-            return this.notify("⛔ Lanzamiento bloqueado: Se requiere Licencia de Lanzamiento AESA (DOC_14) tramitada por el CEO y validada por Coordinación Docente.", "error");
+            return this.notify("⛔ Lanzamiento bloqueado: Se requiere el Permiso de Vuelo (AESA) tramitado por el CEO y validado por Coordinación.", "error");
         }
         const currentBomCost = state.calculateBomCost ? state.calculateBomCost(co) : 0;
         if (!state.user?.admin && currentBomCost <= 0) {
-            return this.notify("🔧 Antes de registrar un vuelo debes montar la lista de piezas (BOM) de tu cohete en Taller.", "warning");
+            return this.notify("🔧 Antes de registrar un vuelo debes montar la lista de piezas del cohete en Taller.", "warning");
         }
 
         const elBottle = document.getElementById('ft-bottle');
@@ -1878,6 +1931,13 @@ Object.assign(ui, {
         
         if (!elBottle || !elNahco3 || !elVinegar || !elCost || !elHeightMm) return; 
 
+        const focusInvalid = (fieldEl) => {
+            if (!fieldEl) return;
+            if (this.highlightInvalidField) this.highlightInvalidField('', fieldEl);
+            if (typeof fieldEl.scrollIntoView === 'function') fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (typeof fieldEl.focus === 'function') fieldEl.focus();
+        };
+
         const bottle = this.cleanInput(elBottle.value);
         const rawNahco3 = String(elNahco3.value || '').trim().replace(',', '.');
         const rawVinegar = String(elVinegar.value || '').trim().replace(',', '.');
@@ -1888,21 +1948,28 @@ Object.assign(ui, {
         // Controlar que las entradas de masa (NaHCO3) y volumen (CH3COOH) rechacen números negativos o cadenas con caracteres alfanuméricos no numéricos
         const strictNumPattern = /^[0-9]+(\.[0-9]+)?$/;
         if (!strictNumPattern.test(rawNahco3)) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elNahco3);
+            focusInvalid(elNahco3);
             return this.notify("La masa de NaHCO3 debe ser un valor numérico estrictamente positivo (puedes usar punto o coma decimal).", "error");
         }
         if (!strictNumPattern.test(rawVinegar)) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elVinegar);
+            focusInvalid(elVinegar);
             return this.notify("El volumen de vinagre (CH3COOH) debe ser un valor numérico estrictamente positivo (punto o coma decimal).", "error");
         }
 
         if (!strictNumPattern.test(rawCost)) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
+            focusInvalid(elCost);
             return this.notify("El coste del ensayo debe ser un valor numérico positivo (sin notación científica).", "error");
         }
         if (!strictNumPattern.test(rawHeight)) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elHeightMm);
+            focusInvalid(elHeightMm);
             return this.notify("La altura alcanzada debe ser un valor numérico positivo en milímetros.", "error");
+        }
+
+        const elConc = document.getElementById('ft-acid-conc');
+        const rawConcCheck = elConc ? String(elConc.value || '').trim().replace(',', '.') : '';
+        if (rawConcCheck && !strictNumPattern.test(rawConcCheck)) {
+            focusInvalid(elConc);
+            return this.notify("El % de ácido del vinagre debe ser un número positivo (ej. 5).", "error");
         }
 
         const naHCO3 = parseFloat(rawNahco3);
@@ -1914,15 +1981,15 @@ Object.assign(ui, {
         if(naHCO3 <= 0 || vinegar <= 0) return this.notify("La masa y el volumen de reactivos deben ser mayores a cero.", "warning");
         if(this.hasForbiddenWords(bottle, 'Banco de Pruebas (Fuselaje)', elBottle)) return;
         if(costEurV < 0.01 || costEurV > 1000000) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
+            focusInvalid(elCost);
             return this.notify("El coste del ensayo debe estar entre 0.01 y 1.000.000 €v.", "warning");
         }
         if (currentBomCost > 0 && !state.user?.admin && costEurV < currentBomCost) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elCost);
+            focusInvalid(elCost);
             return this.notify(`El coste del ensayo (${costEurV.toFixed(2)} €v) no puede ser inferior al coste actual de tu BOM (${currentBomCost.toFixed(2)} €v).`, "warning");
         }
         if(heightMm <= 0 || heightMm > 500000) {
-            if (this.highlightInvalidField) this.highlightInvalidField('', elHeightMm);
+            focusInvalid(elHeightMm);
             return this.notify("La altura alcanzada debe ser mayor que 0 mm y como máximo 500.000 mm.", "warning");
         }
 
@@ -1933,73 +2000,85 @@ Object.assign(ui, {
             if (!videoCheck.valid) return;
             if (this.requireDrivePermCheck && !this.requireDrivePermCheck('ft-video-perm-check')) return;
         }
-        if (this.acquireActionLock && !this.acquireActionLock('flight-test-' + (state.user.coId || 'co'), 1200)) return;
 
         // Eficiencia: Milímetros por cada € virtual gastado
         const efficiency = heightMm / costEurV;
-        const nowTs = Date.now();
-        const elConc = document.getElementById('ft-acid-conc');
-        const elTrigH1 = document.getElementById('ft-trig-h1');
-        const elTrigH2 = document.getElementById('ft-trig-h2');
-        const concRaw = elConc ? parseFloat(String(elConc.value || '').replace(',', '.')) : NaN;
-        const h1Raw = elTrigH1 ? parseFloat(String(elTrigH1.value || '').replace(',', '.')) : NaN;
-        const h2Raw = elTrigH2 ? parseFloat(String(elTrigH2.value || '').replace(',', '.')) : NaN;
-        const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : null;
-        const stoichDevPct = (typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
-            ? gamification.calcStoichiometryDeviationPct(naHCO3, vinegar, acidConcPct)
-            : null;
-        const trigH1Mm = (Number.isFinite(h1Raw) && h1Raw > 0) ? h1Raw : null;
-        const trigH2Mm = (Number.isFinite(h2Raw) && h2Raw > 0) ? h2Raw : null;
-        const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
-            ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
-            : null;
-        const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
-        const flightPhase = ['III', 'IV'].includes(String(curPhaseKey || '').toUpperCase())
-            ? String(curPhaseKey).toUpperCase()
-            : 'II';
-        
-        const coId = state.user.coId;
-        const prevFlights = JSON.parse(JSON.stringify(co.flightTests || []));
-        const prevUpdatedAt = co.updatedAt;
-        co.flightTests = co.flightTests || [];
-        co.flightTests.unshift({
-            id: 'FLT-' + nowTs + '-' + Math.random().toString(36).slice(2, 6),
-            date: new Date().toLocaleDateString(),
-            timestamp: nowTs,
-            updatedAt: nowTs,
-            phase: flightPhase,
-            bottle,
-            naHCO3,
-            vinegar,
-            acidConcPct,
-            stoichDevPct,
-            trigH1Mm,
-            trigH2Mm,
-            trigDevPct,
-            costEurV,
-            heightMm,
-            efficiency,
-            videoUrl: rawVideoUrl || ''
-        });
-        co.updatedAt = nowTs;
-        state.saveLocalOnly();
-        const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
-        if (synced === false) {
-            const coFresh = state.data.companies?.[coId];
-            if (coFresh) {
-                coFresh.flightTests = prevFlights;
-                coFresh.updatedAt = prevUpdatedAt;
-            }
-            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
-            state.saveLocalOnly();
-            this.render();
-            return this.notify("❌ No se pudo registrar el ensayo de vuelo en el servidor. Comprueba tu conexión.", "error");
-        }
 
-        telemetry.log("PRUEBA VUELO", `Registrado H=${heightMm}mm, E=${efficiency.toFixed(2)}${rawVideoUrl ? ' (+Vídeo E)' : ''}`);
-        if (typeof this.closeModal === 'function') this.closeModal();
-        this.notify("✅ Ensayo de vuelo registrado en el banco de pruebas.", "success");
-        this.render();
+        const doSaveFlight = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('flight-test-' + (state.user.coId || 'co'), 1200)) return;
+            const nowTs = Date.now();
+            const elTrigH1 = document.getElementById('ft-trig-h1');
+            const elTrigH2 = document.getElementById('ft-trig-h2');
+            const concRaw = rawConcCheck ? parseFloat(rawConcCheck) : NaN;
+            const h1Raw = elTrigH1 ? parseFloat(String(elTrigH1.value || '').replace(',', '.')) : NaN;
+            const h2Raw = elTrigH2 ? parseFloat(String(elTrigH2.value || '').replace(',', '.')) : NaN;
+            const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : null;
+            const stoichDevPct = (typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
+                ? gamification.calcStoichiometryDeviationPct(naHCO3, vinegar, acidConcPct)
+                : null;
+            const trigH1Mm = (Number.isFinite(h1Raw) && h1Raw > 0) ? h1Raw : null;
+            const trigH2Mm = (Number.isFinite(h2Raw) && h2Raw > 0) ? h2Raw : null;
+            const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
+                ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
+                : null;
+            const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
+            const flightPhase = ['III', 'IV'].includes(String(curPhaseKey || '').toUpperCase())
+                ? String(curPhaseKey).toUpperCase()
+                : 'II';
+            
+            const coId = state.user.coId;
+            const prevFlights = JSON.parse(JSON.stringify(co.flightTests || []));
+            const prevUpdatedAt = co.updatedAt;
+            co.flightTests = co.flightTests || [];
+            co.flightTests.unshift({
+                id: 'FLT-' + nowTs + '-' + Math.random().toString(36).slice(2, 6),
+                date: new Date().toLocaleDateString(),
+                timestamp: nowTs,
+                updatedAt: nowTs,
+                phase: flightPhase,
+                bottle,
+                naHCO3,
+                vinegar,
+                acidConcPct,
+                stoichDevPct,
+                trigH1Mm,
+                trigH2Mm,
+                trigDevPct,
+                costEurV,
+                heightMm,
+                efficiency,
+                videoUrl: rawVideoUrl || ''
+            });
+            co.updatedAt = nowTs;
+            state.saveLocalOnly();
+            const synced = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (synced === false) {
+                const coFresh = state.data.companies?.[coId];
+                if (coFresh) {
+                    coFresh.flightTests = prevFlights;
+                    coFresh.updatedAt = prevUpdatedAt;
+                }
+                if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+                state.saveLocalOnly();
+                this.render();
+                return this.notify("❌ No se pudo registrar el ensayo de vuelo en el servidor. Comprueba tu conexión.", "error");
+            }
+
+            telemetry.log("PRUEBA VUELO", `Registrado H=${heightMm}mm, E=${efficiency.toFixed(2)}${rawVideoUrl ? ' (+Vídeo E)' : ''}`);
+            if (typeof this.closeModal === 'function') this.closeModal();
+            this.notify("✅ Ensayo de vuelo registrado en el banco de pruebas.", "success");
+            this.render();
+        };
+
+        if (typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🚀 Confirmar registro de vuelo',
+                `Fuselaje: ${bottle} · Altura: ${heightMm.toFixed(0)} mm · Coste: ${costEurV.toFixed(2)} €v · E = ${efficiency.toFixed(2)} mm/€v.\nNo descuenta saldo. El profesorado validará las medidas.`,
+                doSaveFlight,
+                'Sí, Guardar Vuelo'
+            );
+        }
+        return doSaveFlight();
     },
 
     modalAttachFlightVideo(flightId) {
@@ -2007,7 +2086,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || !Array.isArray(co.flightTests)) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede editar vídeos de ensayos.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede editar vídeos de ensayos.", "warning");
         }
         const f = co.flightTests.find(x => String(x.id) === String(flightId));
         if (!f) return this.notify("Ensayo de vuelo no localizado.", "error");
@@ -2020,8 +2099,8 @@ Object.assign(ui, {
         const curVideo = typeof f.videoUrl === 'string' ? f.videoUrl : '';
 
         const html = `
-            <div class="space-y-4 font-mono">
-                <div class="bg-slate-900 border border-slate-700 p-3 text-xs space-y-1">
+            <div class="space-y-4 font-sans">
+                <div class="bg-slate-900 border border-slate-700 p-3 text-xs space-y-1 rounded">
                     <p class="text-white font-bold uppercase">${this.escapeHTML(f.bottle || 'Prototipo')} (${this.escapeHTML(f.date || '--')})</p>
                     <p class="text-slate-300">Altura: <strong class="text-mars-green">${h_mm.toFixed(0)} mm</strong> | Coste: <strong class="text-mars-magenta">${Number(f.costEurV || 0).toFixed(2)} €v</strong> | Eficiencia E = <strong class="text-mars-yellow">${effVal.toFixed(2)}</strong></p>
                 </div>
@@ -2099,15 +2178,15 @@ Object.assign(ui, {
         if (!state.user) return;
         const co = state.data.companies?.[state.user.coId];
         if (!co || (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin)) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede solicitar material especial.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede solicitar material especial.", "warning");
         }
         if (!state.user.admin && this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
         const html = `
-            <div class="space-y-4 font-mono">
+            <div class="space-y-4 font-sans">
                 <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
-                    <span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial de Solicitud de Material I+D:</span>
+                    <span class="text-[11px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial de Solicitud de Material I+D:</span>
                     ${this.renderDocTemplateBtn('DOC_13_SOLICITUD_ID', '📄 Plantilla Solicitud Material I+D')}
                     <p class="text-[11px] text-slate-300 font-sans">Haz primero tu copia en Google Docs y describe ahí la pieza, planos y justificación técnica.</p>
                 </div>
@@ -2115,7 +2194,7 @@ Object.assign(ui, {
                     <label for="special-item-category" class="text-xs text-mars-cyan uppercase font-bold block mb-1.5">
                         Paso 2 — Categoría del Material / Pieza Especial
                     </label>
-                    <select id="special-item-category" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow">
+                    <select id="special-item-category" class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white font-sans outline-none focus:border-mars-yellow">
                         <option value="">-- Selecciona categoría técnica --</option>
                         <option value="Propulsión / Reactivo">🧪 Propulsión / Reactivo</option>
                         <option value="Fuselaje / Estructura">🚀 Fuselaje / Estructura</option>
@@ -2126,7 +2205,7 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label for="special-item-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">
-                        📄 Enlace a tu Solicitud en Google Drive / Docs (URL)
+                        📄 Enlace a tu Solicitud en Google Drive / Docs <span class="text-slate-400 font-normal normal-case">(no /copy)</span>
                     </label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('special-item-drive-url', 'special-item-perm-check') : { btn: '', checkbox: '' };
@@ -2153,7 +2232,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[coId];
         if (!co) return auth.logout();
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede solicitar material especial.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede solicitar material especial.", "warning");
         }
         const elCat = document.getElementById('special-item-category');
         const elUrl = document.getElementById('special-item-drive-url');
@@ -2163,12 +2242,11 @@ Object.assign(ui, {
             if (this.highlightInvalidField && elCat) this.highlightInvalidField('', elCat);
             return this.notify("Selecciona primero la categoría técnica del material solicitado.", "warning");
         }
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('special-item-perm-check')) return;
-        
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la solicitud de material I+D' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('special-item-perm-check')) return;
         const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock('submit-special-' + state.user.coId, 1500)) return;
         
@@ -2217,24 +2295,24 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co || !Array.isArray(co.specialItemRequests)) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede subsanar solicitudes I+D.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede subsanar solicitudes I+D.", "warning");
         }
         const req = co.specialItemRequests.find(r => r.id === reqId);
         if (!req) return;
 
         const html = `
-            <div class="space-y-4 font-mono text-xs">
+            <div class="space-y-4 font-sans text-xs">
                 <div class="bg-red-950/40 border border-mars-magenta/50 p-3 text-red-300 space-y-1">
                     <strong class="uppercase text-red-300 block">↩ Observación del CEO:</strong>
                     <p>${this.escapeHTML(req.returnReason || 'Revisión de memoria técnica solicitada por el CEO.')}</p>
                 </div>
                 <div class="bg-black/60 border border-slate-800 p-3 rounded space-y-2">
-                    <span class="text-[10px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial de Solicitud I+D:</span>
+                    <span class="text-[11px] text-mars-cyan font-bold uppercase block">Paso 1 — Plantilla Oficial de Solicitud I+D:</span>
                     ${this.renderDocTemplateBtn('DOC_13_SOLICITUD_ID', '📄 Plantilla Solicitud Material I+D')}
                 </div>
                 <div>
                     <label for="resubmit-special-item-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">
-                        Paso 2 — Enlace Actualizado en Google Drive / Docs (URL)
+                        Paso 2 — Enlace Actualizado en Google Drive / Docs <span class="text-slate-400 font-normal normal-case">(no /copy)</span>
                     </label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('resubmit-special-item-url', 'resubmit-special-perm-check') : { btn: '', checkbox: '' };
@@ -2259,15 +2337,15 @@ Object.assign(ui, {
         const co = state.data.companies?.[coId];
         if (!co || !Array.isArray(co.specialItemRequests)) return;
         if (this.getEffectiveRole(co) !== 'TECNICO' && !state.user.admin) {
-            return this.notify("Solo el Departamento Técnico (I+D) puede subsanar solicitudes I+D.", "warning");
+            return this.notify("Solo el Departamento Técnico (I+D) o su Auxiliar vinculado puede subsanar solicitudes I+D.", "warning");
         }
         const elUrl = document.getElementById('resubmit-special-item-url');
         if (!elUrl) return;
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-special-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
             ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la subsanación de material I+D' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-special-perm-check')) return;
         const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock('resubmit-special-' + reqId, 1500)) return;
 
@@ -2316,7 +2394,7 @@ Object.assign(ui, {
         const co = state.data.companies?.[state.user.coId];
         if (!co) return;
         if (this.getEffectiveRole(co) !== 'TECNICO') {
-            return this.notify("Solo el Dpto. Técnico (I+D) puede cancelar una propuesta pendiente de Finanzas.", "warning");
+            return this.notify("Solo el Dpto. Técnico (I+D) o su Auxiliar vinculado puede cancelar una propuesta pendiente de Finanzas.", "warning");
         }
         const offer = (state.data.b2bMarket || []).find(o => o && o.id === offerId && o.sellerCoId === state.user.coId);
         if (!offer || offer.status !== 'PENDIENTE_FINANZAS') {

@@ -442,8 +442,8 @@ test('T9-02d [C1-08, C2-04, 3.3a]: Semáforo Precio Justo B2B, step=0.01 en vuel
     assert.equal(withdrawBlock.includes("OFFER_LOCKED_IN_CUSTOMS"), true);
 
     const techSrc = read('js/ui-empresa-tech.js');
-    assert.equal(techSrc.includes('step="0.01"'), true);
-    assert.equal(techSrc.includes('Ir al Catálogo (Externo)'), true);
+    assert.equal(techSrc.includes('inputmode="decimal"'), true);
+    assert.equal(techSrc.includes('Ver en el Catálogo (I+D)'), true);
 
     const ctx = createMarsketContext();
     const { state, ui } = ctx;

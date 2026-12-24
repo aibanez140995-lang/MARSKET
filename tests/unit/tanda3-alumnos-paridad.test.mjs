@@ -319,6 +319,7 @@ test('T3-05: Banco de Pruebas exige costEurV >= bomCost y congela vuelo verifica
     ctx.document.getElementById = (id) => fields[id] || null;
     const notes = [];
     ui.notify = (msg, type) => notes.push({ msg: String(msg), type: String(type || 'info') });
+    ui.confirmAction = (_t, _m, cb) => { if (typeof cb === 'function') cb(); };
     ui.render = () => {};
     state.save = () => {};
     state.pushToCloud = async () => true;

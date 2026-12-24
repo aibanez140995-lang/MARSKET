@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.61) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.62) ---
 
-const APP_VERSION = "2.1.61";
+const APP_VERSION = "2.1.62";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.61
+// Changelog Oficial de Producción v2.1.62
 const APP_CHANGELOG = [
+    {
+      version: "2.1.62",
+      date: "2026-12-24",
+      title: "Taller, Vuelos y Bitácora IA más claros, rápidos y cómodos en móvil",
+      highlights: [
+        { type: "CONFIRMACIÓN SEGURA", text: "Al guardar un vuelo, recibir piezas en Taller o proponer una venta de 2.ª mano, aparece ahora un breve resumen con los datos principales antes de confirmar, para evitar errores por prisas." },
+        { type: "TALLER Y RECEPCIÓN", text: "En Recepción física se añade el botón «Todo de casa / reciclado» en un toque, se aclara cuando el precio real es el total de varias unidades y se mejora la vista de los comercios en móvil. En Taller, las piezas en caja muestran directamente «Vender sobra»." },
+        { type: "VUELOS Y BITÁCORA IA", text: "El botón «Registrar vuelo» sube arriba de los indicadores cuando el cohete está listo, el registro de fichas de IA se ordena en 3 pasos sencillos con el botón de prueba conectado y aparece un salto rápido a la entrega trimestral (4A/4B) y el filtro AUX cuando hay fichas de Auxiliar." },
+        { type: "MÓVIL Y LENGUAJE CLARO", text: "Los campos con decimales aceptan coma o punto sin fallos en el teclado móvil, los errores de enlace de Google Drive se avisan antes de marcar la casilla, se reducen códigos internos y se añaden avisos de ayuda si falta algún compañero." }
+      ]
+    },
     {
       version: "2.1.61",
       date: "2026-12-23",
