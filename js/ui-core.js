@@ -2383,8 +2383,8 @@ const ui = {
                     if (isRubricOpen && typeof this.closeRubricGrader === 'function') { e.preventDefault(); this.closeRubricGrader(); return; }
                 }
 
-                if (e.key === 'Tab' && (isModalOpen || isOnboardingOpen || isDrawerOpen)) {
-                    const activeOverlay = isModalOpen ? modalOverlay : (isDrawerOpen ? drawerOverlay : onboardingOverlay);
+                if (e.key === 'Tab' && (isModalOpen || isOnboardingOpen || isDrawerOpen || isRubricOpen)) {
+                    const activeOverlay = isModalOpen ? modalOverlay : (isDrawerOpen ? drawerOverlay : (isOnboardingOpen ? onboardingOverlay : rubricOverlay));
                     const focusable = Array.from(activeOverlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => el.offsetParent !== null);
                     if (focusable.length > 0) {
                         const first = focusable[0];
@@ -6593,7 +6593,7 @@ const ui = {
         const optionsHtml = reasons.map(r => `<option value="${this.escapeHTML(r.id)}">${this.escapeHTML(r.label)}</option>`).join('');
 
         const html = `
-            <div class="space-y-3 font-mono text-xs">
+            <div class="space-y-3 font-sans text-xs">
                 <p class="text-slate-300 leading-relaxed">Selecciona el motivo oficial para devolver el entregable <strong>"${this.escapeHTML(docName)}"</strong> a la startup para su subsanación inmediata. Cumple la directiva Zero-Text.</p>
                 <div>
                     <label for="teacher-return-reason" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado de Subsanación</label>

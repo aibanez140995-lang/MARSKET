@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.63) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.64) ---
 
-const APP_VERSION = "2.1.63";
+const APP_VERSION = "2.1.64";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.63
+// Changelog Oficial de Producción v2.1.64
 const APP_CHANGELOG = [
+    {
+      version: "2.1.64",
+      date: "2026-12-24",
+      title: "Visor de corrección, Claustro y Gala Final más ágiles y seguros",
+      highlights: [
+        { type: "VISOR DE CORRECCIÓN", text: "Al cerrar o cambiar de startup con puntuaciones o comentarios sin guardar, el visor avisa antes de descartar cambios. El botón «Siguiente Pendiente» prioriza ahora las entregas recibidas o reenviadas, y en tablet o móvil añade pestañas rápidas «Documento» y «Rúbrica»." },
+        { type: "CLAUSTRO Y ROLES", text: "El profesorado de Biología ve el Acta General como consulta limpia sin avisos de entrega ni botones inactivos; Matemáticas y Física y Química cuentan por separado la validación de vídeo y trigonometría; Lengua suma las acciones de marketing pendientes; y la recepción de FyQ permite abrir directamente el visor de corrección." },
+        { type: "CONFIRMACIÓN SEGURA", text: "Se pide confirmación antes de quitar una rúbrica de asignatura, revocar la validación de un vuelo o sobrescribir resultados ya publicados en la Gala del Concurso Final." },
+        { type: "GALA FASE V Y MÓVIL", text: "La tabla de lanzamientos finales pasa a tarjetas en tablet vertical (768 px), admite decimales con coma desde el móvil, mejora la cabecera compacta del visor y corrige contrastes y botones táctiles." }
+      ]
+    },
     {
       version: "2.1.63",
       date: "2026-12-24",

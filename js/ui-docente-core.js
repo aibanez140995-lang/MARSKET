@@ -17,6 +17,8 @@ Object.assign(ui, {
                 companyCount: 0,
                 pendingAesa: 0,
                 pendingFlights: 0,
+                pendingFlightsVideo: 0,
+                pendingFlightsTrig: 0,
                 pendingBrands: 0,
                 pendingNameChanges: 0,
                 pendingB2B: 0,
@@ -43,12 +45,17 @@ Object.assign(ui, {
             const phaseMetrics = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(co) : { isTeacherBottleneck: false };
 
             const hasValidDriveRegex = typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX : null;
+            let coPendingFlightsVideo = 0;
+            let coPendingFlightsTrig = 0;
             const coPendingFlights = (co.flightTests || []).reduce((cnt, fl) => {
                 if (!fl) return cnt;
                 const hasVid = Boolean(fl.videoUrl && hasValidDriveRegex && hasValidDriveRegex.test(fl.videoUrl));
                 const hasTr = Number(fl.trigH1Mm) > 0 && Number(fl.trigH2Mm) > 0;
-                if (!fl.verified && hasVid) return cnt + 1;
-                if (hasTr && !hasVid && !fl.trigValidated) return cnt + 1;
+                const needVid = !fl.verified && hasVid;
+                const needTrig = hasTr && !fl.trigValidated;
+                if (needVid) coPendingFlightsVideo++;
+                if (needTrig) coPendingFlightsTrig++;
+                if (needVid || (hasTr && !hasVid && !fl.trigValidated)) return cnt + 1;
                 return cnt;
             }, 0);
 
@@ -68,6 +75,12 @@ Object.assign(ui, {
                 if (coPendingFlights > 0) {
                     s.pendingFlights += coPendingFlights;
                     s.totalPending += coPendingFlights;
+                }
+                if (coPendingFlightsVideo > 0) {
+                    s.pendingFlightsVideo += coPendingFlightsVideo;
+                }
+                if (coPendingFlightsTrig > 0) {
+                    s.pendingFlightsTrig += coPendingFlightsTrig;
                 }
                 if ((co.brandApproval && co.brandApproval.status === 'PENDIENTE') || co.brandStatus === 'PENDING_APPROVAL') {
                     s.pendingBrands++;
@@ -180,12 +193,13 @@ Object.assign(ui, {
         const isMat = teacherRole === 'MAT';
         const isLen = teacherRole === 'LEN';
         const isLye = teacherRole === 'LYE';
+        const isBio = teacherRole === 'BIO';
         const getScopedPending = (s) => {
             if (!s) return 0;
             if (isCoord) return Number(s.totalPending || 0);
-            if (isFyq) return Number(s.pendingAesa || 0) + Number(s.pendingFlights || 0);
-            if (isMat) return Number(s.pendingFlights || 0);
-            if (isLen) return Number(s.pendingPressReleases || 0);
+            if (isFyq) return Number(s.pendingAesa || 0) + Number(s.pendingFlightsVideo ?? s.pendingFlights ?? 0);
+            if (isMat) return Number(s.pendingFlightsTrig ?? s.pendingFlights ?? 0);
+            if (isLen) return Number(s.pendingPressReleases || 0) + Number(s.pendingMkt || 0);
             if (isLye) return Number(s.pendingMkt || 0);
             return 0;
         };
@@ -205,7 +219,7 @@ Object.assign(ui, {
         const globalPending = getScopedPending(global);
         const companiesMap = state.data.companies || {};
         const getSubjectPendingForClass = (clsKey) => {
-            if (isCoord || typeof this.getPendingEvalDocsForSubject !== 'function') return null;
+            if (isCoord || isBio || typeof this.getPendingEvalDocsForSubject !== 'function') return null;
             return Object.values(companiesMap).reduce((sum, coItem) => {
                 if (!coItem) return sum;
                 const isT = Boolean(coItem.isTestCompany || coItem.classGroup === 'TEST');
@@ -243,7 +257,7 @@ Object.assign(ui, {
                 </span>
                 <span class="inline-flex items-center gap-1 shrink-0 font-mono text-[10px]">
                     ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
-                    <span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>
+                    ${isBio ? '' : `<span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>`}
                     ${isCoord && s.criticalBalanceCount > 0 ? `<span class="text-red-400 font-bold" title="${s.criticalBalanceCount} empresa(s) <300€v">💸${s.criticalBalanceCount}</span>` : ''}
                     ${isCoord && s.bottleneckCount > 0 ? `<span class="text-amber-300 font-bold" title="${s.bottleneckCount} en riesgo plazo">⏰${s.bottleneckCount}</span>` : ''}
                 </span>
@@ -293,6 +307,9 @@ Object.assign(ui, {
     },
 
     goToCompanyEval(cid) {
+        if (String(state.user?.role || '').toUpperCase() === 'BIO') {
+            return this.notify('El perfil de Biología tiene acceso de consulta al Acta General.', 'info');
+        }
         this.teacherMoreMenuOpen = false;
         this.teacherEvalMoreMenuOpen = false;
         const co = state.data.companies && state.data.companies[cid];
@@ -302,13 +319,16 @@ Object.assign(ui, {
         if (state.user && String(state.user.role || '').startsWith('COORD') && (!this.coordEvalView || this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE')) {
             this.coordEvalView = 'FYQ';
         }
-        this.currentClassFilter = coClass;
-        this.evalClassFilter = coClass;
-        this.adminContractsClassFilter = coClass;
-        this.selectedKeychainClass = coClass;
-        this.telemetryClassFilter = coClass;
-        this.adminGamifClassFilter = (coClass === 'ALL' ? 'PROMO' : coClass);
-        this._snapshotSelectedClass = coClass;
+        const shouldSwitchClass = (coClass === 'TEST') || (this.currentClassFilter && this.currentClassFilter !== 'ALL' && this.currentClassFilter !== coClass);
+        if (shouldSwitchClass) {
+            this.currentClassFilter = coClass;
+            this.evalClassFilter = coClass;
+            this.adminContractsClassFilter = coClass;
+            this.selectedKeychainClass = coClass;
+            this.telemetryClassFilter = coClass;
+            this.adminGamifClassFilter = (coClass === 'ALL' ? 'PROMO' : coClass);
+            this._snapshotSelectedClass = coClass;
+        }
         this.teacherEvalSubView = 'CARDS';
         this.evalSelectedCo = cid;
         this.render();
@@ -344,7 +364,7 @@ Object.assign(ui, {
                     <span class="text-[11px] font-mono whitespace-nowrap ${bal <= 0 ? 'text-red-300 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">📝 Evaluar</button>
+                    ${state.user?.role === 'BIO' ? '' : `<button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">📝 Evaluar</button>`}
                     <button type="button" onclick="ui.closeModal(); ui.modalInspectContractEvidences('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-[11px] rounded">🔎 Evidencias / IA</button>
                     <button type="button" onclick="ui.closeModal(); ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true);" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-[11px] rounded">🃏 Carta</button>
                 </div>
@@ -477,10 +497,10 @@ Object.assign(ui, {
         let customsPendingCount = isCoord
             ? ((activeStats?.totalPending ?? 0) + fyqDeliverablesPendDash)
             : (isFyqTeacher
-                ? (Number(activeStats?.pendingAesa || 0) + Number(activeStats?.pendingFlights || 0))
+                ? (Number(activeStats?.pendingAesa || 0) + Number(activeStats?.pendingFlightsVideo ?? activeStats?.pendingFlights ?? 0))
                 : (isMatTeacher
-                    ? Number(activeStats?.pendingFlights || 0)
-                    : (isLenTeacher ? Number(activeStats?.pendingPressReleases || 0) : (isLyeTeacher ? Number(activeStats?.pendingMkt || 0) : 0))));
+                    ? Number(activeStats?.pendingFlightsTrig ?? activeStats?.pendingFlights ?? 0)
+                    : (isLenTeacher ? (Number(activeStats?.pendingPressReleases || 0) + Number(activeStats?.pendingMkt || 0)) : (isLyeTeacher ? Number(activeStats?.pendingMkt || 0) : 0))));
         const pendingAuxAll = activeStats?.pendingAux ?? stats.ALL?.pendingAux ?? 0;
         const pendingHrAll = activeStats?.pendingHR ?? stats.ALL?.pendingHR ?? 0;
         const pendingCustomCount = Number(activeStats?.pendingCustom ?? 0);
@@ -513,8 +533,8 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>📝 Mis Entregas y Notas</span>
-                    ${deliveredCount > 0 ? `<span class="${isEval ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
+                    <span>${teacherRoleUpper === 'BIO' ? '📊 Acta General (Consulta)' : '📝 Mis Entregas y Notas'}</span>
+                    ${teacherRoleUpper !== 'BIO' && deliveredCount > 0 ? `<span class="${isEval ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
                 </button>
                 ${canSeeAduanaTab ? `
                 <button type="button" role="tab" aria-selected="${isDash}"
@@ -1120,16 +1140,21 @@ Object.assign(ui, {
                     const driveUrl = typeof item === 'object' ? item.driveUrl : item;
                     const updatedAt = (typeof item === 'object' && item.updatedAt) ? String(item.updatedAt).slice(0, 10) : '--';
                     const safeHref = (driveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(driveUrl) : '';
+                    const critInfoFyq = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(def.key) : null;
+                    const evalBtnFyq = (critInfoFyq && critInfoFyq.subject === 'FYQ' && typeof this.openRubricGrader === 'function')
+                        ? `<button type="button" onclick="ui.openRubricGrader('${this.escapeJsArg(cid)}', 'FYQ', '${this.escapeJsArg(critInfoFyq.critId)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs font-black bg-mars-cyan text-black rounded hover:bg-white">📝 Evaluar</button>`
+                        : '';
                     rows += `
                         <tr class="border-b border-slate-800 text-xs">
                             <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(coName)}</td>
                             <td class="p-2.5 text-white font-medium">${this.escapeHTML(def.shortName || def.name)}</td>
                             <td class="p-2.5 font-mono text-slate-300">${this.escapeHTML(updatedAt)}</td>
                             <td class="p-2.5">
-                                <span class="bg-mars-green/20 text-mars-green border border-mars-green/40 px-2 py-0.5 text-[10px] font-black uppercase">[✓ RECIBIDO DOCENTE]</span>
+                                <span class="bg-mars-green/20 text-mars-green border border-mars-green/40 px-2 py-0.5 text-[10px] font-black uppercase rounded">✓ Recibido</span>
                             </td>
                             <td class="p-2.5">
                                 <div class="flex items-center gap-1.5 flex-wrap">
+                                    ${evalBtnFyq}
                                     ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50">Abrir Drive ↗</a>` : '<span class="text-slate-500 font-mono text-[11px]">Sin enlace válido</span>'}
                                     ${safeHref && this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(driveUrl) : ''}
                                 </div>
@@ -1145,7 +1170,7 @@ Object.assign(ui, {
             if (isCoordPanel) return '';
             return `
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-cyan-400 mb-6">
-                <h3 class="font-orbitron text-cyan-400 text-xs sm:text-sm uppercase tracking-wider font-bold mb-1">Recepción de Entregables FyQ (Hoja de Taller BOM & Informes)</h3>
+                <h3 class="font-orbitron text-cyan-400 text-xs sm:text-sm uppercase tracking-wider font-bold mb-1">Recepción de Entregables FyQ (Hoja de Taller e Informes)</h3>
                 <p class="text-xs text-slate-300 font-sans">No hay entregables FyQ ni licencias AESA pendientes de recepción en la clase seleccionada.</p>
             </div>`;
         }
@@ -1154,18 +1179,18 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-cyan-400 mb-6">
             <div class="flex justify-between items-center mb-3 border-b border-slate-800 pb-2">
                 <div>
-                    <h3 class="font-orbitron text-cyan-400 text-xs sm:text-sm uppercase tracking-wider font-bold">Recepción de Entregables FyQ (Hoja de Taller BOM & Informes)</h3>
+                    <h3 class="font-orbitron text-cyan-400 text-xs sm:text-sm uppercase tracking-wider font-bold">Recepción de Entregables FyQ (Hoja de Taller e Informes)</h3>
                     <p class="text-[11px] text-slate-300">Entregables supervisados y elevados por el CEO al equipo docente de Física y Química.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800">
+            <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border border-slate-800">
                 <table class="w-full text-left border-separate border-spacing-0">
                     <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>
                             <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
                             <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Hito FYQ</th>
                             <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Fecha</th>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Estado Pipeline</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Estado</th>
                             <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Acción</th>
                         </tr>
                     </thead>
@@ -1446,7 +1471,7 @@ Object.assign(ui, {
 
     renderAdminBackups() {
         return `
-        <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-blue-500 mb-6">
+        <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan mb-6">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-3 flex-wrap gap-2">
                 <div>
                     <h2 class="font-orbitron text-cyan-300 text-sm sm:text-base uppercase tracking-tighter">Centro de Seguridad SQLite y Copias de Respaldo</h2>
@@ -1466,11 +1491,11 @@ Object.assign(ui, {
 
                 <div class="bg-slate-900 border border-slate-700 p-4 flex flex-col justify-between">
                     <div>
-                        <div class="flex justify-end mb-2"><span class="bg-mars-cyan text-white text-xs font-black px-2 py-0.5 uppercase">Sobreescribible</span></div>
+                        <div class="flex justify-end mb-2"><span class="bg-mars-cyan text-black text-xs font-black px-2 py-0.5 uppercase">Sobreescribible</span></div>
                         <h4 class="text-cyan-300 font-bold text-xs uppercase mb-2 text-center border-b border-slate-700 pb-2">2. Snapshot Diario (Cloud)</h4>
                         <p class="text-xs text-slate-300 text-center mb-4 leading-relaxed">Fuerza un volcado del estado actual en el slot diario de la base de datos SQLite en CDMON. Reemplaza el de ayer.</p>
                     </div>
-                    <button onclick="ui.forceCloudBackup('daily')" class="min-h-[44px] w-full bg-mars-cyan/20 text-cyan-300 border border-slate-700 font-black py-3 text-xs uppercase tracking-widest hover:bg-mars-cyan hover:text-white transition-all">Generar Backup Diario</button>
+                    <button onclick="ui.forceCloudBackup('daily')" class="min-h-[44px] w-full bg-mars-cyan/20 text-cyan-300 border border-slate-700 font-black py-3 text-xs uppercase tracking-widest hover:bg-mars-cyan hover:text-black transition-all">Generar Backup Diario</button>
                 </div>
 
                 <div class="bg-slate-900 border border-mars-yellow/50 p-4 flex flex-col justify-between">
@@ -1839,8 +1864,8 @@ Object.assign(ui, {
                             </div>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                            <button type="button" onclick="ui.approveLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">[ ✓ VALIDAR LICENCIA Y DESBLOQUEAR VUELOS ]</button>
-                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs px-4 py-2 hover:bg-mars-magenta hover:text-white transition-all">[ ❌ DENEGAR ]</button>
+                            <button type="button" onclick="ui.approveLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">✓ Validar licencia y desbloquear vuelos</button>
+                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-black transition-all">❌ Denegar</button>
                         </div>
                     </div>`;
                 }).join('')}
@@ -2078,7 +2103,7 @@ Object.assign(ui, {
         const reasonOptions = reasons.map(r => `<option value="${this.escapeHTML(r)}">${this.escapeHTML(r)}</option>`).join('');
 
         const html = `
-            <div class="space-y-4 font-mono text-xs">
+            <div class="space-y-4 font-sans text-xs">
                 <div class="p-3 bg-red-950/40 border border-red-500/50 text-slate-200">
                     <p class="text-red-400 font-bold uppercase mb-1">❌ Denegar Licencia de Lanzamiento AESA (Zero-Text):</p>
                     <p class="font-sans text-[11px]">Selecciona el motivo tipificado para denegar la solicitud. La empresa mantendrá el banco de pruebas bloqueado hasta su subsanación (tasa de reenvío: <strong>${resubFee} €v</strong>).</p>
@@ -2096,7 +2121,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.rejectLaunchLicense('${this.escapeJsArg(coId)}')" class="min-h-[44px] bg-red-600 text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-red-600 transition-all">[ ❌ Confirmar Denegación ]</button>`;
+        const actions = `<button type="button" onclick="ui.rejectLaunchLicense('${this.escapeJsArg(coId)}')" class="min-h-[44px] bg-red-600 text-white px-5 py-2.5 text-xs font-black uppercase hover:bg-white hover:text-red-600 transition-all">❌ Confirmar Denegación</button>`;
         this.showModal("Denegar Licencia de Lanzamiento AESA", html, actions);
     },
 

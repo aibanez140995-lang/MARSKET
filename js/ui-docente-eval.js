@@ -707,7 +707,7 @@ Object.assign(ui, {
                 ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>` : ''}
                 ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.modalEditGlobalWeights()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-amber-950/70 border border-amber-500/60 text-amber-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-amber-400 hover:text-black transition-colors" title="Modificar porcentajes globales de cada asignatura">⚖️ Ponderaciones (%)</button>` : ''}
                 ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors" title="Imprimir las 6 chuletas de 1 página A4 para el claustro">📄 Chuletas Claustro (6 A4)</button>` : ''}
-                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.printStudentRoleCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-pink hover:text-black transition-colors" title="Imprimir las 5 chuletas de 1 página A4 por rol de alumno">📄 Chuletas Alumnos (5 A4)</button>` : ''}
+                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.printStudentRoleCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-pink hover:text-white transition-colors" title="Imprimir las 5 chuletas de 1 página A4 por rol de alumno">📄 Chuletas Alumnos (5 A4)</button>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${this.escapeHTML(activeSubject)}</button>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors">📄 Chuleta ${this.escapeHTML(activeSubject)}</button>` : ''}
             </div>`;
@@ -788,7 +788,7 @@ Object.assign(ui, {
                 <div class="mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-mars-border pb-2.5 gap-2">
                     <div>
                         <h4 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Matriz Oficial de Calificaciones Ponderadas · <span class="text-emerald-300">${completeCount}/${actaRowsData.length} al 100%</span></h4>
-                        <p class="text-xs text-slate-300 mt-0.5">${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `${Math.round((weights[s]||0)*100)}% ${s}`).join(' + ')} · ${isCoord ? 'Pulsa cualquier celda para calificar esa materia.' : `Consulta transversal de solo lectura · Pulsa tu materia (${this.escapeHTML(activeSubject)}) para calificar.`}</p>
+                        <p class="text-xs text-slate-300 mt-0.5">${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `${Math.round((weights[s]||0)*100)}% ${s}`).join(' + ')} · ${isCoord ? 'Pulsa cualquier celda para calificar esa materia.' : (activeSubject === 'BIO' ? 'Consulta transversal de solo lectura del Acta General (100%).' : `Consulta transversal de solo lectura · Pulsa tu materia (${this.escapeHTML(activeSubject)}) para calificar.`)}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <button type="button" onclick="ui.exportClassProgressReportsPDF()" class="min-h-[44px] lg:min-h-[36px] px-3 py-1 text-xs font-mono font-bold uppercase rounded border bg-emerald-950/70 text-emerald-200 border-emerald-500/60 hover:bg-emerald-400 hover:text-black transition-colors" title="Descargar boletines de notas A4 de toda la clase">
@@ -829,9 +829,12 @@ Object.assign(ui, {
                                 const startupClickJs = isCoord
                                     ? `ui.coordEvalView='FYQ'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')`
                                     : `ui.teacherEvalSubView='CARDS'; ui.goToCompanyEval('${this.escapeJsArg(cid)}')`;
+                                const startupNameCellHtml = (activeSubject === 'BIO')
+                                    ? `<span class="inline-flex items-center min-h-[44px] lg:min-h-[36px] text-white max-w-[135px] sm:max-w-[240px] truncate align-middle" title="${this.escapeAttr(co.name)}">${this.escapeHTML(co.name)} <span class="text-slate-400 font-mono text-[10px] ml-1">${this.escapeHTML(co.classGroup)}</span></span>`
+                                    : `<button type="button" onclick="${startupClickJs}" class="min-h-[44px] lg:min-h-[36px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[135px] sm:max-w-[240px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} <span class="text-slate-400 font-mono text-[10px] ml-1">${this.escapeHTML(co.classGroup)}</span></button>`;
                                 return `
                                 <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">
-                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60"><button type="button" onclick="${startupClickJs}" class="min-h-[44px] lg:min-h-[36px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[135px] sm:max-w-[240px] truncate inline-flex items-center align-middle" title="Evaluar ${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup)}]</button></td>${cellsHtml}
+                                    <td class="py-1.5 px-2 font-orbitron text-white font-bold sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60">${startupNameCellHtml}</td>${cellsHtml}
                                     <td class="py-2 font-mono pr-3 text-xs">
                                         <div class="flex items-center gap-2">
                                             <div class="w-12 bg-black h-1.5 rounded-sm overflow-hidden border border-slate-700 shrink-0">
@@ -964,7 +967,7 @@ Object.assign(ui, {
                                     }
                                     const tplRaw = this.getDeliverableTemplateUrl ? this.getDeliverableTemplateUrl(colKey) : (state.data.config?.deliverableSchedule?.[colKey]?.guideDocUrl || '');
                                     const tplView = (tplRaw && this.isDocsEditorUrl && this.isDocsEditorUrl(tplRaw)) ? this.getGoogleViewUrl(tplRaw) : tplRaw;
-                                    const templateBadge = tplView ? `<a href="${encodeURI(tplView).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-mars-cyan block hover:underline" title="Ver Plantilla Docente">📄 Plantilla ↗</a>` : '';
+                                    const templateBadge = tplView ? `<a href="${encodeURI(tplView).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-mars-cyan block hover:underline" title="Ver Plantilla Docente">📄 Plantilla ↗</a>` : '';
                                     if (doc) {
                                         const docUrlRaw = doc.driveUrl || doc.url || doc.dataUrl || '#';
                                         const docUrl = (docUrlRaw !== '#' && typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(docUrlRaw) : encodeURI(String(docUrlRaw)).replace(/"/g, '&quot;');
@@ -1028,7 +1031,16 @@ Object.assign(ui, {
                 return adminHtml;
             }
 
-            adminHtml += this.renderTeacherAssistantBanner(activeSubject, curPhase);
+            if (isCoord) {
+                adminHtml += this.renderTeacherAssistantBanner(activeSubject, curPhase);
+            } else {
+                adminHtml += `
+                <div class="mb-2 flex justify-end">
+                    <button type="button" onclick="ui.toggleTeacherPhaseGuide()" class="min-h-[44px] lg:min-h-[36px] px-3 py-1.5 bg-slate-900 border border-slate-700 hover:border-mars-yellow text-mars-yellow text-xs font-mono font-bold uppercase rounded transition-colors">
+                        📅 ${this.teacherPhaseGuideOpen ? 'Ocultar Guía de Fases' : 'Guía de Fases y Rúbrica'}
+                    </button>
+                </div>`;
+            }
 
             // 1B. Barra de Rúbrica General de la Asignatura (Drive)
             {
@@ -1045,7 +1057,7 @@ Object.assign(ui, {
                         <input type="url" id="subject-rubric-url-${this.escapeAttr(activeSubject)}" value="${this.escapeAttr(subRubricUrl)}" ${canEditSubRubric ? '' : 'disabled'} placeholder="https://docs.google.com/document/d/... (Rúbrica oficial de ${this.escapeAttr(activeSubject)})" class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-mars-green font-mono outline-none focus:border-mars-cyan rounded">
                         <div class="flex items-center gap-2 shrink-0 flex-wrap">
                             ${canEditSubRubric ? `<button type="button" onclick="ui.saveSubjectRubric('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar</button>` : ''}
-                            ${safeSubHref ? `<a href="${safeSubHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft px-3.5 py-2 text-xs font-bold uppercase rounded hover:bg-mars-pink hover:text-black">📋 Abrir ↗</a>` : ''}
+                            ${safeSubHref ? `<a href="${safeSubHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft px-3.5 py-2 text-xs font-bold uppercase rounded hover:bg-mars-pink hover:text-white">📋 Abrir ↗</a>` : ''}
                             ${(canEditSubRubric && subRubricUrl) ? `<button type="button" onclick="ui.clearSubjectRubric('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] bg-red-950/50 border border-red-500/60 text-red-300 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-red-800">🗑️</button>` : ''}
                         </div>
                     </div>
@@ -1169,7 +1181,7 @@ Object.assign(ui, {
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'false' : 'true'})" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-colors shrink-0 ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300 hover:bg-red-950/60 hover:border-mars-magenta/60 hover:text-red-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '↩ Revocar E' : '✅ Verificar E'}</button>`
                                 : `<button type="button" onclick="ui.notify('ℹ️ Este vuelo no tiene vídeo en Drive: es válido para consulta, pero requiere vídeo para verificar E en Liga y medallas.', 'info')" class="min-h-[44px] px-3 py-1.5 text-[11px] font-mono uppercase rounded border border-slate-700 bg-slate-900 text-slate-400 shrink-0">🔒 Sin vídeo</button>`;
                             const trigBtnHtml = (isVer && hasValidVideo && trigOk && !f.trigValidated)
-                                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', true, true)" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-mars-pink/60 bg-mars-pink/15 text-mars-pink-soft hover:bg-mars-pink hover:text-black shrink-0">📐 Validar Trig.</button>`
+                                ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', true, true)" class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-mars-pink/60 bg-mars-pink/15 text-mars-pink-soft hover:bg-mars-pink hover:text-white shrink-0">📐 Validar Trig.</button>`
                                 : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft rounded">📐 Trig. OK</span>` : '');
                             allEvidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${cEff.toFixed(2)}€v${cDecl < bomCostFyq ? ` <span class="text-[10px] text-amber-300">(Decl: ${cDecl.toFixed(2)})</span>` : ''} | E: <strong class="text-mars-yellow">${Number(eShow).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-mars-pink/15 border-mars-pink/40 text-mars-pink-soft' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
                         });
@@ -1270,7 +1282,7 @@ Object.assign(ui, {
                                     const mapKey = critDocMap[activeSubject]?.[critId];
                                     const critRubricRaw = (mapKey && typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(mapKey) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(activeSubject) : '');
                                     const critRubricHref = critRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(critRubricRaw) ? this.getGoogleViewUrl(critRubricRaw) : critRubricRaw) : '';
-                                    const critRubricBtn = critRubricHref ? `<a href="${encodeURI(critRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft hover:bg-mars-pink hover:text-black rounded font-bold">📋 Rúbrica ↗</a>` : '';
+                                    const critRubricBtn = critRubricHref ? `<a href="${encodeURI(critRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft hover:bg-mars-pink hover:text-white rounded font-bold">📋 Rúbrica ↗</a>` : '';
                                     if (!mapKey) return critRubricBtn ? `<div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">${critRubricBtn}</div>` : '';
                                     if (mapKey.startsWith('PR:')) {
                                         const ph = mapKey.slice(3);
@@ -1694,7 +1706,7 @@ Object.assign(ui, {
                 <div>
                     <div class="flex justify-between items-start gap-1 mb-1">
                         <span class="text-xs font-orbitron font-bold ${isCurrent ? 'text-mars-cyan' : 'text-white'}">${phaseNames[ph]}</span>
-                        ${isCurrent ? '<span class="text-[9px] bg-mars-cyan text-black px-1.5 py-0.5 font-black font-mono uppercase rounded">ACTUAL</span>' : ''}
+                        ${isCurrent ? '<span class="text-[10px] bg-mars-cyan text-black px-1.5 py-0.5 font-black font-mono uppercase rounded">ACTUAL</span>' : ''}
                     </div>
                     <span class="text-[10px] font-mono text-slate-400 block mb-2">${phaseDates[ph]}</span>
                     
@@ -1716,7 +1728,7 @@ Object.assign(ui, {
                     <span>📅 CRONOGRAMA OFICIAL Y RÚBRICA POR FASES (${this.escapeHTML(config?.name || activeSubject)})</span>
                 </h4>
                 <button type="button" onclick="ui.toggleTeacherPhaseGuide()" class="min-h-[44px] inline-flex items-center px-3 text-xs text-slate-400 hover:text-white font-mono">
-                    [ Cerrar ✕ ]
+                    Cerrar ✕
                 </button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1793,13 +1805,13 @@ Object.assign(ui, {
             { key: 'EMPTY', label: `⚪ Sin entrega (${countsByBucket.EMPTY})` }
         ];
         const classTabsHtml = `
-        <div class="flex flex-wrap gap-1.5 mb-2.5 items-center">
+        <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 mb-2.5 pb-1 sm:pb-0 items-center">
             ${statusBtns.map(sb => {
                 const active = statusFilter === sb.key;
                 const clsBtn = active
                     ? 'bg-mars-cyan text-black border-mars-cyan font-black'
                     : 'bg-black text-slate-300 border-slate-800 hover:text-white hover:border-slate-600';
-                return `<button type="button" onclick="ui.setEvalStatusFilter('${sb.key}')" class="min-h-[38px] lg:min-h-[32px] px-2.5 py-1 text-[11px] font-mono font-bold uppercase rounded border transition-colors ${clsBtn}">${sb.label}</button>`;
+                return `<button type="button" onclick="ui.setEvalStatusFilter('${sb.key}')" class="shrink-0 whitespace-nowrap min-h-[44px] lg:min-h-[36px] px-2.5 py-1 text-[11px] font-mono font-bold uppercase rounded border transition-colors ${clsBtn}">${sb.label}</button>`;
             }).join('')}
         </div>`;
 
@@ -2658,15 +2670,15 @@ Object.assign(ui, {
         if (isCoordContracts) {
             const subTab = this.adminContractsSubTab === 'windows' ? 'windows' : 'list';
             const subTabsBar = `
-            <div class="flex flex-wrap gap-2 mb-4 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones de Contratos">
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 mb-4 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones de Contratos">
                 <button type="button" role="tab" aria-selected="${subTab === 'list'}"
                     onclick="ui.adminContractsSubTab = 'list'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'list' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    class="shrink-0 whitespace-nowrap min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'list' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
                     📋 Contratos y Seguimiento
                 </button>
                 <button type="button" role="tab" aria-selected="${subTab === 'windows'}"
                     onclick="ui.adminContractsSubTab = 'windows'; ui.render();"
-                    class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'windows' ? 'bg-amber-400 text-black border-amber-400' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    class="shrink-0 whitespace-nowrap min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'windows' ? 'bg-amber-400 text-black border-amber-400' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
                     ⏳ Ventanas de Apertura (Fases I–IV)
                 </button>
             </div>`;
@@ -2920,7 +2932,7 @@ Object.assign(ui, {
                                                             <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', true)" class="min-h-[44px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-black font-black uppercase text-xs transition-all shadow-sm">
                                                                 ✅ Cumplido (+${c.reward} €v)
                                                             </button>
-                                                            <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', false)" class="min-h-[44px] px-3 py-1.5 bg-mars-magenta hover:bg-mars-magenta text-white font-black uppercase text-xs transition-all shadow-sm">
+                                                            <button type="button" onclick="ui.modalSettleContract('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}', false)" class="min-h-[44px] px-3 py-1.5 bg-mars-magenta hover:bg-white hover:text-black text-white font-black uppercase text-xs transition-all shadow-sm">
                                                                 ❌ No Cumplido (-${c.penalty} €v)
                                                             </button>
                                                         </div>
@@ -3744,7 +3756,7 @@ Object.assign(ui, {
         }
     },
 
-    async verifyFlightTestTeacher(cid, flightId, verify = true, trigValidated = null, phaseCtx = null, heightInputId = null) {
+    async verifyFlightTestTeacher(cid, flightId, verify = true, trigValidated = null, phaseCtx = null, heightInputId = null, skipConfirm = false, overrideHeightRaw = null) {
         if (!state.user || !state.user.admin) {
             return this.notify("Acceso restringido al Claustro Docente.", "error");
         }
@@ -3754,10 +3766,26 @@ Object.assign(ui, {
             return this.notify("Solo FyQ, Matemáticas o Coordinación pueden verificar lanzamientos.", "error");
         }
         if (!cid || !flightId) return;
+        const isRevoking = (verify === false && trigValidated !== true) || (trigValidated === false);
+        if (isRevoking && !skipConfirm && typeof this.confirmAction === 'function') {
+            const hElSnap = heightInputId ? document.getElementById(heightInputId) : null;
+            const snapH = hElSnap ? String(hElSnap.value || '') : null;
+            const coName = state.data?.companies?.[cid]?.name || cid;
+            return this.confirmAction(
+                '↩️ Revocar validación de vuelo',
+                `¿Seguro que quieres revocar la validación oficial del lanzamiento de ${coName}? Esto actualizará la Liga y posibles récords.`,
+                () => this.verifyFlightTestTeacher(cid, flightId, verify, trigValidated, phaseCtx, null, true, snapH),
+                'Sí, revocar',
+                true
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('verify-flight-' + flightId, 1200)) return;
         const payload = { coId: cid, flightId, verified: Boolean(verify) };
         if (trigValidated !== null) payload.trigValidated = Boolean(trigValidated);
-        if (heightInputId) {
+        if (overrideHeightRaw !== null && overrideHeightRaw !== undefined) {
+            const parsedH = parseFloat(String(overrideHeightRaw).replace(',', '.'));
+            if (Number.isFinite(parsedH) && parsedH > 0) payload.heightVerifiedMm = parsedH;
+        } else if (heightInputId) {
             const hEl = document.getElementById(heightInputId);
             if (hEl) {
                 const parsedH = parseFloat(String(hEl.value || '').replace(',', '.'));
@@ -4374,7 +4402,21 @@ Object.assign(ui, {
         }
     },
 
-    async clearSubjectRubric(subject) {
+    async clearSubjectRubric(subject, skipConfirm = false) {
+        const roleUpper = String(state.user?.role || '').toUpperCase();
+        const isCoordClear = Boolean(state.user?.isCoordinator || roleUpper.startsWith('COORD'));
+        if (!state.user?.admin || (!isCoordClear && roleUpper !== String(subject || '').toUpperCase() && roleUpper !== 'DOCENTE')) {
+            return this.notify('No tienes permisos para modificar la rúbrica de esta asignatura.', 'error');
+        }
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🗑️ Quitar Rúbrica de Asignatura',
+                `¿Seguro que quieres quitar el enlace de la rúbrica general de ${subject}? Los demás docentes del departamento dejarán de verlo hasta que se vuelva a guardar.`,
+                () => this.clearSubjectRubric(subject, true),
+                'Sí, quitar rúbrica',
+                true
+            );
+        }
         const inputEl = document.getElementById(`subject-rubric-url-${subject}`);
         if (inputEl) inputEl.value = '';
         await this.saveSubjectRubric(subject);
@@ -4528,6 +4570,9 @@ Object.assign(ui, {
 
     openRubricGrader(cid, subject, critId) {
         if (!state.user || !state.user.admin) return;
+        if (String(state.user.role || '').toUpperCase() === 'BIO') {
+            return this.notify('El perfil de Biología tiene acceso de solo lectura al Acta General.', 'info');
+        }
         const co = state.data?.companies?.[cid];
         if (!co) return;
         const rubric = this.getStructuredRubric(subject, critId);
@@ -4547,17 +4592,26 @@ Object.assign(ui, {
         }
 
         const wasAlreadyOpen = Boolean(this._rubricGraderState);
-        const firstItemId = rubric?.items?.[0]?.id || null;
+        const driveInfoInit = typeof this._getCriterionDriveUrl === 'function' ? this._getCriterionDriveUrl(co, subject, critId) : { driveUrl: '' };
+        const hasDriveInit = Boolean(driveInfoInit && driveInfoInit.driveUrl);
+        const initFeedback = co.grades?.[subject]?.feedback || '';
+        const initDirectScore = (existingScore !== undefined && existingScore !== null) ? String(existingScore) : '';
         this._rubricGraderState = {
             cid,
             subject,
             critId,
             openDescId: null,
             wideDoc: Boolean(this._rubricGraderState?.wideDoc),
-            feedback: co.grades?.[subject]?.feedback || '',
+            mobilePane: hasDriveInit ? 'doc' : 'rubric',
+            feedback: initFeedback,
             draftItems,
-            directScore: (existingScore !== undefined && existingScore !== null) ? String(existingScore) : '',
-            companionMode: false
+            directScore: initDirectScore,
+            companionMode: false,
+            initialSnapshot: JSON.stringify({
+                items: draftItems,
+                directScore: initDirectScore,
+                feedback: initFeedback
+            })
         };
 
         state.pausePolling = true;
@@ -4578,7 +4632,48 @@ Object.assign(ui, {
         }
     },
 
-    closeRubricGrader(skipHistory = false) {
+    _isRubricGraderDirty() {
+        const st = this._rubricGraderState;
+        if (!st || !st.initialSnapshot) return false;
+        const fbEl = document.getElementById('rubric-grader-feedback');
+        const curFeedback = fbEl ? String(fbEl.value ?? '') : String(st.feedback ?? '');
+        const curSnap = JSON.stringify({
+            items: st.draftItems || {},
+            directScore: String(st.directScore ?? ''),
+            feedback: curFeedback
+        });
+        return curSnap !== st.initialSnapshot;
+    },
+
+    setRubricMobilePane(pane) {
+        const st = this._rubricGraderState;
+        if (!st) return;
+        st.mobilePane = (pane === 'doc') ? 'doc' : 'rubric';
+        const splitEl = document.getElementById('rubric-grader-split');
+        if (splitEl) {
+            splitEl.classList.toggle('mobile-pane-doc', st.mobilePane === 'doc');
+            splitEl.classList.toggle('mobile-pane-rubric', st.mobilePane === 'rubric');
+        }
+        const btnDoc = document.getElementById('rubric-tab-doc');
+        const btnRub = document.getElementById('rubric-tab-rubric');
+        if (btnDoc && btnRub) {
+            btnDoc.setAttribute('aria-selected', st.mobilePane === 'doc' ? 'true' : 'false');
+            btnRub.setAttribute('aria-selected', st.mobilePane === 'rubric' ? 'true' : 'false');
+            btnDoc.className = `flex-1 min-h-[44px] px-3 py-2 text-xs font-black uppercase border-b-2 transition-colors ${st.mobilePane === 'doc' ? 'border-mars-cyan text-mars-cyan bg-slate-900' : 'border-transparent text-slate-400 bg-black'}`;
+            btnRub.className = `flex-1 min-h-[44px] px-3 py-2 text-xs font-black uppercase border-b-2 transition-colors ${st.mobilePane === 'rubric' ? 'border-mars-yellow text-mars-yellow bg-slate-900' : 'border-transparent text-slate-400 bg-black'}`;
+        }
+    },
+
+    closeRubricGrader(skipHistory = false, force = false) {
+        if (!force && this._isRubricGraderDirty() && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '⚠️ Cambios sin guardar',
+                'Has modificado puntuaciones o comentarios en la rúbrica sin pulsar "Guardar". ¿Seguro que quieres salir y descartar esos cambios?',
+                () => this.closeRubricGrader(skipHistory, true),
+                'Sí, descartar y salir',
+                true
+            );
+        }
         const overlay = document.getElementById('rubric-grader-overlay');
         if (overlay) {
             overlay.classList.add('hidden');
@@ -4831,9 +4926,18 @@ Object.assign(ui, {
         this.saveRubricGraderScore(false);
     },
 
-    navigateRubricGrader(delta, onlyPending = false) {
+    navigateRubricGrader(delta, onlyPending = false, force = false) {
         const st = this._rubricGraderState;
         if (!st) return;
+        if (!force && this._isRubricGraderDirty() && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '⚠️ Cambios sin guardar',
+                'Tienes puntuaciones o comentarios sin guardar para esta startup. ¿Quieres cambiar de startup y descartar esos cambios?',
+                () => this.navigateRubricGrader(delta, onlyPending, true),
+                'Descartar y cambiar',
+                true
+            );
+        }
         const classFilter = this.evalClassFilter || this.currentClassFilter || 'ALL';
         const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
         const companies = state.data?.companies || {};
@@ -4853,12 +4957,10 @@ Object.assign(ui, {
         if (cids.length === 0) return;
 
         if (onlyPending) {
-            const pendingCids = cids.filter(cid => {
-                const c = companies[cid];
+            const isUngradedOrResub = (c) => {
                 const val = c?.grades?.[st.subject]?.scores?.[st.critId];
                 const hasScore = !(val === undefined || val === null || val === '');
                 if (!hasScore) return true;
-                // Incluir también subsanaciones reenviadas aunque ya tuvieran nota previa
                 if (typeof this._getCriterionDriveUrl === 'function') {
                     const { docKey, isPressRelease, prPhase } = this._getCriterionDriveUrl(c, st.subject, st.critId);
                     if (isPressRelease && prPhase) {
@@ -4870,10 +4972,33 @@ Object.assign(ui, {
                     }
                 }
                 return false;
-            });
+            };
+            const curAllIdx = cids.indexOf(st.cid);
+            // Pasada 1: priorizar startups que realmente tienen entrega pendiente o reenviada (excepto ING, que no usa Drive)
+            if (st.subject !== 'ING' && typeof this.getCompanyCriterionEvalState === 'function') {
+                const deliveredPending = cids.filter(cid => {
+                    const ev = this.getCompanyCriterionEvalState(companies[cid], st.subject, st.critId);
+                    return ev && (ev.bucket === 'PENDING' || ev.bucket === 'RESUBMITTED');
+                });
+                const otherDelivered = deliveredPending.filter(cid => cid !== st.cid);
+                if (otherDelivered.length > 0) {
+                    const curDP = deliveredPending.indexOf(st.cid);
+                    const nextCid = deliveredPending[curDP < 0 ? 0 : (curDP + delta + deliveredPending.length) % deliveredPending.length];
+                    this.openRubricGrader(nextCid, st.subject, st.critId);
+                    return;
+                }
+            }
+            // Pasada 2: fallback a startups sin nota o reenviadas (compatibilidad con flujos sin filtro de entrega)
+            const pendingCids = cids.filter(cid => isUngradedOrResub(companies[cid]));
             if (pendingCids.length > 0) {
                 const curIdx = pendingCids.indexOf(st.cid);
                 const nextCid = pendingCids[curIdx < 0 ? 0 : (curIdx + delta + pendingCids.length) % pendingCids.length];
+                if (curAllIdx !== -1 && nextCid !== st.cid && st.subject !== 'ING' && typeof this.getCompanyCriterionEvalState === 'function') {
+                    const nextEv = this.getCompanyCriterionEvalState(companies[nextCid], st.subject, st.critId);
+                    if (nextEv && nextEv.bucket !== 'PENDING' && nextEv.bucket !== 'RESUBMITTED') {
+                        this.notify('ℹ️ No quedan más entregas pendientes: mostrando startup sin entrega.', 'info');
+                    }
+                }
                 this.openRubricGrader(nextCid, st.subject, st.critId);
                 return;
             }
@@ -4886,6 +5011,7 @@ Object.assign(ui, {
     },
 
     async saveRubricGraderScore(goNext = false, skipEmptyConfirm = false) {
+        if (!state.user || !state.user.admin || String(state.user.role || '').toUpperCase() === 'BIO') return;
         const st = this._rubricGraderState;
         if (!st) return;
         const co = state.data?.companies?.[st.cid];
@@ -5148,10 +5274,10 @@ Object.assign(ui, {
                         ? `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/50">📩 Retirada solicitada</span>`
                         : '';
                     const actionBtn = isCoordGrader
-                        ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[32px] px-2 py-0.5 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[10px] font-bold uppercase">↩️ Retirar</button>`
+                        ? `<button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-0.5 bg-emerald-950/80 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black rounded text-[10px] font-bold uppercase">↩️ Retirar</button>`
                         : (s.withdrawalRequest?.status === 'PENDIENTE'
                             ? ''
-                            : `<button type="button" onclick="ui.modalRequestSanctionWithdrawal('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[32px] px-2 py-0.5 bg-amber-950/80 border border-amber-400/70 text-amber-200 hover:bg-amber-400 hover:text-black rounded text-[10px] font-bold uppercase">📩 Solicitar retirada</button>`);
+                            : `<button type="button" onclick="ui.modalRequestSanctionWithdrawal('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-0.5 bg-amber-950/80 border border-amber-400/70 text-amber-200 hover:bg-amber-400 hover:text-black rounded text-[10px] font-bold uppercase">📩 Solicitar retirada</button>`);
                     return `
                     <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono bg-black/40 p-1.5 rounded border border-mars-magenta/60">
                         <div class="flex flex-wrap items-center gap-1.5 text-slate-200">
@@ -5285,7 +5411,7 @@ Object.assign(ui, {
                     <div class="flex items-center gap-1.5 flex-wrap">
                         ${pillsHtml}
                         ${hasItemScore ? `<button type="button" onclick="ui.clearRubricItemScore('${this.escapeJsArg(item.id)}')" class="min-h-[44px] lg:min-h-[36px] px-2 py-1 border border-slate-700 bg-black text-slate-300 hover:border-mars-magenta/60 hover:text-red-300 rounded text-xs font-mono font-bold" title="Dejar este subcriterio sin evaluar">✕</button>` : ''}
-                        <input type="number" id="rubric-item-score-${this.escapeAttr(item.id)}" min="0" max="${isPointsMode ? maxPts : (item.isBonus ? Number(item.bonusMaxPts || 1) : 10)}" step="${isPointsMode ? '0.05' : '0.01'}" value="${displayVal !== '' && displayVal !== undefined ? displayVal : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[44px] lg:min-h-[36px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-sm px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${isPointsMode ? `0–${String(maxPts).replace('.', ',')}` : (item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10')}">
+                        <input type="text" inputmode="decimal" id="rubric-item-score-${this.escapeAttr(item.id)}" value="${displayVal !== '' && displayVal !== undefined ? displayVal : ''}" oninput="ui.onRubricScoreInput('${this.escapeJsArg(item.id)}', this.value)" onkeydown="ui.handleRubricScoreKeydown(event, ${idx})" class="min-h-[44px] lg:min-h-[36px] w-20 ml-auto bg-black border border-slate-600 text-center text-mars-cyan font-mono font-bold text-base sm:text-xs px-1.5 outline-none focus:border-mars-cyan rounded" placeholder="${isPointsMode ? `0–${String(maxPts).replace('.', ',')}` : (item.isBonus ? `0-${Number(item.bonusMaxPts || 1)}` : '0-10')}">
                     </div>
                     ${activeDrawerHtml}
                 </div>`;
@@ -5296,7 +5422,7 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 leading-relaxed">Este criterio aún no tiene rúbrica interactiva configurada. Puedes poner la nota directa abajo o crear/pegar su rúbrica ahora.</p>
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <label for="rubric-direct-score" class="text-xs font-mono font-bold text-mars-cyan uppercase">Nota Directa (0–10):</label>
-                    <input type="number" id="rubric-direct-score" min="0" max="10" step="0.01" value="${this.escapeAttr(st.directScore)}" oninput="ui.onRubricDirectScoreInput(this.value)" class="min-h-[44px] w-32 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base p-2 rounded outline-none" placeholder="0-10">
+                    <input type="text" inputmode="decimal" id="rubric-direct-score" value="${this.escapeAttr(st.directScore)}" oninput="ui.onRubricDirectScoreInput(this.value)" class="min-h-[44px] w-32 bg-black border border-mars-cyan text-center text-mars-cyan font-mono font-bold text-base sm:text-sm p-2 rounded outline-none" placeholder="0-10">
                     <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] bg-amber-950/70 border border-amber-400 text-amber-200 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-black uppercase rounded">✏️ Crear / Pegar Rúbrica</button>
                 </div>
             </div>`;
@@ -5318,7 +5444,7 @@ Object.assign(ui, {
                     <div class="flex flex-wrap items-center gap-1.5">
                         <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
                         ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
-                        <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-black text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
+                        <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
                     </div>
                     ${returnActionHtml}
                 </div>
@@ -5335,7 +5461,8 @@ Object.assign(ui, {
                 `}
             </section>` : '';
 
-        const splitCls = showLeftPane ? (st.wideDoc ? 'mars-grader-split wide-doc' : 'mars-grader-split') : 'mars-grader-split single-pane';
+        const activeMobilePane = (showLeftPane && st.mobilePane === 'doc') ? 'doc' : 'rubric';
+        const splitCls = showLeftPane ? (st.wideDoc ? `mars-grader-split wide-doc mobile-pane-${activeMobilePane}` : `mars-grader-split mobile-pane-${activeMobilePane}`) : 'mars-grader-split single-pane mobile-pane-rubric';
         const rubricInnerWrapCls = showLeftPane ? '' : 'max-w-4xl mx-auto w-full';
         const hasSavedGraderScore = Boolean((co.grades?.[st.subject]?.scores?.[st.critId] !== undefined && co.grades?.[st.subject]?.scores?.[st.critId] !== '') || co.grades?.[st.subject]?.rubricBreakdowns?.[st.critId]);
         const isDocReturned = Boolean(docKey && (isPressRelease
@@ -5369,7 +5496,7 @@ Object.assign(ui, {
                 const pdfWrapEl = document.getElementById('rubric-grader-pdf-wrap');
                 if (pdfWrapEl) {
                     pdfWrapEl.innerHTML = hasSavedGraderScore
-                        ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>`
+                        ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>`
                         : '';
                 }
                 rightScroll.scrollTop = prevScroll;
@@ -5396,13 +5523,24 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center gap-1.5 w-full">
                     <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
                     <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
-                    <span id="rubric-grader-pdf-wrap" class="inline-flex">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
-                    ${canEditBrandHere ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(st.cid)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Añadir o editar logotipo y eslogan oficial de esta startup">🖼️ Logo y Eslogan</button>` : ''}
-                    ${canShowCatalogPdfHere ? `<button type="button" onclick="ui.exportOfficialCatalogPDF()" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded" title="Abrir Catálogo Oficial de Suministros en PDF (precios base iniciales)">📦 Catálogo PDF</button>` : ''}
-                    <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-[11px] sm:text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
-                    <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}', docKey: '${this.escapeJsArg(docKey || '')}' })" class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1 bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-mars-magenta hover:text-white text-[11px] sm:text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
+                    <details class="relative ml-auto">
+                        <summary class="min-h-[44px] lg:min-h-[36px] list-none cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded select-none">🛠️ Herramientas ▾</summary>
+                        <div class="absolute right-0 mt-1 w-64 bg-slate-950 border border-mars-cyan/60 rounded shadow-2xl p-1.5 space-y-1 z-50">
+                            <span id="rubric-grader-pdf-wrap" class="block">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
+                            ${canEditBrandHere ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(st.cid)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Añadir o editar logotipo y eslogan oficial de esta startup">🖼️ Logo y Eslogan</button>` : ''}
+                            ${canShowCatalogPdfHere ? `<button type="button" onclick="ui.exportOfficialCatalogPDF()" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded" title="Abrir Catálogo Oficial de Suministros en PDF (precios base iniciales)">📦 Catálogo PDF</button>` : ''}
+                            <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
+                            ${hasDriveDoc ? `<button type="button" onclick="ui.openRubricCompanionWindow()" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-cyan-500/50 text-cyan-200 hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded">🪟 Ventana acoplada</button>` : ''}
+                            <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}', docKey: '${this.escapeJsArg(docKey || '')}' })" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-white hover:text-black text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
+                        </div>
+                    </details>
                 </div>
             </div>
+            ${showLeftPane ? `
+            <div class="rubric-mobile-tabs bg-black border-b border-slate-800 shrink-0" role="tablist" aria-label="Vista móvil del corrector">
+                <button type="button" id="rubric-tab-doc" role="tab" aria-selected="${activeMobilePane === 'doc' ? 'true' : 'false'}" onclick="ui.setRubricMobilePane('doc')" class="flex-1 min-h-[44px] px-3 py-2 text-xs font-black uppercase border-b-2 transition-colors ${activeMobilePane === 'doc' ? 'border-mars-cyan text-mars-cyan bg-slate-900' : 'border-transparent text-slate-400 bg-black'}">📄 Documento</button>
+                <button type="button" id="rubric-tab-rubric" role="tab" aria-selected="${activeMobilePane === 'rubric' ? 'true' : 'false'}" onclick="ui.setRubricMobilePane('rubric')" class="flex-1 min-h-[44px] px-3 py-2 text-xs font-black uppercase border-b-2 transition-colors ${activeMobilePane === 'rubric' ? 'border-mars-yellow text-mars-yellow bg-slate-900' : 'border-transparent text-slate-400 bg-black'}">📝 Rúbrica</button>
+            </div>` : ''}
             <div id="rubric-grader-split" class="${splitCls}">
                 ${leftPaneHtml}
                 <section class="mars-grader-rubric-pane">
@@ -5516,13 +5654,13 @@ Object.assign(ui, {
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="text-[11px] text-slate-300">Columnas: <code class="text-mars-cyan">Criterio | % (o +1 para bonus) | 0-5 | 5-7 | 7-9 | 9-10</code></p>
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[40px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] font-mono font-bold uppercase rounded">📥 Descargar plantilla CSV</button>
-                            <button type="button" onclick="document.getElementById('rubric-csv-file-input')?.click()" class="min-h-[40px] px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-black text-[11px] font-mono font-bold uppercase rounded">📂 Subir archivo CSV</button>
+                            <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] font-mono font-bold uppercase rounded">📥 Descargar plantilla CSV</button>
+                            <button type="button" onclick="document.getElementById('rubric-csv-file-input')?.click()" class="min-h-[44px] px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-[11px] font-mono font-bold uppercase rounded">📂 Subir archivo CSV</button>
                             <input type="file" id="rubric-csv-file-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.importRubricFromCsvFile(this)">
                         </div>
                     </div>
                     <textarea id="rubric-tsv-import" rows="4" class="w-full bg-black border border-slate-700 text-slate-100 text-[11px] font-mono p-2 rounded outline-none focus:border-mars-cyan" placeholder="Bloque Técnico completo&#9;25&#9;Falta bloque...&#9;Básico...&#9;Completo...&#9;Excelente..."></textarea>
-                    <button type="button" onclick="ui.importRubricFromTsv()" class="min-h-[44px] bg-mars-pink text-white px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-mars-pink hover:text-black">⚡ Cargar filas desde tabla</button>
+                    <button type="button" onclick="ui.importRubricFromTsv()" class="min-h-[44px] bg-mars-pink text-white px-4 py-1.5 text-xs font-black uppercase rounded hover:bg-white hover:text-black">⚡ Cargar filas desde tabla</button>
                 </div>
             </details>
             <div class="space-y-2 max-h-[42vh] overflow-y-auto pr-1">${rowsHtml}</div>

@@ -323,8 +323,8 @@ Object.assign(ui, {
         const cEl = document.getElementById(`contest-cost-${cid}`);
         const eEl = document.getElementById(`contest-eff-${cid}`);
         if (!hEl || !cEl || !eEl) return;
-        const h = parseFloat(hEl.value);
-        const c = parseFloat(cEl.value);
+        const h = parseFloat(String(hEl.value || '').trim().replace(',', '.'));
+        const c = parseFloat(String(cEl.value || '').trim().replace(',', '.'));
         if (isFinite(h) && h >= 0 && isFinite(c) && c > 0) {
             const eff = Math.round(((h / c) + Number.EPSILON) * 10000) / 10000;
             eEl.textContent = eff.toFixed(4);
@@ -342,16 +342,16 @@ Object.assign(ui, {
         const vEl = document.getElementById(`contest-video-${cid}`);
         if (!hEl || !cEl) return { empty: true };
 
-        const hRaw = String(hEl.value || '').trim();
-        const cRaw = String(cEl.value || '').trim();
+        const hRaw = String(hEl.value || '').trim().replace(',', '.');
+        const cRaw = String(cEl.value || '').trim().replace(',', '.');
         const vRaw = vEl ? String(vEl.value || '').trim() : '';
 
         if (hRaw === '' && cRaw === '' && vRaw === '') {
             return { empty: true };
         }
 
-        const heightMm = Number(hRaw);
-        const costEurV = Number(cRaw);
+        const heightMm = /^\d+(\.\d+)?$/.test(hRaw) ? Number(hRaw) : NaN;
+        const costEurV = /^\d+(\.\d+)?$/.test(cRaw) ? Number(cRaw) : NaN;
         if (hRaw === '' || !isFinite(heightMm) || heightMm < 0) {
             return { error: `Altura inválida en ${co?.name || cid}. Introduce un valor numérico en mm >= 0.` };
         }
@@ -438,9 +438,8 @@ Object.assign(ui, {
         }
     },
 
-    async saveContestLaunch(cid) {
+    async saveContestLaunch(cid, skipConfirm = false) {
         if (!this.checkCoordinatorAccess()) return false;
-        if (this.acquireActionLock && !this.acquireActionLock('contest-launch-' + cid, 1500)) return false;
         const fc = this.getContestState();
         const activeIds = new Set(Object.values(fc.finalists || {}).filter(Boolean));
         if (!activeIds.has(cid)) {
@@ -459,23 +458,37 @@ Object.assign(ui, {
         }
 
         this._captureStep2And3FromDOM(fc);
-        fc.launches[cid] = parsed.launch;
-        const persistRes = await this.persistContestState(fc);
-        if (!persistRes || !persistRes.ok) {
+        const doSaveLaunch = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('contest-launch-' + cid, 1500)) return false;
+            const liveFc = this.getContestState();
+            liveFc.launches[cid] = parsed.launch;
+            const persistRes = await this.persistContestState(liveFc);
+            if (!persistRes || !persistRes.ok) {
+                this.render();
+                return false;
+            }
+            if (typeof telemetry !== 'undefined' && telemetry.log) {
+                telemetry.log('FASE5_VUELO', `${companies[cid]?.name || cid}: H=${parsed.launch.heightMm}mm, C=${parsed.launch.costEurV}€v, E=${parsed.launch.efficiency}`);
+            }
+            this.notify(`🚀 Lanzamiento de ${companies[cid]?.name || cid} guardado (E = ${parsed.launch.efficiency.toFixed(4)} mm/€v).`, "success");
             this.render();
+            return true;
+        };
+
+        if (fc.published && !skipConfirm && typeof this.confirmAction === 'function') {
+            this.confirmAction(
+                '⚠️ Modificar resultado publicado',
+                `La Gala Fase V ya está publicada. ¿Seguro que quieres actualizar en directo el vuelo de ${companies[cid]?.name || cid} (E = ${parsed.launch.efficiency.toFixed(4)} mm/€v)?`,
+                () => doSaveLaunch(),
+                'Sí, actualizar en directo'
+            );
             return false;
         }
-        if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log('FASE5_VUELO', `${companies[cid]?.name || cid}: H=${parsed.launch.heightMm}mm, C=${parsed.launch.costEurV}€v, E=${parsed.launch.efficiency}`);
-        }
-        this.notify(`🚀 Lanzamiento de ${companies[cid]?.name || cid} guardado (E = ${parsed.launch.efficiency.toFixed(4)} mm/€v).`, "success");
-        this.render();
-        return true;
+        return await doSaveLaunch();
     },
 
-    async saveAllContestLaunches() {
+    async saveAllContestLaunches(skipConfirm = false) {
         if (!this.checkCoordinatorAccess()) return false;
-        if (this.acquireActionLock && !this.acquireActionLock('contest-all-launches', 2000)) return false;
         const fc = this.getContestState();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
@@ -503,15 +516,30 @@ Object.assign(ui, {
         }
 
         this._captureStep3SelectionsFromDOM(fc);
-        Object.assign(fc.launches, updates);
-        const persistRes = await this.persistContestState(fc);
-        if (!persistRes || !persistRes.ok) {
+        const doSaveAll = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('contest-all-launches', 2000)) return false;
+            const liveFc = this.getContestState();
+            Object.assign(liveFc.launches, updates);
+            const persistRes = await this.persistContestState(liveFc);
+            if (!persistRes || !persistRes.ok) {
+                this.render();
+                return false;
+            }
+            this.notify(`🚀 ${count} lanzamiento(s) oficiales guardados y calculados.`, "success");
             this.render();
+            return true;
+        };
+
+        if (fc.published && !skipConfirm && typeof this.confirmAction === 'function') {
+            this.confirmAction(
+                '⚠️ Modificar resultados publicados',
+                `La Gala Fase V ya está publicada. ¿Seguro que quieres actualizar ${count} lanzamiento(s) oficiales en directo?`,
+                () => doSaveAll(),
+                'Sí, actualizar en directo'
+            );
             return false;
         }
-        this.notify(`🚀 ${count} lanzamiento(s) oficiales guardados y calculados.`, "success");
-        this.render();
-        return true;
+        return await doSaveAll();
     },
 
     clearContestLaunch(cid) {
@@ -535,15 +563,15 @@ Object.assign(ui, {
         );
     },
 
-    async suggestContestPodiumFromE() {
+    async suggestContestPodiumFromE(skipConfirm = false) {
         if (!this.checkCoordinatorAccess()) return false;
-        if (this.acquireActionLock && !this.acquireActionLock('contest-suggest-podium', 1500)) return false;
         const fc = this.getContestState();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const finalists = this.getContestActiveFinalistsList(fc);
 
         // Auto-guardar todas las filas válidas rellenadas en el Paso 2 antes de calcular el podio por E
         let autoSavedCount = 0;
+        const capturedLaunches = {};
         const incompleteWarnings = [];
         finalists.forEach(f => {
             const parsed = this._readLaunchInputsForCompany(f.cid, companies);
@@ -555,70 +583,98 @@ Object.assign(ui, {
                     Number(prev.heightMm) !== Number(parsed.launch.heightMm) ||
                     Number(prev.costEurV) !== Number(parsed.launch.costEurV) ||
                     String(prev.videoUrl || '') !== String(parsed.launch.videoUrl || '');
-                fc.launches[f.cid] = parsed.launch;
+                capturedLaunches[f.cid] = parsed.launch;
                 if (changed) autoSavedCount++;
             }
         });
-
-        const rankedWithE = this.getContestRankedLaunches(fc).filter(
-            item => item.launch && Number(item.launch.heightMm) > 0 && Number(item.launch.efficiency) > 0
-        );
-        if (rankedWithE.length === 0) {
-            this.notify(
-                incompleteWarnings[0] || "Registra primero al menos un lanzamiento válido (Altura > 0 mm y Coste > 0) para sugerir el podio por E.",
-                "warning"
-            );
-            return false;
-        }
-        let hasExactTie = false;
-        for (let i = 0; i < Math.min(3, rankedWithE.length - 1); i++) {
-            if (Number(rankedWithE[i].launch.efficiency) === Number(rankedWithE[i + 1].launch.efficiency)) {
-                hasExactTie = true;
-                break;
-            }
-        }
-        const tieNote = hasExactTie ? ' ⚖️ Empate en E detectado (desempatado por altura, menor coste y Acta).' : '';
-
+        const capturedAwards = {};
         const awardsDef = this.getContestAwardsDef();
         awardsDef.ROLE_AWARDS.forEach(a => {
             const sel = document.getElementById(`contest-award-${a.id}`);
-            if (sel) fc.roleAwards[a.id] = sel.value || null;
+            if (sel) capturedAwards[a.id] = sel.value || null;
         });
 
-        fc.podium = {
-            first: rankedWithE[0]?.cid || null,
-            second: rankedWithE[1]?.cid || null,
-            third: rankedWithE[2]?.cid || null
-        };
-        const persistRes = await this.persistContestState(fc);
-        if (!persistRes || !persistRes.ok) {
+        const hasExistingPodium = Boolean(fc.podium?.first || fc.podium?.second || fc.podium?.third);
+        const doSuggest = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('contest-suggest-podium', 1500)) return false;
+            const liveFc = this.getContestState();
+            Object.assign(liveFc.launches, capturedLaunches);
+            Object.assign(liveFc.roleAwards, capturedAwards);
+
+            const rankedWithE = this.getContestRankedLaunches(liveFc).filter(
+                item => item.launch && Number(item.launch.heightMm) > 0 && Number(item.launch.efficiency) > 0
+            );
+            if (rankedWithE.length === 0) {
+                this.notify(
+                    incompleteWarnings[0] || "Registra primero al menos un lanzamiento válido (Altura > 0 mm y Coste > 0) para sugerir el podio por E.",
+                    "warning"
+                );
+                return false;
+            }
+            let hasExactTie = false;
+            for (let i = 0; i < Math.min(3, rankedWithE.length - 1); i++) {
+                if (Number(rankedWithE[i].launch.efficiency) === Number(rankedWithE[i + 1].launch.efficiency)) {
+                    hasExactTie = true;
+                    break;
+                }
+            }
+            const tieNote = hasExactTie ? ' ⚖️ Empate en E detectado (desempatado por altura, menor coste y Acta).' : '';
+
+            liveFc.podium = {
+                first: rankedWithE[0]?.cid || null,
+                second: rankedWithE[1]?.cid || null,
+                third: rankedWithE[2]?.cid || null
+            };
+            const persistRes = await this.persistContestState(liveFc);
+            if (!persistRes || !persistRes.ok) {
+                this.render();
+                return false;
+            }
+            if (incompleteWarnings.length > 0) {
+                this.notify(`⚡ Podio ordenado con los vuelos válidos (${autoSavedCount > 0 ? autoSavedCount + ' auto-guardado(s); ' : ''}nota: ${incompleteWarnings[0]}).${tieNote}`, "warning");
+            } else {
+                this.notify(`⚡ ${autoSavedCount > 0 ? autoSavedCount + ' vuelo(s) auto-guardado(s) y p' : 'P'}odio ordenado según la mayor eficiencia E en directo.${tieNote}`, "success");
+            }
             this.render();
+            return true;
+        };
+
+        if ((fc.published || hasExistingPodium) && !skipConfirm && typeof this.confirmAction === 'function') {
+            this.confirmAction(
+                fc.published ? '⚠️ Sobrescribir podio publicado' : '⚠️ Sobrescribir podio actual',
+                fc.published
+                    ? 'Los resultados de la Gala Fase V ya están publicados. ¿Seguro que quieres recalcular y sobrescribir el podio actual según la mayor eficiencia E?'
+                    : 'Ya hay un podio asignado. ¿Quieres reemplazarlo automáticamente con el ranking por mayor eficiencia E en directo?',
+                () => doSuggest(),
+                'Sí, recalcular podio',
+                Boolean(fc.published)
+            );
             return false;
         }
-        if (incompleteWarnings.length > 0) {
-            this.notify(`⚡ Podio ordenado con los vuelos válidos (${autoSavedCount > 0 ? autoSavedCount + ' auto-guardado(s); ' : ''}nota: ${incompleteWarnings[0]}).${tieNote}`, "warning");
-        } else {
-            this.notify(`⚡ ${autoSavedCount > 0 ? autoSavedCount + ' vuelo(s) auto-guardado(s) y p' : 'P'}odio ordenado según la mayor eficiencia E en directo.${tieNote}`, "success");
-        }
-        this.render();
-        return true;
+        return await doSuggest();
     },
 
-    async _collectAndPersistPodiumAndAwards(silentSuccess = false) {
+    async _collectAndPersistPodiumAndAwards(silentSuccess = false, overrideData = null) {
         if (!this.checkCoordinatorAccess()) return false;
         if (this.acquireActionLock && !this.acquireActionLock('contest-podium-awards', 1500)) return false;
         const fc = this.getContestState();
         const activeIds = new Set(Object.values(fc.finalists || {}).filter(Boolean));
         const awardsDef = this.getContestAwardsDef();
 
-        const firstEl = document.getElementById('contest-podium-first');
-        const secondEl = document.getElementById('contest-podium-second');
-        const thirdEl = document.getElementById('contest-podium-third');
-        const nextPodium = {
-            first: firstEl ? (firstEl.value || null) : (fc.podium?.first || null),
-            second: secondEl ? (secondEl.value || null) : (fc.podium?.second || null),
-            third: thirdEl ? (thirdEl.value || null) : (fc.podium?.third || null)
-        };
+        const firstEl = overrideData ? null : document.getElementById('contest-podium-first');
+        const secondEl = overrideData ? null : document.getElementById('contest-podium-second');
+        const thirdEl = overrideData ? null : document.getElementById('contest-podium-third');
+        const nextPodium = overrideData && overrideData.podium
+            ? {
+                first: overrideData.podium.first || null,
+                second: overrideData.podium.second || null,
+                third: overrideData.podium.third || null
+            }
+            : {
+                first: firstEl ? (firstEl.value || null) : (fc.podium?.first || null),
+                second: secondEl ? (secondEl.value || null) : (fc.podium?.second || null),
+                third: thirdEl ? (thirdEl.value || null) : (fc.podium?.third || null)
+            };
 
         const chosenPodium = [nextPodium.first, nextPodium.second, nextPodium.third].filter(Boolean);
         if (new Set(chosenPodium).size !== chosenPodium.length) {
@@ -634,8 +690,10 @@ Object.assign(ui, {
 
         const nextAwards = {};
         for (const item of awardsDef.ROLE_AWARDS) {
-            const sel = document.getElementById(`contest-award-${item.id}`);
-            const val = sel ? (sel.value || null) : (fc.roleAwards?.[item.id] || null);
+            const sel = overrideData ? null : document.getElementById(`contest-award-${item.id}`);
+            const val = overrideData && overrideData.roleAwards
+                ? (overrideData.roleAwards[item.id] || null)
+                : (sel ? (sel.value || null) : (fc.roleAwards?.[item.id] || null));
             if (val && !activeIds.has(val)) {
                 this.notify(`⚠️ El premio "${item.title}" solo puede otorgarse a una de las empresas finalistas.`, "error");
                 return false;
@@ -660,7 +718,24 @@ Object.assign(ui, {
         return true;
     },
 
-    async saveContestPodiumAndAwards() {
+    async saveContestPodiumAndAwards(skipConfirm = false) {
+        if (!this.checkCoordinatorAccess()) return false;
+        const fc = this.getContestState();
+        if (fc.published && !skipConfirm && typeof this.confirmAction === 'function') {
+            this._captureStep3SelectionsFromDOM(fc);
+            const snapPodium = { ...(fc.podium || {}) };
+            const snapAwards = { ...(fc.roleAwards || {}) };
+            this.confirmAction(
+                '⚠️ Modificar podio y premios publicados',
+                'La Gala Fase V ya está publicada. ¿Seguro que quieres guardar cambios en el podio y los 6 galardones oficiales en directo?',
+                async () => {
+                    return await this._collectAndPersistPodiumAndAwards(false, { podium: snapPodium, roleAwards: snapAwards });
+                },
+                'Sí, actualizar en directo',
+                true
+            );
+            return false;
+        }
         return await this._collectAndPersistPodiumAndAwards(false);
     },
 
@@ -740,11 +815,11 @@ Object.assign(ui, {
         const draftWarning = !fc.published
             ? `<div class="bg-amber-400/15 border border-amber-400 px-3 py-1.5 text-[11px] text-amber-300 font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
                     <span class="projector-private-only">🔒 Borrador privado (oculto al alumnado hasta publicar)</span>
-                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen();}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm ml-auto">🖥️ Pantalla Completa</button>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm ml-auto">🖥️ Pantalla Completa</button>
                </div>`
             : `<div class="bg-mars-green/15 border border-mars-green px-3 py-1.5 text-xs text-mars-green font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
                     <span>🟢 VEREDICTO OFICIAL PROCLAMADO AL CENTRO (19/05/2027)</span>
-                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen();}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">🖥️ Pantalla Completa</button>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">🖥️ Pantalla Completa</button>
                </div>`;
 
         let bodyContent = '';
@@ -1234,26 +1309,26 @@ Object.assign(ui, {
                     <span class="text-xs font-mono font-black text-mars-cyan px-2 py-0.5 bg-black border border-mars-cyan/40">Clase ${this.escapeHTML(item.cls)}</span>
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
-                    <div class="font-orbitron font-black text-white text-sm md:text-xs lg:text-sm">${this.escapeHTML(item.co.name)}</div>
+                    <div class="font-orbitron font-black text-white text-sm md:text-xs">${this.escapeHTML(item.co.name)}</div>
                     <div class="text-xs text-slate-400 font-mono mt-0.5 tabular-nums">Ref previo: ${item.acta.bestE !== null ? item.acta.bestE.toFixed(4) : '--'}</div>
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
-                    <label for="contest-height-${this.escapeAttr(item.cid)}" class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold block mb-1">Altura (mm)</label>
-                    <input type="number" id="contest-height-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(hVal)}" min="0" step="1" placeholder="Ej: 18500"
+                    <label for="contest-height-${this.escapeAttr(item.cid)}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Altura (mm)</label>
+                    <input type="text" inputmode="decimal" id="contest-height-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(hVal)}" placeholder="Ej: 18500"
                         oninput="ui.previewContestEfficiency('${this.escapeJsArg(item.cid)}')"
-                        class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
+                        class="min-h-[44px] w-full md:w-28 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
-                    <label for="contest-cost-${this.escapeAttr(item.cid)}" class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste (€v)</label>
+                    <label for="contest-cost-${this.escapeAttr(item.cid)}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste (€v)</label>
                     <div class="flex flex-col gap-1">
-                        <input type="number" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" min="0.01" step="0.01" placeholder="Ej: 450"
+                        <input type="text" inputmode="decimal" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" placeholder="Ej: 450"
                             oninput="ui.previewContestEfficiency('${this.escapeJsArg(item.cid)}')"
-                            class="min-h-[44px] w-full md:w-28 lg:w-32 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
-                        <button type="button" onclick="ui.prefillContestCost('${this.escapeJsArg(item.cid)}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o BOM">↩ Traer BOM/Vuelo</button>
+                            class="min-h-[44px] w-full md:w-28 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
+                        <button type="button" onclick="ui.prefillContestCost('${this.escapeJsArg(item.cid)}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o presupuesto">↩ Traer coste último vuelo</button>
                     </div>
                 </td>
                 <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0">
-                    <span class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold">Eficiencia E (mm/€v):</span>
+                    <span class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold">Eficiencia E (mm/€v):</span>
                     <div class="text-right">
                         <div id="contest-eff-${this.escapeAttr(item.cid)}" class="text-base font-orbitron font-black tabular-nums ${hasEff ? 'text-mars-green' : 'text-slate-400'}">
                             ${hasEff ? Number(l.efficiency).toFixed(4) : '--'}
@@ -1262,7 +1337,7 @@ Object.assign(ui, {
                     </div>
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top md:min-w-[220px]">
-                    <label for="contest-video-${this.escapeAttr(item.cid)}" class="md:hidden text-[10px] font-mono uppercase text-slate-400 font-bold block mb-1">Vídeo Cálculo E (Drive · Opcional)</label>
+                    <label for="contest-video-${this.escapeAttr(item.cid)}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Vídeo Cálculo E (Drive · Opcional)</label>
                     <div class="flex items-center gap-1.5">
                         <input type="url" id="contest-video-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(vVal)}"
                             placeholder="https://drive.google.com/..."
@@ -1372,8 +1447,8 @@ Object.assign(ui, {
                     <div class="bg-slate-950 border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
                         Selecciona al menos una empresa finalista en el Paso 1 para habilitar el marcador de lanzamientos en directo.
                     </div>` : `
-                    <div class="md:overflow-x-auto border border-mars-border rounded">
-                        <table class="w-full text-left border-collapse text-xs block md:table">
+                    <div class="md:overflow-x-auto overscroll-contain border border-mars-border rounded">
+                        <table class="mars-contest-table w-full text-left border-collapse text-xs block md:table">
                             <thead class="hidden md:table-header-group bg-black text-slate-300 font-mono uppercase border-b border-mars-border sticky top-0 z-10">
                                 <tr>
                                     <th class="p-3">Clase</th>
@@ -1715,7 +1790,7 @@ Object.assign(ui, {
         return `
         <div class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-green mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div class="text-xs text-slate-200">
-                <strong class="text-mars-green uppercase">🏆 Resultados Oficiales Fase V (19/05/2027):</strong> El Podio Absoluto, los 6 Galardones Oficiales y las marcas de E ya están publicados en el Órbita..
+                <strong class="text-mars-green uppercase">🏆 Resultados Oficiales Fase V (19/05/2027):</strong> El Podio Absoluto, los 6 Galardones Oficiales y las marcas de E ya están publicados en el Órbita.
             </div>
             <button type="button" onclick="ui.openPhaseVNews()"
                 class="min-h-[44px] px-4 py-2 bg-mars-green text-black font-black text-xs uppercase hover:bg-white transition-all shrink-0">
