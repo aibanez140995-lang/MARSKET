@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.68
+// Versión: v2.1.69
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -3485,6 +3485,14 @@ try {
                 }
                 $it['section'] = 'marsket';
                 $it['authorRole'] = 'LEN';
+                $draftCoId = trim((string)($it['coId'] ?? ''));
+                if ($draftCoId !== '') {
+                    $draftCoObj = $currentState['companies'][$draftCoId] ?? null;
+                    $isDraftTestCo = is_array($draftCoObj) && (!empty($draftCoObj['isTestCompany']) || strtoupper((string)($draftCoObj['classGroup'] ?? '')) === 'TEST');
+                    if (!$draftCoObj || $isDraftTestCo) {
+                        $it['coId'] = '';
+                    }
+                }
                 $addedOrUpdatedDrafts[$nid] = $it;
             }
             $mergedNews = [];
@@ -3845,8 +3853,8 @@ try {
             $currentState['config']['welcomeModalMode'] = $rawWelcomeMode;
             $currentState['config']['welcomeModalModeUpdatedAt'] = $nowMs;
         } else {
-            $currWm = strtolower(trim((string)($currentState['config']['welcomeModalMode'] ?? 'always')));
-            $currentState['config']['welcomeModalMode'] = in_array($currWm, $validWelcomeModes, true) ? $currWm : 'always';
+            $currWm = strtolower(trim((string)($currentState['config']['welcomeModalMode'] ?? 'once')));
+            $currentState['config']['welcomeModalMode'] = in_array($currWm, $validWelcomeModes, true) ? $currWm : 'once';
         }
         $nextWelcomeModalMode = $currentState['config']['welcomeModalMode'];
         $currentState['config']['featureFlags'] = $cleanFlags;
@@ -7226,8 +7234,8 @@ try {
                         $incCfg['welcomeModalModeUpdatedAt'] = $srvWmUpd;
                     } else {
                         $validWm = ['always', 'once', 'off'];
-                        $fallbackWm = is_string($currCfg['welcomeModalMode'] ?? null) ? strtolower(trim($currCfg['welcomeModalMode'])) : 'always';
-                        $fallbackWm = in_array($fallbackWm, $validWm, true) ? $fallbackWm : 'always';
+                        $fallbackWm = is_string($currCfg['welcomeModalMode'] ?? null) ? strtolower(trim($currCfg['welcomeModalMode'])) : 'once';
+                        $fallbackWm = in_array($fallbackWm, $validWm, true) ? $fallbackWm : 'once';
                         $candWm = is_string($incCfg['welcomeModalMode'] ?? null) ? strtolower(trim($incCfg['welcomeModalMode'])) : $fallbackWm;
                         $incCfg['welcomeModalMode'] = in_array($candWm, $validWm, true) ? $candWm : $fallbackWm;
                         if ($incWmUpd > 0) $incCfg['welcomeModalModeUpdatedAt'] = $incWmUpd;
@@ -11566,6 +11574,58 @@ try {
                 $lenDocToPhase = ['lenPressRelease' => 'I', 'lenAd' => 'II', 'lenReportage' => 'III', 'lenNews' => 'IV'];
                 $lenPh = $lenDocToPhase[$rawKey] ?? null;
                 $prPrev = ($lenPh !== null && is_array($co['pressReleases'][$lenPh] ?? null)) ? $co['pressReleases'][$lenPh] : null;
+                if (!empty($inner['onlyIfUngradedPending'])) {
+                    $curDocArr = is_array($currentDoc) ? $currentDoc : null;
+                    $curStatusCheck = strtoupper(trim((string)($curDocArr['status'] ?? '')));
+                    $prStatusCheck = strtoupper(trim((string)($prPrev['status'] ?? '')));
+                    $isNotPending = (!empty($curDocArr['returnByTeacher']))
+                        || in_array($prStatusCheck, ['PUBLISHED', 'RETURNED', 'RETURNED_BY_TEACHER'], true)
+                        || ($lenPh !== null
+                            ? (($curDocArr !== null && !in_array($curStatusCheck, ['DELIVERED_TO_TEACHER', 'PENDING_REVIEW'], true)) || ($curDocArr === null && $prStatusCheck !== 'PENDING_REVIEW'))
+                            : !in_array($curStatusCheck, ['DELIVERED_TO_TEACHER', 'PENDING_REVIEW'], true));
+                    if ($isNotPending) {
+                        rollbackQuietly($pdo);
+                        http_response_code(409);
+                        echo json_encode(['error' => 'ALREADY_REVIEWED_OR_NOT_PENDING', 'message' => 'El entregable ya fue devuelto, publicado o no está pendiente de revisión docente.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $docKeyToCritMap = [
+                        'preliminaryReport' => ['FYQ', 'c1'],
+                        'hoja_taller_fyq' => ['FYQ', 'c_ws'],
+                        'technicalReport' => ['FYQ', 'c2'],
+                        'flightDiary_f2' => ['FYQ', 'c4'],
+                        'flightDiary_f3' => ['FYQ', 'c5'],
+                        'budgetInitial' => ['ECO', 'c2'],
+                        'budgetPostProto' => ['ECO', 'c4'],
+                        'balanceSheet' => ['ECO', 'c3'],
+                        'incomeStatement' => ['ECO', 'c5'],
+                        'brandIdentity_dec' => ['LYE', 'c1'],
+                        'brandIdentity_apr' => ['LYE', 'c2'],
+                        'businessModelDoc' => ['LYE', 'c3'],
+                        'businessModelCanvas' => ['LYE', 'c4'],
+                        'decisionDiary_dec' => ['LYE', 'c5'],
+                        'decisionDiary_apr' => ['LYE', 'c6'],
+                        'investorDossier' => ['LEN', 'c2'],
+                        'lenPressRelease' => ['LEN', 'c3'],
+                        'lenAd' => ['LEN', 'c4'],
+                        'lenReportage' => ['LEN', 'c5'],
+                        'lenNews' => ['LEN', 'c6'],
+                        'goniometerEvidence' => ['MAT', 'c1'],
+                        'mathReportDist' => ['MAT', 'c2'],
+                        'mathReportTwoPoints' => ['MAT', 'c3'],
+                        'mathReportFinal' => ['MAT', 'c4']
+                    ];
+                    if (isset($docKeyToCritMap[$rawKey])) {
+                        [$gSubj, $gCrit] = $docKeyToCritMap[$rawKey];
+                        $existingScore = $co['grades'][$gSubj]['scores'][$gCrit] ?? null;
+                        if ($existingScore !== null && $existingScore !== '') {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'ALREADY_GRADED', 'message' => 'El entregable ya ha sido calificado por el docente.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    }
+                }
                 if ($driveUrl === '' && $prPrev && !empty($prPrev['driveUrl'])) {
                     $driveUrl = trim((string)$prPrev['driveUrl']);
                 }
@@ -13510,10 +13570,12 @@ try {
                 break;
 
             case 'REVIEW_AI_PROMPT':
-                if (!$isTeacherAdmin && !($isStudentOfCompany && $effectiveRole === 'OPERACIONES_IA')) {
+                $actorAiRole = strtoupper(trim((string)($auth['role'] ?? '')));
+                $canTeacherReviewAi = $isCoord || ($isTeacherAdmin && in_array($actorAiRole, ['LYE', 'DOCENTE'], true));
+                if (!$canTeacherReviewAi && !($isStudentOfCompany && $effectiveRole === 'OPERACIONES_IA')) {
                     rollbackQuietly($pdo);
                     http_response_code(403);
-                    echo json_encode(['error' => 'OPERACIONES_ONLY', 'message' => 'Solo Operaciones e IA o el profesorado pueden revisar registros de IA.'], JSON_UNESCAPED_UNICODE);
+                    echo json_encode(['error' => 'OPERACIONES_ONLY', 'message' => 'Solo Operaciones e IA, LYE o Coordinación pueden revisar registros de IA.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 $decision = strtoupper(trim((string)($inner['decision'] ?? '')));

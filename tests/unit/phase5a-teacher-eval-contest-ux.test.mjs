@@ -170,6 +170,11 @@ test('P5A-3: goToCompanyEval preserva ALL en startups A–F y BIO es consulta li
     assert.equal(ui.currentClassFilter, 'ALL');
 
     ui.goToCompanyEval('CO-T');
+    assert.equal(ui.currentClassFilter, 'ALL', 'FYQ no debe poder saltar a empresas TEST (v2.1.69)');
+
+    // Coordinación sí puede saltar a empresas TEST
+    state.user = { role: 'COORD_ALEX', admin: true, isCoordinator: true };
+    ui.goToCompanyEval('CO-T');
     assert.equal(ui.currentClassFilter, 'TEST');
 
     // BIO: sin 📄0 en radar, sin Evaluar en búsqueda rápida, etiqueta Acta General (Consulta)

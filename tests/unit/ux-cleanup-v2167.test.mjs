@@ -128,5 +128,5 @@ test('UX-2167-05: 6 Roles de alumnado limpios y SUPER-MARSKET intacto', () => {
     assert.match(empOps, /📦 Recepción de Compras/);
     // Marketing: no duplicate Tu Marca en la Liga card, folded rocket data, next-step guidance
     assert.doesNotMatch(empBrand, /🃏 Tu Marca en la Liga/);
-    assert.match(empBrand, /Finanzas revisa el coste \(si aplica\) y Coordinación aprueba la marca/);
+    assert.match(empBrand, /pasa primero al CEO para su visto bueno y después a Coordinación/);
 });

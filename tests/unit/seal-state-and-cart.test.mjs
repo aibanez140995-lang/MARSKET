@@ -7,7 +7,16 @@ function buildCartHarness() {
     const fetchCalls = [];
     const elementsById = {
         'student-next-step-compass': { id: 'student-next-step-compass', set outerHTML(v) { this._outer = v; } },
-        'btn-cart-toggle': { id: 'btn-cart-toggle', textContent: '' },
+        'btn-cart-toggle': {
+            id: 'btn-cart-toggle',
+            _html: '',
+            textContent: '',
+            set innerHTML(v) {
+                this._html = String(v || '');
+                this.textContent = this._html.replace(/<[^>]+>/g, '');
+            },
+            get innerHTML() { return this._html; }
+        },
         'cart-total-badge': { id: 'cart-total-badge', textContent: '' },
         'cart-modal-items': { id: 'cart-modal-items', innerHTML: '' },
         'btn-transmit-cart': {
@@ -222,7 +231,7 @@ test('Con Object.seal(state), addToCart / removeFromCart / deleteFromCart / sync
     await new Promise(r => setTimeout(r, 10));
     assert.equal(rowMap.F01.removed, true);
     assert.equal(elementsById['cart-total-badge'].textContent, '0.00 €v');
-    assert.equal(elementsById['btn-cart-toggle'].textContent, '🛒 Carrito (0 · 0.00 €v)');
+    assert.match(elementsById['btn-cart-toggle'].textContent, /Carrito \(0 · 0\.00 €v\)/);
     assert.equal(badgeMap.F01.classList.contains('hidden'), true);
 
     vm.runInContext(`

@@ -2426,7 +2426,12 @@ Object.assign(ui, {
             } else {
                 const isTechHoja = (def.key === 'hoja_taller_fyq' && effectiveRole === 'TECNICO');
                 const submitVerb = isTechHoja ? 'a Taller (Operaciones)' : ((isCEO && def.role === 'CEO') ? 'al docente' : 'al CEO');
-                actionControlsHtml = `
+                const hideHojaUpdateWhileCeo = (def.key === 'hoja_taller_fyq' && isSubmittedCeo && !isCEO);
+                actionControlsHtml = hideHojaUpdateWhileCeo ? `
+                <div class="p-2.5 bg-black/40 border border-slate-800 rounded space-y-2 text-xs text-slate-300">
+                    <span class="block">⏳ En revisión del CEO. Cuando la vise se enviará al docente de FyQ.</span>
+                    ${teammateAbsentRescueHtml}
+                </div>` : `
                 <div class="space-y-2 pt-2 border-t border-slate-800">
                     <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeJsArg(def.key)}')" class="min-h-[44px] w-full ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 rounded transition-all">
                         ${isReturned ? `✏️ Corregir y reenviar ${submitVerb}` : (docObj?.driveUrl ? '✏️ Actualizar enlace Drive' : `📤 Subir enlace Drive (${submitVerb})`)}
@@ -3517,7 +3522,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" ${curBalAesa < feeToPay ? 'disabled' : ''} onclick="ui.submitLaunchLicense()" class="min-h-[44px] ${curBalAesa < feeToPay ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-mars-yellow text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalAesa < feeToPay ? `🔒 Saldo insuficiente (Faltan ${(feeToPay - curBalAesa).toFixed(2)} €v)` : (isResubmission ? `[ 🔄 Firmar y Reenviar Subsanación (-${feeToPay} €v) ]` : `[ ✍️ Firmar y Tramitar Licencia (-${feeToPay} €v) ]`)}</button>`;
+        const actions = `<button type="button" id="btn-submit-launch-license" ${curBalAesa < feeToPay ? 'disabled' : ''} onclick="ui.submitLaunchLicense()" class="min-h-[44px] ${curBalAesa < feeToPay ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-mars-yellow text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalAesa < feeToPay ? `🔒 Saldo insuficiente (Faltan ${(feeToPay - curBalAesa).toFixed(2)} €v)` : (isResubmission ? `[ 🔄 Firmar y Reenviar Subsanación (-${feeToPay} €v) ]` : `[ ✍️ Firmar y Tramitar Licencia (-${feeToPay} €v) ]`)}</button>`;
         this.showModal("Tramitación de Licencia de Lanzamiento AESA", html, actions);
     },
 
@@ -3564,7 +3569,7 @@ Object.assign(ui, {
             return this.notify(`Saldo libre insuficiente (${freeBalAesa.toFixed(2)} €v libres): se requieren ${feeToPay} €v de tesorería para la ${isResubmission ? 'tasa de subsanación' : 'tasa administrativa'} de la licencia AESA.`, "error");
         }
 
-        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la Solicitud AESA' }, async () => {
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la Solicitud AESA', submitBtnId: 'btn-submit-launch-license' }, async () => {
             if (this.acquireActionLock && !this.acquireActionLock('submit-aesa-' + coId, 2000)) return;
             const res = await state.executeAction('REQUEST_LAUNCH_LICENSE', {
                 coId,

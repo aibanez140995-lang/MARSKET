@@ -405,7 +405,7 @@ test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_RE
     const php = read('api/index.php');
     const drIdx = php.indexOf("case 'DOCENTE_REVIEW_DELIVERABLE':");
     assert.notEqual(drIdx, -1);
-    const docRevBlock = php.slice(drIdx, drIdx + 6500);
+    const docRevBlock = php.slice(drIdx, drIdx + 9500);
     assert.equal(docRevBlock.includes('$lenDocToPhase'), true);
     assert.equal(docRevBlock.includes("\$co['pressReleases'][\$lenPh] = array_merge("), true);
 

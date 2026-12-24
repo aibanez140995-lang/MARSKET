@@ -75,7 +75,7 @@ Object.assign(ui, {
             : { valid: Boolean(this.cleanInput(el.value)), url: this.cleanInput(el.value) };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('tech-hoja-perm-check')) return;
-        return this.runWithDriveAccessGate(urlCheck.url, el, { label: 'la Hoja de Taller' }, () => {
+        return this.runWithDriveAccessGate(urlCheck.url, el, { label: 'la Hoja de Taller', submitBtnId: 'btn-tech-send-hoja' }, () => {
             if (this.acquireActionLock && !this.acquireActionLock('tech-send-hoja-' + state.user.coId, 1500)) return;
             state.sendHojaTallerToWorkshop(urlCheck.url);
         });
@@ -744,7 +744,7 @@ Object.assign(ui, {
                     <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 flex flex-col justify-between gap-2">
                         <div class="font-bold text-mars-cyan">3. Envía a Operaciones</div>
                         ${canEditWorkshop
-                            ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">🚀 Enviar a Operaciones</button>`
+                            ? `<button type="button" id="btn-tech-send-hoja" onclick="ui.techSendHojaTaller()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">🚀 Enviar a Operaciones</button>`
                             : `<span class="text-[11px] font-sans text-slate-400">🔒 Solo Dpto. Técnico (o su Auxiliar vinculado)</span>`}
                     </div>
                 </div>
@@ -807,7 +807,7 @@ Object.assign(ui, {
                 <p class="text-[11px] text-amber-300/90 font-sans">⚠️ Pega el enlace de <strong>vuestra copia</strong> (no <code>/copy</code>) con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                 <div class="flex justify-end pt-1">
                     ${canEditWorkshop
-                        ? `<button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR A TALLER ]</button>`
+                        ? `<button type="button" id="btn-tech-send-hoja" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR A TALLER ]</button>`
                         : `<span class="text-[11px] font-mono text-slate-400 uppercase">🔒 Subsanación reservada al Dpto. Técnico</span>`}
                 </div>
             </div>`;
@@ -854,7 +854,7 @@ Object.assign(ui, {
                 })()}
                 ${canEditWorkshop ? `
                 <div class="flex justify-end pt-1">
-                    <button type="button" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-mars-magenta transition-all">[ 🔄 REENVIAR A TALLER ]</button>
+                    <button type="button" id="btn-tech-send-hoja" onclick="ui.techSendHojaTaller()" class="min-h-[44px] bg-mars-magenta text-white font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-mars-magenta transition-all">[ 🔄 REENVIAR A TALLER ]</button>
                 </div>` : ''}
             </div>`;
         } else if (hojaStatus === 'DELIVERED_TO_TEACHER') {
@@ -1301,170 +1301,173 @@ Object.assign(ui, {
         const sellItemKey = `${orderId}-${itemIdx}`;
         const isInBom = Array.isArray(co.bom) && co.bom.includes(sellItemKey);
         const removesFromRocket = isInBom && sellQty === totalQty;
+        const doExecuteSellB2B = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock(`tech-sell-b2b-${orderId}-${itemIdx}`, 1500)) return;
+
+            if (typeof state.executeB2BAction === 'function') {
+                const res = await state.executeB2BAction('PROPOSE_B2B_OFFER', {
+                    orderId: String(orderId),
+                    itemIdx: Number(itemIdx),
+                    sellQty,
+                    price,
+                    sellReason
+                });
+                if (!res || !res.ok) {
+                    this.render();
+                    return this.notify(`❌ ${res?.error || 'No se pudo enviar la propuesta B2B al servidor.'}`, "error");
+                }
+                telemetry.log("PROPUESTA B2B CREADA", `I+D propuso vender ${origItem.name} (x${sellQty}) por ${price}€v`);
+                this.closeModal();
+                this.notify(`✅ Propuesta de venta B2B de "${origItem.name}" (x${sellQty}) enviada a Finanzas.`, "success");
+                this.render();
+                return;
+            }
+
+            const prevItems = ord.items.map(it => it ? { ...it } : it);
+            const prevBom = Array.isArray(co.bom) ? [...co.bom] : [];
+            const prevBomUpdatedAt = co.bomUpdatedAt;
+            const prevOrdUpdatedAt = ord.updatedAt;
+            const prevCoUpdatedAt = co.updatedAt;
+
+            state.data.b2bMarket = state.data.b2bMarket || [];
+            const wasRejectedFin = origItem.b2bStatus === 'RECHAZADO_FINANZAS';
+            const origItemKey = `${orderId}-${Number(itemIdx)}`;
+            const predictedTargetIdx = sellQty < totalQty ? ord.items.length : Number(itemIdx);
+            const predictedItemKey = `${orderId}-${predictedTargetIdx}`;
+            let existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === predictedItemKey && o.sellerCoId === state.user.coId);
+            if (!existingOffer && wasRejectedFin && sellQty < totalQty) {
+                existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === origItemKey && o.sellerCoId === state.user.coId && o.status === 'RECHAZADO_FINANZAS');
+            }
+            const prevOfferSnap = existingOffer ? { ...existingOffer } : null;
+            const createdNewOfferId = !existingOffer ? ('LST-' + Date.now()) : null;
+
+            let targetItem = origItem;
+            let targetIdx = Number(itemIdx);
+
+            if (sellQty < totalQty) {
+                // Venta parcial: conservar las unidades restantes en su línea original (y en el BOM si estaban marcadas)
+                origItem.qty = totalQty - sellQty;
+                const splitItem = {
+                    ...origItem,
+                    qty: sellQty
+                };
+                if (origItem.lineTotal !== undefined && origItem.lineTotal !== null && Number.isFinite(Number(origItem.lineTotal)) && Number(origItem.lineTotal) > 0) {
+                    const origLt = Math.round(Number(origItem.lineTotal) * 100) / 100;
+                    const splitLt = Math.round(origLt * (sellQty / totalQty) * 100) / 100;
+                    const remLt = Math.round((origLt - splitLt) * 100) / 100;
+                    origItem.lineTotal = remLt;
+                    splitItem.lineTotal = splitLt;
+                }
+                if (wasRejectedFin) {
+                    delete origItem.b2bStatus;
+                    delete origItem.b2bProposedPrice;
+                    delete origItem.b2bSuggestedPrice;
+                    delete origItem.b2bRejectReason;
+                    delete origItem.b2bBuyerCoId;
+                    delete origItem.b2bBuyerName;
+                }
+                delete splitItem.b2bStatus;
+                delete splitItem.b2bProposedPrice;
+                delete splitItem.b2bSuggestedPrice;
+                delete splitItem.b2bRejectReason;
+                delete splitItem.b2bBuyerCoId;
+                delete splitItem.b2bBuyerName;
+                ord.items.push(splitItem);
+                targetIdx = ord.items.length - 1;
+                targetItem = splitItem;
+            }
+
+            const itemKey = `${orderId}-${targetIdx}`;
+            if (sellQty === totalQty) {
+                co.bom = (co.bom || []).filter(k => k !== itemKey);
+                co.bomUpdatedAt = Math.max(Date.now(), Number(co.bomUpdatedAt || 0) + 1);
+            }
+            targetItem.b2bStatus = 'PENDIENTE_FINANZAS';
+            targetItem.b2bProposedPrice = price;
+            targetItem.b2bSellReason = sellReason;
+            targetItem.b2bDriveUrl = '';
+            delete targetItem.b2bRejectReason;
+
+            const rawTargetItemId = String(targetItem.catalogItemId || targetItem.id || '').trim();
+            const targetItemId = (rawTargetItemId && rawTargetItemId.toUpperCase() !== 'B2B-ITEM') ? rawTargetItemId : '';
+
+            let offer = existingOffer;
+            if (!offer) {
+                offer = {
+                    id: createdNewOfferId,
+                    sellerCoId: state.user.coId,
+                    sellerName: co.name,
+                    itemId: targetItemId,
+                    itemName: targetItem.name,
+                    category: targetItem.category || 'Componente',
+                    qty: sellQty,
+                    price: price,
+                    driveUrl: '',
+                    sellReason: sellReason,
+                    obs: sellReason,
+                    notes: sellReason,
+                    status: 'PENDIENTE_FINANZAS',
+                    sourceOrderKey: itemKey,
+                    date: new Date().toLocaleDateString(),
+                    timestamp: Date.now(),
+                    updatedAt: Date.now()
+                };
+                state.data.b2bMarket.unshift(offer);
+            } else {
+                offer.itemId = targetItemId;
+                offer.sourceOrderKey = itemKey;
+                offer.qty = sellQty;
+                offer.price = price;
+                offer.driveUrl = '';
+                offer.sellReason = sellReason;
+                offer.obs = sellReason;
+                offer.notes = sellReason;
+                offer.status = 'PENDIENTE_FINANZAS';
+                offer.rejectReason = null;
+                offer.updatedAt = Date.now();
+            }
+
+            const nowSell = Date.now();
+            ord.updatedAt = nowSell;
+            co.updatedAt = nowSell;
+            if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+
+            const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (ok === false) {
+                ord.items = prevItems;
+                co.bom = prevBom;
+                co.bomUpdatedAt = prevBomUpdatedAt;
+                ord.updatedAt = prevOrdUpdatedAt;
+                co.updatedAt = prevCoUpdatedAt;
+                if (createdNewOfferId) {
+                    state.data.b2bMarket = (state.data.b2bMarket || []).filter(o => o.id !== createdNewOfferId);
+                } else if (prevOfferSnap && existingOffer) {
+                    Object.assign(existingOffer, prevOfferSnap);
+                }
+                if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
+                return this.notify("❌ No se pudo enviar la propuesta B2B al servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
+            }
+
+            ui.pushNotification(state.user.coId, 'FINANZAS', `I+D propone venta B2B de "${targetItem.name}" (x${sellQty}) por ${price.toFixed(2)} €v. Revisa la propuesta en Órdenes.`, 'info', { view: 'finance' });
+            telemetry.log("PROPUESTA B2B", `I+D propone venta B2B: ${targetItem.name} (x${sellQty}) por ${price}€v`);
+            state.save(state.user.coId);
+            if (sellQty === totalQty && typeof state.syncBomAtomic === 'function') {
+                state.syncBomAtomic(state.user.coId);
+            }
+            this.closeModal();
+            this.notify(`✅ Propuesta de venta de "${targetItem.name}" (x${sellQty}) enviada a Finanzas por ${price.toFixed(2)} €v.`, "success");
+            this.render();
+        };
+
         if (!skipConfirm && typeof this.confirmAction === 'function') {
             return this.confirmAction(
                 '🤝 Confirmar venta de 2.ª mano',
                 `Vas a proponer a Finanzas vender ${sellQty} ud de "${origItem.name || 'Pieza'}" por ${price.toFixed(2)} €v.\n${removesFromRocket ? '⚠️ Al vender todas las unidades, esta pieza se retirará de la lista de piezas del cohete.' : 'El lote quedará pendiente de aprobación por Finanzas antes de publicarse.'}`,
-                () => this.confirmSellB2B(orderId, itemIdx, true),
+                doExecuteSellB2B,
                 'Sí, Enviar a Finanzas'
             );
         }
-
-        if (this.acquireActionLock && !this.acquireActionLock(`tech-sell-b2b-${orderId}-${itemIdx}`, 1500)) return;
-
-        if (typeof state.executeB2BAction === 'function') {
-            const res = await state.executeB2BAction('PROPOSE_B2B_OFFER', {
-                orderId: String(orderId),
-                itemIdx: Number(itemIdx),
-                sellQty,
-                price,
-                sellReason
-            });
-            if (!res || !res.ok) {
-                this.render();
-                return this.notify(`❌ ${res?.error || 'No se pudo enviar la propuesta B2B al servidor.'}`, "error");
-            }
-            telemetry.log("PROPUESTA B2B CREADA", `I+D propuso vender ${origItem.name} (x${sellQty}) por ${price}€v`);
-            this.closeModal();
-            this.notify(`✅ Propuesta de venta B2B de "${origItem.name}" (x${sellQty}) enviada a Finanzas.`, "success");
-            this.render();
-            return;
-        }
-
-        const prevItems = ord.items.map(it => it ? { ...it } : it);
-        const prevBom = Array.isArray(co.bom) ? [...co.bom] : [];
-        const prevBomUpdatedAt = co.bomUpdatedAt;
-        const prevOrdUpdatedAt = ord.updatedAt;
-        const prevCoUpdatedAt = co.updatedAt;
-
-        state.data.b2bMarket = state.data.b2bMarket || [];
-        const wasRejectedFin = origItem.b2bStatus === 'RECHAZADO_FINANZAS';
-        const origItemKey = `${orderId}-${Number(itemIdx)}`;
-        const predictedTargetIdx = sellQty < totalQty ? ord.items.length : Number(itemIdx);
-        const predictedItemKey = `${orderId}-${predictedTargetIdx}`;
-        let existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === predictedItemKey && o.sellerCoId === state.user.coId);
-        if (!existingOffer && wasRejectedFin && sellQty < totalQty) {
-            existingOffer = state.data.b2bMarket.find(o => o.sourceOrderKey === origItemKey && o.sellerCoId === state.user.coId && o.status === 'RECHAZADO_FINANZAS');
-        }
-        const prevOfferSnap = existingOffer ? { ...existingOffer } : null;
-        const createdNewOfferId = !existingOffer ? ('LST-' + Date.now()) : null;
-
-        let targetItem = origItem;
-        let targetIdx = Number(itemIdx);
-
-        if (sellQty < totalQty) {
-            // Venta parcial: conservar las unidades restantes en su línea original (y en el BOM si estaban marcadas)
-            origItem.qty = totalQty - sellQty;
-            const splitItem = {
-                ...origItem,
-                qty: sellQty
-            };
-            if (origItem.lineTotal !== undefined && origItem.lineTotal !== null && Number.isFinite(Number(origItem.lineTotal)) && Number(origItem.lineTotal) > 0) {
-                const origLt = Math.round(Number(origItem.lineTotal) * 100) / 100;
-                const splitLt = Math.round(origLt * (sellQty / totalQty) * 100) / 100;
-                const remLt = Math.round((origLt - splitLt) * 100) / 100;
-                origItem.lineTotal = remLt;
-                splitItem.lineTotal = splitLt;
-            }
-            if (wasRejectedFin) {
-                delete origItem.b2bStatus;
-                delete origItem.b2bProposedPrice;
-                delete origItem.b2bSuggestedPrice;
-                delete origItem.b2bRejectReason;
-                delete origItem.b2bBuyerCoId;
-                delete origItem.b2bBuyerName;
-            }
-            delete splitItem.b2bStatus;
-            delete splitItem.b2bProposedPrice;
-            delete splitItem.b2bSuggestedPrice;
-            delete splitItem.b2bRejectReason;
-            delete splitItem.b2bBuyerCoId;
-            delete splitItem.b2bBuyerName;
-            ord.items.push(splitItem);
-            targetIdx = ord.items.length - 1;
-            targetItem = splitItem;
-        }
-
-        const itemKey = `${orderId}-${targetIdx}`;
-        if (sellQty === totalQty) {
-            co.bom = (co.bom || []).filter(k => k !== itemKey);
-            co.bomUpdatedAt = Math.max(Date.now(), Number(co.bomUpdatedAt || 0) + 1);
-        }
-        targetItem.b2bStatus = 'PENDIENTE_FINANZAS';
-        targetItem.b2bProposedPrice = price;
-        targetItem.b2bSellReason = sellReason;
-        targetItem.b2bDriveUrl = '';
-        delete targetItem.b2bRejectReason;
-
-        const rawTargetItemId = String(targetItem.catalogItemId || targetItem.id || '').trim();
-        const targetItemId = (rawTargetItemId && rawTargetItemId.toUpperCase() !== 'B2B-ITEM') ? rawTargetItemId : '';
-
-        let offer = existingOffer;
-        if (!offer) {
-            offer = {
-                id: createdNewOfferId,
-                sellerCoId: state.user.coId,
-                sellerName: co.name,
-                itemId: targetItemId,
-                itemName: targetItem.name,
-                category: targetItem.category || 'Componente',
-                qty: sellQty,
-                price: price,
-                driveUrl: '',
-                sellReason: sellReason,
-                obs: sellReason,
-                notes: sellReason,
-                status: 'PENDIENTE_FINANZAS',
-                sourceOrderKey: itemKey,
-                date: new Date().toLocaleDateString(),
-                timestamp: Date.now(),
-                updatedAt: Date.now()
-            };
-            state.data.b2bMarket.unshift(offer);
-        } else {
-            offer.itemId = targetItemId;
-            offer.sourceOrderKey = itemKey;
-            offer.qty = sellQty;
-            offer.price = price;
-            offer.driveUrl = '';
-            offer.sellReason = sellReason;
-            offer.obs = sellReason;
-            offer.notes = sellReason;
-            offer.status = 'PENDIENTE_FINANZAS';
-            offer.rejectReason = null;
-            offer.updatedAt = Date.now();
-        }
-
-        const nowSell = Date.now();
-        ord.updatedAt = nowSell;
-        co.updatedAt = nowSell;
-        if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
-
-        const ok = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
-        if (ok === false) {
-            ord.items = prevItems;
-            co.bom = prevBom;
-            co.bomUpdatedAt = prevBomUpdatedAt;
-            ord.updatedAt = prevOrdUpdatedAt;
-            co.updatedAt = prevCoUpdatedAt;
-            if (createdNewOfferId) {
-                state.data.b2bMarket = (state.data.b2bMarket || []).filter(o => o.id !== createdNewOfferId);
-            } else if (prevOfferSnap && existingOffer) {
-                Object.assign(existingOffer, prevOfferSnap);
-            }
-            if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
-            return this.notify("❌ No se pudo enviar la propuesta B2B al servidor. Revisa tu conexión e inténtalo de nuevo.", "error");
-        }
-
-        ui.pushNotification(state.user.coId, 'FINANZAS', `I+D propone venta B2B de "${targetItem.name}" (x${sellQty}) por ${price.toFixed(2)} €v. Revisa la propuesta en Órdenes.`, 'info', { view: 'finance' });
-        telemetry.log("PROPUESTA B2B", `I+D propone venta B2B: ${targetItem.name} (x${sellQty}) por ${price}€v`);
-        state.save(state.user.coId);
-        if (sellQty === totalQty && typeof state.syncBomAtomic === 'function') {
-            state.syncBomAtomic(state.user.coId);
-        }
-        this.closeModal();
-        this.notify(`✅ Propuesta de venta de "${targetItem.name}" (x${sellQty}) enviada a Finanzas por ${price.toFixed(2)} €v.`, "success");
-        this.render();
+        return doExecuteSellB2B();
     },
 
     async cancelRejectedB2BSell(orderId, itemIdx) {
@@ -1639,7 +1642,7 @@ Object.assign(ui, {
                     ⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>
                 </div>
             </div>`;
-        const actions = `<button type="button" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors rounded">🚀 Registrar Vuelo</button>`;
+        const actions = `<button type="button" id="btn-submit-flight-test" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors rounded">🚀 Registrar Vuelo</button>`;
         this.showModal("Registrar Nuevo Vuelo", html, actions);
     },
 
@@ -1996,23 +1999,25 @@ Object.assign(ui, {
         // Eficiencia: Milímetros por cada € virtual gastado
         const efficiency = heightMm / costEurV;
 
+        // Capturar campos opcionales ANTES de abrir confirmAction (que reemplaza #modal-body)
+        const elTrigH1 = document.getElementById('ft-trig-h1');
+        const elTrigH2 = document.getElementById('ft-trig-h2');
+        const concRaw = rawConcCheck ? parseFloat(rawConcCheck) : NaN;
+        const h1Raw = elTrigH1 ? parseFloat(String(elTrigH1.value || '').replace(',', '.')) : NaN;
+        const h2Raw = elTrigH2 ? parseFloat(String(elTrigH2.value || '').replace(',', '.')) : NaN;
+        const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : null;
+        const stoichDevPct = (typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
+            ? gamification.calcStoichiometryDeviationPct(naHCO3, vinegar, acidConcPct)
+            : null;
+        const trigH1Mm = (Number.isFinite(h1Raw) && h1Raw > 0) ? h1Raw : null;
+        const trigH2Mm = (Number.isFinite(h2Raw) && h2Raw > 0) ? h2Raw : null;
+        const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
+            ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
+            : null;
+
         const doSaveFlight = async () => {
             if (this.acquireActionLock && !this.acquireActionLock('flight-test-' + (state.user.coId || 'co'), 1200)) return;
             const nowTs = Date.now();
-            const elTrigH1 = document.getElementById('ft-trig-h1');
-            const elTrigH2 = document.getElementById('ft-trig-h2');
-            const concRaw = rawConcCheck ? parseFloat(rawConcCheck) : NaN;
-            const h1Raw = elTrigH1 ? parseFloat(String(elTrigH1.value || '').replace(',', '.')) : NaN;
-            const h2Raw = elTrigH2 ? parseFloat(String(elTrigH2.value || '').replace(',', '.')) : NaN;
-            const acidConcPct = (Number.isFinite(concRaw) && concRaw > 0 && concRaw <= 100) ? concRaw : null;
-            const stoichDevPct = (typeof gamification !== 'undefined' && gamification.calcStoichiometryDeviationPct)
-                ? gamification.calcStoichiometryDeviationPct(naHCO3, vinegar, acidConcPct)
-                : null;
-            const trigH1Mm = (Number.isFinite(h1Raw) && h1Raw > 0) ? h1Raw : null;
-            const trigH2Mm = (Number.isFinite(h2Raw) && h2Raw > 0) ? h2Raw : null;
-            const trigDevPct = (trigH1Mm !== null && trigH2Mm !== null && typeof gamification !== 'undefined' && gamification.calcTrigDeviationPct)
-                ? gamification.calcTrigDeviationPct(trigH1Mm, trigH2Mm)
-                : null;
             const curPhaseKey = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'II';
             const flightPhase = ['III', 'IV'].includes(String(curPhaseKey || '').toUpperCase())
                 ? String(curPhaseKey).toUpperCase()
@@ -2062,7 +2067,7 @@ Object.assign(ui, {
             this.render();
         };
 
-        return this.runWithDriveAccessGate(rawVideoUrl || '', elVideoUrl, { label: 'el vídeo de vuelo' }, () => {
+        return this.runWithDriveAccessGate(rawVideoUrl || '', elVideoUrl, { label: 'el vídeo de vuelo', submitBtnId: 'btn-submit-flight-test' }, () => {
             if (typeof this.confirmAction === 'function') {
                 return this.confirmAction(
                     '🚀 Confirmar registro de vuelo',
@@ -2115,7 +2120,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.saveFlightVideo('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">💾 Guardar Enlace de Vídeo</button>`;
+        const actions = `<button type="button" id="btn-save-flight-video" onclick="ui.saveFlightVideo('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">💾 Guardar Enlace de Vídeo</button>`;
         this.showModal("Vídeo Demostrativo del Cálculo de E", html, actions);
     },
 
@@ -2139,7 +2144,7 @@ Object.assign(ui, {
         const videoUrl = urlCheck.url;
         if (videoUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('attach-flight-video-perm-check')) return;
 
-        return this.runWithDriveAccessGate(videoUrl, elUrl, { label: 'el vídeo de vuelo' }, async () => {
+        return this.runWithDriveAccessGate(videoUrl, elUrl, { label: 'el vídeo de vuelo', submitBtnId: 'btn-save-flight-video' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('save-flight-video-' + flightId, 1200)) return;
         const coId = state.user.coId;
         const prevVideo = f.videoUrl;
@@ -2218,7 +2223,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitSpecialItem()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">Enviar a CEO para Visado</button>`;
+        const actions = `<button type="button" id="btn-submit-special-item" onclick="ui.submitSpecialItem()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">Enviar a CEO para Visado</button>`;
         this.showModal("Solicitar Material Especial I+D", html, actions);
     },
 
@@ -2247,7 +2252,7 @@ Object.assign(ui, {
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
-        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la solicitud de material I+D' }, async () => {
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la solicitud de material I+D', submitBtnId: 'btn-submit-special-item' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('submit-special-' + state.user.coId, 1500)) return;
         const coName = co.name || 'STARTUP';
         co.specialItemRequests = co.specialItemRequests || [];
@@ -2324,7 +2329,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.resubmitSpecialItem('${this.escapeJsArg(reqId)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">[ 🔄 Reenviar al CEO para Visado ]</button>`;
+        const actions = `<button type="button" id="btn-resubmit-special-item" onclick="ui.resubmitSpecialItem('${this.escapeJsArg(reqId)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors tracking-wider">[ 🔄 Reenviar al CEO para Visado ]</button>`;
         this.showModal("Subsanar Solicitud de Material I+D", html, actions);
     },
 
@@ -2349,7 +2354,7 @@ Object.assign(ui, {
         }
         const req = co.specialItemRequests.find(r => r.id === reqId);
         if (!req) return;
-        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la subsanación de material I+D' }, async () => {
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la subsanación de material I+D', submitBtnId: 'btn-resubmit-special-item' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('resubmit-special-' + reqId, 1500)) return;
         const prevSnap = { ...req, coUpdatedAt: co.updatedAt };
         const nowTs = Date.now();

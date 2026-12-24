@@ -1739,6 +1739,12 @@ Object.assign(ui, {
         const isCeoViewingFin = (this.getEffectiveRole(co) === 'CEO');
 
         const isFinBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
+        const activeFinTab = (this.financeSubTab === 'approve' || this.financeSubTab === 'ledger')
+            ? this.financeSubTab
+            : ((totalPendingFinCount > 0 || (isFinanzas && isFinBankrupt)) ? 'approve' : 'ledger');
+        const finTabCls = (k) => activeFinTab === k
+            ? (k === 'approve' ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-mars-cyan text-black border-mars-cyan font-black')
+            : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan';
         const draftCartCount = (co.cart || []).length;
         const approvedForWorkshopCount = (co.orders || []).filter(o => o && o.type !== 'MARKETING' && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE' || o.status === 'PARCIAL_EJECUTADO')).length;
         const customsB2BCount = (co.orders || []).filter(o => o && o.type === 'B2B_BUY_REQUEST' && o.status === 'PENDIENTE_DOCENTE').length;
@@ -1787,7 +1793,7 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.navigate('role_deliverables', { section: 'deliverables' })" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-amber-500/50 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded">📤 Ver Estado ➔</button>
                     <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-2 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 font-bold text-xs uppercase rounded">🔒 Buzón Confidencial</button>
                 </div>
-            </div>` : `
+            </div>` : (activeFinTab === 'approve' ? '' : `
             <div class="mb-4 p-3.5 bg-emerald-950/30 border border-emerald-500/40 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-emerald-300 uppercase block">🟢 Todo al día en Finanzas (0 solicitudes pendientes)</span>
@@ -1795,7 +1801,7 @@ Object.assign(ui, {
                     ${ballLineHtml}
                 </div>
                 <button type="button" onclick="ui.navigate('role_deliverables', { section: 'deliverables' })" class="min-h-[44px] shrink-0 px-3.5 py-2 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500 hover:text-black font-bold text-xs uppercase rounded">📤 Mis Entregables ➔</button>
-            </div>`)))) : (totalPendingFinCount > 0 ? `
+            </div>`))))) : (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-slate-900/90 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
                     <span class="font-bold text-mars-yellow uppercase block">⏳ Turno de Finanzas: ${totalPendingFinCount} solicitud(es) pendiente(s) de autorización</span>
@@ -2004,12 +2010,6 @@ Object.assign(ui, {
 
         const ledgerBalMap = this.buildLedgerBalanceMap(co);
         const brentPillFinance = (typeof this.renderBrentCompactPill === 'function') ? this.renderBrentCompactPill(co) : '';
-        const activeFinTab = (this.financeSubTab === 'approve' || this.financeSubTab === 'ledger')
-            ? this.financeSubTab
-            : ((totalPendingFinCount > 0 || (isFinanzas && isFinBankrupt)) ? 'approve' : 'ledger');
-        const finTabCls = (k) => activeFinTab === k
-            ? (k === 'approve' ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-mars-cyan text-black border-mars-cyan font-black')
-            : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan';
         const activeMyB2B = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === co.id && (!o.status || o.status === 'EN_VENTA'));
         const activeMyB2BHtml = activeMyB2B.length === 0 ? '' : `
                 <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-yellow">

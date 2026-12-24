@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.68) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.69) ---
 
-const APP_VERSION = "2.1.68";
+const APP_VERSION = "2.1.69";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.68
+// Changelog Oficial de Producción v2.1.69
 const APP_CHANGELOG = [
+    {
+      version: "2.1.69",
+      date: "2026-12-24",
+      title: "Auditoría integral de flujos, botones, permisos y móvil",
+      highlights: [
+        { type: "TALLER, VUELOS Y ENTREGAS", text: "Corregidas las propuestas de venta de 2.ª mano del equipo Técnico y el registro de las medidas opcionales de altura en vuelos nuevos, que se perdían tras la confirmación. Al abrir un aviso de devolución, el equipo ahora salta directamente a la fase correcta con un botón para corregir y reenviar, el buzón de sugerencias también comprueba los permisos de Drive y se corrige el aviso de Marketing y de la Bitácora IA." },
+        { type: "PROFESORADO Y EVALUACIÓN", text: "Solucionado el falso aviso de cambios sin guardar al pulsar «Guardar y Siguiente» en el visor, mejorado el botón «Corregir siguiente» cuando solo queda un equipo pendiente, ocultados los equipos de prueba al buscar startups desde asignaturas y corregido el botón de edición de Lengua en artículos ya publicados de Órbita. Matemáticas aparece ahora en la guía docente y separa sus vuelos pendientes de los de Física y Química." },
+        { type: "MÓVIL, MENÚS Y AUDITORÍA DRIVE", text: "La pestaña de Duelos ya no se cuela en móviles o tablets cuando está apagada, los menús desplegables y el panel lateral se cierran bien con Escape y al hacer clic fuera, y el cierre de sesión deja limpia la pantalla para el siguiente usuario en ordenadores compartidos. La auditoría masiva de Drive conserva tus resultados si cancelas, avisa si se alcanza el límite por minuto y protege contra dobles clics o notas puestas en paralelo." }
+      ]
+    },
     {
       version: "2.1.68",
       date: "2026-12-24",

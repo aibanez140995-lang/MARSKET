@@ -186,5 +186,5 @@ test('Menú docente y Visor Split-Screen exponen el Catálogo PDF según la pol�
     assert.ok(catalogBtnPos !== -1, 'El botón Catálogo Oficial debe estar visible para todo el claustro');
 
     assert.match(evalSrc, /const canShowCatalogPdfHere = \(st\.subject === 'FYQ' \|\| st\.subject === 'ECO'\);/);
-    assert.match(evalSrc, /\$\{canShowCatalogPdfHere \? `<button[^>]+onclick="ui\.exportOfficialCatalogPDF\(\)"[^>]*>📦 Catálogo PDF<\/button>` : ''\}/);
+    assert.match(evalSrc, /\$\{canShowCatalogPdfHere \? `<button[^>]+onclick="(?:this\.closest\('details'\)\?\.removeAttribute\('open'\);\s*)?ui\.exportOfficialCatalogPDF\(\)"[^>]*>📦 Catálogo PDF<\/button>` : ''\}/);
 });

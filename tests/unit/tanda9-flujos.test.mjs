@@ -653,7 +653,7 @@ test('T9-04a [C1-06, C1-09, C1-13, C2-01]: AESA markDocOpened y APROBADA_DOCENTE
     assert.equal(licHtml.includes('AERO'), true);
 
     state.user = { role: 'LEN', admin: true };
-    state.data.news = [{ id: 'N-DRAFT', section: 'marsket', status: 'DRAFT', titleEs: 'Borrador LEN', subtitleEs: 'Sub', bodyEs: 'Cuerpo' }];
+    state.data.news = [{ id: 'N-DRAFT', section: 'marsket', status: 'DRAFT', authorRole: 'LEN', titleEs: 'Borrador LEN', subtitleEs: 'Sub', bodyEs: 'Cuerpo' }];
     ui.activeFullArticleReader = { kind: 'official', id: 'N-DRAFT' };
     const readerHtml = ui.renderFullArticleReaderHtml('ES');
     assert.equal(readerHtml.includes('Corregir Artículo'), true);

@@ -298,13 +298,17 @@ Object.assign(ui, {
         if (String(state.user?.role || '').toUpperCase() === 'BIO') {
             return this.notify('El perfil de Biología tiene acceso de consulta al Acta General.', 'info');
         }
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
         this.teacherMoreMenuOpen = false;
         this.teacherEvalMoreMenuOpen = false;
         const co = state.data.companies && state.data.companies[cid];
         const coClass = (co && co.classGroup) || 'ALL';
+        if (!isCoord && (co?.isTestCompany || String(coClass).toUpperCase() === 'TEST')) {
+            return this.notify('Solo Coordinación puede evaluar empresas de prueba (TEST).', 'warning');
+        }
         this.adminMode = 'aula';
         this.adminTab = 'eval';
-        if (state.user && String(state.user.role || '').startsWith('COORD') && (!this.coordEvalView || this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE')) {
+        if (isCoord && (!this.coordEvalView || this.coordEvalView === 'ACTA' || this.coordEvalView === 'ARCHIVE')) {
             this.coordEvalView = 'FYQ';
         }
         const shouldSwitchClass = (coClass === 'TEST') || (this.currentClassFilter && this.currentClassFilter !== 'ALL' && this.currentClassFilter !== coClass);
@@ -324,12 +328,17 @@ Object.assign(ui, {
 
     modalQuickCompanyLookup() {
         if (!state.user || !state.user.admin) return;
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
         this.teacherMoreMenuOpen = false;
         this.teacherEvalMoreMenuOpen = false;
         const companies = state.data?.companies || {};
-        const showTestByDefault = (this.currentClassFilter === 'TEST');
+        const showTestByDefault = isCoord && (this.currentClassFilter === 'TEST');
         const entries = Object.entries(companies)
-            .filter(([, co]) => Boolean(co))
+            .filter(([, co]) => {
+                if (!co) return false;
+                if (!isCoord && (co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST')) return false;
+                return true;
+            })
             .sort((a, b) => {
                 const ca = a[1], cb = b[1];
                 const cmp = String(ca.classGroup || 'A').localeCompare(String(cb.classGroup || 'A'));
@@ -378,8 +387,9 @@ Object.assign(ui, {
     },
 
     filterQuickCompanyLookup(query) {
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
         const needle = String(query || '').trim().toLowerCase();
-        const showTest = needle.includes('test') || this.currentClassFilter === 'TEST';
+        const showTest = isCoord && (needle.includes('test') || this.currentClassFilter === 'TEST');
         document.querySelectorAll('#teacher-quick-lookup-list [data-quick-co]').forEach(row => {
             const hay = (row.getAttribute('data-quick-co') || '').toLowerCase();
             const isTest = row.getAttribute('data-is-test') === '1';
@@ -523,7 +533,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${isFyqTeacher ? '🚀 AESA y Vuelos' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
+                    <span>${isFyqTeacher ? '🚀 AESA y Vuelos' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Prensa y MKT' : '📢 Acciones de Marketing'))}</span>
                     ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${isOrbita}"
@@ -571,7 +581,7 @@ Object.assign(ui, {
                             <span>🤝 Retos y Contratos (Consulta)</span>
                         </button>
                         <button type="button" role="menuitem"
-                            onclick="ui.teacherMoreMenuOpen = false; ui.modalQuickCompanyLookup();"
+                            onclick="ui.teacherMoreMenuOpen = false; ui.render(); ui.modalQuickCompanyLookup();"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">
                             <span>🔍 Buscar Startup</span>
                         </button>
@@ -1002,7 +1012,7 @@ Object.assign(ui, {
         const flights = Number(s.pendingFlights || 0);
         const mkt = Number(s.pendingMkt || 0);
         const press = Number(s.pendingPressReleases || 0);
-        const b2b = Number(s.pendingB2B || 0) + Number(s.pendingBrands || 0) + Number(s.pendingNameChanges || 0);
+        const b2b = Number(s.pendingB2B || 0) + Number(s.pendingBrands || 0) + Number(s.pendingNameChanges || 0) + Number(s.pendingIncidents || 0) + Number(s.pendingAux || 0) + Number(s.pendingCustom || 0);
 
         return `
         <div class="space-y-4">
@@ -2150,8 +2160,13 @@ Object.assign(ui, {
         if (this._teacherMenuListenersBound || typeof document === 'undefined') return;
         this._teacherMenuListenersBound = true;
         document.addEventListener('click', (e) => {
-            if (!this.teacherMoreMenuOpen && !this.teacherEvalMoreMenuOpen && !this.coordActaToolsMenuOpen) return;
             const target = e.target;
+            const toolsDet = document.getElementById('rubric-grader-tools-details');
+            if (toolsDet && toolsDet.hasAttribute('open')) {
+                const insideTools = target && typeof target.closest === 'function' && target.closest('#rubric-grader-tools-details');
+                if (!insideTools) toolsDet.removeAttribute('open');
+            }
+            if (!this.teacherMoreMenuOpen && !this.teacherEvalMoreMenuOpen && !this.coordActaToolsMenuOpen) return;
             const insideMain = target && typeof target.closest === 'function' && target.closest('[data-teacher-more-menu="1"]');
             const insideEval = target && typeof target.closest === 'function' && target.closest('[data-teacher-eval-more-menu="1"]');
             const insideActa = target && typeof target.closest === 'function' && target.closest('[data-coord-acta-tools-menu="1"]');
@@ -2163,11 +2178,19 @@ Object.assign(ui, {
             }
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && (this.teacherMoreMenuOpen || this.teacherEvalMoreMenuOpen || this.coordActaToolsMenuOpen)) {
-                this.teacherMoreMenuOpen = false;
-                this.teacherEvalMoreMenuOpen = false;
-                this.coordActaToolsMenuOpen = false;
-                if (state.user?.admin) this.render();
+            if (e.defaultPrevented) return;
+            if (e.key === 'Escape') {
+                if (this.teacherMoreMenuOpen || this.teacherEvalMoreMenuOpen || this.coordActaToolsMenuOpen) {
+                    this.teacherMoreMenuOpen = false;
+                    this.teacherEvalMoreMenuOpen = false;
+                    this.coordActaToolsMenuOpen = false;
+                    if (state.user?.admin) this.render();
+                } else if (this.coordMobileDrawerOpen && typeof this.closeCoordMobileDrawer === 'function') {
+                    const mOv = document.getElementById('modal-overlay');
+                    if (!mOv || mOv.classList.contains('hidden')) {
+                        this.closeCoordMobileDrawer();
+                    }
+                }
             }
         });
     },
@@ -2460,12 +2483,12 @@ Object.assign(ui, {
         };
 
         const extraDutiesMap = {
-            FYQ: 'En la pestaña «🚀 AESA y Recepción FyQ»: aprobar o denegar licencias AESA (DOC_14), verificar vuelos en el Banco de Pruebas y revisar recepciones técnicas.',
+            FYQ: 'En la pestaña «🚀 AESA y Vuelos»: aprobar o denegar licencias AESA (DOC_14), verificar vuelos en el Banco de Pruebas y revisar recepciones técnicas.',
             MAT: 'En la pestaña «📐 Verificación Vuelos»: comprobar las mediciones trigonométricas (h1/h2) de cada lanzamiento registrado.',
-            LEN: 'En la pestaña «📰 Notas de Prensa»: validar Notas de Prensa (DOC_15) y Acciones de Marketing (DOC_12); también puedes revisar borradores en el periódico «Órbita.».',
+            LEN: 'En la pestaña «📰 Prensa y MKT»: validar Notas de Prensa (DOC_15) y Acciones de Marketing (DOC_12); también puedes revisar borradores en el periódico «Órbita.».',
             LYE: 'En la pestaña «📢 Acciones de Marketing»: validar acciones publicitarias (DOC_12) y supervisar los registros de Bitácora IA.',
-            ECO: 'Sin trámites extra: todo tu trabajo está dentro de «📝 Mis Entregas y Notas».',
-            ING: 'Sin trámites extra ni entregas Drive: puntúa directamente desde «📝 Mis Entregas y Notas».'
+            ECO: 'Sin trámites extra: todo tu trabajo está dentro de «📝 Evaluar».',
+            ING: 'Sin trámites extra ni entregas Drive: puntúa directamente desde «📝 Evaluar».'
         };
 
         const roleLabelMap = {
@@ -2566,15 +2589,15 @@ Object.assign(ui, {
                 <section class="cheat-box cheat-steps">
                     <h2>4. Tu rutina de 3 pasos (5 minutos)</h2>
                     <ol>
-                        <li><strong>Entra con tu PIN y filtra tu clase (A–F):</strong> arriba verás el bloque <em>«🧭 Tu Hoja de Ruta Hoy»</em> con lo único que está abierto o pendiente.</li>
-                        <li><strong>Pulsa «👉 Corregir ahora»:</strong> irás directo a la primera startup pendiente sin buscar carpetas ni listas largas.</li>
+                        <li><strong>Entra con tu PIN y filtra tu clase (A–F):</strong> usa el Radar de Clases superior y el selector de entregable en <em>«📝 Evaluar»</em>.</li>
+                        <li><strong>Pulsa «👉 Corregir siguiente»:</strong> irás directo a la primera startup pendiente sin buscar carpetas ni listas largas.</li>
                         <li><strong>Abre el Google Doc, puntúa y guarda:</strong> si falta algo, pulsa <em>«↩ Subsanar»</em> para devolvérselo al alumno; si no, guarda la rúbrica y pasa a la siguiente.</li>
                     </ol>
                 </section>
 
                 <footer class="cheat-ftr">
                     <span>MARS-KET OS · Guía rápida de claustro</span>
-                    <span>Usa «⋯ Más opciones» en tu barra superior para consultar avisos HR, contratos o buscar una startup.</span>
+                    <span>Usa «⋯ Más ▾» en tu barra superior para consultar avisos HR, contratos, dossiers o buscar una startup.</span>
                 </footer>
             </article>`;
         }).join('');

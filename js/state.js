@@ -79,7 +79,7 @@ const DEFAULT_STATE = {
         catalogBaselineVersion: 1131,
         deadlines: typeof DEFAULT_DEADLINES !== 'undefined' ? DEFAULT_DEADLINES : {},
         deliverableSchedule: {},
-        welcomeModalMode: 'always',
+        welcomeModalMode: 'once',
         featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' },
         duelWindows: typeof DUEL_WINDOWS_DEFAULT !== 'undefined' ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w })) : [],
         leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
@@ -1353,8 +1353,8 @@ const state = {
         });
         const rawMedalsMinPh = String(d.config.medalsMinPhase || 'II').toUpperCase();
         d.config.medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(rawMedalsMinPh) ? rawMedalsMinPh : 'II';
-        const rawWelcomeMode = String(d.config.welcomeModalMode || 'always').trim().toLowerCase();
-        d.config.welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'always';
+        const rawWelcomeMode = String(d.config.welcomeModalMode || 'once').trim().toLowerCase();
+        d.config.welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'once';
         const rawCurPh = String(d.config.currentPhase || '').trim().toUpperCase();
         if (['I', 'II', 'III', 'IV', 'V'].includes(rawCurPh)) {
             d.config.currentPhase = rawCurPh;
@@ -6081,7 +6081,7 @@ const state = {
                 const isModalOpen = modalEl && !modalEl.classList.contains('hidden');
                 const graderEl = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
                 const isGraderOpen = graderEl && !graderEl.classList.contains('hidden');
-                const isReadingOrbita = ui.current === 'news' && Boolean(ui.activeFullArticleReader);
+                const isReadingOrbita = (ui.current === 'news' || (ui.current === 'admin' && ui.adminTab === 'orbita')) && Boolean(ui.activeFullArticleReader);
                 const hasUnsavedEvalDraft = Boolean(typeof ui.hasUnsavedEvalDraft === 'function' && ui.hasUnsavedEvalDraft());
                 if (!isEditingInput && !isModalOpen && !isGraderOpen && !isReadingOrbita && !hasUnsavedEvalDraft) {
                     const savedScrollY = typeof window !== 'undefined' ? window.scrollY : 0;

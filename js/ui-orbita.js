@@ -978,7 +978,7 @@ Object.assign(ui, {
                     <select id="offnews-company-id" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
                         <option value="">-- Sin empresa vinculada (noticia general) --</option>
                         ${Object.entries(state.data.companies || {})
-                            .filter(([, c]) => Boolean(c))
+                            .filter(([, c]) => Boolean(c) && (isCoordOnly || !(c.isTestCompany || String(c.classGroup || '').toUpperCase() === 'TEST')))
                             .sort((a, b) => String(a[1].classGroup || 'A').localeCompare(String(b[1].classGroup || 'A')) || String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0])))
                             .map(([cId, cObj]) => `<option value="${this.escapeAttr(cId)}">[${this.escapeHTML(cObj.classGroup || 'A')}] ${this.escapeHTML(cObj.name || cId)}</option>`)
                             .join('')}
@@ -1480,7 +1480,7 @@ Object.assign(ui, {
                     <select id="offnews-edit-company-id" class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2 text-xs text-white font-mono">
                         <option value="">-- Sin empresa vinculada (noticia general) --</option>
                         ${Object.entries(state.data.companies || {})
-                            .filter(([, c]) => Boolean(c))
+                            .filter(([, c]) => Boolean(c) && (isCoordOnly || !(c.isTestCompany || String(c.classGroup || '').toUpperCase() === 'TEST')))
                             .sort((a, b) => String(a[1].classGroup || 'A').localeCompare(String(b[1].classGroup || 'A')) || String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0])))
                             .map(([cId, cObj]) => `<option value="${this.escapeAttr(cId)}" ${String(news.coId || '') === String(cId) ? 'selected' : ''}>[${this.escapeHTML(cObj.classGroup || 'A')}] ${this.escapeHTML(cObj.name || cId)}</option>`)
                             .join('')}
@@ -2272,10 +2272,16 @@ Object.assign(ui, {
                             </a>
                         ` : '';
                         })()}
-                        ${((isCoord || (isLenTeacher && officialSection === 'marsket')) && officialId) ? `
+                        ${(() => {
+                            const officialArt = officialId && Array.isArray(state.data?.news)
+                                ? state.data.news.find(n => n && String(n.id) === String(officialId))
+                                : null;
+                            const canEditArt = Boolean(officialId && (isCoord || (officialArt && typeof this.canEditOrbitaDraft === 'function' && this.canEditOrbitaDraft(officialArt))));
+                            return canEditArt ? `
                             <button type="button" onclick="ui.modalEditOfficialNews('${this.escapeJsArg(officialId)}')" class="min-h-[44px] px-4 py-2 border border-stone-500 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase">
                                 Corregir Artículo
-                            </button>` : ''}
+                            </button>` : '';
+                        })()}
                         ${(isCoord && officialId) ? `
                             <button type="button" onclick="ui.deleteOfficialNews('${this.escapeJsArg(officialId)}')" class="min-h-[44px] px-4 py-2 border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase">
                                 Retirar

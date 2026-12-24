@@ -3702,6 +3702,9 @@ Object.assign(ui, {
                 return null;
             }
             this._driveVerifierAdmin = data;
+            this._driveAccessClientCache = null;
+            this._teacherDriveBadgeCache = null;
+            this._lastRestrictedUrls = null;
             if (tokEl) tokEl.value = '';
             this.notify(data.enabled ? 'Verificador Drive guardado y ACTIVADO.' : 'Configuración guardada (verificador desactivado).', 'success');
             if (this.adminSettingsSubTab === 'drive_verifier' && typeof this.render === 'function') {
@@ -5336,7 +5339,11 @@ Object.assign(ui, {
         });
         const pendingCustomItemsHtml = pendingCustomList.map(p => this._renderPendingCustomCardHtml(p)).join('');
 
-        const pendingCustomTopBlockHtml = pendingCustomList.length > 0 ? `
+        const pendingCustomTopBlockHtml = (catalogScopeFilter === 'TEST' ? `
+        <div class="mb-4 p-3 rounded border border-amber-500/60 bg-amber-950/40 text-amber-200 text-xs font-sans flex flex-wrap items-center justify-between gap-2">
+            <span>🧪 <strong>Ámbito I+D activo:</strong> mostrando solo empresas <strong>TEST</strong> (las clases reales A–F están ocultas por tu filtro previo).</span>
+            <button type="button" onclick="ui.setClassFilter('ALL')" class="min-h-[44px] px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded shrink-0">Ver clases A–F</button>
+        </div>` : '') + (pendingCustomList.length > 0 ? `
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-cyan mb-6 shadow-[0_0_15px_rgba(0,240,255,0.14)]">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                 <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
@@ -5357,7 +5364,7 @@ Object.assign(ui, {
                 <p class="text-slate-300 text-xs italic">Nada pendiente.</p>
                 ${this._renderSpecialItemsHistoryDetails(catalogScopeFilter)}
             </div>
-        </details>`;
+        </details>`);
 
         return `
         ${pendingCustomTopBlockHtml}

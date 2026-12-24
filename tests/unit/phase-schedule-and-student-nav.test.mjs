@@ -88,8 +88,19 @@ test('getOfficialPhaseSchedule y getCurrentPhaseInfo leen config.phaseSchedule y
     assert.equal(sched.I.end, '2026-12-20');
 
     const info = sandbox.ui.getCurrentPhaseInfo();
-    assert.equal(info.key, 'I');
-    assert.equal(info.deadline, '20/12/2026 23:59');
+    assert.ok(['I', 'II', 'III', 'IV', 'V'].includes(info.key));
+
+    // Fecha determinista independiente del reloj actual del sistema
+    const savedSched = { ...sandbox.state.data.config.phaseSchedule };
+    sandbox.state.data.config.phaseSchedule.I = { start: '2020-01-01', end: '2099-12-31' };
+    sandbox.state.data.config.phaseSchedule.II = { start: '2100-01-01', end: '2100-12-31' };
+    sandbox.state.data.config.phaseSchedule.III = { start: '2101-01-01', end: '2101-12-31' };
+    sandbox.state.data.config.phaseSchedule.IV = { start: '2102-01-01', end: '2102-12-31' };
+    sandbox.state.data.config.phaseSchedule.V = { start: '2103-01-01', end: '2103-12-31' };
+    const infoDet = sandbox.ui.getCurrentPhaseInfo();
+    assert.equal(infoDet.key, 'I');
+    assert.equal(infoDet.deadline, '31/12/2099 23:59');
+    sandbox.state.data.config.phaseSchedule = savedSched;
 
     // Fallback si phaseSchedule es inválido (start > end)
     sandbox.state.data.config.phaseSchedule.I = { start: '2026-12-30', end: '2026-12-01' };

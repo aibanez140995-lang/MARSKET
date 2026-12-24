@@ -34,15 +34,15 @@ function setupDomForOnboarding(ctx) {
     return { titleEl, bodyEl, overlayEl };
 }
 
-test('WMM-01: state.migrate() normaliza config.welcomeModalMode (always/once/off y fallback a always)', () => {
+test('WMM-01: state.migrate() normaliza config.welcomeModalMode (always/once/off y fallback a once)', () => {
     const ctx = createMarsketContext();
     const { state } = ctx;
 
     const mMissing = state.migrate({ config: {} });
-    assert.equal(mMissing.config.welcomeModalMode, 'always');
+    assert.equal(mMissing.config.welcomeModalMode, 'once');
 
     const mInvalid = state.migrate({ config: { welcomeModalMode: 'bogus' } });
-    assert.equal(mInvalid.config.welcomeModalMode, 'always');
+    assert.equal(mInvalid.config.welcomeModalMode, 'once');
 
     const mOnce = state.migrate({ config: { welcomeModalMode: ' ONCE ' } });
     assert.equal(mOnce.config.welcomeModalMode, 'once');

@@ -32,6 +32,7 @@ Desarrollador de software de MARS-KET OS. Codificas las soluciones técnicas def
   - Escapar siempre datos dinámicos en `innerHTML` (`escapeHTML` / `escapeAttr`), pasar todo ID dinámico en `onclick`/`onchange` por `ui.escapeJsArg(...)` y todo enlace documental por `ui.sanitizeDriveUrl(...)`.
   - En servidor (`api/index.php`), normalizar JSON con `decodeJsonArray()` y mantener CORS restringido con `Vary: Origin`.
   - Guardas estrictas de DOM (`if (!el) return;`), fallbacks en `state.migrate()` para nuevas claves y limpieza en `auth.logout()` de cualquier caché o estado efímero nuevo (`ui._*`).
+  - **Modales con confirmación (`ui.confirmAction`):** Capturar siempre los valores de los inputs del DOM en variables locales *antes* de invocar `ui.confirmAction(...)`, ya que `confirmAction` sobrescribe `#modal-body` y destruye los inputs del formulario.
   - Declarar en `const state = { ... }` (`js/state.js`) cualquier propiedad interna nueva (`this.*`) antes de `Object.seal(state)` en `index.html`.
   - Prohibido usar `export` en ficheros dentro de `js/` (arquitectura ES6 sin bundler cargada vía `<script>`).
   - Mantener intacta la estética ciberpunk marciana oficial.

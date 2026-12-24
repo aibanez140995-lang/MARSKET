@@ -131,13 +131,14 @@ test('isTemplateDriveUrl detecta URLs /copy en tiempo real para checkDriveInputL
     assert.equal(cleanRes.isTemplate, false, 'Un enlace propio no debe marcarse como plantilla');
 });
 
-test('approveOrder omite confirmAction con saldo holgado (> 100 €v) y lo exige si freeAfter <= 100 €v', async () => {
+test('approveOrder exige confirmAction universal (saldo holgado y ajustado) y ejecuta al confirmar (v2.1.61)', async () => {
     const ctx = createMarsketContext();
     const { state, ui } = ctx;
     state.user = { coId: 'co_c3', role: 'FINANZAS', admin: false, isVip: false };
     let confirmCalls = 0;
+    let lastConfirmCb = null;
     let executedCalls = 0;
-    ui.confirmAction = () => { confirmCalls++; };
+    ui.confirmAction = (_title, _msg, cb) => { confirmCalls++; lastConfirmCb = cb; };
     state.executeAction = async () => { executedCalls++; return { success: true }; };
 
     state.data.companies = {
@@ -154,9 +155,13 @@ test('approveOrder omite confirmAction con saldo holgado (> 100 €v) y lo exige
     };
 
     await ui.approveOrder('ORD-1');
-    assert.equal(confirmCalls, 0, 'Con saldo libre > 100 €v no debe abrir modal redundante');
-    assert.equal(executedCalls, 1, 'Debe aprobar directamente en 1 clic');
+    assert.equal(confirmCalls, 1, 'Con saldo holgado también muestra resumen de confirmación (v2.1.61)');
+    assert.equal(executedCalls, 0, 'No debe ejecutar hasta confirmar');
+    await lastConfirmCb();
+    assert.equal(executedCalls, 1, 'Debe aprobar tras confirmar ORD-1');
 
     await ui.approveOrder('ORD-2');
-    assert.equal(confirmCalls, 1, 'Con freeAfter <= 100 €v sí debe pedir confirmación');
+    assert.equal(confirmCalls, 2, 'Con freeAfter <= 100 €v también pide confirmación');
+    await lastConfirmCb();
+    assert.equal(executedCalls, 2, 'Debe aprobar tras confirmar ORD-2');
 });

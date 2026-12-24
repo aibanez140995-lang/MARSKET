@@ -87,6 +87,7 @@ const ui = {
     closeCoordMobileDrawer() {
         if (!this.coordMobileDrawerOpen) return;
         this.coordMobileDrawerOpen = false;
+        if (typeof this.closeLayer === 'function') this.closeLayer('coord-drawer', true);
         this.render();
     },
 
@@ -736,7 +737,8 @@ const ui = {
                 perm: String(data.perm || '').toUpperCase(),
                 isEditableWarning: Boolean(data.isEditableWarning),
                 allowSubmit: data.allowSubmit !== false,
-                cached: Boolean(data.cached)
+                cached: Boolean(data.cached),
+                rateLimited: Boolean(data.rateLimited)
             };
             if (!normalized.allowSubmit) {
                 this._lastRestrictedUrls.add(clean);
@@ -1464,6 +1466,13 @@ const ui = {
         }
         if (opts && typeof opts.dashFilter === 'string' && opts.dashFilter.trim()) {
             this.dashFilter = opts.dashFilter.trim();
+        }
+        if (prevTab === 'orbita' && this.adminTab !== 'orbita') {
+            this.activeFullArticleReader = null;
+        }
+        if (this._coordDriveAuditState && this._coordDriveAuditState.running) {
+            this._coordDriveAuditState.cancelled = true;
+            this._coordDriveAuditState.running = false;
         }
         this.teacherMoreMenuOpen = false;
         this.teacherEvalMoreMenuOpen = false;
@@ -2579,10 +2588,15 @@ const ui = {
         this._layerStack = [];
         this._layerCounter = 0;
         this._isPoppingState = false;
+        this._pendingHistoryBacks = 0;
 
         if (!this._navHistoryAttached && typeof window !== 'undefined') {
             this._navHistoryAttached = true;
             window.addEventListener('popstate', (e) => {
+                if (this._pendingHistoryBacks > 0) {
+                    this._pendingHistoryBacks--;
+                    return;
+                }
                 // El listener popstate cierra la capa superior SIN volver a llamar a back
                 if (this._layerStack && this._layerStack.length > 0) {
                     this._isPoppingState = true;
@@ -2627,9 +2641,12 @@ const ui = {
         if (idx !== -1) {
             this._layerStack.splice(idx, 1);
             if (!skipHistory && !this._isPoppingState && typeof window !== 'undefined' && window.history) {
+                this._pendingHistoryBacks = (this._pendingHistoryBacks || 0) + 1;
                 try {
                     window.history.back();
-                } catch (e) {}
+                } catch (e) {
+                    this._pendingHistoryBacks = Math.max(0, (this._pendingHistoryBacks || 1) - 1);
+                }
             }
         }
     },
@@ -2648,10 +2665,25 @@ const ui = {
                 const isRubricOpen = rubricOverlay && !rubricOverlay.classList.contains('hidden');
 
                 if (e.key === 'Escape') {
-                    if (isModalOpen) { e.preventDefault(); this.closeModal(); return; }
-                    if (isDrawerOpen) { e.preventDefault(); this.closeDrawer(); return; }
-                    if (isOnboardingOpen) { e.preventDefault(); this.closeOnboarding(); return; }
-                    if (isRubricOpen && typeof this.closeRubricGrader === 'function') { e.preventDefault(); this.closeRubricGrader(); return; }
+                    if (isModalOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.closeModal(); return; }
+                    if (isDrawerOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.closeDrawer(); return; }
+                    if (isOnboardingOpen) { e.preventDefault(); e.stopImmediatePropagation(); this.closeOnboarding(); return; }
+                    if (isRubricOpen) {
+                        const toolsDet = document.getElementById('rubric-grader-tools-details');
+                        if (toolsDet && toolsDet.hasAttribute('open')) {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
+                            toolsDet.removeAttribute('open');
+                            return;
+                        }
+                        if (typeof this.closeRubricGrader === 'function') { e.preventDefault(); e.stopImmediatePropagation(); this.closeRubricGrader(); return; }
+                    }
+                    if (this.coordMobileDrawerOpen && typeof this.closeCoordMobileDrawer === 'function') {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        this.closeCoordMobileDrawer();
+                        return;
+                    }
                 }
 
                 if (e.key === 'Tab' && (isModalOpen || isOnboardingOpen || isDrawerOpen || isRubricOpen)) {
@@ -2818,7 +2850,7 @@ const ui = {
 
         // Licencia de Lanzamiento AESA (Trámite común visible para toda la empresa)
         if (msg.includes('licencia') || msg.includes('aesa')) {
-            if (isAdmin) return { view: 'coordination' };
+            if (isAdmin) return { view: 'admin' };
             return { view: 'resolutions', subTab: 'gestiones', anchorId: 'aesa-license-tramite-panel' };
         }
 
@@ -2981,6 +3013,14 @@ const ui = {
             this.workshopTab = 'hoja';
         }
 
+        if (target.view === 'role_deliverables' && target.docKey) {
+            const docPhase = typeof this.getDeliverablePhase === 'function'
+                ? this.getDeliverablePhase(target.docKey)
+                : ((typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d && d.key === target.docKey)?.phase || null);
+            if (docPhase) target.phase = docPhase;
+            this.roleDeliverablesStatus = 'ALL';
+        }
+
         if (target.view) {
             this.navigate(target.view, target);
         }
@@ -3122,14 +3162,14 @@ const ui = {
                             <li>[ ] <strong>1. Filtra por clases con entregas pendientes (🟡 N):</strong> En el <strong>Filtro de Clases</strong> superior, pulsa sobre la clase que quieras revisar (A–F).</li>
                             <li>[ ] <strong>2. Consulta el Asistente Contextual:</strong> El monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa. Pulsa <strong class="text-mars-cyan">[👉 Calificar siguiente pendiente ➔]</strong> para abrir la empresa directa.</li>
                             <li>[ ] <strong>3. Califica o Devuelve en 1 Clic:</strong> Abre el Google Doc del alumno en la columna derecha. Califica con notas de <strong>0 a 10</strong> o pulsa <strong class="text-red-400">[↩ Pedir corrección]</strong> si el enlace está privado o incompleto.</li>
-                            ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve Validaciones:</strong> En tu pestaña de trámites autoriza licencias AESA (FYQ), acciones de marketing (LYE), notas de prensa (LEN) o compraventas (Coordinación).</li>` : ''}
+                            ${(isCoord || ['FYQ', 'LYE', 'LEN', 'MAT'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve Validaciones:</strong> En tu pestaña de trámites autoriza licencias AESA y vuelos (FYQ), trigonometría de vuelos (MAT), acciones de marketing (LYE), notas de prensa (LEN) o compraventas (Coordinación).</li>` : ''}
                         </ul>
                     </div>
 
                     <!-- Botones de Navegación Rápida Docente -->
                     <div class="pt-1 flex flex-wrap gap-2">
                         <button type="button" onclick="ui.closeModal(); ui.navigateAdmin('eval', { mode: 'aula' });" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Rúbricas y Entregas</button>
-                        ${(isCoord || ['FYQ', 'LYE', 'LEN'].includes(String(state.user?.role || '').toUpperCase())) ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('dash', { mode: 'aula', dashFilter: 'PENDING' });" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>` : ''}
+                        ${(isCoord || ['FYQ', 'LYE', 'LEN', 'MAT'].includes(String(state.user?.role || '').toUpperCase())) ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('dash', { mode: 'aula', dashFilter: 'PENDING' });" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>` : ''}
                         <button type="button" onclick="ui.closeModal(); ui.navigateAdmin('contracts', { mode: 'aula' });" class="text-xs bg-slate-800 border border-slate-600 text-white px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-slate-700 transition-all">Ir a Contratos &amp; Misiones</button>
                         ${isCoord ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('startups', { mode: 'coord' });" class="text-xs bg-amber-400 text-black px-3.5 py-2 font-black font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all">🔑 Llavero de Startups (TIC)</button>` : ''}
                     </div>
@@ -3620,7 +3660,7 @@ const ui = {
 
             const teacherRoleUpper = String(state.user?.role || '').toUpperCase();
             const isCoordOnb = Boolean(state.user?.isCoordinator || teacherRoleUpper.startsWith('COORD'));
-            const canSeeAduanaOnb = isCoordOnb || ['FYQ', 'LYE', 'LEN'].includes(teacherRoleUpper);
+            const canSeeAduanaOnb = isCoordOnb || ['FYQ', 'LYE', 'LEN', 'MAT'].includes(teacherRoleUpper);
             const subjectPendingTotal = (!isCoordOnb && typeof this.getPendingEvalDocsForSubject === 'function')
                 ? Object.values(state.data.companies || {}).reduce((sum, coItem) => {
                     if (!coItem) return sum;
@@ -4415,7 +4455,10 @@ const ui = {
             </div>
             <div class="mb-3">
                 <label for="sugg-drive-url" class="text-xs text-mars-cyan font-bold uppercase block mb-1.5">Memoria / Captura Detallada en Google Drive (URL Obligatoria)</label>
-                <input type="url" id="sugg-drive-url" placeholder="https://docs.google.com/... o https://drive.google.com/..." class="w-full min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan" required>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="url" id="sugg-drive-url" placeholder="https://docs.google.com/... o https://drive.google.com/..." class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan" required>
+                    ${typeof this.renderDriveTestBtnHtml === 'function' ? this.renderDriveTestBtnHtml('sugg-drive-url') : ''}
+                </div>
                 <p class="text-[10px] text-slate-400 mt-1">Por directiva de privacidad y política Zero-Text, no se admite texto libre. Desarrolla la consulta o adjunta la captura en tu Google Drive corporativo.</p>
             </div>
             `;
@@ -4440,7 +4483,7 @@ const ui = {
                 ${history}
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitSuggestion()" class="w-full sm:w-auto bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white transition-all min-h-[44px]">Enviar a Coordinación</button>`;
+        const actions = `<button type="button" id="btn-submit-suggestion" onclick="ui.submitSuggestion()" class="w-full sm:w-auto bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-white transition-all min-h-[44px]">Enviar a Coordinación</button>`;
         this.showModal("Buzón de Coordinación y Soporte", html, actions);
     },
 
@@ -4470,6 +4513,25 @@ const ui = {
             const elTopic = document.getElementById('sugg-topic');
             if (!elTopic) return;
             text = this.cleanInput(elTopic.value);
+            if (typeof this.validateStudentDriveUrl === 'function') {
+                const urlCheck = this.validateStudentDriveUrl(driveUrl, elUrl, { required: true, label: 'la consulta o captura de soporte' });
+                if (!urlCheck.valid) return;
+                const doSendSugg = async () => {
+                    if (this.acquireActionLock && !this.acquireActionLock('submit-suggestion', 1500)) return;
+                    const res = await state.executeSuggestionAction('SUBMIT_SUGGESTION', { category, text, driveUrl: urlCheck.url });
+                    if (res && res.ok) {
+                        this.closeModal();
+                        this.notify("✅ Reporte registrado y enviado a Coordinación.", "success");
+                        this.render();
+                    } else {
+                        this.notify(`❌ ${res?.error || 'No se pudo enviar el mensaje al servidor.'}`, "error");
+                    }
+                };
+                if (typeof this.runWithDriveAccessGate === 'function') {
+                    return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'la consulta de soporte', submitBtnId: 'btn-submit-suggestion' }, doSendSugg);
+                }
+                return doSendSugg();
+            }
             if (!driveUrl) return this.notify("Debes adjuntar el enlace de Google Drive o Docs con la evidencia.", "warning");
             if (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(driveUrl)) {
                 return this.notify("El enlace debe ser una URL válida de Google Drive / Docs.", "error");
@@ -5989,7 +6051,7 @@ const ui = {
         const pop = document.getElementById('hud-student-gear-popover');
         if (!pop || !state.user || state.user.isVip) return;
         const isAdminUser = Boolean(state.user.admin);
-        const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.67';
+        const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.69';
         const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
         const zoomMap = { normal: '100%', large: '110%', xlarge: '120%' };
         const zoomVal = (typeof localStorage !== 'undefined' && zoomMap[localStorage.getItem('marsket_text_zoom')]) || '100%';
@@ -6844,7 +6906,7 @@ const ui = {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmCeoReturnDeliverable('${docKey}')" class="w-full sm:w-auto min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>`;
+        const actions = `<button type="button" id="btn-ceo-return-deliverable" onclick="ui.confirmCeoReturnDeliverable('${this.escapeJsArg(docKey)}')" class="w-full sm:w-auto min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>`;
         this.showModal("Supervisión CEO: Devolver para Subsanación", html, actions);
     },
 
@@ -6860,7 +6922,7 @@ const ui = {
         const elDrive = document.getElementById('ceo-return-drive-url');
         const check = this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: false, label: 'observaciones' });
         if (!check.valid) return;
-        return this.runWithDriveAccessGate(check.url, elDrive, { label: 'las observaciones' }, () => {
+        return this.runWithDriveAccessGate(check.url, elDrive, { label: 'las observaciones', submitBtnId: 'btn-ceo-return-deliverable' }, () => {
             if (this.acquireActionLock && !this.acquireActionLock('ceo-return-' + docKey, 1500)) return;
             this.closeModal();
             state.returnDeliverableByCEO(docKey, reasonId, check.url);
@@ -7034,6 +7096,13 @@ const ui = {
             : { driveUrl: String(doc || '') };
         const isValidDriveUrl = item.driveUrl && GOOGLE_DRIVE_REGEX.test(item.driveUrl);
         let deliveryStatusHtml = '';
+        const isOwnStudentDrawer = Boolean(state.user && !state.user.admin && !state.user.isVip && String(state.user.coId || '') === String(coId));
+        const effRoleDrawer = isOwnStudentDrawer && typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : '';
+        const ownerRoleDrawer = def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role;
+        const canDeptSubmitInDrawer = Boolean(isOwnStudentDrawer && effRoleDrawer !== 'CEO' && effRoleDrawer === ownerRoleDrawer && (isReturned || (!isDeliveredToTeacher && !isPendingCeo)));
+        const deptSubmitBtnHtml = canDeptSubmitInDrawer
+            ? `<button type="button" onclick="ui.closeDrawer(); ui.modalSubmitRoleDeliverable('${this.escapeJsArg(docKey)}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all rounded">${isReturned ? '✏️ Corregir y reenviar' : '📤 Subir enlace Drive'}</button>`
+            : '';
         if (doc) {
             const dateStr = item.updatedAt || item.date || '';
             const status = item.status || 'DELIVERED_TO_TEACHER';
@@ -7073,7 +7142,7 @@ const ui = {
                             <button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-red-700 text-white font-black uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
                         ` : ((state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `
                             <button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>
-                        ` : '')}
+                        ` : deptSubmitBtnHtml)}
                     </div>
                 `;
             } else {
@@ -7082,12 +7151,12 @@ const ui = {
                     ${isDrawerReturned && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
                     <div class="mt-1 flex items-center gap-2 flex-wrap">
                         <span class="text-xs text-amber-300/90 font-sans italic">Este documento aún no tiene enlace de Google Drive registrado o requiere actualizar su enlace oficial.</span>
-                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>` : ''}
+                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>` : deptSubmitBtnHtml}
                     </div>
                 `;
             }
         } else {
-            deliveryStatusHtml = `<p class="text-mars-magenta font-bold uppercase text-xs">⚠️ PENDIENTE DE ENTREGA POR ${this.escapeHTML(def.role.replace('_',' '))}</p>`;
+            deliveryStatusHtml = `<p class="text-mars-magenta font-bold uppercase text-xs">⚠️ PENDIENTE DE ENTREGA POR ${this.escapeHTML(def.role.replace('_',' '))}</p>${deptSubmitBtnHtml ? `<div class="mt-2">${deptSubmitBtnHtml}</div>` : ''}`;
         }
 
         const bodyHtml = `

@@ -753,9 +753,12 @@ const auth = (function() {
         logout() {
             this._lastNavSignature = null;
             _lastNavSignature = null;
-            const popoverOut = document.getElementById('student-nav-more-popover');
+            const popoverOut = typeof document !== 'undefined' ? document.getElementById('student-nav-more-popover') : null;
             if (popoverOut) popoverOut.classList.add('hidden');
             if (typeof ui !== 'undefined') {
+                if (typeof ui.closeStudentGearMenu === 'function') ui.closeStudentGearMenu();
+                const gearPop = typeof document !== 'undefined' ? document.getElementById('hud-student-gear-popover') : null;
+                if (gearPop) gearPop.classList.add('hidden');
                 ui._brandDraftUrl = null;
                 ui._brandDraftCoId = null;
                 ui._driveVerifierAdmin = null;
@@ -765,7 +768,18 @@ const auth = (function() {
                 ui._lastRestrictedUrls = null;
                 if (ui._coordDriveAuditState) ui._coordDriveAuditState.cancelled = true;
                 ui._coordDriveAuditState = null;
+                ui._rubricGraderState = null;
+                ui._savingRubricGrader = false;
+                ui._evalDrafts = {};
+                ui._pendingSanctionEvalCtx = null;
+                const rgOverlay = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
+                if (rgOverlay) {
+                    rgOverlay.classList.add('hidden');
+                    rgOverlay.innerHTML = '';
+                }
+                if (typeof ui.closeLayer === 'function') ui.closeLayer('rubric_grader', true);
             }
+            if (typeof state !== 'undefined') state.pausePolling = false;
             state.user = null;
             state.currentUser = null;
             state.pin = '';
@@ -849,6 +863,20 @@ const auth = (function() {
                 ui.adminTab = null;
                 ui.adminMode = 'aula';
                 ui.coordMobileDrawerOpen = false;
+                ui.teacherEvalSubView = 'CARDS';
+                ui.evalStatusFilter = 'ALL';
+                ui.evalOnlyResubmitted = false;
+                ui.teacherPhaseGuideExpanded = false;
+                ui.teacherRubricBoxOpen = false;
+                ui.teacherMoreMenuOpen = false;
+                ui.teacherEvalMoreMenuOpen = false;
+                ui.coordActaToolsMenuOpen = false;
+                ui.actaOnlyIncomplete = false;
+                ui.activeFullArticleReader = null;
+                ui.printStudioActive = false;
+                ui.dossierSelectedCo = '';
+                ui.pinsVisible = false;
+                ui.revealedPinCompanyIds = {};
                 ui.evalSelectedCo = '';
                 ui.evalSelectedCriterion = 'ALL';
                 ui.currentClassFilter = 'ALL';

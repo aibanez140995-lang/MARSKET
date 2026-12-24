@@ -316,7 +316,7 @@ test('DA-04: Visor muestra botón exprés solo a Coordinación con 🔴 sin nota
     assert.equal(env.ctx.ui._coordDriveAuditState, null);
 });
 
-test('DA-05: Rate-limit 180/min Coordinación sin IP, versión v2.1.68 en 5 archivos, APP_CHANGELOG limpio y 0 BOM', () => {
+test('DA-05: Rate-limit 180/min Coordinación sin IP, versión sincronizada en 5 archivos, APP_CHANGELOG v2.1.68 limpio y 0 BOM', () => {
     const php = read('api/index.php');
     assert.ok(php.includes("$isCoordSession = !empty($auth['isCoordinator']);"));
     assert.ok(php.includes('$maxPerMinute = $isCoordSession ? 180 : ($isTeacherOrCoord ? 60 : 20);'));
@@ -326,17 +326,19 @@ test('DA-05: Rate-limit 180/min Coordinación sin IP, versión v2.1.68 en 5 arch
         const buf = fs.readFileSync(path.join(ROOT_DIR, rel));
         assert.equal(buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF, false, `${rel} no debe tener BOM`);
     }
+    const ctx = createMarsketContext();
+    const curVer = ctx.APP_VERSION;
+    assert.ok(curVer && /^2\.1\.(6[89]|[7-9]\d)$/.test(curVer), `APP_VERSION (${curVer}) debe ser >= 2.1.68`);
     for (const rel of ['js/config.js', 'index.html', 'sw.js', '.htaccess', 'api/index.php']) {
-        assert.ok(read(rel).includes('2.1.68'), `${rel} debe estar en 2.1.68`);
+        assert.ok(read(rel).includes(curVer), `${rel} debe estar en ${curVer}`);
     }
     assert.ok(!read('index.html').includes('?v=2.1.67'), 'index.html no debe conservar ?v=2.1.67');
     assert.ok(!read('sw.js').includes('2.1.67'), 'sw.js no debe conservar 2.1.67');
 
-    const ctx = createMarsketContext();
-    assert.equal(ctx.APP_VERSION, '2.1.68');
-    const latest = ctx.APP_CHANGELOG[0];
-    assert.equal(latest.version, '2.1.68');
-    const blob = JSON.stringify(latest);
+    const v2168 = ctx.APP_CHANGELOG.find(e => e.version === '2.1.68');
+    assert.ok(v2168, 'APP_CHANGELOG debe conservar el bloque v2.1.68');
+    assert.equal(ctx.APP_CHANGELOG[0].version, curVer);
+    const blob = JSON.stringify(v2168);
     for (const techTerm of ['_coordDriveAuditState', 'DOCENTE_REVIEW_DELIVERABLE', 'PERMISOS_BLOQUEADOS', 'modalCoordAuditDrivePermissions', 'isCoordSession']) {
         assert.ok(!blob.includes(techTerm), `APP_CHANGELOG no debe contener jerga técnica (${techTerm})`);
     }

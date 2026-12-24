@@ -683,7 +683,7 @@ Object.assign(ui, {
                     ${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `<option value="${s}" ${this.coordEvalView===s?'selected':''}>Evaluar: ${this.escapeHTML(RUBRIC_CONFIG[s]?.name || s)} (${Math.round((weights[s]||0)*100)}%)</option>`).join('')}
                 </select>
                 ${this.coordEvalView === 'ACTA' ? `
-                <div class="relative" data-coord-acta-tools-menu="1">
+                <div class="relative sm:ml-auto" data-coord-acta-tools-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${actaToolsOpen ? 'true' : 'false'}"
                         onclick="ui.coordActaToolsMenuOpen = !ui.coordActaToolsMenuOpen; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
                         class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 text-xs font-black uppercase border border-mars-cyan/60 bg-slate-950 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors flex items-center gap-1.5 rounded">
@@ -691,7 +691,7 @@ Object.assign(ui, {
                         <span aria-hidden="true" class="text-[10px]">${actaToolsOpen ? '▴' : '▾'}</span>
                     </button>
                     ${actaToolsOpen ? `
-                    <div role="menu" aria-label="Herramientas del Acta General" class="absolute left-0 mt-1.5 w-64 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
+                    <div role="menu" aria-label="Herramientas del Acta General" class="teacher-more-popover absolute mt-1.5 w-64 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
                         <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.exportActaCSV();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-green hover:bg-slate-800 rounded flex items-center gap-2">📊 Exportar Acta CSV</button>
                         <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.modalEditGlobalWeights();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-amber-200 hover:bg-slate-800 rounded flex items-center gap-2">⚖️ Ponderaciones (%)</button>
                         <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printTeacherCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 rounded flex items-center gap-2">📄 Chuletas Claustro (6 A4)</button>
@@ -733,7 +733,7 @@ Object.assign(ui, {
             }
             adminHtml += `
             <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> ${isBioOnly ? '<span class="text-slate-400 text-xs ml-1.5">(Consulta Acta · Sin materia evaluadora)</span>' : `<span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span>`}</h3>
-            <div class="flex flex-wrap gap-2 items-center">
+            <div class="flex flex-wrap gap-2 items-center w-full sm:w-auto">
                 ${isBioOnly ? `
                 <button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>
                 ` : `
@@ -990,7 +990,7 @@ Object.assign(ui, {
                                     }
                                     const tplRaw = this.getDeliverableTemplateUrl ? this.getDeliverableTemplateUrl(colKey) : (state.data.config?.deliverableSchedule?.[colKey]?.guideDocUrl || '');
                                     const tplView = (tplRaw && this.isDocsEditorUrl && this.isDocsEditorUrl(tplRaw)) ? this.getGoogleViewUrl(tplRaw) : tplRaw;
-                                    const templateBadge = tplView ? `<a href="${encodeURI(tplView).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-mars-cyan block hover:underline" title="Ver Plantilla Docente">📄 Plantilla ↗</a>` : '';
+                                    const templateBadge = tplView ? `<a href="${(typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(tplView) : encodeURI(tplView).replace(/"/g, '&quot;')) || '#'}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-mars-cyan block hover:underline" title="Ver Plantilla Docente">📄 Plantilla ↗</a>` : '';
                                     if (doc) {
                                         const docUrlRaw = doc.driveUrl || doc.url || doc.dataUrl || '#';
                                         const docUrl = (docUrlRaw !== '#' && typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(docUrlRaw) : encodeURI(String(docUrlRaw)).replace(/"/g, '&quot;');
@@ -1058,7 +1058,7 @@ Object.assign(ui, {
             if (isCoord || this.teacherRubricBoxOpen) {
                 const subRubricUrl = this.getSubjectRubricUrl ? this.getSubjectRubricUrl(activeSubject) : '';
                 const canEditSubRubric = isCoord || (state.user?.admin && (state.user.role === activeSubject || state.user.role === 'DOCENTE'));
-                const safeSubHref = subRubricUrl ? encodeURI(this.isDocsEditorUrl && this.isDocsEditorUrl(subRubricUrl) ? this.getGoogleViewUrl(subRubricUrl) : subRubricUrl).replace(/"/g, '&quot;') : '';
+                const safeSubHref = subRubricUrl ? (typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(this.isDocsEditorUrl && this.isDocsEditorUrl(subRubricUrl) ? this.getGoogleViewUrl(subRubricUrl) : subRubricUrl) : encodeURI(this.isDocsEditorUrl && this.isDocsEditorUrl(subRubricUrl) ? this.getGoogleViewUrl(subRubricUrl) : subRubricUrl).replace(/"/g, '&quot;')) : '';
                 adminHtml += `
                 <details ${!isCoord ? 'open' : ''} class="terminal-border bg-slate-950/90 mb-3">
                     <summary class="min-h-[44px] px-4 py-2 cursor-pointer text-xs font-mono text-mars-cyan font-bold uppercase flex items-center justify-between gap-2 select-none">
@@ -1294,7 +1294,7 @@ Object.assign(ui, {
                                     const mapKey = critDocMap[activeSubject]?.[critId];
                                     const critRubricRaw = (mapKey && typeof this.getDeliverableRubricUrl === 'function' ? this.getDeliverableRubricUrl(mapKey) : '') || (typeof this.getSubjectRubricUrl === 'function' ? this.getSubjectRubricUrl(activeSubject) : '');
                                     const critRubricHref = critRubricRaw ? (this.isDocsEditorUrl && this.isDocsEditorUrl(critRubricRaw) ? this.getGoogleViewUrl(critRubricRaw) : critRubricRaw) : '';
-                                    const critRubricBtn = critRubricHref ? `<a href="${encodeURI(critRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft hover:bg-mars-pink hover:text-white rounded font-bold">📋 Rúbrica ↗</a>` : '';
+                                    const critRubricBtn = critRubricHref ? `<a href="${(typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(critRubricHref) : encodeURI(critRubricHref).replace(/"/g, '&quot;')) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft hover:bg-mars-pink hover:text-white rounded font-bold">📋 Rúbrica ↗</a>` : '';
                                     if (!mapKey) return critRubricBtn ? `<div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">${critRubricBtn}</div>` : '';
                                     if (mapKey.startsWith('PR:')) {
                                         const ph = mapKey.slice(3);
@@ -2065,11 +2065,13 @@ Object.assign(ui, {
 
     navigateEvalCompany(delta, subject, onlyPending = false) {
         const cls = this.evalClassFilter || this.currentClassFilter || 'ALL';
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toLowerCase() === 'coordinador');
         const companies = state.data?.companies || {};
         const cids = Object.keys(companies)
             .filter(cid => {
                 const c = companies[cid];
                 if (!c) return false;
+                if (!isCoord && (c.isTestCompany || c.classGroup === 'TEST')) return false;
                 if (cls === 'ALL') return !(c.isTestCompany || c.classGroup === 'TEST');
                 return (c.classGroup || 'A') === cls;
             })
@@ -2085,9 +2087,11 @@ Object.assign(ui, {
             const activeCrit = critOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
             const startOffset = curIdx < 0 ? 0 : 1;
             const baseIdx = curIdx < 0 ? 0 : curIdx;
-            for (let step = startOffset; step < cids.length + startOffset; step++) {
-                const candCid = cids[(baseIdx + step) % cids.length];
-                if (curIdx >= 0 && candCid === this.evalSelectedCo) continue;
+            const subViewNow = this.teacherEvalSubView || 'CARDS';
+            const skipCurrentInCards = (curIdx >= 0 && subViewNow === 'CARDS' && activeCrit !== 'ALL');
+            for (let step = 0; step < cids.length; step++) {
+                const candCid = cids[(baseIdx + startOffset + step) % cids.length];
+                if (skipCurrentInCards && candCid === this.evalSelectedCo) continue;
                 const cand = companies[candCid];
                 let isPend = false;
                 if (subject === 'ING') {
@@ -3898,7 +3902,11 @@ Object.assign(ui, {
                     </tr>`;
                 const isVideoDone = !safeVideoHref || Boolean(f.verified);
                 const isTrigDone = !hasTrig || Boolean(f.trigValidated);
-                if (isVideoDone && isTrigDone) {
+                const viewerRoleFlights = String(state.user?.role || '').toUpperCase();
+                const isFlightResolvedForRole = viewerRoleFlights === 'FYQ'
+                    ? isVideoDone
+                    : (viewerRoleFlights === 'MAT' ? isTrigDone : (isVideoDone && isTrigDone));
+                if (isFlightResolvedForRole) {
                     resolvedRows.push(rowHtml);
                 } else {
                     rows.push(rowHtml);
@@ -4737,7 +4745,7 @@ Object.assign(ui, {
                     ? 'bg-red-950/60 border-mars-magenta/60 text-red-200 hover:border-white'
                     : 'bg-slate-900 border-slate-600 text-slate-300 hover:border-mars-cyan'));
         const statusUpper = String(st.driveAccessRes.status || '').toUpperCase();
-        const isCoordVisor = Boolean(state.user?.admin && String(state.user?.role || '').startsWith('COORD'));
+        const isCoordVisor = Boolean(state.user?.admin && (state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')));
         const isBrokenPerm = ['RESTRICTED', 'TRASHED', 'NOT_FOUND', 'IS_FOLDER'].includes(statusUpper);
         const coVisor = state.data?.companies?.[st.cid];
         const canExpressReturn = Boolean(
@@ -4959,7 +4967,8 @@ Object.assign(ui, {
                 reasonId,
                 reasonText,
                 returnDriveUrl: '',
-                returnByTeacherRole: teacherRoleLabel
+                returnByTeacherRole: teacherRoleLabel,
+                onlyIfUngradedPending: true
             });
         } catch (e) {
             revRes = { ok: false, success: false, error: e?.message || 'Error de conexión' };
@@ -5075,6 +5084,8 @@ Object.assign(ui, {
             okList: [],
             unavailable: [],
             disabled: false,
+            rateLimited: false,
+            remainingAfterLimit: 0,
             selectedIds: new Set(),
             returnReport: null
         };
@@ -5109,6 +5120,13 @@ Object.assign(ui, {
             const status = String(res?.status || 'UNAVAILABLE').toUpperCase();
             if (status === 'DISABLED') {
                 st.disabled = true;
+                st.running = false;
+                this.renderCoordDriveAuditModalBody();
+                break;
+            }
+            if (res && res.rateLimited) {
+                st.rateLimited = true;
+                st.remainingAfterLimit = Math.max(0, st.total - st.doneCount);
                 st.running = false;
                 this.renderCoordDriveAuditModalBody();
                 break;
@@ -5197,6 +5215,12 @@ Object.assign(ui, {
                 <strong>⚪ Verificador Drive desactivado.</strong> Actívalo primero en <strong>Ajustes → 🔐 Verificador Drive</strong> para auditar los permisos automáticamente.
             </div>`;
         } else {
+            if (st.rateLimited) {
+                html += `
+                <div class="p-3 bg-amber-950/60 border border-amber-500/60 text-amber-200 rounded font-sans leading-relaxed">
+                    <strong>⏱️ Límite de cuota alcanzado (180 comprobaciones/minuto).</strong> Quedan <strong>${st.remainingAfterLimit}</strong> entregable(s) sin revisar. Ya puedes devolver los bloqueados detectados abajo y esperar 1 minuto para revisar el resto.
+                </div>`;
+            }
             html += `
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono">
                 <div class="p-2 rounded bg-red-950/60 border border-mars-magenta/60 text-red-200">
@@ -5308,13 +5332,28 @@ Object.assign(ui, {
         }
         const targetsSnap = [...targets];
         if (!skipConfirm && typeof this.confirmAction === 'function') {
-            return this.confirmAction(
+            this.confirmAction(
                 '↩️ Devolver por permisos de Drive',
                 `Se devolverán ${targetsSnap.length} entregable(s) con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» y se enviará aviso automático al CEO y al departamento responsable de cada startup.`,
                 () => this._runCoordDriveAuditBulkReturn(targetsSnap),
                 `Sí, Devolver ${targetsSnap.length}`,
                 true
             );
+            this._pendingConfirmCancelFn = () => {
+                setTimeout(() => {
+                    if (this._coordDriveAuditState && !this._coordDriveAuditState.cancelled) {
+                        if (typeof this.showModal === 'function') {
+                            this.showModal(
+                                '🛡️ Auditoría de Permisos Drive',
+                                '<div id="coord-drive-audit-body" class="space-y-3 text-xs font-sans"></div>',
+                                '<div id="coord-drive-audit-actions" class="flex flex-wrap items-center gap-2"></div>'
+                            );
+                        }
+                        this.renderCoordDriveAuditModalBody();
+                    }
+                }, 0);
+            };
+            return;
         }
         return this._runCoordDriveAuditBulkReturn(targetsSnap);
     },
@@ -5393,20 +5432,31 @@ Object.assign(ui, {
             ? this.describeDriveAccessStatus(st.driveAccessRes).badgeText
             : 'Permisos bloqueados';
         if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const dirtyWarn = (typeof this._isRubricGraderDirty === 'function' && this._isRubricGraderDirty())
+                ? '\n⚠️ Se descartarán las puntuaciones o comentarios sin guardar abiertos en el visor.'
+                : '';
             return this.confirmAction(
                 '↩️ Devolver por permisos de Drive',
-                `${item.companyName} · ${item.docLabel} (${statusDesc}).\nSe devolverá con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» y se avisará al CEO y al departamento.`,
+                `${item.companyName} · ${item.docLabel} (${statusDesc}).\nSe devolverá con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» y se avisará al CEO y al departamento.${dirtyWarn}`,
                 () => this.coordExpressReturnDrivePerms(true),
                 'Sí, Devolver por Permisos',
                 true
             );
         }
+        if (this.acquireActionLock && !this.acquireActionLock('coord-express-drive-return-' + item.id, 3000)) return false;
         const res = await this._returnDeliverableForDrivePerms(item);
         if (!res || !res.ok) {
             if (typeof this.notify === 'function') {
                 this.notify(`❌ ${res?.error || 'No se pudo devolver el entregable.'}`, 'error');
             }
             return false;
+        }
+        if (typeof this.clearEvalDraft === 'function') this.clearEvalDraft(st.cid, st.subject);
+        if (this._rubricGraderState && this._rubricGraderState.cid === st.cid && this._rubricGraderState.critId === st.critId) {
+            this._rubricGraderState.draftItems = {};
+            this._rubricGraderState.directScore = '';
+            this._rubricGraderState.feedback = '';
+            this._rubricGraderState.initialSnapshot = JSON.stringify({ items: {}, directScore: '', feedback: '' });
         }
         if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
         if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
@@ -5939,6 +5989,13 @@ Object.assign(ui, {
 
         state.isCloudOnline = true;
         this.clearEvalDraft(st.cid, st.subject);
+        const fbElAfterSave = typeof document !== 'undefined' ? document.getElementById('rubric-grader-feedback') : null;
+        if (fbElAfterSave) st.feedback = String(fbElAfterSave.value ?? '');
+        st.initialSnapshot = JSON.stringify({
+            items: st.draftItems || {},
+            directScore: String(st.directScore ?? ''),
+            feedback: String(st.feedback ?? '')
+        });
         const srvScore = state.data?.companies?.[st.cid]?.grades?.[st.subject]?.scores?.[st.critId];
         const effectiveCritScore = (!isClearedUngraded && srvScore !== undefined && srvScore !== null) ? Number(srvScore) : critScore;
         if (classicInput) classicInput.value = isClearedUngraded ? '' : effectiveCritScore;
@@ -5949,7 +6006,7 @@ Object.assign(ui, {
             this.notify(`✅ Nota guardada en servidor (${effectiveCritScore.toFixed(2)} / 10) para ${co.name}.`, 'success');
         }
         if (goNext) {
-            this.navigateRubricGrader(1, true);
+            this.navigateRubricGrader(1, true, true);
         } else {
             this.renderRubricGraderOverlay();
         }
@@ -6197,8 +6254,8 @@ Object.assign(ui, {
             <section class="mars-grader-doc-pane">
                 <div class="px-3 py-2 bg-black/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
-                        ${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
+                        <a href="${(typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(embedInfo.openUrl) : encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black text-xs font-mono font-bold rounded">📄 Abrir ↗</a>
+                        ${pdfUrl ? `<a href="${(typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(pdfUrl) : encodeURI(pdfUrl).replace(/"/g, '&quot;')) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white text-xs font-mono font-bold rounded">⬇️ PDF</a>` : ''}
                         <button type="button" id="rubric-width-toggle-btn" onclick="ui.toggleRubricGraderWidth()" class="min-h-[44px] lg:min-h-[36px] inline-flex items-center px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold rounded" title="Ampliar documento para hojas de cálculo anchas">${st.wideDoc ? '◧ Vista 58/42' : '◧ Ampliar Doc (68%)'}</button>
                         <span id="rubric-grader-drive-access-slot" class="inline-flex flex-wrap items-center gap-1.5">${typeof this._renderRubricGraderDriveBadgeHtml === 'function' ? this._renderRubricGraderDriveBadgeHtml() : ''}</span>
                     </div>
@@ -6212,7 +6269,7 @@ Object.assign(ui, {
                 ` : `
                     <div class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
                         <p class="text-xs font-mono text-amber-300">${embedInfo.isFolder ? '📁 Este enlace apunta a una carpeta de Drive y no se puede previsualizar dentro del marco.' : '📄 Vista previa integrada no disponible para este tipo de enlace.'}</p>
-                        <a href="${encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded">Abrir Documento en Nueva Pestaña ↗</a>
+                        <a href="${(typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(embedInfo.openUrl) : encodeURI(embedInfo.openUrl).replace(/"/g, '&quot;')) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded">Abrir Documento en Nueva Pestaña ↗</a>
                     </div>
                 `}
             </section>` : '';
@@ -6279,15 +6336,15 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center gap-1.5 w-full">
                     <button type="button" onclick="ui.navigateRubricGrader(-1, false)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded">◀ Anterior</button>
                     <button type="button" onclick="ui.navigateRubricGrader(1, true)" class="min-h-[44px] lg:min-h-[36px] px-2.5 sm:px-3 py-1 bg-mars-green text-black hover:bg-white text-[11px] sm:text-xs font-mono font-black uppercase rounded">Siguiente Pendiente ▶</button>
-                    <details class="relative ml-auto">
+                    <details id="rubric-grader-tools-details" class="relative ml-auto">
                         <summary class="min-h-[44px] lg:min-h-[36px] list-none cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] sm:text-xs font-mono font-bold uppercase rounded select-none">🛠️ Herramientas ▾</summary>
                         <div class="absolute right-0 mt-1 w-64 bg-slate-950 border border-mars-cyan/60 rounded shadow-2xl p-1.5 space-y-1 z-50">
-                            <span id="rubric-grader-pdf-wrap" class="block">${hasSavedGraderScore ? `<button type="button" onclick="ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
-                            ${canEditBrandHere ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(st.cid)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Añadir o editar logotipo y eslogan oficial de esta startup">🖼️ Logo y Eslogan</button>` : ''}
-                            ${canShowCatalogPdfHere ? `<button type="button" onclick="ui.exportOfficialCatalogPDF()" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded" title="Abrir Catálogo Oficial de Suministros en PDF (precios base iniciales)">📦 Catálogo PDF</button>` : ''}
-                            <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
-                            ${hasDriveDoc ? `<button type="button" onclick="ui.openRubricCompanionWindow()" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-cyan-500/50 text-cyan-200 hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded">🪟 Ventana acoplada</button>` : ''}
-                            <button type="button" onclick="ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}', docKey: '${this.escapeJsArg(docKey || '')}' })" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-white hover:text-black text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
+                            <span id="rubric-grader-pdf-wrap" class="block">${hasSavedGraderScore ? `<button type="button" onclick="this.closest('details')?.removeAttribute('open'); ui.exportCriterionCorrectionPDF('${this.escapeJsArg(st.cid)}', '${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Descargar informe de corrección en PDF (A4 blanco)">⬇️ PDF Nota</button>` : ''}</span>
+                            ${canEditBrandHere ? `<button type="button" onclick="this.closest('details')?.removeAttribute('open'); ui.modalEditStartupLogo('${this.escapeJsArg(st.cid)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded" title="Añadir o editar logotipo y eslogan oficial de esta startup">🖼️ Logo y Eslogan</button>` : ''}
+                            ${canShowCatalogPdfHere ? `<button type="button" onclick="this.closest('details')?.removeAttribute('open'); ui.exportOfficialCatalogPDF()" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded" title="Abrir Catálogo Oficial de Suministros en PDF (precios base iniciales)">📦 Catálogo PDF</button>` : ''}
+                            <button type="button" onclick="this.closest('details')?.removeAttribute('open'); ui.openRubricEditorModal('${this.escapeJsArg(st.subject)}', '${this.escapeJsArg(st.critId)}')" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black text-xs font-mono font-bold uppercase rounded">✏️ Rúbrica</button>
+                            ${hasDriveDoc ? `<button type="button" onclick="this.closest('details')?.removeAttribute('open'); ui.openRubricCompanionWindow()" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-slate-900 border border-cyan-500/50 text-cyan-200 hover:bg-mars-cyan hover:text-black text-xs font-mono font-bold uppercase rounded">🪟 Ventana acoplada</button>` : ''}
+                            <button type="button" onclick="this.closest('details')?.removeAttribute('open'); ui.modalAEEFine('${this.escapeJsArg(st.cid)}', { subject: '${this.escapeJsArg(st.subject)}', critId: '${this.escapeJsArg(st.critId)}', critName: '${this.escapeJsArg(critObj.name)}', docKey: '${this.escapeJsArg(docKey || '')}' })" class="w-full min-h-[44px] px-2.5 py-1 text-left bg-red-950/80 border border-mars-magenta/70 text-red-300 hover:bg-white hover:text-black text-xs font-mono font-bold uppercase rounded">⚖️ Sancionar</button>
                         </div>
                     </details>
                 </div>

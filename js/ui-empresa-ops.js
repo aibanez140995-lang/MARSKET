@@ -834,7 +834,7 @@ Object.assign(ui, {
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4 text-xs font-sans">
                 <div class="bg-slate-900/80 border border-mars-cyan/40 rounded-lg px-3 py-2 text-cyan-200"><strong class="text-mars-cyan">1. Compañero envía</strong> ficha diaria de uso de IA.</div>
-                <div class="bg-slate-900/80 border border-amber-400/40 rounded-lg px-3 py-2 text-amber-200"><strong class="text-amber-300">2. Operaciones aprueba</strong> y pasa a Fichas Aprobadas.</div>
+                <div class="bg-slate-900/80 border border-amber-400/40 rounded-lg px-3 py-2 text-amber-200"><strong class="text-amber-300">2. Pasa a Fichas Aprobadas</strong> (Operaciones audita y devuelve si falta algo).</div>
                 <div class="bg-slate-900/80 border border-emerald-500/40 rounded-lg px-3 py-2 text-emerald-200"><strong class="text-emerald-300">3. Pulsa «Copiar Índice»</strong> y pégalo en tu Bitácora 4A/4B.</div>
             </div>
             ${pendingPrompts.length > 0 ? pendingHtml : ''}
@@ -953,7 +953,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmTallerReturnReason()" class="min-h-[44px] bg-amber-400 text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all w-full sm:w-auto">Confirmar Devolución a I+D</button>`;
+        const actions = `<button type="button" id="btn-taller-return-reason" onclick="ui.confirmTallerReturnReason()" class="min-h-[44px] bg-amber-400 text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all w-full sm:w-auto">Confirmar Devolución a I+D</button>`;
         this.showModal("Devolver Hoja de Taller por Incidencia", html, actions);
     },
 
@@ -972,7 +972,7 @@ Object.assign(ui, {
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('taller-return-perm-check')) return;
-        return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'las evidencias de incidencia en taller' }, async () => {
+        return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'las evidencias de incidencia en taller', submitBtnId: 'btn-taller-return-reason' }, async () => {
             if (this.acquireActionLock && !this.acquireActionLock('ops-return-hoja-' + state.user.coId, 1500)) return;
             const ok = await state.returnHojaTallerByOperator(reasonId, label, urlCheck.url);
             if (!ok) return;

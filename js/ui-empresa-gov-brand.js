@@ -2188,7 +2188,7 @@ Object.assign(ui, {
             <div class="lg:col-span-5 space-y-6 w-full">
                 ${(this.isMarketingHubRole && this.isMarketingHubRole(co)) ? `
                     <div class="terminal-border bg-cyan-950/25 border border-mars-cyan/40 p-3.5 rounded text-xs text-slate-200 font-sans">
-                        <strong>¿Qué pasa después?</strong> Al enviar un cambio de nombre, logo o eslogan, Finanzas revisa el coste (si aplica) y Coordinación aprueba la marca para la Liga.
+                        <strong>¿Qué pasa después?</strong> Al enviar tu propuesta de logo o eslogan, pasa primero al CEO para su visto bueno y después a Coordinación para aprobar la marca en la Liga (sin coste).
                     </div>
                     <details class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full">
                         <summary class="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 select-none">
@@ -2767,7 +2767,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.confirmRejectMktAction('${this.escapeJsArg(campId)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2 text-xs font-black uppercase hover:bg-white hover:text-black transition-all">Confirmar Devolución</button>
+            <button type="button" id="btn-reject-mkt-action" onclick="ui.confirmRejectMktAction('${this.escapeJsArg(campId)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-magenta text-white px-5 py-2 text-xs font-black uppercase hover:bg-white hover:text-black transition-all">Confirmar Devolución</button>
         `;
         this.showModal("Devolver Acción al Dpto. Marketing", html, actions);
     },
@@ -2781,7 +2781,7 @@ Object.assign(ui, {
             : { valid: Boolean(elUrl && this.cleanInput(elUrl.value)), url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('reject-mkt-perm-check')) return;
-        return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'las observaciones en Docs' }, async () => {
+        return this.runWithDriveAccessGate(urlCheck.url, elUrl, { label: 'las observaciones en Docs', submitBtnId: 'btn-reject-mkt-action' }, async () => {
             if (this.acquireActionLock && !this.acquireActionLock('reject-mkt-' + campId + '-' + actId, 1500)) return;
             const ok = await state.decideMktAction(campId, actId, false, reason, urlCheck.url);
             if (ok) this.closeModal();
@@ -3110,7 +3110,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmReturnBrandProposalToMkt('${this.escapeJsArg(targetCid)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Confirmar Devolución</button>`;
+        const actions = `<button type="button" id="btn-return-brand-proposal" onclick="ui.confirmReturnBrandProposalToMkt('${this.escapeJsArg(targetCid)}')" class="min-h-[44px] bg-red-700 text-white font-black px-5 py-2.5 text-xs uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Confirmar Devolución</button>`;
         this.showModal("Supervisión CEO: Devolver Propuesta de Eslogan y Logo", html, actions);
     },
 
@@ -3128,7 +3128,7 @@ Object.assign(ui, {
         if (!urlCheck.valid) return;
         const returnDriveUrl = urlCheck.url;
         if (returnDriveUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('ceo-brand-return-perm-check')) return;
-        return this.runWithDriveAccessGate(returnDriveUrl, elUrl, { label: 'las observaciones en Docs' }, async () => {
+        return this.runWithDriveAccessGate(returnDriveUrl, elUrl, { label: 'las observaciones en Docs', submitBtnId: 'btn-return-brand-proposal' }, async () => {
         if (this.acquireActionLock && !this.acquireActionLock('return-brand-' + targetCid, 1500)) return;
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");
