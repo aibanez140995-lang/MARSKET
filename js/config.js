@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.62) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.63) ---
 
-const APP_VERSION = "2.1.62";
+const APP_VERSION = "2.1.63";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.62
+// Changelog Oficial de Producción v2.1.63
 const APP_CHANGELOG = [
+    {
+      version: "2.1.63",
+      date: "2026-12-24",
+      title: "Marca, Asamblea y Órbita. más claros, rápidos y cómodos en móvil",
+      highlights: [
+        { type: "CONFIRMACIÓN SEGURA", text: "Antes de cambiar el nombre de la empresa, pedir un paquete de marketing, entregar una acción, enviar una propuesta de marca, publicar una votación, solicitar un Auxiliar, mandar un aviso confidencial o enviar una Nota de Prensa, aparece ahora un breve resumen para confirmar sin miedo a equivocarse." },
+        { type: "ASAMBLEA Y MARCA", text: "En Asamblea, las pestañas de Gestiones y Normas muestran contadores de pendientes, las votaciones marcan «Te toca votar», el buzón confidencial oculta tu propio rol y explica al Auxiliar que puede reportar a su titular. Además, si falta saldo libre, el botón se desactiva explicando brevemente por qué, y mientras se envía un formulario aparece «Enviando...»." },
+        { type: "PERIÓDICO ÓRBITA.", text: "El alumnado tiene ahora accesos rápidos arriba en portada, las startups del instituto salen primero en «Quién es quién» con filtro por clase y buscador estable, la Hemeroteca salta al mes con artículos al cambiar de edición, la Liga se filtra sin mover la pantalla y el lector incluye botón «Siguiente artículo»." },
+        { type: "MÓVIL Y LENGUAJE CLARO", text: "Se ordenan los avisos de Google Drive para detectar enlaces erróneos antes que los permisos, se mejora el tamaño de letra y la altura táctil en móvil (360 px), se simplifican códigos internos y se añade paridad textual para el Socio Auxiliar vinculado." }
+      ]
+    },
     {
       version: "2.1.62",
       date: "2026-12-24",

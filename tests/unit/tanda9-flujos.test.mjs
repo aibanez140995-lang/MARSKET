@@ -152,6 +152,7 @@ test('T9-01d [C1-16]: DOC_6 pide confirmación al votar, bloquea cierre 0-0 y AU
         return null;
     };
     ui.closeModal = () => {};
+    ui.confirmAction = (_t, _m, cb) => cb();
     await ui.submitInactivityReport();
     assert.equal(hrActionSent?.act, 'SUBMIT_HR_REPORT');
     assert.equal(hrActionSent?.payload?.reportedDept, 'FINANZAS');
@@ -482,6 +483,7 @@ test('T9-03a [DOC_11]: submitBrandProposalToCEO preserva pendingLogo CDMON, rend
         if (id === 'brand-slogan-perm-check') return { checked: true };
         return null;
     };
+    ui.confirmAction = (_t, _m, cb) => cb();
     await ui.submitBrandProposalToCEO();
     assert.equal(state.data.companies['CO-A'].brandApproval.pendingLogo, '/api/media/logo-aero.png');
 

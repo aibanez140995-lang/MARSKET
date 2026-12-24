@@ -3603,57 +3603,54 @@ Object.assign(ui, {
         const returnDriveUrl = existingDeliv?.returnDriveUrl || existingPr?.returnDriveUrl || '';
         const isReturnedPr = Boolean(existingPr?.status === 'RETURNED' || existingDeliv?.returnByTeacher);
 
+        const dtPr = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('press-release-drive-url', 'press-release-share-ok') : { btn: '', checkbox: '' };
         const html = `
-            <div class="space-y-4 font-mono text-xs">
+            <div class="space-y-4 font-sans text-xs">
                 ${isReturnedPr ? `
                 <div class="p-3 bg-red-950/50 border border-red-500 text-red-200 rounded space-y-1.5">
-                    <span class="font-bold uppercase text-red-300 block">⚠️ Subsanación solicitada por el Claustro:</span>
+                    <span class="font-bold uppercase text-red-300 block">⚠️ Subsanación solicitada por el profesorado:</span>
                     <p class="font-sans text-[11px]">${this.escapeHTML(returnReason || 'Revisa el documento y los permisos antes de reenviar.')}</p>
                     ${(() => {
                         const safeRetUrl = returnDriveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(returnDriveUrl) : encodeURI(returnDriveUrl).replace(/"/g, '&quot;')) : '';
                         return safeRetUrl ? `<a href="${safeRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-red-900/60 border border-amber-400/60 rounded text-xs text-amber-300 hover:bg-amber-400 hover:text-black font-mono font-bold transition-colors">Ver notas del docente ↗</a>` : '';
                     })()}
                 </div>` : ''}
-                <div class="p-3 bg-cyan-950/40 border border-cyan-500/40 text-slate-200 space-y-1">
+                <div class="p-3 bg-cyan-950/40 border border-cyan-500/40 text-slate-200 space-y-1 rounded">
                     <p class="text-cyan-400 font-bold uppercase">${this.escapeHTML(phaseDef.title)}</p>
                     <p class="font-sans text-[11px] leading-relaxed">
-                        Fecha límite de emisión: <strong>${this.escapeHTML(phaseDef.deadlineLabel)}</strong>. Sintetiza los avances de todas las áreas antes de su publicación en «Órbita.».
+                        Fecha límite: <strong>${this.escapeHTML(phaseDef.deadlineLabel)}</strong>. Resume los avances de todas las áreas antes de publicarla en «Órbita.».
                     </p>
                 </div>
-                <div class="p-3 bg-black/60 border border-slate-800 text-slate-300 space-y-1">
-                    <span class="text-mars-yellow font-bold uppercase text-[11px] block">Estructura Obligatoria:</span>
+                <div class="p-3 bg-black/60 border border-slate-800 text-slate-300 space-y-1 rounded">
+                    <span class="text-mars-yellow font-bold uppercase text-[11px] block">Estructura obligatoria:</span>
                     <p class="font-sans text-[11px]">${this.escapeHTML(phaseDef.requiredContent)}</p>
                 </div>
-                <div class="mb-2">
-                    ${this.renderDocTemplateBtn('DOC_15_NOTA_PRENSA', '📄 Ver Plantilla Nota de Prensa (DOC_15)')}
+                <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
+                    <span class="text-xs text-mars-cyan font-bold uppercase block">1. Haz tu copia en Drive</span>
+                    ${this.renderDocTemplateBtn('DOC_15_NOTA_PRENSA', '📄 Plantilla de Nota de Prensa')}
                 </div>
-                <div class="p-3 bg-amber-950/35 border-2 border-amber-400/70 rounded space-y-2 mb-2">
-                    <div class="flex items-start gap-2">
-                        <span class="text-base shrink-0">🔐</span>
-                        <div class="text-xs font-sans text-amber-100 leading-snug">
-                            <strong class="text-amber-300 uppercase font-mono block text-[11px]">PASO 1 OBLIGATORIO — Permisos de Lectura en Google Drive:</strong>
-                            <span>En tu Google Doc/Drive pulsa <strong>Compartir</strong> ➔ Acceso general ➔ <strong>«Fomento centros de enseñanza (Lector)»</strong>. Imprescindible para que el profesorado y las demás startups puedan leerla en el periódico.</span>
-                        </div>
-                    </div>
-                    <label class="mars-checkbox-label text-xs text-white font-bold cursor-pointer bg-black/50 border border-amber-500/40 px-2.5 py-1.5 rounded w-full">
-                        <input type="checkbox" id="press-release-share-ok" class="mars-touch-input">
-                        <span class="mars-checkbox-visual"></span>
-                        <span class="text-[11px] font-sans">✓ He compartido la Nota de Prensa con «Fomento centros de enseñanza (Lector)»</span>
-                    </label>
-                </div>
-                <div>
-                    <label for="press-release-drive-url" class="text-mars-cyan uppercase font-bold block mb-1">
-                        Paso 2: Enlace a la Nota de Prensa en Google Drive o Docs (URL)
+                <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
+                    <label for="press-release-drive-url" class="text-xs text-mars-cyan uppercase font-bold block">
+                        2. Pega el enlace <span class="text-slate-400 font-normal normal-case">(no /copy)</span>
                     </label>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input type="url" id="press-release-drive-url" value="${this.escapeAttr(prefillUrl)}" placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('press-release-drive-url') : ''}
+                        ${dtPr.btn || ''}
                     </div>
+                </div>
+                <div class="p-3 bg-amber-950/35 border-2 border-amber-400/70 rounded space-y-2">
+                    <span class="text-amber-300 uppercase font-bold block text-xs">3. Comprueba permisos y envía</span>
+                    <p class="text-[11px] text-amber-100 font-sans leading-snug">En Google Drive pulsa <strong>Compartir</strong> ➔ Acceso general ➔ <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
+                    <label class="mars-checkbox-label text-xs text-white font-bold cursor-pointer bg-black/50 border border-amber-500/40 px-2.5 py-2 rounded w-full min-h-[44px]">
+                        <input type="checkbox" id="press-release-share-ok" class="mars-touch-input">
+                        <span class="mars-checkbox-visual"></span>
+                        <span class="text-xs font-sans">Confirmo el acceso «Fomento centros de enseñanza (Lector)»</span>
+                    </label>
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitPressRelease('${this.escapeJsArg(phaseDef.phase)}')" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📰 Enviar a Redacción de Órbita. ]</button>`;
-        this.showModal(`Enviar Comunicado a Redacción (${phaseDef.title})`, html, actions);
+        const actions = `<button type="button" id="btn-submit-press-release" onclick="ui.submitPressRelease('${this.escapeJsArg(phaseDef.phase)}')" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📰 Enviar a Redacción de Órbita.</button>`;
+        this.showModal(`Enviar Nota de Prensa (${phaseDef.title})`, html, actions);
     },
 
     openMyStartupArticleInOrbita(phaseHint = '') {
@@ -3682,23 +3679,25 @@ Object.assign(ui, {
         return targetArticle ? targetArticle.id : null;
     },
 
-    async submitPressRelease(phaseKey) {
+    async submitPressRelease(phaseKey, skipConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         if (String(phaseKey) === 'II') {
             return this.notify("ℹ️ El Anuncio publicitario (Fase II) corresponde a Marketing desde Entregables.", "info");
         }
-        const shareChk = document.getElementById('press-release-share-ok');
-        if (shareChk && !shareChk.checked) {
-            return this.notify("⚠️ Paso 1 obligatorio: marca la casilla confirmando que compartiste la Nota de Prensa con «Fomento centros de enseñanza (Lector)».", "warning");
-        }
         const elUrl = document.getElementById('press-release-drive-url');
         if (!elUrl) return;
 
-        const urlCheck = this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la Nota de Prensa (DOC_15)' });
+        const urlCheck = this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la Nota de Prensa' });
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck) {
+            if (!this.requireDrivePermCheck('press-release-share-ok')) return;
+        } else {
+            const shareChk = document.getElementById('press-release-share-ok');
+            if (shareChk && !shareChk.checked) {
+                return this.notify("⚠️ Marca la casilla confirmando que compartiste la Nota de Prensa con «Fomento centros de enseñanza (Lector)».", "warning");
+            }
+        }
         const driveUrl = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('submit-pr-' + phaseKey, 1500)) return;
-
         const coId = state.user.coId;
         let co = state.data.companies[coId];
         if (!co) return;
@@ -3706,6 +3705,12 @@ Object.assign(ui, {
         if (!this.isPressReleaseUnlocked(phaseKey, co)) {
             return this.notify(`🔒 La Nota de Prensa de Fase ${phaseKey} permanece bloqueada hasta el cierre oficial de la fase.`, "warning");
         }
+        const doSendPr = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('submit-pr-' + phaseKey, 1500)) return;
+            const prBtn = document.getElementById('btn-submit-press-release');
+            const prBtnText = prBtn ? prBtn.textContent : '';
+            if (prBtn) { prBtn.disabled = true; prBtn.textContent = '⏳ Enviando...'; }
+            try {
 
         const prevPr = co.pressReleases?.[phaseKey];
         const prevPrTs = prevPr ? Math.max(Number(prevPr.updatedAt) || 0, Number(prevPr.publishedAt) || 0, Number(prevPr.returnedAt) || 0) : 0;
@@ -3795,6 +3800,22 @@ Object.assign(ui, {
         this.closeModal();
         this.notify("✅ Enviado a Lengua y Coordinación. Coordinación podrá redactar la noticia en Órbita tras revisar vuestro documento.", "success");
         this.render();
+            } finally {
+                if (prBtn && prBtn.isConnected !== false) {
+                    prBtn.disabled = false;
+                    prBtn.textContent = prBtnText;
+                }
+            }
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '📰 Confirmar envío a Órbita.',
+                `Vas a enviar la Nota de Prensa de la Fase ${phaseKey}.\nPasará a revisión de Redacción (profesorado de Lengua / Coordinación).`,
+                doSendPr,
+                'Sí, Enviar a Redacción'
+            );
+        }
+        return doSendPr();
     },
 
     setNewsClassFilter(cls) {

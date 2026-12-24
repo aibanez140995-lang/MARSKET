@@ -5,7 +5,26 @@ Object.assign(ui, {
     brandChangeType: 'AMBOS',
     _brandDraftUrl: null,
     _brandDraftCoId: null,
+    _brandDraftPermChecked: false,
     resolutionsSubTab: 'decisiones',
+
+    async _withModalSubmitBusy(btnId, asyncFn) {
+        const btn = btnId && typeof document !== 'undefined' ? document.getElementById(btnId) : null;
+        const prevText = btn ? btn.textContent : '';
+        const prevDisabled = btn ? Boolean(btn.disabled) : false;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '⏳ Enviando...';
+        }
+        try {
+            return await asyncFn();
+        } finally {
+            if (btn && btn.isConnected !== false) {
+                btn.disabled = prevDisabled;
+                btn.textContent = prevText;
+            }
+        }
+    },
 
     setResolutionsSubTab(tab) {
         const norm = ['decisiones', 'gestiones', 'normas'].includes(tab) ? tab : 'decisiones';
@@ -17,6 +36,11 @@ Object.assign(ui, {
         const elDrive = document.getElementById('brand-slogan-drive-url');
         if (elDrive && state.user?.coId) {
             this._brandDraftUrl = elDrive.value;
+            this._brandDraftCoId = state.user.coId;
+        }
+        const elPerm = document.getElementById('brand-slogan-perm-check');
+        if (elPerm && state.user?.coId) {
+            this._brandDraftPermChecked = Boolean(elPerm.checked);
             this._brandDraftCoId = state.user.coId;
         }
         const norm = String(type || '').toUpperCase();
@@ -40,7 +64,8 @@ Object.assign(ui, {
         const hasAssignedAuxDept = Boolean(co.auxRoleDept || (req.status === 'APROBADO' && req.dept));
         const isAuxActive = hasAssignedAuxDept;
         const currentPin = auxPinVal || (req.pin && req.pin !== 'PROTECTED' ? req.pin : 'PIN protegido (oculto por seguridad)');
-        const currentDept = co.auxRoleDept || req.dept || 'Socio Auxiliar · Apoyo General';
+        const deptDisplay = (d) => this.getDeptDisplayName ? this.getDeptDisplayName(d) : String(d || '').replace(/_/g, ' ');
+        const currentDept = co.auxRoleDept || req.dept ? deptDisplay(co.auxRoleDept || req.dept) : 'Socio Auxiliar · Apoyo General';
 
         let statusBanner = '';
         if (req.status === 'PENDIENTE') {
@@ -48,7 +73,7 @@ Object.assign(ui, {
             statusBanner = `
             <div class="bg-mars-yellow/15 border border-mars-yellow p-3 mb-4 text-xs">
                 <span class="text-mars-yellow font-black uppercase block mb-1">⏳ Solicitud Pendiente en Coordinación</span>
-                <p class="text-slate-200">Has solicitado vincular el Rol Auxiliar a <strong>${this.escapeHTML(req.dept)}</strong>${auxPinTxt}. Coordinación debe autorizarlo para que sea operativo.</p>
+                <p class="text-slate-200">Has solicitado vincular el Rol Auxiliar a <strong>${this.escapeHTML(deptDisplay(req.dept))}</strong>${auxPinTxt}. Coordinación debe autorizarlo para que sea operativo.</p>
             </div>`;
         } else if (req.status === 'RECHAZADO') {
             statusBanner = `
@@ -87,11 +112,11 @@ Object.assign(ui, {
         `;
         const actions = isAuxActive
             ? ''
-            : `<button type="button" onclick="ui.submitAuxRole()" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">Solicitar Alta a Coordinación</button>`;
+            : `<button type="button" id="btn-submit-aux" onclick="ui.submitAuxRole()" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">Solicitar Alta a Coordinación</button>`;
         this.showModal("Gestión de Socio Auxiliar", html, actions);
     },
 
-    async submitAuxRole() {
+    async submitAuxRole(skipConfirm = false) {
         if (!state.user) return;
         if (state.user.role !== 'CEO' && !state.user.admin) {
             return this.notify("Solo el CEO titular puede enviar solicitudes de Socio Auxiliar.", "warning");
@@ -109,7 +134,10 @@ Object.assign(ui, {
         
         if (!/^\d{4}$/.test(pin)) return this.notify("El PIN propuesto debe tener exactamente 4 dígitos numéricos.", "warning");
         if (!dept) return this.notify("Debes seleccionar un departamento vinculado.", "warning");
-        if (this.acquireActionLock && !this.acquireActionLock('submit-aux-role-' + (state.user.coId || ''), 1500)) return;
+        const deptName = this.getDeptDisplayName ? this.getDeptDisplayName(dept) : dept.replace(/_/g, ' ');
+        const doSendAux = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('submit-aux-role-' + (state.user.coId || ''), 1500)) return;
+            return this._withModalSubmitBusy('btn-submit-aux', async () => {
         
         const coId = state.user.coId;
         const co = state.data.companies[coId];
@@ -169,6 +197,17 @@ Object.assign(ui, {
         this.closeModal();
         this.notify(`⏳ Solicitud enviada a Coordinación Docente. Una vez aprobada, el PIN quedará habilitado.`, "success");
         this.render();
+            });
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🤝 Confirmar solicitud de Auxiliar',
+                `Departamento vinculado: ${deptName} · PIN propuesto: ${pin}.\nRequiere aprobación de Coordinación antes de activarse.`,
+                doSendAux,
+                'Sí, Solicitar Alta'
+            );
+        }
+        return doSendAux();
     },
 
     viewResolutions(el) {
@@ -264,10 +303,17 @@ Object.assign(ui, {
                 ${nameChangeCardInner}
             </div>`;
         } else {
+            const ncrNonCeo = co.nameChangeRequest || null;
+            const ncrNonCeoSt = String(ncrNonCeo?.status || '').toUpperCase();
+            const ncrInfoLine = ncrNonCeoSt === 'PENDIENTE'
+                ? '<span class="text-[11px] text-amber-300 font-sans">⏳ Solicitud de cambio de nombre en revisión por Coordinación.</span>'
+                : (['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(ncrNonCeoSt)
+                    ? '<span class="text-[11px] text-red-300 font-sans">❌ Cambio de nombre denegado · Turno del CEO (o su Auxiliar vinculado) para subsanar.</span>'
+                    : '<span class="text-[11px] text-slate-400 font-sans">Solo lo solicita el CEO (o su Auxiliar vinculado) · 50 €v (10 €v si hay que corregir).</span>');
             nameChangeHtml = `
             <div class="bg-black/50 border border-slate-800 p-4 rounded text-xs text-slate-300 flex flex-col gap-1.5">
                 <span>🏛️ Nombre de la startup: <strong class="text-white">${this.escapeHTML(co.name)}</strong></span>
-                <span class="text-[11px] text-slate-400 font-mono">Solo lo solicita el CEO (50 €v · 10 €v si hay que corregir)</span>
+                ${ncrInfoLine}
             </div>`;
         }
 
@@ -285,8 +331,8 @@ Object.assign(ui, {
                     ${(() => { const safeBrandUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandUrl ? `<a href="${safeBrandUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>` : ''; })()}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.endorseBrandProposal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">[ ✅ 2. Avalar y Elevar a Coordinación Docente ]</button>
-                    <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-slate-800 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all">[ ↩️ Devolver a Marketing ]</button>
+                    <button type="button" onclick="ui.endorseBrandProposal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">✅ Avalar y elevar a Coordinación</button>
+                    <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-slate-800 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all">↩️ Devolver a Marketing</button>
                 </div>
             </div>`;
         }
@@ -455,6 +501,14 @@ Object.assign(ui, {
             </div>` : '');
 
         const activeResTab = ['decisiones', 'gestiones', 'normas'].includes(this.resolutionsSubTab) ? this.resolutionsSubTab : 'decisiones';
+        const hasPendingBrandForCeo = isCEO && Boolean(co.brandApproval && co.brandApproval.status === 'PENDIENTE_CEO');
+        const hasPendingNameRej = isCEO && Boolean(co.nameChangeRequest && ['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(String(co.nameChangeRequest.status || '').toUpperCase()));
+        const aesaStTab = String(co.launchLicense?.status || 'SIN_SOLICITAR').toUpperCase();
+        const prelimDoneTab = Boolean(co.deliverables?.preliminaryReport && ((co.deliverables.preliminaryReport.status === 'DELIVERED_TO_TEACHER' && co.deliverables.preliminaryReport.driveUrl) || (typeof co.deliverables.preliminaryReport === 'string' && co.deliverables.preliminaryReport.length > 0)));
+        const purchaseDoneTab = (co.orders || []).some(o => o && (o.status === 'EJECUTADO' || o.status === 'PARCIAL_EJECUTADO' || (Array.isArray(o.items) && o.items.some(it => it && it.executed))));
+        const hasAesaActionCeo = isCEO && ((aesaStTab === 'DENEGADA') || (aesaStTab === 'SIN_SOLICITAR' && prelimDoneTab && purchaseDoneTab));
+        const pendingGestionesCount = (hasPendingBrandForCeo ? 1 : 0) + (hasPendingNameRej ? 1 : 0) + (hasAesaActionCeo ? 1 : 0);
+        const activeSanctionsCount = activeSanctions.length;
         const resTabCls = (k) => activeResTab === k
             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.28)]'
             : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white';
@@ -497,10 +551,10 @@ Object.assign(ui, {
                 <h2 class="font-orbitron text-white text-base sm:text-lg font-black uppercase tracking-tight">⚖️ Trámites y Asamblea</h2>
                 ${headerActions}
             </div>
-            <div class="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Secciones de Trámites y Asamblea">
-                <button type="button" role="tab" aria-selected="${activeResTab === 'decisiones'}" onclick="ui.setResolutionsSubTab('decisiones')" class="min-h-[44px] px-1.5 sm:px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('decisiones')}">🗳️ Decisiones${openPendingVoteCount > 0 ? ` (${openPendingVoteCount})` : ''}</button>
-                <button type="button" role="tab" aria-selected="${activeResTab === 'gestiones'}" onclick="ui.setResolutionsSubTab('gestiones')" class="min-h-[44px] px-1.5 sm:px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('gestiones')}">📋 Gestiones</button>
-                <button type="button" role="tab" aria-selected="${activeResTab === 'normas'}" onclick="ui.setResolutionsSubTab('normas')" class="min-h-[44px] px-1.5 sm:px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('normas')}">🛡️ Normas</button>
+            <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:overflow-visible gap-1.5 pb-1 sm:pb-0" role="tablist" aria-label="Secciones de Trámites y Asamblea">
+                <button type="button" role="tab" aria-selected="${activeResTab === 'decisiones'}" onclick="ui.setResolutionsSubTab('decisiones')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('decisiones')}">🗳️ Decisiones${openPendingVoteCount > 0 ? ` (${openPendingVoteCount})` : ''}</button>
+                <button type="button" role="tab" aria-selected="${activeResTab === 'gestiones'}" onclick="ui.setResolutionsSubTab('gestiones')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('gestiones')}">📋 Gestiones${pendingGestionesCount > 0 ? ` (${pendingGestionesCount})` : ''}</button>
+                <button type="button" role="tab" aria-selected="${activeResTab === 'normas'}" onclick="ui.setResolutionsSubTab('normas')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('normas')}">🛡️ Normas${activeSanctionsCount > 0 ? ` (${activeSanctionsCount})` : ''}</button>
             </div>
 
             <!-- SUBPESTAÑA 1: DECISIONES -->
@@ -539,9 +593,20 @@ Object.assign(ui, {
 
                                 if(isCEO && total >= totalRoles) {
                                     actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-white transition-colors rounded-sm">Cerrar votación</button>`;
+                                    if (state.user?.role === 'AUXILIAR') actions += `<p class="text-[11px] text-slate-300 font-sans mt-1">Actuando en apoyo a CEO · en empate decide el CEO titular.</p>`;
                                 } else if (isCEO) {
                                     actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-mars-yellow hover:text-black transition-colors rounded-sm">Cerrar con los votos actuales</button>`;
+                                    if (state.user?.role === 'AUXILIAR') actions += `<p class="text-[11px] text-slate-300 font-sans mt-1">Actuando en apoyo a CEO · en empate decide el CEO titular.</p>`;
+                                } else if (myVote) {
+                                    actions += `<p class="text-[11px] text-amber-300 font-sans mt-2">⏳ ${total >= totalRoles ? 'Todos han votado · Turno del CEO para cerrar la votación.' : 'Esperando al resto de socios y al cierre del CEO.'}</p>`;
                                 }
+                                actions += `<details class="mt-2 bg-black/50 border border-slate-800 p-2 rounded text-xs">
+                                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o votación atascada?</summary>
+                                    <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                                        <p>• Si alguien falta hoy y bloquea la votación, avisa confidencialmente al profesorado.</p>
+                                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                                    </div>
+                                </details>`;
                             } else {
                                 actions = `<p class="text-xs font-bold mt-3 uppercase ${m.result === 'APROBADA' ? 'text-mars-green' : 'text-mars-magenta'}">RESULTADO: ${this.escapeHTML(m.result)}</p>`;
                             }
@@ -549,7 +614,7 @@ Object.assign(ui, {
                             return `
                             <div class="terminal-border bg-slate-900 p-4 border-l-4 ${m.status === 'ABIERTA' ? 'border-l-mars-yellow' : (m.result === 'APROBADA' ? 'border-l-mars-green' : 'border-l-mars-magenta')} w-full">
                                 ${ui.renderWorkflowTracker(['Propuesta', 'Votación', 'Cierre (Acta)'], m.status === 'ABIERTA' ? (total > 0 ? 1 : 0) : 3)}
-                                <div class="flex flex-wrap justify-between gap-2 mb-2 mt-3"><h4 class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(m.title)}</h4><span class="text-xs text-slate-300">${this.escapeHTML(m.date)}</span></div>
+                                <div class="flex flex-wrap justify-between items-center gap-2 mb-2 mt-3"><div class="flex items-center gap-2 flex-wrap"><h4 class="text-white font-bold uppercase text-xs sm:text-sm break-words">${this.escapeHTML(m.title)}</h4>${(m.status === 'ABIERTA' && !myVote) ? '<span class="px-2 py-0.5 text-[11px] font-bold bg-mars-yellow/20 border border-mars-yellow text-mars-yellow rounded">👉 Te toca votar</span>' : ''}</div><span class="text-xs text-slate-300">${this.escapeHTML(m.date)}</span></div>
                                 <div class="mb-3">
                                     ${(() => {
                                         const safeMotUrl = (m.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(m.driveUrl))
@@ -656,33 +721,33 @@ Object.assign(ui, {
                     else if (isAesaUnlocked) aesaTrackerIdx = 2;
                     else if (isPrelimPendingCeo || hasPrelimDone) aesaTrackerIdx = 1;
 
-                    let aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400">🔒 BLOQUEADA</span>';
-                    let aesaMsg = 'Requisitos: (1) Informe Técnico Preliminar entregado al Claustro y (2) primera compra aprobada por Finanzas y comprada por Operaciones.';
+                    let aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400">🔒 BLOQUEADA</span>';
+                    let aesaMsg = 'Requisitos: (1) Informe Técnico Preliminar entregado al profesorado y (2) primera compra aprobada por Finanzas y comprada por Operaciones.';
                     if (aesaSt === 'APROBADA') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
+                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
                         aesaMsg = 'Permiso de vuelo concedido por Coordinación Docente. El Banco de Vuelos está habilitado para I+D.';
                     } else if (aesaSt === 'PENDIENTE_DOCENTE') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN REVISIÓN</span>';
+                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN REVISIÓN</span>';
                         aesaMsg = `Solicitud tramitada por el CEO (${Number(aesaLic?.feePaid || initFee)} €v abonados). Coordinación Docente tiene la aprobación final.`;
                     } else if (aesaSt === 'DENEGADA') {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300">❌ DENEGADA · CORREGIR</span>';
+                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300">❌ DENEGADA · CORREGIR</span>';
                         aesaMsg = `Motivo: "${this.escapeHTML(aesaLic?.rejectReason || 'Revisar documentación y permisos Drive')}".`;
                     } else if (isAesaUnlocked) {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
-                        aesaMsg = `Requisitos completados. El CEO ya puede tramitar DOC_14 (${feeToPay} €v) para su aprobación final.`;
+                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
+                        aesaMsg = `Requisitos completados. El CEO (o su Auxiliar vinculado) ya puede tramitar el Permiso de Vuelo AESA (${feeToPay} €v) para su aprobación final.`;
                     } else if (hasPrelimDone && !hasPurchaseDone) {
                         if (hasApprovedPendingOps) {
-                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">📦 1ª COMPRA EN OPS</span>';
+                            aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">📦 1ª COMPRA EN OPS</span>';
                             aesaMsg = 'Informe Preliminar entregado y compra aprobada por Finanzas. Falta que Operaciones registre la recepción física en Taller.';
                         } else if (hasPendingFinOrder) {
-                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">💰 1ª COMPRA EN FINANZAS</span>';
+                            aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">💰 1ª COMPRA EN FINANZAS</span>';
                             aesaMsg = 'Informe Preliminar entregado y pedido enviado. Falta que Finanzas lo apruebe y Operaciones registre la recepción física.';
                         } else {
-                            aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">🛒 FALTA 1ª COMPRA</span>';
+                            aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">🛒 FALTA 1ª COMPRA</span>';
                             aesaMsg = 'Informe Preliminar entregado, pero falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones).';
                         }
                     } else if (isPrelimPendingCeo) {
-                        aesaBadge = '<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO CEO</span>';
+                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO CEO</span>';
                         aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para avanzar hacia el permiso AESA.';
                     }
 
@@ -711,13 +776,13 @@ Object.assign(ui, {
                             <h3 class="font-orbitron font-bold text-white text-sm sm:text-base uppercase tracking-wide">🚀 Permiso de Vuelo (AESA)</h3>
                             ${aesaBadge}
                         </div>
-                        ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', '1ª Compra + Visado', 'Solicitud DOC_14', 'Coordinación'], aesaTrackerIdx) : ''}
+                        ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', '1ª Compra + Visado', 'Permiso AESA', 'Coordinación'], aesaTrackerIdx) : ''}
                         ${aesaChecklistHtml}
                         <p class="text-xs text-slate-300 font-sans mt-2 mb-3 leading-relaxed">${aesaMsg}</p>
                         <div class="flex flex-wrap items-center gap-2">
                             ${(() => { const safeAesaUrl = (aesaLic?.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.driveUrl)) ? this.sanitizeDriveUrl(aesaLic.driveUrl) : ''; return safeAesaUrl ? `
                                 <a href="${safeAesaUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                    <span>📄 Ver DOC_14 en Drive ↗</span>
+                                    <span>📄 Ver Permiso AESA en Drive ↗</span>
                                 </a>
                             ` : ''; })()}
                             ${(() => { const safeAesaRejUrl = (aesaSt === 'DENEGADA' && aesaLic?.rejectReportUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(aesaLic.rejectReportUrl)) ? this.sanitizeDriveUrl(aesaLic.rejectReportUrl) : ''; return safeAesaRejUrl ? `
@@ -759,11 +824,17 @@ Object.assign(ui, {
                     const auxStateLabel = isAuxActiveCard
                         ? `✅ Activo · ${this.escapeHTML(auxDeptTxt)}`
                         : (isAuxPendCard ? `⏳ Solicitud pendiente (${this.escapeHTML(co.auxRoleRequest?.dept || 'Dpto.')})` : '○ Sin activar en la startup');
+                    const auxOwnNote = state.user?.role === 'AUXILIAR'
+                        ? (co.auxRoleDept
+                            ? `<p class="text-[11px] text-cyan-200 font-sans mt-1">Apoyas a <strong>${this.escapeHTML(auxDeptTxt)}</strong> y mantienes voto propio en la Asamblea.</p>`
+                            : `<p class="text-[11px] text-amber-300 font-sans mt-1">Pide al CEO que te asigne un departamento para ayudar en sus tareas.</p>`)
+                        : '';
                     return `
                     <div id="resolutions-aux-panel" class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-cyan flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div class="min-w-0">
-                            <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold block">🤝 6.º Socio Auxiliar</span>
+                            <span class="text-[11px] font-mono uppercase text-mars-cyan font-bold block">🤝 6.º Socio Auxiliar</span>
                             <p class="text-xs text-white font-bold mt-0.5">${auxStateLabel}</p>
+                            ${auxOwnNote}
                         </div>
                         ${state.user?.role === 'CEO' ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] w-full sm:w-auto px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">Gestionar Auxiliar</button>` : ''}
                     </div>`;
@@ -803,33 +874,33 @@ Object.assign(ui, {
         const isResubStat = Boolean(ncrPrev && (ncrPrev.hasDeniedBefore || ['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(ncrPrevSt) || legacyDeniedPrev));
         const feeStat = isResubStat ? 10 : 50;
         const lowBalStatBanner = curBalStat < feeStat
-            ? `<div class="p-2.5 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo libre insuficiente:</strong> Tienes <strong>${curBalStat.toFixed(2)} €v libres</strong>${committedStat > 0 ? ` (${rawBalStat.toFixed(2)} €v en caja − ${committedStat.toFixed(2)} €v comprometidos en pedidos B2C)` : ''} y la tasa mercantil es de <strong>${feeStat}.00 €v</strong>.</div>`
+            ? `<div class="p-2.5 bg-red-950/70 border border-red-500 text-red-200 text-xs font-sans rounded">⚠️ <strong>Saldo libre insuficiente:</strong> Tienes <strong>${curBalStat.toFixed(2)} €v libres</strong>${committedStat > 0 ? ` (${rawBalStat.toFixed(2)} €v en caja − ${committedStat.toFixed(2)} €v comprometidos en pedidos de tienda oficial)` : ''} y este trámite cuesta <strong>${feeStat}.00 €v</strong>.</div>`
             : '';
         const html = `
-            <div class="space-y-4 font-mono text-xs">
+            <div class="space-y-4 font-sans text-xs">
                 ${lowBalStatBanner}
-                <div class="p-3 bg-amber-950/40 border border-amber-500/50 text-slate-200 space-y-1">
-                    <p class="text-amber-400 font-bold uppercase">⚖️ Efecto Económico del Trámite:</p>
+                <div class="p-3 bg-amber-950/40 border border-amber-500/50 text-slate-200 space-y-1 rounded">
+                    <p class="text-amber-400 font-bold uppercase">⚖️ Coste del cambio de nombre:</p>
                     <p class="font-sans text-[11px] leading-relaxed">
-                        El cambio de nombre se formaliza con la plantilla oficial en Google Docs. La tasa actual es de <strong>${feeStat} €v</strong>: si retiras la solicitud mientras sigue pendiente se te devuelve íntegra en cuenta; si Coordinación la deniega no es reembolsable y volver a presentar costará <strong>10 €v</strong>.
+                        El cambio de nombre se solicita con la plantilla oficial en Google Docs. La tasa actual es de <strong>${feeStat} €v</strong>: si retiras la solicitud mientras sigue pendiente se te devuelve íntegra; si Coordinación la deniega no es reembolsable y volver a presentar costará <strong>10 €v</strong>.
                     </p>
                 </div>
                 <div>
-                    <label class="text-slate-400 uppercase font-bold block mb-1">Razón Social Actual</label>
+                    <label class="text-slate-400 uppercase font-bold block mb-1">Nombre actual de la empresa</label>
                     <input type="text" value="${this.escapeAttr(co.name)}" disabled class="w-full min-h-[44px] bg-black/60 border border-slate-700 p-2.5 text-white font-bold opacity-75">
                 </div>
                 <div>
-                    <label for="statutory-name-reason" class="text-mars-yellow uppercase font-bold block mb-1">Motivo Estratégico del Rebranding</label>
+                    <label for="statutory-name-reason" class="text-mars-yellow uppercase font-bold block mb-1">1. Motivo del cambio de nombre</label>
                     <select id="statutory-name-reason" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white uppercase outline-none focus:border-mars-yellow">
                         ${reasonsOptions}
                     </select>
                 </div>
                 <div class="space-y-1.5">
-                    <span class="text-mars-yellow uppercase font-bold block mb-1">Plantilla Oficial de Solicitud (DOC_1)</span>
+                    <span class="text-mars-yellow uppercase font-bold block mb-1">2. Haz tu copia y pega el enlace <span class="text-slate-400 font-normal normal-case">(no /copy)</span></span>
                     <div class="mb-2">
-                        ${this.renderDocTemplateBtn('DOC_1_DENOMINACION', '📄 Ver Plantilla Solicitud Denominación (DOC_1)')}
+                        ${this.renderDocTemplateBtn('DOC_1_DENOMINACION', '📄 Plantilla de cambio de nombre')}
                     </div>
-                    <label for="statutory-drive-url" class="text-mars-cyan uppercase font-bold block mb-1">Enlace a la Solicitud Formal en Google Drive o Docs</label>
+                    <label for="statutory-drive-url" class="text-mars-cyan uppercase font-bold block mb-1">Enlace a tu solicitud en Google Drive o Docs</label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('statutory-drive-url', 'statutory-perm-check') : { btn: '', checkbox: '' };
                         return `
@@ -837,42 +908,43 @@ Object.assign(ui, {
                             <input type="url" id="statutory-drive-url" placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
                             ${dt.btn || ''}
                         </div>
-                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                        <div class="mt-2">
+                            <span class="text-xs text-mars-cyan font-bold uppercase block mb-1">3. Comprueba permisos y envía</span>
+                            ${dt.checkbox || ''}
+                        </div>`;
                     })()}
                 </div>
-                <div class="p-2.5 bg-black/60 border border-slate-800 flex justify-between items-center text-xs">
-                    <span class="text-slate-300">Tasa Registro Mercantil${isResubStat ? ' (Subsanación)' : ''}:</span>
+                <div class="p-2.5 bg-black/60 border border-slate-800 flex justify-between items-center text-xs rounded">
+                    <span class="text-slate-300">Tasa del trámite${isResubStat ? ' (Subsanación)' : ''}:</span>
                     <span class="text-amber-400 font-bold font-orbitron">-${feeStat}.00 €v</span>
                 </div>
             </div>
         `;
-        const actions = `<button type="button" ${curBalStat < feeStat ? 'disabled' : ''} onclick="ui.executeStatutoryNameChange()" class="min-h-[44px] w-full sm:w-auto ${curBalStat < feeStat ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-amber-400 text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalStat < feeStat ? `🔒 Saldo insuficiente (< ${feeStat} €v)` : `[ Tramitar Modificación y Abonar ${feeStat} €v ]`}</button>`;
+        const actions = `<button type="button" id="btn-submit-statutory" ${curBalStat < feeStat ? 'disabled' : ''} onclick="ui.executeStatutoryNameChange()" class="min-h-[44px] w-full sm:w-auto ${curBalStat < feeStat ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-amber-400 text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalStat < feeStat ? `🔒 Saldo insuficiente (< ${feeStat} €v)` : `Solicitar cambio y abonar ${feeStat} €v`}</button>`;
         this.showModal("Cambiar nombre de la empresa", html, actions);
     },
 
-    async executeStatutoryNameChange() {
+    async executeStatutoryNameChange(skipConfirm = false) {
         if (!state.user || this.getEffectiveRole() !== 'CEO') return;
         const elReason = document.getElementById('statutory-name-reason');
         const elUrl = document.getElementById('statutory-drive-url');
         if (!elReason || !elUrl) return;
 
         const reason = this.cleanInput(elReason.value).trim();
-        if (!reason) return this.notify("Debes seleccionar el motivo de la modificación estatutaria.", "warning");
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('statutory-perm-check')) return;
+        if (!reason) return this.notify("Debes seleccionar el motivo del cambio de nombre.", "warning");
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la solicitud estatutaria (DOC_1)' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la solicitud de cambio de nombre' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('statutory-perm-check')) return;
         const driveUrl = urlCheck.url;
 
         const coId = state.user.coId;
         const co = state.data.companies[coId];
         if (!co) return;
         if (co.nameChangeRequest && co.nameChangeRequest.status === 'PENDIENTE') {
-            return this.notify("Ya hay una solicitud de cambio de denominación social pendiente de resolución.", "info");
+            return this.notify("Ya hay una solicitud de cambio de nombre pendiente de resolución.", "info");
         }
-        if (this.acquireActionLock && !this.acquireActionLock('stat-name-' + coId, 2000)) return;
-
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
             return this.notifyBankruptcyLock();
         }
@@ -883,9 +955,11 @@ Object.assign(ui, {
         const feeExec = isResubExec ? 10 : 50;
         const freeBalStat = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
         if (Number(co.balance || 0) < feeExec || freeBalStat < feeExec) {
-            return this.notify(`Saldo libre insuficiente (${freeBalStat.toFixed(2)} €v libres): se requieren ${feeExec} €v de tesorería para abonar la tasa mercantil de modificación estatutaria.`, "error");
+            return this.notify(`Saldo libre insuficiente (${freeBalStat.toFixed(2)} €v libres): se requieren ${feeExec} €v para abonar la tasa del cambio de nombre.`, "error");
         }
-
+        const doSendStatutory = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('stat-name-' + coId, 2000)) return;
+            return this._withModalSubmitBusy('btn-submit-statutory', async () => {
         const res = await state.executeAction('REQUEST_NAME_CHANGE', {
             coId,
             reason,
@@ -893,12 +967,24 @@ Object.assign(ui, {
         });
         if (res && res.ok) {
             this.closeModal();
-            this.notify(`✅ Solicitud tramitada con éxito. Tasa mercantil de ${feeExec} €v abonada y remitida al Registro Mercantil (Coordinación).`, "success");
+            this.notify(`✅ Solicitud tramitada con éxito. Tasa de ${feeExec} €v abonada y remitida a Coordinación.`, "success");
             this.updateHUD();
             this.render();
         } else {
-            this.notify(`❌ ${res?.error || 'No se pudo tramitar la modificación estatutaria.'}`, "error");
+            this.notify(`❌ ${res?.error || 'No se pudo tramitar el cambio de nombre.'}`, "error");
         }
+            });
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const afterFree = Math.max(0, freeBalStat - feeExec);
+            return this.confirmAction(
+                '🏛️ Confirmar cambio de nombre',
+                `Tasa: -${feeExec}.00 €v · Saldo libre restante: ${afterFree.toFixed(2)} €v.\nLa solicitud pasará a revisión de Coordinación.`,
+                doSendStatutory,
+                `Sí, Abonar ${feeExec} €v y Enviar`
+            );
+        }
+        return doSendStatutory();
     },
 
     modalRegisterMeetingMinute() {
@@ -924,34 +1010,34 @@ Object.assign(ui, {
         const sessionOptions = sessions.map(s => `<option value="${this.escapeHTML(s.label)}">${this.escapeHTML(s.label)}</option>`).join('');
 
         const html = `
-            <div class="space-y-4 font-mono text-xs">
-                <div class="p-3 bg-cyan-950/40 border border-cyan-500/40 text-slate-200 space-y-1">
-                    <p class="text-cyan-400 font-bold uppercase">📓 Diario de Reuniones de Dirección (DOC_16):</p>
+            <div class="space-y-4 font-sans text-xs">
+                <div class="p-3 bg-cyan-950/40 border border-cyan-500/40 text-slate-200 space-y-1 rounded">
+                    <p class="text-cyan-400 font-bold uppercase">📓 Diario de reuniones:</p>
                     <p class="font-sans text-[11px] leading-relaxed">
-                        Registra los acuerdos, órdenes del día y compromisos alcanzados en el Comité de Dirección o reuniones interdepartamentales mediante la plantilla oficial.
+                        Registra los acuerdos y compromisos de vuestras reuniones usando la plantilla oficial.
                     </p>
                 </div>
                 <div class="mb-2">
-                    ${this.renderDocTemplateBtn('DOC_16_ACTA_COMITE', '📄 Ver Plantilla Acta de Comité (DOC_16)')}
+                    ${this.renderDocTemplateBtn('DOC_16_ACTA_COMITE', '📄 Plantilla de acta de reunión')}
                 </div>
                 <div>
-                    <label for="meeting-minute-session" class="text-mars-yellow uppercase font-bold block mb-1">Sesión Tipificada del Comité</label>
+                    <label for="meeting-minute-session" class="text-mars-yellow uppercase font-bold block mb-1">1. Sesión de la reunión</label>
                     <select id="meeting-minute-session" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white uppercase outline-none focus:border-mars-yellow">
                         ${sessionOptions}
                     </select>
                 </div>
                 <div>
-                    <label for="meeting-minute-topic" class="text-mars-yellow uppercase font-bold block mb-1">Eje Temático Principal</label>
+                    <label for="meeting-minute-topic" class="text-mars-yellow uppercase font-bold block mb-1">Tema principal</label>
                     <select id="meeting-minute-topic" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white uppercase outline-none focus:border-mars-yellow">
                         <option value="ESTRATEGIA_HITOS">Estrategia Global y Reparto de Hitos</option>
                         <option value="DISENO_ID">Diseño Aeroespacial, Propelentes y Taller</option>
-                        <option value="PRESUPUESTO_B2B">Presupuesto, Compras y Mercado B2B</option>
+                        <option value="PRESUPUESTO_B2B">Presupuesto, Compras y 2.ª mano</option>
                         <option value="COMUNICACION_MKT">Identidad de Marca, Eslogan y Campañas</option>
                         <option value="PREPARACION_PITCH">Ensayos de Vuelo y Preparación del Pitch</option>
                     </select>
                 </div>
                 <div>
-                    <label for="meeting-minute-drive-url" class="text-mars-cyan uppercase font-bold block mb-1">Enlace al Acta Oficial en Google Drive o Docs</label>
+                    <label for="meeting-minute-drive-url" class="text-mars-cyan uppercase font-bold block mb-1">2. Enlace al acta en Google Drive o Docs <span class="text-slate-400 font-normal normal-case">(no /copy)</span></label>
                     ${(() => {
                         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('meeting-minute-drive-url', 'meeting-minute-perm-check') : { btn: '', checkbox: '' };
                         return `
@@ -959,13 +1045,16 @@ Object.assign(ui, {
                             <input type="url" id="meeting-minute-drive-url" placeholder="https://docs.google.com/document/d/... o https://drive.google.com/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan p-2.5 text-base sm:text-xs text-white outline-none focus:border-white font-mono" required>
                             ${dt.btn || ''}
                         </div>
-                        <div class="mt-2">${dt.checkbox || ''}</div>`;
+                        <div class="mt-2">
+                            <span class="text-xs text-mars-cyan font-bold uppercase block mb-1">3. Comprueba permisos y guarda</span>
+                            ${dt.checkbox || ''}
+                        </div>`;
                     })()}
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.submitMeetingMinute()" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">[ 📓 Registrar Acta Oficial ]</button>`;
-        this.showModal("Registrar Acta de Comité de Dirección (DOC_16)", html, actions);
+        const actions = `<button type="button" id="btn-submit-minute" onclick="ui.submitMeetingMinute()" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📓 Guardar acta</button>`;
+        this.showModal("Registrar acta de reunión", html, actions);
     },
 
     async submitMeetingMinute() {
@@ -975,7 +1064,7 @@ Object.assign(ui, {
         if (!co) return;
         const effRole = this.getEffectiveRole(co);
         if (effRole !== 'CEO') {
-            return this.notify("Acceso restringido: solo la Dirección General (CEO) puede registrar actas de comité.", "error");
+            return this.notify("Acceso restringido: solo la Dirección General (CEO) o su Auxiliar vinculado puede registrar actas.", "error");
         }
         const elSession = document.getElementById('meeting-minute-session');
         const elTopic = document.getElementById('meeting-minute-topic');
@@ -984,14 +1073,15 @@ Object.assign(ui, {
 
         const session = this.cleanInput(elSession.value).trim();
         const topic = this.cleanInput(elTopic.value).trim();
-        if (!session) return this.notify("Debes seleccionar la sesión del comité.", "warning");
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('meeting-minute-perm-check')) return;
+        if (!session) return this.notify("Debes seleccionar la sesión de la reunión.", "warning");
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el Acta Oficial (DOC_16)' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el acta de reunión' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('meeting-minute-perm-check')) return;
         const driveUrl = urlCheck.url;
         if (this.acquireActionLock && !this.acquireActionLock('submit-minute-' + coId, 1500)) return;
+        return this._withModalSubmitBusy('btn-submit-minute', async () => {
 
         const authorLabel = (state.user.role !== effRole) ? `${state.user.role} (${effRole})` : effRole;
         co.meetingMinutes = co.meetingMinutes || [];
@@ -1020,8 +1110,9 @@ Object.assign(ui, {
         ui.pushNotification(coId, 'ALL', `📓 Nueva Acta de Comité de Dirección registrada por ${authorLabel}: "${session}".`, 'info', { view: 'resolutions' });
         state.save(coId);
         this.closeModal();
-        this.notify("✅ Acta de Comité de Dirección registrada en el Diario Oficial.", "success");
+        this.notify("✅ Acta de reunión registrada en el diario.", "success");
         this.render();
+        });
     },
 
     promptRequestNameChange() {
@@ -1086,30 +1177,38 @@ Object.assign(ui, {
             { id: "ROTURA_COMUNICACION", label: "Falta absoluta de comunicación y coordinación en el equipo" }
         ];
         const reasonsOpts = reasons.map(r => `<option value="${this.escapeHTML(r.label)}">${this.escapeHTML(r.label)}</option>`).join('');
-        const templateBtn = ui.renderDocTemplateBtn ? ui.renderDocTemplateBtn('DOC_2_INACTIVIDAD_HR', '📄 Modelo Oficial Expediente HR') : '';
+        const templateBtn = ui.renderDocTemplateBtn ? ui.renderDocTemplateBtn('DOC_2_INACTIVIDAD_HR', '📄 Plantilla de informe (opcional)') : '';
 
         const coHr = state.data?.companies?.[state.user?.coId];
         const hasAuxActive = Boolean(coHr && (coHr.auxRoleDept || coHr.roles?.AUXILIAR || coHr.auxRoleRequest?.status === 'APROBADO'));
+        const myRoleUpper = String(state.user?.role || '').toUpperCase();
+        const deptOptions = [
+            { value: 'CEO', label: 'Dirección General (CEO)' },
+            { value: 'TECNICO', label: 'Dpto. Técnico (I+D)' },
+            { value: 'FINANZAS', label: 'Dpto. Financiero' },
+            { value: 'MARKETING', label: 'Dpto. Marketing' },
+            { value: 'OPERACIONES_IA', label: 'Dpto. Operaciones e IA' },
+            ...(hasAuxActive ? [{ value: 'AUXILIAR', label: 'Socio Auxiliar' }] : [])
+        ].filter(opt => opt.value !== myRoleUpper);
+        const auxHrNote = (myRoleUpper === 'AUXILIAR' && coHr?.auxRoleDept)
+            ? `<p class="text-[11px] text-cyan-200 bg-cyan-950/40 border border-cyan-500/40 p-2 rounded font-sans mb-3">🤝 Aunque apoyes a <strong>${this.escapeHTML(this.getDeptDisplayName ? this.getDeptDisplayName(coHr.auxRoleDept) : coHr.auxRoleDept)}</strong>, puedes reportar de forma confidencial a tu titular si no responde.</p>`
+            : '';
         const html = `
-            <p class="text-xs text-slate-300 mb-3 leading-relaxed">Canal <strong>100% confidencial</strong> hacia el Claustro Docente (el profesorado sabe qué puesto envía el aviso, pero <strong>el CEO y tus socios nunca lo verán</strong>).</p>
+            <p class="text-xs text-slate-300 mb-3 leading-relaxed font-sans">Canal <strong>100% confidencial</strong> hacia el profesorado (el profesorado sabe qué puesto envía el aviso, pero <strong>el CEO y tus socios nunca lo verán</strong>).</p>
+            ${auxHrNote}
             <div class="mb-4">
                 ${templateBtn}
             </div>
-            <label for="inactivity-dept" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">Departamento a Reportar</label>
+            <label for="inactivity-dept" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">1. Departamento a reportar</label>
             <select id="inactivity-dept" class="w-full min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-cyan">
-                <option value="">-- Selecciona el Departamento a Reportar --</option>
-                <option value="CEO">Dirección General (CEO)</option>
-                <option value="TECNICO">Dpto. Técnico (I+D)</option>
-                <option value="FINANZAS">Dpto. Financiero</option>
-                <option value="MARKETING">Dpto. Marketing</option>
-                <option value="OPERACIONES_IA">Dpto. Operaciones e IA</option>
-                ${hasAuxActive ? '<option value="AUXILIAR">Socio Auxiliar</option>' : ''}
+                <option value="">-- Selecciona el departamento --</option>
+                ${deptOptions.map(o => `<option value="${this.escapeAttr(o.value)}">${this.escapeHTML(o.label)}</option>`).join('')}
             </select>
-            <label for="inactivity-reason" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">Causa Tipificada de Inactividad</label>
+            <label for="inactivity-reason" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">2. Motivo</label>
             <select id="inactivity-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-cyan">
                 ${reasonsOpts}
             </select>
-            <label for="inactivity-drive-url" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">Enlace a Expediente HR Oficial (Google Drive / Docs) <span class="text-slate-400 font-normal normal-case">(Opcional)</span></label>
+            <label for="inactivity-drive-url" class="text-xs text-mars-magenta uppercase font-bold block mb-1.5">3. Enlace en Google Drive <span class="text-slate-400 font-normal normal-case">(opcional, no /copy)</span></label>
             ${(() => {
                 const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('inactivity-drive-url', 'inactivity-perm-check') : { btn: '', checkbox: '' };
                 return `
@@ -1119,13 +1218,13 @@ Object.assign(ui, {
                 </div>
                 <div class="mb-2">${dt.checkbox || ''}</div>`;
             })()}
-            <p class="text-[10px] text-slate-400 mb-2">Seleccionar el departamento y el motivo tipificado es suficiente. Si quieres adjuntar evidencias en Drive (acceso «Fomento centros de enseñanza (Lector)»), pega el enlace arriba (opcional).</p>
+            <p class="text-[11px] text-slate-400 mb-2 font-sans">Elegir el departamento y el motivo es suficiente. Si quieres adjuntar pruebas en Drive (acceso «Fomento centros de enseñanza (Lector)»), pega el enlace arriba.</p>
         `;
-        const actions = `<button type="button" onclick="ui.submitInactivityReport()" class="min-h-[44px] w-full sm:w-auto bg-mars-magenta text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Enviar Reporte Confidencial al Claustro</button>`;
+        const actions = `<button type="button" id="btn-submit-hr" onclick="ui.submitInactivityReport()" class="min-h-[44px] w-full sm:w-auto bg-mars-magenta text-white px-5 py-2.5 text-xs font-bold uppercase hover:bg-white hover:text-mars-magenta transition-colors">Enviar aviso confidencial</button>`;
         this.showModal("Avisar al profesorado (Confidencial)", html, actions);
     },
 
-    async submitInactivityReport() {
+    async submitInactivityReport(skipConfirm = false) {
         if (!state.user) return;
         const elDept = document.getElementById('inactivity-dept');
         const elReason = document.getElementById('inactivity-reason');
@@ -1141,14 +1240,16 @@ Object.assign(ui, {
         const rawUrl = this.cleanInput(elUrl.value);
         let driveUrl = '';
         if (rawUrl !== '') {
-            if (this.requireDrivePermCheck && !this.requireDrivePermCheck('inactivity-perm-check')) return;
             const urlCheck = this.validateStudentDriveUrl
-                ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: false, label: 'el expediente HR (DOC_2)' })
+                ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: false, label: 'el informe confidencial' })
                 : { valid: true, url: rawUrl };
             if (!urlCheck.valid) return;
+            if (this.requireDrivePermCheck && !this.requireDrivePermCheck('inactivity-perm-check')) return;
             driveUrl = urlCheck.url;
         }
-        if (this.acquireActionLock && !this.acquireActionLock('submit-hr-' + state.user.coId, 1500)) return;
+        const doSendHr = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('submit-hr-' + state.user.coId, 1500)) return;
+            return this._withModalSubmitBusy('btn-submit-hr', async () => {
         
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
@@ -1161,11 +1262,23 @@ Object.assign(ui, {
         });
         if (res && res.ok) {
             this.closeModal();
-            this.notify("✅ Reporte confidencial enviado exclusivamente al Claustro Docente.", "success");
+            this.notify("✅ Aviso confidencial enviado exclusivamente al profesorado.", "success");
             this.render();
         } else {
-            this.notify(`❌ ${res?.error || 'No se pudo enviar el reporte confidencial HR.'}`, "error");
+            this.notify(`❌ ${res?.error || 'No se pudo enviar el aviso confidencial.'}`, "error");
         }
+            });
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const deptLbl = this.getDeptDisplayName ? this.getDeptDisplayName(dept) : dept;
+            return this.confirmAction(
+                '🔒 Confirmar aviso confidencial',
+                `Departamento: ${deptLbl} · Motivo: ${reason}.\nEs 100 % confidencial: solo lo verá el profesorado.`,
+                doSendHr,
+                'Sí, Enviar al Profesorado'
+            );
+        }
+        return doSendHr();
     },
 
     modalProposeGovernanceMotion() {
@@ -1190,11 +1303,11 @@ Object.assign(ui, {
             <div class="mb-4">
                 ${templateBtn}
             </div>
-            <label for="motion-type" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Tipo de Moción Tipificada</label>
+            <label for="motion-type" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">1. Tipo de votación</label>
             <select id="motion-type" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white mb-3 outline-none focus:border-mars-yellow">
                 ${optionsHtml}
             </select>
-            <label for="motion-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">Enlace al Documento de la Propuesta (Google Docs)</label>
+            <label for="motion-drive-url" class="text-xs text-mars-yellow uppercase font-bold block mb-1.5">2. Enlace al documento en Google Docs <span class="text-slate-400 font-normal normal-case">(no /copy)</span></label>
             ${(() => {
                 const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('motion-drive-url', 'motion-perm-check') : { btn: '', checkbox: '' };
                 return `
@@ -1202,15 +1315,18 @@ Object.assign(ui, {
                     <input type="url" id="motion-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-yellow font-mono" required>
                     ${dt.btn || ''}
                 </div>
-                <div class="mb-2">${dt.checkbox || ''}</div>`;
+                <div class="mb-2">
+                    <span class="text-xs text-mars-yellow font-bold uppercase block mb-1">3. Comprueba permisos y publica</span>
+                    ${dt.checkbox || ''}
+                </div>`;
             })()}
-            <p class="text-[10px] text-slate-400 mb-2">La memoria y argumentario de la moción se desarrolla en tu copia del Google Doc con acceso «Fomento centros de enseñanza (Lector)».</p>
+            <p class="text-[11px] text-slate-400 mb-2 font-sans">Explica tu propuesta en tu copia del Google Doc con acceso «Fomento centros de enseñanza (Lector)».</p>
         `;
-        const actions = `<button type="button" onclick="ui.submitMotion()" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2.5 text-xs font-bold uppercase hover:bg-white transition-colors">Registrar Moción</button>`;
-        this.showModal("Proponer Moción de Gobernanza", html, actions);
+        const actions = `<button type="button" id="btn-submit-motion" onclick="ui.submitMotion()" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2.5 text-xs font-bold uppercase hover:bg-white transition-colors">Publicar votación</button>`;
+        this.showModal("Proponer votación en Asamblea", html, actions);
     },
 
-    async submitMotion() {
+    async submitMotion(skipConfirm = false) {
         if (!state.user) return;
         const elType = document.getElementById('motion-type');
         const elUrl = document.getElementById('motion-drive-url');
@@ -1221,13 +1337,15 @@ Object.assign(ui, {
         const motionObj = motionList.find(m => m.id === motionTypeId);
         const title = motionObj ? motionObj.label : motionTypeId;
         if(!title) return this.notify("Selecciona un tipo de moción.", "warning");
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('motion-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la moción (DOC_6)' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'el acta de moción' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('motion-perm-check')) return;
         const driveUrl = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('submit-motion-' + state.user.coId, 1500)) return;
+        const doSendMotion = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('submit-motion-' + state.user.coId, 1500)) return;
+            return this._withModalSubmitBusy('btn-submit-motion', async () => {
         
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
@@ -1262,8 +1380,19 @@ Object.assign(ui, {
         ui.pushNotification(state.user.coId, 'ALL', `🗳️ Nueva moción en Asamblea propuesta por ${authorLabel}: "${title}". Entra con tu PIN para votar.`, 'info', { view: 'resolutions' });
         state.save();
         this.closeModal(); 
-        this.notify("Moción registrada en la Asamblea.", "success");
+        this.notify("Votación publicada en la Asamblea.", "success");
         this.render();
+            });
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🗳️ Confirmar nueva votación',
+                `Tema: ${title}.\nSerá visible para toda la empresa para que vote cada socio.`,
+                doSendMotion,
+                'Sí, Publicar Votación'
+            );
+        }
+        return doSendMotion();
     },
 
     async voteMotion(id, vote, skipConfirm = false) {
@@ -1585,6 +1714,14 @@ Object.assign(ui, {
                             <div class="text-[11px] text-mars-magenta font-mono">Motivo devolución CEO: "${this.escapeHTML(actFeedback || 'Revisión requerida por CEO')}"</div>
                             ${(() => { const safeActRetUrl = this.sanitizeDriveUrl(act.returnDriveUrl); return safeActRetUrl ? `<div class="mt-1"><a href="${safeActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold mt-1"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''; })()}
                         ` : ''}
+                        ${(actStatus === 'PENDIENTE_CEO' && !isCEO) ? `
+                        <details class="mt-2 bg-black/50 border border-slate-800 p-2 rounded text-xs">
+                            <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿El CEO no ha revisado esta acción?</summary>
+                            <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
+                                <p>• Mientras el CEO revisa la acción, puedes preparar la siguiente en Google Docs o consultar <strong>Órbita.</strong></p>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                            </div>
+                        </details>` : ''}
                     </div>
                     <div class="flex items-center gap-2 flex-wrap shrink-0">
                         ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(actUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 text-xs font-bold uppercase hover:bg-cyan-900/50 rounded-sm">Abrir en Drive ↗</a>` : ''}
@@ -1629,10 +1766,10 @@ Object.assign(ui, {
                     <p class="text-red-200 font-sans"><strong class="text-mars-magenta uppercase">Motivo de Finanzas:</strong> "${this.escapeHTML(c.rejectReason || 'Ajustar presupuesto o tipo de pack antes de volver a solicitar.')}"</p>
                     ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
                         (this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">[ 🔒 Bloqueado: Números Rojos (≤ 0 €v) ]</button>`
+                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
                             : (hasPendingMktPack
                                 ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-amber-500/40 text-amber-200 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">⏳ Esperando a Finanzas</button>`
-                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Volver a Solicitar Pack ]</button>`)
+                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">🔄 Volver a solicitar pack</button>`)
                     ) : ''}
                 </div>` : ''}
                 ${status === 'ACTIVO' ? `
@@ -1640,9 +1777,9 @@ Object.assign(ui, {
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-bold uppercase text-mars-yellow">Acciones Consumidas: ${usedActions} / ${totalActions}</span>
-                            ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
+                            ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.newsSectionTab='marsket'; ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
                         </div>
-                        ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-mono uppercase">Solo Dpto. Marketing (${remaining} disp.)</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
+                        ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-sans">Solo Dpto. Marketing (o su Auxiliar vinculado) · ${remaining} disp.</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
                     </div>
                     <div class="space-y-2 mt-2">
                         ${executedListHtml || '<p class="text-xs text-slate-400 italic">Aún no has registrado acciones dentro de este paquete.</p>'}
@@ -1659,7 +1796,7 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider mb-3 border-b border-mars-border pb-1.5">Mis Paquetes y Acciones Ejecutadas</h3>
                     <div>
                         ${!hasActiveOrPendingCamp ? `
-                        <div class="bg-mars-yellow/10 border-l-4 border-l-mars-yellow border border-mars-yellow/30 p-3.5 mb-3 text-xs font-mono">
+                        <div class="bg-mars-yellow/10 border-l-4 border-l-mars-yellow border border-mars-yellow/30 p-3.5 mb-3 text-xs font-sans">
                             <div class="flex items-center gap-2 mb-1">
                                 <span class="text-mars-yellow font-bold uppercase">⚡ Circuito Oficial de Acciones Publicitarias:</span>
                             </div>
@@ -1692,6 +1829,7 @@ Object.assign(ui, {
 
         wrapper.className = 'w-full';
         wrapper.innerHTML = `
+            ${(state.user.role === 'AUXILIAR' && !this.isMarketingHubRole?.(co) && typeof this.renderAuxParityPill === 'function') ? this.renderAuxParityPill(co) : ''}
             <div id="mkt-campaigns-section" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                     <div>
@@ -1795,8 +1933,8 @@ Object.assign(ui, {
                         })()}
                     </div>
                     <div class="flex flex-wrap gap-2 pt-1">
-                        <button type="button" onclick="ui.endorseBrandProposal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">[ ✅ 2. Avalar y Elevar a Coordinación ]</button>
-                        <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-slate-800 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all">[ ↩️ Devolver a Marketing ]</button>
+                        <button type="button" onclick="ui.endorseBrandProposal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">✅ Avalar y elevar a Coordinación</button>
+                        <button type="button" onclick="ui.returnBrandProposalToMkt('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-slate-800 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all">↩️ Devolver a Marketing</button>
                     </div>
                 </div>`;
             } else {
@@ -1822,7 +1960,7 @@ Object.assign(ui, {
             <div class="bg-mars-cyan/15 border border-mars-cyan/60 p-3.5 mb-4 rounded space-y-2 text-xs">
                 ${brandTrackerHtml}
                 <span class="text-mars-cyan font-bold uppercase block">⏳ Paso 3: En revisión por Coordinación Docente</span>
-                <p class="text-slate-200 font-sans">Avalado por el CEO y enviado a Coordinación para su validación final e inscripción en el HUD.</p>
+                <p class="text-slate-200 font-sans">Avalado por el CEO y enviado a Coordinación para su validación final y publicación en tu perfil.</p>
             </div>`;
         } else if (estadoActual === 'DEVUELTO_CEO') {
             const isWithdrawnByMkt = Boolean(co.brandApproval?.withdrawnByMkt);
@@ -1919,6 +2057,7 @@ Object.assign(ui, {
 
         wrapper.innerHTML = `
         <div class="space-y-6">
+            ${(state.user.role === 'AUXILIAR' && !this.isMarketingHubRole?.(co) && typeof this.renderAuxParityPill === 'function') ? this.renderAuxParityPill(co) : ''}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div class="lg:col-span-7 space-y-6 w-full overflow-x-clip">
                 <!-- Bloque Oficial Registro Mercantil // Aprobación Eslogan y Logo -->
@@ -1951,14 +2090,25 @@ Object.assign(ui, {
                                     ${co.slogan ? `<p class="text-white font-orbitron font-bold italic text-sm break-words">"${this.escapeHTML(co.slogan)}"</p>` : `<p class="text-slate-300 font-mono text-[11px]">Pendiente de eslogan oficial</p>`}
                                 </div>
                             </div>
-                            <button type="button" onclick="ui.navigate('news')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">📰 Ver en Órbita. ➔</button>
+                            <button type="button" onclick="ui.newsSectionTab='quien'; ui.navigate('news')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">📰 Ver en Órbita. ➔</button>
                         </div>`;
                     })()}
 
+                    ${(hasAnyBrandSubmission || co.slogan || co.logo) ? `
+                    <details class="bg-cyan-950/25 border border-cyan-500/30 mb-4 rounded text-xs">
+                        <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer text-cyan-200 font-sans font-semibold select-none">
+                            <span>ℹ️ Cómo entregar 1A/1B Marca o actualizar Eslogan y Logo</span>
+                            <span class="text-mars-cyan shrink-0">▾</span>
+                        </summary>
+                        <div class="px-3 pb-3 pt-1 border-t border-cyan-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span class="text-cyan-200 font-sans">Al entregar <strong>1A / 1B. Marca</strong> en <strong>Entregables</strong> queda listo para la Carta Oficial. Usa el formulario de abajo para cambiar tu Eslogan o Logo en cualquier fase.</span>
+                            <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
+                        </div>
+                    </details>` : `
                     <div class="bg-cyan-950/25 border border-cyan-500/30 p-2.5 mb-4 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                         <span class="text-cyan-200 font-sans">ℹ️ Al entregar <strong>1A / 1B. Marca</strong> en <strong>Entregables</strong> (con vuestro Eslogan y Logo dentro del Google Doc) queda listo para la Carta Oficial. Usa el formulario de abajo para proponer o cambiar vuestro Eslogan o Logo en cualquier fase.</span>
                         <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
-                    </div>
+                    </div>`}
 
                     <!-- Formulario de Propuesta (Marketing) -->
                     <div class="bg-slate-950 p-4 border border-slate-800 space-y-3">
@@ -1978,7 +2128,7 @@ Object.assign(ui, {
                             if (!isMktBrand) {
                                 return `
                                 <div class="bg-black/60 border border-slate-800 p-3 rounded text-xs text-slate-300 font-sans">
-                                    Solo el <strong>Departamento de Marketing</strong> puede presentar propuestas de Eslogan y Logo al CEO.
+                                    Solo el <strong>Departamento de Marketing</strong> (o su Auxiliar vinculado) puede presentar propuestas de Eslogan y Logo al CEO.
                                 </div>`;
                             }
                             const activeBrandType = ['SLOGAN', 'LOGO', 'AMBOS'].includes(String(this.brandChangeType || '').toUpperCase())
@@ -2005,15 +2155,20 @@ Object.assign(ui, {
                                 ${(() => {
                                     const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('brand-slogan-drive-url', 'brand-slogan-perm-check') : { btn: '', checkbox: '' };
                                     const brandDraftVal = (this._brandDraftCoId === co.id && typeof this._brandDraftUrl === 'string') ? this._brandDraftUrl : (co.brandApproval?.driveUrl || '');
+                                    const brandDraftPerm = Boolean(this._brandDraftCoId === co.id && this._brandDraftPermChecked);
                                     return `
                                     <div class="flex flex-col sm:flex-row gap-2">
                                         <input type="url" id="brand-slogan-drive-url" value="${this.escapeHTML(brandDraftVal)}" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-yellow/60 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-yellow" required>
                                         ${dt.btn || ''}
                                     </div>
-                                    <div class="mt-2">${dt.checkbox || ''}</div>`;
+                                    <label class="mars-checkbox-label flex items-start gap-2.5 cursor-pointer p-2.5 bg-black/50 border border-slate-800 rounded min-h-[44px] mt-2">
+                                        <input type="checkbox" id="brand-slogan-perm-check" ${brandDraftPerm ? 'checked' : ''} class="mars-touch-input">
+                                        <span class="mars-checkbox-visual mt-0.5"></span>
+                                        <span class="text-xs text-slate-200 font-sans">Confirmo que en Google Drive he marcado <strong>«Fomento centros de enseñanza (Lector)»</strong> para que el equipo y el profesor puedan abrirlo.</span>
+                                    </label>`;
                                 })()}
                             </div>
-                            <button type="button" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📤 Enviar propuesta al CEO</button>
+                            <button type="button" id="btn-submit-brand" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📤 Enviar propuesta al CEO</button>
                             <div id="company-logo-live-warning" class="hidden"></div>
                             <div id="company-logo-live-preview" class="hidden"></div>`;
                         })()}
@@ -2119,6 +2274,15 @@ Object.assign(ui, {
             aEl.textContent = aft.toFixed(2) + ' €v';
             aEl.className = 'font-mono font-bold whitespace-nowrap ' + (aft <= 0 ? 'text-red-300' : 'text-mars-green');
             if (wEl) wEl.classList.toggle('hidden', aft > 0);
+            const submitPackBtn = document.getElementById('btn-submit-mkt-pack');
+            if (submitPackBtn) {
+                const cannotAfford = fb < Number(pkg.price || 0);
+                submitPackBtn.disabled = cannotAfford;
+                submitPackBtn.textContent = cannotAfford ? `🔒 Saldo libre insuficiente (< ${Number(pkg.price || 0).toFixed(0)} €v)` : 'Enviar Solicitud a Finanzas';
+                submitPackBtn.className = cannotAfford
+                    ? 'min-h-[44px] bg-slate-800 text-slate-400 cursor-not-allowed px-5 py-2.5 text-xs font-black uppercase w-full sm:w-auto'
+                    : 'min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all w-full sm:w-auto';
+            }
         }
 
         const elReason = document.getElementById('campaign-reason');
@@ -2222,15 +2386,16 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmRequestMktPackage()" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all w-full sm:w-auto">Enviar Solicitud a Finanzas</button>`;
+        const cannotAffordInit = selectedPkg ? (freeBalMkt < Number(selectedPkg.price || 0)) : false;
+        const actions = `<button type="button" id="btn-submit-mkt-pack" ${cannotAffordInit ? 'disabled' : ''} onclick="ui.confirmRequestMktPackage()" class="min-h-[44px] ${cannotAffordInit ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-mars-yellow text-black hover:bg-white transition-all'} px-5 py-2.5 text-xs font-black uppercase w-full sm:w-auto">${cannotAffordInit ? `🔒 Saldo libre insuficiente (< ${Number(selectedPkg.price || 0).toFixed(0)} €v)` : 'Enviar Solicitud a Finanzas'}</button>`;
         this.showModal("Contratar Paquete Publicitario", html, actions);
     },
 
-    async confirmRequestMktPackage(pkgId = null) {
+    async confirmRequestMktPackage(pkgId = null, skipConfirm = false) {
         if (!state.user) return;
         const isCoord = Boolean(state.user.isCoordinator || String(state.user.role || '').startsWith('COORD'));
         if (this.getEffectiveRole() !== 'MARKETING' && !isCoord) {
-            return this.notify("Solo el Departamento de Marketing puede solicitar paquetes publicitarios.", "warning");
+            return this.notify("Solo el Departamento de Marketing (o su Auxiliar vinculado) puede solicitar paquetes publicitarios.", "warning");
         }
         const coCheck = state.data.companies?.[state.user.coId];
         if (coCheck && this.isCompanyBankrupt && this.isCompanyBankrupt(coCheck)) {
@@ -2282,7 +2447,9 @@ Object.assign(ui, {
         if (freeBalMkt < Number(budget)) {
             return this.notify(`Saldo libre insuficiente (${freeBalMkt.toFixed(2)} €v libres contando pedidos comprometidos en taller): el pack cuesta ${Number(budget).toFixed(2)} €v. Elige un pack más económico o espera a ingresar fondos.`, "error");
         }
-        if (this.acquireActionLock && !this.acquireActionLock('mkt-pack-' + finalPkgId, 1500)) return;
+        const doSendMktPack = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('mkt-pack-' + finalPkgId, 1500)) return;
+            return this._withModalSubmitBusy('btn-submit-mkt-pack', async () => {
 
         const nowMktTs = Date.now();
         const newCamp = {
@@ -2323,6 +2490,18 @@ Object.assign(ui, {
         this.closeModal();
         this.notify(`✅ Solicitud del ${pkg.name} enviada a Finanzas para su aprobación.`, "success");
         this.render();
+            });
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const afterFree = Math.max(0, freeBalMkt - Number(budget));
+            return this.confirmAction(
+                '📢 Confirmar solicitud de paquete',
+                `Paquete: ${pkg.name} · Coste: ${Number(budget).toFixed(2)} €v · Saldo libre estimado tras aprobación: ${afterFree.toFixed(2)} €v.\nPasará a Finanzas para aprobación (no se cobra aún).`,
+                doSendMktPack,
+                'Sí, Enviar a Finanzas'
+            );
+        }
+        return doSendMktPack();
     },
 
     modalAddMktAction(campId) {
@@ -2423,28 +2602,27 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" onclick="ui.confirmConsumeMktAction('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Entregar Acción al CEO</button>`;
+        const actions = `<button type="button" id="btn-submit-mkt-act" onclick="ui.confirmConsumeMktAction('${this.escapeJsArg(camp.id)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">Entregar Acción al CEO</button>`;
         this.showModal("Ejecutar Acción Publicitaria", html, actions);
     },
 
-    async confirmConsumeMktAction(campId) {
+    async confirmConsumeMktAction(campId, skipConfirm = false) {
         if (!state.user) return;
         if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
-            return this.notify("Solo el Departamento de Marketing puede entregar acciones publicitarias.", "warning");
+            return this.notify("Solo el Departamento de Marketing (o su Auxiliar vinculado) puede entregar acciones publicitarias.", "warning");
         }
         const elType = document.getElementById('mkt-action-type');
         const elUrl = document.getElementById('mkt-drive-url');
         if (!elType || !elUrl) return;
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('mkt-action-perm-check')) return;
 
         const actionType = this.cleanInput(elType.value);
         if (!actionType) return this.notify("Debes seleccionar la acción estandarizada.", "warning");
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la Acción Publicitaria (DOC_12)' })
+            ? this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la acción publicitaria' })
             : { valid: Boolean(this.cleanInput(elUrl.value)), url: this.cleanInput(elUrl.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('mkt-action-perm-check')) return;
         const url = urlCheck.url;
-        if (this.acquireActionLock && !this.acquireActionLock('mkt-act-' + campId, 1500)) return;
 
         const co = state.data.companies[state.user.coId];
         if (!co || !co.marketingCampaigns) return;
@@ -2455,6 +2633,9 @@ Object.assign(ui, {
         const currentUsed = (camp.executedActions || []).length;
         const totalAllowed = camp.totalActions || 3;
         if (currentUsed >= totalAllowed) return this.notify("Ya has agotado el cupo de acciones de este paquete.", "warning");
+        const doSendMktAct = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('mkt-act-' + campId, 1500)) return;
+            return this._withModalSubmitBusy('btn-submit-mkt-act', async () => {
 
         const nowActTs = Date.now();
         const newAction = {
@@ -2502,6 +2683,18 @@ Object.assign(ui, {
         this.closeModal();
         this.notify("✅ Acción publicitaria entregada al CEO para su validación.", "success");
         this.render();
+            });
+        };
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            const leftAfter = Math.max(0, totalAllowed - currentUsed - 1);
+            return this.confirmAction(
+                '📤 Confirmar entrega de acción',
+                `Acción: ${actionType} · Acciones que quedarán en este paquete: ${leftAfter} de ${totalAllowed}.\nPasará a revisión del CEO antes de llegar al profesorado.`,
+                doSendMktAct,
+                'Sí, Entregar al CEO'
+            );
+        }
+        return doSendMktAct();
     },
 
     async decideMktAction(campId, actId, approved, skipReadCheck = false) {
@@ -2534,13 +2727,13 @@ Object.assign(ui, {
         const opts = reasons.map(r => `<option value="${this.escapeHTML(r.label)}">${this.escapeHTML(r.label)}</option>`).join('');
 
         const html = `
-            <div class="space-y-3 font-mono text-xs">
-                <div class="bg-mars-magenta/10 border-l-4 border-mars-magenta p-3">
+            <div class="space-y-3 font-sans text-xs">
+                <div class="bg-mars-magenta/10 border-l-4 border-mars-magenta p-3 rounded">
                     <p class="text-white font-bold mb-1">Devolución de Acción Publicitaria al Dpto. Marketing</p>
-                    <p class="text-slate-300">Selecciona el motivo tipificado e indica el enlace al documento de Google Drive con las correcciones u observaciones.</p>
+                    <p class="text-slate-300">Selecciona el motivo e indica el enlace al documento de Google Drive con las correcciones u observaciones.</p>
                 </div>
                 <div>
-                    <label for="reject-mkt-reason-select" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Motivo tipificado</label>
+                    <label for="reject-mkt-reason-select" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Motivo</label>
                     <select id="reject-mkt-reason-select" class="w-full min-h-[44px] bg-slate-900 border border-mars-magenta p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
                         ${opts}
                     </select>
@@ -2556,7 +2749,7 @@ Object.assign(ui, {
                         </div>
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
-                    <p class="text-[11px] text-slate-400 mt-1">No se admite texto libre (Zero-Text RGPD). Incluye las observaciones en tu Google Drive con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
+                    <p class="text-[11px] text-slate-400 mt-1 font-sans">Sin texto libre. Incluye las observaciones en tu Google Drive con acceso <strong>«Fomento centros de enseñanza (Lector)»</strong>.</p>
                 </div>
             </div>
         `;
@@ -2603,7 +2796,7 @@ Object.assign(ui, {
         ` : '';
 
         const html = `
-            <div class="space-y-3 font-mono text-xs">
+            <div class="space-y-3 font-sans text-xs">
                 <div class="bg-mars-yellow/10 border-l-4 border-l-mars-yellow p-3">
                     <p class="text-white font-bold mb-1">Subsanación de Acción: ${this.escapeHTML(act.title)}</p>
                     <p class="text-slate-300">Motivo de devolución del CEO: <span class="text-mars-magenta font-bold">"${this.escapeHTML(act.feedback || 'Sin motivo especificado')}"</span></p>
@@ -2627,7 +2820,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.confirmResubmitMktAction('${this.escapeJsArg(campId)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Reenviar al CEO</button>
+            <button type="button" id="btn-submit-mkt-resub" onclick="ui.confirmResubmitMktAction('${this.escapeJsArg(campId)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] w-full sm:w-auto bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Reenviar al CEO</button>
         `;
         this.showModal("Subsanar y Reenviar Acción", html, actions);
     },
@@ -2635,18 +2828,20 @@ Object.assign(ui, {
     async confirmResubmitMktAction(campId, actId) {
         if (!state.user) return;
         if (this.getEffectiveRole() !== 'MARKETING' && !state.user.admin) {
-            return this.notify("Solo el Departamento de Marketing puede subsanar acciones publicitarias.", "warning");
+            return this.notify("Solo el Departamento de Marketing (o su Auxiliar vinculado) puede subsanar acciones publicitarias.", "warning");
         }
         const el = document.getElementById('resubmit-mkt-drive-url');
         if (!el) return;
-        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-mkt-perm-check')) return;
         const urlCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(el.value, el, { required: true, label: 'la subsanación DOC_12' })
+            ? this.validateStudentDriveUrl(el.value, el, { required: true, label: 'la acción corregida' })
             : { valid: Boolean(this.cleanInput(el.value)), url: this.cleanInput(el.value) };
         if (!urlCheck.valid) return;
+        if (this.requireDrivePermCheck && !this.requireDrivePermCheck('resubmit-mkt-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('resubmit-mkt-' + actId, 1500)) return;
-        const ok = await state.resubmitMktAction(campId, actId, urlCheck.url);
-        if (ok) this.closeModal();
+        return this._withModalSubmitBusy('btn-submit-mkt-resub', async () => {
+            const ok = await state.resubmitMktAction(campId, actId, urlCheck.url);
+            if (ok) this.closeModal();
+        });
     },
 
     saveBrandIdentityText() {
@@ -2658,7 +2853,7 @@ Object.assign(ui, {
     },
 
     handleLogoUpload(e) {
-        this.notify("Sube tu logotipo a Google Drive y preséntalo junto al Slogan mediante [ 📤 1. Presentar Propuesta al CEO ].", "info");
+        this.notify("Sube tu logotipo a Google Drive y preséntalo junto al Eslogan desde el botón «Enviar propuesta al CEO».", "info");
     },
 
     checkLogoDriveInputLive(inputEl) {
@@ -2755,12 +2950,12 @@ Object.assign(ui, {
         this.render();
     },
 
-    async submitBrandProposalToCEO() {
+    async submitBrandProposalToCEO(skipConfirm = false) {
         if (!state.user) return;
         const co = state.data.companies[state.user.coId];
         if (!co) return auth.logout();
         if (this.getEffectiveRole(co) !== 'MARKETING' && !state.user.admin) {
-            return this.notify("Solo el Departamento de Marketing puede presentar propuestas de marca.", "warning");
+            return this.notify("Solo el Departamento de Marketing (o su Auxiliar vinculado) puede presentar propuestas de marca.", "warning");
         }
         if (co.brandApproval && (co.brandApproval.status === 'PENDIENTE_CEO' || co.brandApproval.status === 'PENDIENTE')) {
             return this.notify("La propuesta ya se encuentra en revisión. Retírala primero si necesitas modificarla.", "warning");
@@ -2769,7 +2964,7 @@ Object.assign(ui, {
         const elDrive = document.getElementById('brand-slogan-drive-url');
 
         const sloganCheck = this.validateStudentDriveUrl
-            ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la propuesta de Marca (DOC_11)' })
+            ? this.validateStudentDriveUrl(elDrive ? elDrive.value : '', elDrive, { required: true, label: 'la propuesta de Eslogan y Logo' })
             : { valid: Boolean(elDrive && this.cleanInput(elDrive.value)), url: elDrive ? this.cleanInput(elDrive.value) : '' };
         if (!sloganCheck.valid) return;
         const driveUrl = sloganCheck.url;
@@ -2779,11 +2974,20 @@ Object.assign(ui, {
             : ((co.slogan || co.logo) ? 'SLOGAN' : 'AMBOS');
 
         if (this.requireDrivePermCheck && !this.requireDrivePermCheck('brand-slogan-perm-check')) return;
+        const changeTypeLabel = changeType === 'SLOGAN' ? 'Solo Eslogan' : (changeType === 'LOGO' ? 'Solo Logo' : 'Eslogan y Logo');
+        if (!skipConfirm && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🎨 Confirmar envío de marca',
+                `Tipo de propuesta: ${changeTypeLabel}.\nEl formulario quedará bloqueado mientras el CEO revisa la propuesta.`,
+                () => this.submitBrandProposalToCEO(true),
+                'Sí, Enviar al CEO'
+            );
+        }
         if (this.acquireActionLock && !this.acquireActionLock('submit-brand-' + state.user.coId, 1500)) return;
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");
         }
-
+        return this._withModalSubmitBusy('btn-submit-brand', async () => {
         const res = await state.executeAction('SUBMIT_BRAND_PROPOSAL', {
             coId: state.user.coId,
             driveUrl,
@@ -2800,8 +3004,10 @@ Object.assign(ui, {
         }
         this._brandDraftUrl = null;
         this._brandDraftCoId = null;
+        this._brandDraftPermChecked = false;
         this.render();
         this.notify("✅ Propuesta presentada al CEO exitosamente. En espera de su aval.", "success");
+        });
     },
 
     async endorseBrandProposal(cid, skipReadCheck = false) {
@@ -2850,11 +3056,12 @@ Object.assign(ui, {
 
         const optionsHtml = reasons.map(r => `<option value="${this.escapeHTML(r.label)}">${this.escapeHTML(r.label)}</option>`).join('');
 
+        const dtRet = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ceo-brand-return-drive-url', 'ceo-brand-return-perm-check') : { btn: '', checkbox: '' };
         const html = `
-            <div class="space-y-3">
-                <p class="text-xs text-slate-300 leading-relaxed">Selecciona el motivo tipificado para devolver la propuesta de Eslogan y Logo (DOC_11) a Marketing. Conforme a la política Zero-Text y blindaje RGPD no se admite texto libre.</p>
+            <div class="space-y-3 font-sans">
+                <p class="text-xs text-slate-300 leading-relaxed">Selecciona el motivo para devolver la propuesta de Eslogan y Logo a Marketing (sin texto libre).</p>
                 <div>
-                    <label for="ceo-brand-return-reason" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado de Devolución</label>
+                    <label for="ceo-brand-return-reason" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Motivo de devolución</label>
                     <select id="ceo-brand-return-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
                         ${optionsHtml}
                     </select>
@@ -2863,9 +3070,13 @@ Object.assign(ui, {
                     <label for="ceo-brand-return-drive-url" class="text-xs text-mars-cyan font-bold uppercase block mb-1">Enlace a Google Drive con observaciones (Opcional)</label>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input type="url" id="ceo-brand-return-drive-url" placeholder="https://docs.google.com/document/d/..." class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/60 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-white">
-                        ${this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ceo-brand-return-drive-url') : ''}
+                        ${dtRet.btn || ''}
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-1">Con acceso «Fomento centros de enseñanza (Lector)».</p>
+                    <label class="mars-checkbox-label flex items-start gap-2.5 cursor-pointer p-2.5 bg-black/50 border border-slate-800 rounded min-h-[44px] mt-2">
+                        <input type="checkbox" id="ceo-brand-return-perm-check" class="mars-touch-input">
+                        <span class="mars-checkbox-visual mt-0.5"></span>
+                        <span class="text-xs text-slate-200 font-sans">Si adjunto enlace, confirmo que en Google Drive he marcado <strong>«Fomento centros de enseñanza (Lector)»</strong>.</span>
+                    </label>
                 </div>
             </div>
         `;
@@ -2886,6 +3097,7 @@ Object.assign(ui, {
             : { valid: true, url: elUrl ? this.cleanInput(elUrl.value) : '' };
         if (!urlCheck.valid) return;
         const returnDriveUrl = urlCheck.url;
+        if (returnDriveUrl && this.requireDrivePermCheck && !this.requireDrivePermCheck('ceo-brand-return-perm-check')) return;
         if (this.acquireActionLock && !this.acquireActionLock('return-brand-' + targetCid, 1500)) return;
         if (typeof state.executeAction !== 'function') {
             return this.notify("⚠️ Sincronización atómica no disponible.", "error");

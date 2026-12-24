@@ -2183,8 +2183,8 @@ Object.assign(ui, {
         }
 
         const originBadge = origin === 'SIMULATION'
-            ? `<span class="px-2 py-0.5 border border-[#8B0000] text-[#8B0000] text-[10px] font-mono font-bold uppercase">${lang === 'EN' ? 'MARS-KET SIMULATION' : 'SIMULACIÓN MARS-KET'}</span>`
-            : `<span class="px-2 py-0.5 border border-[#111111] text-[#111111] text-[10px] font-mono font-bold uppercase">${lang === 'EN' ? 'REAL JOURNALISM' : 'ACTUALIDAD REAL'}</span>`;
+            ? `<span class="px-2 py-0.5 border border-[#8B0000] text-[#8B0000] text-[11px] font-mono font-bold uppercase">${lang === 'EN' ? 'MARS-KET SIMULATION' : 'SIMULACIÓN MARS-KET'}</span>`
+            : `<span class="px-2 py-0.5 border border-[#111111] text-[#111111] text-[11px] font-mono font-bold uppercase">${lang === 'EN' ? 'REAL JOURNALISM' : 'ACTUALIDAD REAL'}</span>`;
 
         const isStudentIgeReader = Boolean(officialId && state.user && !state.user.admin && !state.user.isVip && state.user.coId);
         let isAlreadyViewedIge = false;
@@ -2213,8 +2213,8 @@ Object.assign(ui, {
                 <div class="mb-3 flex flex-wrap items-center gap-2 min-h-[28px]">
                     <span id="orbita-read-ige-badge" class="min-h-[28px] inline-flex items-center px-2.5 py-1 border text-[11px] font-mono font-bold rounded-sm ${isAlreadyViewedIge ? 'bg-emerald-50 border-emerald-600 text-emerald-900' : 'bg-stone-100 border-stone-300 text-stone-700'}">
                         ${isAlreadyViewedIge
-                            ? (lang === 'EN' ? '✓ Read recorded · Counts toward Brand (IGE)' : '✓ Lectura registrada · Suma a Marca (IGE)')
-                            : (lang === 'EN' ? '📖 Reading… counts toward Brand (IGE) after 15s' : '📖 Leyendo… suma a Marca (IGE) tras 15 s')}
+                            ? (lang === 'EN' ? '✓ Read recorded · Counts toward your Brand' : '✓ Lectura registrada · Suma a tu Marca')
+                            : (lang === 'EN' ? '📖 Read 15s to boost your Brand visibility' : '📖 Lee 15 s para sumar visibilidad a tu Marca')}
                     </span>
                 </div>` : ''}
 
@@ -2282,6 +2282,12 @@ Object.assign(ui, {
                             </button>
                         ` : ''}
                     </div>
+                    ${(() => {
+                        if (!officialId) return '';
+                        const poolNext = (Array.isArray(state.data?.news) ? state.data.news : []).filter(n => n && n.status !== 'DRAFT' && (!officialSection || n.section === officialSection) && String(n.id) !== String(officialId));
+                        const nextArt = poolNext[0] || null;
+                        return nextArt ? `<button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(nextArt.id)}')" class="min-h-[44px] px-4 py-2 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase">${lang === 'EN' ? 'Next article ➔' : 'Siguiente artículo ➔'}</button>` : '';
+                    })()}
                     <button type="button" onclick="ui.closeFullArticleReader()" class="min-h-[44px] px-5 py-2 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase">
                         ${lang === 'EN' ? 'Close Reader' : 'Cerrar Lectura'}
                     </button>
@@ -2311,11 +2317,21 @@ Object.assign(ui, {
     setOrbitaLeagueClassFilter(cls) {
         const clean = String(cls || 'ALL').toUpperCase();
         this.orbitaLeagueClassFilter = ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'].includes(clean) ? clean : 'ALL';
+        const slot = typeof document !== 'undefined' ? document.getElementById('orbita-portada-league-slot') : null;
+        if (slot) {
+            slot.innerHTML = this.renderOrbitaPortadaLeagueBlock(this.newsLang === 'EN' ? 'EN' : 'ES');
+            return;
+        }
         this.viewNewsBoard();
     },
 
     toggleOrbitaLeagueExpanded() {
         this.orbitaLeagueExpanded = !Boolean(this.orbitaLeagueExpanded);
+        const slot = typeof document !== 'undefined' ? document.getElementById('orbita-portada-league-slot') : null;
+        if (slot) {
+            slot.innerHTML = this.renderOrbitaPortadaLeagueBlock(this.newsLang === 'EN' ? 'EN' : 'ES');
+            return;
+        }
         this.viewNewsBoard();
     },
 
@@ -2493,6 +2509,8 @@ Object.assign(ui, {
         const visibleEntries = expanded ? allEntries : allEntries.slice(0, 10);
         const classes = ['ALL', 'A', 'B', 'C', 'D', 'E', 'F'];
 
+        const ownIdx = state.user?.coId ? allEntries.findIndex(r => String(r.id) === String(state.user.coId)) : -1;
+        const ownOutsideTop10 = (!expanded && ownIdx >= 10) ? allEntries[ownIdx] : null;
         return `
         <div class="bg-white border-2 border-[#111111] p-4 space-y-3">
             <div class="border-b-2 border-[#111111] pb-2 flex items-start justify-between gap-2">
@@ -2500,24 +2518,25 @@ Object.assign(ui, {
                     <h2 class="font-orbita-serif font-black text-lg text-[#111111] uppercase tracking-tight">
                         🏆 ${lang === 'EN' ? 'Aerospace League · IGE' : 'Clasificación · Liga IGE'}
                     </h2>
-                    <span class="text-[10px] font-mono uppercase text-stone-500">
+                    <span class="text-[11px] font-mono uppercase text-stone-500">
                         ${activeFilter === 'ALL'
                             ? (lang === 'EN' ? `Full cohort (${allEntries.length} startups)` : `Promoción completa (${allEntries.length} startups)`)
                             : (lang === 'EN' ? `Class ${this.escapeHTML(activeFilter)} (${allEntries.length})` : `Clase ${this.escapeHTML(activeFilter)} (${allEntries.length})`)}
                     </span>
                 </div>
-                <span class="px-1.5 py-0.5 bg-[#8B0000] text-white text-[10px] font-mono font-bold uppercase shrink-0">IGE 0–100</span>
+                <span class="px-1.5 py-0.5 bg-[#8B0000] text-white text-[11px] font-mono font-bold uppercase shrink-0">IGE 0–100</span>
             </div>
-            <div class="flex flex-wrap gap-1">
+            <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:flex-wrap sm:overflow-visible gap-1 pb-1 sm:pb-0">
                 ${classes.map(cls => {
                     const active = activeFilter === cls;
-                    return `<button type="button" onclick="ui.setOrbitaLeagueClassFilter('${this.escapeJsArg(cls)}')" class="min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase border transition-colors ${active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#FAF8F5] text-[#111111] border-stone-300 hover:border-[#111111]'}">${cls === 'ALL' ? (lang === 'EN' ? 'All' : 'Prom.') : cls}</button>`;
+                    return `<button type="button" onclick="ui.setOrbitaLeagueClassFilter('${this.escapeJsArg(cls)}')" class="shrink-0 whitespace-nowrap min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-[11px] font-mono font-bold uppercase border transition-colors ${active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#FAF8F5] text-[#111111] border-stone-300 hover:border-[#111111]'}">${cls === 'ALL' ? (lang === 'EN' ? 'All' : 'Prom.') : cls}</button>`;
                 }).join('')}
             </div>
-            <div class="overflow-x-auto">
+            ${cardsEnabled ? `<p class="text-[11px] font-mono text-stone-500">🃏 ${lang === 'EN' ? 'Tap any startup to open its Card' : 'Toca una startup para ver su Carta'}</p>` : ''}
+            <div class="overflow-x-auto overscroll-contain">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
-                        <tr class="border-b border-[#111111] text-[10px] font-mono uppercase text-stone-600">
+                        <tr class="border-b border-[#111111] text-[11px] font-mono uppercase text-stone-600">
                             <th class="py-1.5 pr-1.5">#</th>
                             <th class="py-1.5 pr-2">Startup</th>
                             <th class="py-1.5 pr-2 text-center">${lang === 'EN' ? 'Cl.' : 'Cl.'}</th>
@@ -2534,12 +2553,19 @@ Object.assign(ui, {
                             const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : ''));
                             return `
                             <tr ${canOpen ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(row.id)}', ${allowBack})"` : ''} class="${canOpen ? 'cursor-pointer hover:bg-stone-100' : ''} ${isOwn ? 'bg-amber-50/90' : ''} transition-colors">
-                                <td class="py-1.5 pr-1.5 font-mono font-bold text-[#111111] whitespace-nowrap">${medal ? `${medal}` : `${idx + 1}.`}</td>
-                                <td class="py-1.5 pr-2 font-orbita-serif font-bold text-[#111111] truncate max-w-[140px]" title="${this.escapeAttr(row.name)}">${this.escapeHTML(row.name)}${isOwn ? ' <span class="text-[10px] font-mono text-[#8B0000]">(Tú)</span>' : ''}</td>
-                                <td class="py-1.5 pr-2 text-center font-mono text-[10px] text-stone-600">${this.escapeHTML(row.classGroup)}</td>
-                                <td class="py-1.5 text-right font-mono font-black text-[#8B0000] tabular-nums whitespace-nowrap">${row.ige.toFixed(1)}</td>
+                                <td class="py-2.5 pr-1.5 font-mono font-bold text-[#111111] whitespace-nowrap">${medal ? `${medal}` : `${idx + 1}.`}</td>
+                                <td class="py-2.5 pr-2 font-orbita-serif font-bold text-[#111111] truncate max-w-[140px]" title="${this.escapeAttr(row.name)}">${this.escapeHTML(row.name)}${isOwn ? ` <span class="text-[11px] font-mono text-[#8B0000]">(${lang === 'EN' ? 'You' : 'Tú'})</span>` : ''}</td>
+                                <td class="py-2.5 pr-2 text-center font-mono text-[11px] text-stone-600">${this.escapeHTML(row.classGroup)}</td>
+                                <td class="py-2.5 text-right font-mono font-black text-[#8B0000] tabular-nums whitespace-nowrap">${row.ige.toFixed(1)}</td>
                             </tr>`;
                         }).join('')}
+                        ${ownOutsideTop10 ? `
+                            <tr ${cardsEnabled ? `onclick="ui.openCompanyCardModal('${this.escapeJsArg(ownOutsideTop10.id)}', true)"` : ''} class="${cardsEnabled ? 'cursor-pointer hover:bg-amber-100' : ''} bg-amber-50/90 border-t-2 border-[#8B0000] transition-colors">
+                                <td class="py-2.5 pr-1.5 font-mono font-bold text-[#8B0000] whitespace-nowrap">${ownIdx + 1}.</td>
+                                <td class="py-2.5 pr-2 font-orbita-serif font-bold text-[#111111] truncate max-w-[140px]">${this.escapeHTML(ownOutsideTop10.name)} <span class="text-[11px] font-mono text-[#8B0000]">(${lang === 'EN' ? 'You' : 'Tú'})</span></td>
+                                <td class="py-2.5 pr-2 text-center font-mono text-[11px] text-stone-600">${this.escapeHTML(ownOutsideTop10.classGroup)}</td>
+                                <td class="py-2.5 text-right font-mono font-black text-[#8B0000] tabular-nums whitespace-nowrap">${ownOutsideTop10.ige.toFixed(1)}</td>
+                            </tr>` : ''}
                     </tbody>
                 </table>
             </div>
@@ -2683,15 +2709,15 @@ Object.assign(ui, {
             : (isDown ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-stone-100 text-stone-800 border border-stone-300');
         const impactCopy = isDown
             ? (lang === 'EN'
-                ? `B2C catalog ${Math.abs(info.deltaPct).toFixed(1)}% cheaper than baseline`
-                : `Catálogo B2C un ${Math.abs(info.deltaPct).toFixed(1)}% más barato que la base`)
+                ? `Official catalog ${Math.abs(info.deltaPct).toFixed(1)}% cheaper than baseline`
+                : `Catálogo oficial un ${Math.abs(info.deltaPct).toFixed(1)}% más barato que la base`)
             : (isUp
                 ? (lang === 'EN'
-                    ? `B2C catalog +${info.deltaPct.toFixed(1)}% above baseline`
-                    : `Catálogo B2C un +${info.deltaPct.toFixed(1)}% más caro que la base`)
+                    ? `Official catalog +${info.deltaPct.toFixed(1)}% above baseline`
+                    : `Catálogo oficial un +${info.deltaPct.toFixed(1)}% más caro que la base`)
                 : (lang === 'EN'
-                    ? 'B2C catalog prices at baseline level (no surcharge)'
-                    : 'Precios del catálogo B2C en nivel base (sin recargo)'));
+                    ? 'Official catalog prices at baseline level (no surcharge)'
+                    : 'Precios del catálogo oficial en nivel base (sin recargo)'));
         const histVals = [
             ...(Array.isArray(info.prePhaseHistory) ? info.prePhaseHistory : []),
             ...(Array.isArray(info.history) ? info.history : [])
@@ -2704,8 +2730,8 @@ Object.assign(ui, {
         <div class="bg-white border-t-4 border-[#111111] border-x border-b border-[#D6D3CD] p-4 space-y-3 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-2.5">
                 <div class="min-w-0 flex-1">
-                    <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#8B0000]">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
-                    <h4 class="font-orbita-serif font-black text-lg text-[#111111] leading-tight mt-0.5">${lang === 'EN' ? 'Aerospace Supply Market' : 'Mercado de Suministros B2C'}</h4>
+                    <span class="font-mono text-[11px] font-bold uppercase tracking-widest text-[#8B0000]">${lang === 'EN' ? 'ENERGY INDEX · BRENT' : 'ÍNDICE ENERGÉTICO · BRENT'}</span>
+                    <h4 class="font-orbita-serif font-black text-lg text-[#111111] leading-tight mt-0.5">${lang === 'EN' ? 'Official Supply Market' : 'Mercado de Suministros Oficial'}</h4>
                 </div>
                 <span class="shrink-0 font-mono text-[11px] px-2 py-0.5 bg-[#F7F5F0] border border-stone-300 text-stone-700 whitespace-nowrap">
                     ${lang === 'EN' ? 'Next' : 'Corte'}: ${this.escapeHTML(nextSess)}
@@ -2847,6 +2873,13 @@ Object.assign(ui, {
         startups.sort((a, b) => (b.bestE - a.bestE) || a.name.localeCompare(b.name));
         const meta = this.getOrbitaSectionMeta('quien');
 
+        const whoClassFilter = String(this.whoIsWhoClassFilter || 'ALL').toUpperCase();
+        const myClassGroup = (!isVipMode && state.user?.coId && state.data?.companies?.[state.user.coId]?.classGroup)
+            ? String(state.data.companies[state.user.coId].classGroup).toUpperCase()
+            : '';
+        const filteredStartupsWho = whoClassFilter === 'ALL'
+            ? startups
+            : startups.filter(st => String(st.classGroup || '').toUpperCase() === whoClassFilter);
         return `
             <section class="space-y-8" aria-label="Quién es quién">
                 <div class="border-b-2 border-[#111111] pb-3 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -2860,10 +2893,61 @@ Object.assign(ui, {
                     </div>
                 </div>
 
-                <div>
+                <div id="orbita-who-startups-section">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-400 pb-1.5 mb-3">
+                        <h4 class="font-orbita-serif font-black text-lg text-[#111111]">${lang === 'EN' ? 'Navarra Classroom Startups (MARS-KET)' : 'Startups Navarras (MARS-KET)'}</h4>
+                        <span id="orbita-who-startups-count" class="text-[11px] font-mono text-stone-600">${filteredStartupsWho.length}</span>
+                    </div>
+                    <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:flex-wrap sm:overflow-visible gap-1.5 mb-4 pb-1 sm:pb-0">
+                        ${[
+                            { k: 'ALL', lbl: lang === 'EN' ? 'All' : 'Todas' },
+                            ...(myClassGroup ? [{ k: myClassGroup, lbl: lang === 'EN' ? `My class (${myClassGroup})` : `Mi clase (${myClassGroup})` }] : []),
+                            ...['A', 'B', 'C', 'D', 'E', 'F'].filter(c => c !== myClassGroup).map(c => ({ k: c, lbl: c }))
+                        ].map(opt => `
+                            <button type="button" onclick="ui.whoIsWhoClassFilter='${this.escapeJsArg(opt.k)}'; ui.viewNewsBoard()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-[11px] font-mono font-bold uppercase border transition-colors ${whoClassFilter === opt.k ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-stone-300 hover:border-[#111111]'}">${this.escapeHTML(opt.lbl)}</button>
+                        `).join('')}
+                    </div>
+                    ${filteredStartupsWho.length === 0 ? `
+                        <div class="bg-white border border-stone-300 p-6 text-center text-sm font-orbita-serif text-stone-600">
+                            ${lang === 'EN' ? 'No startups in this class filter.' : 'No hay startups en este filtro de clase.'}
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            ${filteredStartupsWho.map(st => {
+                                const logoSrc = st.logo ? this.getNewsImageSrc(st.logo) : '';
+                                const initials = st.name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+                                const isOwnWho = !isVipMode && Boolean(state.user?.coId && String(st.id) === String(state.user.coId));
+                                const searchTokens = `${st.name} ${st.slogan || ''} ${st.classGroup || ''}`.toLowerCase();
+                                return `
+                                <article data-who-card="${this.escapeAttr(searchTokens)}" data-who-group="startups" class="${isOwnWho ? 'bg-[#FFFDF8] border-2 border-[#8B0000] ring-1 ring-[#8B0000]/30' : 'bg-white border border-stone-300'} p-4 flex flex-col justify-between gap-2.5">
+                                    <div class="flex items-start gap-3">
+                                        ${logoSrc
+                                            ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0"><div class="hidden w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`
+                                            : `<div class="w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="text-[11px] font-mono font-bold uppercase text-[#8B0000]">${st.sector ? this.escapeHTML(st.sector) : 'MARS-KET'}${st.classGroup ? ` · ${this.escapeHTML(st.classGroup)}` : ''} · Navarra</span>
+                                                ${isOwnWho ? `<span class="px-1.5 py-0.5 text-[11px] font-mono font-black uppercase bg-[#8B0000] text-white rounded-sm">${lang === 'EN' ? 'YOUR STARTUP' : 'TU STARTUP'}</span>` : ''}
+                                            </div>
+                                            <h5 class="text-base font-orbita-serif font-bold text-[#111111] leading-snug break-words">${this.escapeHTML(st.name)}</h5>
+                                            ${st.slogan ? `<p class="text-xs font-orbita-serif italic text-stone-600 line-clamp-2 mt-0.5">${this.escapeHTML(st.slogan)}</p>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-stone-600 border-t border-stone-200 pt-2">
+                                        <span>${lang === 'EN' ? 'Flights' : 'Vuelos'}: <strong>${st.flightCount}</strong></span>
+                                        <span>${lang === 'EN' ? 'Max E' : 'Mejor E'}: <strong>${st.bestE > 0 ? st.bestE.toFixed(2) : '--'}</strong></span>
+                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(st.id)}', ${Boolean(state.user?.admin) || String(st.id) === String(state.user?.coId || '')})" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
+                                    </div>
+                                </article>`;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+
+                <div id="orbita-who-agencies-section">
                     <div class="flex items-center justify-between gap-2 border-b border-stone-400 pb-1.5 mb-4">
                         <h4 class="font-orbita-serif font-black text-lg text-[#111111]">${lang === 'EN' ? 'Real Aerospace Agencies & Companies' : 'Agencias y Empresas Aeroespaciales Reales'}</h4>
-                        <span class="text-[11px] font-mono text-stone-600">${presets.length}</span>
+                        <span id="orbita-who-agencies-count" class="text-[11px] font-mono text-stone-600">${presets.length}</span>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         ${presets.map(p => {
@@ -2872,18 +2956,18 @@ Object.assign(ui, {
                             const countryLabel = p.country || p.countryEs || '';
                             const descLabel = p.summary || p.roleEs || '';
                             return `
-                            <article data-who-card="${this.escapeAttr((p.name + ' ' + countryLabel + ' ' + descLabel).toLowerCase())}" class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-3">
+                            <article data-who-card="${this.escapeAttr((p.name + ' ' + countryLabel + ' ' + descLabel).toLowerCase())}" data-who-group="agencies" class="bg-white border border-stone-300 p-4 flex flex-col justify-between gap-3">
                                 <div class="flex items-start gap-3">
                                     ${customUrl
                                         ? `<img src="${this.escapeAttr(customUrl)}" alt="${this.escapeAttr(p.name)}" onerror="this.style.display='none';" class="w-12 h-12 object-contain border border-stone-200 bg-white p-1 shrink-0">`
                                         : `<div class="w-12 h-12 border border-[#111111] bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-sm text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
                                     <div class="min-w-0 flex-1">
-                                        <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(countryLabel)}</span>
+                                        <span class="text-[11px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(countryLabel)}</span>
                                         <h5 class="text-base font-orbita-serif font-bold text-[#111111] leading-snug">${this.escapeHTML(p.name)}</h5>
                                     </div>
                                 </div>
                                 <p class="text-xs font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(descLabel)}</p>
-                                <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-200">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200">
                                     <a href="https://${this.escapeAttr(p.domain)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-[11px] font-mono text-stone-600 hover:text-[#8B0000] underline">${this.escapeHTML(p.domain)}</a>
                                     ${isCoord ? `<button type="button" onclick="ui.modalEditRealCompanyLogo('${this.escapeJsArg(p.id)}')" class="min-h-[44px] px-2.5 py-1 border border-stone-400 text-[11px] font-mono font-bold text-[#111111] hover:bg-[#111111] hover:text-white uppercase">Logo</button>` : ''}
                                 </div>
@@ -2891,51 +2975,9 @@ Object.assign(ui, {
                         }).join('')}
                     </div>
                 </div>
-
-                <div>
-                    <div class="flex items-center justify-between gap-2 border-b border-stone-400 pb-1.5 mb-4">
-                        <h4 class="font-orbita-serif font-black text-lg text-[#111111]">${lang === 'EN' ? 'Navarra Classroom Startups (MARS-KET)' : 'Startups Navarras (MARS-KET)'}</h4>
-                        <span class="text-[11px] font-mono text-stone-600">${startups.length}</span>
-                    </div>
-                    ${startups.length === 0 ? `
-                        <div class="bg-white border border-stone-300 p-6 text-center text-sm font-orbita-serif text-stone-600">
-                            ${lang === 'EN' ? 'No startups registered yet.' : 'Todavía no hay startups registradas.'}
-                        </div>
-                    ` : `
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            ${startups.map(st => {
-                                const logoSrc = st.logo ? this.getNewsImageSrc(st.logo) : '';
-                                const initials = st.name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
-                                const isOwnWho = !isVipMode && Boolean(state.user?.coId && String(st.id) === String(state.user.coId));
-                                const searchTokens = `${st.name} ${st.slogan || ''} ${st.classGroup || ''}`.toLowerCase();
-                                return `
-                                <article data-who-card="${this.escapeAttr(searchTokens)}" class="${isOwnWho ? 'bg-[#FFFDF8] border-2 border-[#8B0000] ring-1 ring-[#8B0000]/30' : 'bg-white border border-stone-300'} p-4 flex flex-col justify-between gap-2.5">
-                                    <div class="flex items-start gap-3">
-                                        ${logoSrc
-                                            ? `<img src="${this.escapeAttr(logoSrc)}" alt="${this.escapeAttr(st.name)}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" class="w-11 h-11 object-contain border border-stone-200 bg-white p-0.5 shrink-0"><div class="hidden w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`
-                                            : `<div class="w-11 h-11 border border-stone-400 bg-[#FAF8F5] flex items-center justify-center font-orbita-serif font-black text-xs text-[#111111] shrink-0">${this.escapeHTML(initials)}</div>`}
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex items-center gap-1.5 flex-wrap">
-                                                <span class="text-[10px] font-mono font-bold uppercase text-[#8B0000]">${st.sector ? this.escapeHTML(st.sector) : 'MARS-KET'}${st.classGroup ? ` · ${this.escapeHTML(st.classGroup)}` : ''} · Navarra</span>
-                                                ${isOwnWho ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-black uppercase bg-[#8B0000] text-white rounded-sm">TU STARTUP</span>` : ''}
-                                            </div>
-                                            <h5 class="text-base font-orbita-serif font-bold text-[#111111] leading-snug break-words">${this.escapeHTML(st.name)}</h5>
-                                            ${st.slogan ? `<p class="text-xs font-orbita-serif italic text-stone-600 line-clamp-2 mt-0.5">${this.escapeHTML(st.slogan)}</p>` : ''}
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center justify-between text-[11px] font-mono text-stone-600 border-t border-stone-200 pt-2">
-                                        <span>${lang === 'EN' ? 'Flights' : 'Vuelos'}: <strong>${st.flightCount}</strong></span>
-                                        <span>${lang === 'EN' ? 'Max E' : 'Mejor E'}: <strong>${st.bestE > 0 ? st.bestE.toFixed(2) : '--'}</strong></span>
-                                        ${cardsEnabledForWho ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(st.id)}', ${Boolean(state.user?.admin) || String(st.id) === String(state.user?.coId || '')})" class="min-h-[44px] px-2.5 py-1 border border-[#111111] bg-[#FAF8F5] text-[#111111] hover:bg-[#111111] hover:text-white font-bold uppercase transition-colors">🃏 ${lang === 'EN' ? 'Card' : 'Carta'}</button>` : ''}
-                                    </div>
-                                </article>`;
-                            }).join('')}
-                        </div>
-                        <p id="orbita-who-empty" class="hidden bg-white border border-stone-300 p-6 text-center text-sm font-orbita-serif text-stone-600 mt-3">
-                            ${lang === 'EN' ? 'No startups or agencies match that search.' : 'No se encontraron startups ni agencias para esa búsqueda.'}
-                        </p>
-                    `}
-                </div>
+                <p id="orbita-who-empty" class="hidden bg-white border border-stone-300 p-6 text-center text-sm font-orbita-serif text-stone-600 mt-3">
+                    ${lang === 'EN' ? 'No startups or agencies match that search.' : 'No se encontraron startups ni agencias para esa búsqueda.'}
+                </p>
             </section>
         `;
     },
@@ -2943,15 +2985,33 @@ Object.assign(ui, {
     filterWhoIsWhoDirectory(query) {
         if (typeof document === 'undefined') return;
         const q = String(query || '').trim().toLowerCase();
-        let visibleCount = 0;
+        let visibleStartups = 0;
+        let totalStartups = 0;
+        let visibleAgencies = 0;
+        let totalAgencies = 0;
         document.querySelectorAll('[data-who-card]').forEach(card => {
+            const grp = card.getAttribute('data-who-group') || 'startups';
             const hay = String(card.getAttribute('data-who-card') || '');
             const show = (!q || hay.includes(q));
             card.style.display = show ? '' : 'none';
-            if (show) visibleCount++;
+            if (grp === 'agencies') {
+                totalAgencies++;
+                if (show) visibleAgencies++;
+            } else {
+                totalStartups++;
+                if (show) visibleStartups++;
+            }
         });
+        const sSec = document.getElementById('orbita-who-startups-section');
+        const aSec = document.getElementById('orbita-who-agencies-section');
+        const sCnt = document.getElementById('orbita-who-startups-count');
+        const aCnt = document.getElementById('orbita-who-agencies-count');
+        if (sCnt) sCnt.textContent = q ? `${visibleStartups}/${totalStartups}` : `${totalStartups}`;
+        if (aCnt) aCnt.textContent = q ? `${visibleAgencies}/${totalAgencies}` : `${totalAgencies}`;
+        if (sSec) sSec.style.display = (q && visibleStartups === 0) ? 'none' : '';
+        if (aSec) aSec.style.display = (q && visibleAgencies === 0) ? 'none' : '';
         const emptyEl = document.getElementById('orbita-who-empty');
-        if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
+        if (emptyEl) emptyEl.classList.toggle('hidden', (visibleStartups + visibleAgencies) > 0);
     },
 
     renderNewsSectionArticlesGrid(articles, sectionKey, isCoord, lang) {
@@ -3003,21 +3063,21 @@ Object.assign(ui, {
                         const imgSrc = art.imageUrl ? this.getNewsImageSrc(art.imageUrl) : '';
                         const isDraft = art.status === 'DRAFT';
                         const originBadge = art.origin === 'SIMULATION'
-                            ? `<span class="px-1.5 py-0.5 border border-[#8B0000] text-[#8B0000] text-[9px] font-mono font-bold uppercase">${lang === 'EN' ? 'SIMULATION' : 'SIMULACIÓN MARS-KET'}</span>`
-                            : `<span class="px-1.5 py-0.5 border border-stone-400 text-stone-700 text-[9px] font-mono font-bold uppercase">${lang === 'EN' ? 'REAL' : 'ACTUALIDAD REAL'}</span>`;
+                            ? `<span class="px-1.5 py-0.5 border border-[#8B0000] text-[#8B0000] text-[11px] font-mono font-bold uppercase">${lang === 'EN' ? 'SIMULATION' : 'SIMULACIÓN MARS-KET'}</span>`
+                            : `<span class="px-1.5 py-0.5 border border-stone-400 text-stone-700 text-[11px] font-mono font-bold uppercase">${lang === 'EN' ? 'REAL' : 'ACTUALIDAD REAL'}</span>`;
                         return `
                         <article class="bg-white border ${isDraft ? 'border-amber-500 ring-1 ring-amber-400' : 'border-stone-300'} p-4 flex flex-col justify-between gap-3">
                             <div>
                                 ${imgSrc ? `<img src="${this.escapeAttr(imgSrc)}" alt="${this.escapeAttr(title)}" loading="lazy" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="w-full h-40 ${art.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-300 mb-3 cursor-pointer">` : ''}
-                                <div class="flex items-center justify-between gap-2 text-[10px] font-mono mb-1.5 flex-wrap">
+                                <div class="flex items-center justify-between gap-2 text-[11px] font-mono mb-1.5 flex-wrap">
                                     <span class="text-[#8B0000] font-bold uppercase truncate">${this.escapeHTML(cat)}</span>
                                     <span class="text-stone-500 shrink-0">${this.escapeHTML(art.publishedDate || '--')}</span>
                                 </div>
                                 <div class="flex items-center gap-1.5 mb-2 flex-wrap">
                                     ${originBadge}
-                                    ${isDraft ? `<span class="px-1.5 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[9px] font-mono font-bold uppercase">${art.editionNumber ? `BORRADOR · ED. N.º ${art.editionNumber}` : 'BORRADOR'}</span>` : ''}
+                                    ${isDraft ? `<span class="px-1.5 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[11px] font-mono font-bold uppercase">${art.editionNumber ? `BORRADOR · ED. N.º ${art.editionNumber}` : 'BORRADOR'}</span>` : ''}
                                 </div>
-                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
+                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
                                     ${this.escapeHTML(title)}
                                 </button>
                                 ${sub ? `<p class="text-xs font-orbita-serif text-stone-700 leading-relaxed line-clamp-3">${this.escapeHTML(sub)}</p>` : ''}
@@ -3106,9 +3166,9 @@ Object.assign(ui, {
                         <p class="text-xs sm:text-sm font-orbita-serif text-stone-700 mt-1">${this.escapeHTML(lang === 'EN' ? meta.subtitleEn : meta.subtitleEs)}</p>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <select onchange="ui.setOrbitaArchiveEdition(this.value)" aria-label="Filtrar por edición" class="min-h-[44px] bg-white border border-stone-400 px-3 py-1.5 text-xs font-mono font-bold text-[#111111]">
+                        <select onchange="ui.setOrbitaArchiveEdition(this.value)" aria-label="Filtrar por edición" class="min-h-[44px] bg-white border border-stone-400 px-3 py-1.5 text-base sm:text-xs font-mono font-bold text-[#111111]">
                             <option value="ALL" ${selectedEd === 'ALL' ? 'selected' : ''}>${lang === 'EN' ? 'All Editions' : 'Todas las ediciones'}</option>
-                            ${editionsSorted.map(edNum => `<option value="${edNum}" ${String(selectedEd) === String(edNum) ? 'selected' : ''}>Edición N.º ${edNum}</option>`).join('')}
+                            ${editionsSorted.map(edNum => `<option value="${edNum}" ${String(selectedEd) === String(edNum) ? 'selected' : ''}>${edNum === 0 ? (lang === 'EN' ? 'Initial Edition' : 'Edición Inicial') : (lang === 'EN' ? `Edition #${edNum}` : `Edición N.º ${edNum}`)}</option>`).join('')}
                         </select>
                     </div>
                 </div>
@@ -3154,7 +3214,7 @@ Object.assign(ui, {
                                     <div class="text-[10px] font-mono text-[#8B0000] font-bold uppercase mb-1">
                                         ${this.escapeHTML(lang === 'EN' ? secMeta.shortLabelEn : secMeta.shortLabelEs)} &bull; ${art.origin === 'SIMULATION' ? (lang === 'EN' ? 'MARS-KET' : 'SIMULACIÓN') : (lang === 'EN' ? 'REAL' : 'ACTUALIDAD')} &bull; ${this.escapeHTML(art.publishedDate || '')}
                                     </div>
-                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
+                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
                                         ${this.escapeHTML(title)}
                                     </button>
                                 </div>
@@ -3179,6 +3239,17 @@ Object.assign(ui, {
 
     setOrbitaArchiveEdition(val) {
         this.orbitaArchiveEdition = val === 'ALL' ? 'ALL' : parseInt(val, 10);
+        this.orbitaArchiveDay = '';
+        if (this.orbitaArchiveEdition !== 'ALL' && Array.isArray(state.data?.news)) {
+            const matchingMonths = state.data.news
+                .filter(art => art && String(art.status || 'PUBLISHED').toUpperCase() === 'PUBLISHED' && Number(art.editionNumber || 0) === Number(this.orbitaArchiveEdition))
+                .map(art => String(art.publishedIsoDate || (state._toMadridIsoDate ? state._toMadridIsoDate(art.publishedAt, art.publishedDate) : '')).slice(0, 7))
+                .filter(ym => /^\d{4}-\d{2}$/.test(ym))
+                .sort();
+            if (matchingMonths.length > 0 && (!this.orbitaArchiveMonth || !matchingMonths.includes(this.orbitaArchiveMonth))) {
+                this.orbitaArchiveMonth = matchingMonths[matchingMonths.length - 1];
+            }
+        }
         this.viewNewsBoard();
     },
 
@@ -3324,7 +3395,7 @@ Object.assign(ui, {
 
             <div class="sticky sticky-below-hud z-20 bg-[#FAF8F5] border-b border-stone-300 -mx-3 px-3 sm:-mx-8 sm:px-8 pt-2 pb-1">
                 <div class="relative">
-                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto sm:overflow-visible scrollbar-hide snap-x snap-mandatory" aria-label="Secciones de Órbita">
+                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto overscroll-contain sm:overflow-visible scrollbar-hide snap-x snap-mandatory" aria-label="Secciones de Órbita">
                         <div class="flex items-center gap-1.5 min-w-max sm:min-w-0 sm:flex-wrap pb-1">
                             ${sections.map(sec => {
                                 const isActive = activeTab === sec.id;
@@ -3342,6 +3413,21 @@ Object.assign(ui, {
             </div>
 
             ${contestShowcaseHtml ? `<div class="bg-[#0b1120] text-white p-4 border border-stone-400">${contestShowcaseHtml}</div>` : ''}
+
+            ${(() => {
+                const isStudentOrbita = Boolean(state.user && !state.user.admin && !state.user.isVip && String(state.user.coId || '').toUpperCase() !== 'VIP-0000');
+                if (!isStudentOrbita || activeTab !== 'portada') return '';
+                const coOrb = state.data?.companies?.[state.user.coId];
+                const effOrbRole = coOrb && this.getEffectiveRole ? this.getEffectiveRole(coOrb) : state.user.role;
+                const leagueOn = this.isOrbitaLeagueVisible && this.isOrbitaLeagueVisible();
+                return `
+                <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:flex-wrap sm:overflow-visible gap-2 pb-1 sm:pb-0">
+                    <button type="button" onclick="ui.setNewsSectionTab('marsket')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">🏫 MARS-KET 2.0</button>
+                    ${leagueOn ? `<button type="button" onclick="ui.scrollToAnchor('orbita-portada-league-slot')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase transition-colors">🏆 ${lang === 'EN' ? 'View League' : 'Ver Liga'}</button>` : ''}
+                    ${effOrbRole === 'CEO' ? `<button type="button" onclick="ui.navigate('dashboard')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-[#FAF8F5] border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">✍️ ${lang === 'EN' ? 'My Press Releases' : 'Mis Notas de Prensa'}</button>` : ''}
+                    ${effOrbRole === 'MARKETING' ? `<button type="button" onclick="ui.navigate('campaigns')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-[#FAF8F5] border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">📢 ${lang === 'EN' ? 'My Campaigns' : 'Mis Campañas'}</button>` : ''}
+                </div>`;
+            })()}
 
             ${activeTab === 'portada' ? `
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -3394,7 +3480,7 @@ Object.assign(ui, {
                                         <div class="space-y-2">
                                             ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
                                             <span class="block text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(lang === 'EN' ? sSec.shortLabelEn : sSec.shortLabelEs)}</span>
-                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
+                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="min-h-[44px] text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(sTitle)}
                                             </button>
                                         </div>
@@ -3432,7 +3518,7 @@ Object.assign(ui, {
                                     <div class="flex items-start gap-3">
                                         ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
                                         <div class="min-w-0 flex-1 space-y-1">
-                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
+                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="min-h-[44px] text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(pickTitle)}
                                             </button>
                                             <p class="text-xs font-orbita-serif text-stone-600 line-clamp-2">${this.escapeHTML(this.getLocalizedNewsField(pick, 'subtitle'))}</p>
@@ -3454,10 +3540,10 @@ Object.assign(ui, {
                                 </span>
                             </div>
                             <div id="orbita-top-reads-list" class="divide-y divide-stone-200 min-h-[300px]">
-                                <p class="text-xs font-mono text-stone-500 py-2">Cargando ranking...</p>
+                                <p class="text-xs font-mono text-stone-500 py-2">${lang === 'EN' ? 'Loading ranking...' : 'Cargando ranking...'}</p>
                             </div>
                         </div>
-                        ${this.renderOrbitaPortadaLeagueBlock(lang)}
+                        <div id="orbita-portada-league-slot">${this.renderOrbitaPortadaLeagueBlock(lang)}</div>
                         ${this.renderOrbitaDuelsBlock(lang)}
                     </aside>
                 </div>
@@ -3466,7 +3552,39 @@ Object.assign(ui, {
             ` : activeTab === 'hemeroteca' ? `
                 ${this.renderHemerotecaCalendarView(publishedOnly, lang)}
             ` : (() => {
+                const studentPressStatusHtml = (() => {
+                    if (activeTab !== 'marsket') return '';
+                    const isSt = Boolean(state.user && !state.user.admin && !state.user.isVip && String(state.user.coId || '').toUpperCase() !== 'VIP-0000');
+                    if (!isSt) return '';
+                    const coPr = state.data?.companies?.[state.user.coId];
+                    if (!coPr) return '';
+                    const curPh = this.getCurrentPhaseKey ? this.getCurrentPhaseKey() : 'I';
+                    const prObj = coPr.pressReleases?.[curPh] || null;
+                    const effR = this.getEffectiveRole ? this.getEffectiveRole(coPr) : state.user.role;
+                    const stLbl = prObj?.status === 'PUBLISHED'
+                        ? (lang === 'EN' ? '✅ Published in Órbita.' : '✅ Publicada en Órbita.')
+                        : (prObj?.status === 'PENDING_REVIEW'
+                            ? (lang === 'EN' ? '⏳ In editorial review' : '⏳ En redacción')
+                            : (lang === 'EN' ? '⏳ Pending submission by CEO' : '⏳ Pendiente de enviar por el CEO'));
+                    const isPend = !prObj || !['PUBLISHED', 'PENDING_REVIEW'].includes(prObj.status);
+                    return `
+                    <div class="bg-white border border-stone-300 p-3.5 text-xs space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-mono font-bold text-[#111111]">📰 ${lang === 'EN' ? `Your Press Release (Phase ${curPh})` : `Tu Nota de Prensa (Fase ${curPh})`}: <span class="text-[#8B0000]">${stLbl}</span></span>
+                            ${(effR === 'CEO' && isPend) ? `<button type="button" onclick="ui.navigate('dashboard')" class="min-h-[44px] px-3 py-1 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase">${lang === 'EN' ? 'Go to send' : 'Ir a enviar'}</button>` : ''}
+                        </div>
+                        ${(effR !== 'CEO' && isPend) ? `
+                        <details class="bg-[#FAF8F5] border border-stone-300 p-2 rounded">
+                            <summary class="min-h-[44px] flex items-center cursor-pointer text-[#8B0000] font-mono font-bold select-none">🤝 ${lang === 'EN' ? 'CEO absent or delayed?' : '¿El CEO aún no la ha enviado?'}</summary>
+                            <div class="mt-2 pt-2 border-t border-stone-200 text-stone-700 font-sans space-y-2">
+                                <p>${lang === 'EN' ? 'You can notify the teacher confidentially if needed.' : 'Si falta el CEO y bloquea el envío, puedes avisar confidencialmente al profesorado.'}</p>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-[#8B0000] text-white hover:bg-[#111111] text-xs font-bold uppercase">🚨 ${lang === 'EN' ? 'Notify teacher' : 'Avisar al profesor'}</button>
+                            </div>
+                        </details>` : ''}
+                    </div>`;
+                })();
                 const sectionMainHtml = `
+                    ${studentPressStatusHtml}
                     ${this.renderNewsSectionArticlesGrid(articlesBySec[activeTab] || [], activeTab, isCoord, lang)}
                     ${activeMeta.wireQuery ? `
                         <div class="bg-white border border-stone-300 p-4 space-y-3">
@@ -3475,7 +3593,7 @@ Object.assign(ui, {
                                     <h3 class="font-orbita-serif font-black text-base uppercase text-[#111111]">
                                         ${lang === 'EN' ? `International Wire · ${activeMeta.titleEn}` : `Teletipo Internacional · ${activeMeta.titleEs}`}
                                     </h3>
-                                    <span id="orbital-wire-updated-at" class="text-[10px] font-mono text-stone-600 uppercase">Spaceflight News API v4</span>
+                                    <span id="orbital-wire-updated-at" class="text-[11px] font-mono text-stone-600 uppercase">${lang === 'EN' ? 'International aerospace press' : 'Prensa aeroespacial internacional'}</span>
                                 </div>
                                 ${isCoord ? `
                                     <button type="button" onclick="ui.fetchSpaceflightWire('${activeTab}', true)" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#111111] hover:bg-[#111111] hover:text-white text-xs text-[#111111] font-mono font-bold uppercase transition-colors" title="Actualizar cables internacionales">
@@ -3543,6 +3661,9 @@ Object.assign(ui, {
         `;
 
         el.appendChild(wrapper);
+        if (activeTab === 'quien' && this.whoIsWhoSearchQuery) {
+            this.filterWhoIsWhoDirectory(this.whoIsWhoSearchQuery);
+        }
         if (activeTab === 'portada') {
             this.renderOrbitaTopReadsIntoDom();
             this.loadOrbitaTopReads();

@@ -213,6 +213,7 @@ test('MKT-03: modalRequestMktPackage omite DOC_5, usa placeholder obligatorio, o
     // Elegir motivo válido y enviar
     const reqReasons = vm.runInContext('MKT_PACK_REQUEST_REASONS_DEF', context);
     domEls.get('campaign-reason').value = reqReasons[0];
+    context.ui.confirmAction = (_t, _m, cb) => cb();
     await context.ui.confirmRequestMktPackage('MK-SAT');
     assert.equal(executedActions.length, 1);
     assert.equal(executedActions[0].action, 'UPDATE_MARKETING');
