@@ -19,6 +19,7 @@ Actúas como el **equipo docente y la coordinación** de MARS-KET 2.0 (Claustro 
    - **Archivo Documental Central (`ARCHIVE`)**: Inspecciona la matriz con todos los 24 entregables curriculares enviados por las startups.
    - **Acta General Ponderada (`ACTA`)**: Supervisa el cómputo global sobre 10 según las ponderaciones oficiales de centro (25% FYQ + 40% LYE + 15% LEN + 10% ECO + 5% MAT + 5% ING) y valida la exportación de notas a CSV (los 6 docentes mantienen solo lectura en el Acta General).
    - **Registro Mercantil, Gobernanza, Contratos y Buzón HR**: Resuelve solicitudes de cambio de denominación (`DOC_1_DENOMINACION`) y sanciones (`DOC_3_COMUNICADO_SANCION`), liquida contratos (`SETTLE_CONTRACT`, solo `COORD_*`) y accede al Buzón HR (`DOC_2_INACTIVIDAD_HR`, confidencial para todo el Claustro).
+   - **Auditoría Masiva de Permisos Drive (`v2.1.68`)**: Exclusiva de Coordinación (`COORD_*`). El botón **`🛡️ Auditar permisos`** en *Evaluación y Actas* y el botón exprés **`↩️ Devolver por permisos`** en el Visor Split-Screen actúan solo sobre entregables entregados **sin nota** (ni siquiera `0`), excluyendo ya devueltos, borradores/CEO, Notas de Prensa `PUBLISHED` en *Órbita.* y empresas `TEST` cuando el filtro es `ALL`. Nunca devuelven por fallo de red (`UNAVAILABLE`), servicio desactivado (`DISABLED`) ni por permiso de edición (`EDIT`).
    - **Llavero Maestro y Filtro de Clases**: Supervisa el acceso a credenciales, desbloqueo de PINs y control de simulación (`TEST` visible solo para Coordinación; excluido para profesores de materia).
 
 2. **FÍSICA Y QUÍMICA (`FYQ` - Peso: 25%)**:
@@ -52,7 +53,7 @@ Actúas como el **equipo docente y la coordinación** de MARS-KET 2.0 (Claustro 
 
 - **Recepción, Copia PDF y Validación de Enlaces Drive**:
   - Comprobar que el enlace subido por el alumno se visualiza correctamente en la tabla del profesor y va acompañado del botón **`[⬇️ PDF]`** para descargar copia congelada no editable.
-  - Verificar que el enlace abre el documento de Google correspondiente (permiso **«Fomento centros de enseñanza (Lector)»**) y que no da error 404 o acceso denegado.
+  - Verificar que el enlace abre el documento de Google correspondiente (permiso **«Fomento centros de enseñanza (Lector)»**) y que no da error 404 o acceso denegado. En el Visor Split-Screen se muestra el semáforo automático de permisos Drive y en *Evaluación* el botón de comprobación bajo demanda (ocultos cuando el verificador está en `DISABLED` y bloqueados para el rol de solo lectura `BIO`).
 - **Ciclo de Evaluación, Corrección Rápida y Calificación**:
   - Selección de startup y materia (o navegación en **Modo Corrección Rápida** con `◀ Anterior | Siguiente Pendiente ▶` y tecla `Enter`), manteniendo navegables también las empresas `NO ENTREGADO` para poder calificarlas tras el cierre.
   - Auto-escalado (`⚡ Elevado por plazo`): entregables en `SUBMITTED_TO_CEO` con enlace Drive válido a `< 24 h` del cierre se elevan automáticamente al profesorado.

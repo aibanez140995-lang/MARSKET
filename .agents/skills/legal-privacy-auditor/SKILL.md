@@ -38,6 +38,7 @@ El auditor debe inspeccionar obligatoriamente:
      * Que nunca se filtren notas académicas crudas (`co.grades`) en *Órbita.* ni hacia otras empresas.
      * Que el detalle de `co.achievements` (reverso de carta) quede oculto para startups ajenas y *Órbita.* (solo `medalsCount`) y que el radar `???` devuelva únicamente `{ dept, near: true }` sin exponer umbrales ni reglas.
    - Verificar que la consulta a la API externa del barril Brent se realice **exclusivamente desde PHP en el servidor** (nunca desde el navegador del menor) para evitar fugas de IP hacia terceros.
+   - **Verificador Automático de Permisos Google Drive (`_drive_verifier_config`, `GET/POST /api/admin/drive-verifier`, `POST /api/drive/check-access`):** Comprobar que `_drive_verifier_config` (y cualquier `token`/`tokenEnc`) nunca se filtre en `/api/state`, copias de seguridad ni respuestas API; que las llamadas salientes al Apps Script de Fomento se ejecuten **exclusivamente desde PHP en CDMON** (nunca desde el navegador del menor), con lista blanca anti-SSRF estricta (`script.google.com`, `script.googleusercontent.com`) y presupuesto global de 4 s; y que sea **100 % Zero-PII** (enviando solo `fileId` y aplicando rate-limit por rol/`coId` sin almacenar `REMOTE_ADDR`).
 3. **Campos de Texto Libre e Interacción (Riesgo de Inyección Accidental de PII)**:
    - Inspeccionar buzones de sugerencias, nombres de empresas y chats internos.
    - Comprobar filtros LOPD / sanitización de nombres reales y palabras no permitidas (`validateSafeText`, moderación de contenido).

@@ -21,7 +21,7 @@ Desarrollador de software de MARS-KET OS. Codificas las soluciones técnicas def
 - **Anti-resurrecciones (*Tombstones*) y Concurrencia:** Toda eliminación persistente (sugerencias, avisos, artículos, empresas) debe registrarse en listas negras (`deletedSuggestionIds`, `dismissedNotificationIds`, `deletedCompanyIds`, etc.) y respetar `sharedUpdatedAt` / `ETag`.
 
 ## 2. Checklist de Reglas Innegociables de MARS-KET OS
-- **Zero-Text RGPD (Protección del Menor):** Prohibido crear `input[type="text"]` libres o `<textarea>` para alumnos. Toda entrada se canaliza con selectores desplegables tipificados, valores numéricos acotados o enlaces de Google Drive con permiso **«Fomento centros de enseñanza (Lector)»**.
+- **Zero-Text RGPD y Verificador Drive (`v2.1.66`–`v2.1.68`):** Prohibido crear `input[type="text"]` libres o `<textarea>` para alumnos. Toda entrada se canaliza con selectores desplegables tipificados, valores numéricos acotados o enlaces de Google Drive con permiso **«Fomento centros de enseñanza (Lector)»**. Todo nuevo formulario de alumno que envíe una URL de Google Drive debe seguir la cadena `validateStudentDriveUrl` → `requireDrivePermCheck` → **`ui.runWithDriveAccessGate(...)`** (síncrono en tests VM sin `fetch` y *fail-open* en aula si Google tarda > 4 s), preservando el botón `🛡️ Comprobar` y el bloqueo del verificador a `BIO`.
 - **Ergonomía BYOD (móvil 360px) y Aula:** Controles táctiles con `min-h-[44px]`, evitar cortes en importes `€v` (`whitespace-nowrap`), vigilar que reglas CSS globales no oculten inputs, e incluir filtros por clase `A–F`/`TEST` en tablas docentes (excluyendo `TEST` a profesores de materia).
 - **Reglas de negocio clave:**
   - Bloqueo en **números rojos** (`saldo <= 0 €v`) para gastos, órdenes, compras B2B y campañas.
@@ -31,7 +31,7 @@ Desarrollador de software de MARS-KET OS. Codificas las soluciones técnicas def
 - **Seguridad XSS y Resiliencia:**
   - Escapar siempre datos dinámicos en `innerHTML` (`escapeHTML` / `escapeAttr`), pasar todo ID dinámico en `onclick`/`onchange` por `ui.escapeJsArg(...)` y todo enlace documental por `ui.sanitizeDriveUrl(...)`.
   - En servidor (`api/index.php`), normalizar JSON con `decodeJsonArray()` y mantener CORS restringido con `Vary: Origin`.
-  - Guardas estrictas de DOM (`if (!el) return;`) y fallbacks en `state.migrate()` para nuevas claves.
+  - Guardas estrictas de DOM (`if (!el) return;`), fallbacks en `state.migrate()` para nuevas claves y limpieza en `auth.logout()` de cualquier caché o estado efímero nuevo (`ui._*`).
   - Declarar en `const state = { ... }` (`js/state.js`) cualquier propiedad interna nueva (`this.*`) antes de `Object.seal(state)` en `index.html`.
   - Prohibido usar `export` en ficheros dentro de `js/` (arquitectura ES6 sin bundler cargada vía `<script>`).
   - Mantener intacta la estética ciberpunk marciana oficial.
