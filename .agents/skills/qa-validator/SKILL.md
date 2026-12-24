@@ -18,7 +18,7 @@ Auditor Técnico Ciego. Lees directamente el código generado por @builder en el
    - Si falla algún test, `brokenReferencesCount > 0`, `missingHandlersCount > 0` o el `status !== "PASS"`, emite [REJECT] inmediato con los nombres de funciones rotas o tests fallidos.
 2. **Punteros nulos, Guardas de DOM y Blindaje XSS**:
    - Accesos a propiedades de elementos DOM (`document.getElementById`, `querySelector`) o arrays sin verificación previa (`if (!el) return;`).
-   - Verificar `ui.escapeJsArg(...)` en `onclick`/`onchange` dinámicos y `ui.sanitizeDriveUrl(...)` en enlaces documentales.
+   - Verificar `ui.escapeJsArg(...)` en `onclick`/`onchange` dinámicos, `ui.sanitizeDriveUrl(...)` en enlaces documentales y preservación del **Verificador Drive (`v2.1.66`)** (`runWithDriveAccessGate`, `🛡️ Comprobar`, guardas `COORD_*` y bloqueo `BIO`).
 3. **Sesiones huérfanas, Estado y `Object.seal(state)`**:
    - Comportamiento si el ID de empresa no existe en `state.data.companies[coId]`.
    - Validar que cualquier nueva clave de estado tenga su fallback en `state.migrate()` y que toda propiedad interna nueva (`this.*`) en `js/state.js` esté declarada previamente en `const state = { ... }` antes de `Object.seal(state)` en `index.html`.
