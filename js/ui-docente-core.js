@@ -215,8 +215,6 @@ Object.assign(ui, {
         ];
         const visibleClasses = isCoord ? classes : classes.filter(c => c.key !== 'TEST');
 
-        const global = stats['ALL'] || { companyCount: 0, totalPending: 0, deliveredDeliverables: 0, criticalBalanceCount: 0 };
-        const globalPending = getScopedPending(global);
         const companiesMap = state.data.companies || {};
         const getSubjectPendingForClass = (clsKey) => {
             if (isCoord || isBio || typeof this.getPendingEvalDocsForSubject !== 'function') return null;
@@ -258,24 +256,13 @@ Object.assign(ui, {
                 <span class="inline-flex items-center gap-1 shrink-0 font-mono text-[10px]">
                     ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
                     ${isBio ? '' : `<span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>`}
-                    ${isCoord && s.criticalBalanceCount > 0 ? `<span class="text-red-400 font-bold" title="${s.criticalBalanceCount} empresa(s) <300€v">💸${s.criticalBalanceCount}</span>` : ''}
-                    ${isCoord && s.bottleneckCount > 0 ? `<span class="text-amber-300 font-bold" title="${s.bottleneckCount} en riesgo plazo">⏰${s.bottleneckCount}</span>` : ''}
                 </span>
             </button>`;
         }).join('');
 
         return `
-        <div class="sticky sticky-below-hud z-30 mb-3 bg-slate-950/95 backdrop-blur-sm border border-slate-800/90 rounded p-2.5 shadow-sm">
-            <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                <div class="flex items-center gap-2 text-xs font-mono">
-                    <span>📡</span>
-                    <span class="font-orbitron font-black text-mars-cyan uppercase">Filtro de Clases</span>
-                    <span class="text-slate-400 hidden sm:inline">· Activo: <strong class="text-mars-yellow uppercase">${currentCls === 'ALL' ? 'Todas (A–F)' : (currentCls === 'TEST' ? 'Pruebas' : 'Clase ' + currentCls)}</strong></span>
-                </div>
-                ${(isCoord || isFyq || isMat || isLen || isLye) ? (globalPending > 0 ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase">Pendientes trámites: ${globalPending}</span>` : '<span class="text-emerald-400 text-[10px] font-mono">✅ Trámites al día</span>') : ''}
-            </div>
-            <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza para ver todas las clases</p>
-            <div class="flex overflow-x-auto scrollbar-hide pb-1 sm:pb-0 sm:flex-wrap gap-1.5">
+        <div class="mb-3 bg-slate-950/90 border border-slate-800/90 rounded p-2 shadow-sm">
+            <div class="flex flex-nowrap overflow-x-auto scrollbar-hide pb-1 sm:pb-0 sm:flex-wrap sm:overflow-visible gap-1.5">
                 ${pillsHtml}
             </div>
         </div>`;
@@ -439,7 +426,6 @@ Object.assign(ui, {
         const coordOnlyTabs = [
             'home', 'finance_admin', 'contest', 'startups', 'gamification',
             'gamif_league', 'gamif_medals', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_contest',
-            'orbita', 'dossier', 'market',
             'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'
         ];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
@@ -487,16 +473,8 @@ Object.assign(ui, {
                 return sum + (this.getPendingEvalDocsForSubject(coItem, state.user.role).pendingCount || 0);
             }, 0);
         }
-        let fyqDeliverablesPendDash = 0;
-        if (isCoord && typeof this.getPendingEvalDocsForSubject === 'function') {
-            const coordClsFilter = this.currentClassFilter || 'ALL';
-            Object.values(state.data.companies || {}).forEach(coF => {
-                if (!this.matchesClassFilter(coF, coordClsFilter)) return;
-                fyqDeliverablesPendDash += (this.getPendingEvalDocsForSubject(coF, 'FYQ').pendingCount || 0);
-            });
-        }
         let customsPendingCount = isCoord
-            ? ((activeStats?.totalPending ?? 0) + fyqDeliverablesPendDash)
+            ? (activeStats?.totalPending ?? 0)
             : (isFyqTeacher
                 ? (Number(activeStats?.pendingAesa || 0) + Number(activeStats?.pendingFlightsVideo ?? activeStats?.pendingFlights ?? 0))
                 : (isMatTeacher
@@ -517,13 +495,13 @@ Object.assign(ui, {
         let coordMobileDrawerHtml = '';
         let activeCoordItemLabel = 'Resumen Hoy';
         const teacherRoleUpper = String(state.user.role || '').toUpperCase();
-        const isEvaluatorSubject = !isCoord && ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'].includes(teacherRoleUpper);
         if (!isCoord) {
             // MODO AULA / CALIFICACIÓN DIARIA (Simplificado para los 6 roles docentes de asignatura y BIO)
             const isEval = (currentTab === 'eval');
             const isDash = (currentTab === 'dash');
-            const isMoreActiveTab = (currentTab === 'contracts' || currentTab === 'hr');
-            const moreActiveLabel = currentTab === 'hr' ? ' · Avisos HR' : (currentTab === 'contracts' ? ' · Contratos' : '');
+            const isOrbita = (currentTab === 'orbita');
+            const isMoreActiveTab = (currentTab === 'contracts' || currentTab === 'hr' || currentTab === 'dossier' || currentTab === 'market');
+            const moreActiveLabel = currentTab === 'hr' ? ' · Avisos HR' : (currentTab === 'contracts' ? ' · Contratos' : (currentTab === 'dossier' ? ' · Dossiers' : (currentTab === 'market' ? ' · Mercado' : '')));
             const moreMenuOpen = Boolean(this.teacherMoreMenuOpen);
             tabsHtml = `
             <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
@@ -534,7 +512,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${teacherRoleUpper === 'BIO' ? '📊 Acta General (Consulta)' : '📝 Mis Entregas y Notas'}</span>
+                    <span>${teacherRoleUpper === 'BIO' ? '📊 Acta General (Consulta)' : '📝 Evaluar'}</span>
                     ${teacherRoleUpper !== 'BIO' && deliveredCount > 0 ? `<span class="${isEval ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
                 </button>
                 ${canSeeAduanaTab ? `
@@ -545,10 +523,19 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${isFyqTeacher ? '🚀 AESA y Recepción FyQ' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
+                    <span>${isFyqTeacher ? '🚀 AESA y Vuelos' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Notas de Prensa' : '📢 Acciones de Marketing'))}</span>
                     ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
-                <div class="relative sm:ml-auto" data-teacher-more-menu="1">
+                <button type="button" role="tab" aria-selected="${isOrbita}"
+                    onclick="ui.navigateAdmin('orbita')"
+                    class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 ${
+                        isOrbita
+                            ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>📰 Órbita.</span>
+                </button>
+                <div class="relative ml-auto" data-teacher-more-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${moreMenuOpen ? 'true' : 'false'}"
                         onclick="ui.teacherMoreMenuOpen = !ui.teacherMoreMenuOpen; ui.teacherEvalMoreMenuOpen = false; ui.render();"
                         class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 ${
@@ -556,12 +543,22 @@ Object.assign(ui, {
                                 ? 'bg-mars-pink text-white border-mars-pink shadow-[0_0_10px_rgba(255,42,133,0.3)]'
                                 : (moreMenuOpen ? 'bg-slate-800 text-white border-mars-pink' : 'bg-mars-card text-mars-pink-soft border-mars-border hover:text-white hover:border-mars-pink/60')
                         }">
-                        <span>⋯ Más opciones${moreActiveLabel}</span>
+                        <span>⋯ Más${moreActiveLabel}</span>
                         ${pendingHrAll > 0 ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-pink text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>` : ''}
                         <span aria-hidden="true" class="text-[10px] opacity-80">${moreMenuOpen ? '▴' : '▾'}</span>
                     </button>
                     ${moreMenuOpen ? `
-                    <div role="menu" aria-label="Opciones secundarias docentes" class="teacher-more-popover absolute mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/60 shadow-2xl z-40 p-1.5 space-y-1">
+                    <div role="menu" aria-label="Opciones secundarias docentes" class="absolute right-0 mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/60 shadow-2xl z-40 p-1.5 space-y-1">
+                        <button type="button" role="menuitem"
+                            onclick="ui.navigateAdmin('dossier')"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${currentTab === 'dossier' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
+                            <span>📁 Inspeccionar Dossiers</span>
+                        </button>
+                        <button type="button" role="menuitem"
+                            onclick="ui.navigateAdmin('market')"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${currentTab === 'market' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
+                            <span>🛒 Inspeccionar Mercado</span>
+                        </button>
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('hr')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
@@ -580,16 +577,10 @@ Object.assign(ui, {
                         </button>
                         <div class="border-t border-slate-800 my-1"></div>
                         <button type="button" role="menuitem"
-                            onclick="ui.teacherMoreMenuOpen = false; ui.exportOfficialCatalogPDF();"
+                            onclick="ui.teacherMoreMenuOpen = false; ui.render(); ui.exportOfficialCatalogPDF();"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-300 hover:bg-slate-800 flex items-center gap-2 transition-colors">
                             <span>📦 Catálogo Oficial (PDF A4)</span>
                         </button>
-                        ${isEvaluatorSubject ? `
-                        <button type="button" role="menuitem"
-                            onclick="ui.teacherMoreMenuOpen = false; ui.printTeacherCheatSheetPDF('${this.escapeJsArg(teacherRoleUpper)}');"
-                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
-                            <span>📄 Mi Chuleta de Asignatura (PDF A4)</span>
-                        </button>` : ''}
                     </div>` : ''}
                 </div>
             </div>
@@ -646,7 +637,6 @@ Object.assign(ui, {
                         { id: 'gamif_league', icon: '🏆', label: 'Liga & IGE', badge: 0, tone: 'neutral' },
                         { id: 'gamif_medals', icon: '🏅', label: 'Medallas', badge: 0, tone: 'neutral' },
                         { id: 'gamif_brent', icon: '⛽', label: 'Índice Brent', badge: 0, tone: 'neutral' },
-                        { id: 'gamif_flags', icon: '🎛️', label: 'Módulos Activos', badge: 0, tone: 'neutral' },
                         { id: 'gamif_dividends', icon: '💸', label: 'Dividendos F2', badge: 0, tone: 'neutral' },
                         {
                             id: 'gamif_duels',
@@ -673,6 +663,7 @@ Object.assign(ui, {
                     title: '⚙️ Sistema',
                     summaryBadge: 0,
                     items: [
+                        { id: 'gamif_flags', icon: '🎛️', label: 'Módulos Activos', badge: 0, tone: 'neutral' },
                         { id: 'settings', icon: '⏳', label: 'Fases y Plazos', badge: 0, tone: 'neutral' },
                         { id: 'telemetry', icon: '📈', label: 'Telemetría', badge: 0, tone: 'neutral' },
                         { id: 'backups', icon: '💾', label: 'Copias Seguridad', badge: 0, tone: 'neutral' }
@@ -801,7 +792,6 @@ Object.assign(ui, {
             <div class="hidden lg:flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-mars-border">
                 <div class="flex items-center gap-2 min-w-0">
                     <h2 class="font-orbitron text-sm font-black text-white uppercase tracking-wider truncate">${this.escapeHTML(activeCoordItemLabel)}</h2>
-                    <span class="text-[11px] font-mono text-slate-400 uppercase shrink-0">· Panel de Coordinación</span>
                 </div>
                 <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center gap-1.5 shrink-0">
                     <span>🔍 Buscar Startup</span>
@@ -825,9 +815,8 @@ Object.assign(ui, {
             }
         }
 
-        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_duels', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && this.adminGamifSubTab === 'contest');
-        const showRoadmap = isEvaluatorSubject && (currentTab === 'eval' || currentTab === 'dash');
-        const roadmapHtml = showRoadmap ? this.renderTeacherRoadmapCard({ deliveredCount, customsPendingCount }) : '';
+        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && (this.adminGamifSubTab === 'contest' || this.adminGamifSubTab === 'dividends'));
+        const roadmapHtml = '';
         if (!isCoord) {
             wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + roadmapHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
         } else {
@@ -869,37 +858,26 @@ Object.assign(ui, {
                     const isLenOrCoord = state.user.role === 'LEN' || isCoord || Boolean(state.user.isCoordinator) || (state.user.role && String(state.user.role).startsWith('COORD'));
                     const launchLicensePanel = isFyqOrCoord ? this.renderAdminLaunchLicensePanel() : '';
                     const flightVerifPanel = (isMatOrCoord && typeof this.renderFlightVerificationPanel === 'function') ? this.renderFlightVerificationPanel() : '';
-                    const fyqPanel = isFyqOrCoord ? this.renderFyqReceptionPanel() : '';
                     const mktActionPanel = (isLyeOrCoord || isLenOrCoord) ? this.renderMktActionReceptionPanel() : '';
                     const pressReleasePanel = isLenOrCoord && typeof this.renderPressReleaseReceptionPanel === 'function' ? this.renderPressReleaseReceptionPanel() : '';
                     if (!isCoord) {
-                        subContainer.innerHTML = launchLicensePanel + flightVerifPanel + fyqPanel + mktActionPanel + pressReleasePanel;
+                        subContainer.innerHTML = launchLicensePanel + flightVerifPanel + mktActionPanel + pressReleasePanel;
                         break;
                     }
 
-                    // Filtro de bloques en Validaciones y Aduana para Coordinación (evita sábana vertical)
-                    let fyqDeliverablesPend = 0;
-                    Object.values(state.data.companies || {}).forEach(coF => {
-                        if (!this.matchesClassFilter(coF, this.currentClassFilter || 'ALL')) return;
-                        if (typeof this.getPendingEvalDocsForSubject === 'function') {
-                            fyqDeliverablesPend += (this.getPendingEvalDocsForSubject(coF, 'FYQ').pendingCount || 0);
-                        }
-                    });
-
+                    // Filtro de bloques en Validaciones y Aduana para Coordinación (sin Entregas FyQ curriculares)
                     const aesaPend = Number(activeStats?.pendingAesa || 0);
                     const flightsPend = Number(activeStats?.pendingFlights || 0);
-                    const fyqPend = fyqDeliverablesPend;
                     const mktPend = Number(activeStats?.pendingMkt || 0);
                     const pressPend = Number(activeStats?.pendingPressReleases || 0);
                     const b2bPend = Number(activeStats?.pendingB2B || 0) + Number(activeStats?.pendingBrands || 0) + Number(activeStats?.pendingNameChanges || 0) + Number(activeStats?.pendingIncidents || 0) + Number(activeStats?.pendingAux || 0) + Number(activeStats?.pendingCustom || 0);
-                    const totalDashPend = aesaPend + flightsPend + fyqPend + mktPend + pressPend + b2bPend;
+                    const totalDashPend = aesaPend + flightsPend + mktPend + pressPend + b2bPend;
 
                     const dashPanel = this.renderAdminDash();
                     const activeDashFilter = this.dashFilter || 'PENDING';
                     const dashBlocks = [
                         { id: 'aesa', label: '🚀 AESA', count: aesaPend, html: launchLicensePanel },
                         { id: 'flights', label: '📐 Vuelos', count: flightsPend, html: flightVerifPanel },
-                        { id: 'fyq', label: '🔬 Entregas FyQ', count: fyqPend, html: fyqPanel },
                         { id: 'mkt', label: '📢 Marketing', count: mktPend, html: mktActionPanel },
                         { id: 'press', label: '📰 Prensa', count: pressPend, html: pressReleasePanel },
                         { id: 'b2b', label: '🛃 Aduana, I+D y Marca', count: b2bPend, html: dashPanel }
@@ -912,7 +890,7 @@ Object.assign(ui, {
                             <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${totalDashPend > 0 ? 'bg-black text-amber-300' : 'bg-emerald-950 text-emerald-300'}">${totalDashPend}</span>
                         </button>
                         <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-all ${activeDashFilter === 'ALL' ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
-                            📋 Ver todos (6)
+                            📋 Ver todos (5)
                         </button>
                         <span class="hidden sm:inline-block h-6 w-px bg-slate-700 mx-1"></span>
                         ${dashBlocks.map(b => {
@@ -1033,7 +1011,7 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-sm sm:text-base font-black text-mars-cyan uppercase tracking-wider">🏠 Resumen de Coordinación · Hoy</h3>
                     <p class="text-xs text-slate-300 mt-0.5">Vista rápida para actuar sin ruido · Filtro activo: <strong class="text-mars-yellow">${this.escapeHTML(clsLabel)}</strong></p>
                 </div>
-                <span class="text-[11px] font-mono px-2.5 py-1 rounded border border-mars-border bg-slate-900 text-slate-300 shrink-0">3 fijos + 4 carpetas en el menú</span>
+                <button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/50 hover:border-mars-cyan text-xs font-bold text-mars-cyan hover:text-white rounded-sm shrink-0">📄 Informe de Fase</button>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1105,17 +1083,6 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.selectCoordTab('gamif_league')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">🎮 Gamif.</button>
                     </div>
                 </div>
-            </div>
-
-            <div class="bg-mars-card/80 border border-mars-border rounded-sm p-3 flex flex-wrap items-center gap-2">
-                <span class="text-xs font-mono font-bold text-slate-400 uppercase mr-1">Accesos rápidos:</span>
-                <button type="button" onclick="ui.selectCoordTab('gamif_league')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/50 hover:border-emerald-400 text-xs font-bold text-emerald-300 hover:text-white rounded-sm">🏆 Clasificación</button>
-                <button type="button" onclick="ui.selectCoordTab('startups')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">🔑 Startups y PINs</button>
-                <button type="button" onclick="ui.selectCoordTab('orbita')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-pink text-xs font-bold text-slate-200 hover:text-white rounded-sm">📰 Órbita.</button>
-                <button type="button" onclick="ui.selectCoordTab('dossier')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">📁 Dossiers</button>
-                <button type="button" onclick="ui.selectCoordTab('catalog')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">🛒 Catálogo B2C</button>
-                <button type="button" onclick="ui.selectCoordTab('settings')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-bold text-slate-200 hover:text-white rounded-sm">⏳ Fases y Plazos</button>
-                <button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/50 hover:border-mars-cyan text-xs font-bold text-mars-cyan hover:text-white rounded-sm">📄 Informe de Fase</button>
             </div>
         </div>`;
     },
@@ -1332,6 +1299,8 @@ Object.assign(ui, {
         const canScoreMkt = isCoordUser || roleUpper === 'LEN' || roleUpper === 'LYE';
         const canDraftOrbita = isCoordUser || roleUpper === 'LEN';
         let rows = '';
+        let resolvedRows = '';
+        let resolvedCount = 0;
 
         for (const cid in companies) {
             const co = companies[cid];
@@ -1359,7 +1328,7 @@ Object.assign(ui, {
                                 ].map(s => `<button type="button" onclick="ui.gradeMktActionScore('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}', ${s.v})" class="min-h-[44px] min-w-[44px] px-2 py-1 text-[11px] font-mono font-black rounded border transition-colors ${curScore === s.v ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${s.lbl}</button>`).join('')}
                             </div>` : '';
 
-                        rows += `
+                        const rowHtml = `
                             <tr class="border-b border-slate-800 text-xs hover:bg-slate-900/60 transition-colors">
                                 <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(coName)}</td>
                                 <td class="p-2.5 text-white font-medium">${this.escapeHTML(c.packageName || c.title || 'Campaña MKT')}</td>
@@ -1387,12 +1356,18 @@ Object.assign(ui, {
                                 </td>
                             </tr>
                         `;
+                        if (isApproved) {
+                            resolvedCount++;
+                            resolvedRows += rowHtml;
+                        } else {
+                            rows += rowHtml;
+                        }
                     }
                 });
             });
         }
 
-        if (!rows) {
+        if (!rows && !resolvedRows) {
             if (isCoordUser) return '';
             return `
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400 mb-6">
@@ -1400,6 +1375,17 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 font-sans">Ninguna startup de la clase seleccionada ha elevado todavía acciones publicitarias validadas por su CEO.</p>
             </div>`;
         }
+
+        const mktTableHead = `<thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
+                        <tr>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Paquete</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Acción Publicitaria</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Aprobación CEO</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Estado, Nota y Órbita</th>
+                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Enlace Drive</th>
+                        </tr>
+                    </thead>`;
 
         return `
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400 mb-6">
@@ -1409,23 +1395,26 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300">Al aprobar parte con 6 pt (base). Usa 4 / 6 / 8 / 10 para valorar o redacta la noticia en Órbita.</p>
                 </div>
             </div>
+            ${rows ? `
             <div class="overflow-x-auto max-h-72 overflow-y-auto border border-slate-800">
                 <table class="w-full text-left border-separate border-spacing-0">
-                    <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
-                        <tr>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Paquete</th>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Acción Publicitaria</th>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Aprobación CEO</th>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Estado, Nota y Órbita</th>
-                            <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Enlace Drive</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rows}
-                    </tbody>
+                    ${mktTableHead}
+                    <tbody>${rows}</tbody>
                 </table>
-            </div>
+            </div>` : `<p class="text-xs text-emerald-300 font-mono">✅ Sin acciones publicitarias pendientes de aprobar.</p>`}
+            ${resolvedCount > 0 ? `
+            <details class="${rows ? 'mt-3' : 'mt-2'} border border-slate-800 bg-slate-950/70 rounded">
+                <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-amber-300 select-none">
+                    <span>📂 Histórico resuelto (${resolvedCount})</span>
+                    <span class="text-amber-300 shrink-0">▼ Ver histórico</span>
+                </summary>
+                <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
+                    <table class="w-full text-left border-separate border-spacing-0">
+                        ${mktTableHead}
+                        <tbody>${resolvedRows}</tbody>
+                    </table>
+                </div>
+            </details>` : ''}
         </div>
         `;
     },
@@ -2161,20 +2150,23 @@ Object.assign(ui, {
         if (this._teacherMenuListenersBound || typeof document === 'undefined') return;
         this._teacherMenuListenersBound = true;
         document.addEventListener('click', (e) => {
-            if (!this.teacherMoreMenuOpen && !this.teacherEvalMoreMenuOpen) return;
+            if (!this.teacherMoreMenuOpen && !this.teacherEvalMoreMenuOpen && !this.coordActaToolsMenuOpen) return;
             const target = e.target;
             const insideMain = target && typeof target.closest === 'function' && target.closest('[data-teacher-more-menu="1"]');
             const insideEval = target && typeof target.closest === 'function' && target.closest('[data-teacher-eval-more-menu="1"]');
-            if (!insideMain && !insideEval) {
+            const insideActa = target && typeof target.closest === 'function' && target.closest('[data-coord-acta-tools-menu="1"]');
+            if (!insideMain && !insideEval && !insideActa) {
                 this.teacherMoreMenuOpen = false;
                 this.teacherEvalMoreMenuOpen = false;
+                this.coordActaToolsMenuOpen = false;
                 if (state.user?.admin) this.render();
             }
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && (this.teacherMoreMenuOpen || this.teacherEvalMoreMenuOpen)) {
+            if (e.key === 'Escape' && (this.teacherMoreMenuOpen || this.teacherEvalMoreMenuOpen || this.coordActaToolsMenuOpen)) {
                 this.teacherMoreMenuOpen = false;
                 this.teacherEvalMoreMenuOpen = false;
+                this.coordActaToolsMenuOpen = false;
                 if (state.user?.admin) this.render();
             }
         });

@@ -1323,6 +1323,13 @@ const ui = {
             }
             this.activeFullArticleReader = null;
         }
+        if (state.user?.admin && ['news', 'dossier', 'market'].includes(view)) {
+            this._pendingAnchorId = pendingAnchor;
+            if (typeof this.navigateAdmin === 'function') {
+                this.navigateAdmin(view === 'news' ? 'orbita' : view, opts || {});
+            }
+            return;
+        }
         if (state.user?.isVip) {
             this._pendingAnchorId = null;
             markScrollReset('news');
@@ -1460,6 +1467,7 @@ const ui = {
         }
         this.teacherMoreMenuOpen = false;
         this.teacherEvalMoreMenuOpen = false;
+        this.coordActaToolsMenuOpen = false;
         const pendingAnchor = (opts && typeof opts.anchorId === 'string' && opts.anchorId.trim()) ? opts.anchorId.trim() : null;
         this._pendingAnchorId = pendingAnchor;
         if (pendingAnchor) {
@@ -5675,39 +5683,55 @@ const ui = {
                 miniLogo.innerHTML = '';
             }
         } else if (state.user.admin) {
-            if (hudHeaderEl) delete hudHeaderEl.dataset.hudMode;
-            if (hudTopRowEl) { hudTopRowEl.classList.remove('flex-nowrap', 'sm:flex-wrap'); hudTopRowEl.classList.add('flex-wrap'); }
-            if (brandBlockEl) { brandBlockEl.classList.remove('hidden'); brandBlockEl.classList.add('flex'); }
-            if (studentChipEl) { studentChipEl.classList.add('hidden'); studentChipEl.classList.remove('flex'); }
-            if (btnGearEl) { btnGearEl.classList.add('hidden'); btnGearEl.classList.remove('flex'); }
-            if (gearPopoverEl) gearPopoverEl.classList.add('hidden');
-            if (btnCalmEl) { btnCalmEl.classList.remove('hidden'); btnCalmEl.classList.add('flex'); }
-            if (btnZoomEl) { btnZoomEl.classList.remove('hidden'); btnZoomEl.classList.add('flex'); }
-            if(cloudEl) cloudEl.classList.remove('hidden');
-            if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
-            if(vipExitBtn) { vipExitBtn.classList.add('hidden'); vipExitBtn.classList.remove('flex'); }
-            if(tacticalRow) tacticalRow.classList.remove('hidden');
-            if(sandboxBadgeEl) {
+            if (hudHeaderEl) hudHeaderEl.dataset.hudMode = 'admin';
+            if (hudTopRowEl) { hudTopRowEl.classList.remove('flex-wrap'); hudTopRowEl.classList.add('flex-nowrap', 'sm:flex-wrap'); }
+            if (brandBlockEl) { brandBlockEl.classList.add('hidden', 'sm:flex'); brandBlockEl.classList.remove('flex'); }
+            if (studentChipEl) { studentChipEl.classList.remove('hidden'); studentChipEl.classList.add('flex'); }
+            if (btnGearEl) { btnGearEl.classList.remove('hidden'); btnGearEl.classList.add('flex'); }
+            if (btnCalmEl) { btnCalmEl.classList.add('hidden'); btnCalmEl.classList.remove('flex'); }
+            if (btnZoomEl) { btnZoomEl.classList.add('hidden'); btnZoomEl.classList.remove('flex'); }
+            if (cloudEl) { cloudEl.classList.add('hidden', 'sm:inline-flex'); cloudEl.classList.remove('inline-flex'); }
+            if (mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
+            if (vipExitBtn) { vipExitBtn.classList.add('hidden'); vipExitBtn.classList.remove('flex'); }
+            if (tacticalRow) tacticalRow.classList.add('hidden');
+            if (sandboxBadgeEl) {
                 sandboxBadgeEl.classList.add('hidden');
                 sandboxBadgeEl.innerText = '';
             }
-            if(balEl) balEl.classList.add('hidden');
-            if(btnIaEl) btnIaEl.classList.add('hidden');
-            if(infoEl) {
-                const teacherInfo = `Claustro · ${state.data.config.teachers[state.user.role]?.name.toUpperCase() || 'ROOT'}`;
+            if (balEl) balEl.classList.add('hidden');
+            if (btnIaEl) btnIaEl.classList.add('hidden');
+            const teacherRoleObj = state.data?.config?.teachers?.[state.user.role];
+            const isCoordHudAdmin = Boolean(state.user.isCoordinator || String(state.user.role || '').toUpperCase().startsWith('COORD'));
+            const teacherRoleShort = isCoordHudAdmin ? 'COORDINACIÓN' : (teacherRoleObj?.name ? teacherRoleObj.name.toUpperCase() : String(state.user.role || 'ROOT').toUpperCase());
+            const teacherInfo = `Claustro · ${teacherRoleShort}`;
+            if (infoEl) {
                 infoEl.innerText = teacherInfo;
                 infoEl.title = teacherInfo;
             }
-            if(miniLogo) {
+            if (studentChipEl) {
+                const phMetaAdmin = this.getPhaseClockMetrics(null);
+                const phAdminBadge = phMetaAdmin.inCriticalWindow
+                    ? `<span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-400 text-amber-300 text-[10px] font-mono font-bold whitespace-nowrap shrink-0">⏰ F${this.escapeHTML(phMetaAdmin.phaseInfo.key)} · ${phMetaAdmin.daysRemaining}d</span>`
+                    : `<span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-mars-cyan/15 border border-mars-cyan/60 text-mars-cyan text-[10px] font-mono font-bold whitespace-nowrap shrink-0">FASE ${this.escapeHTML(phMetaAdmin.phaseInfo.key)}</span>`;
+                studentChipEl.innerHTML = `
+                    <div class="min-w-0 flex items-center gap-2 overflow-hidden">
+                        <span class="font-mono text-xs font-bold text-slate-100 uppercase truncate" title="${this.escapeAttr(teacherInfo)}">${this.escapeHTML(teacherRoleShort)}</span>
+                        ${phAdminBadge}
+                    </div>`;
+            }
+            if (miniLogo) {
                 miniLogo.classList.add('hidden');
                 miniLogo.innerHTML = '';
             }
+            if (typeof this.syncStudentGearPopover === 'function') {
+                this.syncStudentGearPopover();
+            }
             const leagueNavTab = document.getElementById('nav-tab-league');
-            if(leagueNavTab) leagueNavTab.classList.add('hidden');
+            if (leagueNavTab) leagueNavTab.classList.add('hidden');
         } else {
             if (hudHeaderEl) hudHeaderEl.dataset.hudMode = 'student';
             if (hudTopRowEl) { hudTopRowEl.classList.remove('flex-wrap'); hudTopRowEl.classList.add('flex-nowrap', 'sm:flex-wrap'); }
-            if (brandBlockEl) { brandBlockEl.classList.add('hidden'); brandBlockEl.classList.remove('flex'); }
+            if (brandBlockEl) { brandBlockEl.classList.add('hidden'); brandBlockEl.classList.remove('flex', 'sm:flex'); }
             if (studentChipEl) { studentChipEl.classList.remove('hidden'); studentChipEl.classList.add('flex'); }
             if (btnGearEl) { btnGearEl.classList.remove('hidden'); btnGearEl.classList.add('flex'); }
             if (btnCalmEl) { btnCalmEl.classList.add('hidden'); btnCalmEl.classList.remove('flex'); }
@@ -5850,23 +5874,24 @@ const ui = {
         }
 
         if(cloudEl) {
+            const cloudDisp = state.user?.admin ? 'hidden sm:inline-flex' : 'hidden';
             if(state.isSyncing) {
-                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-cyan text-mars-cyan bg-mars-cyan/10 whitespace-nowrap';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-cyan text-mars-cyan bg-mars-cyan/10 whitespace-nowrap`;
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚡</span><span class="hidden sm:inline">☁️ Guardando...</span>';
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
             } else if(state._hasUnsyncedChanges) {
-                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap`;
                 cloudEl.innerHTML = '<span class="inline sm:hidden">⚠️ Reint.</span><span class="hidden sm:inline">⚠️ Sin subir (Reintentar)</span>';
                 cloudEl.setAttribute('title', 'Hay cambios locales pendientes de subir al servidor. Pulsa para reintentar ahora');
                 cloudEl.onclick = () => { if (typeof state !== 'undefined' && typeof state.pushToCloud === 'function') state.pushToCloud(false); };
             } else if(state.isCloudOnline) {
-                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap`;
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span>';
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
             } else {
-                cloudEl.className = 'min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap`;
                 cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚠️</span><span class="hidden sm:inline">☁️ Sin red</span>';
                 cloudEl.setAttribute('title', 'Sin conexión confirmada con el servidor. Pulsa para reintentar ahora');
                 cloudEl.onclick = async () => {
@@ -5962,8 +5987,9 @@ const ui = {
 
     syncStudentGearPopover() {
         const pop = document.getElementById('hud-student-gear-popover');
-        if (!pop || !state.user || state.user.admin || state.user.isVip) return;
-        const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.34';
+        if (!pop || !state.user || state.user.isVip) return;
+        const isAdminUser = Boolean(state.user.admin);
+        const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.67';
         const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
         const zoomMap = { normal: '100%', large: '110%', xlarge: '120%' };
         const zoomVal = (typeof localStorage !== 'undefined' && zoomMap[localStorage.getItem('marsket_text_zoom')]) || '100%';
@@ -5989,7 +6015,7 @@ const ui = {
                 <span class="text-[11px] font-mono text-slate-300">${zoomVal}</span>
             </button>
             <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.showGuide();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-mars-cyan font-bold">
-                <span>📋 Mi Chuleta (Guía)</span>
+                <span>${isAdminUser ? '❓ Guía' : '📋 Mi Chuleta (Guía)'}</span>
             </button>
             <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.modalChangelog();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
                 <span>🚀 Novedades</span>
@@ -6047,10 +6073,10 @@ const ui = {
         const actionBar = document.getElementById('hud-action-bar');
         const navContainer = document.getElementById('nav-container');
         if (isLoggedIn) {
-            const isCoordHud = this.isCoordinatorSession();
+            const isAdminHud = Boolean(state.user && state.user.admin);
             if (appContainer) appContainer.classList.remove('hidden');
             if (hdr) hdr.classList.remove('hidden');
-            if (nav) nav.classList.toggle('hidden', isCoordHud);
+            if (nav) nav.classList.toggle('hidden', isAdminHud);
             if (ftr) ftr.classList.remove('hidden');
             const isVip = !!(state.user && state.user.isVip);
             const btnChangelog = document.getElementById('hud-btn-changelog');

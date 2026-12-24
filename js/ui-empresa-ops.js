@@ -249,10 +249,10 @@ Object.assign(ui, {
                     ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
                     <div class="min-w-0 flex-1">
                         <h2 class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter flex items-center gap-2 flex-wrap">
-                            <span>📦 Compras Físicas y Ensamble en Taller</span>
+                            <span>📦 Recepción de Compras</span>
                             <span class="text-[10px] font-mono text-mars-green bg-mars-green/10 px-2 py-0.5 border border-mars-green/30 font-bold">${approvedOrders.length} LISTAS</span>
                         </h2>
-                        <p class="text-xs text-slate-300 uppercase mt-0.5">${this.escapeHTML(co.name)} · Control de componentes autorizados por Finanzas para adquisición real y montaje.</p>
+                        <p class="text-xs text-slate-300 font-sans mt-0.5">Al confirmar la recepción, las piezas pasan automáticamente al Taller del Técnico y se descuentan del saldo.</p>
                     </div>
                 </div>
                 <button type="button" onclick="ui.navigate('orders')" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3.5 py-2 bg-black border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs transition-colors flex items-center gap-2 whitespace-normal sm:whitespace-nowrap leading-tight text-center">
@@ -832,6 +832,11 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">+ Registrar Ficha de Prompt</button>
                 </div>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4 text-xs font-sans">
+                <div class="bg-slate-900/80 border border-mars-cyan/40 rounded-lg px-3 py-2 text-cyan-200"><strong class="text-mars-cyan">1. Compañero envía</strong> ficha diaria de uso de IA.</div>
+                <div class="bg-slate-900/80 border border-amber-400/40 rounded-lg px-3 py-2 text-amber-200"><strong class="text-amber-300">2. Operaciones aprueba</strong> y pasa a Fichas Aprobadas.</div>
+                <div class="bg-slate-900/80 border border-emerald-500/40 rounded-lg px-3 py-2 text-emerald-200"><strong class="text-emerald-300">3. Pulsa «Copiar Índice»</strong> y pégalo en tu Bitácora 4A/4B.</div>
+            </div>
             ${pendingPrompts.length > 0 ? pendingHtml : ''}
             ${rejectedAiHtml}
             ${invalidatedAiHtml}
@@ -1286,7 +1291,7 @@ Object.assign(ui, {
                 decision: 'VALIDATE'
             });
             if (res && res.ok) {
-                this.notify("Reporte de IA validado y archivado.", "success");
+                this.notify("✅ Ficha registrada en Fichas Aprobadas. Siguiente paso: pulsa «Copiar Índice» y pégalo en vuestra Bitácora 4A/4B.", "success");
                 this.render();
             } else {
                 this.notify(`❌ ${res?.error || 'No se pudo validar el reporte en el servidor.'}`, "error");

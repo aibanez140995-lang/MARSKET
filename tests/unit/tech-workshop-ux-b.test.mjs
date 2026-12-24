@@ -138,22 +138,24 @@ test('Banco de Pruebas Propuesta B: 3 KPIs, botón + REGISTRAR VUELO, sin tarjet
     assert.ok(!context._lastModal.actions.includes('Cerrar'), 'No debe duplicar botón Cerrar');
 });
 
-test('Taller Propuesta B: dos pestañas, lenguaje llano y auto-apertura de Hoja si está devuelta', () => {
+test('Taller Propuesta B (v2.1.67): piezas arriba + Hoja plegable abajo y auto-apertura si está devuelta', () => {
     const { context, makeEl } = loadTechMarketContext();
     const vp = makeEl('vp');
     context.ui.workshopTab = null;
     context.ui.viewTechWorkshop(vp);
 
-    assert.ok(vp.innerHTML.includes('🚀 Piezas y Cohete (1)'));
+    assert.ok(vp.innerHTML.includes('id="tech-bom-scroll-list"'));
+    assert.ok(vp.innerHTML.includes('id="tech-hoja-collapsible"'));
     assert.ok(vp.innerHTML.includes('📋 Hoja de Taller'));
     assert.ok(vp.innerHTML.includes('En cohete'));
     assert.ok(!vp.innerHTML.includes('Mercado B2B'));
 
-    // Si la Hoja está devuelta y workshopTab es null, debe abrir automáticamente la pestaña Hoja
+    // Si la Hoja está devuelta y workshopTab es null, debe abrir automáticamente el <details> Hoja
     context.state.data.companies.CO_A1.deliverables = { hoja_taller_fyq: { status: 'DEVUELTO_A_TECNICO', returnReason: 'Falta cinta' } };
     const vp2 = makeEl('vp2');
     context.ui.workshopTab = null;
     context.ui.viewTechWorkshop(vp2);
+    assert.ok(vp2.innerHTML.includes('id="tech-hoja-collapsible" open'));
     assert.ok(vp2.innerHTML.includes('id="tech-hoja-taller-panel"'));
 });
 

@@ -454,7 +454,7 @@ test('REG-S3-09 [S3-ALTO-07 y S3-MED-14]: teacherValidate añade recreatedAt en 
     assert.equal(mgmtJs.includes('const coId = req.company || req.coId;'), true);
     assert.equal(mgmtJs.includes('onchange="ui.updateCatalogPrice'), false);
     assert.equal(mgmtJs.includes('async addCatalogItem()'), true);
-    assert.equal(mgmtJs.includes('async teacherValidate(pid, ok)'), true);
+    assert.equal(mgmtJs.includes('async teacherValidate(pid, ok'), true);
     assert.equal(mgmtJs.includes("acquireActionLock('exec-dividends'"), true);
     assert.equal(mgmtJs.includes("acquireActionLock('brand-decide-'"), true);
 
@@ -562,8 +562,8 @@ test('REG-S3-15 [S3-DUDA-02 + S3-DUDA-03 + S3-MED-08]: IA solo LYE/COORD, Visor 
     assert.equal(evalJs.includes('En taller (borrador)'), true);
 
     const coreJs = read('js/ui-docente-core.js');
-    assert.equal(coreJs.includes('🚀 AESA y Recepción FyQ'), true);
-    assert.equal(coreJs.includes('if (hasTr && !hasVid && !fl.trigValidated) return cnt + 1;'), true);
+    assert.equal(coreJs.includes('🚀 AESA y Vuelos'), true);
+    assert.equal(coreJs.includes('(hasTr && !hasVid && !fl.trigValidated)'), true);
 });
 test('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Europe/Madrid y saveDeliverableSchedule rechaza openDate > deadline', async () => {
     const mgmtJs = read('js/ui-docente-management.js');

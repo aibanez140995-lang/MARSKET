@@ -481,46 +481,23 @@ Object.assign(ui, {
             return cls === 'ALL' || (co.classGroup || 'A') === cls;
         });
 
-        const chipsHtml = opts.map(o => {
-            const isActive = curCrit === o.id;
+        const selectOptionsHtml = opts.map(o => {
             let pendCount = 0;
             filteredCos.forEach(co => {
                 const st = this.getCompanyCriterionEvalState(co, activeSubject, o.id);
                 if (st.bucket === 'PENDING' || st.bucket === 'RESUBMITTED') pendCount++;
             });
-            return `<button type="button" onclick="ui.setEvalSelectedCriterion('${this.escapeJsArg(o.id)}')"
-                class="min-h-[44px] lg:min-h-[36px] w-full px-2.5 py-1.5 text-xs font-bold rounded border transition-all flex items-center justify-between gap-2 text-left ${
-                    isActive
-                        ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_8px_rgba(0,240,255,0.25)]'
-                        : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
-                }">
-                <span class="flex items-center gap-1.5 min-w-0">
-                    <span class="text-[10px] font-mono px-1 py-0.5 rounded shrink-0 ${isActive ? 'bg-black/15 text-black' : 'bg-slate-900 text-mars-cyan/90 border border-slate-700'}">F${this.escapeHTML(o.phase)}</span>
-                    <span class="truncate">${this.escapeHTML(o.name)}</span>
-                </span>
-                ${pendCount > 0 ? `<span class="${isActive ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendCount}</span>` : ''}
-            </button>`;
+            return `<option value="${this.escapeAttr(o.id)}" ${curCrit === o.id ? 'selected' : ''}>F${this.escapeHTML(o.phase)} · ${this.escapeHTML(o.name)}${pendCount > 0 ? ` (${pendCount} pend.)` : ''}</option>`;
         }).join('');
 
         return `
-        <div class="mb-3 pb-3 border-b border-slate-800 space-y-2">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-mars-cyan">📚 Elegir entregable concreto (${this.escapeHTML(activeSubject)})</span>
-                    <button type="button" onclick="ui.setEvalSelectedCriterion('ALL')"
-                        class="min-h-[44px] lg:min-h-[30px] px-2.5 py-1 text-[11px] font-bold rounded border transition-all ${
-                            curCrit === 'ALL'
-                                ? 'bg-mars-cyan text-black border-mars-cyan font-black'
-                                : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-mars-cyan hover:text-white'
-                        }">
-                        📋 Todos (${opts.length})
-                    </button>
-                </div>
-                ${curCrit !== 'ALL' ? `<span class="text-[11px] font-mono text-amber-300">Mostrando solo este entregable</span>` : ''}
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1.5">
-                ${chipsHtml}
-            </div>
+        <div class="mb-3 pb-3 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label for="eval-deliverable-select" class="text-[11px] font-mono font-bold uppercase tracking-wider text-mars-cyan shrink-0">📚 Entregable (${this.escapeHTML(activeSubject)})</label>
+            <select id="eval-deliverable-select" aria-label="Elegir entregable concreto" onchange="ui.setEvalSelectedCriterion(this.value)"
+                class="min-h-[44px] lg:min-h-[36px] w-full sm:w-72 max-w-full bg-slate-950 border border-mars-cyan/60 text-white text-xs font-bold px-3 py-1.5 rounded outline-none focus:border-mars-cyan cursor-pointer">
+                <option value="ALL" ${curCrit === 'ALL' ? 'selected' : ''}>📋 Todos los entregables (${opts.length})</option>
+                ${selectOptionsHtml}
+            </select>
         </div>`;
     },
 
@@ -697,17 +674,30 @@ Object.assign(ui, {
         
         let adminHtml = `<div class="mb-4 flex flex-wrap gap-2.5 items-center justify-between bg-slate-900 p-3 border border-mars-border">`;
         if(isCoord) {
+            const actaToolsOpen = Boolean(this.coordActaToolsMenuOpen);
             adminHtml += `
             <div class="flex flex-wrap gap-2 items-center w-full sm:w-auto">
-                <select aria-label="Vista de evaluación de coordinación" onchange="ui.coordEvalView=this.value; ui.evalSelectedCo=''; ui.evalSelectedCriterion='ALL'; ui.evalStatusFilter='ALL'; ui.evalOnlyResubmitted=false; ui.render()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto max-w-full bg-black border border-mars-cyan text-mars-cyan text-xs p-2 uppercase font-bold outline-none cursor-pointer">
+                <select aria-label="Vista de evaluación de coordinación" onchange="ui.coordEvalView=this.value; ui.evalSelectedCo=''; ui.evalSelectedCriterion='ALL'; ui.evalStatusFilter='ALL'; ui.evalOnlyResubmitted=false; ui.coordActaToolsMenuOpen=false; ui.render()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto max-w-full bg-black border border-mars-cyan text-mars-cyan text-xs p-2 uppercase font-bold outline-none cursor-pointer">
                     <option value="ACTA" ${this.coordEvalView==='ACTA'?'selected':''}>📊 Acta General Calificaciones (100% Ponderada)</option>
                     <option value="ARCHIVE" ${this.coordEvalView==='ARCHIVE'?'selected':''}>📁 Archivo Documental Central (Entregables Drive)</option>
                     ${['FYQ','LYE','LEN','ECO','MAT','ING'].map(s => `<option value="${s}" ${this.coordEvalView===s?'selected':''}>Evaluar: ${this.escapeHTML(RUBRIC_CONFIG[s]?.name || s)} (${Math.round((weights[s]||0)*100)}%)</option>`).join('')}
                 </select>
-                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>` : ''}
-                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.modalEditGlobalWeights()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-amber-950/70 border border-amber-500/60 text-amber-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-amber-400 hover:text-black transition-colors" title="Modificar porcentajes globales de cada asignatura">⚖️ Ponderaciones (%)</button>` : ''}
-                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors" title="Imprimir las 6 chuletas de 1 página A4 para el claustro">📄 Chuletas Claustro (6 A4)</button>` : ''}
-                ${this.coordEvalView === 'ACTA' ? `<button type="button" onclick="ui.printStudentRoleCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-pink hover:text-white transition-colors" title="Imprimir las 5 chuletas de 1 página A4 por rol de alumno">📄 Chuletas Alumnos (5 A4)</button>` : ''}
+                ${this.coordEvalView === 'ACTA' ? `
+                <div class="relative" data-coord-acta-tools-menu="1">
+                    <button type="button" aria-haspopup="menu" aria-expanded="${actaToolsOpen ? 'true' : 'false'}"
+                        onclick="ui.coordActaToolsMenuOpen = !ui.coordActaToolsMenuOpen; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
+                        class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 text-xs font-black uppercase border border-mars-cyan/60 bg-slate-950 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors flex items-center gap-1.5 rounded">
+                        <span>🛠️ Herramientas y PDFs</span>
+                        <span aria-hidden="true" class="text-[10px]">${actaToolsOpen ? '▴' : '▾'}</span>
+                    </button>
+                    ${actaToolsOpen ? `
+                    <div role="menu" aria-label="Herramientas del Acta General" class="absolute left-0 mt-1.5 w-64 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.exportActaCSV();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-green hover:bg-slate-800 rounded flex items-center gap-2">📊 Exportar Acta CSV</button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.modalEditGlobalWeights();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-amber-200 hover:bg-slate-800 rounded flex items-center gap-2">⚖️ Ponderaciones (%)</button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printTeacherCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 rounded flex items-center gap-2">📄 Chuletas Claustro (6 A4)</button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printStudentRoleCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-pink-soft hover:bg-slate-800 rounded flex items-center gap-2">📄 Chuletas Alumnos (5 A4)</button>
+                    </div>` : ''}
+                </div>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${this.escapeHTML(activeSubject)}</button>` : ''}
                 ${activeSubject ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors">📄 Chuleta ${this.escapeHTML(activeSubject)}</button>` : ''}
             </div>`;
@@ -719,12 +709,34 @@ Object.assign(ui, {
             }
             const subView = isBioOnly ? 'ACTA' : (this.teacherEvalSubView || 'CARDS');
             const evalMoreOpen = Boolean(this.teacherEvalMoreMenuOpen);
+            let nextPendingTeacherCount = 0;
+            if (!isBioOnly && typeof this.getPendingEvalDocsForSubject === 'function') {
+                const clsF = this.evalClassFilter || this.currentClassFilter || 'ALL';
+                const critOptsHdr = typeof this.getSubjectDeliverableFilterOptions === 'function' ? this.getSubjectDeliverableFilterOptions(activeSubject) : [];
+                const activeCritHdr = critOptsHdr.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
+                Object.values(state.data.companies || {}).forEach(coItem => {
+                    if (!coItem) return;
+                    const isT = Boolean(coItem.isTestCompany || coItem.classGroup === 'TEST');
+                    if (clsF === 'ALL' && isT) return;
+                    if (clsF !== 'ALL' && (coItem.classGroup || 'A') !== clsF) return;
+                    if (activeSubject === 'ING') {
+                        const g = coItem.grades?.ING;
+                        if (!(g && g.final !== null && g.final !== undefined)) nextPendingTeacherCount++;
+                    } else if (activeCritHdr !== 'ALL' && typeof this.getCompanyCriterionEvalState === 'function') {
+                        const b = this.getCompanyCriterionEvalState(coItem, activeSubject, activeCritHdr).bucket;
+                        if (b === 'PENDING' || b === 'RESUBMITTED') nextPendingTeacherCount++;
+                    } else {
+                        nextPendingTeacherCount += (this.getPendingEvalDocsForSubject(coItem, activeSubject).pendingCount || 0);
+                    }
+                });
+            }
             adminHtml += `
             <h3 class="font-orbitron text-mars-cyan text-sm uppercase px-2 py-1">Evaluación: <span class="text-white">${this.escapeHTML(RUBRIC_CONFIG[activeSubject]?.name || activeSubject)}</span> ${isBioOnly ? '<span class="text-slate-400 text-xs ml-1.5">(Consulta Acta · Sin materia evaluadora)</span>' : `<span class="text-mars-yellow text-xs ml-1.5">(${wPct}% proyecto)</span>`}</h3>
             <div class="flex flex-wrap gap-2 items-center">
                 ${isBioOnly ? `
                 <button type="button" onclick="ui.exportActaCSV()" class="min-h-[44px] bg-mars-green text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">📊 Exportar Acta CSV</button>
                 ` : `
+                ${nextPendingTeacherCount > 0 ? `<button type="button" onclick="ui.navigateEvalCompany(1, '${this.escapeJsArg(activeSubject)}', true)" class="min-h-[44px] px-3.5 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">👉 Corregir siguiente (${nextPendingTeacherCount})</button>` : ''}
                 <div class="flex border border-slate-700 bg-black p-0.5 rounded">
                     <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
                     <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
@@ -733,16 +745,26 @@ Object.assign(ui, {
                     <button type="button" aria-haspopup="menu" aria-expanded="${evalMoreOpen ? 'true' : 'false'}"
                         onclick="ui.teacherEvalMoreMenuOpen = !ui.teacherEvalMoreMenuOpen; ui.teacherMoreMenuOpen = false; ui.render();"
                         class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase border rounded transition-colors flex items-center gap-1.5 ${subView === 'ACTA' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan/60'}">
-                        <span>⋯ Actas y CSV${subView === 'ACTA' ? ' · Acta' : ''}</span>
+                        <span>⋯ Actas, Rúbrica y PDFs${subView === 'ACTA' ? ' · Acta' : ''}</span>
                         <span aria-hidden="true" class="text-[10px] opacity-80">${evalMoreOpen ? '▴' : '▾'}</span>
                     </button>
                     ${evalMoreOpen ? `
-                    <div role="menu" aria-label="Actas y exportación" class="absolute right-0 mt-1.5 w-60 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
+                    <div role="menu" aria-label="Actas, rúbrica y exportación" class="absolute right-0 mt-1.5 w-64 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
                         <button type="button" role="menuitem" onclick="ui.teacherEvalSubView='ACTA'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${subView === 'ACTA' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
                             <span>📊 Acta General (100%)</span>
                         </button>
-                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.render(); ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
                             <span>📊 Exportar CSV (${this.escapeHTML(activeSubject)})</span>
+                        </button>
+                        <div class="border-t border-slate-800 my-1"></div>
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.teacherEvalSubView='CARDS'; ui.toggleTeacherPhaseGuide();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-yellow hover:bg-slate-800 flex items-center gap-2 transition-colors">
+                            <span>📅 ${this.teacherPhaseGuideExpanded ? 'Ocultar Guía de Fases' : 'Guía de Fases'}</span>
+                        </button>
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.teacherEvalSubView='CARDS'; ui.teacherRubricBoxOpen = !ui.teacherRubricBoxOpen; ui.render();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">
+                            <span>📋 ${this.teacherRubricBoxOpen ? 'Ocultar Rúbrica Drive' : 'Rúbrica General Drive'}</span>
+                        </button>
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.render(); ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 flex items-center gap-2 transition-colors">
+                            <span>📄 Chuleta ${this.escapeHTML(activeSubject)} (PDF A4)</span>
                         </button>
                     </div>` : ''}
                 </div>`}
@@ -1031,24 +1053,13 @@ Object.assign(ui, {
                 return adminHtml;
             }
 
-            if (isCoord) {
-                adminHtml += this.renderTeacherAssistantBanner(activeSubject, curPhase);
-            } else {
-                adminHtml += `
-                <div class="mb-2 flex justify-end">
-                    <button type="button" onclick="ui.toggleTeacherPhaseGuide()" class="min-h-[44px] lg:min-h-[36px] px-3 py-1.5 bg-slate-900 border border-slate-700 hover:border-mars-yellow text-mars-yellow text-xs font-mono font-bold uppercase rounded transition-colors">
-                        📅 ${this.teacherPhaseGuideOpen ? 'Ocultar Guía de Fases' : 'Guía de Fases y Rúbrica'}
-                    </button>
-                </div>`;
-            }
-
-            // 1B. Barra de Rúbrica General de la Asignatura (Drive)
-            {
+            // 1B. Barra de Rúbrica General de la Asignatura (Drive) — visible en Coord o al abrirla desde el menú
+            if (isCoord || this.teacherRubricBoxOpen) {
                 const subRubricUrl = this.getSubjectRubricUrl ? this.getSubjectRubricUrl(activeSubject) : '';
                 const canEditSubRubric = isCoord || (state.user?.admin && (state.user.role === activeSubject || state.user.role === 'DOCENTE'));
                 const safeSubHref = subRubricUrl ? encodeURI(this.isDocsEditorUrl && this.isDocsEditorUrl(subRubricUrl) ? this.getGoogleViewUrl(subRubricUrl) : subRubricUrl).replace(/"/g, '&quot;') : '';
                 adminHtml += `
-                <details class="terminal-border bg-slate-950/90 mb-3">
+                <details ${!isCoord ? 'open' : ''} class="terminal-border bg-slate-950/90 mb-3">
                     <summary class="min-h-[44px] px-4 py-2 cursor-pointer text-xs font-mono text-mars-cyan font-bold uppercase flex items-center justify-between gap-2 select-none">
                         <span>📋 Rúbrica General de ${this.escapeHTML(activeSubject)} (Drive) ${subRubricUrl ? '<span class="ml-1.5 text-mars-green">[✓ Activa]</span>' : '<span class="ml-1.5 text-slate-400">[Sin configurar]</span>'}</span>
                         <span class="text-slate-400 text-[11px]">▼ Configurar / Abrir</span>
@@ -1787,7 +1798,12 @@ Object.assign(ui, {
             countsByBucket[b] = (countsByBucket[b] || 0) + 1;
         });
         const statusFilter = this.evalOnlyResubmitted ? 'RESUBMITTED' : (this.evalStatusFilter || 'ALL');
-        const displayCids = (statusFilter === 'ALL' ? filteredCids : filteredCids.filter(cid => bucketMap[cid] === statusFilter))
+        const toGradeCount = (countsByBucket.RESUBMITTED || 0) + (countsByBucket.PENDING || 0);
+        const displayCids = (statusFilter === 'ALL'
+            ? filteredCids
+            : (statusFilter === 'TO_GRADE'
+                ? filteredCids.filter(cid => bucketMap[cid] === 'RESUBMITTED' || bucketMap[cid] === 'PENDING')
+                : filteredCids.filter(cid => bucketMap[cid] === statusFilter)))
             .slice()
             .sort((a, b) => {
                 const oa = bucketOrder[bucketMap[a]] ?? 9;
@@ -1799,12 +1815,10 @@ Object.assign(ui, {
             });
 
         const statusBtns = [
-            { key: 'ALL', label: `Todas (${countsByBucket.ALL})` },
-            { key: 'RESUBMITTED', label: `🔄 Reenviados (${countsByBucket.RESUBMITTED})` },
-            { key: 'PENDING', label: `🟡 Pendientes (${countsByBucket.PENDING})` },
-            { key: 'AWAITING', label: `↩️ En corrección (${countsByBucket.AWAITING})` },
+            { key: 'TO_GRADE', label: `🟡 Por corregir (${toGradeCount})` },
+            { key: 'AWAITING', label: `↩️ Subsanando (${countsByBucket.AWAITING})` },
             { key: 'GRADED', label: `🟢 Calificadas (${countsByBucket.GRADED})` },
-            { key: 'EMPTY', label: `⚪ Sin entrega (${countsByBucket.EMPTY})` }
+            { key: 'ALL', label: `Todas (${countsByBucket.ALL})` }
         ];
         const classTabsHtml = `
         <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 mb-2.5 pb-1 sm:pb-0 items-center">
@@ -1930,6 +1944,10 @@ Object.assign(ui, {
 
     selectEvalCo(cid) {
         this.evalSelectedCo = cid;
+        const isCoordSel = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        if (!isCoordSel && String(state.user?.role || '').toUpperCase() !== 'BIO') {
+            this.teacherEvalSubView = 'CARDS';
+        }
         this.render();
         setTimeout(() => {
             const panel = document.getElementById('eval-company-panel');
@@ -2064,9 +2082,11 @@ Object.assign(ui, {
         if (onlyPending) {
             const critOpts = this.getSubjectDeliverableFilterOptions(subject);
             const activeCrit = critOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
-            for (let step = 1; step <= cids.length; step++) {
-                const candCid = cids[(Math.max(0, curIdx) + step) % cids.length];
-                if (candCid === this.evalSelectedCo) continue;
+            const startOffset = curIdx < 0 ? 0 : 1;
+            const baseIdx = curIdx < 0 ? 0 : curIdx;
+            for (let step = startOffset; step < cids.length + startOffset; step++) {
+                const candCid = cids[(baseIdx + step) % cids.length];
+                if (curIdx >= 0 && candCid === this.evalSelectedCo) continue;
                 const cand = companies[candCid];
                 let isPend = false;
                 if (subject === 'ING') {
@@ -2802,13 +2822,12 @@ Object.assign(ui, {
                         ${searchRaw ? `<button type="button" onclick="ui.setContractsSearch('')" class="text-xs text-slate-400 hover:text-white px-1 min-h-[44px]" title="Limpiar búsqueda">✕</button>` : ''}
                     </div>
 
-                    <!-- Conmutador Solo con contrato activo / Sin contrato -->
-                    <button type="button" onclick="ui.adminContractsOnlySigned = !ui.adminContractsOnlySigned; if(ui.adminContractsOnlySigned) ui.adminContractsOnlyUnsigned = false; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${onlySigned ? 'bg-amber-400 text-black border-amber-300 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-amber-400 hover:text-amber-300'}" title="Mostrar u ocultar startups sin contrato firmado en la fase seleccionada">
-                        <span>⚡ Solo con contrato</span>
-                    </button>
-                    <button type="button" onclick="ui.adminContractsOnlyUnsigned = !ui.adminContractsOnlyUnsigned; if(ui.adminContractsOnlyUnsigned) ui.adminContractsOnlySigned = false; ui.render();" class="min-h-[44px] px-3 py-1.5 border text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5 ${this.adminContractsOnlyUnsigned ? 'bg-mars-magenta text-white border-mars-magenta/60 shadow-sm' : 'bg-black text-slate-300 border-slate-700 hover:border-mars-magenta/60 hover:text-red-300'}" title="Ver solo startups que aún no han elegido contrato">
-                        <span>⏳ Sin contrato (${unsignedCount})</span>
-                    </button>
+                    <!-- Filtro de estado de firma (1 desplegable limpio) -->
+                    <select aria-label="Filtrar por estado de firma de contrato" onchange="ui.adminContractsOnlySigned=(this.value==='SIGNED'); ui.adminContractsOnlyUnsigned=(this.value==='UNSIGNED'); ui.render();" class="min-h-[44px] bg-black border border-slate-700 text-xs font-bold uppercase text-white px-3 py-1.5 rounded outline-none focus:border-mars-cyan cursor-pointer">
+                        <option value="ALL" ${(!onlySigned && !this.adminContractsOnlyUnsigned) ? 'selected' : ''}>Todas las startups</option>
+                        <option value="SIGNED" ${onlySigned ? 'selected' : ''}>⚡ Solo con contrato</option>
+                        <option value="UNSIGNED" ${this.adminContractsOnlyUnsigned ? 'selected' : ''}>⏳ Sin contrato (${unsignedCount})</option>
+                    </select>
                     ${isCoordContracts ? `
                     <button type="button" onclick="ui.reconcileAutoContracts()" class="min-h-[44px] px-3 py-1.5 border border-emerald-500/70 bg-emerald-950/70 hover:bg-emerald-500 hover:text-black text-emerald-200 text-xs font-bold uppercase transition-colors rounded flex items-center gap-1.5" title="Comprobar y liquidar ahora todos los contratos automáticos que ya cumplan requisitos">
                         <span>🔄 Revisar automáticos ahora</span>
@@ -3821,6 +3840,7 @@ Object.assign(ui, {
         const activeFilter = this.currentClassFilter || 'ALL';
         const companies = state.data.companies || {};
         const rows = [];
+        const resolvedRows = [];
 
         Object.keys(companies).forEach(cid => {
             const co = companies[cid];
@@ -3850,7 +3870,7 @@ Object.assign(ui, {
                 const trBadge = (f.trigDevPct !== undefined && f.trigDevPct !== null)
                     ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${Number(f.trigDevPct) < 5 ? 'bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/40' : 'bg-slate-900 text-slate-400 border border-slate-700'}">📐 ${Number(f.trigDevPct).toFixed(1)}%</span>`
                     : '';
-                rows.push(`
+                const rowHtml = `
                     <tr class="border-b border-slate-800/80 text-xs hover:bg-slate-900/50">
                         <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(co.name || cid)} <span class="text-[10px] text-slate-400">(${this.escapeHTML(cls)} · F${this.escapeHTML(String(f.phase || 'II'))})</span></td>
                         <td class="p-2.5 font-mono">
@@ -3874,9 +3894,26 @@ Object.assign(ui, {
                                 ${hasTrig ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${f.verified ? 'true' : 'false'}, ${f.trigValidated ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-mars-pink text-white border-mars-pink/60' : 'bg-slate-900 border-mars-pink/50 text-mars-pink-soft hover:bg-mars-pink/15'}">${f.trigValidated ? '📐 Trig. Validada' : '📐 Validar Trig.'}</button>` : ''}
                             </div>
                         </td>
-                    </tr>`);
+                    </tr>`;
+                const isVideoDone = !safeVideoHref || Boolean(f.verified);
+                const isTrigDone = !hasTrig || Boolean(f.trigValidated);
+                if (isVideoDone && isTrigDone) {
+                    resolvedRows.push(rowHtml);
+                } else {
+                    rows.push(rowHtml);
+                }
             });
         });
+
+        const flightTableHead = `<thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
+                            <tr>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Altura Verif.</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Coste (Decl. / BOM)</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">E &amp; Precisión</th>
+                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Validación Docente</th>
+                            </tr>
+                        </thead>`;
 
         return `
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-yellow mb-6">
@@ -3885,24 +3922,29 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase tracking-wider font-bold">🚀 Verificación Oficial de Eficiencia E y Trigonometría (1 Clic)</h3>
                     <p class="text-[11px] text-slate-300">Suelo automático por coste BOM. Requiere vídeo Drive válido para contar en Liga y medallas.</p>
                 </div>
-                <span class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-900 border border-slate-700 text-mars-yellow">${rows.length} ensayo(s)</span>
+                <span class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-900 border border-slate-700 text-mars-yellow">${rows.length} pend.</span>
             </div>
             ${rows.length === 0
                 ? `<p class="text-xs text-slate-400 font-mono">No hay ensayos con vídeo o mediciones trigonométricas pendientes en la clase seleccionada.</p>`
                 : `<div class="overflow-x-auto max-h-72 overflow-y-auto border border-slate-800">
                     <table class="w-full text-left border-separate border-spacing-0 whitespace-nowrap">
-                        <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
-                            <tr>
-                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Startup</th>
-                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Altura Verif.</th>
-                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Coste (Decl. / BOM)</th>
-                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">E &amp; Precisión</th>
-                                <th class="p-2.5 border-b border-slate-700 sticky top-0 bg-slate-900">Validación Docente</th>
-                            </tr>
-                        </thead>
+                        ${flightTableHead}
                         <tbody>${rows.join('')}</tbody>
                     </table>
                    </div>`}
+            ${resolvedRows.length > 0 ? `
+            <details class="${rows.length > 0 ? 'mt-3' : 'mt-2'} border border-slate-800 bg-slate-950/70 rounded">
+                <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-yellow select-none">
+                    <span>📂 Histórico resuelto (${resolvedRows.length})</span>
+                    <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
+                </summary>
+                <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
+                    <table class="w-full text-left border-separate border-spacing-0 whitespace-nowrap">
+                        ${flightTableHead}
+                        <tbody>${resolvedRows.join('')}</tbody>
+                    </table>
+                </div>
+            </details>` : ''}
         </div>`;
     },
 

@@ -631,6 +631,5 @@ test('T1-08 Bloque Marca del IGE: coeficientes PHP intactos (7 + 3,5 + 2,5 + 2 =
     assert.equal(html.includes('/ 15 pts'), false);
     assert.equal(html.includes('5.6 / 7'), false);
     assert.equal(html.includes('Radar Anónimo de Mercado'), false, 'viewBrand no debe mostrar el radar anónimo');
-    assert.equal(html.includes('Ver Clasificación'), true);
-    assert.equal(html.includes('Ver Mi Carta Oficial'), true);
+    assert.equal(html.includes('Tu Marca en la Liga'), false, 'viewBrand no debe duplicar la caja Tu Marca en la Liga (v2.1.67)');
 });

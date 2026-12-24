@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.66) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.67) ---
 
-const APP_VERSION = "2.1.66";
+const APP_VERSION = "2.1.67";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,19 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.66
+// Changelog Oficial de Producción v2.1.67
 const APP_CHANGELOG = [
+    {
+      version: "2.1.67",
+      date: "2026-12-24",
+      title: "Pantallas más limpias para docentes, coordinación y alumnado",
+      highlights: [
+        { type: "BARRA SUPERIOR DOCENTE", text: "La cabecera de profesores y coordinación ocupa ahora una sola fila limpia con acceso rápido a todas las utilidades (Calma, Texto, Guía, Novedades, Sugerir y Salir) desde el botón «Menú». El profesorado de asignatura tiene además una sola barra con Evaluar, sus trámites, Órbita. y «Más»." },
+        { type: "EVALUACIÓN Y TRÁMITES", text: "Se quita el exceso de cajas y botones repetidos en Evaluación: nuevo selector de entregable, cuatro filtros claros (Por corregir, Subsanando, Calificadas y Todas) y botón directo «Corregir siguiente». Los históricos resueltos de vuelos y acciones de marketing se pliegan para ver primero lo pendiente." },
+        { type: "COORDINACIÓN", text: "Resumen Hoy sin accesos duplicados, Módulos Activos movido a Sistema, solicitudes especiales I+D visibles para todas las clases, herramientas del Acta agrupadas en un menú y enlaces de Plantilla y Rúbrica plegables en cada entregable del Cronograma. Startups y PINs y el Verificador Drive se mantienen intactos." },
+        { type: "ALUMNADO (6 ROLES)", text: "Mensajes claros de «¿Qué pasa ahora?» al enviar a revisión del CEO, aprobar fichas de IA (paso a Copiar Índice → Bitácora 4A/4B), registrar vuelos con vídeo, confirmar recepciones en Taller y cambiar la marca. Finanzas muestra aviso tranquilo cuando está al día, Técnico elimina subpestañas de tercer nivel (SUPER-MARSKET intacto) y Auxiliar unifica su cabecera." }
+      ]
+    },
     {
       version: "2.1.66",
       date: "2026-12-24",

@@ -236,14 +236,13 @@ test('Opción C Coordinación: colapso en PC, drawer móvil, redirecciones retro
         assert.ok(h._sub.innerHTML.includes(marker), `Tab ${tabId} debe renderizar ${marker}`);
     }
 
-    // Sin duplicidades en renderAdminSettings y renderAdminCatalog
+    // Sin duplicidades en renderAdminSettings y renderAdminCatalog (v2.1.67 retira atajos repetidos del sidebar)
     const settingsHtml = ui.renderAdminSettings();
     assert.ok(!settingsHtml.includes('role="tab" aria-selected="false"\n                onclick="ui.adminSettingsSubTab = \'windows\''), 'No debe duplicar sub-tab windows');
-    assert.ok(settingsHtml.includes('Ventanas de Contratos ↗'), 'Debe enlazar hacia Contratos');
-    assert.ok(settingsHtml.includes('Módulos Activos ↗'), 'Debe enlazar hacia Gamificación');
+    assert.ok(settingsHtml.includes('Verificador Drive'), 'Debe mantener subpestaña Verificador Drive');
 
     const catalogHtml = ui.renderAdminCatalog();
-    assert.ok(catalogHtml.includes('Gestionar Brent en Gamificación ↗'), 'Catálogo debe enlazar Brent a Gamificación');
+    assert.ok(!catalogHtml.includes('Gestionar Brent en Gamificación ↗'), 'Catálogo no debe incluir atajo duplicado de Brent');
     assert.ok(!catalogHtml.includes('data-mock="gamif_brent"'), 'Catálogo no debe embeber el panel completo de Brent');
 });
 
@@ -258,17 +257,17 @@ test('Aislamiento de docentes de asignatura (FYQ): sin sidebar de Coordinación 
 
     assert.equal(ui.adminTab, 'eval', 'Docente FYQ debe caer en eval');
     assert.ok(!host.innerHTML.includes('Menú lateral de Coordinación'), 'Docente FYQ no debe ver sidebar de Coordinación');
-    assert.ok(host.innerHTML.includes('Mis Entregas y Notas'), 'Docente FYQ mantiene su barra simplificada');
+    assert.ok(host.innerHTML.includes('📝 Evaluar'), 'Docente FYQ mantiene su barra simplificada');
 
-    // Selector de entregables en FYQ
+    // Selector de entregables compacto (<select>) en FYQ
     const evalHtmlAll = host._sub.innerHTML;
-    assert.ok(evalHtmlAll.includes('Elegir entregable concreto (FYQ)'), 'Debe renderizar selector de entregable');
-    assert.ok(evalHtmlAll.includes('📋 Todos (6)'), 'FYQ debe mostrar 6 entregables/criterios');
+    assert.ok(evalHtmlAll.includes('id="eval-deliverable-select"'), 'Debe renderizar desplegable de entregable');
+    assert.ok(evalHtmlAll.includes('📋 Todos los entregables (6)'), 'FYQ debe mostrar 6 entregables/criterios');
 
     // Elegir entregable concreto c_ws (Hoja Oficial de Taller)
     ui.evalSelectedCriterion = 'c_ws';
     const htmlFocusedCards = ui.renderAdminEval();
-    assert.ok(htmlFocusedCards.includes('Mostrando solo este entregable'), 'Debe indicar filtro activo de entregable');
+    assert.ok(htmlFocusedCards.includes('id="eval-deliverable-select"'), 'Debe conservar desplegable de entregable');
     assert.ok(htmlFocusedCards.includes('🎯 Visor'), 'Las tarjetas deben ofrecer botón directo al Visor');
     assert.ok(htmlFocusedCards.includes('🟢 Nota: 8.8'), 'CO_A1 debe mostrar su nota de taller 8.8');
     assert.ok(htmlFocusedCards.includes('🟡 Entregado sin nota'), 'CO_A2 debe mostrar entregado sin nota en taller');

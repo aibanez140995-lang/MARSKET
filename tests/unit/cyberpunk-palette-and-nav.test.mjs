@@ -33,9 +33,9 @@ describe('Paleta Cyberpunk 80-15-5 (mars-pink #ff2a85) y Barra Layout 2', () => 
         assert.match(html, /id="student-nav-more-popover"[^>]*border-mars-pink\/55/);
     });
 
-    it('js/auth.js reparte las pestañas principales (sm:flex-1 sm:justify-center) y ancla ⋯ Más a la derecha (sm:ml-auto)', () => {
+    it('js/auth.js oculta #hud-nav para admin, reparte pestañas de alumno (sm:flex-1 sm:justify-center) y ancla ⋯ Más a la derecha (sm:ml-auto)', () => {
         const auth = read('js/auth.js');
-        assert.match(auth, /data-tab-id="admin"[^>]*sm:flex-1 sm:justify-center/);
+        assert.match(auth, /if\s*\(isAdmin\)\s*\{[\s\S]*?mainNav\.classList\.add\('hidden'\)/);
         assert.match(auth, /data-tab-id="\$\{t\.id\}"[^>]*sm:flex-1 sm:justify-center/);
         assert.match(auth, /id="nav-btn-student-more"[^>]*sm:ml-auto/);
     });

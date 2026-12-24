@@ -250,9 +250,6 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-bold rounded transition-colors whitespace-nowrap">
                         📦 Pedidos (${techPendingCount})
                     </button>
-                    <button type="button" onclick="ui.navigate('tech_workshop')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">
-                        🔧 Taller
-                    </button>
                 </div>`;
 
             if (isLicenseApproved) {
@@ -884,11 +881,7 @@ Object.assign(ui, {
                         ? '<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-amber-300 bg-amber-950/40 border border-amber-400/50">⏳ En revisión del CEO</span>'
                         : `<span class="text-xs font-mono font-bold px-2.5 py-1 rounded text-cyan-300 bg-cyan-950/50 border border-cyan-500/40">${isHojaLocked ? 'Borrador activo · Nota en Fase III' : 'Entrega Fase III abierta'}</span>`)));
         const hojaPanelHtml = `
-        <div id="tech-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-cyan-400 space-y-3">
-            <div class="flex justify-between items-center flex-wrap gap-2">
-                <h3 class="font-orbitron text-cyan-400 text-sm sm:text-base uppercase tracking-tighter">📋 Hoja de Taller</h3>
-                ${hojaSingleChip}
-            </div>
+        <div id="tech-hoja-taller-panel" class="space-y-3 pt-1">
             ${this.renderWorkflowTracker(['Tu cohete', 'Taller (Montaje)', 'CEO (Fase III)', 'Docente FyQ'], trackerIdx)}
             ${hojaInnerHtml}
             ${historyTimelineHtml}
@@ -923,22 +916,11 @@ Object.assign(ui, {
                             <span>🔧 Taller del Cohete</span>
                             <span class="text-xs font-mono text-mars-yellow bg-mars-yellow/10 px-2 py-0.5 border border-mars-yellow/40 rounded">${this.escapeHTML(co.name)}</span>
                         </h2>
-                        <p class="text-xs text-slate-300">Marca las piezas de tu cohete o gestiona la Hoja de Taller con Operaciones.</p>
+                        <p class="text-xs text-slate-300">Marca las piezas de tu cohete arriba. La Hoja de Taller está justo debajo.</p>
                     </div>
                 </div>
             </div>
 
-            <div role="tablist" aria-label="Secciones del Taller" class="grid grid-cols-2 gap-2">
-                <button type="button" role="tab" aria-selected="${activeWorkshopTab === 'pieces'}" onclick="ui.setWorkshopTab('pieces')" class="min-h-[44px] px-3 py-2.5 rounded-lg font-bold text-xs sm:text-sm border transition-colors flex items-center justify-center gap-2 ${activeWorkshopTab === 'pieces' ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_12px_rgba(0,240,255,0.25)]' : 'bg-mars-card text-slate-200 border-mars-border hover:border-slate-500'}">
-                    <span>🚀 Piezas y Cohete (${bomCount})</span>
-                </button>
-                <button type="button" role="tab" aria-selected="${activeWorkshopTab === 'hoja'}" onclick="ui.setWorkshopTab('hoja')" class="min-h-[44px] px-3 py-2.5 rounded-lg font-bold text-xs sm:text-sm border transition-colors flex items-center justify-center gap-2 flex-wrap ${activeWorkshopTab === 'hoja' ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_12px_rgba(0,240,255,0.25)]' : (isHojaUrgent ? 'bg-red-950/60 text-red-200 border-mars-magenta' : 'bg-mars-card text-slate-200 border-mars-border hover:border-slate-500')}">
-                    <span>📋 Hoja de Taller</span>
-                    ${hojaTabBadgeHtml}
-                </button>
-            </div>
-
-            ${activeWorkshopTab === 'pieces' ? `
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-black/80 border border-mars-border rounded-lg px-4 py-3">
                     <div>
@@ -984,10 +966,18 @@ Object.assign(ui, {
                         </div>
                     </div>
                 </details>
-            </div>` : `
-            <div>
-                ${hojaPanelHtml}
-            </div>`}
+            </div>
+
+            <details id="tech-hoja-collapsible" ${isHojaUrgent || activeWorkshopTab === 'hoja' ? 'open' : ''} class="terminal-border bg-mars-card border-t-4 border-t-cyan-400 rounded">
+                <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 flex-wrap select-none">
+                    <span class="font-orbitron text-cyan-400 text-sm sm:text-base uppercase tracking-tighter">📋 Hoja de Taller</span>
+                    <span class="flex items-center gap-2 shrink-0">${hojaTabBadgeHtml}<span class="text-xs font-mono text-mars-cyan">▾ Desplegar</span></span>
+                </summary>
+                <div class="px-4 pb-4 space-y-2 border-t border-slate-800/80">
+                    <p class="text-xs text-slate-300 font-sans pt-2"><strong>¿Qué pasa después?</strong> Al enviar el enlace de Drive, pasa a Operaciones (montaje) → CEO → profesorado de FyQ.</p>
+                    ${hojaPanelHtml}
+                </div>
+            </details>
         </div>`;
         el.appendChild(wrapper);
     },
@@ -2068,7 +2058,7 @@ Object.assign(ui, {
 
             telemetry.log("PRUEBA VUELO", `Registrado H=${heightMm}mm, E=${efficiency.toFixed(2)}${rawVideoUrl ? ' (+Vídeo E)' : ''}`);
             if (typeof this.closeModal === 'function') this.closeModal();
-            this.notify("✅ Ensayo de vuelo registrado en el banco de pruebas.", "success");
+            this.notify(rawVideoUrl ? "✅ Vuelo registrado. Siguiente paso: espera la validación de FyQ / MAT para que cuente en la eficiencia oficial." : "✅ Ensayo de vuelo registrado en el banco de pruebas.", "success");
             this.render();
         };
 

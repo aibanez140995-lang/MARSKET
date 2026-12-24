@@ -2085,7 +2085,7 @@ Object.assign(ui, {
 
             <!-- Panel 1: Por aprobar -->
             <div role="tabpanel" aria-hidden="${activeFinTab !== 'approve'}" class="${activeFinTab === 'approve' ? 'space-y-4' : 'hidden'}">
-                ${pendingAuthorizationsHtml || (!isFinanzas && totalPendingFinCount === 0 ? `<div class="p-4 bg-slate-900/70 border border-slate-800 rounded text-xs font-sans text-slate-300 text-center">✓ No hay solicitudes esperando aprobación en este momento.</div>` : '')}
+                ${pendingAuthorizationsHtml || (totalPendingFinCount === 0 ? `<div id="finance-pending-empty-state" class="terminal-border p-5 bg-slate-900/75 border border-emerald-500/40 rounded text-center space-y-1.5"><div class="text-xl">✅</div><p class="text-sm font-orbitron font-bold text-emerald-300 uppercase">Todo al día · 0 pagos pendientes</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">No tienes compras ni campañas por aprobar. Cuando Técnico o Marketing envíen una solicitud, aparecerá aquí junto a vuestro saldo libre.</p></div>` : '')}
                 ${activeMyB2BHtml}
             </div>
 

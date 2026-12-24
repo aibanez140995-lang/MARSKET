@@ -20,6 +20,7 @@ test('T9-01a [C1-01]: ui.approveB2BSell aprueba ofertas B2B sin ReferenceError c
     const { state, ui } = ctx;
     const notifications = [];
     ui.notify = (msg, type) => notifications.push({ msg, type });
+    ui.confirmAction = (_t, _m, onConfirm) => onConfirm && onConfirm();
     ui.render = () => {};
     state.user = { role: 'FINANZAS', coId: 'CO-A', admin: false };
     let b2bCall = null;
@@ -122,6 +123,7 @@ test('T9-01d [C1-16]: DOC_6 pide confirmación al votar, bloquea cierre 0-0 y AU
     const notifications = [];
     let confirmCalled = false;
     ui.notify = (msg, type) => notifications.push({ msg, type });
+    ui.confirmAction = (_t, _m, onConfirm) => onConfirm && onConfirm();
     ui.render = () => {};
     ui.confirmHUD = () => { confirmCalled = true; };
 
@@ -504,6 +506,7 @@ test('T9-03a [DOC_11]: submitBrandProposalToCEO preserva pendingLogo CDMON, rend
     assert.equal(appendedTags.some(n => String(n.src).includes('1LogoTestId987654321')), true);
 
     state.user = { role: 'COORD_FYQ', admin: true };
+    ui.dashFilter = 'ALL';
     const adminHtml = ui.renderAdminDash();
     assert.equal(adminHtml.includes('↩️ Devuelto por CEO'), true);
 });
@@ -705,9 +708,9 @@ test('T9-04b [C1-07, C1-15, C1-18]: FYQ suelo BOM en ficha, LYE acceso directo I
 
     state.user = { role: 'COORD_FYQ', admin: true };
     state.data.config = state.data.config || {};
-    ui.adminSettingsSubTab = 'flags';
+    ui.adminSettingsSubTab = 'schedule';
     const settingsHtml = ui.renderAdminSettings();
-    assert.equal(settingsHtml.includes('🎛️ Módulos Activos'), true);
+    assert.equal(settingsHtml.includes('Cronograma Maestro'), true);
     const inboxHtml = ui.renderAdminInbox();
     assert.equal(inboxHtml.includes('renderFeatureFlagsPanel'), false);
 

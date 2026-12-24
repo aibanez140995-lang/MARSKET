@@ -69,9 +69,9 @@ test('Tanda 12 — Bug #1, #2, #3 y #4 en UI Docente y Dossier', () => {
     // Mejora #4: Fases y Plazos agrupa pestañas a la izquierda y accesos a la derecha
     assert.match(docenteMgmt, /justify-between gap-2 mb-5 border-b border-mars-border pb-3/);
 
-    // Mejora #2: Selector de entregables ordenado por fase (I -> II -> III -> IV) y en grid
+    // Mejora #2: Selector de entregables ordenado por fase (I -> II -> III -> IV) en desplegable compacto (v2.1.67)
     assert.match(docenteEval, /const phaseOrder = \{ I: 1, II: 2, III: 3, IV: 4, V: 5 \};/);
-    assert.match(docenteEval, /grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1\.5/);
+    assert.match(docenteEval, /id="eval-deliverable-select"/);
 });
 
 test('Tanda 12 — Acceso rápido Clasificación (Opción B: pestaña Liga), Órbita Digital y Contraportada A3 (16+16)', () => {

@@ -655,19 +655,8 @@ const auth = (function() {
             if (isAdmin) {
                 if (popover) popover.classList.add('hidden');
                 const mainNav = document.getElementById('hud-nav');
-                const isCoordNav = Boolean(state.user?.isCoordinator || (role && String(role).toUpperCase().startsWith('COORD')));
-                if (isCoordNav) {
-                    nav.innerHTML = '';
-                    if (mainNav) mainNav.classList.add('hidden');
-                    return;
-                }
-                if (mainNav) mainNav.classList.remove('hidden');
-                nav.innerHTML = `
-                    <button type="button" role="tab" data-tab-id="admin" onclick="ui.navigate('admin')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">🎖️ Centro de Mando</button>
-                    <button type="button" role="tab" data-tab-id="market" onclick="ui.navigate('market')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">🛒 Inspeccionar Mercado</button>
-                    <button type="button" role="tab" data-tab-id="dossier" onclick="ui.navigate('dossier')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">📁 Inspeccionar Dossiers</button>
-                    <button type="button" role="tab" data-tab-id="news" onclick="ui.navigate('news')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center">📰 Órbita.</button>
-                `;
+                nav.innerHTML = '';
+                if (mainNav) mainNav.classList.add('hidden');
                 return;
             }
 

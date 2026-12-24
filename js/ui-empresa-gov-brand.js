@@ -1825,7 +1825,7 @@ Object.assign(ui, {
             ? `<details class="bg-black/50 border border-slate-800 rounded p-3 my-4">
                 <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-orbitron font-bold text-mars-yellow uppercase hover:text-white">
                     <span>➕ Ver catálogo de Paquetes Publicitarios (${mktPackages.length} niveles)${hasPendingMktPack ? ' · (1 pendiente)' : ''}</span>
-                    <span class="text-mars-cyan shrink-0">▼ Ver</span>
+                    <span class="text-mars-cyan shrink-0 whitespace-nowrap">▼ Ver</span>
                 </summary>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-800">
                     ${packagesGridHtml}
@@ -2187,15 +2187,18 @@ Object.assign(ui, {
             <!-- Columna Derecha: Accesos rápidos + Datos del cohete y costes (sin desglose IGE ni Radar Anónimo) -->
             <div class="lg:col-span-5 space-y-6 w-full">
                 ${(this.isMarketingHubRole && this.isMarketingHubRole(co)) ? `
-                    ${brandQuickLinksHtml ? `
-                    <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-yellow space-y-3">
-                        <span class="text-xs font-orbitron font-bold text-mars-yellow uppercase block">🃏 Tu Marca en la Liga</span>
-                        ${brandQuickLinksHtml}
-                    </div>` : ''}
-                    <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full space-y-3">
-                        <h2 class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter">📊 Datos del cohete y costes para tus anuncios</h2>
-                        ${rocketDataInnerHtml}
+                    <div class="terminal-border bg-cyan-950/25 border border-mars-cyan/40 p-3.5 rounded text-xs text-slate-200 font-sans">
+                        <strong>¿Qué pasa después?</strong> Al enviar un cambio de nombre, logo o eslogan, Finanzas revisa el coste (si aplica) y Coordinación aprueba la marca para la Liga.
                     </div>
+                    <details class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full">
+                        <summary class="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 select-none">
+                            <span class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter">📊 Datos del cohete y costes para tus anuncios</span>
+                            <span class="text-xs font-mono text-mars-cyan shrink-0 whitespace-nowrap">▼ Ver</span>
+                        </summary>
+                        <div class="mt-3 pt-3 border-t border-slate-800">
+                            ${rocketDataInnerHtml}
+                        </div>
+                    </details>
                 ` : `
                     <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow w-full">
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
@@ -2246,7 +2249,7 @@ Object.assign(ui, {
                     <details class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-green w-full">
                         <summary class="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 select-none">
                             <span class="font-orbitron text-mars-green text-sm sm:text-base uppercase tracking-tighter">📊 Datos del cohete y costes para tus anuncios</span>
-                            <span class="text-xs font-mono text-mars-cyan">▼ Ver</span>
+                            <span class="text-xs font-mono text-mars-cyan shrink-0 whitespace-nowrap">▼ Ver</span>
                         </summary>
                         <div class="mt-3 pt-3 border-t border-slate-800">
                             ${rocketDataInnerHtml}

@@ -46,7 +46,7 @@ test('Phase 2 UX: Finance status banner is above tabs, handles empty/bankrupt st
     const tabsPos = fin.indexOf('aria-label="Secciones de Finanzas"');
     assert.ok(bannerPos > 0 && tabsPos > 0 && bannerPos < tabsPos, 'finStatusBannerHtml should render above tabs');
     assert.match(fin, /Empresa en Números Rojos/);
-    assert.match(fin, /No hay solicitudes esperando aprobación en este momento\./);
+    assert.match(fin, /id="finance-pending-empty-state"/);
     assert.match(fin, /Sin autorizaciones pendientes en Finanzas/);
     const approvePanelPos = fin.indexOf('Panel 1: Por aprobar');
     const ledgerPanelPos = fin.indexOf('Panel 2: Movimientos y Sheets');

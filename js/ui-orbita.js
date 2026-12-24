@@ -3268,8 +3268,8 @@ Object.assign(ui, {
         this.viewNewsBoard();
     },
 
-    viewNewsBoard() {
-        const el = document.getElementById('viewport');
+    viewNewsBoard(targetEl = null) {
+        const el = targetEl || (state.user?.admin && this.current === 'admin' && this.adminTab === 'orbita' && document.getElementById('admin-subtab-container')) || document.getElementById('viewport');
         if (!el) return;
         el.innerHTML = '';
 

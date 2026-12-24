@@ -195,14 +195,14 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
 
     state.user = { admin: false, coId: 'astra', role: 'CEO' };
     const toolsClosed = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
-    assert.equal(toolsClosed.length, 4);
+    assert.equal(toolsClosed.length, 3);
     assert.equal(toolsClosed.some(t => t.id === 'aux'), true);
     assert.equal(toolsClosed.some(t => t.id === 'contracts'), false);
 
     const homeClosedVp = makeFakeElement('vp');
     ui.viewStudentHome(homeClosedVp);
     const homeClosedHtml = homeClosedVp.children.map(c => c.innerHTML).join('\n');
-    assert.equal(homeClosedHtml.includes('lg:grid-cols-4'), true);
+    assert.equal(homeClosedHtml.includes('lg:grid-cols-3'), true);
     assert.equal(homeClosedHtml.includes('🤝 Contratos'), false);
 
     // 2) Ventana Fase I abierta por fecha SIN Presupuesto Inicial entregado -> muestra Contratos ("Falta Presupuesto") + globo rojo 1
@@ -220,7 +220,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     state.data.config.contractWindows.II = { openDate: openStartIso, closeDate: openEndIso };
     assert.deepEqual(Array.from(state.getOpenContractWindowPhases(state.data.companies.astra)), ['II']);
     const toolsOpenF2 = ui.getStudentHomeTools(state.data.companies.astra, 'CEO');
-    assert.equal(toolsOpenF2.length, 4);
+    assert.equal(toolsOpenF2.length, 3);
     const ctrCard2 = toolsOpenF2.find(t => t.id === 'contracts');
     assert.ok(ctrCard2);
     assert.equal(ctrCard2.badge, 'Abierta · F-II');
@@ -230,8 +230,8 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     const homeOpenVp = makeFakeElement('vp');
     ui.viewStudentHome(homeOpenVp);
     const homeOpenHtml = homeOpenVp.children.map(c => c.innerHTML).join('\n');
-    assert.equal(homeOpenHtml.includes('lg:grid-cols-4'), true);
-    assert.equal(homeOpenHtml.includes('👥 Auxiliar'), true);
+    assert.equal(homeOpenHtml.includes('lg:grid-cols-3'), true);
+    assert.equal(homeOpenHtml.includes('👥 Auxiliar'), false, 'Inicio CEO ya no duplica el botón Auxiliar (v2.1.67)');
     assert.equal(homeOpenHtml.includes('bg-red-500 text-white'), true);
 
     const dashOpenVp = makeFakeElement('vp');

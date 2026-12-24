@@ -135,7 +135,7 @@ test('P5B-2: welcomeModalMode por defecto once, Catálogo y Telemetría respetan
     ui.currentClassFilter = 'A';
     const catHtml = ui.renderAdminCatalog();
     assert.equal(catHtml.includes('Pieza A'), true);
-    assert.equal(catHtml.includes('Pieza B'), false);
+    assert.equal(catHtml.includes('Pieza B'), true, 'Catálogo B2C muestra todas las solicitudes I+D reales A–F sin ocultar otras clases (v2.1.67)');
 
     ui.renderTelemetryMatrixRows = () => '';
     const telHtml = ui.renderAdminTelemetry();
@@ -220,8 +220,8 @@ test('P5B-5: HUD elimina botones gemelos ☰ Menú, ancla popover Más opciones 
 
     assert.match(indexHtml, /id="hud-btn-mobile-more"[\s\S]*?>Ajustes<\/span>/);
     assert.match(coreSrc, /☰ Secciones/);
-    assert.match(coreSrc, /teacher-more-popover/);
-    assert.match(coreSrc, /Desliza para ver todas las clases/);
+    assert.match(coreSrc, /right-0 mt-1\.5 w-64/);
+    assert.match(coreSrc, /flex flex-nowrap overflow-x-auto/);
     assert.match(mgmtSrc, /Revisar en Aduana ➔/);
 });
 

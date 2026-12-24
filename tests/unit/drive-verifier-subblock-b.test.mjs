@@ -264,22 +264,25 @@ test('B3: Visor docente actualiza pastilla sin dirty flag, oculta si DISABLED, b
     assert.equal(env.ctx.ui._lastRestrictedUrls, null);
 });
 
-test('B4: Consistencia de versión v2.1.66, APP_CHANGELOG en lenguaje de aula y ausencia de UTF-8 BOM', () => {
+test('B4: Consistencia de versión (>= v2.1.66), APP_CHANGELOG en lenguaje de aula y ausencia de UTF-8 BOM', () => {
+    const ctx = createMarsketContext();
+    const curVer = String(ctx.APP_VERSION || '');
+    assert.ok(/^2\.1\.(6[6-9]|[7-9]\d)$/.test(curVer), `APP_VERSION esperada >= 2.1.66, recibida ${curVer}`);
     const versionFiles = ['js/config.js', 'index.html', 'sw.js', '.htaccess', 'api/index.php'];
     for (const rel of versionFiles) {
         const buf = fs.readFileSync(path.join(ROOT_DIR, rel));
         assert.equal(buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF, false, `${rel} no debe tener BOM`);
         const txt = buf.toString('utf8');
-        assert.ok(txt.includes('2.1.66'), `${rel} debe estar en versión 2.1.66`);
+        assert.ok(txt.includes(curVer), `${rel} debe estar en versión ${curVer}`);
     }
     assert.ok(!read('index.html').includes('?v=2.1.65'), 'index.html no debe conservar ?v=2.1.65');
     assert.ok(!read('sw.js').includes('2.1.65'), 'sw.js no debe conservar 2.1.65');
 
-    const ctx = createMarsketContext();
-    assert.equal(ctx.APP_VERSION, '2.1.66');
     const latest = ctx.APP_CHANGELOG[0];
-    assert.equal(latest.version, '2.1.66');
-    const blob = JSON.stringify(latest);
+    assert.equal(latest.version, curVer);
+    const v66Entry = ctx.APP_CHANGELOG.find(e => e && e.version === '2.1.66');
+    assert.ok(v66Entry, 'APP_CHANGELOG debe conservar la entrada de v2.1.66');
+    const blob = JSON.stringify([latest, v66Entry]);
     for (const techTerm of ['runWithDriveAccessGate', 'check-access', 'drive-verifier', 'CURLOPT', 'AppsScriptDriveVerifier', '_drive_verifier_config']) {
         assert.ok(!blob.includes(techTerm), `APP_CHANGELOG no debe exponer jerga técnica (${techTerm})`);
     }

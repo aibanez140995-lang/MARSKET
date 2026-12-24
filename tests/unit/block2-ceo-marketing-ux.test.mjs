@@ -131,13 +131,15 @@ test('BLK2-CEO: Sala de Mando en 3 zonas limpias (sin duplicados en cabecera, 3 
     const pressDetailsMatches = html.match(/id="ceo-press-compact-details"/g) || [];
     assert.equal(pressDetailsMatches.length, 1);
 
-    // Auxiliar sin asignar conserva los 4 KPIs (incluido Asamblea & IA)
+    // Auxiliar sin asignar integra Hitos y Votos en Tu Misión Hoy sin doble cabecera (v2.1.67)
     const auxCtx = setupCtx('AUXILIAR', { auxRoleDept: '' });
     const auxVp = makeEl('viewport');
     auxCtx.ui.viewDashboard(auxVp);
     auxCtx.restore();
-    assert.equal(auxVp.innerHTML.includes('grid-cols-2 lg:grid-cols-4'), true);
-    assert.equal(auxVp.innerHTML.includes('Asamblea &amp; IA'), true);
+    assert.equal(auxVp.innerHTML.includes('Tu Misión Hoy como Socio Auxiliar'), true);
+    assert.equal(auxVp.innerHTML.includes('Hitos F-'), true);
+    assert.equal(auxVp.innerHTML.includes('Votar en Asamblea'), true);
+    assert.equal(auxVp.innerHTML.includes('PANEL AUXILIAR · APOYO GENERAL'), false);
 });
 
 test('BLK2-BRAND: Marketing Identidad usa Logo (no Escudo), oculta IGE y Radar Anónimo, conserva placeholders y respeta flags', () => {
@@ -160,7 +162,7 @@ test('BLK2-BRAND: Marketing Identidad usa Logo (no Escudo), oculta IGE y Radar A
     assert.equal(/escudo/i.test(html), false, 'viewBrand no debe contener la palabra Escudo');
     assert.equal(html.includes('Cómo funciona el trámite de Eslogan'), false);
 
-    // Layout 7/5, chips Logo, placeholders ocultos y botones gated por flags
+    // Layout 7/5, chips Logo, placeholders ocultos y sin tarjeta duplicada Tu Marca en la Liga (v2.1.67)
     assert.equal(html.includes('lg:col-span-7'), true);
     assert.equal(html.includes('lg:col-span-5'), true);
     assert.equal(html.includes('Eslogan y Logo'), true);
@@ -168,10 +170,10 @@ test('BLK2-BRAND: Marketing Identidad usa Logo (no Escudo), oculta IGE y Radar A
     assert.equal(html.includes('Solo Logo'), true);
     assert.equal(html.includes('id="company-logo-live-warning"'), true);
     assert.equal(html.includes('id="company-logo-live-preview"'), true);
-    assert.equal(html.includes('Ver Clasificación'), true);
-    assert.equal(html.includes('Ver Mi Carta Oficial'), true);
+    assert.equal(html.includes('Tu Marca en la Liga'), false);
+    assert.equal(html.includes('¿Qué pasa después?'), true);
 
-    // Con flags apagados se ocultan ambos botones
+    // Con flags apagados sigue sin exponer enlaces de Liga/Carta
     const offCtx = setupCtx('MARKETING', {}, { featureFlags: { cards: 'off', league: 'off', medals: 'off', brent: 'off' } });
     const offVp = makeEl('viewport');
     offCtx.ui.viewBrand(offVp);

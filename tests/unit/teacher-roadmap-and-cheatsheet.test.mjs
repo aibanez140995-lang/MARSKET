@@ -195,13 +195,14 @@ test('Navegación docente simplificada: agrupa opciones secundarias y mantiene C
     const docH = buildTeacherHarness({ role: 'ECO', isCoordinator: false });
     const mount = { innerHTML: '', appendChild(node) { this._node = node; } };
     docH.sandbox.ui.viewAdmin(mount);
-    assert.match(mount._node.innerHTML, /Mis Entregas y Notas/);
-    assert.match(mount._node.innerHTML, /Más opciones/);
-    assert.match(mount._node.innerHTML, /Tu Hoja de Ruta Hoy/);
+    assert.match(mount._node.innerHTML, /📝 Evaluar/);
+    assert.match(mount._node.innerHTML, /⋯ Más/);
+    assert.doesNotMatch(mount._node.innerHTML, /Tu Hoja de Ruta Hoy/);
     assert.doesNotMatch(mount._node.innerHTML, /Copias de Seguridad/);
 
     const coordH = buildTeacherHarness({ role: 'COORD_1', isCoordinator: true });
     coordH.sandbox.ui.coordEvalView = 'ACTA';
+    coordH.sandbox.ui.coordActaToolsMenuOpen = true;
     const evalHtml = coordH.sandbox.ui.renderAdminEval();
     assert.match(evalHtml, /Chuletas Claustro \(6 A4\)/);
 });

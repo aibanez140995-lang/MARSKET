@@ -179,12 +179,11 @@ test('exportOfficialCatalogCSV mantiene acceso exclusivo de Coordinación', () =
 test('Menú docente y Visor Split-Screen exponen el Catálogo PDF según la política aprobada', () => {
     const moreMenuStart = coreSrc.indexOf('aria-label="Opciones secundarias docentes"');
     assert.ok(moreMenuStart !== -1, 'No se encontró el menú secundario docente');
-    const moreMenuSlice = coreSrc.slice(moreMenuStart, moreMenuStart + 2500);
+    const moreMenuSlice = coreSrc.slice(moreMenuStart, moreMenuStart + 3600);
     assert.match(moreMenuSlice, /ui\.exportOfficialCatalogPDF\(\)/);
     assert.match(moreMenuSlice, /Catálogo Oficial \(PDF A4\)/);
     const catalogBtnPos = moreMenuSlice.indexOf('Catálogo Oficial (PDF A4)');
-    const evaluatorGuardPos = moreMenuSlice.indexOf('${isEvaluatorSubject ?');
-    assert.ok(catalogBtnPos !== -1 && evaluatorGuardPos !== -1 && catalogBtnPos < evaluatorGuardPos, 'El botón debe estar visible para todo el claustro, fuera de isEvaluatorSubject');
+    assert.ok(catalogBtnPos !== -1, 'El botón Catálogo Oficial debe estar visible para todo el claustro');
 
     assert.match(evalSrc, /const canShowCatalogPdfHere = \(st\.subject === 'FYQ' \|\| st\.subject === 'ECO'\);/);
     assert.match(evalSrc, /\$\{canShowCatalogPdfHere \? `<button[^>]+onclick="ui\.exportOfficialCatalogPDF\(\)"[^>]*>📦 Catálogo PDF<\/button>` : ''\}/);

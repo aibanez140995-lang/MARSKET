@@ -3267,16 +3267,6 @@ Object.assign(ui, {
                     🔐 Verificador Drive
                 </button>
             </div>
-            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 pb-1 sm:pb-0">
-                <button type="button" onclick="ui.adminContractsSubTab = 'windows'; ui.selectCoordTab('contracts');"
-                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
-                    🤝 Ventanas de Contratos ↗
-                </button>
-                <button type="button" onclick="ui.selectCoordTab('gamif_flags');"
-                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border border-mars-border bg-slate-900 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan transition-all whitespace-nowrap">
-                    🎛️ Módulos Activos ↗
-                </button>
-            </div>
         </div>` : '';
 
         if (isCoord && subTab === 'announcement') {
@@ -3336,52 +3326,60 @@ Object.assign(ui, {
                     <label for="sched-dead-${this.escapeHTML(d.key)}" class="text-[10px] text-mars-yellow uppercase font-bold block">2. Cierre (Límite Entrega)</label>
                     <input type="datetime-local" id="sched-dead-${this.escapeHTML(d.key)}" value="${this.escapeHTML(deadVal)}" ${canEdit ? '' : 'disabled'} class="input-deadline min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-yellow font-mono outline-none focus:border-mars-yellow disabled:opacity-50">
                 </div>
-                <div class="space-y-1">
-                    <label for="sched-guide-${this.escapeAttr(d.key)}" class="text-[10px] text-mars-green uppercase font-bold block">3. Plantilla Oficial Drive (Opcional)</label>
-                    <input type="url" id="sched-guide-${this.escapeAttr(d.key)}" value="${this.escapeAttr(guideVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}');}"` : 'disabled'} class="input-guide-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-green font-mono outline-none focus:border-mars-green disabled:opacity-50">
-                </div>
-                <div class="space-y-1">
-                    <label for="sched-rubric-${this.escapeAttr(d.key)}" class="text-[10px] text-mars-pink-soft uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
-                    <input type="url" id="sched-rubric-${this.escapeAttr(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-pink-soft font-mono outline-none focus:border-mars-pink/60 disabled:opacity-50">
-                </div>
-                ${(critInfo && canEdit) ? `
-                <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
-                    <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan block">📊 Rúbrica Interactiva CSV (Prioritaria)</span>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink hover:text-black border border-mars-pink/60 text-mars-pink-soft text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
-                        <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
-                        <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors" title="Descargar Plantilla CSV">📥 Plantilla</button>
+                <details class="border border-slate-800 bg-slate-950/60 rounded">
+                    <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono font-bold text-slate-200 hover:text-mars-cyan select-none">
+                        <span>📄 Plantilla y Rúbrica</span>
+                        <span class="text-mars-cyan text-[11px] shrink-0">▾ Desplegar</span>
+                    </summary>
+                    <div class="p-3 pt-2 border-t border-slate-800 space-y-2.5">
+                        <div class="space-y-1">
+                            <label for="sched-guide-${this.escapeAttr(d.key)}" class="text-[10px] text-mars-green uppercase font-bold block">3. Plantilla Oficial Drive (Opcional)</label>
+                            <input type="url" id="sched-guide-${this.escapeAttr(d.key)}" value="${this.escapeAttr(guideVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}');}"` : 'disabled'} class="input-guide-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-green font-mono outline-none focus:border-mars-green disabled:opacity-50">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="sched-rubric-${this.escapeAttr(d.key)}" class="text-[10px] text-mars-pink-soft uppercase font-bold block">4. Rúbrica de Corrección Drive (Opcional)</label>
+                            <input type="url" id="sched-rubric-${this.escapeAttr(d.key)}" value="${this.escapeAttr(rubricVal)}" placeholder="https://docs.google.com/document/d/..." ${canEdit ? `onkeydown="if(event.key==='Enter'){event.preventDefault();ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}');}"` : 'disabled'} class="input-rubric-url min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-mars-pink-soft font-mono outline-none focus:border-mars-pink/60 disabled:opacity-50">
+                        </div>
+                        ${(critInfo && canEdit) ? `
+                        <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
+                            <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan block">📊 Rúbrica Interactiva CSV (Prioritaria)</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink hover:text-black border border-mars-pink/60 text-mars-pink-soft text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
+                                <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
+                                <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors" title="Descargar Plantilla CSV">📥 Plantilla</button>
+                            </div>
+                        </div>` : ''}
+                        ${guideTestHref ? `
+                        <div class="flex items-center gap-2">
+                            <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(guideTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-cyan-950/50 hover:bg-cyan-900/60 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                                <span>🔗 Probar Plantilla ↗</span>
+                            </a>
+                            ${canEdit ? `
+                            <button type="button" onclick="ui.promptClearDeliverableTemplate('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                                <span>🗑️ Quitar</span>
+                            </button>
+                            ` : ''}
+                        </div>
+                        ` : ''}
+                        ${rubricTestHref ? `
+                        <div class="flex items-center gap-2">
+                            <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rubricTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                                <span>📋 Ver Rúbrica ↗</span>
+                            </a>
+                            ${canEdit ? `
+                            <button type="button" onclick="ui.promptClearDeliverableRubric('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
+                                <span>🗑️ Quitar</span>
+                            </button>
+                            ` : ''}
+                        </div>
+                        ` : ''}
                     </div>
-                </div>` : ''}
+                </details>
                 <div class="pt-1.5 border-t border-slate-800 space-y-2">
                     <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeJsArg(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
                         <span>🗂️ Fase Actual: FASE ${this.escapeHTML(currPhase)}</span>
                         ${isCoord ? `<span class="text-[10px] text-amber-400 font-mono">Cambiar Fase ➔</span>` : ''}
                     </button>
-                    ${guideTestHref ? `
-                    <div class="flex items-center gap-2">
-                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(guideTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-cyan-950/50 hover:bg-cyan-900/60 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                            <span>🔗 Probar Plantilla ↗</span>
-                        </a>
-                        ${canEdit ? `
-                        <button type="button" onclick="ui.promptClearDeliverableTemplate('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                            <span>🗑️ Quitar</span>
-                        </button>
-                        ` : ''}
-                    </div>
-                    ` : ''}
-                    ${rubricTestHref ? `
-                    <div class="flex items-center gap-2">
-                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rubricTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                            <span>📋 Ver Rúbrica ↗</span>
-                        </a>
-                        ${canEdit ? `
-                        <button type="button" onclick="ui.promptClearDeliverableRubric('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                            <span>🗑️ Quitar</span>
-                        </button>
-                        ` : ''}
-                    </div>
-                    ` : ''}
                     ${canEdit ? `
                     <button type="button" onclick="ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}')" class="min-h-[44px] w-full bg-mars-green/20 hover:bg-mars-green/30 border border-mars-green text-mars-green font-bold text-xs uppercase px-2 py-1.5 flex items-center justify-center gap-1.5 transition-colors">
                         <span>💾 Guardar Plantilla y Fechas</span>
@@ -5329,11 +5327,12 @@ Object.assign(ui, {
 
     renderAdminCatalog() {
         const activeFilter = this.currentClassFilter || 'ALL';
+        const catalogScopeFilter = activeFilter === 'TEST' ? 'TEST' : 'ALL';
         const cat = Array.isArray(state.data.catalog) ? state.data.catalog : [];
         const pendingCustomList = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).filter(p => {
             if (!p) return false;
             const co = state.data.companies?.[p.company || p.coId];
-            return this.matchesClassFilter(co, activeFilter);
+            return this.matchesClassFilter(co, catalogScopeFilter);
         });
         const pendingCustomItemsHtml = pendingCustomList.map(p => this._renderPendingCustomCardHtml(p)).join('');
 
@@ -5347,7 +5346,7 @@ Object.assign(ui, {
             <div class="space-y-3">
                 ${pendingCustomItemsHtml}
             </div>
-            ${this._renderSpecialItemsHistoryDetails(activeFilter)}
+            ${this._renderSpecialItemsHistoryDetails(catalogScopeFilter)}
         </div>` : `
         <details class="terminal-border bg-mars-card/80 border border-slate-800 mb-6 rounded">
             <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-cyan-300 select-none">
@@ -5356,23 +5355,11 @@ Object.assign(ui, {
             </summary>
             <div class="p-4 pt-1 border-t border-slate-800/80">
                 <p class="text-slate-300 text-xs italic">Nada pendiente.</p>
-                ${this._renderSpecialItemsHistoryDetails(activeFilter)}
+                ${this._renderSpecialItemsHistoryDetails(catalogScopeFilter)}
             </div>
         </details>`;
 
-        const brentPanelActive = Boolean(state.data?.config?.brent?.enabled);
-        const brentCatalogHtml = `
-        <div class="terminal-border bg-mars-card border border-slate-800 mb-6 rounded px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-orbitron font-bold uppercase text-amber-300">
-                🛢️ Índice Energético Brent · ${brentPanelActive ? 'ACTIVO' : 'PAUSADO'}
-            </span>
-            <button type="button" onclick="ui.selectCoordTab('gamif_brent')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-border hover:border-mars-cyan text-xs font-mono font-bold uppercase text-mars-cyan rounded-sm transition-colors">
-                ⛽ Gestionar Brent en Gamificación ↗
-            </button>
-        </div>`;
-
         return `
-        ${brentCatalogHtml}
         ${pendingCustomTopBlockHtml}
         <details class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan mb-6">
             <summary class="cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors select-none">

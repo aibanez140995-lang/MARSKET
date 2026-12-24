@@ -1358,25 +1358,27 @@ Object.assign(ui, {
                 if (!isNaN(od.getTime())) openLabelShort = od.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
             } catch(_) {}
 
+            const aesaCompactNoAction = !isAesaUnlocked || aesaSt === 'APROBADA' || aesaSt === 'PENDIENTE_DOCENTE';
+            const pressCompactNoAction = !hasReturnedPr && !hasReadyPr;
             ceoGovernanceModulesHtml = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-                <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-yellow flex flex-col justify-between gap-2.5">
+                <div class="terminal-border bg-mars-card ${aesaCompactNoAction ? 'p-3' : 'p-4'} border-t-2 border-t-mars-yellow flex flex-col justify-between gap-2">
                     <div>
-                        <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex items-center justify-between gap-2 ${aesaCompactNoAction ? '' : 'mb-1'}">
                             <span class="text-xs font-orbitron font-black text-white uppercase">🚀 Permiso de Vuelo (AESA)</span>
                             ${aesaChip}
                         </div>
-                        <p class="text-[11px] text-slate-400 font-sans">${aesaSt === 'APROBADA' ? 'Banco I+D habilitado.' : 'Obligatorio para lanzar en Banco I+D.'}</p>
+                        ${aesaCompactNoAction ? '' : `<p class="text-[11px] text-slate-400 font-sans">Obligatorio para lanzar en Banco I+D. Al enviarlo, pasa a revisión de FyQ.</p>`}
                     </div>
                     ${aesaActionBtn}
                 </div>
-                <div class="terminal-border bg-mars-card p-4 border-t-2 border-t-mars-pink flex flex-col gap-2">
+                <div class="terminal-border bg-mars-card ${pressCompactNoAction ? 'p-3' : 'p-4'} border-t-2 border-t-mars-pink flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-orbitron font-black text-white uppercase">📰 Prensa CEO</span>
                         <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${hasReturnedPr ? 'bg-red-950/70 border border-red-500 text-red-300' : 'bg-slate-900 border border-slate-700 text-slate-300'}">${publishedPrCount}/${prPhases.length} Publicados${pendingReviewPrCount > 0 ? ` · ${pendingReviewPrCount} en rev.` : ''}</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 font-sans">Nota F-I (${this.escapeHTML(openLabelShort)}), Reportaje F-III y Noticia F-IV. <em>F-II Anuncio lo entrega Marketing.</em></p>
-                    <details id="ceo-press-compact-details" class="mt-1 pt-2 border-t border-slate-800" ${hasReturnedPr ? 'open' : ''}>
+                    ${pressCompactNoAction ? '' : `<p class="text-[11px] text-slate-400 font-sans">Nota F-I (${this.escapeHTML(openLabelShort)}), Reportaje F-III y Noticia F-IV. <em>F-II Anuncio lo entrega Marketing.</em></p>`}
+                    <details id="ceo-press-compact-details" class="${pressCompactNoAction ? '' : 'mt-1 pt-2 border-t border-slate-800'}" ${hasReturnedPr ? 'open' : ''}>
                         <summary class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white rounded cursor-pointer flex items-center justify-between gap-2 text-xs font-black uppercase select-none transition-colors">
                             <span>${hasReturnedPr ? '⚠️ Subsanar Comunicado' : (hasReadyPr ? '+ Redactar Comunicado' : 'Ver Comunicados CEO')}</span>
                             <span class="shrink-0">▾</span>
@@ -1664,6 +1666,7 @@ Object.assign(ui, {
             </details>
         </div>`;
 
+        const openMotionsPendingMyVote = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && !(m.votes && m.votes[state.user?.role])).length;
         const isUnassignedAux = (!isCEO && state.user.role === 'AUXILIAR' && !co.auxRoleDept);
         let auxWelcomeCardHtml = '';
         if (isUnassignedAux) {
@@ -1675,14 +1678,18 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-yellow space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                     <div>
-                        <span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-bold">Rol Comodín // Apoyo Transversal</span>
+                        <span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-bold">Rol Comodín // Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
                         <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase mt-1">🤝 Tu Misión Hoy como Socio Auxiliar</h3>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300 font-bold">Hitos F-${this.escapeHTML(phaseInfo.key)}: ${phaseDeliveredCount}/${phaseTotalCount}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 ${openMotionsPendingMyVote > 0 ? 'text-mars-yellow' : 'text-mars-cyan'} font-bold">Votos: ${openMotionsPendingMyVote}</span>
                     </div>
                 </div>
                 <p class="text-xs text-slate-200 font-sans leading-relaxed">${reqText}</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all rounded-sm">🔍 1. Auditar Drive del Equipo ➔</button>
-                    <button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Asamblea ➔</button>
+                    <button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Asamblea (${openMotionsPendingMyVote}) ➔</button>
                 </div>
                 <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
                     <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-amber-300 font-bold select-none">
@@ -1706,14 +1713,13 @@ Object.assign(ui, {
                 ${co.auxRoleDept !== 'CEO' ? `<button type="button" onclick="ui.navigate('${auxLandingByDept[co.auxRoleDept] || 'dashboard'}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black font-black uppercase text-xs rounded-sm hover:bg-white transition-colors">Ir a mi panel de ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))} ➔</button>` : ''}
             </div>` : '';
 
-        const openMotionsPendingMyVote = (co.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && !(m.votes && m.votes[state.user?.role])).length;
-
         const wrapper = document.createElement('div');
         wrapper.className = 'space-y-6';
         wrapper.innerHTML = `
             ${auxAssignedPillHtml}
             ${auxWelcomeCardHtml}
 
+            ${isUnassignedAux ? '' : `
             <!-- CABECERA DE SALA DE MANDO -->
             <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-mars-border pb-4">
@@ -1739,7 +1745,7 @@ Object.assign(ui, {
                 </div>
 
                 <!-- KPIs RÁPIDOS -->
-                <div class="grid ${isUnassignedAux ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'} gap-3 mt-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
                     ${(() => {
                         const rawBal = Number(co.balance || 0);
                         const committedB2C = typeof state.getCommittedB2CBalance === 'function' ? state.getCommittedB2CBalance(co) : 0;
@@ -1771,14 +1777,8 @@ Object.assign(ui, {
                         <p class="text-base sm:text-xl font-orbitron font-black ${phaseDeliveredCount === 0 ? 'text-slate-300' : (phaseTotalCount > 0 && phaseDeliveredCount >= phaseTotalCount ? 'text-mars-green' : 'text-amber-400')}">${phaseDeliveredCount} / ${phaseTotalCount}</p>
                         <span class="text-[10px] text-amber-300 font-mono mt-0.5">Ver detalle de entregas ▾</span>
                     </button>
-                    ${isUnassignedAux ? `
-                    <button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="flex flex-col items-start text-left w-full bg-black/50 hover:bg-black/80 p-3 sm:p-4 border border-slate-800 hover:border-mars-cyan/70 transition-all min-h-[44px]">
-                        <span class="text-[10px] sm:text-xs text-slate-400 font-bold uppercase block mb-1">Asamblea &amp; IA</span>
-                        <p class="text-base sm:text-xl font-orbitron font-black ${openMotionsPendingMyVote > 0 ? 'text-mars-yellow' : 'text-mars-cyan'}">${openMotionsPendingMyVote} voto(s)</p>
-                        <span class="text-[10px] text-slate-400 font-mono">${(co.aiPrompts || []).length} prompts IA ➔</span>
-                    </button>` : ''}
                 </div>
-            </div>
+            </div>`}
 
             ${ceoTrayHtml}
             ${typeof this.renderContestDashboardBanner === 'function' ? this.renderContestDashboardBanner(co) : ''}
@@ -2442,6 +2442,10 @@ Object.assign(ui, {
                     : '<span class="text-xs font-black text-mars-green bg-mars-green/20 border border-mars-green px-2 py-0.5 rounded">🟢 Entregado</span>';
             } else if (isSubmittedCeo) {
                 statusBadge = '<span class="text-xs font-black text-mars-yellow bg-mars-yellow/20 border border-mars-yellow px-2 py-0.5 rounded">🟡 Revisión CEO</span>';
+                returnBannerHtml = `
+                <div class="bg-amber-950/35 border border-amber-400/50 px-3 py-2 rounded-lg text-xs text-amber-200 font-sans">
+                    <strong>¿Qué pasa ahora?</strong> ${isCEO ? 'Te toca revisarlo y darle el visto bueno para enviarlo al profesorado.' : 'Tu CEO tiene que revisarlo y darle el visto bueno para que llegue al profesorado.'}
+                </div>`;
             } else if (isReturned) {
                 const retBadgeTxt = (def.key === 'hoja_taller_fyq' && docObj?.status === 'DEVUELTO_A_TECNICO') ? '🟠 Devuelto por Taller' : '🔴 Corregir';
                 statusBadge = `<span class="text-xs font-black text-red-400 bg-red-950/60 border border-red-500 px-2 py-0.5 rounded">${retBadgeTxt}</span>`;
@@ -5609,7 +5613,6 @@ Object.assign(ui, {
                     : 'Elige y sigue el reto de fase';
                 const items = [
                     { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard', { anchorId: 'ceo-executive-tray' })" },
-                    { id: 'dash', icon: '🎖️', title: 'Sala de Mando y Radar', desc: 'Control general y radar de fase', badge: `${phaseDone}/${phaseDocs.length} hitos`, action: "ui.navigate('dashboard')" },
                     { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: hasLicense ? 'Descargar licencia oficial en PDF' : 'Licencia de lanzamiento', badge: licenseBadgeHome, action: licenseActionHome }
                 ];
                 if (isCtrOpen || hasSignedCtr) {
@@ -5907,17 +5910,12 @@ Object.assign(ui, {
 
             <!-- HERRAMIENTAS DEL PUESTO -->
             ${(() => {
-                const hasContractsCard = tools.some(t => t && t.id === 'contracts');
-                const quickRightBtn = (hasContractsCard && effectiveRole === 'CEO' && !isAux)
-                    ? `<button type="button" onclick="ui.modalCreateAuxRole()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan text-xs font-bold uppercase transition-colors whitespace-nowrap">👥 Auxiliar</button>`
-                    : '';
                 return `
             <section class="space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Tus herramientas de ${this.escapeHTML(roleLabel)}</h3>
                     <div class="flex flex-wrap items-center gap-2">
                         ${isAux ? `<span class="text-[11px] font-sans text-mars-cyan">${co.auxRoleDept ? `Apoyando a ${this.escapeHTML(co.auxRoleDept.replace('_', ' '))} · mismos permisos + voto propio` : 'Apoyo general + voto propio'}</span>` : ''}
-                        ${quickRightBtn}
                     </div>
                 </div>`;
             })()}
