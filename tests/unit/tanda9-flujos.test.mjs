@@ -433,7 +433,7 @@ test('T9-02c [C1-03, C1-03b, 3.3b, 3.3c]: chip OPS, DOC_10 sin bucle en Fase III
     assert.equal(submittedPayload?.doc, undefined);
     assert.equal(ui.formatOrderStatusLabel('PARCIAL_EJECUTADO'), '🟡 Recepción Parcial');
 
-    const phpSub = extractBlock(read('api/index.php'), "case 'SUBMIT_DELIVERABLE':", 6500);
+    const phpSub = extractBlock(read('api/index.php'), "case 'SUBMIT_DELIVERABLE':", 11000);
     assert.equal(phpSub.includes('DELIVERABLE_PENDING_CEO'), true);
     assert.equal(phpSub.includes("if (!\$isAdminOverride && in_array(\$existingStUpper, ['DELIVERED_TO_TEACHER',"), true);
 });

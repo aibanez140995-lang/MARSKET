@@ -97,15 +97,22 @@ Object.assign(ui, {
             : (typeof GLOBAL_WEIGHTS !== 'undefined'
                 ? GLOBAL_WEIGHTS
                 : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 });
-        const g = co.grades || {};
-        let weightedTotal = 0;
-        let evaluatedWeight = 0;
-        Object.keys(weights).forEach(s => {
-            if (g[s] && g[s].final !== null && g[s].final !== undefined && isFinite(Number(g[s].final))) {
-                weightedTotal += Number(g[s].final) * weights[s];
-                evaluatedWeight += weights[s];
-            }
-        });
+        const stats = (typeof this.computeCompanyActaEvalStats === 'function')
+            ? this.computeCompanyActaEvalStats(co, weights)
+            : (() => {
+                const g = co.grades || {};
+                let weightedTotal = 0;
+                let evaluatedWeight = 0;
+                Object.keys(weights).forEach(s => {
+                    if (g[s] && g[s].final !== null && g[s].final !== undefined && g[s].final !== '' && isFinite(Number(g[s].final))) {
+                        weightedTotal += Number(g[s].final) * weights[s];
+                        evaluatedWeight += weights[s];
+                    }
+                });
+                return { weightedTotal, evaluatedWeight, pctEval: Math.round(evaluatedWeight * 100) };
+            })();
+        const weightedTotal = stats.weightedTotal;
+        const evaluatedWeight = stats.evaluatedWeight;
 
         let bestE = null;
         if (Array.isArray(co.flightTests)) {

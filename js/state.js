@@ -4744,10 +4744,10 @@ const state = {
                 status: 'CUMPLIDO', signedAt: now - 90000000, settledAt: now - 72000000, updatedAt: now
             };
             pushTx('TX-SEED-CTR-F1', 'Contrato cumplido Fase I (F1-C01)', 'CEO', 150, now - 72000000);
-            co.grades.FYQ = { c1: 8.5 };
-            co.grades.LYE = { c1: 8.5, c5: 8.0 };
-            co.grades.LEN = { c3: 8.5 };
-            co.grades.ECO = { c2: 8.0 };
+            co.grades.FYQ = { scores: { c1: 8.5 }, feedback: '', final: 0.85, updatedAt: now, gradedBy: 'COORD_SEED' };
+            co.grades.LYE = { scores: { c1: 8.5, c5: 8.0 }, feedback: '', final: 1.65, updatedAt: now, gradedBy: 'COORD_SEED' };
+            co.grades.LEN = { scores: { c3: 8.5 }, feedback: '', final: 0.21, updatedAt: now, gradedBy: 'COORD_SEED' };
+            co.grades.ECO = { scores: { c2: 8.0 }, feedback: '', final: 2.00, updatedAt: now, gradedBy: 'COORD_SEED' };
         }
         if (meta.ord >= 3) {
             ['flightDiary_f2', 'lenAd', 'goniometerEvidence', 'mathReportDist', 'mathReportTwoPoints', 'mathReportFinal', 'budgetPostProto'].forEach(k => {
@@ -4767,6 +4767,8 @@ const state = {
                     heightMm: hMm, heightVerifiedMm: hMm, costEurV: 300, costVerifiedEurV: 300,
                     efficiency: Math.round((hMm / 300) * 100) / 100,
                     naHCO3: 15, vinegar: 150, acidConc: 6,
+                    trigH1Mm: hMm - 100,
+                    trigH2Mm: hMm + 100,
                     trigH1: Math.round(((hMm - 100) / 1000) * 100) / 100,
                     trigH2: Math.round(((hMm + 100) / 1000) * 100) / 100,
                     videoUrl: `https://drive.google.com/file/d/1MarsketSeedFlightF2_${i}/view`,
@@ -4779,18 +4781,28 @@ const state = {
                 status: 'CUMPLIDO', signedAt: now - 60000000, settledAt: now - 45000000, updatedAt: now
             };
             pushTx('TX-SEED-CTR-F2', 'Contrato cumplido Fase II (F2-C01)', 'CEO', 150, now - 45000000);
-            co.grades.FYQ = { ...(co.grades.FYQ || {}), c4: 8.5 };
-            co.grades.LEN = { ...(co.grades.LEN || {}), c4: 8.0 };
-            co.grades.ECO = { ...(co.grades.ECO || {}), c4: 8.5 };
-            co.grades.MAT = { c1: 8.5, c2: 8.0, c3: 8.5, c4: 8.5 };
+            co.grades.FYQ = { ...(co.grades.FYQ || {}), scores: { ...(co.grades.FYQ?.scores || {}), c4: 8.5 }, final: 1.70 };
+            co.grades.LEN = { ...(co.grades.LEN || {}), scores: { ...(co.grades.LEN?.scores || {}), c4: 8.0 }, final: 0.41 };
+            co.grades.ECO = { ...(co.grades.ECO || {}), scores: { ...(co.grades.ECO?.scores || {}), c4: 8.5 }, final: 4.13 };
+            co.grades.MAT = { scores: { c1: 8.5, c2: 8.0, c3: 8.5, c4: 8.5 }, feedback: '', final: 8.38, updatedAt: now, gradedBy: 'COORD_SEED' };
         }
         if (meta.ord >= 4) {
             ['hoja_taller_fyq', 'flightDiary_f3', 'brandIdentity_apr', 'businessModelDoc', 'lenReportage', 'balanceSheet'].forEach(k => {
                 co.deliverables[k] = mkDeliv(`1MarsketSeedF3_${k}`, '25/03/2027, 11:00:00');
             });
             co.deliverables.hoja_taller_fyq.history = [
-                { by: 'TECNICO', status: 'EN_TALLER_OPERARIO', driveUrl: 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', at: now - 40000000 },
-                { by: 'OPERACIONES_IA', status: 'SUBMITTED_TO_CEO', driveUrl: 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', at: now - 38000000 }
+                {
+                    id: 'hoja_seed_1', iteration: 1, action: 'ENVIO_A_TALLER', actor: 'TECNICO', by: 'TECNICO',
+                    status: 'EN_TALLER_OPERARIO', date: '20/03/2027, 10:00', bomCount: 3,
+                    summary: 'Hoja enviada a Operaciones para verificación de montaje.',
+                    driveUrl: 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', at: now - 40000000
+                },
+                {
+                    id: 'hoja_seed_2', iteration: 2, action: 'ELEVADO_A_CEO', actor: 'OPERACIONES_IA', by: 'OPERACIONES_IA',
+                    status: 'SUBMITTED_TO_CEO', date: '24/03/2027, 11:00', bomCount: 3,
+                    summary: 'Montaje verificado en taller y elevado al CEO.',
+                    driveUrl: 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', at: now - 38000000
+                }
             ];
             for (let j = 1; j <= 2; j++) {
                 const hMm3 = 16800 + (j * 1100);
@@ -4800,6 +4812,8 @@ const state = {
                     heightMm: hMm3, heightVerifiedMm: hMm3, costEurV: 300, costVerifiedEurV: 300,
                     efficiency: Math.round((hMm3 / 300) * 100) / 100,
                     naHCO3: 18, vinegar: 180, acidConc: 6,
+                    trigH1Mm: hMm3 - 100,
+                    trigH2Mm: hMm3 + 100,
                     trigH1: Math.round(((hMm3 - 100) / 1000) * 100) / 100,
                     trigH2: Math.round(((hMm3 + 100) / 1000) * 100) / 100,
                     videoUrl: `https://drive.google.com/file/d/1MarsketSeedFlightF3_${j}/view`,
@@ -4812,10 +4826,10 @@ const state = {
                 status: 'CUMPLIDO', signedAt: now - 35000000, settledAt: now - 25000000, updatedAt: now
             };
             pushTx('TX-SEED-CTR-F3', 'Contrato cumplido Fase III (F3-C01)', 'CEO', 150, now - 25000000);
-            co.grades.FYQ = { ...(co.grades.FYQ || {}), c_ws: 8.5, c5: 8.5 };
-            co.grades.LYE = { ...(co.grades.LYE || {}), c2: 8.5, c3: 8.0 };
-            co.grades.LEN = { ...(co.grades.LEN || {}), c5: 8.5 };
-            co.grades.ECO = { ...(co.grades.ECO || {}), c3: 8.5 };
+            co.grades.FYQ = { ...(co.grades.FYQ || {}), scores: { ...(co.grades.FYQ?.scores || {}), c_ws: 8.5, c5: 8.5 }, final: 3.40 };
+            co.grades.LYE = { ...(co.grades.LYE || {}), scores: { ...(co.grades.LYE?.scores || {}), c2: 8.5, c3: 8.0 }, final: 4.50 };
+            co.grades.LEN = { ...(co.grades.LEN || {}), scores: { ...(co.grades.LEN?.scores || {}), c5: 8.5 }, final: 0.63 };
+            co.grades.ECO = { ...(co.grades.ECO || {}), scores: { ...(co.grades.ECO?.scores || {}), c3: 8.5 }, final: 6.25 };
         }
         let run = 2400;
         co.ledger.forEach(tx => {
@@ -4850,19 +4864,31 @@ const state = {
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const def = defs.find(d => d.key === docKey) || {};
         if (sched.openDate) {
-            const explicitTime = new Date(sched.openDate).getTime();
-            if (!isNaN(explicitTime)) return Date.now() < explicitTime;
+            const explicitTime = (typeof this._parseMadridDateMs === 'function')
+                ? this._parseMadridDateMs(sched.openDate, false)
+                : new Date(sched.openDate).getTime();
+            if (!isNaN(explicitTime) && explicitTime > 0) return Date.now() < explicitTime;
         }
         const phaseOrd = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
         const manualPhase = String(this.data?.config?.currentPhase || '').trim().toUpperCase();
         const docPhase = String(sched.phase || def.phase || 'I').toUpperCase();
+        const isPressDoc = ['lenPressRelease', 'lenAd', 'lenReportage', 'lenNews'].includes(docKey);
         if (phaseOrd[manualPhase] && phaseOrd[docPhase]) {
-            return phaseOrd[docPhase] > phaseOrd[manualPhase];
+            if (phaseOrd[docPhase] > phaseOrd[manualPhase]) return true;
+            if (isPressDoc && def.defaultOpenDate) {
+                const pressOpenTime = (typeof this._parseMadridDateMs === 'function')
+                    ? this._parseMadridDateMs(def.defaultOpenDate, false)
+                    : new Date(def.defaultOpenDate).getTime();
+                if (!isNaN(pressOpenTime) && pressOpenTime > 0) return Date.now() < pressOpenTime;
+            }
+            return false;
         }
         const openDate = def.defaultOpenDate;
         if (!openDate) return false;
-        const openTime = new Date(openDate).getTime();
-        if (isNaN(openTime)) return false;
+        const openTime = (typeof this._parseMadridDateMs === 'function')
+            ? this._parseMadridDateMs(openDate, false)
+            : new Date(openDate).getTime();
+        if (isNaN(openTime) || openTime <= 0) return false;
         return Date.now() < openTime;
     },
 
@@ -5074,6 +5100,7 @@ const state = {
         co.deliverables = co.deliverables || {};
         const prevHoja = (co.deliverables.hoja_taller_fyq && typeof co.deliverables.hoja_taller_fyq === 'object') ? co.deliverables.hoja_taller_fyq : {};
         const prevHistory = Array.isArray(prevHoja.history) ? [...prevHoja.history] : [];
+        const cameFromTeacherHoja = Boolean(prevHoja.returnByTeacher || prevHoja.wasTeacherReturned);
         const draftDoc = {
             ...prevHoja,
             driveUrl: driveUrl,
@@ -5082,6 +5109,8 @@ const state = {
             returnReasonId: null,
             returnReason: null,
             returnDriveUrl: null,
+            returnByTeacher: false,
+            ...(cameFromTeacherHoja ? { wasTeacherReturned: true } : {}),
             history: prevHistory,
             updatedAt: new Date().toISOString()
         };
@@ -5115,7 +5144,10 @@ const state = {
 
         const coFresh = this.data.companies?.[coId] || co;
         coFresh.deliverables = coFresh.deliverables || {};
-        coFresh.deliverables.hoja_taller_fyq = draftDoc;
+        const srvHoja = coFresh.deliverables.hoja_taller_fyq;
+        if (!srvHoja || srvHoja.status !== 'EN_TALLER_OPERARIO' || !Array.isArray(srvHoja.history) || srvHoja.history.length === 0) {
+            coFresh.deliverables.hoja_taller_fyq = draftDoc;
+        }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
             telemetry.log("TALLER_FYQ", "Hoja de Taller y BOM remitidos a Taller: " + driveUrl);
@@ -5502,7 +5534,10 @@ const state = {
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
         if (!co || !co.deliverables || !co.deliverables[docType]) return false;
-        if (co.deliverables[docType].status !== 'SUBMITTED_TO_CEO') {
+        const curDocCeoRet = co.deliverables[docType];
+        const canCeoDelegateRet = curDocCeoRet.status === 'SUBMITTED_TO_CEO'
+            || (Boolean(curDocCeoRet.returnByTeacher) && (curDocCeoRet.status === 'CEO_REVISION' || curDocCeoRet.status === 'DEVUELTO_A_TECNICO'));
+        if (!canCeoDelegateRet) {
             if (typeof ui !== 'undefined' && ui.notify) ui.notify("Este entregable ya fue procesado o no está pendiente de visado CEO.", "warning");
             return false;
         }
@@ -5549,14 +5584,20 @@ const state = {
         const coFresh = this.data.companies?.[coId] || co;
         const docRef = coFresh.deliverables?.[docType];
         if (docRef) {
+            const wasRetTeacher = Boolean(docRef.returnByTeacher || docRef.wasTeacherReturned || curDocCeoRet.returnByTeacher);
+            const savedTeacherRole = docRef.returnByTeacherRole || curDocCeoRet.returnByTeacherRole || 'DOCENTE';
             docRef.status = 'CEO_REVISION';
             docRef.returnReasonId = reasonId;
             docRef.returnReason = reasonText;
             docRef.returnDriveUrl = returnDriveUrl || null;
             docRef.returnByTeacher = false;
+            if (wasRetTeacher) {
+                docRef.wasTeacherReturned = true;
+                docRef.returnByTeacherRole = savedTeacherRole;
+            }
             const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(docRef.updatedAt) : (Date.parse(docRef.updatedAt) || 0);
             docRef.updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
-            if (nextHistory) docRef.history = nextHistory;
+            if (nextHistory && (!Array.isArray(docRef.history) || docRef.history.length === 0)) docRef.history = nextHistory;
         }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
@@ -5624,6 +5665,10 @@ const state = {
         }
 
         const liveCo = this.data.companies?.[coId] || co;
+        liveCo.deliverables = liveCo.deliverables || {};
+        if (typeof liveCo.deliverables[docType] === 'string') {
+            liveCo.deliverables[docType] = { driveUrl: liveCo.deliverables[docType], status: 'DELIVERED_TO_TEACHER' };
+        }
         if (liveCo.deliverables?.[docType] && typeof liveCo.deliverables[docType] === 'object') {
             liveCo.deliverables[docType].status = 'CEO_REVISION';
             liveCo.deliverables[docType].returnReasonId = reasonId;
@@ -5635,7 +5680,20 @@ const state = {
             liveCo.deliverables[docType].resubmittedAt = null;
             liveCo.deliverables[docType].wasTeacherReturned = false;
             const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(liveCo.deliverables[docType].updatedAt) : (Date.parse(liveCo.deliverables[docType].updatedAt) || 0);
-            liveCo.deliverables[docType].updatedAt = new Date(Math.max(Date.now(), prevCeoApprMs + 1)).toISOString();
+            const retNowMs = Math.max(Date.now(), prevCeoApprMs + 1);
+            liveCo.deliverables[docType].updatedAt = new Date(retNowMs).toISOString();
+            const lenDocPhaseMap = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
+            const lenPhLive = lenDocPhaseMap[docType];
+            if (lenPhLive && liveCo.pressReleases?.[lenPhLive] && typeof liveCo.pressReleases[lenPhLive] === 'object') {
+                liveCo.pressReleases[lenPhLive].status = 'RETURNED';
+                liveCo.pressReleases[lenPhLive].returnReasonId = reasonId;
+                liveCo.pressReleases[lenPhLive].returnReason = reasonText;
+                liveCo.pressReleases[lenPhLive].returnDriveUrl = returnDriveUrl || null;
+                liveCo.pressReleases[lenPhLive].returnedByTeacher = teacherRoleLabel;
+                liveCo.pressReleases[lenPhLive].resubmittedAfterTeacherReturn = false;
+                liveCo.pressReleases[lenPhLive].returnedAt = retNowMs;
+                liveCo.pressReleases[lenPhLive].updatedAt = retNowMs;
+            }
         }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {

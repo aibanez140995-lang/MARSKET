@@ -492,10 +492,9 @@ test('T3-07: Auto-escalado ⚡ Elevado por plazo (< 24 h en SUBMITTED_TO_CEO con
     assert.equal(maybeFn.includes('evaluateAchievementsServer('), true);
     assert.equal(maybeFn.includes('commitTx($pdo)'), true);
 
-    const postStuDelivBlock = extractBlock(phpIndex, '$sLockedAutoEsc = $sDel && !empty($sDel[\'autoEscalatedByDeadline\'])', 1500);
-    assert.equal(postStuDelivBlock.includes('($sLockedReturn || $sLockedAutoEsc ||'), true);
-    assert.equal(postStuDelivBlock.includes("'autoEscalatedByDeadline'"), true);
-    assert.equal(postStuDelivBlock.includes("'autoEscalatedAt'"), true);
+    const postStuDelivBlock = extractBlock(phpIndex, '// ledger, balance, launchLicense, deliverables y pressReleases son 100% solo lectura', 600);
+    assert.equal(postStuDelivBlock.includes("\$incCo['deliverables'] = is_array(\$otherCo['deliverables'] ?? null)"), true);
+    assert.equal(postStuDelivBlock.includes("\$incCo['pressReleases'] = is_array(\$otherCo['pressReleases'] ?? null)"), true);
 
     const getStateBlock = extractBlock(phpIndex, 'if (maybeAutoRefreshBrentServer($pdo, $decoded)) {', 500);
     assert.equal(getStateBlock.includes('maybeAutoEscalateDeliverablesServer($pdo, $decoded)'), true);

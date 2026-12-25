@@ -791,20 +791,20 @@ Object.assign(ui, {
             const actaRowsData = actaCids.map(cid => {
                 const co = state.data.companies[cid];
                 const g = co.grades || {};
-                let weightedTotal = 0;
-                let evaluatedWeight = 0;
-                subOrder.forEach(s => {
-                    const hasG = g[s] && g[s].final !== null && g[s].final !== undefined;
-                    if (hasG) {
-                        weightedTotal += Number(g[s].final) * (weights[s] || 0);
-                        evaluatedWeight += (weights[s] || 0);
-                    }
-                });
-                const pctEval = Math.round(evaluatedWeight * 100);
-                return { cid, co, g, weightedTotal, evaluatedWeight, pctEval };
+                const stats = this.computeCompanyActaEvalStats(co, weights);
+                return {
+                    cid,
+                    co,
+                    g,
+                    weightedTotal: stats.weightedTotal,
+                    evaluatedWeight: stats.evaluatedWeight,
+                    pctEval: stats.pctEval,
+                    pctEvalLabel: stats.pctEvalLabel,
+                    isComplete: stats.isComplete
+                };
             });
-            const completeCount = actaRowsData.filter(r => r.pctEval >= 100).length;
-            const visibleActaRows = onlyIncActa ? actaRowsData.filter(r => r.pctEval < 100) : actaRowsData;
+            const completeCount = actaRowsData.filter(r => r.isComplete).length;
+            const visibleActaRows = onlyIncActa ? actaRowsData.filter(r => !r.isComplete) : actaRowsData;
 
             adminHtml += `
             <div class="terminal-border bg-mars-card p-4 w-full overflow-hidden">
@@ -835,7 +835,7 @@ Object.assign(ui, {
                             </tr>
                         </thead>
                         <tbody>
-                            ${visibleActaRows.map(({ cid, co, g, weightedTotal, evaluatedWeight, pctEval }) => {
+                            ${visibleActaRows.map(({ cid, co, g, weightedTotal, evaluatedWeight, pctEval, pctEvalLabel }) => {
                                 const cellsHtml = subOrder.map(s => {
                                     const hasGrade = g[s] && g[s].final !== null && g[s].final !== undefined;
                                     const val = hasGrade ? Number(g[s].final) : null;
@@ -863,7 +863,7 @@ Object.assign(ui, {
                                             <div class="w-12 bg-black h-1.5 rounded-sm overflow-hidden border border-slate-700 shrink-0">
                                                 <div class="${pctEval === 100 ? 'bg-mars-green' : 'bg-mars-cyan'} h-full transition-all" style="width: ${pctEval}%"></div>
                                             </div>
-                                            <span class="${pctEval === 100 ? 'text-mars-green font-bold' : 'text-slate-300'}">${pctEval}%</span>
+                                            <span class="${pctEval === 100 ? 'text-mars-green font-bold' : 'text-slate-300'}">${pctEvalLabel}</span>
                                         </div>
                                     </td>
                                     <td class="py-2 font-mono pr-3 text-mars-yellow font-black text-sm">${finalDisplay}${partialAvg}</td>
@@ -992,11 +992,11 @@ Object.assign(ui, {
                                     const tplView = (tplRaw && this.isDocsEditorUrl && this.isDocsEditorUrl(tplRaw)) ? this.getGoogleViewUrl(tplRaw) : tplRaw;
                                     const templateBadge = tplView ? `<a href="${(typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(tplView) : encodeURI(tplView).replace(/"/g, '&quot;')) || '#'}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-mars-cyan block hover:underline" title="Ver Plantilla Docente">📄 Plantilla ↗</a>` : '';
                                     if (doc) {
-                                        const docUrlRaw = doc.driveUrl || doc.url || doc.dataUrl || '#';
+                                        const docUrlRaw = (typeof doc === 'string') ? doc : (doc.driveUrl || doc.url || doc.dataUrl || '#');
                                         const docUrl = (docUrlRaw !== '#' && typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(docUrlRaw) : encodeURI(String(docUrlRaw)).replace(/"/g, '&quot;');
                                         const st = (typeof doc === 'string') ? 'DELIVERED_TO_TEACHER' : (doc.status || 'DELIVERED_TO_TEACHER');
                                         let badgeCls = 'bg-mars-green/15 text-mars-green border border-mars-green hover:bg-mars-green hover:text-black';
-                                        let badgeTxt = (doc.type === 'link' || doc.driveUrl || doc.url) ? '🔗 LINK' : '📁 FILE';
+                                        let badgeTxt = (typeof doc === 'string' || doc.type === 'link' || doc.driveUrl || doc.url) ? '🔗 LINK' : '📁 FILE';
                                         if (st === 'SUBMITTED_TO_CEO') {
                                             badgeCls = 'bg-amber-950/60 text-amber-300 border border-amber-500/60 hover:bg-amber-400 hover:text-black';
                                             badgeTxt = '⏳ En CEO';
@@ -1449,12 +1449,78 @@ Object.assign(ui, {
         return adminHtml;
     },
 
+    computeCompanyActaEvalStats(co, weightsOverride = null) {
+        const weights = weightsOverride || (typeof this.getGlobalWeights === 'function' ? this.getGlobalWeights() : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 });
+        const subOrder = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
+        const rConf = (typeof RUBRIC_CONFIG !== 'undefined') ? RUBRIC_CONFIG : {};
+        const g = (co && co.grades) ? co.grades : {};
+        let weightedTotal = 0;
+        let evaluatedWeight = 0;
+        const subjectCoverage = {};
+        subOrder.forEach(s => {
+            const sw = Number(weights[s] || 0);
+            const sg = g[s];
+            const hasFinal = sg && sg.final !== null && sg.final !== undefined && sg.final !== '' && !Number.isNaN(Number(sg.final));
+            const scoresObj = (sg && sg.scores && typeof sg.scores === 'object') ? sg.scores : null;
+            const criteria = Array.isArray(rConf[s]?.criteria) ? rConf[s].criteria : [];
+            let critEvalW = 0;
+            let critTotalW = 0;
+            if (criteria.length > 0 && scoresObj) {
+                criteria.forEach(c => {
+                    const cw = Number(c.weight || 0);
+                    if (cw <= 0) return;
+                    critTotalW += cw;
+                    const rawSc = scoresObj[c.id];
+                    if (rawSc !== undefined && rawSc !== null && rawSc !== '' && !Number.isNaN(Number(rawSc))) {
+                        critEvalW += cw;
+                    }
+                });
+            }
+            if (critTotalW > 0 && critEvalW > 0) {
+                const cov = Math.min(1, critEvalW / critTotalW);
+                subjectCoverage[s] = cov;
+                if (hasFinal) {
+                    weightedTotal += Number(sg.final) * sw;
+                } else {
+                    let sSum = 0;
+                    criteria.forEach(c => {
+                        const rawSc = scoresObj[c.id];
+                        if (rawSc !== undefined && rawSc !== null && rawSc !== '' && !Number.isNaN(Number(rawSc))) {
+                            sSum += Number(rawSc) * Number(c.weight || 0);
+                        }
+                    });
+                    weightedTotal += sSum * sw;
+                }
+                evaluatedWeight += sw * cov;
+            } else if (hasFinal) {
+                subjectCoverage[s] = 1;
+                weightedTotal += Number(sg.final) * sw;
+                evaluatedWeight += sw;
+            } else {
+                subjectCoverage[s] = 0;
+            }
+        });
+        const pctRaw = Math.min(100, Math.round(evaluatedWeight * 1000) / 10);
+        const isComplete = evaluatedWeight >= 0.9999;
+        const pctEval = isComplete ? 100 : pctRaw;
+        const pctEvalLabel = Number.isInteger(pctEval) ? `${pctEval}%` : `${pctEval.toFixed(1).replace('.', ',')}%`;
+        return {
+            weightedTotal,
+            evaluatedWeight,
+            pctEval,
+            pctEvalLabel,
+            isComplete,
+            partialAvg: evaluatedWeight > 0 ? (weightedTotal / evaluatedWeight) : null,
+            subjectCoverage
+        };
+    },
+
     getCriterionPhase(subject, criterionId) {
         const map = {
             FYQ: { c1: 'I', c_ws: 'III', c2: 'IV', c3: 'II', c4: 'II', c5: 'III' },
             ECO: { c2: 'I', c4: 'II', c3: 'III', c5: 'IV' },
-            LYE: { c1: 'I', c2: 'III', c3: 'III', c4: 'IV', c5: 'I', c6: 'IV', c7: 'V' },
-            LEN: { c1: 'V', c2: 'IV', c3: 'I', c4: 'II', c5: 'III', c6: 'IV' },
+            LYE: { c1: 'I', c2: 'III', c3: 'III', c4: 'IV', c5: 'I', c6: 'IV', c7: 'IV' },
+            LEN: { c1: 'IV', c2: 'IV', c3: 'I', c4: 'II', c5: 'III', c6: 'IV' },
             MAT: { c1: 'II', c2: 'II', c3: 'II', c4: 'II' },
             ING: { c1: 'I', c2: 'IV' }
         };
@@ -1487,8 +1553,10 @@ Object.assign(ui, {
                             ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400 px-2 py-0.5 rounded font-mono font-bold">[🔄 SUBSANADO (REVISAR)]</span>`
                             : `<span class="text-[10px] bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-mono font-bold">[⏳ PENDIENTE PUBLICACIÓN]</span>`)
                         : `<span class="text-[10px] bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold">[✓ REVISADA / EN ÓRBITA.]</span>`);
-                const isCoordPr = typeof this.isNewsCoordinator === 'function' ? this.isNewsCoordinator() : false;
-                const approvePrBtnHtml = (isCoordPr && isPendingReview && targetCid)
+                const canModeratePr = typeof this.canModeratePressReleases === 'function'
+                    ? this.canModeratePressReleases()
+                    : (typeof this.isNewsCoordinator === 'function' ? this.isNewsCoordinator() : false);
+                const approvePrBtnHtml = (canModeratePr && isPendingReview && targetCid)
                     ? `<button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeJsArg(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-mars-green text-black hover:bg-white rounded transition-colors font-black uppercase min-h-[44px]" title="Redactar noticia en Órbita. a partir de este DOC_15">📰 Redactar en Órbita.</button>`
                     : '';
                 const returnBtnHtml = (state.user?.admin && targetCid && !isReturned)
@@ -1602,15 +1670,15 @@ Object.assign(ui, {
                 I: "En la Fase I te corresponde calificar la <strong>Identidad y Misión Dic</strong> (10%) y el <strong>Diario de Decisiones e IA Dic</strong> (10%).",
                 II: "En la Fase II las startups consolidan su equipo y primer prototipo.",
                 III: "En la Fase III evalúa la <strong>Identidad y Misión Abr</strong> (10%) y el <strong>Business Model Escrito</strong> (25% de tu materia).",
-                IV: "En la Fase IV evalúa el <strong>Business Model Canvas</strong> (15%) y el <strong>Diario de Decisiones e IA Abr</strong> (10%).",
-                V: "En la Fase V evalúa las <strong>Defensas Orales</strong> (20%)."
+                IV: "En la Fase IV evalúa el <strong>Business Model Canvas</strong> (15%), el <strong>Diario de Decisiones e IA Abr</strong> (10%) y las <strong>Defensas Orales</strong> (20%) al cierre de fase.",
+                V: "La Fase V es el Concurso Final (sin entregables ni notas curriculares)."
             },
             LEN: {
                 I: "En la Fase I revisa y califica las <strong>Notas de Prensa Corporativas (DOC_15)</strong> emitidas por los CEOs (10% conjunto Fases I a IV).",
-                II: "En la Fase II revisa la <strong>Nota de Prensa de Cierre de Fase II (DOC_15)</strong>.",
-                III: "En la Fase III revisa la <strong>Nota de Prensa de Cierre de Fase III (DOC_15)</strong>.",
-                IV: "En la Fase IV evalúa el <strong>Dossier para Inversores (Texto Argumentativo)</strong> (40%) y la última nota de prensa.",
-                V: "En la Fase V evalúa la <strong>Producción Oral y Pitch ante Inversores</strong> (50%)."
+                II: "En la Fase II revisa el <strong>Anuncio publicitario de Fase II</strong>.",
+                III: "En la Fase III revisa el <strong>Reportaje de Cierre de Fase III</strong>.",
+                IV: "En la Fase IV evalúa el <strong>Dossier para Inversores (Texto Argumentativo)</strong> (40%), la <strong>Noticia</strong> y la <strong>Producción Oral y Pitch ante Inversores</strong> (50%) al final de la fase.",
+                V: "La Fase V es el Concurso Final (sin entregables ni notas curriculares)."
             },
             MAT: {
                 I: "En la Fase I no hay entregables obligatorios de Matemáticas en la app. Tu primer bloque comienza en la <strong>Fase II</strong>.",
@@ -2409,7 +2477,7 @@ Object.assign(ui, {
                 telemetry.log("EVALUACIÓN", `Nota ${subject} registrada a ${liveCo.name}: ${finalGradeVal !== null ? finalGradeVal.toFixed(2) : 'Sin nota (solo feedback)'}`);
             }
 
-            const subjectRoleMap = { FYQ: 'TECNICO', LYE: 'MARKETING', ECO: 'FINANZAS', MAT: 'TECNICO', LEN: 'MARKETING', ING: 'MARKETING' };
+            const subjectRoleMap = { FYQ: 'TECNICO', LYE: 'MARKETING', ECO: 'FINANZAS', MAT: 'OPERACIONES_IA', LEN: 'MARKETING', ING: 'MARKETING' };
             const targetRole = subjectRoleMap[subject] || 'CEO';
             const notifMsg = finalGradeVal !== null
                 ? `Calificación de ${subject} registrada por el docente: ${finalGradeVal.toFixed(2)} / 10`
@@ -2471,11 +2539,13 @@ Object.assign(ui, {
                 });
                 const critOpts = this.getSubjectDeliverableFilterOptions(subject);
                 const activeCrit = critOpts.some(o => o.id === this.evalSelectedCriterion) ? this.evalSelectedCriterion : 'ALL';
+                const isCoordGoNext = Boolean(state.user?.isCoordinator || String(state.user?.role || '').startsWith('COORD'));
                 const nextPendingCid = sortedCids.find(cid => {
                     if (cid === targetCid) return false;
                     const candidate = state.data.companies[cid];
                     if (!candidate) return false;
                     const isT = Boolean(candidate.isTestCompany || candidate.classGroup === 'TEST');
+                    if (!isCoordGoNext && isT) return false;
                     if (classFilter === 'ALL' && isT) return false;
                     if (classFilter !== 'ALL' && (candidate.classGroup || 'A') !== classFilter) return false;
                     if (subject === 'ING') {
@@ -2520,26 +2590,21 @@ Object.assign(ui, {
             })
             .forEach(co => {
             const g = co.grades || {};
-            let weightedTotal = 0;
-            let evaluatedWeight = 0;
+            const stats = this.computeCompanyActaEvalStats(co, weights);
 
             const vals = subOrder.map(s => {
                 const hasGrade = g[s] && g[s].final !== null && g[s].final !== undefined;
                 if (hasGrade) {
-                    const num = Number(g[s].final);
-                    weightedTotal += num * (weights[s] || 0);
-                    evaluatedWeight += (weights[s] || 0);
-                    return num.toFixed(2);
+                    return Number(g[s].final).toFixed(2);
                 }
                 return '';
             });
 
-            const pctEval = Math.round(evaluatedWeight * 100);
-            if (this.actaOnlyIncomplete && pctEval >= 100) return;
-            const finalNote = evaluatedWeight > 0 ? weightedTotal.toFixed(2) : '';
+            if (this.actaOnlyIncomplete && stats.isComplete) return;
+            const finalNote = stats.evaluatedWeight > 0 ? stats.weightedTotal.toFixed(2) : '';
             const safeName = typeof this.escapeCSVCell === 'function' ? this.escapeCSVCell(co.name || '') : `"${(co.name || '').replace(/"/g, '""')}"`;
             const safeClass = typeof this.escapeCSVCell === 'function' ? this.escapeCSVCell(co.classGroup || 'A') : `"${co.classGroup || 'A'}"`;
-            csv += `${safeName};${safeClass};${vals.join(';')};${pctEval}%;${finalNote}\n`;
+            csv += `${safeName};${safeClass};${vals.join(';')};${stats.pctEvalLabel};${finalNote}\n`;
         });
         const suffix = classFilter === 'ALL' ? 'oficial' : `clase_${classFilter}`;
         this.downloadFile(csv, 'csv', `marsket_acta_ponderada_${suffix}.csv`);
@@ -2557,7 +2622,7 @@ Object.assign(ui, {
                 { id: 'PLANTILLA_INCORRECTA', label: 'No usa la plantilla oficial o está incompleta' },
                 { id: 'DATOS_INSUFICIENTES', label: 'Falta redactar el cuerpo, evidencias o rigor lingüístico' }
             ];
-        const optionsHtml = reasonsList.map(r => `<option value="${this.escapeHTML(r.label)}">${this.escapeHTML(r.label)}</option>`).join('');
+        const optionsHtml = reasonsList.map(r => `<option value="${this.escapeAttr(r.id)}">${this.escapeHTML(r.label)}</option>`).join('');
 
         const bodyHtml = `
             <div class="space-y-4 font-mono text-xs">
@@ -2594,7 +2659,11 @@ Object.assign(ui, {
         if (this.acquireActionLock && !this.acquireActionLock(`return-pr-${coId}-${phaseKey}`, 1200)) return false;
 
         const reasonEl = document.getElementById('teacher-return-pr-reason');
-        const reason = reasonEl ? reasonEl.value : 'Subsanación requerida por el docente.';
+        const reasonsList = (typeof CEO_RETURN_REASONS !== 'undefined' && CEO_RETURN_REASONS.length > 0) ? CEO_RETURN_REASONS : [];
+        const rawReasonVal = reasonEl ? String(reasonEl.value || '').trim() : '';
+        const matchedReason = reasonsList.find(r => r.id === rawReasonVal || r.label === rawReasonVal);
+        const reasonId = matchedReason ? matchedReason.id : (rawReasonVal || 'REVISION_PENDIENTE');
+        const reason = matchedReason ? matchedReason.label : (rawReasonVal || 'Subsanación requerida por el docente.');
         const driveInputEl = document.getElementById('teacher-return-pr-drive-url');
         const rawUrl = driveInputEl ? driveInputEl.value.trim() : '';
 
@@ -2627,6 +2696,7 @@ Object.assign(ui, {
                 coId,
                 key: dKey,
                 action: 'RETURN',
+                reasonId,
                 reasonText: reason,
                 returnDriveUrl: validatedUrl,
                 returnByTeacherRole: teacherName
@@ -2656,17 +2726,34 @@ Object.assign(ui, {
         const nowTs = Math.max(Date.now(), prevPrTs + 1);
         livePr.status = 'RETURNED';
         livePr.resubmittedAfterTeacherReturn = false;
+        livePr.returnReasonId = reasonId;
         livePr.returnReason = reason;
         livePr.returnDriveUrl = validatedUrl || null;
         livePr.returnedByTeacher = teacherName;
         livePr.returnedAt = nowTs;
         livePr.updatedAt = nowTs;
+        liveCo.deliverables = liveCo.deliverables || {};
+        const prevDelivLive = (liveCo.deliverables[dKey] && typeof liveCo.deliverables[dKey] === 'object') ? liveCo.deliverables[dKey] : {};
+        liveCo.deliverables[dKey] = {
+            ...prevDelivLive,
+            driveUrl: prevDelivLive.driveUrl || livePr.driveUrl || '',
+            status: 'CEO_REVISION',
+            returnByTeacher: true,
+            returnByTeacherRole: teacherName,
+            returnReasonId: reasonId,
+            returnReason: reason,
+            returnDriveUrl: validatedUrl || null,
+            resubmittedAfterTeacherReturn: false,
+            wasTeacherReturned: false,
+            updatedAt: new Date(nowTs).toISOString()
+        };
 
         if (Array.isArray(state.data.pressReleases)) {
             const globalPr = state.data.pressReleases.find(p => p.coId === coId && p.phase === phaseKey);
             if (globalPr) {
                 globalPr.status = 'RETURNED';
                 globalPr.resubmittedAfterTeacherReturn = false;
+                globalPr.returnReasonId = reasonId;
                 globalPr.returnReason = reason;
                 globalPr.returnDriveUrl = validatedUrl || null;
                 globalPr.updatedAt = nowTs;
@@ -2674,14 +2761,20 @@ Object.assign(ui, {
         }
         liveCo.updatedAt = nowTs;
 
-        const notifMsg = `El docente (${teacherName}) requiere subsanar la Nota de Prensa de Fase ${phaseKey} (DOC_15). Motivo: ${reason}`;
-        this.pushNotification(coId, 'CEO', notifMsg, 'warning', { view: 'dashboard', subTab: 'press' });
-        this.pushNotification(coId, 'MARKETING', notifMsg, 'warning', { view: 'dashboard', subTab: 'press' });
+        const isMarketingPhase = String(phaseKey) === 'II';
+        const pieceLabel = isMarketingPhase ? 'el Anuncio publicitario de Fase II' : `la Nota de Prensa de Fase ${phaseKey} (DOC_15)`;
+        const notifMsg = `El docente (${teacherName}) requiere subsanar ${pieceLabel}. Motivo: ${reason}`;
+        const delivTarget = { view: 'role_deliverables', section: 'deliverables', docKey: dKey, phase: phaseKey };
+        this.pushNotification(coId, 'CEO', notifMsg, 'warning', delivTarget);
+        this.pushNotification(coId, 'MARKETING', notifMsg, 'warning', delivTarget);
 
-        state.save(coId);
+        state.saveLocalOnly();
         this.closeModal();
-        this.notify(`Nota de Prensa Fase ${phaseKey} devuelta a ${liveCo.name || coId} para subsanación.`, "info");
+        this.notify(`${isMarketingPhase ? 'Anuncio publicitario Fase II' : `Nota de Prensa Fase ${phaseKey}`} devuelto a ${liveCo.name || coId} para subsanación.`, "info");
         this.render();
+        if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
+            this.renderRubricGraderOverlay();
+        }
         return true;
     },
 
@@ -3334,9 +3427,9 @@ Object.assign(ui, {
                 const subjAvgNum = subjEvalWeight > 0 ? (subjWeightedSum / subjEvalWeight) : null;
                 const subjAvg = subjAvgNum !== null ? subjAvgNum.toFixed(2).replace('.', ',') : '--';
                 const subjGlobalPct = Math.round(Number(globalWeights[subj] || 0) * 100);
-                if (subjAvgNum !== null && Number(globalWeights[subj] || 0) > 0) {
-                    globalPartialWeightedSum += subjAvgNum * Number(globalWeights[subj] || 0);
-                    globalPartialWeightSum += Number(globalWeights[subj] || 0);
+                if (subjEvalWeight > 0 && Number(globalWeights[subj] || 0) > 0) {
+                    globalPartialWeightedSum += subjWeightedSum * Number(globalWeights[subj] || 0);
+                    globalPartialWeightSum += subjEvalWeight * Number(globalWeights[subj] || 0);
                 }
                 subjectBlocks.push(`
                 <div class="subj-block">
@@ -5925,12 +6018,13 @@ Object.assign(ui, {
             if (isPressRelease && prPhase && co.pressReleases?.[prPhase]) {
                 co.pressReleases[prPhase].resubmittedAfterTeacherReturn = false;
                 co.pressReleases[prPhase].wasTeacherReturned = false;
-                maxDocTs = Math.max(Number(co.pressReleases[prPhase].updatedAt) || 0, Number(co.pressReleases[prPhase].publishedAt) || 0);
-            } else if (co.deliverables?.[docKey] && typeof co.deliverables[docKey] === 'object') {
+                maxDocTs = Math.max(maxDocTs, Number(co.pressReleases[prPhase].updatedAt) || 0, Number(co.pressReleases[prPhase].publishedAt) || 0);
+            }
+            if (co.deliverables?.[docKey] && typeof co.deliverables[docKey] === 'object') {
                 co.deliverables[docKey].resubmittedAfterTeacherReturn = false;
                 co.deliverables[docKey].wasTeacherReturned = false;
                 clearDocKeys.push(docKey);
-                maxDocTs = Date.parse(co.deliverables[docKey].updatedAt) || Number(co.deliverables[docKey].updatedAt) || 0;
+                maxDocTs = Math.max(maxDocTs, Date.parse(co.deliverables[docKey].updatedAt) || Number(co.deliverables[docKey].updatedAt) || 0);
             }
         }
 

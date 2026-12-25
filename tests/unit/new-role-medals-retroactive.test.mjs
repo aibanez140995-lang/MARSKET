@@ -102,7 +102,7 @@ test('v2.1.36: Evaluación retroactiva en api/gamification.php antes de GLB_11 y
 
 test('v2.1.36 [Seguridad OPS_04]: hoja_taller_fyq.history es de solo lectura en POST /api/state y generado en servidor en SUBMIT/CEO_REVIEW', () => {
     const apiIdx = fs.readFileSync('api/index.php', 'utf8');
-    assert.ok(apiIdx.includes("Historial de Hoja de Taller es de solo lectura en POST /api/state"));
+    assert.ok(apiIdx.includes("deliverables y pressReleases son 100% solo lectura para alumnos en POST /api/state"));
     assert.equal(apiIdx.includes("foreach ((is_array(\$lDel['history']"), false, 'POST /api/state no debe fusionar history del cliente');
     assert.equal(apiIdx.includes("is_array(\$inner['history']"), false, 'SUBMIT/CEO_REVIEW no deben aceptar inner.history del cliente');
 });

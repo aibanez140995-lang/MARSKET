@@ -3567,23 +3567,35 @@ Object.assign(ui, {
                     const curPh = this.getCurrentPhaseKey ? this.getCurrentPhaseKey() : 'I';
                     const prObj = coPr.pressReleases?.[curPh] || null;
                     const effR = this.getEffectiveRole ? this.getEffectiveRole(coPr) : state.user.role;
+                    const isPhase2Ad = curPh === 'II';
+                    const ownerRolePr = isPhase2Ad ? 'MARKETING' : 'CEO';
+                    const ownerLabelEs = isPhase2Ad ? 'Marketing' : 'el CEO';
+                    const ownerLabelEn = isPhase2Ad ? 'Marketing' : 'CEO';
+                    const pieceTitleEs = isPhase2Ad ? `Tu Anuncio Publicitario (Fase ${curPh})` : `Tu Nota de Prensa (Fase ${curPh})`;
+                    const pieceTitleEn = isPhase2Ad ? `Your Advertising Piece (Phase ${curPh})` : `Your Press Release (Phase ${curPh})`;
+                    const isPrRet = prObj?.status === 'RETURNED' || prObj?.status === 'RETURNED_BY_TEACHER';
                     const stLbl = prObj?.status === 'PUBLISHED'
                         ? (lang === 'EN' ? '✅ Published in Órbita.' : '✅ Publicada en Órbita.')
                         : (prObj?.status === 'PENDING_REVIEW'
                             ? (lang === 'EN' ? '⏳ In editorial review' : '⏳ En redacción')
-                            : (lang === 'EN' ? '⏳ Pending submission by CEO' : '⏳ Pendiente de enviar por el CEO'));
+                            : (isPrRet
+                                ? (lang === 'EN' ? '⚠️ Teacher revision required' : '⚠️ Subsanación docente requerida')
+                                : (lang === 'EN' ? `⏳ Pending submission by ${ownerLabelEn}` : `⏳ Pendiente de enviar por ${ownerLabelEs}`)));
                     const isPend = !prObj || !['PUBLISHED', 'PENDING_REVIEW'].includes(prObj.status);
+                    const sendNavJs = isPhase2Ad
+                        ? "ui.navigate('role_deliverables', { section: 'deliverables', phase: 'II', docKey: 'lenAd' })"
+                        : "ui.navigate('dashboard')";
                     return `
                     <div class="bg-white border border-stone-300 p-3.5 text-xs space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-mono font-bold text-[#111111]">📰 ${lang === 'EN' ? `Your Press Release (Phase ${curPh})` : `Tu Nota de Prensa (Fase ${curPh})`}: <span class="text-[#8B0000]">${stLbl}</span></span>
-                            ${(effR === 'CEO' && isPend) ? `<button type="button" onclick="ui.navigate('dashboard')" class="min-h-[44px] px-3 py-1 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase">${lang === 'EN' ? 'Go to send' : 'Ir a enviar'}</button>` : ''}
+                            <span class="font-mono font-bold text-[#111111]">📰 ${lang === 'EN' ? pieceTitleEn : pieceTitleEs}: <span class="text-[#8B0000]">${stLbl}</span></span>
+                            ${(effR === ownerRolePr && isPend) ? `<button type="button" onclick="${sendNavJs}" class="min-h-[44px] px-3 py-1 bg-[#111111] text-white hover:bg-[#8B0000] text-xs font-mono font-bold uppercase">${isPrRet ? (lang === 'EN' ? 'Fix & resend' : 'Corregir y reenviar') : (lang === 'EN' ? 'Go to send' : 'Ir a enviar')}</button>` : ''}
                         </div>
-                        ${(effR !== 'CEO' && isPend) ? `
+                        ${(effR !== ownerRolePr && isPend) ? `
                         <details class="bg-[#FAF8F5] border border-stone-300 p-2 rounded">
-                            <summary class="min-h-[44px] flex items-center cursor-pointer text-[#8B0000] font-mono font-bold select-none">🤝 ${lang === 'EN' ? 'CEO absent or delayed?' : '¿El CEO aún no la ha enviado?'}</summary>
+                            <summary class="min-h-[44px] flex items-center cursor-pointer text-[#8B0000] font-mono font-bold select-none">🤝 ${lang === 'EN' ? `${ownerLabelEn} absent or delayed?` : `¿${isPhase2Ad ? 'Marketing' : 'El CEO'} aún no lo ha enviado?`}</summary>
                             <div class="mt-2 pt-2 border-t border-stone-200 text-stone-700 font-sans space-y-2">
-                                <p>${lang === 'EN' ? 'You can notify the teacher confidentially if needed.' : 'Si falta el CEO y bloquea el envío, puedes avisar confidencialmente al profesorado.'}</p>
+                                <p>${lang === 'EN' ? 'You can notify the teacher confidentially if needed.' : `Si falta ${ownerLabelEs} y bloquea el envío, puedes avisar confidencialmente al profesorado.`}</p>
                                 <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-[#8B0000] text-white hover:bg-[#111111] text-xs font-bold uppercase">🚨 ${lang === 'EN' ? 'Notify teacher' : 'Avisar al profesor'}</button>
                             </div>
                         </details>` : ''}

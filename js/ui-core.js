@@ -5548,7 +5548,7 @@ const ui = {
     sanitizeDriveUrl(url) {
         const clean = String(url || '').trim();
         if (!this.isValidDriveUrl(clean)) return '';
-        return encodeURI(clean).replace(/"/g, '&quot;');
+        return encodeURI(clean).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     },
 
     isCompanyBankrupt(coOrId = null) {
@@ -7099,25 +7099,34 @@ const ui = {
         const isOwnStudentDrawer = Boolean(state.user && !state.user.admin && !state.user.isVip && String(state.user.coId || '') === String(coId));
         const effRoleDrawer = isOwnStudentDrawer && typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : '';
         const ownerRoleDrawer = def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role;
-        const canDeptSubmitInDrawer = Boolean(isOwnStudentDrawer && effRoleDrawer !== 'CEO' && effRoleDrawer === ownerRoleDrawer && (isReturned || (!isDeliveredToTeacher && !isPendingCeo)));
+        const isLockedDrawer = (typeof this.isDeliverableLocked === 'function') ? this.isDeliverableLocked(docKey, co) : false;
+        const isHojaPreF3Drawer = (docKey === 'hoja_taller_fyq' && isLockedDrawer);
+        const canDeptSubmitInDrawer = Boolean(isOwnStudentDrawer && effRoleDrawer !== 'CEO' && effRoleDrawer === ownerRoleDrawer && !isLockedDrawer && !isHojaPreF3Drawer && (isReturned || (!isDeliveredToTeacher && !isPendingCeo)));
+        const safeDocKeyDrawerJs = this.escapeJsArg(docKey);
         const deptSubmitBtnHtml = canDeptSubmitInDrawer
-            ? `<button type="button" onclick="ui.closeDrawer(); ui.modalSubmitRoleDeliverable('${this.escapeJsArg(docKey)}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all rounded">${isReturned ? '✏️ Corregir y reenviar' : '📤 Subir enlace Drive'}</button>`
-            : '';
+            ? `<button type="button" onclick="ui.closeDrawer(); ui.modalSubmitRoleDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all rounded">${isReturned ? '✏️ Corregir y reenviar' : '📤 Subir enlace Drive'}</button>`
+            : (isHojaPreF3Drawer && isOwnStudentDrawer && (effRoleDrawer === 'TECNICO' || effRoleDrawer === 'OPERACIONES_IA')
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.navigate('${effRoleDrawer === 'TECNICO' ? 'engineering' : 'cart'}', { workshopTab: 'hoja', anchorId: 'tech-hoja-taller-panel' })" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 text-mars-cyan border border-mars-cyan/60 font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all rounded">⚙️ Gestionar en Taller</button>`
+                : '');
         if (doc) {
             const dateStr = item.updatedAt || item.date || '';
             const status = item.status || 'DELIVERED_TO_TEACHER';
-            const isDrawerReturned = (status === 'CEO_REVISION' || status === 'DEVUELTO_A_TECNICO');
+            const isDrawerReturned = (status === 'CEO_REVISION' || status === 'DEVUELTO_A_TECNICO' || status === 'RETURNED_BY_CEO' || status === 'RETURNED_BY_TEACHER');
             let pipelineLabel = '';
             if (status === 'SUBMITTED_TO_CEO') pipelineLabel = '<span class="text-mars-yellow font-bold uppercase text-xs">[PENDIENTE SUPERVISIÓN CEO]</span>';
+            else if (status === 'DRAFT_TECNICO' || status === 'EN_TALLER_OPERARIO') {
+                pipelineLabel = '<span class="text-cyan-300 font-bold uppercase text-xs">[⚙️ EN TALLER · SIN ELEVAR]</span>';
+            }
             else if (isDrawerReturned) {
                 const isTeacher = !!item.returnByTeacher;
-                pipelineLabel = `<span class="text-mars-magenta font-bold uppercase text-xs">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : 'REVISIÓN REQUERIDA POR CEO'}]</span>`;
+                pipelineLabel = `<span class="text-mars-magenta font-bold uppercase text-xs">[⚠️ ${isTeacher ? 'SUBSANACIÓN DOCENTE' : (status === 'DEVUELTO_A_TECNICO' ? 'INCIDENCIA DE TALLER' : 'REVISIÓN REQUERIDA POR CEO')}]</span>`;
             }
             else pipelineLabel = '<span class="text-mars-green font-bold uppercase text-xs">[✓ ENTREGADO A DOCENTE]</span>';
 
             const safeDrawerReturnUrl = (isDrawerReturned && item.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(item.returnDriveUrl)))
                 ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.returnDriveUrl) : encodeURI(item.returnDriveUrl).replace(/"/g, '&quot;'))
                 : '';
+            const isDeptOwnedDrawer = ownerRoleDrawer !== 'CEO';
 
             if (isValidDriveUrl) {
                 const tipoDoc = item.driveUrl.includes('/document/') ? 'Doc'
@@ -7125,7 +7134,7 @@ const ui = {
                   : item.driveUrl.includes('/presentation/') ? 'Slide'
                   : item.driveUrl.includes('/folders/') ? 'Carpeta'
                   : 'Archivo Drive';
-                const safeHref = encodeURI(item.driveUrl).replace(/"/g, '&quot;');
+                const safeHref = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(item.driveUrl) : encodeURI(item.driveUrl).replace(/"/g, '&quot;');
                 deliveryStatusHtml = `
                     <div class="flex items-center gap-2 mb-1">
                         ${pipelineLabel}
@@ -7138,10 +7147,11 @@ const ui = {
                         </a>
                         ${safeDrawerReturnUrl ? `<a href="${safeDrawerReturnUrl}" data-doc-url="${this.escapeAttr(item.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-500/50 rounded hover:bg-red-900 transition-colors font-bold"><span>📄 Correcciones Docente ↗</span></a>` : ''}
                         ${(state.user && this.getEffectiveRole(co) === 'CEO' && status === 'SUBMITTED_TO_CEO') ? `
-                            <button type="button" onclick="ui.closeDrawer(); ui.approveDeliverableByCEO('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-mars-green text-black font-black uppercase hover:bg-white transition-all">Aprobar CEO</button>
-                            <button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-red-700 text-white font-black uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
+                            <button type="button" onclick="ui.closeDrawer(); ui.approveDeliverableByCEO('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-mars-green text-black font-black uppercase hover:bg-white transition-all">Aprobar CEO</button>
+                            <button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-red-700 text-white font-black uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
                         ` : ((state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `
-                            <button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>
+                            <button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>
+                            ${isDeptOwnedDrawer ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 border border-amber-400/60 text-amber-200 font-bold uppercase hover:bg-amber-400 hover:text-black transition-all">↩️ Devolver al dpto.</button>` : ''}
                         ` : deptSubmitBtnHtml)}
                     </div>
                 `;
@@ -7151,7 +7161,7 @@ const ui = {
                     ${isDrawerReturned && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
                     <div class="mt-1 flex items-center gap-2 flex-wrap">
                         <span class="text-xs text-amber-300/90 font-sans italic">Este documento aún no tiene enlace de Google Drive registrado o requiere actualizar su enlace oficial.</span>
-                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>` : deptSubmitBtnHtml}
+                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>${isDeptOwnedDrawer ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 border border-amber-400/60 text-amber-200 font-bold uppercase hover:bg-amber-400 hover:text-black transition-all">↩️ Devolver al dpto.</button>` : ''}` : deptSubmitBtnHtml}
                     </div>
                 `;
             }

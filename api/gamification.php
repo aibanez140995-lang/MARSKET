@@ -1470,7 +1470,8 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
                     $allOnTime = false;
                     break;
                 }
-                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? '');
+                $ownerMapFallback = function_exists('getDeliverableOwnerMapServer') ? getDeliverableOwnerMapServer() : [];
+                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? ($ownerMapFallback[$dk]['defaultDate'] ?? ''));
                 if ($dlStr !== '' && !empty($dv['firstDeliveredAt'])) {
                     $dlMs = function_exists('parseMadridDeadlineMsServer') ? parseMadridDeadlineMsServer($dlStr) : parseMsTimestamp($dlStr);
                     $fdMs = parseMsTimestamp($dv['firstDeliveredAt']);
@@ -1961,7 +1962,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                 $dv = $co['deliverables'][$dk] ?? null;
                 if (!is_array($dv) || empty($dv['driveUrl']) || ($dv['status'] ?? '') !== 'DELIVERED_TO_TEACHER') continue;
                 $deliveredCount++;
-                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? '');
+                $ownerMapFallback = function_exists('getDeliverableOwnerMapServer') ? getDeliverableOwnerMapServer() : [];
+                $dlStr = (string)($schedCfg[$dk]['deadline'] ?? $deadlinesCfg[$dk] ?? ($ownerMapFallback[$dk]['defaultDate'] ?? ''));
                 if ($dlStr === '' || empty($dv['firstDeliveredAt'])) {
                     $onTimeCount++;
                 } else {
@@ -2122,12 +2124,19 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             'OPS' => min(1.0, (0.40 * $aiRatio) + (0.30 * $ordersRatio) + (0.15 * $workshopRatio) + (0.15 * $b2bRatio)),
             'MKT' => min(1.0, (0.50 * $mktActionRatio) + (0.25 * $orbitaPubRatio) + (0.15 * $orbitaReadsRatio) + (0.10 * $mktBrandReady))
         ];
+        $barSubjectsMap = [
+            'CEO' => ['LEN', 'LYE', 'ING'],
+            'TEC' => ['FYQ', 'MAT'],
+            'FIN' => ['ECO'],
+            'OPS' => ['FYQ', 'LYE', 'MAT'],
+            'MKT' => ['LYE', 'LEN', 'ING']
+        ];
         $roleAcadMeta = [
-            'CEO' => $weightedRoleAcad(['LEN', 'LYE']),
-            'TEC' => $weightedRoleAcad(['FYQ', 'MAT']),
-            'FIN' => $weightedRoleAcad(['ECO']),
-            'OPS' => $weightedRoleAcad(['FYQ', 'LYE']),
-            'MKT' => $weightedRoleAcad(['LYE', 'LEN'])
+            'CEO' => $weightedRoleAcad($barSubjectsMap['CEO']),
+            'TEC' => $weightedRoleAcad($barSubjectsMap['TEC']),
+            'FIN' => $weightedRoleAcad($barSubjectsMap['FIN']),
+            'OPS' => $weightedRoleAcad($barSubjectsMap['OPS']),
+            'MKT' => $weightedRoleAcad($barSubjectsMap['MKT'])
         ];
         $acadPairByRole = [
             'CEO' => $roleAcadMeta['CEO']['ratio'],
@@ -2143,13 +2152,6 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
             'FIN' => 'Finanzas (ECO)',
             'OPS' => 'Operaciones e IA',
             'MKT' => 'Marketing y Marca'
-        ];
-        $barSubjectsMap = [
-            'CEO' => ['LEN', 'LYE'],
-            'TEC' => ['FYQ', 'MAT'],
-            'FIN' => ['ECO'],
-            'OPS' => ['FYQ', 'LYE'],
-            'MKT' => ['LYE', 'LEN']
         ];
         $ceoCleanRatio = $ceoCleanBonus / 0.20;
         $barComponentsMap = [

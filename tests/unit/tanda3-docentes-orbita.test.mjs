@@ -270,7 +270,7 @@ test('REG-S3-02 [S3-CRIT-02]: SAVE_GRADE servidor aplica sanciones gradePenalty 
     const php = read('api/index.php');
     const sgIdx = php.indexOf("case 'SAVE_GRADE':");
     assert.notEqual(sgIdx, -1);
-    const saveGradeBlock = php.slice(sgIdx, sgIdx + 9500);
+    const saveGradeBlock = php.slice(sgIdx, sgIdx + 12500);
     assert.equal(saveGradeBlock.includes("isset(\$co['sanctions'])"), true);
     assert.equal(saveGradeBlock.includes("\$sRef['gradePenaltyApplied'] = true;"), true);
     assert.equal(saveGradeBlock.includes('$isRecomputedRubric'), true);

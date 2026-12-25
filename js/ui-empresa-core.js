@@ -575,21 +575,36 @@ Object.assign(ui, {
             : (typeof GLOBAL_WEIGHTS !== 'undefined' ? GLOBAL_WEIGHTS : { FYQ: 0.25, LYE: 0.40, LEN: 0.15, ECO: 0.10, MAT: 0.05, ING: 0.05 });
         const subjects = ['FYQ', 'LYE', 'LEN', 'ECO', 'MAT', 'ING'];
         
-        let weightedSum = 0;
-        let evaluatedWeightSum = 0;
-        
-        subjects.forEach(sub => {
-            const g = (co.grades && co.grades[sub]) ? co.grades[sub] : null;
-            const w = weights[sub] || 0;
-            if (g && g.final !== null && g.final !== undefined) {
-                weightedSum += Number(g.final) * w;
-                evaluatedWeightSum += w;
-            }
-        });
+        const actaStats = (typeof this.computeCompanyActaEvalStats === 'function')
+            ? this.computeCompanyActaEvalStats(co, weights)
+            : (() => {
+                let weightedTotal = 0;
+                let evaluatedWeight = 0;
+                subjects.forEach(sub => {
+                    const g = (co.grades && co.grades[sub]) ? co.grades[sub] : null;
+                    const w = weights[sub] || 0;
+                    if (g && g.final !== null && g.final !== undefined) {
+                        weightedTotal += Number(g.final) * w;
+                        evaluatedWeight += w;
+                    }
+                });
+                const pct = Math.min(100, Math.round(evaluatedWeight * 1000) / 10);
+                return {
+                    weightedTotal,
+                    evaluatedWeight,
+                    pctEvalLabel: Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1).replace('.', ',')}%`,
+                    partialAvg: evaluatedWeight > 0 ? (weightedTotal / evaluatedWeight) : null
+                };
+            })();
 
+        const weightedSum = actaStats.weightedTotal;
+        const evaluatedWeightSum = actaStats.evaluatedWeight;
         const hasAnyGrade = evaluatedWeightSum > 0;
         const globalNoteDisplay = hasAnyGrade ? weightedSum.toFixed(2) : '--';
-        const progressPct = Math.round(evaluatedWeightSum * 100);
+        const progressLabel = actaStats.pctEvalLabel || `${Math.round(evaluatedWeightSum * 100)}%`;
+        const partialAvgHtml = (hasAnyGrade && evaluatedWeightSum < 0.9999 && actaStats.partialAvg !== null)
+            ? `<span class="block text-[11px] text-slate-300 font-mono">Media parcial: ${actaStats.partialAvg.toFixed(2)} / 10</span>`
+            : '';
         const formulaLabel = subjects.map(s => `${s} (${Math.round((weights[s] || 0) * 100)}%)`).join(' + ');
 
         let html = `
@@ -600,8 +615,9 @@ Object.assign(ui, {
             </div>
             <div class="flex items-center gap-4 bg-black px-4 py-2.5 border border-mars-border self-end sm:self-center">
                 <div class="text-right">
-                    <span class="block text-xs text-slate-300 uppercase font-bold">Peso Evaluado: ${progressPct}%</span>
+                    <span class="block text-xs text-slate-300 uppercase font-bold">Peso Evaluado: ${progressLabel}</span>
                     <span class="text-xs text-mars-cyan font-bold uppercase">Nota Acumulada</span>
+                    ${partialAvgHtml}
                 </div>
                 <span class="text-2xl sm:text-3xl font-orbitron font-black ${hasAnyGrade ? 'text-mars-green' : 'text-slate-400'}">${globalNoteDisplay}</span>
             </div>
@@ -807,16 +823,19 @@ Object.assign(ui, {
                     const templateBtn = this.renderDocTemplateBtn(def.key);
 
                     let ceoDirectActions = '';
+                    const safeDocKeyJs = this.escapeJsArg(docKey);
+                    const isDeptOwnedDoc = String(def.role || '').toUpperCase() !== 'CEO';
                     if (isCEO && docObj && st === 'SUBMITTED_TO_CEO') {
                         ceoDirectActions = `
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
-                            <button type="button" onclick="ui.approveDeliverableByCEO('${docKey}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 hover:bg-white transition-all shadow-sm" title="Aprobar y Elevar a Evaluación Docente">[ ✓ VISAR ]</button>
-                            <button type="button" onclick="ui.modalCeoReturnDeliverable('${docKey}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-3 py-1.5 hover:bg-mars-magenta hover:text-white transition-all" title="Devolver para Subsanación">[ ⚠️ DEVOLVER PARA SUBSANACIÓN ]</button>
+                            <button type="button" onclick="ui.approveDeliverableByCEO('${safeDocKeyJs}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 hover:bg-white transition-all shadow-sm" title="Aprobar y Elevar a Evaluación Docente">[ ✓ VISAR ]</button>
+                            <button type="button" onclick="ui.modalCeoReturnDeliverable('${safeDocKeyJs}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-3 py-1.5 hover:bg-mars-magenta hover:text-white transition-all" title="Devolver para Subsanación">[ ⚠️ DEVOLVER PARA SUBSANACIÓN ]</button>
                         </div>`;
                     } else if (isCEO && docObj && (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') && docObj.returnByTeacher) {
                         ceoDirectActions = `
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
-                            <button type="button" onclick="ui.modalCeoResubmitDeliverable('${docKey}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-3 py-1.5 hover:bg-white transition-all shadow-sm" title="Confirmar corrección y reenviar al docente">[ 🔄 REENVIAR SUBSANADO ]</button>
+                            <button type="button" onclick="ui.modalCeoResubmitDeliverable('${safeDocKeyJs}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-3 py-1.5 hover:bg-white transition-all shadow-sm" title="Confirmar corrección y reenviar al docente">[ 🔄 REENVIAR SUBSANADO ]</button>
+                            ${isDeptOwnedDoc ? `<button type="button" onclick="ui.modalCeoReturnDeliverable('${safeDocKeyJs}')" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-200 font-bold uppercase text-xs px-3 py-1.5 hover:bg-amber-400 hover:text-black transition-all" title="Devolver al departamento responsable para que corrija">[ ↩️ DEVOLVER AL DPTO. ]</button>` : ''}
                         </div>`;
                     }
 
@@ -2996,13 +3015,32 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-400 font-sans italic">📜 Histórico de Montaje del Cohete (0 iteraciones todavía). Cada envío de I+D y revisión/incidencia de Operaciones quedará registrado aquí para elaborar la entrega final en Fase III.</p>
             </div>`;
         }
+        const statusActionFallback = {
+            EN_TALLER_OPERARIO: 'ENVIO_A_TALLER',
+            DRAFT_TECNICO: 'REVISION_TALLER_OK',
+            DEVUELTO_A_TECNICO: 'INCIDENCIA_TALLER',
+            CEO_REVISION: 'DEVUELTO_CEO',
+            SUBMITTED_TO_CEO: 'ELEVADO_A_CEO',
+            DELIVERED_TO_TEACHER: 'VISADO_CEO'
+        };
         const rows = [...hist].reverse().map((ev, idx) => {
             const iterNum = ev.iteration || (hist.length - idx);
+            const effAction = ev.action || statusActionFallback[ev.status] || 'ACTUALIZACION_A_TALLER';
+            const effActor = ev.actor || ev.by || 'EQUIPO';
+            const effDate = ev.date || (ev.at ? new Date(Number(ev.at)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+            const effSummary = ev.summary || (
+                effAction === 'INCIDENCIA_TALLER' ? 'Incidencia registrada en Taller.'
+                : effAction === 'REVISION_TALLER_OK' ? 'Montaje verificado en Taller.'
+                : effAction === 'ELEVADO_A_CEO' ? 'Ensamble validado en Taller y elevado al CEO.'
+                : effAction === 'VISADO_CEO' ? 'Hoja de Taller visada por el CEO y enviada a FyQ.'
+                : effAction === 'DEVUELTO_CEO' ? 'Hoja de Taller devuelta por el CEO.'
+                : 'Actualización de la Hoja de Taller registrada.'
+            );
             let badgeCls = 'text-cyan-300 bg-cyan-950/60 border-cyan-500/40';
-            let badgeTxt = (typeof this.formatHojaActionLabel === 'function') ? this.formatHojaActionLabel(ev.action) : (ev.action || 'Registro');
-            if (ev.action === 'INCIDENCIA_TALLER' || ev.action === 'DEVUELTO_CEO') {
+            let badgeTxt = (typeof this.formatHojaActionLabel === 'function') ? this.formatHojaActionLabel(effAction) : (effAction || 'Registro');
+            if (effAction === 'INCIDENCIA_TALLER' || effAction === 'DEVUELTO_CEO') {
                 badgeCls = 'text-amber-300 bg-amber-950/60 border-amber-500/50';
-            } else if (ev.action === 'REVISION_TALLER_OK' || ev.action === 'ELEVADO_A_CEO' || ev.action === 'VISADO_CEO') {
+            } else if (effAction === 'REVISION_TALLER_OK' || effAction === 'ELEVADO_A_CEO' || effAction === 'VISADO_CEO' || effAction === 'SUBSANADO_CEO') {
                 badgeCls = 'text-mars-green bg-mars-green/10 border-mars-green/40';
             }
             const safeEvUrl = ev.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(ev.driveUrl) ? ev.driveUrl : '';
@@ -3012,9 +3050,9 @@ Object.assign(ui, {
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-mono font-bold text-white">#${iterNum}</span>
                         <span class="text-[11px] font-mono px-2 py-0.5 border rounded ${badgeCls}">${this.escapeHTML(badgeTxt)}</span>
-                        <span class="text-[11px] text-slate-400 font-mono">${this.escapeHTML(ev.actor || '')} · ${this.escapeHTML(ev.date || '')}${ev.bomCount !== undefined ? ` · BOM: ${Number(ev.bomCount)} uds` : ''}</span>
+                        <span class="text-[11px] text-slate-400 font-mono">${this.escapeHTML(effActor)}${effDate ? ` · ${this.escapeHTML(effDate)}` : ''}${ev.bomCount !== undefined ? ` · BOM: ${Number(ev.bomCount)} uds` : ''}</span>
                     </div>
-                    <p class="text-slate-200 font-sans leading-snug break-words">${this.escapeHTML(ev.summary || '')}</p>
+                    <p class="text-slate-200 font-sans leading-snug break-words">${this.escapeHTML(effSummary)}</p>
                 </div>
                 ${(() => { const cleanEvUrl = this.sanitizeDriveUrl(safeEvUrl); return cleanEvUrl ? `<a href="${cleanEvUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 border border-cyan-500/40 text-cyan-300 hover:border-cyan-300 rounded font-mono text-xs shrink-0"><span>Ver Doc ↗</span></a>` : ''; })()}
             </div>`;
@@ -3216,8 +3254,10 @@ Object.assign(ui, {
             }
             const coFreshHoja = state.data.companies?.[state.user.coId] || co;
             coFreshHoja.deliverables = coFreshHoja.deliverables || {};
-            coFreshHoja.deliverables.hoja_taller_fyq = newDoc;
-            state.save(state.user.coId);
+            if (!coFreshHoja.deliverables.hoja_taller_fyq || !Array.isArray(coFreshHoja.deliverables.hoja_taller_fyq.history) || coFreshHoja.deliverables.hoja_taller_fyq.history.length === 0) {
+                coFreshHoja.deliverables.hoja_taller_fyq = newDoc;
+            }
+            state.saveLocalOnly();
             ui.pushNotification(state.user.coId, 'OPERACIONES_IA', '⚙️ Hoja de Taller enviada al operario para comprobación de ensamble.', 'info', { view: 'cart' });
             ui.closeModal();
             this.notify("✅ Hoja de Taller remitida a taller para comprobación de ensamble.", "success");
@@ -3278,7 +3318,7 @@ Object.assign(ui, {
         if (typeof state.syncCompanyLenDeliverables === 'function') {
             state.syncCompanyLenDeliverables(coFresh, state.user.coId);
         }
-        state.save(state.user.coId);
+        state.saveLocalOnly();
 
         if (!isCEO) {
             const senderLabel = (effectiveRole !== state.user.role) ? `${state.user.role} (${effectiveRole})` : state.user.role;
@@ -3813,7 +3853,7 @@ Object.assign(ui, {
         state.data.pressReleases.unshift(item);
 
         ui.pushNotification(coId, 'ALL', `📰 El CEO ha remitido el comunicado de Fase ${phaseKey} a Lengua y Coordinación para su revisión y publicación.`, 'info', { view: 'news' });
-        state.save(coId);
+        state.saveLocalOnly();
 
         this.closeModal();
         this.notify("✅ Enviado a Lengua y Coordinación. Coordinación podrá redactar la noticia en Órbita tras revisar vuestro documento.", "success");

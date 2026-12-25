@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.69) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.70) ---
 
-const APP_VERSION = "2.1.69";
+const APP_VERSION = "2.1.70";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.69
+// Changelog Oficial de Producción v2.1.70
 const APP_CHANGELOG = [
+    {
+      version: "2.1.70",
+      date: "2026-12-25",
+      title: "Auditoría de entregables, Acta General, Boletines y Carta de startup",
+      highlights: [
+        { type: "ACTA GENERAL Y BOLETINES", text: "El porcentaje evaluado y la media parcial del Acta General, del archivo CSV y del dossier de cada startup se calculan ahora sobre los criterios realmente calificados (en lugar de contar una materia entera al poner su primera nota). Además, la Defensa Oral y el Pitch de Ventas quedan situados al final de la Fase IV y aparecen correctamente en el Boletín de Notas." },
+        { type: "ENTREGABLES, PRENSA Y TALLER", text: "Las notas de prensa y el anuncio publicitario respetan siempre la fecha de inicio y entrega fijada por Coordinación, el aviso de devolución del Anuncio lleva ahora directamente a Marketing y guardar cambios en Órbita. ya no borra una subsanación docente pendiente. El Histórico de Montaje de la Hoja de Taller muestra siempre autor, fecha y resumen al recargar, el CEO puede devolver al departamento un trabajo devuelto por el profesorado y la Bitácora 4A sigue visible en Fase III si quedó pendiente o devuelta." },
+        { type: "CARTAS, NOTAS Y SEGURIDAD", text: "En la Carta Oficial de cada startup, Matemáticas suma ahora también en la barra de Operaciones e Inglés suma en las barras de Marketing y CEO. Se refuerza además la protección de entregables ya enviados o calificados, la precisión al retirar sanciones con notas muy bajas, las notificaciones de Matemáticas hacia Operaciones y el reseteo limpio de empresas de prueba." }
+      ]
+    },
     {
       version: "2.1.69",
       date: "2026-12-24",

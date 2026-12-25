@@ -713,7 +713,12 @@ Object.assign(ui, {
         const decDoc = (co.deliverables || {}).decisionDiary_dec;
         const decSt = (typeof decDoc === 'object' && decDoc) ? decDoc.status : (typeof decDoc === 'string' && decDoc ? 'DELIVERED_TO_TEACHER' : 'PENDING');
         const isDecDone = ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED'].includes(decSt);
-        const bitacoraDocKey = (curPhaseKey === 'III' || curPhaseKey === 'IV' || isDecDone) ? 'decisionDiary_apr' : 'decisionDiary_dec';
+        const isDecReturned = ['CEO_REVISION', 'RETURNED_BY_CEO', 'RETURNED_BY_TEACHER'].includes(decSt);
+        // En Fase III, si 4A sigue pendiente o devuelta para subsanar, priorizar 4A en lugar de ocultarla tras 4B bloqueada
+        const bitacoraDocKey = (isDecReturned || (!isDecDone && curPhaseKey !== 'IV'))
+            ? 'decisionDiary_dec'
+            : ((curPhaseKey === 'III' || curPhaseKey === 'IV' || isDecDone) ? 'decisionDiary_apr' : 'decisionDiary_dec');
+        const bitacoraPhaseTarget = bitacoraDocKey === 'decisionDiary_dec' ? 'I' : 'IV';
         const bitacoraDoc = (co.deliverables || {})[bitacoraDocKey];
         const bitacoraStatus = (typeof bitacoraDoc === 'object' && bitacoraDoc) ? bitacoraDoc.status : (typeof bitacoraDoc === 'string' && bitacoraDoc ? 'DELIVERED_TO_TEACHER' : 'PENDING');
         
@@ -748,7 +753,7 @@ Object.assign(ui, {
         const bitacoraCardHtml = isLockedBitacoraApr ? `
         <div id="ailog-bitacora-section" class="bg-emerald-950/25 border border-emerald-500/40 p-3.5 rounded mb-6 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="${isDecDone ? 'text-emerald-300' : 'text-amber-200'} font-sans">${isDecDone ? '✓' : '⏳'} <strong>2. Entrega trimestral de Liderazgo:</strong> <strong>4A. Cuaderno de Bitácora (Diciembre)</strong> ${isDecDone ? 'ya entregado' : 'pendiente de entrega'} · Próxima entrega: <strong>4B (Abril, Fase IV)</strong>.</span>
-            <button type="button" onclick="ui.roleDeliverablesPhase='${curPhaseKey}'; ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] px-3 py-1.5 bg-black border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
+            <button type="button" onclick="ui.roleDeliverablesPhase='${bitacoraPhaseTarget}'; ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables', phase: '${bitacoraPhaseTarget}' });" class="min-h-[44px] px-3 py-1.5 bg-black border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs rounded">Mis Entregables ➔</button>
         </div>` : `
         <div id="ailog-bitacora-section" class="terminal-border bg-mars-card p-4 sm:p-5 border-l-4 border-l-mars-cyan mb-8">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3 mb-3">

@@ -327,7 +327,8 @@ test('T2-07b [S1-CRIT-04]: POST /api/state impide a alumnos auto-aprobar b2bMark
         assert.equal(studentBlock.includes(`'${protectedKey}'`), true, `${protectedKey} debe estar protegido como solo lectura`);
     }
     assert.equal(studentBlock.includes("if (\$stuEffRolePc !== 'CEO')"), true);
-    assert.equal(studentBlock.includes('$allowedStudentDelivStatuses'), true);
+    assert.equal(studentBlock.includes("\$incCo['deliverables'] = is_array(\$otherCo['deliverables'] ?? null)"), true);
+    assert.equal(studentBlock.includes("\$incCo['pressReleases'] = is_array(\$otherCo['pressReleases'] ?? null)"), true);
     assert.equal(studentBlock.includes("\$payload['b2bMarket'] = is_array(\$currentState['b2bMarket'] ?? null)"), true);
 });
 test('T2-07c [S1-ALTO-01]: VERIFY_FLIGHT, RESOLVE_LAUNCH_LICENSE, INVALIDATE_AI_PROMPT, EXECUTE_PHYSICAL_ORDER y UPDATE_MARKETING restringidos a su materia/COORD', () => {
@@ -733,17 +734,17 @@ test('REG-S1-05 [S1-ALTO-05]: REQUEST_LAUNCH_LICENSE devuelve 409 si launchLicen
 });
 test('REG-S1-06 [S1-ALTO-07]: CEO_REVIEW_DELIVERABLE (RETURN) conserva wasTeacherReturned y SUBMIT_DELIVERABLE bloquea degradar entregas elevadas/calificadas', () => {
     const php = read('api/index.php');
-    const subBlock = extractBlock(php, "case 'SUBMIT_DELIVERABLE':", 8000);
+    const subBlock = extractBlock(php, "case 'SUBMIT_DELIVERABLE':", 11000);
     assert.equal(subBlock.includes("'DELIVERABLE_ALREADY_DELIVERED'"), true);
     assert.equal(subBlock.includes("http_response_code(409);"), true);
 
-    const ceoRetBlock = extractBlock(php, "} elseif (\$subAction === 'RETURN') {", 2800);
+    const ceoRetBlock = extractBlock(php, "\$ceoReasonsMap = [", 3800);
     assert.equal(ceoRetBlock.includes('$cameFromTeacherRet'), true);
     assert.equal(ceoRetBlock.includes("\$currentDoc['wasTeacherReturned'] = true;"), true);
     assert.equal(ceoRetBlock.includes("'INVALID_DRIVE_URL'"), true);
 
-    const stuDelivBlock = extractBlock(php, '// Proteger entregables:', 3200);
-    assert.equal(stuDelivBlock.includes('$sLockedReturn'), true);
+    const stuDelivBlock = extractBlock(php, '// ledger, balance, launchLicense, deliverables y pressReleases son 100% solo lectura', 600);
+    assert.equal(stuDelivBlock.includes("\$incCo['deliverables'] = is_array(\$otherCo['deliverables'] ?? null)"), true);
 });
 test('REG-S1-07 [S1-ALTO-09]: getContractDeliverableDeadlineMsServer lee deliverableSchedule[dk].deadline y config.deadlines antes de $defaults (y REVOKE_CONTRACT_PENALTY pasa a CUMPLIDO)', () => {
     const phpContracts = read('api/contracts.php');

@@ -326,22 +326,22 @@ test('V2141-04: Margen de 3 h para el CEO en visado automático y blindaje anti-
     assert.equal(maybeFn.includes("submittedToCeoAt"), true);
     assert.equal(maybeFn.includes('min($subCeoMs + 10800000, $dlMs)'), true);
 
-    const submitBlk = extractBlock(php, "case 'SUBMIT_DELIVERABLE':", 10500);
+    const submitBlk = extractBlock(php, "case 'SUBMIT_DELIVERABLE':", 16500);
     assert.equal(submitBlk.includes("if (\$status === 'SUBMITTED_TO_CEO')"), true);
     assert.equal(submitBlk.includes("\$existingStUpper === 'SUBMITTED_TO_CEO' && !empty(\$existingDoc['submittedToCeoAt'])"), true);
 
-    const ceoRevBlk = extractBlock(php, "case 'CEO_REVIEW_DELIVERABLE':", 9000);
+    const ceoRevBlk = extractBlock(php, "case 'CEO_REVIEW_DELIVERABLE':", 16500);
     assert.equal(ceoRevBlk.includes("\$currentDoc['submittedToCeoAt']"), true);
 
-    // Blindaje POST /api/state: B2B_BUY_REQUEST no puede inyectar partialExecuted y SUBMITTED_TO_CEO no se puede degradar
+    // Blindaje POST /api/state: B2B_BUY_REQUEST no puede inyectar partialExecuted y deliverables/pressReleases son 100% solo lectura para alumnos
     const postB2bBlk = extractBlock(php, "} elseif ((\$iOrd['type'] ?? '') === 'B2B_BUY_REQUEST') {", 3500);
     assert.equal(postB2bBlk.includes("unset(\$iOrd['partialExecuted'], \$iOrd['lastPartialAt'], \$iOrd['executedAt'], \$iOrd['approvedAt'])"), true);
     assert.equal(postB2bBlk.includes("'PARCIAL_EJECUTADO'"), true);
     assert.equal(postB2bBlk.includes("strtoupper(trim("), true);
 
-    const postDelivBlk = extractBlock(php, "\$sLockedAutoEsc = \$sDel && !empty(\$sDel['autoEscalatedByDeadline'])", 900);
-    assert.equal(postDelivBlk.includes("\$sLockedCeoQueue"), true);
-    assert.equal(postDelivBlk.includes("\$sLockedCeoQueue || \$sDT > \$lDT"), true);
+    const postDelivBlk = extractBlock(php, "// ledger, balance, launchLicense, deliverables y pressReleases son 100% solo lectura", 600);
+    assert.equal(postDelivBlk.includes("\$incCo['deliverables'] = is_array(\$otherCo['deliverables'] ?? null)"), true);
+    assert.equal(postDelivBlk.includes("\$incCo['pressReleases'] = is_array(\$otherCo['pressReleases'] ?? null)"), true);
 
     // Simulación matemática exacta de los 5 escenarios de la ventana de cortesía
     const H = 3600000;

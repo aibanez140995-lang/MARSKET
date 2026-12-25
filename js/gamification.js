@@ -421,7 +421,7 @@ const gamification = {
 
     _isValidDriveUrl(url) {
         const s = String(url || '').trim();
-        if (!s || /\s/.test(s) || /\/copy(?:[/?#]|$)/i.test(s)) return false;
+        if (!s || /\s/.test(s) || /\/copy(?:[/?#]|$)/i.test(s) || /\/template\/preview(?:[/?#]|$)/i.test(s)) return false;
         if (typeof GOOGLE_DRIVE_REGEX !== 'undefined') return GOOGLE_DRIVE_REGEX.test(s);
         return /^https:\/\/(docs|drive)\.google\.com\/((document|spreadsheets|presentation|file)\/(u\/\d+\/)?(d\/)?[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_.-]*)*|drive\/(u\/\d+\/)?folders\/[a-zA-Z0-9_-]+|open\?id=[a-zA-Z0-9_-]+)(\?[^"'\s<>]*)?(#[^"'\s<>]*)?$/.test(s);
     },

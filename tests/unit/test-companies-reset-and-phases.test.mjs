@@ -114,15 +114,15 @@ describe('Empresas TEST por fase (TEST-2222/3333/4444) y hotfix reset stdClass',
         const co2 = state.data.companies.sandbox_phase2;
         const co3 = state.data.companies.sandbox_phase3;
         const co4 = state.data.companies.sandbox_phase4;
-        assert.equal(co2.grades?.FYQ?.c1, 8.5);
-        assert.equal(co2.grades?.ECO?.c2, 8.0);
-        assert.equal(co3.grades?.MAT?.c4, 8.5);
-        assert.equal(co4.grades?.FYQ?.c_ws, 8.5);
-        assert.equal(co4.grades?.ECO?.c3, 8.5);
+        assert.equal(co2.grades?.FYQ?.scores?.c1, 8.5);
+        assert.equal(co2.grades?.ECO?.scores?.c2, 8.0);
+        assert.equal(co3.grades?.MAT?.scores?.c4, 8.5);
+        assert.equal(co4.grades?.FYQ?.scores?.c_ws, 8.5);
+        assert.equal(co4.grades?.ECO?.scores?.c3, 8.5);
 
         const apiPhp = read('api/index.php');
-        assert.match(apiPhp, /\$coT\['grades'\]\['FYQ'\]\['c_ws'\]\s*=\s*8\.5/);
-        assert.match(apiPhp, /\$coT\['grades'\]\['MAT'\]\s*=\s*\['c1'\s*=>\s*8\.5/);
+        assert.match(apiPhp, /\$coT\['grades'\]\['FYQ'\]\['scores'\]\['c_ws'\]\s*=\s*8\.5/);
+        assert.match(apiPhp, /\$coT\['grades'\]\['MAT'\]\s*=\s*\['scores'\s*=>\s*\['c1'\s*=>\s*8\.5/);
 
         // Logo sin recorte
         state.user = { admin: false, role: 'TECNICO', coId: 'sandbox_phase2' };

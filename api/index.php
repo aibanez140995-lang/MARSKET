@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.69
+// Versión: v2.1.70
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -1512,8 +1512,20 @@ function isDeliverableUnlockedServer(string $docKey, array $co, array $config, i
         return $nowMs >= $openMs;
     }
     $manualPhase = strtoupper(trim((string)($config['currentPhase'] ?? '')));
+    $isPressDoc = in_array($docKey, ['lenPressRelease', 'lenAd', 'lenReportage', 'lenNews'], true);
     if (in_array($manualPhase, ['I', 'II', 'III', 'IV', 'V'], true)) {
         $docPhase = strtoupper(trim((string)($config['deliverableSchedule'][$docKey]['phase'] ?? $def['phase'] ?? 'I')));
+        if ($isPressDoc) {
+            if (getPhaseOrderServer($docPhase) > getPhaseOrderServer($manualPhase)) {
+                return false;
+            }
+            $pressOpenDate = trim((string)($def['defaultOpenDate'] ?? ''));
+            if ($pressOpenDate !== '') {
+                $pressOpenMs = parseMadridDateMsServer($pressOpenDate);
+                if ($pressOpenMs > 0) return $nowMs >= $pressOpenMs;
+            }
+            return true;
+        }
         return getPhaseOrderServer($docPhase) <= getPhaseOrderServer($manualPhase);
     }
     $openDate = trim((string)($def['defaultOpenDate'] ?? ''));
@@ -2772,11 +2784,10 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             'status' => 'CUMPLIDO', 'signedAt' => $now - 90000000, 'settledAt' => $now - 72000000, 'updatedAt' => $now
         ];
         $pushSeedTx('TX-SEED-CTR-F1', 'Contrato cumplido Fase I (F1-C01)', 'CEO', 150.0, $now - 72000000);
-        $coT['grades']['FYQ']['c1'] = 8.5;
-        $coT['grades']['LYE']['c1'] = 8.5;
-        $coT['grades']['LYE']['c5'] = 8.0;
-        $coT['grades']['LEN']['c3'] = 8.5;
-        $coT['grades']['ECO']['c2'] = 8.0;
+        $coT['grades']['FYQ'] = ['scores' => ['c1' => 8.5], 'feedback' => '', 'final' => null, 'updatedAt' => $now, 'gradedBy' => 'COORD_SEED'];
+        $coT['grades']['LYE'] = ['scores' => ['c1' => 8.5, 'c5' => 8.0], 'feedback' => '', 'final' => null, 'updatedAt' => $now, 'gradedBy' => 'COORD_SEED'];
+        $coT['grades']['LEN'] = ['scores' => ['c3' => 8.5], 'feedback' => '', 'final' => null, 'updatedAt' => $now, 'gradedBy' => 'COORD_SEED'];
+        $coT['grades']['ECO'] = ['scores' => ['c2' => 8.0], 'feedback' => '', 'final' => null, 'updatedAt' => $now, 'gradedBy' => 'COORD_SEED'];
     }
 
     if ($simOrd >= 3) {
@@ -2808,6 +2819,8 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
                 'naHCO3' => 15,
                 'vinegar' => 150,
                 'acidConc' => 6,
+                'trigH1Mm' => $hMm - 100,
+                'trigH2Mm' => $hMm + 100,
                 'trigH1' => round(($hMm - 100) / 1000.0, 2),
                 'trigH2' => round(($hMm + 100) / 1000.0, 2),
                 'videoUrl' => 'https://drive.google.com/file/d/1MarsketSeedFlightF2_' . $i . '/view',
@@ -2822,10 +2835,10 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             'status' => 'CUMPLIDO', 'signedAt' => $now - 60000000, 'settledAt' => $now - 45000000, 'updatedAt' => $now
         ];
         $pushSeedTx('TX-SEED-CTR-F2', 'Contrato cumplido Fase II (F2-C01)', 'CEO', 150.0, $now - 45000000);
-        $coT['grades']['FYQ']['c4'] = 8.5;
-        $coT['grades']['LEN']['c4'] = 8.0;
-        $coT['grades']['ECO']['c4'] = 8.5;
-        $coT['grades']['MAT'] = ['c1' => 8.5, 'c2' => 8.0, 'c3' => 8.5, 'c4' => 8.5];
+        $coT['grades']['FYQ']['scores']['c4'] = 8.5;
+        $coT['grades']['LEN']['scores']['c4'] = 8.0;
+        $coT['grades']['ECO']['scores']['c4'] = 8.5;
+        $coT['grades']['MAT'] = ['scores' => ['c1' => 8.5, 'c2' => 8.0, 'c3' => 8.5, 'c4' => 8.5], 'feedback' => '', 'final' => null, 'updatedAt' => $now, 'gradedBy' => 'COORD_SEED'];
     }
 
     if ($simOrd >= 4) {
@@ -2834,8 +2847,18 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             $coT['deliverables'][$k3] = $mkDeliv('1MarsketSeedF3_' . $k3, '25/03/2027, 11:00:00');
         }
         $coT['deliverables']['hoja_taller_fyq']['history'] = [
-            ['by' => 'TECNICO', 'status' => 'EN_TALLER_OPERARIO', 'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', 'at' => $now - 40000000],
-            ['by' => 'OPERACIONES_IA', 'status' => 'SUBMITTED_TO_CEO', 'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', 'at' => $now - 38000000]
+            [
+                'id' => 'hoja_seed_1', 'iteration' => 1, 'action' => 'ENVIO_A_TALLER', 'actor' => 'TECNICO',
+                'by' => 'TECNICO', 'status' => 'EN_TALLER_OPERARIO', 'date' => '20/03/2027, 10:00',
+                'bomCount' => 3, 'summary' => 'Hoja enviada a Operaciones para verificación de montaje.',
+                'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', 'at' => $now - 40000000
+            ],
+            [
+                'id' => 'hoja_seed_2', 'iteration' => 2, 'action' => 'ELEVADO_A_CEO', 'actor' => 'OPERACIONES_IA',
+                'by' => 'OPERACIONES_IA', 'status' => 'SUBMITTED_TO_CEO', 'date' => '24/03/2027, 11:00',
+                'bomCount' => 3, 'summary' => 'Montaje verificado en taller y elevado al CEO.',
+                'driveUrl' => 'https://docs.google.com/document/d/1MarsketSeedF3_hoja_taller_fyq/edit', 'at' => $now - 38000000
+            ]
         ];
         for ($j = 1; $j <= 2; $j++) {
             $hMm3 = 16800 + ($j * 1100);
@@ -2852,6 +2875,8 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
                 'naHCO3' => 18,
                 'vinegar' => 180,
                 'acidConc' => 6,
+                'trigH1Mm' => $hMm3 - 100,
+                'trigH2Mm' => $hMm3 + 100,
                 'trigH1' => round(($hMm3 - 100) / 1000.0, 2),
                 'trigH2' => round(($hMm3 + 100) / 1000.0, 2),
                 'videoUrl' => 'https://drive.google.com/file/d/1MarsketSeedFlightF3_' . $j . '/view',
@@ -2866,12 +2891,16 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
             'status' => 'CUMPLIDO', 'signedAt' => $now - 35000000, 'settledAt' => $now - 25000000, 'updatedAt' => $now
         ];
         $pushSeedTx('TX-SEED-CTR-F3', 'Contrato cumplido Fase III (F3-C01)', 'CEO', 150.0, $now - 25000000);
-        $coT['grades']['FYQ']['c_ws'] = 8.5;
-        $coT['grades']['FYQ']['c5'] = 8.5;
-        $coT['grades']['LYE']['c2'] = 8.5;
-        $coT['grades']['LYE']['c3'] = 8.0;
-        $coT['grades']['LEN']['c5'] = 8.5;
-        $coT['grades']['ECO']['c3'] = 8.5;
+        $coT['grades']['FYQ']['scores']['c_ws'] = 8.5;
+        $coT['grades']['FYQ']['scores']['c5'] = 8.5;
+        $coT['grades']['LYE']['scores']['c2'] = 8.5;
+        $coT['grades']['LYE']['scores']['c3'] = 8.0;
+        $coT['grades']['LEN']['scores']['c5'] = 8.5;
+        $coT['grades']['ECO']['scores']['c3'] = 8.5;
+    }
+
+    foreach (array_keys($coT['grades']) as $seedSubj) {
+        recalculateSubjectFinalGradeServer($coT, (string)$seedSubj);
     }
 
     // Recalcular saldo exacto sobre el libro mayor (newest-first para UI, saldo final consistente)
@@ -3729,7 +3758,23 @@ try {
                     if ($srcType === 'DOC_15' && in_array($doc15Ph, ['I', 'II', 'III', 'IV'], true)) {
                         $currentState['companies'][$nCid]['pressReleases'] = is_array($currentState['companies'][$nCid]['pressReleases'] ?? null) ? $currentState['companies'][$nCid]['pressReleases'] : [];
                         $prRef = is_array($currentState['companies'][$nCid]['pressReleases'][$doc15Ph] ?? null) ? $currentState['companies'][$nCid]['pressReleases'][$doc15Ph] : [];
-                        if (($prRef['status'] ?? '') !== 'PUBLISHED' || ($prRef['orbitaArticleId'] ?? '') !== $artIdStr) {
+                        $lenPhaseToDocKey = ['I' => 'lenPressRelease', 'II' => 'lenAd', 'III' => 'lenReportage', 'IV' => 'lenNews'];
+                        $dKeyOrb = $lenPhaseToDocKey[$doc15Ph] ?? '';
+                        $delivOrbRef = ($dKeyOrb !== '' && is_array($currentState['companies'][$nCid]['deliverables'][$dKeyOrb] ?? null))
+                            ? $currentState['companies'][$nCid]['deliverables'][$dKeyOrb]
+                            : null;
+                        $prStOrb = strtoupper(trim((string)($prRef['status'] ?? '')));
+                        $isReturnedByTeacherOrb = in_array($prStOrb, ['RETURNED', 'RETURNED_BY_TEACHER'], true)
+                            || !empty($delivOrbRef['returnByTeacher']);
+                        $artUpdTsOrb = max(parseMsTimestamp($nItem['updatedAt'] ?? 0), parseMsTimestamp($nItem['publishedAt'] ?? 0));
+                        $retTsOrb = max(
+                            parseMsTimestamp($prRef['returnedAt'] ?? 0),
+                            parseMsTimestamp($prRef['updatedAt'] ?? 0),
+                            $delivOrbRef ? parseMsTimestamp($delivOrbRef['updatedAt'] ?? 0) : 0
+                        );
+                        // No resucitar a PUBLISHED una pieza DOC_15 que el docente devolvió a subsanación después de publicarse el artículo
+                        $shouldSkipReturnedOrb = $isReturnedByTeacherOrb && ($artUpdTsOrb <= 0 || $retTsOrb >= $artUpdTsOrb);
+                        if (!$shouldSkipReturnedOrb && (($prRef['status'] ?? '') !== 'PUBLISHED' || ($prRef['orbitaArticleId'] ?? '') !== $artIdStr)) {
                             $prRef['status'] = 'PUBLISHED';
                             $prRef['orbitaArticleId'] = $artIdStr;
                             if (empty($prRef['publishedAt'])) $prRef['publishedAt'] = $nowMs;
@@ -6579,106 +6624,9 @@ try {
                         }
                         $incCo['orders'] = $cleanOrders;
 
-                        // ledger, balance y launchLicense son 100% solo lectura para alumnos en POST /api/state (mutación atómica vía /action)
-
-                        // Proteger entregables: validar claves, URL Drive, bloqueo de fase, no auto-entrega no-CEO y unión de historial taller
-                        $ownerMapStu = getDeliverableOwnerMapServer();
-                        $cleanDelivsStu = is_array($otherCo['deliverables'] ?? null) ? $otherCo['deliverables'] : [];
-                        if (isset($incCo['deliverables']) && is_array($incCo['deliverables'])) {
-                            foreach ($incCo['deliverables'] as $dKey => $lDel) {
-                                if (!isset($ownerMapStu[$dKey])) continue;
-                                $sDel = is_array($otherCo['deliverables'][$dKey] ?? null) ? $otherCo['deliverables'][$dKey] : null;
-                                if (!is_array($lDel)) {
-                                    if ($sDel !== null) $cleanDelivsStu[$dKey] = $sDel;
-                                    continue;
-                                }
-                                $lUrl = trim((string)($lDel['driveUrl'] ?? $lDel['url'] ?? ''));
-                                if ($lUrl !== '' && !isValidDriveUrlServer($lUrl)) {
-                                    if ($sDel !== null) $cleanDelivsStu[$dKey] = $sDel;
-                                    continue;
-                                }
-                                $sDelStUpper = strtoupper(trim((string)($sDel['status'] ?? '')));
-                                if ($sDel && in_array($sDelStUpper, ['REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'], true)) {
-                                    $cleanDelivsStu[$dKey] = $sDel;
-                                    continue;
-                                }
-                                $sDT = $sDel ? parseMsTimestamp($sDel['updatedAt'] ?? 0) : 0;
-                                $lDT = parseMsTimestamp($lDel['updatedAt'] ?? 0);
-                                $sLockedReturn = $sDel && !empty($sDel['returnByTeacher']) && empty($lDel['resubmittedAfterTeacherReturn']) && empty($lDel['wasTeacherReturned']);
-                                $sLockedAutoEsc = $sDel && !empty($sDel['autoEscalatedByDeadline']) && $sDelStUpper === 'DELIVERED_TO_TEACHER';
-                                $lStDRaw = strtoupper(trim((string)($lDel['status'] ?? '')));
-                                $sLockedCeoQueue = $sDel && $sDelStUpper === 'SUBMITTED_TO_CEO' && !in_array($lStDRaw, ['SUBMITTED_TO_CEO', 'DELIVERED_TO_TEACHER'], true);
-                                if ($sDel && ($sLockedReturn || $sLockedAutoEsc || $sLockedCeoQueue || $sDT > $lDT || (!empty($sDel['returnByTeacher']) && $sDT >= $lDT))) {
-                                    $cleanDelivsStu[$dKey] = $sDel;
-                                } else {
-                                    $allowedStudentDelivStatuses = ['PENDING', 'DRAFT_TECNICO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'SUBMITTED_TO_CEO', 'CEO_REVISION', 'RETURNED_BY_CEO', 'DELIVERED_TO_TEACHER'];
-                                    $lStD = $lStDRaw;
-                                    if (!in_array($lStD, $allowedStudentDelivStatuses, true)) {
-                                        $lStD = ($sDel && !empty($sDel['status'])) ? (string)$sDel['status'] : 'SUBMITTED_TO_CEO';
-                                    }
-                                    $lDel['status'] = $lStD;
-                                    unset($lDel['gradedBy'], $lDel['gradedAt'], $lDel['teacherScore'], $lDel['teacherFeedback'], $lDel['autoEscalatedByDeadline'], $lDel['autoEscalatedAt']);
-                                    if ($sLockedAutoEsc && $lDel['status'] === 'DELIVERED_TO_TEACHER') {
-                                        $lDel['autoEscalatedByDeadline'] = true;
-                                        if (!empty($sDel['autoEscalatedAt'])) $lDel['autoEscalatedAt'] = $sDel['autoEscalatedAt'];
-                                    }
-                                    $isUnlockedStu = isDeliverableUnlockedServer($dKey, $otherCo, $currentState['config'] ?? [], $srvNowStudentMs);
-                                    if ($dKey === 'hoja_taller_fyq') {
-                                        if (in_array($lStD, ['SUBMITTED_TO_CEO', 'DELIVERED_TO_TEACHER'], true) && !$isUnlockedStu) {
-                                            $lDel['status'] = ($sDel && !empty($sDel['status'])) ? $sDel['status'] : 'EN_TALLER_OPERARIO';
-                                        }
-                                    } elseif (!$isUnlockedStu && !$sDel) {
-                                        continue;
-                                    }
-                                    if ($lDel['status'] === 'DELIVERED_TO_TEACHER' && $stuEffRole !== 'CEO' && ($sDel['status'] ?? '') !== 'DELIVERED_TO_TEACHER') {
-                                        $lDel['status'] = 'SUBMITTED_TO_CEO';
-                                    }
-                                    if ($dKey === 'hoja_taller_fyq') {
-                                        // Historial de Hoja de Taller es de solo lectura en POST /api/state (se genera exclusivamente en servidor)
-                                        $lDel['history'] = ($sDel && is_array($sDel['history'] ?? null)) ? $sDel['history'] : [];
-                                    }
-                                    $cleanDelivsStu[$dKey] = $lDel;
-                                }
-                                if ($sDel && !empty($sDel['firstDeliveredAt']) && is_array($cleanDelivsStu[$dKey] ?? null)) {
-                                    $cleanDelivsStu[$dKey]['firstDeliveredAt'] = $sDel['firstDeliveredAt'];
-                                } elseif (is_array($cleanDelivsStu[$dKey] ?? null) && !empty($cleanDelivsStu[$dKey]['firstDeliveredAt'])) {
-                                    if (parseMsTimestamp($cleanDelivsStu[$dKey]['firstDeliveredAt']) < ($srvNowStudentMs - 60000)) {
-                                        $cleanDelivsStu[$dKey]['firstDeliveredAt'] = isoMsNow($srvNowStudentMs);
-                                    }
-                                }
-                                if ($sDel && is_array($cleanDelivsStu[$dKey] ?? null)) {
-                                    $cleanDelivsStu[$dKey]['returnCount'] = max((int)($sDel['returnCount'] ?? 0), (int)($cleanDelivsStu[$dKey]['returnCount'] ?? 0));
-                                }
-                                if (is_array($cleanDelivsStu[$dKey] ?? null)) {
-                                    $finalDelivSt = strtoupper(trim((string)($cleanDelivsStu[$dKey]['status'] ?? '')));
-                                    if ($finalDelivSt === 'SUBMITTED_TO_CEO') {
-                                        if ($sDel && strtoupper(trim((string)($sDel['status'] ?? ''))) === 'SUBMITTED_TO_CEO' && !empty($sDel['submittedToCeoAt'])) {
-                                            $cleanDelivsStu[$dKey]['submittedToCeoAt'] = $sDel['submittedToCeoAt'];
-                                        } else {
-                                            $cleanDelivsStu[$dKey]['submittedToCeoAt'] = isoMsNow($srvNowStudentMs);
-                                        }
-                                    } else {
-                                        unset($cleanDelivsStu[$dKey]['submittedToCeoAt']);
-                                    }
-                                }
-                            }
-                        }
-                        $incCo['deliverables'] = $cleanDelivsStu;
-
-                        // Proteger Notas de Prensa DOC_15 (devoluciones docentes y portadas Nano Banana)
-                        if (isset($otherCo['pressReleases']) && is_array($otherCo['pressReleases'])) {
-                            $incCo['pressReleases'] = is_array($incCo['pressReleases'] ?? null) ? $incCo['pressReleases'] : [];
-                            $getPrTs = function ($p) {
-                                return is_array($p) ? max(parseMsTimestamp($p['updatedAt'] ?? 0), parseMsTimestamp($p['returnedAt'] ?? 0), parseMsTimestamp($p['publishedAt'] ?? 0), parseMsTimestamp($p['ceoValidatedAt'] ?? 0)) : 0;
-                            };
-                            foreach ($otherCo['pressReleases'] as $ph => $sPr) {
-                                if (!is_array($sPr)) continue;
-                                $lPr = $incCo['pressReleases'][$ph] ?? null;
-                                if (!$lPr || $getPrTs($sPr) > $getPrTs($lPr) || (($sPr['status'] ?? '') === 'RETURNED' && $getPrTs($sPr) >= $getPrTs($lPr))) {
-                                    $incCo['pressReleases'][$ph] = $sPr;
-                                }
-                            }
-                        }
+                        // ledger, balance, launchLicense, deliverables y pressReleases son 100% solo lectura para alumnos en POST /api/state (mutación atómica exclusiva vía /action)
+                        $incCo['deliverables'] = is_array($otherCo['deliverables'] ?? null) ? $otherCo['deliverables'] : [];
+                        $incCo['pressReleases'] = is_array($otherCo['pressReleases'] ?? null) ? $otherCo['pressReleases'] : [];
 
                         // Proteger nameChangeRequest (DOC_1) con el estado autoritativo de servidor (acciones atómicas)
                         $srvNcr = (isset($otherCo['nameChangeRequest']) && is_array($otherCo['nameChangeRequest'])) ? $otherCo['nameChangeRequest'] : null;
@@ -7089,12 +7037,19 @@ try {
 
                 $currSched = is_array($currCfg['deliverableSchedule'] ?? null) ? $currCfg['deliverableSchedule'] : [];
                 $incSched = is_array($incCfg['deliverableSchedule'] ?? null) ? $incCfg['deliverableSchedule'] : [];
+                $cfgTeacherRole = strtoupper(trim((string)($auth['role'] ?? '')));
+                $cfgSubjMap = getDeliverableSubjectMapServer();
+                $restrictCfgBySubj = !$isCoord && $cfgTeacherRole !== '' && $cfgTeacherRole !== 'DOCENTE';
                 $mergedSched = [];
                 $allSchedKeys = array_unique(array_merge(array_keys($currSched), array_keys($incSched)));
 
                 foreach ($allSchedKeys as $dKey) {
                     $cItem = is_array($currSched[$dKey] ?? null) ? $currSched[$dKey] : null;
                     $iItem = is_array($incSched[$dKey] ?? null) ? $incSched[$dKey] : null;
+                    if ($restrictCfgBySubj && strtoupper((string)($cfgSubjMap[(string)$dKey] ?? '')) !== $cfgTeacherRole) {
+                        if ($cItem) $mergedSched[$dKey] = $cItem;
+                        continue;
+                    }
                     if ($cItem && !$iItem) {
                         $mergedSched[$dKey] = $cItem;
                     } elseif (!$cItem && $iItem) {
@@ -7113,16 +7068,28 @@ try {
                         }
                     }
                 }
-                if (!empty($mergedSched)) {
+                if (!empty($mergedSched) || $restrictCfgBySubj) {
                     $incCfg['deliverableSchedule'] = $mergedSched;
                 }
 
                 $currDeadlines = is_array($currCfg['deadlines'] ?? null) ? $currCfg['deadlines'] : [];
                 $incDeadlines = is_array($incCfg['deadlines'] ?? null) ? $incCfg['deadlines'] : [];
-                $mergedDeadlines = ($currCfgUpdated > $incCfgUpdated)
-                    ? array_merge($incDeadlines, $currDeadlines)
-                    : $incDeadlines;
+                if ($restrictCfgBySubj) {
+                    $mergedDeadlines = $currDeadlines;
+                    foreach ($incDeadlines as $dlKey => $dlVal) {
+                        if (strtoupper((string)($cfgSubjMap[(string)$dlKey] ?? '')) === $cfgTeacherRole) {
+                            $mergedDeadlines[$dlKey] = $dlVal;
+                        }
+                    }
+                } else {
+                    $mergedDeadlines = ($currCfgUpdated > $incCfgUpdated)
+                        ? array_merge($incDeadlines, $currDeadlines)
+                        : $incDeadlines;
+                }
                 foreach ($mergedSched as $dKey => $sItem) {
+                    if ($restrictCfgBySubj && strtoupper((string)($cfgSubjMap[(string)$dKey] ?? '')) !== $cfgTeacherRole) {
+                        continue;
+                    }
                     if (!empty($sItem['deadline'])) {
                         $mergedDeadlines[$dKey] = $sItem['deadline'];
                     } elseif ($incCfgUpdated >= $currCfgUpdated) {
@@ -7131,7 +7098,21 @@ try {
                 }
                 $incCfg['deadlines'] = $mergedDeadlines;
 
-                if ($currCfgUpdated > $incCfgUpdated && isset($currCfg['guidelines'])) {
+                if ($restrictCfgBySubj) {
+                    $currGuides = is_array($currCfg['guidelines'] ?? null) ? $currCfg['guidelines'] : [];
+                    $incGuides = is_array($incCfg['guidelines'] ?? null) ? $incCfg['guidelines'] : [];
+                    $mergedGuides = $currGuides;
+                    foreach ($incGuides as $gKey => $gVal) {
+                        if (strtoupper((string)($cfgSubjMap[(string)$gKey] ?? '')) === $cfgTeacherRole) {
+                            $mergedGuides[$gKey] = $gVal;
+                        }
+                    }
+                    if (!empty($mergedGuides) || isset($currCfg['guidelines'])) {
+                        $incCfg['guidelines'] = $mergedGuides;
+                    } else {
+                        unset($incCfg['guidelines']);
+                    }
+                } elseif ($currCfgUpdated > $incCfgUpdated && isset($currCfg['guidelines'])) {
                     $incCfg['guidelines'] = $currCfg['guidelines'];
                 }
 
@@ -7564,6 +7545,12 @@ try {
                             else unset($co['authUpdatedAt']);
                         }
                         $clientResetNewer = $isCoord && ((int)($co['resetAt'] ?? 0) > (int)($sCo['resetAt'] ?? 0));
+                        $serverResetNewer = ((int)($sCo['resetAt'] ?? 0) > (int)($co['resetAt'] ?? 0));
+                        if ($serverResetNewer) {
+                            // Evitar que una pestaña docente/COORD rezagada resucite datos antiguos tras /api/admin/reset-test-company
+                            $co = $sCo;
+                            continue;
+                        }
                         if (!$isCoord) {
                             foreach (['name', 'nameLocked', 'nameUpdatedAt', 'nameChangeRequest', 'logo', 'logoUpdatedAt', 'slogan', 'mission', 'valueProposition', 'brandStatus', 'brandApproval', 'brandUpdatedAt', 'auxRoleDept', 'classGroup', 'isTestCompany', 'sponsorAwarded', 'sponsorData', 'sponsorUpdatedAt', 'contracts', 'dividendHistory', 'duelWins', 'achievements', 'medalsCount', 'resetAt', 'initialBalance', 'orders', 'realCosts', 'bom', 'bomUpdatedAt', 'cart', 'cartUpdatedAt', 'medalsSeenByRole', 'votingMotions', 'executiveResolutions', 'meetingMinutes', 'specialItemRequests'] as $coordProtectedField) {
                                 if (array_key_exists($coordProtectedField, $sCo)) {
@@ -11255,6 +11242,18 @@ try {
                     } else {
                         $status = 'EN_TALLER_OPERARIO';
                     }
+                    if (!$isAdminOverride) {
+                        // Segregación estricta de transiciones de Taller por rol: TECNICO no puede saltarse a Operaciones
+                        if ($effectiveRole === 'TECNICO' && !in_array($status, ['DRAFT_TECNICO', 'EN_TALLER_OPERARIO'], true)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(403);
+                            echo json_encode(['error' => 'FORBIDDEN_WORKSHOP_TRANSITION', 'message' => 'Técnico debe remitir la Hoja de Taller a Operaciones antes de elevarla al CEO.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        if ($effectiveRole === 'OPERACIONES_IA' && !in_array($status, ['DRAFT_TECNICO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'SUBMITTED_TO_CEO'], true)) {
+                            $status = 'SUBMITTED_TO_CEO';
+                        }
+                    }
                     if (!$isAdminOverride && in_array($status, ['SUBMITTED_TO_CEO', 'DELIVERED_TO_TEACHER'], true)) {
                         if (!isDeliverableUnlockedServer($rawKey, $co, $actionStateCtx['config'] ?? [], $now)) {
                             rollbackQuietly($pdo);
@@ -11283,6 +11282,17 @@ try {
                 }
                 $returnReasonId = null;
                 $returnReason = null;
+                $sanitizedReturnDriveUrl = null;
+                $rawRetUrlSub = trim((string)($inner['returnDriveUrl'] ?? ''));
+                if ($rawRetUrlSub !== '') {
+                    if (!isValidDriveUrlServer($rawRetUrlSub)) {
+                        rollbackQuietly($pdo);
+                        http_response_code(400);
+                        echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'El enlace adjunto de incidencia debe ser una URL válida de Google Drive.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $sanitizedReturnDriveUrl = $rawRetUrlSub;
+                }
 
                 $existingDoc = is_array($co['deliverables'][$rawKey] ?? null) ? $co['deliverables'][$rawKey] : [];
                 $existingStUpper = strtoupper(trim((string)($existingDoc['status'] ?? '')));
@@ -11304,15 +11314,71 @@ try {
                 $prevTeacherRole = $existingDoc['returnByTeacherRole'] ?? null;
 
                 if ($rawKey === 'hoja_taller_fyq') {
-                    $returnReasonId = $inner['returnReasonId'] ?? null;
-                    $returnReason = $inner['returnReason'] ?? null;
+                    $workshopReasonsMap = [
+                        'INCOMPATIBILIDAD_PIEZAS' => 'Piezas que no encajan por tamaño o forma (incompatibilidad mecánica)',
+                        'FALLO_ESTRUCTURAL_PROPULSOR' => 'Fallo o debilidad en la boquilla/tobera o botella propulsora',
+                        'FALTA_ESTANQUEIDAD' => 'Fugas de presión o mal sellado (falta de estanqueidad)',
+                        'DESVIACION_CENTRO_MASAS' => 'Cohete desequilibrado: centro de gravedad o aletas torcidas',
+                        'BOM_DISCREPANTE' => 'Las piezas físicas en taller no coinciden con la lista BOM de Técnico',
+                        'RIESGO_SEGURIDAD_TALLER' => 'Riesgo de seguridad en el montaje antes de ir al banco de pruebas'
+                    ];
+                    if ($status === 'DEVUELTO_A_TECNICO') {
+                        $candReasonId = strtoupper(trim((string)($inner['returnReasonId'] ?? '')));
+                        if ($isAdminOverride) {
+                            $returnReasonId = $candReasonId !== '' ? $candReasonId : 'BOM_DISCREPANTE';
+                            $returnReason = $workshopReasonsMap[$returnReasonId] ?? trim((string)($inner['returnReason'] ?? $returnReasonId));
+                        } else {
+                            if (!isset($workshopReasonsMap[$candReasonId])) {
+                                rollbackQuietly($pdo);
+                                http_response_code(400);
+                                echo json_encode(['error' => 'INVALID_WORKSHOP_REASON', 'message' => 'Debes seleccionar un motivo tipificado de incidencia de taller.'], JSON_UNESCAPED_UNICODE);
+                                exit;
+                            }
+                            $returnReasonId = $candReasonId;
+                            $returnReason = $workshopReasonsMap[$candReasonId];
+                        }
+                    }
                     $prevUrlClean = trim((string)($existingDoc['driveUrl'] ?? ''));
                     if ($status !== $existingStUpper || $driveUrl !== $prevUrlClean || empty($existingHistory)) {
+                        $actorLabelHoja = $isAdminOverride ? 'ADMIN' : $effectiveRole;
+                        $hojaAction = 'ACTUALIZACION_A_TALLER';
+                        $hojaSummary = 'Actualización de la Hoja de Taller registrada.';
+                        if ($status === 'EN_TALLER_OPERARIO') {
+                            $isResubHoja = ($existingStUpper === 'DEVUELTO_A_TECNICO' || $existingStUpper === 'CEO_REVISION' || !empty($existingHistory));
+                            $hojaAction = $isResubHoja ? 'ACTUALIZACION_A_TALLER' : 'ENVIO_A_TALLER';
+                            $hojaSummary = $isResubHoja
+                                ? 'I+D actualizó la configuración del cohete / BOM y la reenvió a Taller.'
+                                : 'I+D envió la configuración inicial del cohete y BOM a Taller para montaje.';
+                        } elseif ($status === 'DRAFT_TECNICO') {
+                            if ($effectiveRole === 'TECNICO' && !$isAdminOverride) {
+                                $hojaAction = 'ACTUALIZACION_A_TALLER';
+                                $hojaSummary = 'I+D guardó un borrador actualizado de la Hoja de Taller.';
+                            } else {
+                                $hojaAction = 'REVISION_TALLER_OK';
+                                $hojaSummary = 'Operaciones verificó este montaje físico en Taller (checkpoint guardado en el histórico).';
+                            }
+                        } elseif ($status === 'DEVUELTO_A_TECNICO') {
+                            $hojaAction = 'INCIDENCIA_TALLER';
+                            $hojaSummary = 'Incidencia en Taller: ' . ($returnReason ?: 'Revisión técnica requerida');
+                        } elseif ($status === 'SUBMITTED_TO_CEO') {
+                            $hojaAction = 'ELEVADO_A_CEO';
+                            $hojaSummary = 'Ensamble definitivo de Fase III validado en Taller y elevado al CEO para evaluación en FyQ.';
+                        } elseif ($status === 'DELIVERED_TO_TEACHER') {
+                            $hojaAction = 'VISADO_CEO';
+                            $hojaSummary = 'Hoja de Taller elevada al profesorado de FyQ.';
+                        }
+                        $bomCountNow = is_array($co['bom'] ?? null) ? count($co['bom']) : 0;
                         $existingHistory[] = [
                             'id' => 'hoja_' . $now . '_' . count($existingHistory),
-                            'by' => $isAdminOverride ? 'ADMIN' : $effectiveRole,
+                            'iteration' => count($existingHistory) + 1,
+                            'action' => $hojaAction,
+                            'actor' => $actorLabelHoja,
+                            'by' => $actorLabelHoja,
                             'status' => $status,
-                            'driveUrl' => $driveUrl,
+                            'date' => date('d/m/Y, H:i'),
+                            'bomCount' => $bomCountNow,
+                            'summary' => $hojaSummary,
+                            'driveUrl' => $sanitizedReturnDriveUrl ?: $driveUrl,
                             'at' => $now
                         ];
                     }
@@ -11328,7 +11394,7 @@ try {
                     'status' => $status,
                     'returnReasonId' => $returnReasonId,
                     'returnReason' => $returnReason,
-                    'returnDriveUrl' => $inner['returnDriveUrl'] ?? null,
+                    'returnDriveUrl' => $sanitizedReturnDriveUrl,
                     'returnByTeacher' => false,
                     'returnCount' => (int)($existingDoc['returnCount'] ?? 0),
                     'updatedAt' => $monoDelivIso
@@ -11345,12 +11411,13 @@ try {
                         $newDelivObj['submittedToCeoAt'] = $monoDelivIso;
                     }
                 }
-                if ($status === 'DELIVERED_TO_TEACHER' && (!empty($inner['resubmittedAfterTeacherReturn']) || $prevTeacherReturned)) {
+                // Flags de subsanación docente: 100% autoritativos de servidor (solo si $prevTeacherReturned es true)
+                if ($status === 'DELIVERED_TO_TEACHER' && $prevTeacherReturned) {
                     $newDelivObj['resubmittedAfterTeacherReturn'] = true;
-                    $newDelivObj['resubmittedAt'] = !empty($inner['resubmittedAt']) ? (string)$inner['resubmittedAt'] : $monoDelivIso;
-                } elseif (in_array($status, ['SUBMITTED_TO_CEO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'DRAFT_TECNICO'], true) && (!empty($inner['wasTeacherReturned']) || $prevTeacherReturned)) {
+                    $newDelivObj['resubmittedAt'] = $monoDelivIso;
+                } elseif (in_array($status, ['SUBMITTED_TO_CEO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'DRAFT_TECNICO'], true) && $prevTeacherReturned) {
                     $newDelivObj['wasTeacherReturned'] = true;
-                    $tRole = trim((string)($inner['returnByTeacherRole'] ?? $prevTeacherRole ?? ''));
+                    $tRole = trim((string)($prevTeacherRole ?? ''));
                     if ($tRole !== '') {
                         $newDelivObj['returnByTeacherRole'] = $tRole;
                     }
@@ -11397,6 +11464,59 @@ try {
                 $rawSubAction = (string)($inner['ceoAction'] ?? $inner['subAction'] ?? $inner['action'] ?? '');
                 $subAction = strtoupper(trim($rawSubAction === 'CEO_REVIEW_DELIVERABLE' ? '' : $rawSubAction));
                 $isAdminCeo = $isCoord;
+                $curStUpperCeo = is_array($currentDoc) ? strtoupper(trim((string)($currentDoc['status'] ?? ''))) : 'DELIVERED_TO_TEACHER';
+                $lenMapCeo = ['lenPressRelease' => 'I', 'lenAd' => 'II', 'lenReportage' => 'III', 'lenNews' => 'IV'];
+                $lenPhCeo = $lenMapCeo[$rawKey] ?? null;
+                $prObjCeo = ($lenPhCeo !== null && is_array($co['pressReleases'][$lenPhCeo] ?? null)) ? $co['pressReleases'][$lenPhCeo] : null;
+                $prStCeo = $prObjCeo ? strtoupper(trim((string)($prObjCeo['status'] ?? ''))) : '';
+                $isDocTeacherReturnedCeo = (is_array($currentDoc) && (!empty($currentDoc['returnByTeacher']) || !empty($currentDoc['wasTeacherReturned'])))
+                    || in_array($prStCeo, ['RETURNED', 'RETURNED_BY_TEACHER'], true);
+                $isPublishedLenCeo = ($prStCeo === 'PUBLISHED' && !$isDocTeacherReturnedCeo);
+                $ceoDocToCritMap = [
+                    'preliminaryReport' => ['FYQ', 'c1'], 'hoja_taller_fyq' => ['FYQ', 'c_ws'], 'technicalReport' => ['FYQ', 'c2'], 'flightDiary_f2' => ['FYQ', 'c4'], 'flightDiary_f3' => ['FYQ', 'c5'],
+                    'budgetInitial' => ['ECO', 'c2'], 'budgetPostProto' => ['ECO', 'c4'], 'balanceSheet' => ['ECO', 'c3'], 'incomeStatement' => ['ECO', 'c5'],
+                    'brandIdentity_dec' => ['LYE', 'c1'], 'brandIdentity_apr' => ['LYE', 'c2'], 'businessModelDoc' => ['LYE', 'c3'], 'businessModelCanvas' => ['LYE', 'c4'], 'decisionDiary_dec' => ['LYE', 'c5'], 'decisionDiary_apr' => ['LYE', 'c6'],
+                    'investorDossier' => ['LEN', 'c2'], 'lenPressRelease' => ['LEN', 'c3'], 'lenAd' => ['LEN', 'c4'], 'lenReportage' => ['LEN', 'c5'], 'lenNews' => ['LEN', 'c6'],
+                    'goniometerEvidence' => ['MAT', 'c1'], 'mathReportDist' => ['MAT', 'c2'], 'mathReportTwoPoints' => ['MAT', 'c3'], 'mathReportFinal' => ['MAT', 'c4']
+                ];
+                $hasExistingGradeCeo = false;
+                if (isset($ceoDocToCritMap[$rawKey])) {
+                    [$cgSubj, $cgCrit] = $ceoDocToCritMap[$rawKey];
+                    $cgScore = $co['grades'][$cgSubj]['scores'][$cgCrit] ?? null;
+                    $hasExistingGradeCeo = ($cgScore !== null && $cgScore !== '');
+                }
+                if (!$isAdminCeo) {
+                    if ($isPublishedLenCeo) {
+                        rollbackQuietly($pdo);
+                        http_response_code(409);
+                        echo json_encode(['error' => 'DELIVERABLE_PUBLISHED', 'message' => 'Este documento ya está publicado en Órbita. y no puede modificarse salvo subsanación docente.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if ($subAction === 'APPROVE') {
+                        if ($curStUpperCeo !== 'SUBMITTED_TO_CEO') {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'INVALID_DELIVERABLE_STATE', 'message' => 'Solo se pueden visar entregables que estén pendientes en la bandeja del CEO.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    } elseif ($subAction === 'RESUBMIT_TO_TEACHER') {
+                        if (!$isDocTeacherReturnedCeo || !in_array($curStUpperCeo, ['CEO_REVISION', 'DEVUELTO_A_TECNICO', 'RETURNED_BY_TEACHER'], true)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'NOT_TEACHER_RETURNED', 'message' => 'Este entregable no está pendiente de reenvío por subsanación docente.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    } elseif ($subAction === 'RETURN') {
+                        $canCeoReturn = ($curStUpperCeo === 'SUBMITTED_TO_CEO')
+                            || ($isDocTeacherReturnedCeo && in_array($curStUpperCeo, ['CEO_REVISION', 'DEVUELTO_A_TECNICO', 'RETURNED_BY_TEACHER'], true));
+                        if (!$canCeoReturn || ($curStUpperCeo === 'DELIVERED_TO_TEACHER' && !$isDocTeacherReturnedCeo) || ($hasExistingGradeCeo && !$isDocTeacherReturnedCeo)) {
+                            rollbackQuietly($pdo);
+                            http_response_code(409);
+                            echo json_encode(['error' => 'INVALID_DELIVERABLE_STATE', 'message' => 'Este entregable ya fue elevado o calificado y no puede devolverse al departamento.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    }
+                }
                 if (!$isAdminCeo && $rawKey === 'hoja_taller_fyq' && in_array($subAction, ['APPROVE', 'RESUBMIT_TO_TEACHER'], true)) {
                     if (!isDeliverableUnlockedServer($rawKey, $co, $actionStateCtx['config'] ?? [], $now)) {
                         rollbackQuietly($pdo);
@@ -11414,9 +11534,9 @@ try {
                         exit;
                     }
                 }
+                $ceoBomCountNow = is_array($co['bom'] ?? null) ? count($co['bom']) : 0;
                 if ($subAction === 'APPROVE') {
-                    $cameFromTeacher = (is_array($currentDoc) && (!empty($currentDoc['returnByTeacher']) || !empty($currentDoc['wasTeacherReturned'])))
-                        || !empty($inner['resubmittedAfterTeacherReturn']);
+                    $cameFromTeacher = is_array($currentDoc) && (!empty($currentDoc['returnByTeacher']) || !empty($currentDoc['wasTeacherReturned']));
                     if (is_string($currentDoc)) {
                         $currentDoc = ['driveUrl' => $currentDoc, 'status' => 'DELIVERED_TO_TEACHER', 'updatedAt' => $monoIso];
                     } else {
@@ -11439,8 +11559,14 @@ try {
                         $curHistApprove = is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : [];
                         $curHistApprove[] = [
                             'id' => 'hoja_' . $now . '_' . count($curHistApprove),
+                            'iteration' => count($curHistApprove) + 1,
+                            'action' => 'VISADO_CEO',
+                            'actor' => 'CEO',
                             'by' => 'CEO',
                             'status' => 'DELIVERED_TO_TEACHER',
+                            'date' => date('d/m/Y, H:i'),
+                            'bomCount' => $ceoBomCountNow,
+                            'summary' => 'El CEO visó la Hoja de Taller definitiva y la remitió a FyQ.',
                             'driveUrl' => (string)($currentDoc['driveUrl'] ?? ''),
                             'at' => $now
                         ];
@@ -11477,16 +11603,40 @@ try {
                         $curHistResub = is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : [];
                         $curHistResub[] = [
                             'id' => 'hoja_' . $now . '_' . count($curHistResub),
+                            'iteration' => count($curHistResub) + 1,
+                            'action' => 'SUBSANADO_CEO',
+                            'actor' => 'CEO',
                             'by' => 'CEO',
                             'status' => 'DELIVERED_TO_TEACHER',
+                            'date' => date('d/m/Y, H:i'),
+                            'bomCount' => $ceoBomCountNow,
+                            'summary' => 'El CEO confirmó la subsanación docente y reenvió la Hoja de Taller a FyQ.',
                             'driveUrl' => (string)($currentDoc['driveUrl'] ?? ''),
                             'at' => $now
                         ];
                         $currentDoc['history'] = $curHistResub;
                     }
                 } elseif ($subAction === 'RETURN') {
-                    $reasonId = trim((string)($inner['reasonId'] ?? ''));
-                    $reasonText = trim((string)($inner['reasonText'] ?? $inner['reason'] ?? $reasonId));
+                    $ceoReasonsMap = [
+                        'ENLACE_INVALIDO' => 'Enlace a Google Drive inexistente o con formato incorrecto',
+                        'PERMISOS_BLOQUEADOS' => 'Documento sin permisos de acceso/lectura para el equipo docente',
+                        'PLANTILLA_INCORRECTA' => 'No se ha utilizado la plantilla oficial corporativa/curricular',
+                        'CHECKLIST_INCOMPLETO' => 'Faltan apartados obligatorios según la guía de la materia',
+                        'DISCREPANCIA_DATOS' => 'Discrepancia entre datos de la app y el documento adjunto',
+                        'REVISION_PENDIENTE' => 'Requiere subsanación técnica interna antes de elevar a evaluación'
+                    ];
+                    $reasonId = strtoupper(trim((string)($inner['reasonId'] ?? '')));
+                    if (!$isAdminCeo) {
+                        if (!isset($ceoReasonsMap[$reasonId])) {
+                            rollbackQuietly($pdo);
+                            http_response_code(400);
+                            echo json_encode(['error' => 'INVALID_RETURN_REASON', 'message' => 'Debes seleccionar un motivo tipificado oficial para devolver el entregable.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                        $reasonText = $ceoReasonsMap[$reasonId];
+                    } else {
+                        $reasonText = $ceoReasonsMap[$reasonId] ?? trim((string)($inner['reasonText'] ?? $inner['reason'] ?? ($reasonId !== '' ? $reasonId : 'Revisión requerida')));
+                    }
                     $retDriveUrl = trim((string)($inner['returnDriveUrl'] ?? ''));
                     if ($retDriveUrl !== '' && !isValidDriveUrlServer($retDriveUrl)) {
                         rollbackQuietly($pdo);
@@ -11526,9 +11676,15 @@ try {
                         $curHistRet = is_array($currentDoc['history'] ?? null) ? $currentDoc['history'] : [];
                         $curHistRet[] = [
                             'id' => 'hoja_' . $now . '_' . count($curHistRet),
+                            'iteration' => count($curHistRet) + 1,
+                            'action' => 'DEVUELTO_CEO',
+                            'actor' => 'CEO',
                             'by' => 'CEO',
                             'status' => 'CEO_REVISION',
-                            'driveUrl' => (string)($currentDoc['driveUrl'] ?? ''),
+                            'date' => date('d/m/Y, H:i'),
+                            'bomCount' => $ceoBomCountNow,
+                            'summary' => 'Devuelto por el CEO: ' . $reasonText,
+                            'driveUrl' => (string)($retDriveUrl ?: ($currentDoc['driveUrl'] ?? '')),
                             'at' => $now
                         ];
                         $currentDoc['history'] = $curHistRet;
@@ -12696,20 +12852,32 @@ try {
 
                 if (isset($co['sanctions']) && is_array($co['sanctions'])) {
                     $penByCrit = [];
-                    foreach ($co['sanctions'] as &$sRef) {
+                    $penSanctionRefsByCrit = [];
+                    foreach ($co['sanctions'] as $sIdx => &$sRef) {
                         if (!is_array($sRef) || !empty($sRef['revoked'])) continue;
                         if (strtoupper(trim((string)($sRef['subject'] ?? ''))) !== $subj) continue;
                         $sPen = (float)($sRef['gradePenalty'] ?? 0);
                         if ($sPen >= 0) continue;
                         $sCritId = trim((string)($sRef['critId'] ?? ''));
-                        if ($sCritId === '' || !array_key_exists($sCritId, $cleanScores)) continue;
+                        if ($sCritId === '') continue;
+                        if (!array_key_exists($sCritId, $cleanScores)) {
+                            // Si el criterio se deja "Sin evaluar" (Opción B), liberar la sanción para reaplicarla si se evalúa de nuevo
+                            if (!empty($sRef['gradePenaltyApplied'])) {
+                                $sRef['gradePenaltyApplied'] = false;
+                                unset($sRef['appliedDelta']);
+                                $sRef['updatedAt'] = $monoGradeTs;
+                            }
+                            continue;
+                        }
                         $isRecomputedRubric = isset($incBreakdowns[$sCritId]) && is_array($incBreakdowns[$sCritId]) && empty($incBreakdowns[$sCritId]['penaltyPts']) && !isset($incBreakdowns[$sCritId]['prePenaltyScore']);
                         if (empty($sRef['gradePenaltyApplied'])) {
                             $penByCrit[$sCritId] = ($penByCrit[$sCritId] ?? 0.0) + $sPen;
+                            $penSanctionRefsByCrit[$sCritId][] = $sIdx;
                             $sRef['gradePenaltyApplied'] = true;
                             $sRef['updatedAt'] = $monoGradeTs;
                         } elseif ($isRecomputedRubric) {
                             $penByCrit[$sCritId] = ($penByCrit[$sCritId] ?? 0.0) + $sPen;
+                            $penSanctionRefsByCrit[$sCritId][] = $sIdx;
                         }
                     }
                     unset($sRef);
@@ -12717,6 +12885,13 @@ try {
                         $prePen = (float)$cleanScores[$pCritId];
                         $postPen = round(max(0.0, min(10.0, $prePen + $pTotal)), 2);
                         $cleanScores[$pCritId] = $postPen;
+                        $remainingDrop = round($prePen - $postPen, 2);
+                        foreach (($penSanctionRefsByCrit[$pCritId] ?? []) as $sIdxApply) {
+                            $sPenAbs = abs((float)($co['sanctions'][$sIdxApply]['gradePenalty'] ?? 0));
+                            $actualApplied = round(min($sPenAbs, max(0.0, $remainingDrop)), 2);
+                            $co['sanctions'][$sIdxApply]['appliedDelta'] = -$actualApplied;
+                            $remainingDrop = round(max(0.0, $remainingDrop - $actualApplied), 2);
+                        }
                         if (isset($mergedBreakdowns[$pCritId]) && is_array($mergedBreakdowns[$pCritId])) {
                             $mergedBreakdowns[$pCritId]['prePenaltyScore'] = $prePen;
                             $mergedBreakdowns[$pCritId]['penaltyPts'] = round($pTotal, 2);
@@ -12766,17 +12941,27 @@ try {
                 }
                 if ($subj === 'LEN' && isset($co['pressReleases']) && is_array($co['pressReleases'])) {
                     $lenPhaseToCrit = ['I' => 'c3', 'II' => 'c4', 'III' => 'c5', 'IV' => 'c6'];
+                    $lenPhaseToDocKeyGrd = ['I' => 'lenPressRelease', 'II' => 'lenAd', 'III' => 'lenReportage', 'IV' => 'lenNews'];
                     $clearPrPhases = is_array($inner['clearPressReleasePhases'] ?? null) ? array_map('strval', $inner['clearPressReleasePhases']) : [];
                     foreach ($clearPrPhases as $prPh) {
                         $prCrit = $lenPhaseToCrit[$prPh] ?? null;
                         if ($prCrit === null || !array_key_exists($prCrit, $cleanScores)) continue;
+                        $prDocKey = $lenPhaseToDocKeyGrd[$prPh] ?? '';
+                        $prevDelivMsGrd = ($prDocKey !== '' && is_array($co['deliverables'][$prDocKey] ?? null))
+                            ? parseMsTimestamp($co['deliverables'][$prDocKey]['updatedAt'] ?? 0)
+                            : 0;
                         if ($prPh !== '' && isset($co['pressReleases'][$prPh]) && is_array($co['pressReleases'][$prPh])) {
                             $co['pressReleases'][$prPh]['resubmittedAfterTeacherReturn'] = false;
                             $co['pressReleases'][$prPh]['wasTeacherReturned'] = false;
                             $prevPrMs = (int)($co['pressReleases'][$prPh]['updatedAt'] ?? 0);
-                            $clrPrMs = max($now, $prevPrMs + 1);
+                            $clrPrMs = max($now, $prevPrMs + 1, $prevDelivMsGrd + 1);
                             $co['pressReleases'][$prPh]['updatedAt'] = $clrPrMs;
                             if ($clrPrMs > $maxClearedMs) $maxClearedMs = $clrPrMs;
+                            if ($prDocKey !== '' && isset($co['deliverables'][$prDocKey]) && is_array($co['deliverables'][$prDocKey])) {
+                                unset($co['deliverables'][$prDocKey]['resubmittedAfterTeacherReturn']);
+                                unset($co['deliverables'][$prDocKey]['wasTeacherReturned']);
+                                $co['deliverables'][$prDocKey]['updatedAt'] = isoMsNow($clrPrMs);
+                            }
                         }
                     }
                 }
@@ -12788,7 +12973,7 @@ try {
 
                 if (!empty($inner['notifyMsg'])) {
                     $notifArr = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
-                    $subjectRoleMap = ['FYQ' => 'TECNICO', 'LYE' => 'MARKETING', 'ECO' => 'FINANZAS', 'MAT' => 'TECNICO', 'LEN' => 'MARKETING', 'ING' => 'MARKETING'];
+                    $subjectRoleMap = ['FYQ' => 'TECNICO', 'LYE' => 'MARKETING', 'ECO' => 'FINANZAS', 'MAT' => 'OPERACIONES_IA', 'LEN' => 'MARKETING', 'ING' => 'MARKETING'];
                     $deptRole = $subjectRoleMap[$subj] ?? 'CEO';
                     $rolesToNotify = $deptRole === 'CEO' ? ['CEO'] : ['CEO', $deptRole];
                     foreach ($rolesToNotify as $rIdx => $rTarget) {
@@ -13010,6 +13195,12 @@ try {
                 break;
 
             case 'REGISTER_AI_PROMPT':
+                if (!$isStudentOfCompany && !$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'UNAUTHORIZED_ROLE', 'message' => 'Solo el alumnado de la startup o Coordinación puede registrar fichas en la Bitácora IA.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 $allowedAiTools = [
                     'Google Gemini',
                     'OpenAI ChatGPT',
@@ -13241,6 +13432,7 @@ try {
                         $prevSubjTs = (int)($co['grades'][$sSubj]['updatedAt'] ?? 0);
                         $co['grades'][$sSubj]['updatedAt'] = max($now, $prevSubjTs + 1);
                         $sanctionObj['gradePenaltyApplied'] = true;
+                        $sanctionObj['appliedDelta'] = round($nextCritVal - (float)$prevCritVal, 2);
                     }
                 }
 
@@ -13374,16 +13566,49 @@ try {
                     $sCritId = trim((string)($sRef['critId'] ?? ''));
                     if ($penPts < 0.0 && !empty($sRef['gradePenaltyApplied']) && $sSubj !== '' && $sCritId !== '') {
                         $curVal = $co['grades'][$sSubj]['scores'][$sCritId] ?? null;
+                        $sRef['gradePenaltyApplied'] = false;
+                        $revAppliedAbs = isset($sRef['appliedDelta']) && is_numeric($sRef['appliedDelta'])
+                            ? abs((float)$sRef['appliedDelta'])
+                            : abs($penPts);
+                        unset($sRef['appliedDelta']);
                         if ($curVal !== null && $curVal !== '' && is_numeric($curVal)) {
-                            $nextRevVal = min(10.0, round((float)$curVal + abs($penPts), 2));
+                            // Recalcular limpiamente la nota restaurando todas las sanciones aplicadas del criterio y reaplicando solo las activas restantes
+                            $sumActiveAppliedAbs = 0.0;
+                            $remainingActiveIdxs = [];
+                            foreach ($co['sanctions'] as $otherIdx => $otherSanc) {
+                                if (!is_array($otherSanc) || !empty($otherSanc['revoked'])) continue;
+                                if ((string)($otherSanc['id'] ?? '') === (string)($sRef['id'] ?? '')) continue;
+                                if (strtoupper(trim((string)($otherSanc['subject'] ?? ''))) !== $sSubj) continue;
+                                if (trim((string)($otherSanc['critId'] ?? '')) !== $sCritId) continue;
+                                $otherPen = (float)($otherSanc['gradePenalty'] ?? 0);
+                                if ($otherPen >= 0.0 || empty($otherSanc['gradePenaltyApplied'])) continue;
+                                $otherAbs = isset($otherSanc['appliedDelta']) && is_numeric($otherSanc['appliedDelta'])
+                                    ? abs((float)$otherSanc['appliedDelta'])
+                                    : abs($otherPen);
+                                $sumActiveAppliedAbs += $otherAbs;
+                                $remainingActiveIdxs[] = $otherIdx;
+                            }
+                            $baseScore = min(10.0, round((float)$curVal + $revAppliedAbs + $sumActiveAppliedAbs, 2));
+                            $totalRemainingPen = 0.0;
+                            foreach ($remainingActiveIdxs as $remIdx) {
+                                $totalRemainingPen += (float)($co['sanctions'][$remIdx]['gradePenalty'] ?? 0);
+                            }
+                            $nextRevVal = round(max(0.0, min(10.0, $baseScore + $totalRemainingPen)), 2);
+                            $remDrop = round($baseScore - $nextRevVal, 2);
+                            foreach ($remainingActiveIdxs as $remIdx) {
+                                $rPenAbs = abs((float)($co['sanctions'][$remIdx]['gradePenalty'] ?? 0));
+                                $rActual = round(min($rPenAbs, max(0.0, $remDrop)), 2);
+                                $co['sanctions'][$remIdx]['appliedDelta'] = -$rActual;
+                                $remDrop = round(max(0.0, $remDrop - $rActual), 2);
+                            }
                             $co['grades'][$sSubj]['scores'][$sCritId] = $nextRevVal;
                             if (isset($co['grades'][$sSubj]['rubricBreakdowns'][$sCritId]) && is_array($co['grades'][$sSubj]['rubricBreakdowns'][$sCritId])) {
                                 $bdRefRev = &$co['grades'][$sSubj]['rubricBreakdowns'][$sCritId];
-                                $newPenPts = round(((float)($bdRefRev['penaltyPts'] ?? $penPts)) + abs($penPts), 2);
-                                if ($newPenPts >= 0.0) {
+                                if ($totalRemainingPen >= 0.0) {
                                     unset($bdRefRev['penaltyPts'], $bdRefRev['prePenaltyScore']);
                                 } else {
-                                    $bdRefRev['penaltyPts'] = $newPenPts;
+                                    $bdRefRev['prePenaltyScore'] = $baseScore;
+                                    $bdRefRev['penaltyPts'] = round($totalRemainingPen, 2);
                                 }
                                 $bdRefRev['totalScore'] = $nextRevVal;
                                 unset($bdRefRev);
@@ -13392,7 +13617,6 @@ try {
                             $prevSubjTs = (int)($co['grades'][$sSubj]['updatedAt'] ?? 0);
                             $co['grades'][$sSubj]['updatedAt'] = max($now, $prevSubjTs + 1);
                         }
-                        $sRef['gradePenaltyApplied'] = false;
                     }
 
                     $artLabel = (string)($sRef['article'] ?? 'Expediente');
